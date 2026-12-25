@@ -145,9 +145,9 @@ KEPT: Final = {
 }
 
 LEFT_OUT: Final = {
-    "a pull quote that repeats the article": (
+    "a pull quote that repeats the article, a word changed": (
         '<aside class="pullquote"><blockquote>Their streets have never flooded and their residents would '
-        "pay a third of the cost.</blockquote><cite>The hill wards</cite></aside>"
+        "pay a third of the bill.</blockquote><cite>The hill wards</cite></aside>"
     ),
     "a caption": (
         "<figure><img src='levee.jpg'><figcaption>The north levee in October, seen from the footbridge "
@@ -183,6 +183,18 @@ LEFT_OUT: Final = {
     ),
 }
 
+_ASIDE: Final = f"<aside>{paragraphs_of(*STORY)}</aside>"
+NAMED_ONLY: Final = {
+    # Prose, so not plainly an advertisement, in a box its page calls a promotion.
+    "a box called a promotion": article_with(f'<aside class="promo-box">{paragraphs_of(*STORY)}</aside>'),
+    # Where a page sets its strip of other stories: last in one part, with the article going on in another.
+    "a box at the end of a part of the page": (
+        f"<main><article><h1>Levees</h1><div>{paragraphs_of(*OPENING)}{_ASIDE}</div>"
+        f"<div>{paragraphs_of(*CLOSING)}</div></article></main>"
+    ),
+}
+"""What may or may not be the article's: a person decides, so it is named and not put in."""
+
 
 @pytest.mark.parametrize("kind", KEPT)
 def test_extract_keeps_text_the_coach_counts_in_its_place(kind: str) -> None:
@@ -195,7 +207,6 @@ def test_extract_leaves_out_what_is_not_the_article(kind: str) -> None:
     assert extracted(article_with(LEFT_OUT[kind])) == (*OPENING, *CLOSING)
 
 
-def test_extract_does_not_put_in_a_block_that_may_not_be_the_article() -> None:
-    # Prose, so not plainly an advertisement, in a box its page calls a promotion: a person decides.
-    unclear = f'<aside class="promo-box"><p>{STORY[0]}</p><p>{STORY[1]}</p></aside>'
-    assert extracted(article_with(unclear)) == (*OPENING, *CLOSING)
+@pytest.mark.parametrize("kind", NAMED_ONLY)
+def test_extract_does_not_put_in_a_block_that_may_not_be_the_article(kind: str) -> None:
+    assert extracted(NAMED_ONLY[kind]) == (*OPENING, *CLOSING)

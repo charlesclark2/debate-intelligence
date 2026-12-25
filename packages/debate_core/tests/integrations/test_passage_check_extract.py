@@ -20,7 +20,15 @@ from debate_core.retrieval.passage_check import (
     Uncheckable,
 )
 
-from .test_html_extractor_set_off_text import CLOSING, DRAWN_BOX, LEFT_OUT, OPENING, STORY, article_with
+from .test_html_extractor_set_off_text import (
+    CLOSING,
+    DRAWN_BOX,
+    LEFT_OUT,
+    NAMED_ONLY,
+    OPENING,
+    STORY,
+    article_with,
+)
 
 KEPT_TEXT: Final = "\n\n".join((*OPENING, *CLOSING))
 
@@ -61,9 +69,11 @@ def test_what_is_not_the_article_is_never_named(kind: str) -> None:
     assert named(checked(article_with(LEFT_OUT[kind]))) == []
 
 
-def test_prose_in_a_box_named_as_a_promotion_is_named_for_a_person_to_judge() -> None:
-    page = article_with(f'<aside class="promo-box"><p>{STORY[0]}</p><p>{STORY[1]}</p></aside>')
-    assert named(checked(page)) == [(TextKind.UNCLEAR, len(piece)) for piece in STORY]
+@pytest.mark.parametrize(
+    ("kind", "called"), list(zip(NAMED_ONLY, (TextKind.UNCLEAR, TextKind.BOX), strict=True))
+)
+def test_what_the_extractor_would_not_decide_is_named_for_a_person_to(kind: str, called: TextKind) -> None:
+    assert named(checked(NAMED_ONLY[kind])) == [(called, len(piece)) for piece in STORY]
 
 
 def test_one_word_missing_inside_a_kept_paragraph_is_named() -> None:
@@ -76,7 +86,7 @@ def test_one_word_missing_inside_a_kept_paragraph_is_named() -> None:
     ("raw", "content_type", "reason"),
     [
         (
-            b"<html><body><p>Another page, about something else.</p></body></html>",
+            f"<body><p>{OPENING[0]}</p><p>Another page, about something else.</p></body>".encode(),
             "text/html",
             Uncheckable.PAGE_DOES_NOT_MATCH,
         ),
@@ -88,7 +98,7 @@ def test_one_word_missing_inside_a_kept_paragraph_is_named() -> None:
         (sample_bytes("journal-article.pdf"), "application/pdf", Uncheckable.NOT_A_WEB_PAGE),
         (KEPT_TEXT.encode(), "text/plain", Uncheckable.NOT_A_WEB_PAGE),
     ],
-    ids=["another page", "undecodable", "a PDF", "pasted text"],
+    ids=["a page with one of its paragraphs", "undecodable", "a PDF", "pasted text"],
 )
 def test_a_passage_that_cannot_be_compared_says_so(
     raw: bytes, content_type: str, reason: Uncheckable

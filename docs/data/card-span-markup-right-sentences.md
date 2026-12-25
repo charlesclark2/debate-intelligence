@@ -12,7 +12,7 @@ figure comes from offline replays of the operator's recordings, committed in `te
 ## What was recorded
 
 * **The aim:** underline the right sentences, at about the share the coach calls usual, "around 50% of the selection".
-  2.0.0 underlines 0.57 of a dev cut, and 39% of the sentences it marks have no underlining by the coach.
+  2.0.0 underlines 0.57 of a dev cut, and 38% of the sentences it marks have no underlining by the coach.
 * **2.2.0** starts from the tag's claim and its warrant, leaves a sentence bare when the card does not need it, takes a
   phrase when only part of a sentence is needed, and gives about half as a guide. Highlighting is 2.0.0's, word for word.
 * **Three arms,** all with 2.2.0: Sonnet 4.6, Sonnet 5.5 at effort medium and Sonnet 5.6 at effort medium. Each marked up
@@ -50,11 +50,13 @@ These were measured after the result was known, on the dev cards only. They judg
 
 | Average over the 20 cards | 2.0.0 | Sonnet 4.6 | Sonnet 5.5 | Sonnet 5.6 |
 |---|---|---|---|---|
-| Of the sentences it marks, how many the coach marked | 0.614 | 0.651 | 0.701 | 0.680 |
-| Of the coach's sentences in the cut, how many it marks | 0.719 | 0.660 | 0.595 | 0.636 |
-| Coach's underlining lost outside the cut | 0.204 | 0.204 | 0.204 | 0.204 |
-| Lost in sentences it leaves bare | 0.171 | 0.225 | 0.260 | 0.229 |
+| Of the sentences it marks, how many the coach marked | 0.624 | 0.651 | 0.701 | 0.680 |
+| Of the coach's sentences in the cut, how many it marks | 0.726 | 0.660 | 0.595 | 0.636 |
+| Coach's underlining lost outside the cut | 0.202 | 0.204 | 0.204 | 0.204 |
+| Lost in sentences it leaves bare | 0.168 | 0.225 | 0.260 | 0.229 |
 | Lost inside sentences it marks | 0.020 | 0.003 | 0.057 | 0.058 |
+
+Refused cuts are left out of these sentence figures, but still score 0 in precision, recall and F1.
 
 * **The wording makes a model choose fewer sentences, and only a little better ones.** Told to leave out what the card
   does not need, each model also leaves out sentences the coach kept.

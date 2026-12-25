@@ -648,6 +648,12 @@ The PM decides whether they become spec changes or new tasks. -->
   an answer that runs over pays for a repair, which then is not there for a fault in the marks. The limit could be raised,
   or an over-long rationale could be cut or dropped, because nothing scores it. card.select's contract shares the constant.
   Not changed here, by the PM's ruling.
+* **The cut on longer cards** (`v1-e09`, card.select). On the ten longer dev cards, 36% of the coach's underlining is
+  outside the tool's cut, where no markup can reach it. On the ten shorter ones it is 4%. F1 on the longer cards is 0.36
+  to 0.37 on every arm, 2.0.0 included, against 0.61 on the shorter ones.
+  * The split by length was measured after the fact, on the dev cards only.
+  * "Longer" is the longer half of the 20 dev cards, ranked by the characters in the coach's own cut. Those cuts run from
+    382 to 2,020 words, and the shorter half's from 117 to 412.
 
 ## PM review
 

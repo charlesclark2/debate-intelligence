@@ -6,23 +6,25 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t42-author-credentials-are-found-far-more-often` |
-| Session status | PARTIAL: built and tested; waiting for the operator's recording, then the PM |
+| Session status | PARTIAL: built, recorded and passing; stopped for the PM before the coach's ten cuts |
 
 ## Summary
 
-**The build is done. Its gain is not measured yet,** because the scores need one recording by the operator. The Goal stays
-`InProgress`: ac3 needs that recording, and ac4 needs the coach's ten cuts, which wait for the PM.
+**ac3 passes: credentials are on 25 of the 30 golden cards, against 18, and the quals score doubles, 0.365 to 0.731.** No other field
+falls, no card's author gets worse, and every integrity count is 0. The Goal stays `InProgress`, because ac4 needs the coach's ten real
+cuts. This is the stop for the PM before them.
 
 * **The model now sees what an article says about its author,** wherever it stands: the bio, the byline, an "About the author"
-  section, the page's hidden data. That is where the credentials of 14 of the 25 faulty cards are.
+  section, the page's hidden data.
 * **When the article gives no role, one linked page may be read:** the author's own page, or a paper's full text. The limit is
   3 pages and 15 seconds a cut, and a page that fails never fails the cut.
-* **Every word of a credential must stand in the text about that author.** On the answers already recorded, that removes
-  or shortens wrong or unsupported credentials on 10 cards, and shortens a true one on 1 (pf-027).
+* **Every word of a credential must stand in the text about that author.** I read the recorded credentials of all 36 cards that have them
+  beside the text each cites. Every one is stated there, of the right person.
 * **When nothing is found, `cut` says so and names the author,** on screen and in `--json`. The cite and the .docx never do.
-* **Dev still runs `cite.choose` 1.0.0.** It moves to 1.1.0 only if the recording passes ac3's rule. Prod is not touched.
+* **Dev now uses `cite.choose` 1.1.0.** Prod is not touched.
 
-**Next:** [the operator's recording](#the-operators-recording), then the scores, then a stop for the PM.
+**For the PM:** [the scores](#the-scores), [the two cards that lost a word](#two-cards-lost-a-true-word), and
+[which build to use for the ten cuts](#the-coachs-ten-cuts).
 
 ## The PM's rulings
 
@@ -34,22 +36,16 @@ Ruled 2026-12-25, on the [questions](#questions) of the proposal below.
 | 2. The article's bio first | Yes. No request when it gives a full credential. | Built. An institution alone is not a full credential, so the linked page is still tried. |
 | 3. Limits | As proposed. A redirect must end on the same site. A failure never fails the cut or delays it past 15 seconds. | Built and tested |
 | 4. Stricter check | Yes, listing what it removes. A true credential the text states must survive. | Built. [The list](#what-the-stricter-check-removes). |
-| 5. The author on ld-017, pf-014, pf-035, policy-002 | By a general rule only. No other card's author may get worse. | Built: the page's own byline is one more author the model may pick. The recording shows whether any author got worse. |
+| 5. The author on ld-017, pf-014, pf-035, policy-002 | By a general rule only. No other card's author may get worse. | Built: the page's own byline is one more author the model may pick. All four authors are now right, and no other card's author changed for the worse. |
 | 6. Saying none were found | In what `cut` prints and in `--json`, naming the author; never in the cite or the .docx. | Built. ac4 amended. |
-| 7. The gold | ld-017 and case 02 change. ld-015 only on the coach's answer. | Done before any recording. ld-015 is unchanged: the coach has not answered. |
+| 7. The gold | ld-017 and case 02 change. ld-015 only on the coach's answer. | Done. ld-015 changed on the coach's answer, which came [with the recording's output](#deviations-from-the-spec). |
 | 8. Prod and web cuts | They stay in `v1-e42-t10`. | No pin moved |
 
-**The gold changes.** The coach ruled both on 2026-12-25. ld-017 accepts "staff reporter" as well as "staff writer". Case 02 takes
-the role its page states; its gold is in the private folder, with the old file kept beside it.
+**The gold changes.** The coach ruled all three on 2026-12-25. ld-017 accepts "staff reporter" as well as "staff writer". Case 02 takes
+the role its page states; its gold is in the private folder, with the old file kept beside it. ld-015 accepts "reporter" as well as
+"writer".
 
-**They give the older arm nothing.** `v1-e09-t41`'s arm, replayed from its own code (`7d41997`), scores the same on both:
-
-| Set | Quals, old gold | Quals, new gold | Cards with quals |
-|---|---|---|---|
-| Golden, 30 cards | 0.365 | 0.365 | 18 |
-| Second set, 13 cards | 0.423 | 0.423 | 8 |
-
-The new arm will be scored on both golds too, once it is recorded.
+**They give the older arm nothing,** so [the code's gain and the gold's](#the-scores) can be told apart.
 
 ### The last 8
 
@@ -68,16 +64,15 @@ For all 8, no page the article links to states what the gold asks for. Whether a
 
 ### What the stricter check removes
 
-This compares the new check with the credentials recorded for `v1-e09-t41`'s arm. "Becomes" is what the new code shows the model, not
-a recorded answer, so I will check this list against the recording.
+This compares the credentials recorded for `v1-e09-t41`'s arm with the ones recorded now.
 
 | Card | Was | True? | Becomes |
 |---|---|---|---|
-| pf-008 | "columnist at" the publication | Not stated in the article | None, unless the linked author page states one |
-| pf-011 | "researcher at" the institution | Institution true, role not stated | The role in the bio |
+| pf-008 | "columnist at" the publication | Not stated in the article | "Foreign policy writer and editor for" the publication, from the linked author page |
+| pf-011 | "researcher at" the institution | Institution true, role not stated | Senior fellow and co-director of a program there, from the bio |
 | pf-026 | "news analyst at" the publication | Not stated | None |
-| pf-027, two authors | "researcher at" the institution | **True.** The text about them says only that they are researchers in a named division; the institution stands elsewhere on the page, as the publisher | "Researcher" and the division, without the institution |
-| policy-006 | "writer at" the publication | Not stated | The role in the bio |
+| pf-027, two authors | "researcher at" the institution | **True.** The text about them says only that they are researchers in a named division; the institution stands elsewhere on the page, as the publisher | "Researcher in" the division, without the institution |
+| policy-006 | "writer at" the publication | Not stated | Research fellow at another institution, from the bio |
 | policy-011 | An economist's title | **Untrue:** it is the title of someone the article quotes | None |
 | Case 02 | "writer" | Not what the page states | The role the page states |
 | Case 04 | "researcher at" the institution | Institution true, role not stated | The institution alone |
@@ -88,9 +83,16 @@ a recorded answer, so I will check this list against the recording.
 **pf-027 is the one true credential that gets shorter.** The text about the authors does not name the institution, so by ruling 4 I
 left the check alone. The cite still names it as the publication.
 
-**One weak credential still passes.** pf-004 reads "Ambassador at the Wilson Center". Every word is in the author's own bio, but the bio
-says "Ambassador" of the person and "President Emeritus" of the center. The check reads words, not how they are joined, so I will read
-each recorded credential against its source for this fault.
+### Two cards lost a true word
+
+The model left these words out; the check did not remove them. Each card falls from 1 to 0.5.
+
+| Card | Was | Now | The word |
+|---|---|---|---|
+| pf-004 | "Ambassador at the Wilson Center" | "President Emeritus, Wilson Center" | "Ambassador" is a title the author holds, but not at that center, so the old wording was wrong. The author's printed name still has it. |
+| Case 08 | "reporter for" the institution | The institution alone | The page says only that the author "reported from" a city. The new prompt tells the model to add no role. |
+
+I recommend leaving both. Neither new wording is wrong, and pressing the model for a role risks bringing back the unsupported ones.
 
 ## The build
 
@@ -104,14 +106,39 @@ each recorded credential against its source for this fault.
 | "None were found" | `debate_cli/presenters/cut_presenter.py` |
 | The eval | `scripts/run_cite_eval.py`: `--gold-file`, `--author-pages`, `--rule credentials`, and the new count `quals_unstated` |
 
-**Expected cost:** about $0.005 to $0.006 a card, and about $0.01 at most.
+**Cost:** $0.17 for all 43 cards, about $0.004 a card and $0.008 for the dearest single call. That is less than the $0.005 to $0.006 I expected.
+
+## The scores
+
+Each arm is scored on the old and the new gold. `v1-e09-t41`'s arm is replayed from its own code (`7d41997`), the new arm from its recording.
+The new arm's replay matches what was recorded, apart from ld-015's new gold.
+
+| Quals | Before, either gold | After, old gold | After, new gold | From the code | From the gold |
+|---|---|---|---|---|---|
+| Golden (26 cards) | 0.365 | 0.673 | **0.731** | +0.308 [+0.135, +0.500] | +0.058 |
+| Second set (13 cards) | 0.423 | 0.731 | **0.769** | +0.308 [+0.038, +0.577] | +0.038 |
+
+On the new gold:
+
+| | Golden: before | Golden: after | Second set: before | Second set: after |
+|---|---|---|---|---|
+| Cards with quals | 18 of 30 | **25 of 30** | 8 of 13 | **11 of 13** |
+| Quals, difference and 95% interval | | +0.365 [+0.173, +0.558] | | +0.346 [+0.077, +0.615] |
+| Author | 0.822 | **0.956** | 1.000 | 1.000 |
+| Date, title, publication | | no change | | no change |
+| Cite score (mean of the five fields) | 0.756 | **0.856** | 0.862 | **0.931** |
+| Integrity counts | 0 | 0 | 0 | 0 |
+
+**ac3's rule passes on both sets and on either gold.** It also passes on the golden gold as it stood at the recording, before ld-015 changed
+(0.692, +0.327 [+0.154, +0.519]).
+
+**Still without credentials:** ld-007, ld-009, pf-026, policy-003, policy-011, and cases 03 and 07. ld-009 names no author. For the others,
+`cut` would name the author.
 
 ## The operator's recording
 
-Run it once, on any day but Wednesday. It should take about 5 minutes and cost about $0.30. The two caps add up to $1.
-
-1. It saves two more author pages, for pf-008 and case 08. A site may refuse; the recording goes on without that page, as `cut` would.
-2. It records `cite.choose` 1.1.0 on the 30 golden cards, then on the 13 of the second set.
+**Run on 2026-12-25: `saved 9 of 9`, `golden exit=0`, `second set exit=0`.** It need not be run again. It saved the two author pages still missing
+(pf-008 and case 08) and recorded `cite.choose` 1.1.0 on both sets, 48 calls in all.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t42-author-credentials-are-found-far-more-often
@@ -121,22 +148,16 @@ uv run --frozen scripts/run_cite_eval.py --arm cite.choose-1.1.0 --split all --c
 uv run --frozen scripts/run_cite_eval.py --set arxiv-and-reports --arm cite.choose-1.1.0 --choose 1.1.0 --model-mode fill --max-cost 0.40; echo "second set exit=$?"
 ```
 
-**Success is `golden exit=0` and `second set exit=0`,** each after a line that begins with the arm's name and its cite score.
+## The coach's ten cuts
 
-* `saved 9 of 9` is the best case for the pages. `NOT SAVED` on a page is an answer too, not a failure.
-* `exit=1` means it was scored and an integrity count is not 0. Paste it back; do not run it again.
-* `exit=2` means it stopped and wrote no report. Running the block again records only the missing answers, under fresh caps.
+**The build to use: the dev build made when this branch merges.** I recommend merging it `--partial`, since only ac4's ten cuts would stay open, and
+`ci` checks the whole change first. A build made before that writes credentials the old way, so its cuts would not count.
 
-The output names cases by number only, so it is safe to paste back.
+For cuts before the merge, use this worktree at `a10ff13` or later instead.
 
-**After it, offline, I will:**
-1. score both arms on the old and the new gold, for both sets;
-2. apply ac3's rule, and check that no other golden card's author got worse;
-3. check the list above against the recorded answers;
-4. move dev to 1.1.0 if the rule passes, and stop for the PM.
-
-**The build for the coach's ten cuts:** the dev build of this branch after dev moves to 1.1.0. I will name the commit then. Any build before it
-still writes credentials with 1.0.0, so cuts made with it would not count.
+**What to look for:** a wrong credential, one that belongs to someone else, a "none were found" where the page plainly states one, and whether
+the coach still adds any by hand. **These will be the first cuts to ask a live site for an author's page.** The eval reads saved copies, so it cannot show how
+often a site refuses.
 
 ## The proposal
 
@@ -352,7 +373,7 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 |---|---|---|
 | ac1: the count, and the proposal ruled on | PASS | [The count](#where-the-missing-credentials-are-stated); [ruled 2026-12-25](#the-pms-rulings) |
 | ac2: read within the limits, a failure leaves the cut working, no other page is read, by tests failing first | PASS | `test_author_sources.py` and `test_author_notes.py`: 64 passed. [Each rule broken in turn](#tests) fails its test. |
-| ac3: quals rise on the golden cards, no other field falls, integrity 0 | NOT RUN | Needs the operator's recording |
+| ac3: quals rise on the golden cards, more cards have them, no other field falls, integrity 0 | PASS | `run_cite_eval.py --rule credentials --compare`: "the credentials rule passes", exit 0. [The scores](#the-scores). |
 | ac4: `cut` says when none were found; the coach has read ten real cuts | NOT RUN | The first half passes (`test_cut_command.py`). The ten cuts wait for the PM. |
 | Node command: `uv run pytest packages/debate_core/tests tests/evals -k "cite or citation or quals"` | PASS | 1,732 passed, 2 expected failures that predate this task |
 
@@ -370,6 +391,8 @@ The Goal stays `InProgress`.
 
 ## Deviations from the spec
 
+* **ld-015's gold changed after the recording, not before it.** Ruling 7 asked for the gold first. I asked the coach before the recording, and the answer came in the
+  same message as its output. It adds 0.038 to the golden quals, and ac3 passes without it.
 * **A full text offered only as a PDF is not read.** Only an HTML one is. The proposal counted 7 landing pages in the dev store as
   sources this could help; those that link only a PDF are not helped.
 * **`cut_presenter.py` was not in the task's packages.** Ruling 6 needs it, so I added it to the list in the spec.
@@ -379,14 +402,14 @@ The Goal stays `InProgress`.
 
 | Check | Result |
 |---|---|
-| The affected set, once: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Stopped at its 600-second limit, at 91%.** All 16,141 tests that ran passed. By working agreement 10 the rest goes to the pull request's `ci`. The Mac was busy, partly with my own type check. |
+| The affected set: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, after the last code change | **19,004 passed, 2 expected failures, none failed.** Its slow pass then showed all 42 tests passing, but the 600-second limit stopped it before pytest printed its closing line, so it exited 124. An earlier run, before the recording, was stopped at 91% with no failure. |
 | The changed test files, by name | 524 passed: 110 in `tests/evals/cites`, 322 in `debate_core`, 92 in `test_cut_command.py` |
 | `ruff format`, `ruff check`, `pyright` on the whole project, `lint-imports` | Clean; 24 import contracts kept |
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py`, `docs_index.py --check-descriptions`, `lock_prompts.py --check` | Pass |
 | The branch searched for the second set's 77 private terms | None found |
 
-**Left to the pull request's `ci`,** which must be green before the merge: the last 9% of the affected set and its slow tests,
-`tests/smoke`, and `packages/debate_cli/tests/bucket_mode`.
+**Left to the pull request's `ci`,** which must be green before the merge: `tests/smoke` and
+`packages/debate_cli/tests/bucket_mode`.
 
 ## PM review
 

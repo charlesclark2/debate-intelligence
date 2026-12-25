@@ -6,23 +6,81 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named` |
-| Session status | PARTIAL: a proposal, answered by Charlie on 2026-12-25, waiting for the PM's ruling |
+| Session status | PARTIAL: built up to the files held for `v1-e09-t42`, which is not on dev yet |
 
 ## Summary
 
-**This is a proposal. No code is written, no request was made to a site or a model, and nothing stored was changed.**
+**The extractor, the check, the re-extraction, the job record and the coach's list are built. A cut does not run the check
+yet.** That last step is in four files the PM told this task to leave until `v1-e09-t42` is on dev. It was not on
+2026-12-25, so this session stops here.
 
-* **The cause is confirmed on the stored ar5iv page.** The extractor dropped the boxed story and both epigraphs. The
-  page's own bytes hold all three.
-* **It is not one card.** Of the 126 cards on this Mac cut from web pages, 25 pass over something of the article's that
-  their snapshot lacks. On 12 of them it is only picture captions. **On 11 it is article text**: section headings,
-  list items, a quote, a post, the box. On 2 it is a pull quote that repeats the article.
-* **The golden cards are clean.** Inside the coach's passages, the only text missing is ads, newsletter forms and links to
-  other stories.
-* **What I would build:** keep today's extractor and put back what it dropped, in its place, for the kinds the coach
-  counts as the article. A separate check then compares each new card with the page itself and names what is still missing.
-* **What is needed now:** the PM's [six rulings](#questions-for-the-pm). Charlie has [answered](#what-counts-as-the-article-charlies-answers)
-  what counts as the article.
+* **The boxed story is back.** On the stored ar5iv page all nine boxes come back, in place, with no piece lacking.
+* **On the 126 web cards in the dev store,** 10 gain what they lacked, 22 blocks in all. I read all 22: none is an ad, a
+  related link or navigation. One more card lacks two list items; the check names them. Nothing is missing unnamed.
+* **The golden cards do not change.** None of their 32 web pages gains or loses a word.
+* **Older cards still verify.** All 147 stored cards get the verdict they had.
+* **Still to do,** once `v1-e09-t42` is on dev: [the held part](#what-is-held-for-v1-e09-t42).
+
+The proposal the PM ruled on is [below](#the-proposal-the-specs-five-questions), as it was written, with two counts corrected.
+
+## The PM's ruling, 2026-12-25
+
+GO on all six questions. The spec carries them under "What was ruled". In short:
+
+1. Keep trafilatura, put back what it dropped, add the separate check. An unclear block is named, never put in.
+2. A recent page may be extracted again from its stored bytes: no request, a new snapshot, the old one untouched.
+3. The check is a warning. It leaves the card's status alone and stays out of the Word file.
+4. `debate_workers` is in; `debate_api` is out. The web's part here is the job record, with kinds and counts only.
+5. ac4 also covers the 126 dev cards.
+6. Footnotes and running lines in PDFs are a new task.
+
+## What was built
+
+| Part | Where | What it does |
+|---|---|---|
+| Putting text back | [`page_blocks.py`](../../packages/debate_core/src/debate_core/integrations/page_blocks.py), called by `html_extractor.py` | Lines the page up with what trafilatura kept, and puts back a dropped block that is the article's and stands among its paragraphs. The version is now `html-2` |
+| The check | `PageTextPassageCheck` in the same file, behind a [port](../../packages/debate_core/src/debate_core/application/ports/passage_check.py) | Reads the stored page's bytes itself and names, by kind and length, what the passage goes past. Says "could not be checked" for a PDF, pasted text, or a page that does not match |
+| Newer rules on a stored page | `article_service.py` | A recent page made with older rules is extracted again from its stored bytes. If the bytes are missing, or the new rules refuse the page, today's snapshot is the answer and the reason says so |
+| The job record | `cut_jobs/record.py` and the DynamoDB store | Can keep the kinds and counts. A record without them still reads. The worker does not fill it yet |
+| The coach's list | [`list_cards_missing_text.py`](../../scripts/list_cards_missing_text.py) | Runs the check over a store, reading only. Refuses to write inside a repository, and prints only counts |
+
+A block judged unclear is never put in. The check names it, so a person decides. The same goes for a box at the end of one part
+of a page, where a site usually sets its strip of other stories.
+
+### What is held for `v1-e09-t42`
+
+* `card_service.py` and `card_types.py`: run the check after the cut, and carry its answer in the result.
+* `cut_presenter.py` and `test_cut_command.py`: the terminal's warning in plain words, and counts only in the JSON.
+* Everything that needs those: the worker passing the counts to the job record, and wiring the check into the CLI's and the
+  worker's containers. The CLI's `container.py` is not in the spec's packages, so that will be a small addition to the spec.
+* The CLI's README, which `v1-e09-t42` also changes: the warning, and that a recent page may be extracted again.
+
+## Measured on the built version
+
+Offline, on copies or reading only. Counts only.
+
+| | Golden and kritik cards | Dev store |
+|---|---|---|
+| Web pages read | 32 | 158 |
+| The old rules give the stored text again | 32 | 153 |
+| Pages that gain text | 0 | 25, with 624 blocks |
+| Paragraphs changed, moved or repeated | 0 | 0 |
+| Web cards | 32 | 126 |
+| Cards that gain text inside their range | 0 | 10, with 22 blocks |
+| Cards still lacking text, all named | 0 | 1, with 2 list items (211 characters) |
+| Cards the check could not compare | 0 | 0 |
+
+* **Extraction miss is unchanged on every golden card,** because no golden page's text changes. Saved evaluation pages were not
+  touched. The two other kritik cards were saved as plain text, so these rules do not apply to them.
+* **Read by hand:** the 22 blocks put inside a card, and everything the check left unnamed inside one. The 22 are headings, the
+  boxed story, epigraphs, post text and signatures, list leads and a pull quote. The unnamed text is captions, related links,
+  sign-up lines, repeated quotes and a keyword line.
+* **I did not read** the other blocks put back outside any card's range.
+* **5 dev pages** come out differently under the old rules than when they were stored. I did not find out why.
+* **Older cards:** 69 verified and 78 unverified before, and the same 69 and 78 now.
+* **Time:** about 0.08 seconds a page, and 0.7 on the largest.
+
+**It cannot see** text inside pictures or embedded frames, text a page hides until its reader clicks, or a formula's symbols.
 
 ## The cause on the page where it was seen
 
@@ -67,15 +125,19 @@ written as code ([follow-up](#follow-up-work)).
 | What the 25 cards lack | Cards | Characters |
 |---|---|---|
 | Captions, with the notes under figures | 14 | about 10,400 |
-| Section headings | 6 | 383 |
+| Section headings | 6, corrected to 4 | 383, corrected to 268 |
 | Pull quotes: 2 repeat the article, 1 says something new | 3 | 837 |
 | Words of list items | 2 | 506 |
 | A boxed story | 1 | 2,467 |
 | Epigraphs | 1 | 193 |
-| An embedded social media post | 1 | 310 |
+| Embedded social media posts | 1, corrected to 3 | 310, corrected to 398 |
 | Sidebars, tables, web footnotes | 0 | 0 |
 
 A card can be in more than one row.
+
+**Corrected while building.** Two of the headings stand just above their card's first word, so those cards lack nothing. Two cards
+have a post without the line that signs it. So 11 cards lack article text, as I said, but not quite the same 11. The caption rows and
+the 25 were not counted again.
 
 **Stored pages.** The dev store has 183 fetched pages, 158 of them web pages. By a rough automatic sort, up to 57 of the 158
 have lost article text somewhere, captions, tables, notes and repeats not counted. Captions are lost on 31, tables on 11
@@ -100,8 +162,8 @@ is treated like an ad.
 | 6 | A **table**, kept row by row | Yes | 0 |
 | 7 | A **footnote** | No | 0 web cards, 7 PDF cards |
 | 8 | A **caption**, of a photo or a chart | No: it belongs to a picture the card cannot show | 14 |
-| 9 | A **section heading** | Yes | 6 |
-| 10 | A **social media post** shown in the article | Yes: two cards already have the text of one | 1, and those 2 |
+| 9 | A **section heading** | Yes | 4 |
+| 10 | A **social media post** shown in the article | Yes: two cards already have the text of one, without its signature | 3 |
 
 * **On 7:** in a PDF, footnotes are in the text today, sometimes in the middle of a sentence. The "no" means they should come
   out, which is a separate piece of work ([PDFs](#4-pdfs)).
@@ -184,8 +246,8 @@ A script, `scripts/list_cards_missing_text.py`, runs the same check over every s
 * **It is written outside the repository,** under `~/.debate-intelligence`, since it holds tags. The report gives only counts.
 * **Nothing stored changes.** An old card keeps its text, its snapshot and its status. To fix one, the coach cuts it again.
 
-With Charlie's answers the list would have 11 cards today. The ar5iv card lacks 2,660 characters; the others lack
-from 35 to 310 each.
+The script is built. On the dev store it lists 11 of 147 cards. The ar5iv card lacks 2,657 characters; the others lack from 38 to
+310 each. Another 21 cards could not be checked, because they were cut from PDFs. 115 lack nothing.
 
 ## Files shared with `v1-e09-t42`
 
@@ -207,6 +269,8 @@ That task is being built now, and these files already have changes in its worktr
 
 ## Questions for the PM
 
+**All six were answered on 2026-12-25:** [the ruling](#the-pms-ruling-2026-12-25).
+
 1. **Build it as proposed: keep trafilatura, put back what it dropped, and add the separate check?** I recommend yes.
 2. **May a recent page be extracted again from its stored bytes when the extractor is newer?** I recommend yes. Otherwise the
    fix does not reach pages fetched just before it.
@@ -224,47 +288,91 @@ That task is being built now, and these files already have changes in its worktr
 
 | Node | Status | Notes |
 |---|---|---|
-| `boxed-text-in-an-article-is-kept-or-nam` | Not started | Waits for the ruling |
+| `boxed-text-in-an-article-is-kept-or-nam` | Partly done | Everything but the [held part](#what-is-held-for-v1-e09-t42) |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the cause, the counts, and the coach's list recorded | PASS | [The cause](#the-cause-on-the-page-where-it-was-seen), [the counts](#how-often-it-happens) and [the coach's list](#what-counts-as-the-article-charlies-answers), answered 2026-12-25 |
-| ac2: each kind on the list is kept in its place | NOT RUN | No code before the ruling |
-| ac3: a card that passes over missing text says so | NOT RUN | No code before the ruling |
-| ac4: extraction miss no worse, old cards verify, the coach has his list | NOT RUN | Needs the build |
-| Node command | NOT RUN | No code changed |
+| ac1: the cause, the counts, and the coach's list recorded | PASS | [The cause](#the-cause-on-the-page-where-it-was-seen), [the counts](#how-often-it-happens) and [Charlie's answers](#what-counts-as-the-article-charlies-answers) |
+| ac2: each kind on the list is kept in its place, the rest stays out, under a new version | PASS | `test_html_extractor_set_off_text.py`: 8 kinds kept, 9 left out, 2 only named. The 8 failed first. Version `html-2` |
+| ac3: a card that passes over missing text says so when it is cut | NOT RUN | The check and the record's place for it are tested. The cut does not run the check until `v1-e09-t42` is on dev |
+| ac4: extraction miss no worse, old cards verify, the 126 cards, the coach has his list | NOT RUN | [All measured](#measured-on-the-built-version) and met, except the list: Charlie has the [command](#operator-follow-ups), not yet the file |
+| Node command | PASS | `pytest packages/debate_core/tests/integrations packages/debate_core/tests/evidence -k "extract or paragraph"`: 661 passed, 1 expected failure that was there before |
 
 The Goal stays `InProgress`.
 
-## Files changed
-
-This report only.
-
 ## Tests added and removed
 
-None. No code changed, so no tests were run.
+**50 added, none removed, about 4.5 seconds** in one process. About 3 of them are the job record's three new cases against
+the DynamoDB stand-in.
+
+| Shown failing first | Result |
+|---|---|
+| Set-off text, against the old extractor | 9 failed, 9 passed. The 9 kinds left out were left out already |
+| The check, against one that finds nothing | 8 failed, 11 passed |
+| Extracting again, and the version comparison | 4 failed |
+| The job record's DynamoDB cases | 3 failed |
+| The list script | Failed on its order |
+
+**Then 23 planted breaks, all caught.** The first round missed three: a repeated quote with one word changed, a page that holds only
+part of the passage, and a box at the end of a part of a page. I changed the tests to cover them. The breaks also show that the cases
+which passed at first can fail.
+
+## Checks
+
+| Command | Result |
+|---|---|
+| `scripts/affected_tests.py --run --slow` | 583 files, 18,379 passed in 379 s; 6 slow files, 42 passed in 48 s |
+| `pyright`, whole project | 0 errors |
+| `ruff check` and `ruff format --check` | Clean |
+| `lint-imports` | 24 kept, 0 broken |
+| `check_thin_handlers.py`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | All pass |
+
+**Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. No file in either was changed. The
+affected set runs again after the held part is built.
+
+## Files changed
+
+* **`debate_core`:** new `integrations/page_blocks.py`, `integrations/page_markup.py` (moved out of `html_extractor.py`),
+  `retrieval/passage_check.py` and `application/ports/passage_check.py`. Changed: `html_extractor.py`, `pdf_extractor.py`,
+  `extraction.py`, `article_service.py`, `ports/providers.py`, `cut_jobs/record.py`, `integrations/cut_jobs`, and the test fakes and
+  contracts.
+* **`scripts`:** new `list_cards_missing_text.py`. `golden_snapshots.py` now shares its read-only opening of a store with it.
+* **The spec and this report.**
 
 ## Deviations from the spec
 
-None in what was done. The spec's packages leave out the web's side of the check (question 4).
+* **ac3 is not finished,** as the PM ordered: the files wait for `v1-e09-t42`.
+* **`ports/providers.py` is changed here and in `v1-e09-t42`.** The proposal did not name it as shared. This task adds one method,
+  `ContentExtractor.is_outdated`, so the sync may need a small merge there.
 
 ## Decisions and assumptions
 
-* **The dev store was copied to a scratch folder** and read there. The stored pages were only read.
+* **A table's row is one paragraph,** its cells joined by a space, so no character is added that the page does not have.
+* **The check names even one missing word** inside a paragraph the snapshot kept.
 * **"The team's stored pages" are the ones on this Mac:** the coach's own cuts in dev.
 * **No site but ar5iv is named here,** because the others show what the coach is researching.
 
 ## Operator follow-ups
 
-None. The ar5iv page was already stored, so no fetch is needed.
+**The coach's list.** It reads the store, changes nothing and takes under a minute. It prints three counts and the path of the
+list, which should say 11 cards lack text. Do not paste the list itself anywhere: it has the cards' tags.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+.venv/bin/python scripts/list_cards_missing_text.py --store ~/.debate-research/dev
+```
+
+The list is `~/.debate-intelligence/cards-missing-text.md`. **Cut those cards again only after this task is merged and
+installed:** today's installed build would drop the same text.
 
 ## Follow-up work
 
+* **PDF footnotes and running lines** inside passages: a new task, by the PM's ruling 6.
+* **`v1-e42-t04` shows the warning on the web's page.** The PM is adding that to its spec.
 * **Formulas are rewritten as code.** One card has `\(6\sigma\)` where the page shows 6σ. Formulas set on their own line are
   lost on 2 stored pages. For `v1-e09-t21`, or a task of its own.
-* **PDF footnotes and unrecognized running lines** inside passages: question 6.
 * **The installed CLI runs newer extraction libraries than the lock file:** trafilatura 2.4.0 against 2.3.1. The ar5iv page
   comes out the same under both. I did not compare the other pages.
 

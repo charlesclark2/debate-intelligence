@@ -14,7 +14,11 @@ storage arrive in its constructor (architecture proposal §6), and the compositi
    publisher snapshot that was fetched from the URL.
 3. **Re-fetch policy.** When that article's last retrieval was readable, less than
    `articles.refetch_after_hours` ago, and it has a publisher snapshot, it is answered from that
-   snapshot with no fetch at all. `refresh=True` (the CLI's `--refresh`) skips this step.
+   snapshot with no fetch at all. `refresh=True` (the CLI's `--refresh`) skips this step. A snapshot
+   made under older extraction rules is first extracted again from its own stored bytes (v1-e09-t44):
+   text those rules left out arrives as a new snapshot, still with no fetch, and the old one stays
+   for the cards cut from it. When that cannot be done the stored snapshot is the answer, and the
+   outcome's reason says why.
 4. **Fetch** the URL as given, or the destination a link wrapper literally carries
    (:func:`~debate_core.retrieval.fetch_target_url`), through the
    :class:`~debate_core.application.ports.providers.ArticleFetcher` port (v1-e04-t02). Never a host
@@ -136,7 +140,7 @@ from datetime import datetime
 from typing import Final
 
 from debate_core.application.article_lookup import article_holding_a_retrieval_first
-from debate_core.application.errors import DomainError
+from debate_core.application.errors import DomainError, NotFound
 from debate_core.application.ports.persistence import ARTICLE_IDENTIFIER_NAMES, ArticleRepository
 from debate_core.application.ports.providers import ArticleFetcher, Clock, ContentExtractor, IdGenerator
 from debate_core.application.settings import ArticleSettings
@@ -217,6 +221,10 @@ class NoUserSuppliedCopy(DomainError):
         self.url = url
         self.canonical_url = canonical_url
         super().__init__(f"no user-supplied copy of {canonical_url} is stored")
+
+
+def _made_with_older_rules(why: str) -> str:
+    return f"the stored snapshot is the answer, made with older extraction rules, because {why}"
 
 
 def access_thresholds(settings: ArticleSettings) -> AccessThresholds:
@@ -315,8 +323,9 @@ class ArticleService:
         known = await self._find_article(key, _identifiers((url, target)), fetched_urls=(target, key))
 
         if known is not None and not refresh:
-            fresh = await self._fresh_snapshot(known, started)
-            if fresh is not None:
+            stored_answer = await self._fresh_snapshot(known, started)
+            if stored_answer is not None:
+                fresh, how = await self._under_the_rules_of_today(known, stored_answer)
                 age_hours = (started - known.updated_at).total_seconds() / 3600
                 return self._finish(
                     started,
@@ -327,13 +336,12 @@ class ArticleService:
                         access_status=AccessStatus.ACCESSIBLE,
                         reason=(
                             f"Last read {age_hours:.1f} hours ago, within the "
-                            f"{self._settings.refetch_after_hours:g}-hour re-fetch age; the stored "
-                            "snapshot is the answer"
+                            f"{self._settings.refetch_after_hours:g}-hour re-fetch age; {how}"
                         ),
                         rules_version=None,
                         decision=None,
                         fetched=False,
-                        snapshot_reused=True,
+                        snapshot_reused=fresh is stored_answer,
                         requested_url=url,
                         canonical_url=known.canonical_url,
                         fetch_url=None,
@@ -454,6 +462,44 @@ class ArticleService:
         if now - article.updated_at >= self._settings.refetch_after:
             return None
         return await self._newest(article.article_id, ProvenanceMode.PUBLISHER_RETRIEVED)
+
+    async def _under_the_rules_of_today(
+        self, article: Article, stored: SourceSnapshot
+    ) -> tuple[SourceSnapshot, str]:
+        """`stored`, or a new snapshot of its bytes when they were extracted under older rules; and which.
+
+        Nothing is fetched, and `stored` is never changed: cards cut from it verify against it.
+        """
+        if not self._extractor.is_outdated(stored.extractor_version):
+            return stored, "the stored snapshot is the answer"
+        try:
+            loaded = await self._snapshots.load(stored)
+        except NotFound:
+            return stored, _made_with_older_rules("the stored bytes are missing")
+        url = stored.retrieved_url or stored.canonical_url
+        page = FetchResult(
+            requested_url=url,
+            final_url=url,
+            status_code=200,
+            content_type=stored.content_type,
+            body=loaded.raw_bytes,
+            elapsed_ms=0.0,
+            fetched_at=stored.retrieved_at,
+        )
+        extraction = self._extract(page)
+        if (
+            not isinstance(extraction, ExtractedContent)
+            or self._classifier.classify(page, extraction).status is not AccessStatus.ACCESSIBLE
+        ):
+            return stored, _made_with_older_rules("the newer rules refuse the page")
+        snapshot, unchanged = await self._publisher_snapshot(
+            article.article_id, article.canonical_url, page, extraction
+        )
+        if unchanged:
+            return stored, "the stored snapshot is the answer"
+        return await self._articles.save_snapshot(
+            snapshot
+        ), "its stored page was extracted again with newer rules"
 
     async def _newest(self, article_id: str, provenance: ProvenanceMode) -> SourceSnapshot | None:
         snapshots = await self._articles.list_snapshots(article_id)

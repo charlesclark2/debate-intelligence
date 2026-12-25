@@ -41,6 +41,7 @@ Raw strings as the page states them, unverified: the title from the article's JS
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -83,7 +84,12 @@ __all__ = [
 PRIMARY_NAME: Final = "trafilatura"
 FALLBACK_NAME: Final = "readability-lxml"
 HTML_RULES_VERSION: Final = "html-2"
-"""Bumped whenever this module changes what text a page produces with the same libraries."""
+"""Bumped whenever this module changes what text a page produces with the same libraries.
+
+A recently fetched page stored under a lower number is extracted again from its stored bytes, as a new
+snapshot (:meth:`TrafilaturaExtractor.is_outdated`)."""
+_RULES_IN_A_VERSION: Final = re.compile(r"/html-(\d+)\+")
+"""The rules' number in a snapshot's `extractor_version`: `<library>/html-<number>+<libraries>`."""
 
 DEFAULT_MINIMUM_CHARACTERS: Final = 250
 """trafilatura's own minimum extracted size; below it the fallback runs."""
@@ -131,6 +137,11 @@ class TrafilaturaExtractor:
             f"{HTML_RULES_VERSION}+trafilatura-{version('trafilatura')}"
             f"+readability-lxml-{version('readability-lxml')}+lxml-{version('lxml')}"
         )
+
+    def is_outdated(self, extractor_version: str) -> bool:
+        """Whether `extractor_version` names an older version of these rules, whatever its libraries."""
+        made_under = _RULES_IN_A_VERSION.search(extractor_version)
+        return made_under is not None and int(made_under[1]) < int(HTML_RULES_VERSION.removeprefix("html-"))
 
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         if document_kind(fetched) is not DocumentKind.HTML:

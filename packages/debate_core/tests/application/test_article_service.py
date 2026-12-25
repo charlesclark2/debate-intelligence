@@ -61,6 +61,8 @@ from debate_core.retrieval.extraction import (
     EncryptedDocument,
     ExtractedContent,
     ExtractionError,
+    ExtractionQuality,
+    UnreadableDocument,
     UnverifiedMetadataHints,
 )
 from debate_core.retrieval.fetch_types import (
@@ -139,10 +141,15 @@ class ScriptedExtractor:
         self.hints: dict[str, UnverifiedMetadataHints] = {}
         self.refusals: dict[str, ExtractionError] = {}
         self.extracted: list[str] = []
+        self.newer_rules_add: str | None = None
+        """A paragraph a newer version of the rules finds on every page; None before there is one."""
 
     @property
     def name(self) -> str:
         return self._inner.name
+
+    def is_outdated(self, extractor_version: str) -> bool:
+        return self.newer_rules_add is not None and extractor_version == f"{self.name}/{self._inner.version}"
 
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         self.extracted.append(fetched.final_url)
@@ -150,6 +157,17 @@ class ScriptedExtractor:
         if refusal is not None:
             raise refusal
         content = self._inner.extract(fetched)
+        if self.newer_rules_add is not None:
+            paragraphs = (*content.paragraphs, self.newer_rules_add)
+            content = ExtractedContent(
+                paragraphs=paragraphs,
+                extractor_name=content.extractor_name,
+                extractor_version="fake-2.0.0",
+                metadata_hints=content.metadata_hints,
+                quality=ExtractionQuality(
+                    character_count=sum(map(len, paragraphs)), paragraph_count=len(paragraphs)
+                ),
+            )
         hints = self.hints.get(fetched.final_url)
         return content if hints is None else content.evolve(metadata_hints=hints)
 
@@ -172,6 +190,7 @@ class World:
     service: ArticleService
     articles: ArticleRepository
     blobs: InMemorySnapshotStore
+    snapshots: SnapshotService
     fetcher: SlowFetcher
     extractor: ScriptedExtractor
     clock: FixedClock
@@ -190,9 +209,10 @@ def build_world(
     blobs = InMemorySnapshotStore()
     fetcher = SlowFetcher(clock)
     extractor = ScriptedExtractor()
+    snapshots = SnapshotService(blobs=blobs, clock=clock, id_generator=ids)
     service = ArticleService(
         articles=articles,
-        snapshots=SnapshotService(blobs=blobs, clock=clock, id_generator=ids),
+        snapshots=snapshots,
         fetcher=fetcher,
         extractor=extractor,
         clock=clock,
@@ -200,7 +220,7 @@ def build_world(
         settings=settings if settings is not None else ArticleSettings(),
         max_user_text_bytes=max_user_text_bytes,
     )
-    return World(service, articles, blobs, fetcher, extractor, clock)
+    return World(service, articles, blobs, snapshots, fetcher, extractor, clock)
 
 
 # --------------------------------------------------------------------------------------------
@@ -598,6 +618,60 @@ def test_dedupe_within_the_refetch_age_makes_no_fetch_call() -> None:
     assert (
         again.reason
         == "Last read 168.0 hours ago, within the 168-hour re-fetch age; the stored snapshot is the answer"
+    )
+
+
+BOXED = "A box the older rules left out says the fourth region has since signed a storage contract."
+
+
+def test_a_recent_page_is_extracted_again_from_its_stored_bytes_when_the_rules_are_newer() -> None:
+    world = build_world()
+    world.fetcher.add(ARTICLE_URL, BODY)
+    first = run(world.service.retrieve(ARTICLE_URL)).snapshot
+    assert first is not None
+    world.extractor.newer_rules_add = BOXED
+    world.clock.advance(timedelta(hours=1))
+
+    again = run(world.service.retrieve(ARTICLE_URL))
+
+    assert world.fetcher.requested_urls == [ARTICLE_URL]
+    assert (again.fetched, again.snapshot_reused) == (False, False)
+    assert again.snapshot is not None
+    assert again.snapshot.snapshot_id != first.snapshot_id
+    assert again.snapshot.extractor_version == "fake-extractor/fake-2.0.0"
+    assert again.snapshot.normalized_text_hash == sha256("\n\n".join((*PARAGRAPHS, BOXED)).encode())
+    # The page is as old as it was: the same bytes, read at the same time.
+    assert (again.snapshot.sha256, again.snapshot.retrieved_at) == (first.sha256, first.retrieved_at)
+    assert again.reason == (
+        "Last read 1.0 hours ago, within the 168-hour re-fetch age; its stored page was extracted again "
+        "with newer rules"
+    )
+    # A card cut from the first snapshot still verifies: its record and its text are as they were.
+    assert run(world.articles.get_snapshot(first.snapshot_id)) == first
+    assert run(world.snapshots.load(first)).normalized.text == TEXT
+    # Once is enough.
+    third = run(world.service.retrieve(ARTICLE_URL))
+    assert (third.snapshot, third.snapshot_reused) == (again.snapshot, True)
+
+
+@pytest.mark.parametrize("trouble", ["the stored bytes are missing", "the newer rules refuse the page"])
+def test_a_recent_page_that_cannot_be_extracted_again_is_answered_as_stored_and_says_so(trouble: str) -> None:
+    world = build_world()
+    world.fetcher.add(ARTICLE_URL, BODY)
+    first = run(world.service.retrieve(ARTICLE_URL)).snapshot
+    assert first is not None
+    world.extractor.newer_rules_add = BOXED
+    if trouble == "the stored bytes are missing":
+        world.blobs.lose(first.raw_blob_key)
+    else:
+        world.extractor.refusals[ARTICLE_URL] = UnreadableDocument("it does not parse")
+
+    again = run(world.service.retrieve(ARTICLE_URL))
+
+    assert (again.snapshot, again.fetched, again.snapshot_reused) == (first, False, True)
+    assert again.reason == (
+        "Last read 0.0 hours ago, within the 168-hour re-fetch age; the stored snapshot is the answer, made "
+        f"with older extraction rules, because {trouble}"
     )
 
 

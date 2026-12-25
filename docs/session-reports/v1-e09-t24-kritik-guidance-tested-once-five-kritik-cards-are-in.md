@@ -292,7 +292,12 @@ ruling is for the kritik set only. A test was added, shown failing, and both che
 | `test_card_type_guidance.py`, the model tests, and two evidence files | 1071 passed |
 | `ruff check scripts tests`, `pyright`, `lint-imports` | clean; 0 errors; 24 kept |
 | `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | OK |
-| The affected set | NOT RUN yet: it runs once, before the final report, after the sync with `v1-e09-t43` |
+| **After the sync with `v1-e09-t43` (2026-12-25):** | |
+| `ruff check .`, `ruff format --check .`, `pyright`, `lint-imports` | clean; clean; 0 errors; 24 kept |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev`, `lock_prompts.py --check` | OK |
+| `import_golden_card.py check --snapshots` on both sets; `--render-expected --check` on the kritik set | 6 of 6 and 31 of 31, clean; 6 compared, 0 differ |
+| The affected set: `scripts/affected_tests.py --run --slow` | 192 of 901 test files: 7209 passed in 155 s, and the slow tests, 13 passed in 20 s |
+| Left to the pull request's CI | 8 test files, 39 tests, in `tests/smoke` and the CLI's `bucket_mode` |
 
 ## Deviations from the spec
 

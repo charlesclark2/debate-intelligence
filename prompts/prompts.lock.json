@@ -63,6 +63,11 @@
         "body_sha256": "733c09719d60e38966fd96f8dc14f68e095a8deeb4a3604c72f2f9943500d5e6",
         "output_schema": "debate_core.evidence.selection_contract.CardSelection",
         "task_class": "complex_reasoning"
+      },
+      "1.5.0": {
+        "body_sha256": "310c7ced6ae68609075cdf5daaa9c2109db3cff96cd5b11c3a5e18fe0b519bfa",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
       }
     },
     "landscape.classify_block": {

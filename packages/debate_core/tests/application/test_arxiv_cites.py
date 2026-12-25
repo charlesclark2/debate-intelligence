@@ -63,6 +63,9 @@ class FakeFetcher:
         self.fails = fails
         self.asked: list[str] = []
 
+    async def fetch_once(self, url: str) -> FetchResult:
+        raise AssertionError("the page that states the cite is asked for as any page is, with its retries")
+
     async def fetch(self, url: str) -> FetchResult:
         self.asked.append(url)
         if self.fails == "raises":

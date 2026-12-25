@@ -184,6 +184,14 @@ def out(tmp_path: Path) -> Path:
     return tmp_path / "out.docx"
 
 
+class LeavesTheCiteAsItIs(CountingRouter):
+    """The committed answers, and for `cite.choose`, which has none, an answer that changes nothing."""
+
+    async def generate_structured(self, task_class: Any, prompt: Any, schema: Any, params: Any = None) -> Any:
+        inner = ScriptedModelRouter([{}]) if prompt.prompt_id == "cite.choose" else self.inner
+        return await inner.generate_structured(task_class, prompt, schema, params)
+
+
 def cut(*arguments: str, json_output: bool = False) -> Result:
     return runner.invoke(create_app(), [*(["--json"] if json_output else []), "cut", *arguments])
 
@@ -322,6 +330,26 @@ def test_a_cut_says_how_many_characters_joining_its_passages_kept_when_they_are_
     shown = " ".join(re.sub(r"[│┃|]", " ", person.stdout).split())
     assert ("102 characters lie between the passages the model chose" in shown) is said
     assert script.get("characters_joined") == (102 if said else None)
+
+
+def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The news page says nothing of its author's work, and the model is scripted to change nothing."""
+    plain = envelope(cut_news(tmp_path / "plain.docx", json_output=True))["data"]
+    assert "authors_without_credentials" not in plain, "nothing looked, so nothing is said"
+
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
+    seams.router = LeavesTheCiteAsItIs(FakeModelRouter(MODEL_OUTPUTS))
+    person = cut_news(tmp_path / "person.docx")
+    script = cut_news(tmp_path / "script.docx", json_output=True)
+
+    shown = " ".join(re.sub(r"[│┃|]", " ", person.stdout).split())
+    assert "none were found for Dana Whitfield: no page read for this cite states one" in shown
+    assert envelope(script)["data"]["authors_without_credentials"] == ["Dana Whitfield"]
+    for name in ("person.docx", "script.docx"):
+        assert "none were found" not in "\n".join(p.text for p in read_paragraphs(tmp_path / name))
+        assert "without_credentials" not in json.dumps(embedded_manifest(tmp_path / name))
 
 
 def test_the_embedded_manifest_verifies_against_the_stored_snapshot(

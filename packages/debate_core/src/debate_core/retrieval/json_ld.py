@@ -10,6 +10,8 @@ Until v1-e06-t01 the first two carried a copy each of this walk.
 :func:`json_ld_nodes` parses each block and yields every top-level node, then the members of its
 `@graph`, in page order. A block that is not JSON is skipped, as is anything in it that is not an
 object. Nothing deeper is walked: an `author` or `publisher` inside a node is that node's business.
+:func:`json_ld_people` is the exception, for what a page says of its author (v1-e09-t42): every node typed
+`Person`, however deep.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ import json
 from collections.abc import Iterable, Iterator
 from typing import Any, cast
 
-__all__ = ["json_ld_nodes", "json_ld_types"]
+__all__ = ["json_ld_nodes", "json_ld_people", "json_ld_types"]
 
 
 def json_ld_nodes(blocks: Iterable[str]) -> Iterator[dict[str, Any]]:
@@ -48,3 +50,25 @@ def json_ld_types(node: dict[str, Any]) -> frozenset[str]:
     if isinstance(declared, list):
         return frozenset(item for item in cast(list[object], declared) if isinstance(item, str))
     return frozenset()
+
+
+def json_ld_people(blocks: Iterable[str]) -> Iterator[dict[str, Any]]:
+    """Every node typed `Person` in `blocks`, at any depth, in page order; non-JSON blocks skipped.
+
+    A line break inside a string is not JSON, and many sites write one in an author's description, so it is
+    read as they meant it.
+    """
+    for block in blocks:
+        try:
+            waiting: list[object] = [json.loads(block, strict=False)]
+        except (ValueError, RecursionError):
+            continue
+        while waiting:
+            node = waiting.pop(0)
+            if isinstance(node, dict):
+                typed = cast(dict[str, Any], node)
+                if "Person" in json_ld_types(typed):
+                    yield typed
+                waiting[:0] = typed.values()
+            elif isinstance(node, list):
+                waiting[:0] = cast(list[object], node)

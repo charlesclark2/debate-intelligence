@@ -73,7 +73,7 @@ def test_a_page_whose_json_ld_states_everything_scores_in_full(world: InventedWo
         "quals_present": True,
         "quals_words": 10,
         "cite_score": 1.0,
-        "integrity": {"model_verified": 0, "model_unnamed": 0},
+        "integrity": {"model_verified": 0, "model_unnamed": 0, "quals_unstated": 0},
     }
 
 
@@ -99,7 +99,7 @@ def test_a_think_tank_page_takes_htmldates_day_and_has_no_quals(world: InventedW
         "quals_present": False,
         "quals_words": None,
         "cite_score": pytest.approx(0.8),
-        "integrity": {"model_verified": 0, "model_unnamed": 0},
+        "integrity": {"model_verified": 0, "model_unnamed": 0, "quals_unstated": 0},
     }
     # The DOI is not in the local cache: the lookup fails offline and the page's metadata stands.
     assert (pf_run.resolution.doi, pf_run.resolution.crossref) == (PF_DOI, CrossrefOutcome.FAILED)

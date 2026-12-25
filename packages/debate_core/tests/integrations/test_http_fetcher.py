@@ -645,6 +645,20 @@ async def test_retry_a_connection_that_never_succeeds_ends_as_a_transport_error(
     assert web.requested.count(ARTICLE) == 3
 
 
+async def test_retry_a_page_asked_for_once_is_not_tried_again_and_its_robots_txt_still_is(
+    fetcher: HttpArticleFetcher, web: Web
+) -> None:
+    web.router.get(ROBOTS).mock(side_effect=[httpx.Response(503), httpx.Response(404)])
+    web.router.get(ARTICLE).respond(503)
+
+    once = await fetcher.fetch_once(ARTICLE)
+
+    assert (once.status_code, web.requested.count(ARTICLE)) == (503, 1)
+    await fetcher.fetch(ARTICLE)
+    assert web.requested.count(ROBOTS) == 2, "read as for any fetch, since later fetches use it"
+    assert web.requested.count(ARTICLE) == 1 + 3, "the next fetch has its retries"
+
+
 @pytest.mark.parametrize("max_retries", [0, 1, 4])
 async def test_retry_attempts_are_bounded_by_max_retries(
     build: Callable[..., HttpArticleFetcher], web: Web, max_retries: int

@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.cite_pages import CitePage, CitePageUnavailable
-from debate_core.application.ports.providers import ArticleFetcher
+from debate_core.application.ports.providers import OneTryArticleFetcher
 from debate_core.domain import UtcDatetime
 
 __all__ = ["CITE_PAGES_DIRECTORY", "FileCitePages"]
@@ -40,12 +40,13 @@ class _SavedPage(BaseModel):
     retrieved_at: UtcDatetime
     sha256: str
     body_base64: str
+    final_url: str | None = None
 
 
 class FileCitePages:
     """Cite pages in one directory, created on first write."""
 
-    def __init__(self, directory: Path, *, fetcher: ArticleFetcher | None = None) -> None:
+    def __init__(self, directory: Path, *, fetcher: OneTryArticleFetcher | None = None) -> None:
         self._directory = directory
         self._fetcher = fetcher
 
@@ -58,21 +59,21 @@ class FileCitePages:
             body = base64.b64decode(stored.body_base64, validate=True)
         except (OSError, UnicodeDecodeError, ValidationError, binascii.Error):
             return None
-        page = CitePage(stored.url, stored.content_type, stored.retrieved_at, body)
+        page = CitePage(stored.url, stored.content_type, stored.retrieved_at, body, stored.final_url)
         return page if page.url == url and page.sha256 == stored.sha256 else None
 
-    async def fetch(self, url: str) -> CitePage:
+    async def fetch(self, url: str, *, once: bool = False) -> CitePage:
         if self._fetcher is None:
             raise CitePageUnavailable("it is not saved on this machine")
         try:
-            fetched = await self._fetcher.fetch(url)
+            fetched = await (self._fetcher.fetch_once(url) if once else self._fetcher.fetch(url))
         except ProviderUnavailable as failure:
             raise CitePageUnavailable(str(failure)) from failure
         if fetched.error is not None:
             raise CitePageUnavailable(fetched.error.message)
         if fetched.status_code != 200 or not fetched.body:
             raise CitePageUnavailable("the site sent no page")
-        return CitePage(url, fetched.content_type, fetched.fetched_at, fetched.body)
+        return CitePage(url, fetched.content_type, fetched.fetched_at, fetched.body, fetched.final_url)
 
     def keep(self, page: CitePage) -> None:
         self._directory.mkdir(parents=True, exist_ok=True)
@@ -82,6 +83,7 @@ class FileCitePages:
             retrieved_at=page.retrieved_at,
             sha256=page.sha256,
             body_base64=base64.b64encode(page.body).decode("ascii"),
+            final_url=page.final_url,
         )
         handle, temporary = tempfile.mkstemp(dir=self._directory, prefix=".", suffix=".tmp")
         try:

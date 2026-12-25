@@ -47,7 +47,8 @@ def folder(tmp_path: Path) -> Path:
 
 
 def run_set(folder: Path, *extra: str) -> int:
-    return harness.main(["--set", "arxiv-and-reports", "--set-folder", str(folder), "--arm", "today", *extra])
+    where = ["--set-folder", str(folder), "--author-pages", str(folder / "author-pages")]
+    return harness.main(["--set", "arxiv-and-reports", *where, "--arm", "today", *extra])
 
 
 def test_a_run_keeps_its_report_in_the_folder_and_says_the_score_is_provisional(
@@ -84,6 +85,25 @@ def test_reports_of_different_sets_are_never_compared(
     golden.write_text(json.dumps(report), encoding="utf-8")
     assert harness.main(["--compare", str(golden), str(second)]) == 2
     assert "different sets, golden and arxiv-and-reports" in capsys.readouterr().err
+
+
+def test_another_gold_can_score_the_set_and_the_two_reports_are_never_compared(
+    folder: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """How a change to the gold is told from a change to the code."""
+    gold = json.loads((folder / "cite_gold.json").read_text(encoding="utf-8"))
+    gold["cases"]["ld-901"]["quals_keys"] = [["choir director"]]
+    before = tmp_path / "gold-before.json"
+    before.write_text(json.dumps(gold), encoding="utf-8")
+
+    assert run_set(folder) == 0
+    assert run_set(folder, "--arm", "before", "--gold-file", str(before)) == 0
+    now, then = (folder / "reports" / f"{arm}__arxiv-and-reports.json" for arm in ("today", "before"))
+    quals = [json.loads(p.read_text(encoding="utf-8"))["cards"][0]["scores"]["quals"] for p in (now, then)]
+
+    assert quals == [1.0, 0.0]
+    assert harness.main(["--compare", str(then), str(now)]) == 2
+    assert "scored on different golds" in capsys.readouterr().err
 
 
 def test_filling_replays_what_is_recorded_and_records_only_what_is_missing(

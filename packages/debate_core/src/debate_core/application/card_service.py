@@ -155,6 +155,7 @@ class CardService:
                 dict.fromkeys((*cut.failures, *failures_of(verification, saved, resolution.page_warning)))
             ),
             characters_joined=0 if selected is None else selected.characters_joined,
+            authors_without_credentials=resolution.authors_without_credentials,
         )
 
     async def _extract_and_mark(

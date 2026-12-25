@@ -32,18 +32,27 @@ from tests.evals.cites.metrics import CardScores, score_card
 from debate_core.application.citation_service import CitationResolution, CitationService
 from debate_core.application.cite_choice import CiteChooser
 from debate_core.application.errors import ProviderUnavailable
-from debate_core.application.ports.cite_pages import CitePages
+from debate_core.application.ports.cite_pages import CitePage, CitePages, CitePageUnavailable
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
 from debate_core.application.ports.page_metadata import PageMetadataReader
 from debate_core.application.ports.persistence import ArticleRepository
-from debate_core.application.snapshot_service import SnapshotService
-from debate_core.domain import AccessStatus, Article, ProvenanceMode, SourceSnapshot
+from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
+from debate_core.domain import AccessStatus, Article, Citation, ProvenanceMode, SourceSnapshot
+from debate_core.integrations.cite_pages import FileCitePages
 from debate_core.integrations.crossref_doi import DoiCache
+from debate_core.retrieval.author_notes import read_page
 from debate_core.testing.fakes.card_edit_log import InMemoryCardEditLog
 from debate_core.testing.fakes.clock_and_ids import FixedClock, SequentialIdGenerator
 from debate_core.testing.fakes.persistence import InMemoryArticleRepository, InMemorySnapshotStore
 
-__all__ = ["CachedDoiMetadata", "CiteRun", "ServiceFactory", "citation_service", "cite_groups"]
+__all__ = [
+    "CachedDoiMetadata",
+    "CiteRun",
+    "SavedCitePages",
+    "ServiceFactory",
+    "citation_service",
+    "cite_groups",
+]
 
 ServiceFactory = Callable[[ArticleRepository, SnapshotService], CitationService]
 """Builds the citation service one card is cited with, over that card's in-memory stores."""
@@ -75,6 +84,29 @@ class CachedDoiMetadata:
                 CROSSREF, f"{doi} is not in the local cache, and the eval never fetches"
             )
         return work
+
+
+class SavedCitePages:
+    """The cite pages saved in some folders, and which addresses a run looked for and did not find.
+
+    The eval never fetches, so a page that `cut` would have asked for is missing here: `wanted` holds its
+    address, for the operator to save. Private when the set is, so only its count goes into a report.
+    """
+
+    def __init__(self, *folders: Path) -> None:
+        self._folders = [FileCitePages(folder) for folder in folders]
+        self.wanted: list[str] = []
+
+    def saved(self, url: str) -> CitePage | None:
+        return next((page for folder in self._folders if (page := folder.saved(url)) is not None), None)
+
+    async def fetch(self, url: str, *, once: bool = False) -> CitePage:
+        if url not in self.wanted:
+            self.wanted.append(url)
+        raise CitePageUnavailable("it is not saved on this machine, and the eval never fetches")
+
+    def keep(self, page: CitePage) -> None:
+        raise AssertionError("a page the eval never fetched cannot be kept")
 
 
 def citation_service(
@@ -141,6 +173,7 @@ async def _cite(
     *,
     snapshot_folder: Path,
     make_service: ServiceFactory,
+    cite_pages: CitePages | None,
 ) -> CiteRun:
     case = group.first
     folder = snapshot_folder / case.case_id
@@ -164,8 +197,32 @@ async def _cite(
         split=split,
         gold=gold,
         resolution=resolution,
-        scores=score_card(gold, resolution.citation),
+        scores=score_card(
+            gold, resolution.citation, named_page=_named_page(resolution.citation, loaded, cite_pages)
+        ),
     )
+
+
+def _named_page(citation: Citation, loaded: LoadedSnapshot, cite_pages: CitePages | None) -> str:
+    """The text of the pages the cite's quals name, read from their bytes: the source, unless `raw` names
+    another ("quals from region 2 of https://...")."""
+    _, named, addresses = (citation.author_credentials.raw or "").partition(" of http")
+    if not named or cite_pages is None:
+        text = [loaded.normalized.text]
+        read = read_page(loaded.raw_bytes, content_type=loaded.snapshot.content_type, url="https://source/")
+        pages = [read] if read is not None else []
+    else:
+        text = []
+        saved = [cite_pages.saved(address) for address in f"http{addresses}".split(", ")]
+        pages = [
+            read
+            for page in saved
+            if page is not None
+            and (read := read_page(page.body, content_type=page.content_type, url=page.url)) is not None
+        ]
+    for page in pages:
+        text += [*page.blocks, *(f"{name} {said}" for name, said in page.people)]
+    return "\n".join(text)
 
 
 async def cite_groups(
@@ -175,6 +232,7 @@ async def cite_groups(
     *,
     snapshot_folder: Path,
     make_service: ServiceFactory,
+    cite_pages: CitePages | None = None,
 ) -> list[CiteRun]:
     """Cite and score every card in `groups`, one at a time, in order.
 
@@ -194,6 +252,7 @@ async def cite_groups(
             gold[group.first.case_id],
             snapshot_folder=snapshot_folder,
             make_service=make_service,
+            cite_pages=cite_pages,
         )
         for number, group in enumerate(groups, start=1)
     ]

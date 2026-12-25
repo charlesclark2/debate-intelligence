@@ -279,7 +279,7 @@ Outlines only. The full text is written after the ruling (ac3).
 None. Two of the spec's facts are fuller than it states:
 
 * **The quota of 0 was an old reading.** The routing file's is from 2026-10-27, and the last one on record was from
-  2026-11-04. The operator read it again on 2026-12-24, and it is still 0.
+  2026-12-03 (`v1-e09-t03`). The operator read it again on 2026-12-24, and it is still 0.
 * **"Never matches a Bedrock route" is right, but it does not hold for option B.** A Claude API report does match a Claude
   Platform on AWS route.
 

@@ -942,9 +942,19 @@ wanted.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
-**Notes:**
+**Notes:** Accepted as complete. The report, ADR-0023, the runbooks and the task write-ups were read on the branch, and no test was run for this review.
+
+* **ac1 to ac3 pass, and the Goal is Succeeded.** Every ruling of 2026-12-24 is recorded as given: the command line stays on Sonnet 4.6 on Bedrock until a candidate passes the gate and may then use the Claude API with its own key, and web cutting stays on Bedrock.
+* **AWS closed the three Sonnet 5.5 quota requests with the quota still 0,** and nothing here waits on them. Task 6 is not filed.
+* **The PM's four corrections are in:** the support case number is out of this report, no limit refuses a card, task 2's packages include the command line's and the worker's tests, and ADR-0023 says the test on prod's other calls is still to be added.
+* **Only documents and this task's spec changed.** No code, setting, route, key or policy did.
+* **PM note, the policy's date:** the coach approved policy version 1.26 on 2026-12-25. Its own pull request uses that date, where this report says 2026-12-24.
+* **PM note, the tasks:** 1 to 5 are filed as `v1-e09-t48`, `v1-e09-t49`, `v1-e09-t50`, `v1-e42-t12` and `v1-e42-t13`. By the PM's ruling of 2026-12-25, `v1-e09-t49` may record once `v1-e09-t48`'s report is on dev, not only once it is on main.
+* **`v1-e09-t43` merged into dev on 2026-12-25,** after this was written, so task 1 no longer waits for it.
+* **Not checked:** the test results are the report's, and the quota readings are the operator's.
+* **Merge order:** free to merge now, with no file shared with `v1-e09-t43`. The branch is one merge behind dev, so commit this review, sync, run the affected set once more as the spec asks, then the pull request. Its `ci` must be green. `v1-e09-t34` merges later and resolves one conflict in `prompt-promotion.md`.

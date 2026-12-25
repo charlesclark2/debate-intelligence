@@ -1,0 +1,42 @@
+# The tub's cut worker: the settings every web cut runs with (ADR-0021; v1-e42-t02).
+#
+# One file for dev and prod, so it names nothing that belongs to one of them: no bucket, table, parameter,
+# role or AWS profile. Those come from the function's own environment, which Terraform sets (v1-e42-t08).
+# The worker reads this file and nothing else: no DEBATE_* variable and no .env changes a value here.
+# debate_core.application.cut_jobs.worker_settings loads it, and refuses to start on a file that loosens
+# what ADR-0021 fixes.
+#
+# NEVER put a secret in this file. It is committed. The two provider keys are read from Parameter Store
+# once a job has been claimed.
+
+[http]
+# Links come from students (v1-e42-t07): only ports 80 and 443, and no user name or password in a link.
+strict_links = true
+# ADR-0021 refuses these by name, each with its subdomains, at every redirect. The same list as
+# debate_core.domain.refused_link_hosts, which the loader compares it with.
+refused_hosts = [
+  "opencaselist.com",
+  "opencaselist.paperlessdebate.com",
+  "debatecoaches.org",
+  "tabroom.com",
+  "wfbdebate.com",
+  "wfbdebate.org",
+]
+# ADR-0021 (4): a page is at most 5 MB.
+max_response_bytes = 5242880
+per_host_interval_seconds = 1.0
+request_timeout_seconds = 30.0
+# A job has eight minutes to start its last article, so it does not sit out a long Retry-After.
+max_retry_wait_seconds = 30.0
+
+[providers]
+# ADR-0021's four. Semantic Scholar is never asked (v1-e42-t01, Q10).
+enabled = ["openalex", "crossref", "federal_register", "govinfo"]
+
+[models]
+# Prod's routes and the promoted prompts, in dev too: a dev trial must show what prod will do. The worker
+# refuses a route on any provider but Bedrock.
+routing_file = "config/model_routing.prod.yaml"
+# ADR-0021 (2): the most one job may spend, held by the BudgetGuard before each call. The day's and the
+# month's limits are the reservation's (v1-e42-t03), since a worker sees only its own job's calls.
+budget_usd_per_run = 0.75

@@ -63,7 +63,7 @@ spec:
       description: >-
         The data-use policy amendment for web cutting is approved by the coach (operator), or the epic waits.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

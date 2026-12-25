@@ -1,0 +1,14 @@
+{
+  "format": "card-span-golden-sets/1",
+  "current": 2,
+  "versions": {
+    "1": {
+      "golden_set": "7c53dca5eab9522f07df703e98dd21c2fe2e20f79c0e5c52b68217debed54b59",
+      "split_digest": "0ed2ad971d5bd4c76bc61a5c8f01149ee04c7856fb4049d3cbaafd9d11105821"
+    },
+    "2": {
+      "golden_set": "0000ac5592da3bb73bf688ac281e1334f4fa0f04e9e39d4d27e83ebb9bbc5212",
+      "split_digest": "7b4716615bf5c2c0eb1fcc995addb62b7ffddff40257bf7861cdbd52cd8b9b4f"
+    }
+  }
+}

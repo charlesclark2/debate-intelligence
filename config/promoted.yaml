@@ -15,6 +15,11 @@
 # compares it with the report main's copy of this file names, under main's
 # config/eval_thresholds.yaml. docs/runbooks/prompt-promotion.md says how to make a report.
 #
+# The report named below was scored on version 1 of the golden set, and stays the record of what was
+# promoted. The set is at version 2 since v1-e09-t37 (tests/evals/card_spans/golden_sets/versions.json),
+# and the check never compares two versions, so a card change first needs a promotion that moves only this
+# report to version 2: the runbook's "Moving the baseline to a new golden set".
+#
 # Classes without a golden evaluation are pinned here and gated by name only: the check names each
 # change in its summary and passes it.
 

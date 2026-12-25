@@ -1,0 +1,92 @@
+# TASK v1-e09-t40-a-rewritten-promoted-report-is-noticed - The prompt gate notices a promoted report rewritten at the same path
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t40-a-rewritten-promoted-report-is-noticed
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The prompt gate notices a promoted report rewritten at the same path"
+spec:
+  # Filed by the PM, 2026-12-23, from v1-e09-t37's follow-up work.
+  description: >-
+    scripts/compare_evals.py decides whether card selection's promoted state changed from the
+    prompt pins, the model, the repair and the path of the report that config/promoted.yaml
+    names. It does not look inside the report. A pull request that edits the scores in the
+    report main already names, at the same path, is told "Card selection's promoted state is
+    unchanged: nothing to compare", and the next promotion is then measured against the edited
+    scores.
+    When the path is main's own, compare the promoted report at the head with main's copy, and
+    fail when they differ, naming the first fields that do. A plain byte check was refused when
+    this was filed, because v1-e09-t25 added one run key to that file on dev and main did not
+    have it. After the promotion of December 2026, main should hold the same bytes; check that
+    first. If it does, a byte check is enough and is the smallest fix. If it does not, compare
+    every measured value (scores, digests, routes, models and samples) and accept only a key
+    that main's copy lacks. Either way, a report changed on purpose goes to a new path, and the
+    message says so.
+  priority: 3
+  constraints:
+    packages:
+      - scripts
+      - tests/scripts
+      - docs/process
+    forbidden:
+      - "A committed report edited to make the check pass"
+      - "A threshold changed"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t04-prompt-promotion-gate
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t37-the-golden-set-has-a-version-2
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A head that changes one score in main's promoted report, at the same path, fails the
+        gate with the changed field named, and a head with the report unchanged passes as
+        now, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The gate run on this task's own branch against `main` passes, and the report says
+        whether main's copy and dev's were the same bytes and which check was built.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t40-a-rewritten-promoted-report-is-noticed-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The gate compares the promoted report's content with main's copy when the path is the same.
+  goalRef:
+    name: v1-e09-t40-a-rewritten-promoted-report-is-noticed
+  graph:
+    nodes:
+      - id: a-rewritten-promoted-report-is-noticed
+        kind: Task
+        name: Rewritten report noticed
+        description: >-
+          The gate compares the promoted report's content with main's copy when the path
+          is the same.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Rewritten report noticed checks pass
+            command: uv
+            args: [run, pytest, tests/scripts/test_compare_evals.py]
+status:
+  phase: Pending

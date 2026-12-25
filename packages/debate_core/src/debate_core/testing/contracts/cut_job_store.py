@@ -1,0 +1,330 @@
+"""What every `CutJobStore` must do, wherever it keeps the jobs (`v1-e42-t02`).
+
+A job is spent on once. That rests on the table's conditions and nothing else: two deliveries of one
+event reach two workers at once, and the store must let one of them have it. So each write here is tried
+from every state it must refuse, by a second writer holding a different claim.
+
+Nor is it paid for twice, or for nothing (`v1-e42-t03`): a job exists only with its reservation in all
+three tallies, and its end settles all three.
+
+Subclass :class:`CutJobStoreContract` in a `Test...` class and give it a `store` fixture that starts empty.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from typing import Protocol
+
+import pytest
+
+from debate_core.application.cut_jobs.record import (
+    QUEUED_LIMIT,
+    UNKNOWN_COST,
+    CutCost,
+    CutFailure,
+    CutJob,
+    CutJobEnd,
+    CutStage,
+    CutState,
+)
+from debate_core.application.cut_jobs.spending import (
+    LONGEST_JOB,
+    RESERVED_MICROUSD,
+    SUBMISSIONS_AN_HOUR,
+    CutCaps,
+    CutRefusal,
+    Tally,
+)
+from debate_core.application.ports.cut_jobs import CutCreation, CutJobStore, CutSpendReader
+from debate_core.application.tub.identity import Role
+from debate_core.evidence.card_types import CardType
+
+__all__ = [
+    "ACCOUNT",
+    "CREATED_AT",
+    "DAY",
+    "JOB_ID",
+    "OTHER_ACCOUNT",
+    "ROOMY_CAPS",
+    "CutJobStoreContract",
+    "SwitchedCutJobStore",
+    "a_cut_job",
+    "reserve",
+]
+
+JOB_ID = "0123456789abcdef0123456789abcdef"
+OTHER_JOB_ID = "f" * 32
+CREATED_AT = datetime(2026, 12, 22, 15, 0, 0, 250_000, tzinfo=UTC)
+DAY = date(2026, 12, 22)
+ACCOUNT = "11111111-2222-3333-4444-555555555555"
+OTHER_ACCOUNT = "99999999-8888-7777-6666-555555555555"
+ROOMY_CAPS = CutCaps(100, 100_000_000, 100_000_000, 100_000_000)
+DONE = CutJobEnd(at=CREATED_AT + timedelta(minutes=3), cost=CutCost(123_456))
+
+
+class SwitchedCutJobStore(CutJobStore, CutSpendReader, Protocol):
+    """A whole store: the tub's and the worker's part, what `usage` reads, and the coach's switch."""
+
+    def turn(self, *, on: bool, at: datetime) -> None: ...
+
+
+def reserve(store: SwitchedCutJobStore, job: CutJob) -> CutJob:
+    """Put `job` in `store` with cutting on and nothing near a cap."""
+    store.turn(on=True, at=job.created_at)
+    assert store.create(job, caps=ROOMY_CAPS) == CutCreation()
+    return job
+
+
+def a_cut_job(
+    job_id: str = JOB_ID,
+    *,
+    owner: str = ACCOUNT,
+    link: str | None = None,
+    card_type: CardType | None = None,
+    created_at: datetime = CREATED_AT,
+) -> CutJob:
+    """A queued job, as the tub writes one."""
+    return CutJob(
+        job_id=job_id,
+        owner=owner,
+        owner_role=Role.STUDENT,
+        sentence="Autonomous weapons lower the threshold for war",
+        topic_id="ld-2027-jan-feb-military-ai",
+        created_at=created_at,
+        link=link,
+        card_type=card_type,
+    )
+
+
+class CutJobStoreContract:
+    """The rules, for a `store` that starts empty."""
+
+    def test_a_cut_job_comes_back_as_it_was_written(self, store: SwitchedCutJobStore) -> None:
+        plain = a_cut_job()
+        full = a_cut_job(
+            OTHER_JOB_ID,
+            owner=OTHER_ACCOUNT,
+            link="https://example.org/a?b=1",
+            card_type=next(iter(CardType)),
+        )
+
+        reserve(store, plain)
+        reserve(store, full)
+
+        assert store.read(JOB_ID) == plain
+        assert store.read(OTHER_JOB_ID) == full
+
+    def test_a_cut_job_nobody_wrote_is_none(self, store: SwitchedCutJobStore) -> None:
+        assert store.read(JOB_ID) is None
+        assert store.claim(JOB_ID, claim_id="first", now=CREATED_AT) is None
+        assert not store.finish(a_cut_job(), claim_id="first", end=DONE)
+        assert not store.fail_unstarted(a_cut_job(), end=DONE)
+        store.record_stage(JOB_ID, claim_id="first", stage=CutStage.CUTTING)
+        assert store.read(JOB_ID) is None
+
+    def test_a_cut_job_id_is_written_once(self, store: SwitchedCutJobStore) -> None:
+        first = a_cut_job()
+        reserve(store, first)
+        store.turn(on=False, at=CREATED_AT)
+
+        again = store.create(replace(first, sentence="Another sentence"), caps=ROOMY_CAPS)
+
+        assert again == CutCreation(already_there=True)
+        assert store.read(JOB_ID) == first
+        assert store.team_day(DAY)[0].cuts == 1
+
+    def test_a_cut_job_is_claimed_once(self, store: SwitchedCutJobStore) -> None:
+        job = a_cut_job()
+        reserve(store, job)
+        now = CREATED_AT + timedelta(seconds=2)
+
+        claimed = store.claim(JOB_ID, claim_id="first", now=now)
+
+        assert claimed == replace(job, state=CutState.RUNNING, claim_id="first", started_at=now)
+        assert store.claim(JOB_ID, claim_id="second", now=now) is None
+        assert store.read(JOB_ID) == claimed
+
+    @pytest.mark.parametrize(
+        ("waited", "claimable"),
+        [(QUEUED_LIMIT - timedelta(milliseconds=1), True), (QUEUED_LIMIT, False), (timedelta(days=8), False)],
+    )
+    def test_a_cut_job_that_waited_too_long_is_not_claimed(
+        self, store: SwitchedCutJobStore, waited: timedelta, claimable: bool
+    ) -> None:
+        reserve(store, a_cut_job())
+
+        claimed = store.claim(JOB_ID, claim_id="late", now=CREATED_AT + waited)
+
+        assert (claimed is not None) is claimable
+
+    def test_only_the_claim_that_holds_a_cut_job_writes_to_it(self, store: SwitchedCutJobStore) -> None:
+        reserve(store, a_cut_job())
+        store.record_stage(JOB_ID, claim_id="first", stage=CutStage.SEARCHING)
+        assert not store.finish(a_cut_job(), claim_id="first", end=DONE), "a queued job has no holder"
+        claimed = store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert claimed is not None
+
+        store.record_stage(JOB_ID, claim_id="second", stage=CutStage.CUTTING)
+        assert not store.finish(a_cut_job(), claim_id="second", end=DONE)
+        assert store.read(JOB_ID) == claimed
+
+        store.record_stage(JOB_ID, claim_id="first", stage=CutStage.CUTTING)
+        assert store.read(JOB_ID) == replace(claimed, stage=CutStage.CUTTING)
+
+    @pytest.mark.parametrize(
+        "end",
+        [
+            DONE,
+            CutJobEnd(at=DONE.at, cost=CutCost(0), failure=CutFailure.NO_ARTICLE_FOUND),
+            CutJobEnd(at=DONE.at, cost=UNKNOWN_COST, failure=CutFailure.TOOK_TOO_LONG),
+        ],
+        ids=["done", "failed-free", "failed-unknown-cost"],
+    )
+    def test_an_ended_cut_job_stays_ended(self, store: SwitchedCutJobStore, end: CutJobEnd) -> None:
+        reserve(store, a_cut_job())
+        claimed = store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert claimed is not None
+
+        assert store.finish(a_cut_job(), claim_id="first", end=end)
+
+        ended = replace(claimed, state=end.state, finished_at=end.at, failure=end.failure, cost=end.cost)
+        other = CutJobEnd(
+            at=end.at + timedelta(minutes=1), cost=CutCost(9), failure=CutFailure.INTERNAL_ERROR
+        )
+        assert store.read(JOB_ID) == ended
+        assert not store.finish(a_cut_job(), claim_id="first", end=other)
+        assert not store.fail_unstarted(a_cut_job(), end=other)
+        assert store.claim(JOB_ID, claim_id="again", now=CREATED_AT + timedelta(minutes=5)) is None
+        store.record_stage(JOB_ID, claim_id="first", stage=CutStage.CHECKING)
+        assert store.read(JOB_ID) == ended
+
+    def test_a_cut_job_no_worker_was_started_for_is_ended_only_while_it_waits(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        end = CutJobEnd(at=CREATED_AT, cost=CutCost(0), failure=CutFailure.COULD_NOT_START)
+        reserve(store, a_cut_job())
+        reserve(store, a_cut_job(OTHER_JOB_ID, owner=OTHER_ACCOUNT))
+        store.claim(OTHER_JOB_ID, claim_id="first", now=CREATED_AT)
+
+        assert store.fail_unstarted(a_cut_job(), end=end)
+        assert not store.fail_unstarted(a_cut_job(OTHER_JOB_ID, owner=OTHER_ACCOUNT), end=end)
+
+        assert store.read(JOB_ID) == replace(
+            a_cut_job(), state=CutState.FAILED, finished_at=CREATED_AT, failure=end.failure, cost=end.cost
+        )
+        assert store.claim(JOB_ID, claim_id="late", now=CREATED_AT) is None
+
+    # What a job may spend -----------------------------------------------------------------------
+
+    @pytest.mark.parametrize(
+        ("caps", "refusal"),
+        [
+            (replace(ROOMY_CAPS, account_day_cuts=1), CutRefusal.ACCOUNT_DAY),
+            (replace(ROOMY_CAPS, account_day_microusd=1_499_999), CutRefusal.ACCOUNT_DAY),
+            (replace(ROOMY_CAPS, team_day_microusd=1_499_999), CutRefusal.TEAM_DAY),
+            (replace(ROOMY_CAPS, team_month_microusd=1_499_999), CutRefusal.TEAM_MONTH),
+            (replace(ROOMY_CAPS, account_day_cuts=2, team_day_microusd=1_500_000), None),
+        ],
+        ids=["account-count", "account-day", "team-day", "team-month", "to-the-last-dollar"],
+    )
+    def test_a_cut_job_that_would_pass_a_cap_is_not_written(
+        self, store: SwitchedCutJobStore, caps: CutCaps, refusal: CutRefusal | None
+    ) -> None:
+        unknown = CutJobEnd(at=CREATED_AT, cost=UNKNOWN_COST, failure=CutFailure.TOOK_TOO_LONG)
+        first = reserve(store, a_cut_job())
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert store.finish(first, claim_id="first", end=unknown)
+        before = store.team_day(DAY)
+
+        made = store.create(a_cut_job(OTHER_JOB_ID), caps=caps)
+
+        assert made == CutCreation(refusal)
+        assert (store.read(OTHER_JOB_ID) is None) is (refusal is not None)
+        assert (store.team_day(DAY) == before) is (refusal is not None)
+
+    def test_a_cut_job_waits_only_for_dollars_that_may_come_back(self, store: SwitchedCutJobStore) -> None:
+        reserve(store, a_cut_job())
+        caps = replace(ROOMY_CAPS, team_day_microusd=1_000_000)
+        over = CREATED_AT + LONGEST_JOB
+
+        def refused_at(now: datetime) -> CutCreation:
+            return store.create(a_cut_job(OTHER_JOB_ID, owner=OTHER_ACCOUNT, created_at=now), caps=caps)
+
+        assert refused_at(over - timedelta(seconds=1)) == CutCreation(CutRefusal.TEAM_BUSY)
+        assert refused_at(over) == CutCreation(CutRefusal.TEAM_DAY), "a dead job's $0.75 stays"
+
+    def test_an_account_has_one_cut_job_running(self, store: SwitchedCutJobStore) -> None:
+        first = reserve(store, a_cut_job())
+        second = a_cut_job(OTHER_JOB_ID)
+
+        assert store.create(second, caps=ROOMY_CAPS) == CutCreation(
+            CutRefusal.ALREADY_RUNNING, running_job=JOB_ID
+        )
+        assert store.create(second, caps=ROOMY_CAPS, instead_of="0" * 32).refusal is not None
+
+        assert store.create(second, caps=ROOMY_CAPS, instead_of=JOB_ID) == CutCreation()
+        store.claim(JOB_ID, claim_id="late", now=CREATED_AT)
+        assert store.finish(first, claim_id="late", end=DONE), "it settles though its place is taken"
+        third = a_cut_job("2" * 32)
+        assert store.create(third, caps=ROOMY_CAPS).running_job == OTHER_JOB_ID
+
+    def test_no_cut_job_is_written_until_cutting_is_turned_on(self, store: SwitchedCutJobStore) -> None:
+        assert not store.is_on()
+        assert store.create(a_cut_job(), caps=ROOMY_CAPS) == CutCreation(CutRefusal.TURNED_OFF)
+
+        store.turn(on=True, at=CREATED_AT)
+        assert store.is_on()
+        store.turn(on=False, at=CREATED_AT)
+
+        assert store.create(a_cut_job(), caps=ROOMY_CAPS) == CutCreation(CutRefusal.TURNED_OFF)
+        assert store.read(JOB_ID) is None
+        assert store.team_day(DAY) == (Tally(), frozenset())
+
+    @pytest.mark.parametrize(
+        ("end", "left"),
+        [
+            (DONE, Tally(1, 123_456)),
+            (CutJobEnd(DONE.at, CutCost(900_000), CutFailure.LIMIT_REACHED), Tally(1, 900_000)),
+            (CutJobEnd(DONE.at, UNKNOWN_COST, CutFailure.TOOK_TOO_LONG), Tally(1, 750_000, 0, 1)),
+            (CutJobEnd(DONE.at, CutCost(0), CutFailure.NO_ARTICLE_FOUND), Tally()),
+            (None, Tally(1, 750_000, 750_000, 1)),
+        ],
+        ids=["done", "cost-more", "unknown-cost", "failed-free", "never-ended"],
+    )
+    def test_a_cut_job_is_settled_at_what_it_cost_or_keeps_its_reservation(
+        self, store: SwitchedCutJobStore, end: CutJobEnd | None, left: Tally
+    ) -> None:
+        job = reserve(store, a_cut_job())
+        assert store.account_day(ACCOUNT, DAY).committed_microusd == RESERVED_MICROUSD
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        if end is not None:
+            assert store.finish(job, claim_id="first", end=end)
+            assert not store.finish(job, claim_id="first", end=end), "and is settled once"
+
+        team, accounts = store.team_day(DAY)
+
+        left = replace(left, held_until=CREATED_AT + LONGEST_JOB)
+        assert (team, store.account_day(ACCOUNT, DAY)) == (left, left)
+        assert accounts == {ACCOUNT}
+
+    def test_a_cut_job_counts_against_chicagos_day_and_month(self, store: SwitchedCutJobStore) -> None:
+        new_year = datetime(2027, 1, 1, 6, tzinfo=UTC)
+        caps = replace(ROOMY_CAPS, account_day_cuts=1, team_month_microusd=RESERVED_MICROUSD)
+        store.turn(on=True, at=CREATED_AT)
+
+        before = a_cut_job(created_at=new_year - timedelta(seconds=1))
+        assert store.create(before, caps=caps) == CutCreation()
+        after = a_cut_job(OTHER_JOB_ID, created_at=new_year)
+        assert store.create(after, caps=caps, instead_of=JOB_ID) == CutCreation()
+
+        assert store.team_day(date(2026, 12, 31))[0].cuts == store.team_day(date(2027, 1, 1))[0].cuts == 1
+
+    def test_an_account_asks_for_six_cut_jobs_in_a_clock_hour(self, store: SwitchedCutJobStore) -> None:
+        last_of_the_hour = CREATED_AT.replace(minute=59, second=59)
+
+        counted = [store.count_submission(ACCOUNT, last_of_the_hour) for _ in range(SUBMISSIONS_AN_HOUR + 1)]
+
+        assert counted == [True] * 6 + [False]
+        assert store.count_submission(OTHER_ACCOUNT, last_of_the_hour)
+        assert store.count_submission(ACCOUNT, last_of_the_hour + timedelta(seconds=1))

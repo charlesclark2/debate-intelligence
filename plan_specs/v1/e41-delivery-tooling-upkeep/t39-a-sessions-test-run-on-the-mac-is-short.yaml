@@ -1,0 +1,130 @@
+# TASK v1-e41-t39-a-sessions-test-run-on-the-mac-is-short - A session's test run on the Mac is short: the slow groups go to CI, one run at a time, and fewer tests chosen by mistake
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t39-a-sessions-test-run-on-the-mac-is-short
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "A session's test run on the Mac is short: the slow groups go to CI, one run at a time, and fewer tests chosen by mistake"
+spec:
+  # Filed by the PM, 2026-12-23, on the coach's yes of that day, from the review of where test time
+  # goes (the full suite timed once in a cloud clone of dev at a7d7da34, 27,499 tests, and 44 merged
+  # changes replayed through the selection). It absorbs v1-e41-t33. No proposal is needed.
+  description: >-
+    tests/smoke (233 tests) and packages/debate_cli/tests/bucket_mode (351) are 2% of the suite
+    and 45% of its time, and most changes reach them. The review puts a typical run before the
+    report at about 9 minutes on the operator's Mac, and at about 4 without them; both are
+    estimates. (1) `scripts/affected_tests.py --run` leaves those two groups to the pull
+    request's CI, in the not-slow and the slow pass, and prints how many files and tests it
+    left. A session that changes a file in either group still runs that file by name.
+    (2) One full run at a time on the machine. `--run` takes a lock that every worktree of the
+    same user shares; a second run waits, and says which worktree holds it and since when. The
+    operating system releases the lock when its holder dies, so a killed run never leaves it
+    held. Working agreement 10 runs the script under hard_stop.py's 600 seconds, so the wait
+    must not count toward the bound: a run that waited gets its whole 600 seconds.
+    (3) Two false reaches go. A help text in debate_core.application.settings names
+    card_selection, the selection reads the sentence as a dependency, and since the root
+    conftest.py imports settings, any change to card selection chooses all of about 900 test
+    files. Prose in a package module's string is not a path to a module, so fix the reading in
+    the script, not the sentence. And a change to settings.py chooses every test, because the
+    root conftest.py imports it: in `--run` it chooses the tests that reach settings by any
+    other way.
+    (4) Choosing the set took about 40 seconds in the clone and 96 on a busy Mac; make it faster
+    with the same files chosen. (5) From v1-e41-t33: both passes deal tests with `--dist
+    worksteal`, as CI does.
+    CI's coverage does not shrink. The pull request's CI still runs both slow groups whenever
+    the change reaches them, and still runs everything for a change to settings.py or to shared
+    test ground; the narrowing in (1) and in (3)'s second half is `--run`'s alone. The one
+    change to what CI chooses is that prose no longer counts as a dependency. dev's push run
+    still runs everything. At the end, working agreement 10, CLAUDE.md,
+    docs/process/task-workflow.md and the instructions scripts/task_helper.py gives a session
+    say the new rule, and the interim rule of 2026-12-22 is taken out.
+  priority: 1
+  constraints:
+    packages:
+      - scripts
+      - tests/scripts
+      - docs/process
+      - CLAUDE.md
+    forbidden:
+      - "A test skipped, deselected or deleted in CI"
+      - "A selected test in no CI part"
+      - "The help text in settings.py reworded instead of the reading fixed"
+      - "A test the change can really reach left out of both the Mac's run and the pull request's CI"
+  context:
+    - kind: TaskRef
+      name: v1-e01-t28-affected-test-selection
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        `--run` and `--run --slow` leave tests/smoke and bucket_mode out and print what they
+        left, while CI's selection for the same change still holds them, by tests shown
+        failing first.
+    - id: ac2
+      description: >-
+        Two runs from two worktrees never overlap: the second waits and names the holder, a
+        killed holder frees the lock, and the wait is not counted in the 600-second bound,
+        by tests shown failing first.
+    # Amended by the PM's ruling of 2026-12-23: what settings.py imports is narrowed as it is.
+    - id: ac3
+      description: >-
+        A change to card_selection.py no longer chooses every test, and a change to
+        settings.py, or to a module it imports, chooses fewer in `--run`, which prints that it
+        left the rest to CI, and still everything in CI, by tests shown failing first.
+    - id: ac4
+      description: >-
+        At least 40 merged changes are replayed before and after. The report gives the files
+        chosen and the time taken to choose, and lists every file CI's selection no longer
+        chooses, each explained by prose that was read as a dependency.
+    - id: ac5
+      description: >-
+        Both passes carry `--dist worksteal`, by a test shown failing first, and the report
+        gives one real `--run --slow` timed on the operator's Mac before and after for the
+        same change.
+    - id: ac6
+      description: >-
+        Working agreement 10, CLAUDE.md, the task workflow and scripts/task_helper.py state
+        the new rule, and the interim rule is gone.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t39-a-sessions-test-run-on-the-mac-is-short-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    The Mac's run leaves the slow groups to CI, runs one at a time, stops choosing tests by
+    mistake and chooses faster.
+  goalRef:
+    name: v1-e41-t39-a-sessions-test-run-on-the-mac-is-short
+  graph:
+    nodes:
+      - id: a-sessions-test-run-on-the-mac-is-short
+        kind: Task
+        name: Short Mac runs
+        description: >-
+          The Mac's run leaves the slow groups to CI, runs one at a time, stops choosing
+          tests by mistake and chooses faster.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Short Mac runs checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, affected_tests and not planted or hard_stop]
+status:
+  phase: Pending

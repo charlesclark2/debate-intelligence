@@ -78,15 +78,41 @@ $ debate-research --version --json | jq .data
 
 A stable release `vX.Y.Z` is the build the team uses. It is published by
 `.github/workflows/release.yml` when its tag is pushed on `main`, and only for the merge commit of
-a validated dev → main promotion (v1-e09-t06). Install it the same way, by its tag:
+a validated dev → main promotion (v1-e09-t06). Its number is a product number: the minor number goes
+up by one at each stable release, whatever the plan's release labels say.
+
+### Install a stable release beside a dev build
+
+Run from a checkout of the tag. The stable build gets its own folders and its own command, so the dev
+build that `debate-research` runs, and the launchd plist that names it, stay as they are:
 
 ```console
-$ scripts/install_channel.sh v1.1.0
-$ debate-research --version
+$ env UV_TOOL_DIR="$HOME/.local/share/debate-research/stable/tools" UV_TOOL_BIN_DIR="$HOME/.local/share/debate-research/stable/bin" scripts/install_channel.sh v1.1.0
+$ ln -sfn "$HOME/.local/share/debate-research/stable/bin/debate-research" "$HOME/.local/bin/debate-research-stable"
 ```
 
-`--version` names the tag's version, channel `stable` and environment `prod`. The script is the
-one-line install. It verifies the release's `SHA256SUMS` before installing anything, installs both
+The script warns that `debate-research` on the PATH is another build, which is the point. A plain
+`scripts/install_channel.sh v1.1.0`, without the two variables, replaces the dev build instead.
+
+**Which build does a command run?** Ask it:
+
+```console
+$ debate-research --version
+$ debate-research-stable --version
+```
+
+The stable one names the tag's version, channel `stable` and environment `prod`. `DEBATE_ENV=prod
+debate-research` is still the dev build, only with prod's settings and data. To remove the stable
+build, delete `~/.local/share/debate-research/stable` and `~/.local/bin/debate-research-stable`.
+
+**Do not publish prod's search index with `v1.1.0` until prod's search function has been redeployed from
+the promoted `main`** (`scripts/tub_deploy.sh prod`). This build writes index format 5. The function
+deployed from the promotion of 2026-12-18 reads formats 1 to 3, so it could not read the new index. The
+same holds for a weekly run image built from this release.
+
+### What the installer checks
+
+The script is the one-line install. It verifies the release's `SHA256SUMS` before installing anything, installs both
 wheels by their file URLs, so no package index can supply either name, and holds uv to the Python
 `debate_core` declares. Plain `uv tool install` of the two downloaded wheels also works, from a
 checkout of the tag, but checks none of that; it reads the Python from `debate_core`'s pyproject,
@@ -650,7 +676,7 @@ today `--topic ld-2027-jan-feb-military-ai` (`config/feeds/military-ai.yaml`). N
 enables `crs` until its live smoke passes, so name it in `providers.enabled` to ask it. The Congress.gov
 API's `/crsreport` takes no keyword, so CRS is searched in a local catalog of every product's title,
 kept under the data directory's `crs/`. `debate-research crs refresh` fills it once (about a minute or
-two, some 95 pages of 250), and later runs fetch only what changed since the last one. A search first
+two: 58 pages of 250 and 14,329 reports on 2026-12-22), and later runs fetch only what changed since the last one. A search first
 fetches the updates since the catalog's last update date, up to four pages. It then matches every query
 word, as a whole word, against each title, and against the topics of a product whose detail is already
 cached. It fetches one detail (`/crsreport/<id>`) for each result it returns, for the authors, summary and
@@ -659,6 +685,25 @@ left out. The key is the same `DEBATE_PROVIDERS__API_DATA_GOV_KEY`. Without it, 
 refresh, CRS is `not configured`, and the reason says to run `debate-research crs refresh` once.
 A catalog more than four pages behind still answers, partial, and says to run the refresh. The
 API allows a key 5,000 requests an hour; after a `429` the search asks for no more details and is partial.
+
+When the updates cannot be read (`v1-e07-t36`), because the API is slow, down, over its limit or answers
+something unreadable, the search answers from the catalog as it is on disk. It gives the updates 4 of the
+provider's 10 seconds (40% of `providers.timeout_seconds`). The answer is partial, and says once why, the
+date the catalog is updated through and to run `debate-research crs refresh`, which waits longer. The
+catalog's date does not move, so the next search asks for the same updates. After a `429` on the updates it
+asks for no details, so only products whose details are already cached are returned. A refused key, another
+`4xx` or a redirect is still an error. A query answers by 9 of its 10 seconds (90%): a detail not back by
+then is left out and named, and the ones already read are kept.
+
+Congress.gov takes over 10 seconds the first time it is asked for a report, and a quarter of a second soon
+after, so a first search usually leaves new reports out. It says how many, and prints the command that reads
+them ahead with its own words: `debate-research crs refresh --details "missile defense"`. That catches the
+catalog up, says how many reports the words match (as a search matches them, of any date), then reads and
+saves each one's detail, five at a time. It carries on past one that fails, ends with the counts read,
+already held and failed, and exits 3 while any failed; run it again to pick those up. Words that match more
+than 200 reports read nothing and ask for narrower ones. A saved detail is not asked for again by a search,
+and CRS can revise a report without its list showing it, so **a search can show an older version of a report,
+and link to its older PDF, until the command is run again for words that match it**.
 
 **The feeds' thirty days** (`v1-e07-t28`). A publisher feed lists only its newest 2 to 4 days of
 entries, so every entry a search reads from a configured feed is kept for thirty days on this machine, in

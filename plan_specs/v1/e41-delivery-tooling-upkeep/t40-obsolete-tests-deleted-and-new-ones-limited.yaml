@@ -1,0 +1,125 @@
+# TASK v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited - The obsolete tests are deleted, and a rule limits new ones
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "The obsolete tests are deleted, and a rule limits new ones"
+spec:
+  # Filed by the PM, 2026-12-23. The coach approved the deletion list below that day, as written.
+  # Anything beyond it needs the coach's yes.
+  description: >-
+    The last 29 task merges added 906 test functions and removed 25. The review of 2026-12-23
+    lists about 1,420 tests that no longer protect anything. Deleting them saves under 1% of the
+    time; the reason is upkeep. The approved list, with the review's counts: (a)
+    tests/scripts/test_task_restart.py's two generated cases for each finished task, which
+    re-read its old session report (963); its hand-written cases stay. (b) The tests of 23
+    one-off corpus scripts, count_*, sample_*, diff_* and similar (239), with the scripts
+    nothing uses. survey_docx_styles, analyze_team_formatting and any script another live script
+    imports stay, and a script that stays keeps its tests. (c)
+    test_the_run_schedule_alone_after_the_failed_apply.py (40). (d) The plan checks of the
+    one-time applies for the cost tags, the model budget and the backfile alert (83). (e)
+    test_cutover_plan_checks.py (29), only once the fallback week no longer uses it. (f)
+    test_prod_publish_checks.py (46), only once prod is no longer published by hand; on
+    2026-12-22 it still was. (g) Three one-time steps: the sample-label digest, the taxonomy
+    seed and the index format 5 proof (16); the format 5 proof stays until prod serves format 5.
+    (h) The six tests that the parser version is "the one this task bumped to or later".
+    A listed test found to protect something live is kept and reported, with what it protects.
+    Before a script is deleted, look for its name in the other scripts, the packages, the
+    runbooks and the specs not yet Succeeded. Past session reports stay as written; where a
+    runbook or a doc in force names a deleted file, correct it. The review's other findings are
+    not approved deletions: the readers of index formats 1 and 2, the near-duplicates, the lock
+    tests in bucket_mode and the saved card evaluation reports.
+    The rule for new tests goes into the working agreements as an agreement of its own, in one
+    line in CLAUDE.md, in plan_specs/_templates/task.template.yaml and in the session report
+    template: (1) A new test names a failure that could happen and that no existing test
+    catches. (2) Each behavior is tested once, at the lowest level that can show it; a command
+    gets one full run that works and one that is refused. (3) A task that replaces a behavior
+    deletes the old behavior's tests in the same pull request. (4) No test loops over the
+    project's own records, such as session reports or finished specs. (5) A one-off script gets
+    one test at most, and both are deleted when its task closes. (6) The session report states
+    tests added, tests removed and seconds added; more than 25 added tests, or more than 10
+    seconds, needs a sentence saying why. Evidence text, removals, access control and spending
+    limits keep their thorough tests. No test enforces the rule: the PM reads it in the report.
+  priority: 2
+  constraints:
+    packages:
+      - tests/scripts
+      - tests/docs
+      - tests/infrastructure
+      - packages/debate_core/tests
+      - scripts
+      - docs/process
+      - docs/runbooks
+      - docs/data
+      - CLAUDE.md
+      - plan_specs/_templates
+      - plan_specs/README.md
+    forbidden:
+      - "A test deleted that is not on the approved list"
+      - "A test weakened or merged"
+      - "A past session report edited"
+      - "A script deleted that a live script, package, runbook or open spec uses"
+  context:
+    - kind: TaskRef
+      name: v1-e01-t28-affected-test-selection
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Every item of the list is deleted or kept, and the report says which, with the count
+        of tests, the scripts deleted with them and, for each one kept, what it protects.
+        The conditions of (e), (f) and (g) are each answered with what was read.
+    - id: ac2
+      description: >-
+        After the deletions the collected tests fall by exactly the count reported, no
+        remaining file names a deleted one except past session reports, and the affected
+        tests pass.
+    - id: ac3
+      description: >-
+        The rule is in the working agreements, CLAUDE.md, the spec template and the session
+        report template, and says that the thorough tests of evidence text, removals, access
+        control and spending limits stay.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    The approved list of obsolete tests and unused scripts is deleted, and the rule for new
+    tests is written down.
+  goalRef:
+    name: v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited
+  graph:
+    nodes:
+      - id: obsolete-tests-deleted-and-new-ones-lim
+        kind: Task
+        name: Obsolete tests
+        description: >-
+          The approved list of obsolete tests and unused scripts is deleted, and the rule
+          for new tests is written down.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Obsolete tests checks pass
+            command: uv
+            args: [run, pytest, tests/scripts/test_task_restart.py, tests/docs, tests/specs]
+status:
+  phase: Pending

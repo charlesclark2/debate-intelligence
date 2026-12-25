@@ -30,7 +30,8 @@ budget, and needs `--max-cost`, the binding cap on the whole run; `--route deep_
 writes its report into the detail folder only; the committed report is always the replay's, and a
 replay compares itself with that recording and exits 2 unless it reproduces it. A recording refuses a
 route folder that holds another model's answers, since a cassette's key does not name the model and
-the recording would overwrite them.
+the recording would overwrite them. It also refuses a Claude API route that names no effort: the
+models' own defaults differ, so the recording would not say which effort it measured (v1-e09-t36).
 
 **Exit status.** 0: scored, and no card quotes text its snapshot does not hold at the model's offsets.
 1: scored, and `unsupported_text_rate` is above 0 (ac3). 2: stopped before scoring, with no report
@@ -46,16 +47,15 @@ fields (model, profile, region, max_tokens, temperature) and the split from the 
 that this checkout cuts with the prompt versions and bodies the report records, replays, and compares
 the result with the report: "this replay reproduces <report>" and exit 0, or exit 2. It writes no
 report, so the committed one stands; the local detail is written as usual. `--route` or `--split`
-that contradicts the report, or `--model-mode record`, is refused. Both committed baselines:
+that contradicts the report, or `--model-mode record`, is refused. Which committed reports this checkout
+replays is in `docs/data/card-span-committed-reports.md`. Both 1.0.0 baselines and the promoted 1.1.0
+report (v1-e09-t11, from v1-e09-t09's cassettes root) are records that do not replay from it (below),
+and these three commands stop; run from `54f73ad` they reproduce:
 
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json
-
-The promoted 1.1.0 report (v1-e09-t11), from v1-e09-t09's cassettes root. Since v1-e09-t13 it and
-Sonnet 4.6's baseline are records that do not replay from this checkout (below), and these two
-commands stop; run from `54f73ad` they reproduce:
 
     uv run scripts/run_card_span_eval.py --as-recorded tests/evals/baselines/card_spans/\
 card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassettes \
@@ -65,12 +65,13 @@ card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --cassette
 `CardSelector` widens the model's markup spans to whole words and merges overlapping same-style spans
 before the guard; a report names the revision of that snap and merge its cut ran
 (`run.markup_snap_and_merge`; none in a report written before it). A report cut with the revision
-this checkout runs at its `card.markup` version reproduces, figure for figure: every 1.0.0 baseline,
-which no snap touches. One cut with another, as v1-e09-t09's 1.1.0 and 1.2.0 rounds were, is a record
-of what was recorded: `--as-recorded` replays it to the end, every call answered from its cassettes,
-does not compare its figures, and compares the replay instead with its replayed report beside it,
-`<report stem>__replayed.json` (`run.replay_of` names the record), when there is one; exit 0, or 2
-when the replayed report does not reproduce. `--write-replayed` writes that replayed report and its
+this checkout runs at its `card.markup` version reproduces, figure for figure, unless its cassettes do not
+answer this checkout's calls (the two reasons below). One cut with another, as v1-e09-t09's 1.1.0 and 1.2.0
+rounds were, is a record of what was recorded: `--as-recorded` replays it to the end, every call answered
+from its cassettes, does not compare its figures, and compares the replay instead with its replayed report
+beside it, `<report stem>__replayed.json` (`run.replay_of` names the record), when there is one; exit 0, or
+2 when the replayed report does not reproduce.
+`--write-replayed` writes that replayed report and its
 Markdown beside the record, which stays as it was. A plain replay never overwrites a record, and never
 compares itself with a recording cut with another revision; both stop with exit 2. The three replayed
 reports are written from the round's cassette root:
@@ -92,15 +93,39 @@ recorded: it replays from a commit whose repairs carry its schema (`54f73ad`, de
 merge, for the 13), and is recorded again only on the PM's ruling. A run that repaired prints the
 schemas, one line per prompt.
 
+**The same, for a card cut partway through a paragraph** (v1-e09-t25). `CardSelector` moves every cut to
+its first paragraph's start and its last paragraph's end, and `card.markup` is asked about the moved cut,
+so the markup recorded for a card cut partway through a paragraph answers no call this checkout makes. A
+report records how many such cards its run has (`run.cards_cut_partway_through_a_paragraph`; a run with
+none, as every run since is, has no such key). `--as-recorded` refuses a report that has any before it
+replays anything, and `--write-replayed` with it, naming this reason beside the schema's when a report has
+both. Seven committed reports that replayed until then stop for it; they replay from `c93d294`, dev before
+v1-e09-t25's merge.
+
 **The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
 (1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`
 by default): the file must name exactly the corpus's cases, and every card the run cuts must carry a
-type the coach has confirmed, or the run stops. A version that reads no type is given none and never
-opens the file. `--sample N` names one of several recordings of the same versions and route, each into
-its own cassette root (a cassette's key is the call, and the samples of one card are one call): the
-report, the recording and the detail are `<name>__sample-<N>`, and the report's run records the
-sample, so `--as-recorded` replays it under its own name. The paired comparison reads each arm's
-samples by those names.
+type the coach has confirmed, or the run stops. A version that reads no type is given none: its run reads
+the file for the golden set's digest alone, confirmed or not. `--sample N` names one of several recordings
+of the same versions and route, each into its own cassette root (a cassette's key is the call, and the
+samples of one card are one call): the report, the recording and the detail are `<name>__sample-<N>`, and
+the report's run records the sample, so `--as-recorded` replays it under its own name. The paired
+comparison reads each arm's samples by those names.
+
+**Another recording's answers** (`--reuse FOLDER`, v1-e09-t18). A recording can read the cassettes roots of
+earlier recordings first: a call one of them answered is copied into `--cassettes`, and only the others are
+asked of the model (`tests/evals/card_spans/reused_answers.py`). So a second arm marks up the first arm's
+own cuts, and after a golden card is repaired only that card is asked again. Every answer in the folder must
+be from this run's models and efforts. Given the recording's own root, it goes on with one that stopped.
+
+**The golden set, and its versions** (v1-e09-t37). Each report's run names the set it was scored on
+(`run.golden_set`, defined in `tests/evals/card_spans/golden_set.py`), card types included, and the
+comparison refuses reports of two sets. `golden_sets/versions.json` lists the versions. A run is scored on
+the current one, and stops when the committed cards, types or split are not what it lists: a changed card is
+a new version. A report on version 2 is named `<name>__golden-2`, before a sample's `__sample-<N>`; version
+1's names stand. `--as-recorded` reads the version its report was scored on, version 1 from its frozen
+files, and no replay writes over a report of another set. `--fixtures`, `--split-file` or `--card-types`
+given by hand are read as given.
 
 The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
 replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
@@ -149,6 +174,15 @@ from tests.evals.card_spans.corpus import (  # noqa: E402
     outside_checkout,
     read_corpus,
 )
+from tests.evals.card_spans.golden_set import (  # noqa: E402
+    GoldenSetError,
+    GoldenSetFiles,
+    golden_set_digest,
+    golden_set_files_of,
+    golden_set_name,
+    golden_set_of,
+    golden_set_version,
+)
 from tests.evals.card_spans.report import (  # noqa: E402
     RunInfo,
     build_report,
@@ -157,6 +191,7 @@ from tests.evals.card_spans.report import (  # noqa: E402
     render_markdown,
     report_stem,
 )
+from tests.evals.card_spans.reused_answers import ReusingRouter  # noqa: E402
 from tests.evals.card_spans.runner import (  # noqa: E402
     CallRecord,
     CardRun,
@@ -169,6 +204,7 @@ from tests.evals.card_spans.runner import (  # noqa: E402
 from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
     CARD_SELECT_VERSION,
+    markup_sentence_rule,
     markup_snap_and_merge_revision,
     takes_card_type,
 )
@@ -191,7 +227,11 @@ from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
 from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
 from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
-from debate_core.integrations.models.routing_policy import ModelRoute, RoutingPolicy  # noqa: E402
+from debate_core.integrations.models.routing_policy import (  # noqa: E402
+    CLAUDE_PROVIDERS,
+    ModelRoute,
+    RoutingPolicy,
+)
 from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing  # noqa: E402
 
 __all__ = [
@@ -272,13 +312,22 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         "--card-types",
         type=Path,
         default=CARD_TYPES_FILE,
-        help="the coach's card types, each card's given to a card.select version that reads one",
+        help="the coach's card types: part of the golden set's digest, and given to a version that reads one",
     )
     parser.add_argument(
         "--sample",
         type=int,
         metavar="N",
         help="one of several recordings of the same versions and route; names the report <name>__sample-<N>",
+    )
+    parser.add_argument(
+        "--reuse",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="FOLDER",
+        help="record: another recording's cassettes root, read first; a call it answered is copied into "
+        "--cassettes and not asked of the model again",
     )
     parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--cassettes", type=Path, default=DEFAULT_CASSETTES)
@@ -337,6 +386,9 @@ class RecordedReplay:
     repair_schemas: Mapping[str, str] = field(default_factory=dict[str, str])
     """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried; none for a
     run that repaired nothing, or a report written before v1-e09-t23."""
+    cards_cut_partway: int = 0
+    """How many of the run's cards were cut partway through a paragraph, which this checkout cuts none
+    (v1-e09-t25); 0 for a report that names no count."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -360,6 +412,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
             },
             sample=run.get("sample"),
             repair_schemas=dict(run.get("repair_schemas") or {}),
+            cards_cut_partway=int(run.get("cards_cut_partway_through_a_paragraph") or 0),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -374,7 +427,8 @@ def reproduces_from_this_checkout(recorded: RecordedReplay) -> bool:
     """Whether this checkout's replay of a report must reproduce its figures (v1-e09-t10).
 
     It must when the report's cut ran the markup snap and merge this checkout runs at the report's
-    `card.markup` version: none at 1.0.0, so every baseline from before v1-e09-t10 still reproduces.
+    `card.markup` version, and its cassettes answer this checkout's calls
+    (:func:`replays_from_this_checkout`, which :func:`replay_state` asks first).
     A report cut with another (v1-e09-t09's 1.1.0 and 1.2.0 rounds, cut with none) is a record of what
     was recorded, and its replay by this checkout is the replayed report beside it.
     """
@@ -393,8 +447,9 @@ class ReplayState(StrEnum):
     RECORD = "a record, replayed beside it"
     """Cut with another markup snap and merge: replayed to the end, compared with its replayed report."""
     DOES_NOT_REPLAY = "a record that does not replay from this checkout"
-    """Its repairs carried an answer schema this checkout's repairs do not, so its `model.repair`
-    cassettes answer none of this checkout's repairs: refused before any replay."""
+    """Its repairs carried an answer schema this checkout's repairs do not, or its run cut cards partway
+    through a paragraph and asked `card.markup` about cuts this checkout does not make: its cassettes do
+    not answer this checkout's calls, and it is refused before any replay."""
 
 
 def checkout_repair_schema(prompt_id: str, version: str) -> str:
@@ -423,8 +478,39 @@ def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, s
 
 
 def replays_from_this_checkout(recorded: RecordedReplay) -> bool:
-    """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23)."""
-    return not repair_schema_mismatches(recorded)
+    """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23):
+    its repairs carried this checkout's schemas, and no card was cut partway through a paragraph
+    (v1-e09-t25)."""
+    return not _why_it_does_not_replay(recorded)
+
+
+def _why_it_does_not_replay(recorded: RecordedReplay) -> list[tuple[str, str]]:
+    """Each reason this checkout cannot answer the run's calls, with what it means for its cassettes."""
+    reasons: list[tuple[str, str]] = []
+    mismatches = repair_schema_mismatches(recorded)
+    if mismatches:
+        carried = "; ".join(
+            f"its {prompt_id} repairs carried the answer schema {recorded_digest}, and this checkout's carry "
+            f"{checkout}"
+            for prompt_id, recorded_digest, checkout in mismatches
+        )
+        reasons.append(
+            (
+                carried,
+                "A repair's cassette key covers the schema it carries, so its model.repair cassettes answer "
+                "none of this checkout's repairs.",
+            )
+        )
+    if recorded.cards_cut_partway:
+        reasons.append(
+            (
+                f"its run cut cards partway through a paragraph ({recorded.cards_cut_partway}), and this "
+                "checkout cuts none",
+                "card.markup is asked about the cut, so its card.markup cassettes for those cards answer "
+                "none of this checkout's calls.",
+            )
+        )
+    return reasons
 
 
 def replay_state(recorded: RecordedReplay) -> ReplayState:
@@ -465,6 +551,33 @@ def _versions_of(prompts: Sequence[Mapping[str, str]]) -> PromptVersions:
         markup=named["card.markup"],
         repair=named.get(REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION),
     )
+
+
+def _golden_files(arguments: argparse.Namespace) -> GoldenSetFiles | None:
+    """The files of the version the report named by `--as-recorded` was scored on, or None: for any other
+    run, and for one given its own fixtures, split or card types, which are read as given (v1-e09-t37)."""
+    committed = (FIXTURES_DIR, splits.SPLIT_FILE, CARD_TYPES_FILE)
+    given = (arguments.fixtures, arguments.split_file, arguments.card_types)
+    if arguments.as_recorded is None or given != committed:
+        return None
+    try:
+        return golden_set_files_of(json.loads(arguments.as_recorded.read_text(encoding="utf-8")))
+    except GoldenSetError as error:
+        raise SetupError(f"{arguments.as_recorded} does not replay from this checkout: {error}") from error
+
+
+def _check_listed(arguments: argparse.Namespace, golden_set: str, split_digest: str) -> None:
+    """Refuse the committed cards when `versions.json` does not list them with this split: a card, a type
+    or the split was changed, and a report would name a set nothing else knows (v1-e09-t37)."""
+    if arguments.fixtures != FIXTURES_DIR:
+        return
+    try:
+        golden_set_files_of({"run": {"golden_set": golden_set, "split_digest": split_digest}})
+    except GoldenSetError as error:
+        raise SetupError(
+            f"this run would name a golden set nothing else knows: {error}. A changed card, card type or "
+            "split is a new version: freeze the last one and list the new one in golden_sets/versions.json"
+        ) from error
 
 
 def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None:
@@ -518,18 +631,12 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
             f"{report} was recorded with {named}; this checkout has not got those versions with those "
             "bodies, so its cassettes do not answer this checkout's calls"
         )
-    mismatches = repair_schema_mismatches(recorded)
-    if mismatches:
-        carried = "; ".join(
-            f"its {prompt_id} repairs carried the answer schema {recorded_digest}, and this checkout's carry "
-            f"{checkout}"
-            for prompt_id, recorded_digest, checkout in mismatches
-        )
+    reasons = _why_it_does_not_replay(recorded)
+    if reasons:
         raise SetupError(
-            f"{report} does not replay from this checkout: {carried}. A repair's cassette key covers the "
-            "schema it carries, so its model.repair cassettes answer none of this checkout's repairs. It is "
-            "a record of what was recorded: replay it from a commit whose repairs carry that schema, or "
-            "record it again"
+            f"{report} does not replay from this checkout: {'; '.join(reason for reason, _ in reasons)}. "
+            f"{' '.join(meaning for _, meaning in reasons)} It is a record of what was recorded: replay it "
+            "from a commit that repairs and cuts as its run did, or record it again"
         )
     if arguments.write_replayed and reproduces_from_this_checkout(recorded):
         raise SetupError(f"{report} reproduces from this checkout; it needs no replayed report")
@@ -840,6 +947,23 @@ def _check_answered_by(
         )
 
 
+def _check_claude_routes_name_their_effort(
+    arguments: argparse.Namespace, route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]
+) -> None:
+    """Refuse to record on a Claude API route that leaves its effort to the model (v1-e09-t36).
+
+    The adapter sends no effort when the route names none, and the default is the model's own: high on
+    Sonnet 5.5, medium on Sonnet 5.6. The report and the cassettes would then say no effort at all.
+    Bedrock's routes name none, since that adapter sends none.
+    """
+    for name, fields in {arguments.route: route, **prompt_routes}.items():
+        if fields["provider"] in CLAUDE_PROVIDERS and fields["effort"] is None:
+            raise SetupError(
+                f"{name} is recorded on {fields['model_id']} with no effort named, which leaves it to the "
+                f"model's default: name an effort in {arguments.routing_file}"
+            )
+
+
 def _check_folder_free_of_other_models(
     cassettes: Path, route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]] | None = None
 ) -> None:
@@ -901,6 +1025,21 @@ def _check_folder_free_of_other_models(
         )
 
 
+def _reusable(
+    folder: Path, route_name: str, route: Mapping[str, Any], prompt_routes: Mapping[str, Mapping[str, Any]]
+) -> Path:
+    """The route's folder of a `--reuse` root, whose every answer is this run's own models' and efforts'
+    (v1-e09-t18): the key names neither, so another model's answer would be reused as this one's."""
+    source = outside_checkout(folder, "reused cassette") / route_name
+    if not source.is_dir():
+        raise SetupError(f"--reuse {folder} holds no cassettes for the {route_name} route")
+    try:
+        _check_folder_free_of_other_models(source, route, prompt_routes)
+    except SetupError as other:
+        raise SetupError(f"--reuse {folder} is not a recording on this run's routes: {other}") from other
+    return source
+
+
 def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     as_recorded = _resolve_as_recorded(arguments)
     if arguments.sample is not None and arguments.sample < 1:
@@ -908,17 +1047,25 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     recording = arguments.model_mode == "record"
     if recording and arguments.max_cost is None:
         raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
+    if arguments.reuse and not recording:
+        raise SetupError("--reuse is for a recording: a replay reads --cassettes alone")
     snapshot_folder = outside_checkout(arguments.snapshots, "snapshot")
     cassette_root = outside_checkout(arguments.cassettes, "cassette")
     detail_root = outside_checkout(arguments.detail, "detail")
     cassettes = cassette_root / arguments.route
 
-    cases = read_corpus(arguments.fixtures)
+    files = _golden_files(arguments)
+    if files is not None:
+        arguments.split_file, arguments.card_types = files.split, files.card_types
+    cases = read_corpus(arguments.fixtures) if files is None else files.cases()
     assignments = splits.read_split(arguments.split_file)
     splits.check_covers(assignments, [case.case_id for case in cases])
     groups = select_groups(group_cases(cases), assignments, arguments.split)
     if not groups:
         raise SetupError(f"the {arguments.split} split holds no case")
+    golden_set = golden_set_digest(cases, read_card_types(arguments.card_types))
+    split_digest = splits.split_digest(arguments.split_file)
+    _check_listed(arguments, golden_set, split_digest)
 
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     if as_recorded is not None:
@@ -945,9 +1092,14 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         if as_recorded is not None and (record_only or as_recorded.replay_of is not None)
         else None
     )
+    reusing: ReusingRouter | None = None
     if recording:
+        _check_claude_routes_name_their_effort(arguments, route, prompt_routes)
         _check_folder_free_of_other_models(cassettes, route, prompt_routes)
+        reused_from = [_reusable(folder, arguments.route, route, prompt_routes) for folder in arguments.reuse]
         router = _recording_router(arguments, registry, cassettes)
+        if reused_from:
+            router = reusing = ReusingRouter(router, reused_from, cassettes)
     else:
         if not cassettes.is_dir():
             raise SetupError(
@@ -975,7 +1127,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     info = RunInfo(
         mode=arguments.model_mode,
         split=arguments.split,
-        split_digest=splits.split_digest(arguments.split_file),
+        split_digest=split_digest,
         route_name=arguments.route,
         route=route,
         prompts=prompts,
@@ -987,9 +1139,14 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         prompt_routes=prompt_routes,
         sample=arguments.sample,
         repair_schemas=repair_schemas,
+        cards_cut_partway_through_a_paragraph=sum(run.cut_partway for run in runs),
+        golden_set=golden_set,
+        markup_sentence_rule=markup_sentence_rule(versions.markup),
     )
     report = build_report([run.result for run in runs], info)
-    stem = report_stem(prompts, stem_model(route, prompt_routes), arguments.split)
+    stem = report_stem(
+        prompts, stem_model(route, prompt_routes), arguments.split, golden_set_version(golden_set)
+    )
     if arguments.sample is not None:
         stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
     detail = detail_root / stem
@@ -1041,11 +1198,14 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         print(f"{stem}: this replay reproduces {arguments.as_recorded}")
     elif not recording:
         existing = arguments.reports / f"{stem}.json"
-        existing_revision = (
-            (json.loads(existing.read_text(encoding="utf-8")).get("run") or {}).get("markup_snap_and_merge")
-            if existing.is_file()
-            else revision
-        )
+        standing = json.loads(existing.read_text(encoding="utf-8")) if existing.is_file() else report
+        if golden_set_of(standing) != golden_set:
+            print(
+                f"{stem}: {existing} was scored on {golden_set_name(golden_set_of(standing))} of the golden "
+                f"set, and this run on {golden_set_name(golden_set)}: no report written"
+            )
+            return 2
+        existing_revision = (standing.get("run") or {}).get("markup_snap_and_merge")
         if existing_revision != revision:
             print(
                 f"{stem}: {existing} is a record cut with {_snap_and_merge(existing_revision)}, and "
@@ -1074,6 +1234,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
     )
     print(_figures_line(stem, report, arguments.split))
+    if reusing is not None:
+        print(f"{stem}: {reusing.summary()}; the cost above counts both")
     for prompt_id, digest in repair_schemas.items():
         print(f"{stem}: its repairs carried {prompt_id}'s answer schema {digest}")
     if not_rendered:

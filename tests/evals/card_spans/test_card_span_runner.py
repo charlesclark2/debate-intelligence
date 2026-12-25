@@ -27,6 +27,7 @@ from tests.evals.card_spans.invented_corpus import (
     LD_CARD,
     LD_INSIDE_WORDS_CARD,
     LD_PARTIAL_WORDS_CARD,
+    LD_PARTWAY_CARD,
     LD_REPROMPTED_CARD,
     PF_CARD,
     PINNED_VERSIONS,
@@ -688,13 +689,14 @@ def test_a_version_this_checkout_does_not_have_is_refused_by_name(
 
 
 def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path) -> None:
-    """1.1.0 widens the LD passage, s|ubsidy to vall|ey, to whole words: 59 scored characters, not 56."""
+    """1.1.0 widens LD's edges between its passages, Th|e and pr|ogram, to whole words: 56 scored
+    characters, not 53."""
     world = _round_one_world(tmp_path)
     assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
 
     rows = _rows(_report(world, ROUND_ONE_STEM))
-    assert rows["ld-901"]["counts"]["selection_model"] == 59
-    assert rows["ld-901"]["counts"]["selection_both"] == 59
+    assert rows["ld-901"]["counts"]["selection_model"] == 56
+    assert rows["ld-901"]["counts"]["selection_both"] == 56
     detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
     moved = {row["case_ids"][0]: row["snap_moved_boundaries"] for row in detail["cards"]}
     assert moved == {"ld-901": 2, "pf-901": 0}
@@ -737,15 +739,37 @@ def test_before_card_markup_1_3_0_the_detail_records_no_underline_share(tmp_path
     assert [row.get("underline_share", "absent") for row in detail["cards"]] == [None, None]
 
 
-def test_the_same_answer_at_1_0_0_is_cut_as_answered_and_the_snap_moves_nothing(tmp_path: Path) -> None:
+def test_the_same_answer_at_1_0_0_keeps_its_edges_between_passages_and_the_snap_moves_nothing(
+    tmp_path: Path,
+) -> None:
     world = build_invented_world(
         tmp_path, (LD_INSIDE_WORDS_CARD,), {"ld-901": "dev"}, versions=BASELINE_VERSIONS
     )
     assert harness.main(world.cli_arguments(*BASELINE_OPTIONS)) == 0
 
-    assert _rows(_report(world, f"{BASELINE_STEM}__dev"))["ld-901"]["counts"]["selection_model"] == 56
+    assert _rows(_report(world, f"{BASELINE_STEM}__dev"))["ld-901"]["counts"]["selection_model"] == 53
     detail = json.loads((world.detail / f"{BASELINE_STEM}__dev" / "detail.json").read_text(encoding="utf-8"))
     assert [row["snap_moved_boundaries"] for row in detail["cards"]] == [0]
+
+
+@pytest.mark.parametrize(
+    ("versions", "options", "stem", "snapped"),
+    [
+        (BASELINE_VERSIONS, BASELINE_OPTIONS, f"{BASELINE_STEM}__dev", 0),
+        (ROUND_ONE, ROUND_ONE_OPTIONS, ROUND_ONE_STEM, 2),
+    ],
+)
+def test_the_snap_s_count_leaves_out_the_move_to_the_paragraph_s_edges(
+    tmp_path: Path, versions: tuple[str, str], options: tuple[str, ...], stem: str, snapped: int
+) -> None:
+    """p|rogram ... job|s is cut as the whole paragraph, 63, at both versions (v1-e09-t25). Only 1.1.0
+    snaps to whole words, so only it counts the two edges that were inside one."""
+    world = build_invented_world(tmp_path, (LD_PARTWAY_CARD,), {"ld-901": "dev"}, versions=versions)
+    assert harness.main(world.cli_arguments(*options)) == 0
+
+    assert _rows(_report(world, stem))["ld-901"]["counts"]["selection_model"] == 63
+    detail = json.loads((world.detail / stem / "detail.json").read_text(encoding="utf-8"))
+    assert [row["snap_moved_boundaries"] for row in detail["cards"]] == [snapped]
 
 
 @pytest.mark.parametrize(
@@ -1101,6 +1125,32 @@ TYPE_GUIDANCE_BASELINE_SAMPLE: Final = (
     "card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high" + HYBRID_MARKUP + "__sample-"
 )
 """v1-e09-t17's baseline arm, one report per sample: dev's card.select 1.2.0 at high, recorded beside it."""
+SONNET_5_6_MEASURED: Final = (
+    *(
+        f"card.select-{version}+card.markup-1.1.0__claude-sonnet-5-6{rest}.json"
+        for version in ("1.2.0", "1.4.0")
+        for rest in (
+            f"{HYBRID_MARKUP}__dev",
+            f"@high{HYBRID_MARKUP}__dev",
+            f"@high{HYBRID_MARKUP}__held-out",
+        )
+    ),
+    *(
+        f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}__{split}__sample-4.json"
+        for split in ("dev", "held-out")
+    ),
+)
+"""v1-e09-t36's eight reports: card.select on Sonnet 5.6, and the 1.2.0 Sonnet 5.5 sample it is paired
+with, recorded on 2026-12-22 after v1-e09-t25's move."""
+MARKUP_FORMAT_SAMPLE: Final = "__claude-sonnet-5-5@high" + HYBRID_MARKUP + "__golden-2__sample-"
+MARKUP_BY_OFFSET: Final = tuple(
+    f"card.select-1.4.0+card.markup-1.1.0{MARKUP_FORMAT_SAMPLE}{number}.json" for number in (4, 5, 6)
+)
+MARKUP_BY_NUMBER: Final = tuple(
+    f"card.select-1.4.0+card.markup-2.0.0{MARKUP_FORMAT_SAMPLE}{number}.json" for number in (4, 5, 6)
+)
+"""v1-e09-t18's six reports, both arms on the same cuts, recorded 2026-12-23: the first on version 2 of the
+golden set."""
 TYPE_GUIDANCE_SAMPLES: Final = tuple(
     f"{stem}{number}.json"
     for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)
@@ -1111,7 +1161,7 @@ v1-e09-t13: three days of one pair each, replayed and committed after the third 
 Q14 A and Q16 A)."""
 
 COMMITTED_REPORTS_REPRODUCE: Final = {
-    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": REPRODUCES,
+    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": DOES_NOT_REPLAY,
     f"{BASELINE_STEM}.json": DOES_NOT_REPLAY,
     f"{ROUND_ONE_SONNET_4_6}.json": DOES_NOT_REPLAY,
     f"{ROUND_ONE_SONNET_4_6}__dev.json": DOES_NOT_REPLAY,
@@ -1120,31 +1170,39 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     f"{ROUND_ONE_SONNET_4_6}__held-out__replayed.json": DOES_NOT_REPLAY,
     f"{ROUND_TWO_SONNET_4_6}__dev.json": DOES_NOT_REPLAY,
     f"{ROUND_TWO_SONNET_4_6}__dev__replayed.json": DOES_NOT_REPLAY,
-    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": REPRODUCES,
-    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": REPRODUCES,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": DOES_NOT_REPLAY,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": DOES_NOT_REPLAY,
     f"card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
     f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
     f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
     f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
     f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": DOES_NOT_REPLAY,
-    "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": REPRODUCES,
-    **dict.fromkeys(TYPE_GUIDANCE_SAMPLES, REPRODUCES),
+    "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": DOES_NOT_REPLAY,
+    **{f"{TYPE_GUIDANCE_SAMPLE}{number}.json": REPRODUCES for number in (1, 2, 3)},
+    **{f"{TYPE_GUIDANCE_BASELINE_SAMPLE}{number}.json": DOES_NOT_REPLAY for number in (1, 2, 3)},
+    **dict.fromkeys(SONNET_5_6_MEASURED, REPRODUCES),
+    **dict.fromkeys((*MARKUP_BY_OFFSET, *MARKUP_BY_NUMBER), REPRODUCES),
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure. Haiku 4.5's 1.0.0 baseline (its repairs are
-  all card.select's), Sonnet 5.5's dev and split-all reports at medium effort (no repairs), and
-  v1-e09-t13's candidate (card.markup 1.3.0 on Sonnet 5.5, recorded on today's markup schema), and
-  v1-e09-t17's six samples (card.select 1.4.0 and 1.2.0 at high, three each, on the same schema).
-* **A record that does not replay from this checkout** (v1-e09-t23, the PM's rulings Q4 A and Q5 A of
-  2026-12-17): the other 13. Each made a card.markup repair that carried `MarkupSuggestion`'s schema from
-  before v1-e09-t13, which raised the span cap to 300 and reworded underline and highlight; a repair's
-  cassette key covers its variables, the schema among them, so none of their markup repairs is answered.
-  Their reason is in COMMITTED_REPORTS_THAT_DO_NOT_REPLAY. They include the split-all 1.1.0 report that
+* **Reproduces:** replayed and compared figure for figure: 17. The three samples of v1-e09-t17's guidance
+  arm (card.select 1.4.0 given the coach's type): every cut in them is whole paragraphs as answered, and
+  their markup repairs carried today's schema. And v1-e09-t36's eight and v1-e09-t18's six, recorded on
+  this code.
+* **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
+  rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
+  `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
+  underline and highlight; a repair's cassette key covers its variables, the schema among them, so none
+  of their markup repairs is answered. They include the split-all 1.1.0 report that
   config/promoted.yaml names (v1-e09-t11, replayed again by v1-e09-t10), v1-e09-t09's three records cut
   before the markup snap and merge with their replayed reports, the hybrid of v1-e09-t12, and
   v1-e09-t16's four candidates, dev's 1.2.0 at high among them. Nothing was re-recorded: v1-e09-t17's
   1.2.0-high baseline samples are the current-schema measurement of dev's configuration.
+* **A record that does not replay from this checkout, for its cuts alone** (v1-e09-t25, the PM's rulings
+  Q1 B and Q2 A of 2026-12-17): 7. Haiku 4.5's 1.0.0 baseline, Sonnet 5.5's dev and split-all reports at
+  medium effort, v1-e09-t13's candidate, and v1-e09-t17's three 1.2.0-high baseline samples. Each has a
+  card cut partway through a paragraph (COMMITTED_REPORTS_CUT_PARTWAY); this checkout moves the cut and
+  asks card.markup about the moved one, which no cassette answers. Eleven of the 13 have such a card too.
 * **A record, replayed beside it** (v1-e09-t10): none since v1-e09-t13. v1-e09-t09's records were.
 """
 
@@ -1152,12 +1210,32 @@ BEFORE_T13_MARKUP_SCHEMA: Final = (
     "its card.markup repairs carried MarkupSuggestion's answer schema from before v1-e09-t13; every call "
     "it made replays from 54f73ad, dev before v1-e09-t13's merge (v1-e09-t23, verified for each)"
 )
-COMMITTED_REPORTS_THAT_DO_NOT_REPLAY: Final = {
-    name: BEFORE_T13_MARKUP_SCHEMA
-    for name, state in COMMITTED_REPORTS_REPRODUCE.items()
-    if state is DOES_NOT_REPLAY
+CUT_PARTWAY_THROUGH_A_PARAGRAPH: Final = (
+    "a card in it was cut partway through a paragraph, which this checkout moves to the paragraph's edge; "
+    "every call it made replays from c93d294, dev before v1-e09-t25's merge (v1-e09-t25, verified for each)"
+)
+COMMITTED_REPORTS_CUT_PARTWAY: Final = {
+    "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": 10,
+    f"{BASELINE_STEM}.json": 10,
+    f"{ROUND_ONE_SONNET_4_6}.json": 2,
+    f"{ROUND_ONE_SONNET_4_6}__dev.json": 1,
+    f"{ROUND_ONE_SONNET_4_6}__dev__replayed.json": 1,
+    f"{ROUND_ONE_SONNET_4_6}__held-out.json": 1,
+    f"{ROUND_ONE_SONNET_4_6}__held-out__replayed.json": 1,
+    f"{ROUND_TWO_SONNET_4_6}__dev.json": 1,
+    f"{ROUND_TWO_SONNET_4_6}__dev__replayed.json": 1,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5__dev.json": 1,
+    "card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5.json": 1,
+    f"card.select-1.3.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": 1,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5{HYBRID_MARKUP}.json": 1,
+    f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": 3,
+    "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": 1,
+    f"{TYPE_GUIDANCE_BASELINE_SAMPLE}1.json": 1,
+    f"{TYPE_GUIDANCE_BASELINE_SAMPLE}2.json": 2,
+    f"{TYPE_GUIDANCE_BASELINE_SAMPLE}3.json": 3,
 }
-"""Why each committed report that does not replay from this checkout does not: a record, with its reason."""
+"""How many cards each committed report's run cut partway through a paragraph, measured by replaying its
+select cassettes (v1-e09-t25's session report). A report not named here has none, and no such key."""
 
 SELECTION_SCHEMA: Final = "d2012ad0437ec219d840e5c1c2ffb3ec80d5c2080f0b988329151ee670498a2d"
 """`CardSelection`'s schema as a repair carries it, unchanged since v1-e05-t06 (from the cassettes)."""
@@ -1165,6 +1243,8 @@ MARKUP_SCHEMA_SINCE_T13: Final = "cb8da6363a675bc395f8d83aceead8674c3242b143adfa
 """`MarkupSuggestion`'s schema as a repair carries it since v1-e09-t13 (from the cassettes)."""
 MARKUP_SCHEMA_BEFORE_T13: Final = "c55a434a52fc27e1684afb38c985399f42505941d9c652a0ac339f0bddff74b3"
 """`MarkupSuggestion`'s schema as a repair carried it before v1-e09-t13 (from the cassettes)."""
+LABELLED_MARKUP_SCHEMA: Final = "df5e1bb631b6881181d1465d24eae945bd20732df65ab6ddb796979e972e5e0b"
+"""`LabelledMarkup`'s schema, what a repair of card.markup 2.0.0 carries (from the cassettes)."""
 _BOTH_BEFORE_T13: Final = {"card.markup": MARKUP_SCHEMA_BEFORE_T13, "card.select": SELECTION_SCHEMA}
 _MARKUP_BEFORE_T13: Final = {"card.markup": MARKUP_SCHEMA_BEFORE_T13}
 
@@ -1189,10 +1269,26 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     f"card.select-1.2.0+card.markup-1.1.0__claude-sonnet-5-5@high{HYBRID_MARKUP}.json": (_MARKUP_BEFORE_T13),
     "card.select-1.1.0+card.markup-1.3.0__claude-sonnet-5-5.json": {"card.markup": MARKUP_SCHEMA_SINCE_T13},
     **dict.fromkeys(TYPE_GUIDANCE_SAMPLES, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
+    **dict.fromkeys(SONNET_5_6_MEASURED, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
+    **dict.fromkeys(MARKUP_BY_OFFSET, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
+    **dict.fromkeys(MARKUP_BY_NUMBER, {"card.markup": LABELLED_MARKUP_SCHEMA}),
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
 the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their
 `json_schema` (v1-e09-t23's session report, the cassette table). A report with no repair carries none."""
+
+
+COMMITTED_REPORTS_THAT_DO_NOT_REPLAY: Final = {
+    name: (
+        BEFORE_T13_MARKUP_SCHEMA
+        if COMMITTED_REPORTS_REPAIR_SCHEMAS[name].get("card.markup") == MARKUP_SCHEMA_BEFORE_T13
+        else CUT_PARTWAY_THROUGH_A_PARAGRAPH
+    )
+    for name, state in COMMITTED_REPORTS_REPRODUCE.items()
+    if state is DOES_NOT_REPLAY
+}
+"""Why each committed report that does not replay from this checkout does not: a record, with its reason.
+A report with both reasons stands under the older one, its markup repairs' schema."""
 
 
 def test_every_committed_report_is_listed_with_whether_it_reproduces() -> None:
@@ -1217,11 +1313,27 @@ def test_each_committed_report_records_the_answer_schemas_its_repairs_carried(na
     assert ("repair_schemas" in document["run"]) is (document["totals"]["repairs"] > 0)
 
 
+@pytest.mark.parametrize("name", sorted(COMMITTED_REPORTS_REPRODUCE))
+def test_each_committed_report_records_how_many_cards_it_cut_partway_through_a_paragraph(name: str) -> None:
+    run = json.loads((harness.DEFAULT_REPORTS / name).read_text(encoding="utf-8"))["run"]
+    assert run.get("cards_cut_partway_through_a_paragraph") == COMMITTED_REPORTS_CUT_PARTWAY.get(name)
+
+
+def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
+    """13 for their markup repairs' schema, 7 for their cuts alone; the other eleven reproduce."""
+    reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
+    assert sorted(reasons) == sorted(
+        n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY
+    )
+    assert list(reasons.values()).count(BEFORE_T13_MARKUP_SCHEMA) == 13
+    assert list(reasons.values()).count(CUT_PARTWAY_THROUGH_A_PARAGRAPH) == 7
+
+
 @pytest.mark.parametrize("name", sorted(COMMITTED_REPORTS_THAT_DO_NOT_REPLAY))
 def test_a_committed_report_that_does_not_replay_is_refused_before_its_replay(
     name: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Up front, naming the prompt and both digests: no cassette, snapshot or detail folder is read."""
+    """Up front, naming every reason it has: no cassette, snapshot or detail folder is read."""
     path = harness.DEFAULT_REPORTS / name
     missing = tmp_path / "not-there"
     arguments = ["--as-recorded", str(path), "--cassettes", str(missing), "--snapshots", str(missing)]
@@ -1230,10 +1342,15 @@ def test_a_committed_report_that_does_not_replay_is_refused_before_its_replay(
     assert harness.main([*arguments, "--detail", str(missing)]) == 2
     err = capsys.readouterr().err
     assert f"{path} does not replay from this checkout" in err
-    assert (
+    schema = (
         f"its card.markup repairs carried the answer schema {MARKUP_SCHEMA_BEFORE_T13}, and this checkout's "
         f"carry {MARKUP_SCHEMA_SINCE_T13}"
-    ) in err
+    )
+    assert (schema in err) is (COMMITTED_REPORTS_THAT_DO_NOT_REPLAY[name] == BEFORE_T13_MARKUP_SCHEMA)
+    cut_partway = COMMITTED_REPORTS_CUT_PARTWAY.get(name)
+    assert (f"its run cut cards partway through a paragraph ({cut_partway})" in err) is (
+        cut_partway is not None
+    )
     assert "card.select repairs" not in err
     assert not missing.exists()
 
@@ -1310,11 +1427,17 @@ def test_a_candidate_routing_files_provider_and_effort_are_in_the_report_as_the_
     )
     import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
 
+    one_set = compare_evals.GoldenSets(1, {1: "a" * 64}, {1: "b" * 64})
+
     prod_at_low = {"model_id": "claude-sonnet-5-5", "max_tokens": 16384, "temperature": None, "effort": "low"}
-    problems = compare_evals.match_problems(report, pins={}, lock={}, route=prod_at_low, split_digest="")
+    problems = compare_evals.match_problems(
+        report, pins={}, lock={}, route=prod_at_low, split_digest="", golden_sets=one_set
+    )
     assert [problem for problem in problems if problem.startswith("route.")] == []
     prod_at_medium = {**prod_at_low, "effort": "medium"}
-    problems = compare_evals.match_problems(report, pins={}, lock={}, route=prod_at_medium, split_digest="")
+    problems = compare_evals.match_problems(
+        report, pins={}, lock={}, route=prod_at_medium, split_digest="", golden_sets=one_set
+    )
     assert [problem for problem in problems if problem.startswith("route.")] == [
         "route.effort is 'low'; prod routes complex_reasoning at 'medium'"
     ]
@@ -1445,12 +1568,48 @@ def test_the_gate_never_takes_a_hybrid_report_for_prod_s_one_model(tmp_path: Pat
     assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
     import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
 
+    one_set = compare_evals.GoldenSets(1, {1: "a" * 64}, {1: "b" * 64})
+
     prod = {"model_id": SONNET_4_6, "max_tokens": 16384, "temperature": None, "effort": None}
     problems = compare_evals.match_problems(
-        _report(world, HYBRID_STEM), pins={}, lock={}, route=prod, split_digest=""
+        _report(world, HYBRID_STEM), pins={}, lock={}, route=prod, split_digest="", golden_sets=one_set
     )
     assert [problem for problem in problems if problem.startswith(("route.", "answered_by"))] == [
         f"answered_by is {sorted([SONNET_5_5, SONNET_4_6])!r}, not [{SONNET_4_6!r}] alone"
+    ]
+
+
+def test_the_gate_takes_a_hybrid_report_for_a_prod_that_routes_its_prompts_the_same(tmp_path: Path) -> None:
+    """The report the harness writes, matched on the routing file it ran on, and on one effort away
+    (v1-e09-t30)."""
+    world, routing_file = _hybrid_world(tmp_path)
+    assert harness.main(world.cli_arguments("--split", "all", "--routing-file", str(routing_file))) == 0
+    import compare_evals  # noqa: PLC0415 - scripts/ is on the path above; the gate's own matcher
+
+    one_set = compare_evals.GoldenSets(1, {1: "a" * 64}, {1: "b" * 64})
+
+    routed = yaml.safe_load(routing_file.read_text("utf-8"))
+    select = routed["prompt_routes"]["card.select"]
+
+    def route_problems(prompt_routes: dict[str, Any]) -> list[str]:
+        problems = compare_evals.match_problems(
+            _report(world, HYBRID_STEM),
+            pins={},
+            lock={},
+            route=routed["routes"]["complex_reasoning"],
+            split_digest="",
+            golden_sets=one_set,
+            prompt_routes=prompt_routes,
+        )
+        return [
+            problem.split(" ")[0]
+            for problem in problems
+            if problem.startswith(("route.", "prompt_routes.", "answered_by"))
+        ]
+
+    assert route_problems({"card.select": select}) == []
+    assert route_problems({"card.select": select | {"effort": "high"}}) == [
+        "prompt_routes.card.select.effort"
     ]
 
 
@@ -1706,6 +1865,53 @@ def test_a_recording_at_one_effort_never_overwrites_the_answers_given_at_another
         f"holds card.select answers from {SONNET_5_5} at effort medium; recording {SONNET_5_5} at effort high"
         in capsys.readouterr().err
     )
+
+
+@pytest.mark.parametrize(
+    ("where", "named"),
+    [("prompt_routes", "card.select"), ("routes", "complex_reasoning")],
+)
+def test_a_recording_on_a_claude_route_that_names_no_effort_is_refused_before_a_router_is_built(
+    where: str,
+    named: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The models' own defaults differ (Sonnet 5.5's is high, Sonnet 5.6's medium), and a recording left
+    to one says nowhere which effort it measured (v1-e09-t36)."""
+    world = build_invented_world(tmp_path)
+    source = (
+        _hybrid_routing(tmp_path)
+        if where == "prompt_routes"
+        else REPO_ROOT / "config" / "candidate_routing.claude-5-5.yaml"
+    )
+    document = yaml.safe_load(source.read_text(encoding="utf-8"))
+    del document[where][named]["effort"]
+    folder = tmp_path / "no-effort-routing"
+    folder.mkdir()
+    routing_file = folder / "routing.yaml"
+    routing_file.write_text(yaml.safe_dump(document), encoding="utf-8")
+    shutil.copyfile(REPO_ROOT / "config" / "model_pricing.yaml", folder / "model_pricing.yaml")
+    monkeypatch.setattr(harness, "_recording_router", _router_reached)
+
+    code = harness.main(
+        world.cli_arguments(
+            "--split",
+            "all",
+            "--routing-file",
+            str(routing_file),
+            "--cassettes",
+            str(tmp_path / "new-root"),
+            "--model-mode",
+            "record",
+            "--max-cost",
+            "1",
+        )
+    )
+
+    assert code == 2
+    assert f"{named} is recorded on {SONNET_5_5} with no effort named" in capsys.readouterr().err
 
 
 def test_a_replay_refuses_answers_given_at_another_effort_than_its_route_s(

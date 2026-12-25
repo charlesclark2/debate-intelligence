@@ -1,0 +1,100 @@
+# TASK v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked - The caller-identity no-answer tests wait until the client has been asked before they count
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked
+  namespace: debate-intelligence
+  labels:
+      planspec.io/kind: task
+      debate/major-version: v1
+      debate/release: v1.8
+      debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "The caller-identity no-answer tests wait until the client has been asked before they count"
+spec:
+  # Filed by the PM, 2026-12-21, from v1-e39-t37's pull request (#1079), whose CI failed on this race;
+  # the race is on dev and not that task's change (the PM's ruling, 2026-12-21: a task of its own).
+  # P2: it can fail any pull request whose selection holds the test file.
+  description: >-
+    In packages/debate_core/tests/integrations/s3/test_sts_caller_identity.py, two tests of
+    TestAnAccountThatDoesNotAnswer (the question that gives up after its own time limit, and the
+    profile check that goes on to the next profile) assert never_answers.asked as soon as
+    run_in_virtual_time returns. The adapter asks on a daemon thread, and since v1-e07-t16 (#844)
+    the time limit passes on the loop's virtual clock without waiting for real time, so the limit
+    can pass before that thread has reached the client. Sleeping 50 ms at the top of the stand-in's
+    get_caller_identity, before it counts, fails both, and the file's other tests still pass. The
+    adapter is right and does not change. Make each test wait for the calls it is about to count:
+    _NeverAnswers releases a semaphore once it has counted a call, and the test acquires it once
+    for each call it expects, with a 30-second bound that fails naming the call that never came,
+    before it asserts the count. The count stays exact, 1 and 2, and the virtual-time assertions (0.2 and
+    0.4) stay as they are. Then read every other test v1-e07-t16 changed (test_search_command.py,
+    test_federated_search.py, opencaselist's test_client.py and test_virtual_time.py) for the same
+    pattern: an assertion after virtual time on what a real thread or process does, with nothing
+    waiting for it. Fix each one found the same way, or name it for the PM; the report lists every
+    test read and what was found. Before the report and after any sync, run the whole affected set
+    to the end (hard_stop.py 600 affected_tests.py --run --slow).
+  priority: 2
+  constraints:
+    packages:
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+    forbidden:
+      - "A change to the adapter or any other product code"
+      - "A sleep or a retry added to make a test pass"
+      - "Loosening an assertion, the exact count included"
+      - "Moving a test back to the wall clock"
+  context:
+    - kind: TaskRef
+      name: v1-e07-t16-public-pool-footer-test-on-an-injected-clock
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With a 50 ms delay put in before the stand-in counts its call, both tests are shown failing
+        before the change and passing after it; both also pass after it without the delay. The delay
+        is not committed.
+    - id: ac2
+      description: >-
+        Each test still asserts its exact count and its exact virtual time, and a call that never
+        comes fails the test within 30 seconds with a message that says so.
+    - id: ac3
+      description: >-
+        The report lists the other tests v1-e07-t16 changed, with what each waits on, and every one
+        with the same race is fixed the same way or named for the PM.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked-plan
+  namespace: debate-intelligence
+  labels:
+      planspec.io/kind: task
+      debate/major-version: v1
+      debate/release: v1.8
+      debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    The two no-answer tests wait until the stand-in client has been asked before they count its
+    calls, and the other tests v1-e07-t16 changed are checked for the same race.
+  goalRef:
+    name: v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked
+  graph:
+    nodes:
+      - id: the-caller-identity-no-answer-tests-wait-until-the-client-is-asked
+        kind: Task
+        name: Wait until asked
+        description: >-
+          The two no-answer tests wait until the stand-in client has been asked before they count its
+          calls, and the other tests v1-e07-t16 changed are checked for the same race.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Caller identity tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/s3/test_sts_caller_identity.py]
+status:
+  phase: Pending

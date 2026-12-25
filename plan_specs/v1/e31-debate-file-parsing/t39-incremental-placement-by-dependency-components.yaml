@@ -62,7 +62,7 @@ spec:
         The operator records a weekly run placed by components and a by-hand full rebuild of
         the same store with equal tables (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

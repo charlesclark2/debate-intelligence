@@ -82,8 +82,9 @@ def _selection(*passages: tuple[int, int, int, int | None]) -> dict[str, Any]:
 BOTH_WHOLE: Final = _selection((1, 0, 2, None))
 """Both paragraphs whole: 12 words."""
 
-TEN_WORDS: Final = _selection((1, 0, 1, None), (2, 0, 2, 9))
-"""P1 whole and "Kilns cut" (P2 0-9): 10 words."""
+TEN_WORDS: Final = _selection((1, 0, 1, 31), (2, 6, 2, None))
+"""P1 up to "ten" (0-31), 7 words, and "cut every loss." (P2 6-21), 3: 10 words. The two edges inside a
+paragraph are between the passages, where the move to the paragraphs' edges leaves them (v1-e09-t25)."""
 
 TWO_OF_TWELVE: Final = _markup_answer(span(1, 0, 7))
 """Underline "Dry oak": 2 of 12 words, 0.167, 0.083 below the band."""

@@ -9,7 +9,8 @@ occurrence), the removal suppression list
 :class:`~debate_core.application.ports.search_index.SearchIndexWriter`. No model is called and
 nothing reaches the network. It also reads the camp releases' manifests on this machine, for each camp
 file's OpenEv id (`v1-e39-t16`, below). The output is one directory, `<out>/<index id>/`, holding the
-SQLite file, its gzip object and :class:`~debate_core.domain.search_index.SearchIndexManifest`.
+index's two SQLite files, the search half and the card half (format 5, `v1-e39-t35`), each one's
+compressed object, and :class:`~debate_core.domain.search_index.SearchIndexManifest`.
 
 ## Which rows
 
@@ -166,10 +167,12 @@ from debate_core.domain.debate_files import CardCompleteness, ParsedCard
 from debate_core.domain.search_index import (
     DEFAULT_PROVENANCE_LIMIT,
     INDEX_ID_LENGTH,
+    SEARCH_INDEX_CARDS_SQLITE_NAME,
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_FORMAT_VERSION,
-    SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_SQLITE_NAME,
+    SEARCH_INDEX_ZSTD_NAME,
     SQLITE_FEATURE_CEILING,
     IndexCounts,
     IndexFile,
@@ -501,10 +504,14 @@ class SearchIndexBuildService:
         clusters, not_cards = await self._cards_only(candidates, names)
         building = Path(tempfile.mkdtemp(prefix=".building-", dir=out))
         try:
+            # The writer puts the card half beside the search half, as `search-index-cards.sqlite`.
             await self._write_index(building / SEARCH_INDEX_SQLITE_NAME, clusters, provenance_limit)
-            self._writer.compress(building / SEARCH_INDEX_SQLITE_NAME, building / SEARCH_INDEX_GZIP_NAME)
+            self._writer.compress(building / SEARCH_INDEX_SQLITE_NAME, building / SEARCH_INDEX_ZSTD_NAME)
+            self._writer.compress(
+                building / SEARCH_INDEX_CARDS_SQLITE_NAME, building / SEARCH_INDEX_CARDS_ZSTD_NAME
+            )
             sqlite_file = _index_file(building / SEARCH_INDEX_SQLITE_NAME)
-            gzip_object = _index_file(building / SEARCH_INDEX_GZIP_NAME)
+            zstd_object = _index_file(building / SEARCH_INDEX_ZSTD_NAME)
             manifest = SearchIndexManifest(
                 format_version=SEARCH_INDEX_FORMAT_VERSION,
                 index_id=sqlite_file.sha256[:INDEX_ID_LENGTH],
@@ -512,6 +519,7 @@ class SearchIndexBuildService:
                 fingerprint_version=FINGERPRINT_VERSION,
                 sqlite_version=self._writer.sqlite_version,
                 sqlite_feature_ceiling=SQLITE_FEATURE_CEILING,
+                zstd_level=9,
                 provenance_limit=provenance_limit,
                 stores=sources.stores,
                 snapshot=_snapshot_of(tables),
@@ -531,7 +539,9 @@ class SearchIndexBuildService:
                     ),
                 ),
                 sqlite_file=sqlite_file,
-                gzip_object=gzip_object,
+                zstd_object=zstd_object,
+                card_file=_index_file(building / SEARCH_INDEX_CARDS_SQLITE_NAME),
+                card_object=_index_file(building / SEARCH_INDEX_CARDS_ZSTD_NAME),
             )
             (building / SEARCH_INDEX_MANIFEST_NAME).write_bytes(manifest.to_json_bytes())
             final = out / manifest.index_id

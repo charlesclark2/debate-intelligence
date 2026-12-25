@@ -1,0 +1,176 @@
+# TASK v1-e09-t37-the-golden-set-has-a-version-2 - The golden set has a version 2, with five held-out cards repaired
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t37-the-golden-set-has-a-version-2
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The golden set has a version 2, with five held-out cards repaired"
+spec:
+  # Filed by the PM, 2026-12-22, from the golden card audit of that day and the coach's approval,
+  # card by card, of its five repairs. It takes in v1-e09-t28 (pf-003's first word), which is
+  # Cancelled for it. P2: v1-e09-t18's recordings wait for its merge.
+  # PM and coach rulings, 2026-12-22, on the proposal in the session report. Q1 to Q11 are all A,
+  # with the conditions quoted there: version 1 is frozen as offsets and digests with no evidence
+  # text and no cite; versions.json names each version's digests and the current one, and the gate
+  # fails closed on it; version 2 reports are named __golden-2; a baseline-only promotion gives
+  # the gate its version 2 baseline; the floors name the set they came from; the cite set stays on
+  # version 1. The same day's note on v1-e09-t18 gives that task golden_set_digest(), leaves the
+  # split its own digest, and has v1-e09-t18's code merge first. The rulings also add
+  # scripts/golden_snapshots.py and scripts/run_cite_eval.py to the packages below.
+  description: >-
+    Five of the ten distinct held-out cards are weak labels, so they can mislead which prompt or
+    model is picked. The coach approved a repair of each. The final wording is under "Approved
+    repairs" in the coach's Claude document "Golden card audit"; the operator gives the session
+    its text, and the session changes no word of it. ld-007: the underlining moves to the
+    paragraph that proves the tag, and the last sentence is finished from the source, not
+    underlined. pf-001: eight stray one-word underlines, links on the page, come off. pf-003: a
+    new tag, and the card starts at its paragraph's first word (v1-e09-t28). pf-021: cut to its
+    last two paragraphs, with a new underlining and tag. ld-011: retired, and replaced by the
+    coach's uniqueness card on el-Fasher (Al Jazeera, 2025-10-28) under a new case id, since ids
+    are never reused. A new tag changes the case's research need too, because that is what the
+    model is asked. Highlighting is carried over as it is.
+    The replacement is held-out, decided here before any score on it is seen, and its type is
+    uniqueness; no other case moves. Its selection is an earlier tool cut of the whole article,
+    kept unchanged, and the coach decided on 2026-12-22 to keep it: the card grades selection
+    and underlining like any other. Because a tool's own cut may flatter the tool, its case.json
+    records where the selection came from, and each version 2 report and paired comparison also
+    prints held-out selection F1 without it, for information only: no rule reads that figure.
+    Proposal first, ruled on by the PM before any code: (1) How today's set is frozen as version
+    1 and how each set is named: a version, and a digest of what a score depends on (the tag, the
+    article, the selection, the underlining and the card types). That digest is v1-e09-t18's
+    golden_set_digest(), whose reports carry it (its Q7); a report with none is version 1. The
+    split keeps its own separate digest. A comparison is refused if either digest differs. (2) The committed reports: 11 of 31 replay today, and v1-e09-t18 counts
+    6 of those 11 as holding held-out cards. Either --as-recorded replays a version 1 report
+    against the frozen version 1, or each is pinned as a record with its reason. No committed
+    report is edited. (3) config/promoted.yaml names a version 1 report that no longer replays.
+    The promotion gate compares split.json's digest but not the labels, so a label change alone
+    would let it compare old scores with new, and a changed split.json stops every card
+    promotion until main's baseline is measured again. Say how the gate refuses a mix, what
+    gives it a version 2 baseline, what that costs, and whether eval_thresholds.yaml's floors,
+    taken from version 1, still hold. (4) What becomes of the cite set, which holds some of
+    these cases.
+    Then build it. Where only labels changed (ld-007, pf-001), the saved answers are rescored
+    offline at no cost, and the change in each figure is reported per card. Where the question
+    or the article changed (pf-003, pf-021, the replacement), list the recordings each current
+    baseline needs, per arm and sample, with an estimated cost; v1-e09-t18 makes its own. Names
+    and cutter's marks are reviewed on every changed or new card as v1-e09-t22 did: shapes and
+    case ids only in any text.
+    This task and v1-e09-t18 both change tests/evals/card_spans (runner.py, report.py and their
+    tests), tests/evals/baselines/card_spans, scripts/run_card_span_eval.py,
+    scripts/compare_card_span_reports.py and docs/data. v1-e09-t18's code merges first, with no
+    recordings; this task then syncs and uses its digest function. There is one, not two.
+    Before the report and after any sync, run the whole affected set to the end (hard_stop.py
+    600 affected_tests.py --run --slow).
+  priority: 2
+  constraints:
+    packages:
+      - tests/fixtures/golden_cards
+      - tests/golden
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - tests/evals/cites
+      - tests/evals/baselines/cites
+      - scripts/run_card_span_eval.py
+      - scripts/compare_card_span_reports.py
+      - scripts/compare_evals.py
+      - scripts/import_golden_card.py
+      - scripts/label_golden_card.py
+      - scripts/golden_snapshots.py
+      - scripts/run_cite_eval.py
+      - tests/scripts
+      - config/promoted.yaml
+      - config/eval_thresholds.yaml
+      - docs/data
+      - docs/runbooks/prompt-promotion.md
+    forbidden:
+      - "A live model call by a session (the operator records)"
+      - "Editing a committed report, or comparing a version 1 score with a version 2 score"
+      - "Changing a golden card the coach did not approve, or a word of the approved text"
+      - "Moving an existing case between dev and held-out, or choosing a split after seeing a score"
+      - "Changing config/promoted.yaml, config/eval_thresholds.yaml or the gate before the PM rules on the proposal"
+      - "A person's name, initials or cutter's mark, or a source page, in the repository"
+      - "Changing a prompt, a route or an effort"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t17-card-type-guidance-oracle-experiment
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t36-card-select-measured-on-sonnet-5-6
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The PM rules on the proposal's four parts before any code.
+    - id: ac2
+      description: >-
+        The five approved repairs are in the fixtures, word for word as approved: four cards
+        relabelled, ld-011 retired and its replacement added as held-out with its type. The
+        coach confirms the replacement and each changed card (operator), the operator
+        renders each expected.docx, and the golden, scrub and split tests pass.
+    - id: ac3
+      description: >-
+        Each set has a version and a digest, version 1 is frozen, and a comparison across
+        versions is refused by the paired comparison and by the promotion gate, by tests
+        shown failing first.
+    - id: ac4
+      description: >-
+        Every committed report replays against version 1 or is pinned with its reason, none
+        is edited, and the promoted report is handled as the PM ruled.
+    - id: ac5
+      description: >-
+        The replacement's case.json records that its selection came from a tool cut, and
+        reports and paired comparisons on version 2 also print held-out selection F1 without
+        it, marked as information, by tests shown failing first.
+    - id: ac6
+      description: >-
+        ld-007 and pf-001 are rescored from saved answers (operator, offline), and docs/data
+        has the change per card and the list of recordings still needed with their cost.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t37-the-golden-set-has-a-version-2-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Five held-out golden cards are repaired as the coach approved, version 1 is frozen, and no
+    score is compared across versions, the promotion gate's included.
+  goalRef:
+    name: v1-e09-t37-the-golden-set-has-a-version-2
+  graph:
+    nodes:
+      - id: the-golden-set-has-a-version-2
+        kind: Task
+        name: Golden set version 2
+        description: >-
+          Five held-out golden cards are repaired as the coach approved, version 1 is
+          frozen, and no score is compared across versions, the promotion gate's included.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Golden set version 2 tests pass
+            command: uv
+            args: [run, pytest, tests/golden, tests/evals/card_spans, tests/scripts, -k, golden or card_span or compare_evals]
+status:
+  phase: Pending

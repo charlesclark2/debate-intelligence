@@ -50,11 +50,11 @@ ticked yes or no with its date, before the coach's beta (`v1-e39-t10` ac7).
 | 3. Step 11 in full, nothing destroyed | yes | 2026-11-03 | 105 added, 6 changed, 0 destroyed over two passes, then `No changes`; settings, keys, the deploy and its checks ([the record](../runbooks/evidence-search.md#step-11--prod)) |
 | 4. `v1-e29-t08`'s prod plan | yes | 2026-11-03 | Covered by step 11: the plan after it says `No changes` |
 | 5. Prod's suppression list exists | yes | 2026-11-03 | It did not; created empty by the takedown role, 0 bytes, `aws:kms` |
-| 6. A second promotion, carrying `2026.11.03-docx-9` | no | | Added by the PM, 2026-11-06 (`v1-e40-t16`): prod's function and index at the same parser version; after dev's run of 2026-11-11 |
-| 7. Prod's parsed store current | no | | Dev holds `docx-7` since the hand run of 2026-11-05 (`20261105T034547Z`); prod goes straight to `docx-9` by `v1-e40-t16`'s steps, after item 6 |
-| 8. Prod's first index published | no | | After item 7, from the same restored copy, straight after prod's function is deployed at `docx-9` (`v1-e40-t16`) |
+| 6. A second promotion, carrying `2026.11.03-docx-9` | yes | 2026-12-18 | #1067, `main` at `a42b615` (`v1-e09-t29`) |
+| 7. Prod's parsed store current | yes | 2026-12-22 | `docx-9` for the four stores, by `v1-e40-t16`'s hand publish: 30,311 objects, 0 failed, the weeks to 2026-12-15 |
+| 8. Prod's first index published | yes | 2026-12-22 | `ff205f4a3c8344b2`, format 3, equal to dev's; the function at `docx-9` deployed first |
 | 9. `v1-e39-t07`'s prod removal exercise | no | | `v1-e30-t33`'s removal was proved in dev's journey on 2026-11-07 (J7 and J8). Prod's removal runs from a build carrying it, after `v1-e32-t54`'s grant is applied in prod |
-| 10. Superseded parsed directories retired in prod | no | 2026-11-03 | Dry run only: all 20 directories (`docx-1` to `docx-6`, four caselists) `not yet superseded` until item 7; then five directories, judged by a `docx-9` build |
+| 10. Superseded parsed directories retired in prod | yes | 2026-12-22 | 20 directories (`docx-1`, `-2`, `-3`, `-5` and `-6`, four caselists), 60,415 objects tagged, judged by a `docx-9` build (`v1-e31-t16`) |
 | 11. The request to school IT | | | |
 | 12. The beta's prod accounts created | | | |
 | 13. The Lambda bandwidth-quota request sent | yes | 2026-10-31 | Granted: `L-14320ECE` reads 1,250 Mbps (read 2026-11-05); case 179348693100944 closed 2026-11-04 |
@@ -92,17 +92,24 @@ range, the peak column says *no replacement* rather than a number.
 
 `v1-e39-t32`: what a student waits for on an environment's first search, against ADR-0019 (c) 7's
 8 s (the PM's ruling of 2026-12-17: as written, though the index is past the 1 GB the band was set
-at). Each row is one environment of one round of
+at). Since the PM's ruling of 2026-12-19 (`v1-e39-t33`) the 8 s include the cold start in case (ii):
+rounds 1 and 2 below were judged without it, and the fourth of those rows is over by 5.19 with it. Each row is one environment of one round of
 [the runbook's procedure](../runbooks/evidence-search.md#the-first-search-after-a-cold-start-v1-e39-t32),
 as `scripts/first_search_wait.py` prints it: case (i) the first search after sign-in, case (ii) a
 search as a new environment's first request. Times in seconds unless marked; the load's parts in
-milliseconds, from images with `v1-e39-t32`'s parts line. The DevTools column is tab 1's *Waiting for
+milliseconds, from images with `v1-e39-t32`'s parts line; from `v1-e39-t33` on there is no *file
+sha256*, and *gunzip* is *unzstd* for an index of format 4. For an index of format 5 (`v1-e39-t35`)
+the SQLite and object bytes are the search half's, the file a first search waits for, and the round
+also prints where the wait reaches 8 s (`8 s reached at about <n> GB of this SQLite file`): record it
+beside the row, as `v1-e39-t35`'s ac3 asks. The DevTools column is tab 1's *Waiting for
 server response* and total, in a Mac's Chrome.
 
 | Round, date | Image digest | Case | Init Duration (ms) | SQLite bytes, gzip bytes | Index load | Load parts (ms): manifest, reading, gunzip, object sha256, file sha256, writes, open | Query (ms) | First search, against 8 s | With the cold start | Load per GB; at 1.7 GB, load and first search | DevTools (tab 1) |
 |---|---|---|---:|---|---:|---|---:|---|---:|---|---|
-| 1, 2026-12-17 06:03 UTC | dev's image before `v1-e39-t32` (digest not recorded) | (i) | before the window | 1349345280, 500731041 | 11.39 | not in the log | 39 | 11.75, over by 3.75 | | 8.44 s; 14.35 and 14.71 | waiting 11.9 s; total not recorded |
+| 1, 2026-12-17 06:03 UTC | `sha256:ef3f45026fbdda77190aad7b020b45ea53b56114c56b338a91b0ffd60d3b2fd6`, commit `0d81c542` (read 2026-12-17, before round two's deploy) | (i) | before the window | 1349345280, 500731041 | 11.39 | not in the log | 39 | 11.75, over by 3.75 | | 8.44 s; 14.35 and 14.71 | waiting 11.9 s; total not recorded |
 | 1, 2026-12-17 06:03 UTC | the same | (ii) | 2501 | 1349345280, 500731041 | 10.94 | not in the log | 37 | 11.18, over by 3.18 | 13.68 | 8.11 s; 13.78 and 14.03 | (tab 2, not timed) |
+| 2, 2026-12-17 23:29 UTC | `sha256:1782bf3a380e08353c2b0d0c206ae4bc802ff2d7d1b832adb5b74a46eadda888`, commit `d1424f5` | (i), but a card's page, not a search (a tab left on a card) | 2270, on an earlier request | 1349345280, 500731041 | 10.82 | 78, 1006, 6806, 409, 950, 1551, 20 | none | 11.09 (the card page), over by 3.09 | | 8.02 s; 13.63 and 13.90 | waiting 206 ms, a later search on an environment already loaded |
+| 2, 2026-12-17 23:29 UTC | the same | (ii) | 2296 | 1349345280, 500731041 | 10.58 | 51, 765, 6853, 458, 937, 1515, 2 | 29 | 10.89, over by 2.89 | 13.19 | 7.84 s; 13.33 and 13.64 | (not timed) |
 
 ## The coach's beta
 

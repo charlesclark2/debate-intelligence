@@ -43,7 +43,7 @@ spec:
         The first search's wait on dev's function is measured and recorded against ADR-0019
         (c) 7, and what follows is ruled by the PM.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

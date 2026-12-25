@@ -1,0 +1,582 @@
+<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, later deploys and rollback -->
+# Runbook: the tub's cut worker
+
+**No step here redeploys the tub's own function, `debate-<env>-tub`.** `dev` carries the search index's
+format 5 (`v1-e39-t35`), and a tub deployed from it waits until the PM clears
+[the move to format 5](evidence-search.md#moving-the-index-to-format-5). So never run
+`scripts/tub_deploy.sh` as part of this. The tub's *role* changes here, which needs no deploy.
+
+**Nothing here is done on a Wednesday**, the weekly caselist run's day. The blocks that change
+something, and the deploy script, refuse that day.
+
+The cut worker is the function that cuts one card for a student's request on the tub. Decision:
+[ADR-0021](../adr/0021-students-cut-a-card-on-the-tub.md). Spec:
+[`v1-e42-t08-the-cut-worker-in-aws`](../../plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml).
+Module: [`infrastructure/modules/tub_cut`](../../infrastructure/modules/tub_cut/README.md). Every step is
+an operator's: CI has no AWS credentials, and an agent session never plans, applies or deploys.
+
+No student can start a cut after this runbook. The `/cut` route stays closed until
+[`v1-e42-t09`](../../plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) is
+applied, and the coach's switch is off until it is set.
+
+**Deploy the worker again before cutting is ever turned on**, from a build that has `v1-e42-t03`
+([A new image, later](#a-new-image-later)). An older image does not read the switch, and it never gives back what
+a job did not spend, so every cut would count at $0.75.
+
+## What this builds
+
+| | dev | prod |
+|---|---|---|
+| Function, image repository, role, job table, log group (30 days) | `debate-dev-tub-cut` | `debate-prod-tub-cut` |
+| Result bucket, emptied after seven days | `debate-dev-tub-cuts-a7508de8` | `debate-prod-tub-cuts-a7508de8` |
+| Provider keys | `/debate-dev-tub-cut/openalex-key`, `/debate-dev-tub-cut/api-data-gov-key` | `/debate-prod-tub-cut/openalex-key`, `/debate-prod-tub-cut/api-data-gov-key` |
+| Deployed with | `debate-dev-tub-deployer` | `debate-prod-tub-deployer` |
+
+Terraform makes everything but the function first, because a function needs an image and an image needs a
+repository. The deploy script pushes the image, and a second apply creates the function from it.
+
+## The order
+
+| Step | What | Runs as |
+|---|---|---|
+| [Before you start](#before-you-start) | The checkout, the sign-in, Lambda's allowance | you |
+| [1](#step-1--plan-dev-without-the-function) | Plan dev without the function; **the PM reads it** | `debate-admin` |
+| [2](#step-2--apply-that-plan) | Apply that plan | `debate-admin` |
+| [3](#step-3--store-the-two-provider-keys) | The coach stores the two provider keys | `debate-admin` |
+| [4](#step-4--build-and-push-the-image) | Build the image, then push it | `debate-dev-tub-deployer` |
+| [5](#step-5--name-the-image-and-plan-the-function) | Name the image, and plan the function; **the PM reads it** | `debate-admin` |
+| [6](#step-6--apply-the-function) | Apply the function | `debate-admin` |
+| [7](#step-7--read-it-back) | The read-back, the settings and the roles | both |
+| [Prod](#prod) | The same seven steps, after the promotion, from a `main` worktree | |
+
+## Before you start
+
+`WT` is a checkout of `dev` with `v1-e42-t08` merged, and with the `owner.auto.tfvars` of the checkout
+that last applied dev ([how to copy it](evidence-search.md#before-you-start)).
+
+**Operator command** (expected runtime ~1 min)
+Where: your Mac
+```bash
+WT=/path/to/your/dev/checkout
+cd "$WT"
+git pull --ff-only
+test -f infrastructure/envs/dev/tub_cut.tf && echo "ok: $(git branch --show-current) at $(git rev-parse --short HEAD)" || echo "STOP: this checkout does not hold v1-e42-t08"
+aws sso login --sso-session debate
+aws sts get-caller-identity --profile debate-admin --query Arn --output text
+aws lambda get-account-settings --profile debate-admin --region us-east-1 --query AccountLimit.UnreservedConcurrentExecutions --output text
+```
+Success looks like `ok: dev at <commit>`, an ARN containing `AWSReservedSSO_DebateBreakGlassAdmin`, and a
+number of at least `103`: the worker reserves 3 executions, and Lambda keeps 100 unreserved. Below 103,
+step 6 would fail: [raise the allowance](evidence-search.md#before-you-start) first.
+
+## Step 1 — Plan dev without the function
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$WT`
+```bash
+cd "$WT"
+if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; elif ! test -f infrastructure/envs/dev/tub_cut.tf; then echo "STOP: this checkout does not hold v1-e42-t08"; elif [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' infrastructure/envs/dev/owner.auto.tfvars)" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; elif grep -q '^tub_cut_image_digest' infrastructure/envs/dev/owner.auto.tfvars; then echo "STOP: owner.auto.tfvars already names a cut worker image"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev init -input=false > /dev/null && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev plan -input=false -no-color -out=cut-worker.tfplan > /tmp/cut-worker-dev-plan.txt && grep '^Plan:' /tmp/cut-worker-dev-plan.txt && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev show -json cut-worker.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | if $c.actions == ["create"] then "create \(.address)" else "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))" end'; fi
+```
+Success looks like `Plan: 17 to add, 3 to change, 0 to destroy.` and then these lines, in any order:
+
+```text
+create module.tub_cut.aws_cloudwatch_log_group.worker
+create module.tub_cut.aws_dynamodb_table.jobs
+create module.tub_cut.aws_ecr_lifecycle_policy.worker
+create module.tub_cut.aws_ecr_repository.worker
+create module.tub_cut.aws_iam_role.worker
+create module.tub_cut.aws_iam_role_policies_exclusive.worker
+create module.tub_cut.aws_iam_role_policy.worker
+create module.tub_cut.aws_iam_role_policy_attachments_exclusive.worker
+create module.tub_cut.aws_s3_bucket.results
+create module.tub_cut.aws_s3_bucket_lifecycle_configuration.results
+create module.tub_cut.aws_s3_bucket_ownership_controls.results
+create module.tub_cut.aws_s3_bucket_policy.results
+create module.tub_cut.aws_s3_bucket_public_access_block.results
+create module.tub_cut.aws_s3_bucket_server_side_encryption_configuration.results
+create module.tub_cut.aws_s3_bucket_versioning.results
+create module.tub_cut.aws_ssm_parameter.provider_key["api-data-gov-key"]
+create module.tub_cut.aws_ssm_parameter.provider_key["openalex-key"]
+update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_ssoadmin_permission_set.deployer[0]: description
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.deployer[0]: inline_policy
+```
+
+**Send the PM those lines and the file `/tmp/cut-worker-dev-plan.txt`, and wait for the PM's word.** The
+file is the whole plan, with both roles' policies written out. It holds your account id and no key.
+
+**Stop at anything else**, and say so to the PM:
+
+* `module.evidence_search.aws_lambda_function.pilot` in the list. That is the tub's own function, which
+  nothing here changes.
+* A `delete`, or an account assignment. `owner.auto.tfvars` is missing or stale.
+* Any other resource. `dev` holds another task's change that is not applied yet.
+
+## Step 2 — Apply that plan
+
+After the PM's word, and not on a Wednesday.
+
+**Operator command** (expected runtime ~2 min)
+Where: `$WT`
+```bash
+cd "$WT"
+if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; elif [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; apply tomorrow"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev apply -input=false cut-worker.tfplan && rm infrastructure/envs/dev/cut-worker.tfplan; fi
+```
+Success looks like `Apply complete! Resources: 17 added, 3 changed, 0 destroyed.` If the plan is stale, or
+the apply stops partway, do step 1 again and have the new plan read. Never apply an old plan file twice.
+
+## Step 3 — Store the two provider keys
+
+The coach does this, with an OpenAlex key and an api.data.gov key. Terraform made both parameters with a
+placeholder, and reads neither back, so a key stored here is never in its state. The function below takes a
+key without showing it, and passes it through a file only you can read, which it deletes. The key is never
+on a command line or in your shell history. **Never paste a key into a chat, a report or a file in the
+repository.**
+
+Paste this first. It prints nothing.
+
+**Operator command** (expected runtime seconds)
+Where: your Mac, anywhere
+```bash
+store_cut_worker_key() {
+  local parameter="/debate-$1-tub-cut/$2" key key_file
+  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday; store the keys tomorrow"; return 1; fi
+  printf 'Paste the key for %s, then press Return. Nothing is shown: ' "$parameter"
+  read -rs key < /dev/tty
+  echo
+  case "$key" in
+    "" | *[[:space:]]* | *placeholder*) echo "STOP: that is empty, has a space in it, or is the placeholder. Nothing was stored."; return 1 ;;
+  esac
+  key_file=$(mktemp) && printf '%s' "$key" > "$key_file"
+  unset key
+  aws ssm put-parameter --profile debate-admin --region us-east-1 --name "$parameter" \
+    --type SecureString --overwrite --value "file://${key_file}" --query Version --output text
+  rm -f "$key_file"
+}
+```
+
+Then each key, one block at a time.
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```bash
+store_cut_worker_key dev openalex-key
+```
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```bash
+store_cut_worker_key dev api-data-gov-key
+```
+Success looks like `2` after each: the placeholder was version 1.
+
+**Operator command** (expected runtime seconds; prints no key)
+Where: your Mac, anywhere
+```bash
+for KEY in openalex-key api-data-gov-key; do
+  aws ssm get-parameter --profile debate-admin --region us-east-1 --name "/debate-dev-tub-cut/${KEY}" --with-decryption \
+    --query "[Parameter.Name, Parameter.Version, contains(Parameter.Value, 'placeholder'), length(Parameter.Value)]" --output text
+done
+```
+Success looks like two lines, each with the parameter's name, `2`, `False` (it is not the placeholder) and
+the key's length. Check each length against the key you were given.
+
+The worker runs without a key too. OpenAlex then allows fewer searches, and GovInfo is not asked. **To
+change a key later**, repeat this step. The worker reads both at the start of every job, so there is
+nothing to deploy.
+
+## Step 4 — Build and push the image
+
+Docker Desktop must be running. First the rehearsal, which builds the image and makes no AWS call.
+
+**Operator command** (expected runtime ~5 min the first time, while Docker pulls the base image)
+Where: `$WT`
+```bash
+cd "$WT"
+scripts/tub_cut_deploy.sh dev --dry-run
+```
+Success looks like `Dry run complete. debate-dev-tub-cut:<commit> built; nothing was pushed and no AWS call
+was made.`
+
+A tag ending `-uncommitted-<time>` means the checkout has changes of its own. Find out what they are before
+you push.
+
+**Operator command** (expected runtime ~3 min)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+scripts/tub_cut_deploy.sh dev
+```
+Success looks like `pushed: <account>.dkr.ecr.us-east-1.amazonaws.com/debate-dev-tub-cut@sha256:<64 hex
+digits>`, and then a line to copy:
+
+```text
+The image is in debate-dev-tub-cut's repository, and the function does not exist yet.
+    tub_cut_image_digest = "sha256:<the same 64 digits>"
+```
+
+## Step 5 — Name the image, and plan the function
+
+Put the digest step 4 printed in `DIGEST`.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+DIGEST='sha256:the-64-hex-digits-the-deploy-printed'
+if ! printf '%s' "$DIGEST" | grep -qE '^sha256:[0-9a-f]{64}$'; then echo "STOP: DIGEST is not sha256: and 64 hex digits"; elif grep -q '^tub_cut_image_digest' infrastructure/envs/dev/owner.auto.tfvars; then echo "STOP: owner.auto.tfvars already names a cut worker image"; else printf '\ntub_cut_image_digest = "%s"\n' "$DIGEST" >> infrastructure/envs/dev/owner.auto.tfvars && terraform fmt infrastructure/envs/dev && grep '^tub_cut_image_digest' infrastructure/envs/dev/owner.auto.tfvars; fi
+```
+Success looks like that one line with the digest in it. **Keep the line from now on.** A later plan without
+it would destroy the function, so copy it with the rest of `owner.auto.tfvars` to every checkout that
+applies dev.
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$WT`
+```bash
+cd "$WT"
+if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; elif ! test -f infrastructure/envs/dev/tub_cut.tf; then echo "STOP: this checkout does not hold v1-e42-t08"; elif [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' infrastructure/envs/dev/owner.auto.tfvars)" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; elif [ "$(grep -cE '^tub_cut_image_digest += "sha256:[0-9a-f]{64}"$' infrastructure/envs/dev/owner.auto.tfvars)" != 1 ]; then echo "STOP: owner.auto.tfvars does not hold the digest line once"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev init -input=false > /dev/null && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev plan -input=false -no-color -out=cut-worker-function.tfplan > /tmp/cut-worker-function-dev-plan.txt && grep '^Plan:' /tmp/cut-worker-function-dev-plan.txt && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev show -json cut-worker-function.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | if $c.actions == ["create"] then "create \(.address)" else "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))" end'; fi
+```
+Success looks like `Plan: 2 to add, 0 to change, 0 to destroy.` and these two lines:
+
+```text
+create module.tub_cut.aws_lambda_function.worker[0]
+create module.tub_cut.aws_lambda_function_event_invoke_config.worker[0]
+```
+**Send the PM those lines and `/tmp/cut-worker-function-dev-plan.txt`, and wait for the PM's word.** Stop
+at anything else.
+
+## Step 6 — Apply the function
+
+After the PM's word, and not on a Wednesday.
+
+**Operator command** (expected runtime ~2 min)
+Where: `$WT`
+```bash
+cd "$WT"
+if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; elif [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; apply tomorrow"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev apply -input=false cut-worker-function.tfplan && rm infrastructure/envs/dev/cut-worker-function.tfplan; fi
+```
+Success looks like `Apply complete! Resources: 2 added, 0 changed, 0 destroyed.`
+
+## Step 7 — Read it back
+
+**The worker starts.** This invokes it with a job id that no job has. It shows that the image starts, that
+its settings are ones a web cut may run with, and that its role reaches the job table. It reads no key,
+searches nothing and calls no model, so it spends nothing.
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`
+```bash
+cd "$WT"
+scripts/tub_cut_deploy.sh dev --read-back
+```
+Success looks like `{"outcome": "not-claimed"}` and `Read back: debate-dev-tub-cut starts, and claimed
+nothing.` For anything else, read the log group `debate-dev-tub-cut` and take it to the PM.
+
+**Its settings.**
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+aws lambda get-function-configuration --profile debate-admin --region us-east-1 --function-name debate-dev-tub-cut \
+  --query '[MemorySize,Timeout,Architectures[0],LastUpdateStatus]' --output text
+aws lambda get-function-configuration --profile debate-admin --region us-east-1 --function-name debate-dev-tub-cut \
+  --query "join(', ', sort(keys(Environment.Variables)))" --output text
+aws lambda get-function-concurrency --profile debate-admin --region us-east-1 --function-name debate-dev-tub-cut --query ReservedConcurrentExecutions --output text
+aws lambda get-function-event-invoke-config --profile debate-admin --region us-east-1 --function-name debate-dev-tub-cut \
+  --query '[MaximumRetryAttempts,MaximumEventAgeInSeconds]' --output text
+aws dynamodb describe-table --profile debate-admin --region us-east-1 --table-name debate-dev-tub-cut \
+  --query "Table.GlobalSecondaryIndexes[].[IndexName,IndexStatus,Projection.ProjectionType,join(', ', KeySchema[].AttributeName)]" --output text
+aws dynamodb describe-time-to-live --profile debate-admin --region us-east-1 --table-name debate-dev-tub-cut \
+  --query 'TimeToLiveDescription.[AttributeName,TimeToLiveStatus]' --output text
+```
+Success looks like these six lines, with tabs between the values. `ENABLING` in the last is right for the
+first hour.
+
+```text
+2048 900 arm64 Successful
+TUB_AUDIT_LOG_GROUP, TUB_CUT_API_DATA_GOV_KEY_PARAMETER, TUB_CUT_FILES_ROOT, TUB_CUT_OPENALEX_KEY_PARAMETER, TUB_CUT_RESULT_BUCKET, TUB_CUT_TABLE
+3
+0 600
+owner-created-at ACTIVE KEYS_ONLY owner, created_at
+expires_at ENABLED
+```
+A name starting `DEBATE_` in the second line is wrong: stop, and tell the PM.
+
+**The two roles**, by IAM's simulator, which performs no action.
+
+**Operator command** (expected runtime ~1 min; read-only)
+Where: your Mac, anywhere
+```bash
+check_cut_worker_roles() {
+  local env="$1" account tub worker deployer table index evidence
+  account=$(aws sts get-caller-identity --profile debate-admin --query Account --output text) || return 1
+  tub="arn:aws:iam::${account}:role/debate-${env}-tub-function"
+  worker="arn:aws:iam::${account}:role/debate-${env}-tub-cut"
+  table="arn:aws:dynamodb:us-east-1:${account}:table/debate-${env}-tub-cut"
+  index="${table}/index/owner-created-at"
+  evidence="arn:aws:s3:::debate-${env}-evidence-a7508de8"
+  decide() {
+    local decision
+    decision=$(aws iam simulate-principal-policy --profile debate-admin --policy-source-arn "$2" --action-names "$3" \
+      --resource-arns "$4" --query 'EvaluationResults[0].EvalDecision' --output text)
+    [ "$decision" = "$1" ] && echo "ok    ${2##*/} $3: $decision" || echo "WRONG ${2##*/} $3 on $4: $decision, not $1"
+  }
+  decide allowed "$tub" dynamodb:PutItem "$table"
+  decide allowed "$tub" dynamodb:Query "$index"
+  decide allowed "$tub" lambda:InvokeFunction "arn:aws:lambda:us-east-1:${account}:function:debate-${env}-tub-cut"
+  decide implicitDeny "$tub" dynamodb:Query "$table"
+  decide implicitDeny "$tub" dynamodb:Scan "$table"
+  decide implicitDeny "$tub" dynamodb:DeleteItem "$table"
+  decide implicitDeny "$tub" bedrock:InvokeModel '*'
+  decide allowed "$worker" dynamodb:UpdateItem "$table"
+  decide allowed "$worker" logs:PutLogEvents "arn:aws:logs:us-east-1:${account}:log-group:debate-${env}-tub-audit:log-stream:example"
+  decide implicitDeny "$worker" dynamodb:Query "$index"
+  decide implicitDeny "$worker" s3:GetObject "${evidence}/raw/example/file.docx"
+  decide implicitDeny "$worker" s3:ListBucket "$evidence"
+  decide implicitDeny "$worker" cognito-idp:ListUsers '*'
+  decide implicitDeny "$worker" logs:DeleteLogStream '*'
+}
+check_cut_worker_roles dev
+```
+Success looks like fourteen lines that start `ok`. A line that starts `WRONG` means a role is wider or
+narrower than ADR-0021's: stop, and tell the PM.
+
+Dev is done. Record it in [What to record](#what-to-record).
+
+## Prod
+
+Prod follows the same steps, after dev's are done and `v1-e42-t08` has been promoted to `main`
+([the promotion](dev-to-main-promotion.md)). `MAIN_WT` is a clean `main` worktree with prod's
+`owner.auto.tfvars`. The deploy script refuses any other checkout for prod.
+
+**Operator command** (expected runtime ~1 min)
+Where: your Mac
+```bash
+MAIN_WT=/path/to/your/main/worktree
+cd "$MAIN_WT"
+git pull --ff-only
+test -f infrastructure/envs/prod/tub_cut.tf && echo "ok: $(git branch --show-current) at $(git rev-parse --short HEAD)" || echo "STOP: this checkout does not hold v1-e42-t08"
+git status --short
+aws sso login --sso-session debate
+aws lambda get-account-settings --profile debate-admin --region us-east-1 --query AccountLimit.UnreservedConcurrentExecutions --output text
+```
+Success looks like `ok: main at <commit>`, nothing from `git status`, and a number of at least `103`.
+
+**Step 1, the plan without the function.**
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; elif ! test -f infrastructure/envs/prod/tub_cut.tf; then echo "STOP: this checkout does not hold v1-e42-t08"; elif [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' infrastructure/envs/prod/owner.auto.tfvars)" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; elif grep -q '^tub_cut_image_digest' infrastructure/envs/prod/owner.auto.tfvars; then echo "STOP: owner.auto.tfvars already names a cut worker image"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod init -input=false > /dev/null && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod plan -input=false -no-color -out=cut-worker.tfplan > /tmp/cut-worker-prod-plan.txt && grep '^Plan:' /tmp/cut-worker-prod-plan.txt && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod show -json cut-worker.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | if $c.actions == ["create"] then "create \(.address)" else "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))" end'; fi
+```
+Success looks like dev's plan with prod's names: `Plan: 17 to add, 3 to change, 0 to destroy.` and the same
+twenty lines. **One more line may be there**: until `v1-e39-t37` is applied to prod, the plan also holds its
+change to the tub's temporary storage, and then says `4 to change`:
+
+```text
+update module.evidence_search.aws_lambda_function.pilot: ephemeral_storage
+```
+That is a setting, not a deploy, and the PM says whether it goes in this apply
+([its section](evidence-search.md#raising-the-functions-temporary-storage-to-10240-mb-v1-e39-t37)). Any
+other setting of that function is a stop, and so is everything step 1 lists for dev. **Send the PM the lines
+and `/tmp/cut-worker-prod-plan.txt`, and wait for the PM's word.**
+
+**Step 2, the apply**, not on a Wednesday.
+
+**Operator command** (expected runtime ~2 min)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; elif [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; apply tomorrow"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod apply -input=false cut-worker.tfplan && rm infrastructure/envs/prod/cut-worker.tfplan; fi
+```
+Success looks like `Apply complete! Resources: 17 added, 3 changed, 0 destroyed.`, or `4 changed` with
+`v1-e39-t37`'s.
+
+**Step 3, the keys.** Paste [dev's function](#step-3--store-the-two-provider-keys) again if this is a new
+terminal. Then each key, one block at a time.
+
+**Operator command** (expected runtime seconds)
+Where: the terminal that holds the function
+```bash
+store_cut_worker_key prod openalex-key
+```
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```bash
+store_cut_worker_key prod api-data-gov-key
+```
+
+**Operator command** (expected runtime seconds; prints no key)
+Where: your Mac, anywhere
+```bash
+for KEY in openalex-key api-data-gov-key; do
+  aws ssm get-parameter --profile debate-admin --region us-east-1 --name "/debate-prod-tub-cut/${KEY}" --with-decryption \
+    --query "[Parameter.Name, Parameter.Version, contains(Parameter.Value, 'placeholder'), length(Parameter.Value)]" --output text
+done
+```
+Success looks like dev's: version `2`, `False` and the length, twice.
+
+**Step 4, the image.** The rehearsal, then the push.
+
+**Operator command** (expected runtime ~5 min)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+scripts/tub_cut_deploy.sh prod --dry-run
+```
+Success looks like `clean, on main, and equal to origin/main.` and `Dry run complete.`
+
+**Operator command** (expected runtime ~3 min)
+Where: `$MAIN_WT`, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+scripts/tub_cut_deploy.sh prod
+```
+Success looks like `pushed:` with `debate-prod-tub-cut@sha256:` and the `tub_cut_image_digest` line.
+
+**Step 5, the digest line and the plan.** Prod's own digest, never dev's.
+
+**Operator command** (expected runtime seconds)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+DIGEST='sha256:the-64-hex-digits-the-deploy-printed'
+if ! printf '%s' "$DIGEST" | grep -qE '^sha256:[0-9a-f]{64}$'; then echo "STOP: DIGEST is not sha256: and 64 hex digits"; elif grep -q '^tub_cut_image_digest' infrastructure/envs/prod/owner.auto.tfvars; then echo "STOP: owner.auto.tfvars already names a cut worker image"; else printf '\ntub_cut_image_digest = "%s"\n' "$DIGEST" >> infrastructure/envs/prod/owner.auto.tfvars && terraform fmt infrastructure/envs/prod && grep '^tub_cut_image_digest' infrastructure/envs/prod/owner.auto.tfvars; fi
+```
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; elif ! test -f infrastructure/envs/prod/tub_cut.tf; then echo "STOP: this checkout does not hold v1-e42-t08"; elif [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' infrastructure/envs/prod/owner.auto.tfvars)" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; elif [ "$(grep -cE '^tub_cut_image_digest += "sha256:[0-9a-f]{64}"$' infrastructure/envs/prod/owner.auto.tfvars)" != 1 ]; then echo "STOP: owner.auto.tfvars does not hold the digest line once"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod init -input=false > /dev/null && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod plan -input=false -no-color -out=cut-worker-function.tfplan > /tmp/cut-worker-function-prod-plan.txt && grep '^Plan:' /tmp/cut-worker-function-prod-plan.txt && AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod show -json cut-worker-function.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | if $c.actions == ["create"] then "create \(.address)" else "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))" end'; fi
+```
+Success looks like `Plan: 2 to add, 0 to change, 0 to destroy.` and dev's two lines. **Send the PM the lines
+and `/tmp/cut-worker-function-prod-plan.txt`, and wait for the PM's word.**
+
+**Step 6, the function**, not on a Wednesday.
+
+**Operator command** (expected runtime ~2 min)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; elif [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; apply tomorrow"; else AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/prod apply -input=false cut-worker-function.tfplan && rm infrastructure/envs/prod/cut-worker-function.tfplan; fi
+```
+Success looks like `Apply complete! Resources: 2 added, 0 changed, 0 destroyed.`
+
+**Step 7, the read-back, the settings and the roles.**
+
+**Operator command** (expected runtime ~1 min)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+scripts/tub_cut_deploy.sh prod --read-back
+```
+Success looks like `{"outcome": "not-claimed"}`.
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+aws lambda get-function-configuration --profile debate-admin --region us-east-1 --function-name debate-prod-tub-cut \
+  --query '[MemorySize,Timeout,Architectures[0],LastUpdateStatus]' --output text
+aws lambda get-function-configuration --profile debate-admin --region us-east-1 --function-name debate-prod-tub-cut \
+  --query "join(', ', sort(keys(Environment.Variables)))" --output text
+aws lambda get-function-concurrency --profile debate-admin --region us-east-1 --function-name debate-prod-tub-cut --query ReservedConcurrentExecutions --output text
+aws lambda get-function-event-invoke-config --profile debate-admin --region us-east-1 --function-name debate-prod-tub-cut \
+  --query '[MaximumRetryAttempts,MaximumEventAgeInSeconds]' --output text
+aws dynamodb describe-table --profile debate-admin --region us-east-1 --table-name debate-prod-tub-cut \
+  --query "Table.GlobalSecondaryIndexes[].[IndexName,IndexStatus,Projection.ProjectionType,join(', ', KeySchema[].AttributeName)]" --output text
+aws dynamodb describe-time-to-live --profile debate-admin --region us-east-1 --table-name debate-prod-tub-cut \
+  --query 'TimeToLiveDescription.[AttributeName,TimeToLiveStatus]' --output text
+```
+Success looks like dev's six lines.
+
+**Operator command** (expected runtime ~1 min; read-only)
+Where: your Mac, anywhere
+```bash
+check_cut_worker_roles() {
+  local env="$1" account tub worker deployer table index evidence
+  account=$(aws sts get-caller-identity --profile debate-admin --query Account --output text) || return 1
+  tub="arn:aws:iam::${account}:role/debate-${env}-tub-function"
+  worker="arn:aws:iam::${account}:role/debate-${env}-tub-cut"
+  table="arn:aws:dynamodb:us-east-1:${account}:table/debate-${env}-tub-cut"
+  index="${table}/index/owner-created-at"
+  evidence="arn:aws:s3:::debate-${env}-evidence-a7508de8"
+  decide() {
+    local decision
+    decision=$(aws iam simulate-principal-policy --profile debate-admin --policy-source-arn "$2" --action-names "$3" \
+      --resource-arns "$4" --query 'EvaluationResults[0].EvalDecision' --output text)
+    [ "$decision" = "$1" ] && echo "ok    ${2##*/} $3: $decision" || echo "WRONG ${2##*/} $3 on $4: $decision, not $1"
+  }
+  decide allowed "$tub" dynamodb:PutItem "$table"
+  decide allowed "$tub" dynamodb:Query "$index"
+  decide allowed "$tub" lambda:InvokeFunction "arn:aws:lambda:us-east-1:${account}:function:debate-${env}-tub-cut"
+  decide implicitDeny "$tub" dynamodb:Query "$table"
+  decide implicitDeny "$tub" dynamodb:Scan "$table"
+  decide implicitDeny "$tub" dynamodb:DeleteItem "$table"
+  decide implicitDeny "$tub" bedrock:InvokeModel '*'
+  decide allowed "$worker" dynamodb:UpdateItem "$table"
+  decide allowed "$worker" logs:PutLogEvents "arn:aws:logs:us-east-1:${account}:log-group:debate-${env}-tub-audit:log-stream:example"
+  decide implicitDeny "$worker" dynamodb:Query "$index"
+  decide implicitDeny "$worker" s3:GetObject "${evidence}/raw/example/file.docx"
+  decide implicitDeny "$worker" s3:ListBucket "$evidence"
+  decide implicitDeny "$worker" cognito-idp:ListUsers '*'
+  decide implicitDeny "$worker" logs:DeleteLogStream '*'
+}
+check_cut_worker_roles prod
+```
+Success looks like fourteen lines that start `ok`.
+
+## A new image, later
+
+One command, from an up-to-date checkout of `dev`, or for prod from a clean `main` worktree. It builds and
+pushes the image, points the function at its digest, reads the digest back and invokes the worker with the
+job id no job has. Terraform is not involved, and the `tub_cut_image_digest` line stays as it is.
+
+**Operator command** (expected runtime ~5 min)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+scripts/tub_cut_deploy.sh dev
+```
+Success looks like `Deployed <commit> to dev's cut worker.` and the digest the function runs. For prod, give
+`prod`, from `$MAIN_WT`.
+
+A change to `config/cut_worker.toml`, the routing file or a prompt reaches the worker only this way. A
+routing file that names another model changes the worker's role too, so plan and apply before you deploy.
+
+## Rolling back
+
+The repository keeps the last five images. List them, newest first:
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, anywhere
+```bash
+aws ecr describe-images --profile debate-admin --region us-east-1 --repository-name debate-dev-tub-cut \
+  --query 'reverse(sort_by(imageDetails,&imagePushedAt))[].[imagePushedAt,imageDigest,imageTags[0]]' --output text
+```
+Success looks like up to five lines, each with a date, a digest and the commit it was built from.
+
+Point the function at an earlier one, then read it back:
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`
+```bash
+cd "$WT"
+ROLLBACK_DIGEST='sha256:the-digest-from-the-list'
+if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day"; else ACCOUNT=$(aws sts get-caller-identity --profile debate-dev-tub-deployer --query Account --output text) && aws lambda update-function-code --profile debate-dev-tub-deployer --region us-east-1 --function-name debate-dev-tub-cut --image-uri "${ACCOUNT}.dkr.ecr.us-east-1.amazonaws.com/debate-dev-tub-cut@${ROLLBACK_DIGEST}" --query LastUpdateStatus --output text && aws lambda wait function-updated --profile debate-dev-tub-deployer --region us-east-1 --function-name debate-dev-tub-cut && scripts/tub_cut_deploy.sh dev --read-back; fi
+```
+Success looks like `InProgress`, then `{"outcome": "not-claimed"}`. For prod, use prod's names and
+profile, from `$MAIN_WT`.
+
+If the function is ever destroyed, the digest in `owner.auto.tfvars` may be older than the five images kept.
+Replace it with one from the list before the plan that creates the function again.
+
+## What to record
+
+Each environment's outcome goes here, with no key and no account id: the date, the two plans' summary lines
+and who read them, both applies' last lines, the key check's versions, the image's digest, the read-back's
+answer, the settings' six lines, and the count of `ok` lines.
+
+Nothing is applied yet in either environment.

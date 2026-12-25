@@ -12,7 +12,8 @@ A state-changing route is a POST that `app.js` sends with `fetch`, and it answer
 The search pages' handlers are in :mod:`debate_api.search_pages`; every one is a `GET`. Download
 (`v1-e39-t08`) is :mod:`debate_api.download`'s, a POST like the rest, answered with the file or JSON.
 The landscape pages' handlers are in :mod:`debate_api.landscape_pages`, every one a `GET` for any
-session.
+session. The cut job's are in :mod:`debate_api.cutting` (`v1-e42-t02`), open only once `v1-e42-t09`
+is deployed.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from starlette.concurrency import run_in_threadpool
 
 from debate_api.access import Access, RouteAccess
 from debate_api.cookies import ALL_COOKIES, ENROLMENT_COOKIE, SESSION_COOKIE, SIGN_IN_COOKIE
+from debate_api.cutting import cut_status, start_cut
 from debate_api.download import card_download
 from debate_api.landscape_pages import (
     landscape_caselists,
@@ -68,6 +70,8 @@ ROUTE_ACCESS: Final = {
     "/landscape/{caselist}/schools/{school}/{team}": Access.SIGNED_IN,
     "/landscape/{caselist}/positions/{position_id}": Access.SIGNED_IN,
     "/coach": Access.COACH,
+    "/cut": Access.CUTTING,
+    "/cut/{job_id}/status": Access.CUTTING,
 }
 """Every route's path and the access it needs. A route added without an entry here needs a session."""
 
@@ -127,6 +131,8 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
         include_in_schema=False,
     )
     app.add_api_route("/coach", coach, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/cut", start_cut, methods=["POST"], include_in_schema=False)
+    app.add_api_route("/cut/{job_id}/status", cut_status, methods=["GET"], include_in_schema=False)
     for path, access in ROUTE_ACCESS.items():
         routes.register(path, access)
 

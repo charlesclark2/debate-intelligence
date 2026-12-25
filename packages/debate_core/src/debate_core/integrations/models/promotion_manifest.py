@@ -23,6 +23,17 @@ promotion changes both in one pull request, and the prompt-promotion gate on pul
 compares that promotion's golden evaluation with main's (`scripts/compare_evals.py`,
 `docs/runbooks/prompt-promotion.md`).
 
+A prompt the prod routing file gives a route of its own (`prompt_routes`, v1-e09-t12) is recorded under the
+class that pins it, since that route and not the class's answers its calls and their repairs
+(v1-e09-t30)::
+
+        prompt_routes:
+          card.select:
+            provider: anthropic_api
+            model_id: claude-sonnet-5-5
+            max_tokens: 16384
+            effort: high
+
 `golden_evaluation.report` names the committed replay report that measures the promoted state. At a
 promotion the head's manifest names the candidate and main's names the baseline.
 """
@@ -39,7 +50,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import ErrorDetails
 
 from debate_core.domain.base import NonEmptyText
-from debate_core.domain.model_contracts import TaskClass
+from debate_core.domain.model_contracts import Effort, ModelProvider, TaskClass
 from debate_core.domain.prompt_spec import PromptId, PromptVersion
 from debate_core.integrations.models.errors import PromptRegistryError
 from debate_core.integrations.models.prompt_lock import PromptLock
@@ -50,6 +61,7 @@ __all__ = [
     "PROMOTION_MANIFEST_PATH",
     "GoldenEvaluation",
     "PromotedClass",
+    "PromotedPromptRoute",
     "PromotionManifest",
 ]
 
@@ -73,6 +85,19 @@ class GoldenEvaluation(BaseModel):
     """The committed replay report, relative to the repository root."""
 
 
+class PromotedPromptRoute(BaseModel):
+    """The route of its own production gives one prompt, in place of its class's (v1-e09-t30)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    provider: ModelProvider
+    """Who answers the prompt's calls. It decides the key and the data handling, so it is recorded; the
+    promotion gate shows a report recorded on another provider and does not fail it."""
+    model_id: NonEmptyText
+    max_tokens: int | None = Field(default=None, gt=0)
+    effort: Effort | None = None
+
+
 class PromotedClass(BaseModel):
     """One task class as production runs it."""
 
@@ -84,6 +109,8 @@ class PromotedClass(BaseModel):
     """The route's output cap, for the classes that generate text."""
     prompts: dict[PromptId, PromptVersion] = Field(default_factory=dict[str, str])
     """Each prompt a call site sends on this class, at the version it sends."""
+    prompt_routes: dict[PromptId, PromotedPromptRoute] = Field(default_factory=dict[str, PromotedPromptRoute])
+    """Each prompt of the class the prod routing file gives a route of its own, as it routes it."""
     golden_evaluation: GoldenEvaluation | None = None
     """The golden evaluation of this class, when it has one."""
 
@@ -141,6 +168,15 @@ class PromotionManifest:
             for prompt_id, version in promoted.prompts.items()
         }
 
+    @property
+    def prompt_routes(self) -> dict[str, PromotedPromptRoute]:
+        """Every prompt recorded on a route of its own, across the classes."""
+        return {
+            prompt_id: route
+            for promoted in self.classes.values()
+            for prompt_id, route in promoted.prompt_routes.items()
+        }
+
     def version_of(self, prompt_id: str) -> str | None:
         """The promoted version of `prompt_id`, or None when the manifest does not pin it."""
         return self.pins.get(prompt_id)
@@ -152,6 +188,8 @@ class PromotionManifest:
         * Each prompt the lock holds is pinned, so a call site's prompt is never left unpromoted.
         * The classes are exactly the ones `routing` routes, each with the model and `max_tokens` it
           routes them to.
+        * The prompts recorded on a route of their own are exactly the ones `routing` gives one, each with
+          the provider, model, `max_tokens` and effort it gives.
         """
         problems: list[str] = []
         for task_class, promoted in sorted(self.classes.items()):
@@ -184,7 +222,36 @@ class PromotionManifest:
                     f"{promoted.max_tokens}; the routing file routes {route.model_id} at max_tokens "
                     f"{route.max_tokens}"
                 )
+        problems.extend(self._prompt_route_problems(routing))
         return tuple(problems)
+
+    def _prompt_route_problems(self, routing: RoutingPolicy) -> list[str]:
+        problems: list[str] = []
+        recorded = self.prompt_routes
+        for prompt_id in sorted(recorded.keys() | routing.prompt_routes.keys()):
+            promoted, route = recorded.get(prompt_id), routing.prompt_routes.get(prompt_id)
+            if promoted is None:
+                problems.append(
+                    f"the routing file gives {prompt_id} a route of its own, which the manifest does not "
+                    "record"
+                )
+            elif route is None:
+                problems.append(
+                    f"the manifest records a route of its own for {prompt_id}, which the routing file does "
+                    "not give it"
+                )
+            else:
+                differs = [
+                    f"{name} {getattr(promoted, name)}, not {getattr(route, name)}"
+                    for name in PromotedPromptRoute.model_fields
+                    if getattr(promoted, name) != getattr(route, name)
+                ]
+                if differs:
+                    problems.append(
+                        f"{prompt_id}'s own route: the manifest records {'; '.join(differs)} as the routing "
+                        "file gives it"
+                    )
+        return problems
 
     def _shape_problems(self) -> list[str]:
         problems: list[str] = []
@@ -192,6 +259,10 @@ class PromotionManifest:
         for task_class, promoted in sorted(self.classes.items()):
             for prompt_id in promoted.prompts:
                 pinned_under.setdefault(prompt_id, []).append(task_class.value)
+            problems.extend(
+                f"{task_class.value} records a route of its own for {prompt_id}, which the class does not pin"
+                for prompt_id in sorted(promoted.prompt_routes.keys() - promoted.prompts.keys())
+            )
             evaluation = promoted.golden_evaluation
             if evaluation is not None:
                 for prompt_id in evaluation.prompts:

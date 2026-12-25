@@ -55,10 +55,11 @@ from debate_core.application.tub.sessions import Session
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
 from debate_core.integrations.docx_parser.parser import DebateDocxParser
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.docx_builder import build_docx, paragraph_xml, run_xml
 from debate_core.testing.file_builder import FileBuilderWorld
-from debate_core.testing.search_index import InMemorySearchIndexSource, published_index
+from debate_core.testing.search_index import InMemorySearchIndexSource, published_pair
 
 NOW: Final = datetime(2026, 11, 2, 15, 0, tzinfo=UTC)
 PARSER_VERSION: Final = "2026.10.20-docx-6"
@@ -161,14 +162,13 @@ class Near:
         sink.finish()
         source = InMemorySearchIndexSource()
         source.publish(
-            published_index(
-                path.read_bytes(), documents_by_store={"hsld26": CARDS + 1}, parser_version=PARSER_VERSION
-            )
+            published_pair(path, documents_by_store={"hsld26": CARDS + 1}, parser_version=PARSER_VERSION)
         )
         self.holder = SearchIndexHolder(
             source,
             directory=directory / "index",
             open_reader=lambda file, index_id: SqliteSearchIndexReader(file, index_id=index_id),
+            object_decoder=object_decoder,
             clock=lambda: NOW,
         )
         self.writer = RecordingWriter()

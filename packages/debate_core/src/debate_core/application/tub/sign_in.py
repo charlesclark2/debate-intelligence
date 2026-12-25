@@ -19,9 +19,12 @@ An account in neither `coach` nor `student` gets nothing.
 **Every request** checks the session's lifetimes (:func:`session_standing`). At most every five
 minutes it redeems the refresh token again and re-reads the account, so a coach's disable, reset or
 removal, which signs the account out everywhere, ends the session within five minutes, and so does
-losing the last second factor or the role. A session ended for want of a second factor is written to
-the audit log as `session-ended-no-second-factor`; if that record cannot be written, the session
-ends anyway and the app log gets one WARNING naming the action, never the account.
+losing the last second factor or the role. Being given web cutting, or losing it, takes effect then
+too; a session that starts at the authenticator page learns of it at its first re-read.
+
+A session ended for want of a second factor is written to the audit log as
+`session-ended-no-second-factor`; if that record cannot be written, the session ends anyway and the
+app log gets one WARNING naming the action, never the account.
 """
 
 from __future__ import annotations
@@ -43,7 +46,11 @@ from debate_core.application.ports.tub import (
     TokenRefused,
 )
 from debate_core.application.tub.audit import AuditAction, AuditRecord
-from debate_core.application.tub.identity import EMAIL_SECOND_FACTOR_GROUP, role_from_groups
+from debate_core.application.tub.identity import (
+    CARD_CUTTING_GROUP,
+    EMAIL_SECOND_FACTOR_GROUP,
+    role_from_groups,
+)
 from debate_core.application.tub.sessions import (
     PendingEnrolment,
     Session,
@@ -209,6 +216,7 @@ class SignInService:
             revalidated_at=now,
             csrf_token=new_csrf_token(),
             refresh_token=tokens.refresh_token,
+            card_cutting=CARD_CUTTING_GROUP in identity.groups,
         )
         return SessionStarted(session=session, return_to=transaction.return_to)
 
@@ -277,7 +285,13 @@ class SignInService:
         ):
             self._record_no_second_factor(session, now)
             raise SessionEnded("the account no longer has a second factor it may sign in with")
-        return replace(session, role=role, email_second_factor=email_second_factor, revalidated_at=now)
+        return replace(
+            session,
+            role=role,
+            email_second_factor=email_second_factor,
+            card_cutting=CARD_CUTTING_GROUP in identity.groups,
+            revalidated_at=now,
+        )
 
     def _record_no_second_factor(self, session: Session, now: datetime) -> None:
         """Write `session-ended-no-second-factor`, or one WARNING naming only the action if it is lost.

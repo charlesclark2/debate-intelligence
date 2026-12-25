@@ -1,10 +1,16 @@
 [project]
 name = "debate-workers"
 version = "1.1.0"
-description = "Asynchronous job handlers (thin surface over debate_core)."
+description = "Job handlers that run outside a request (thin surface over debate_core)."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = ["debate-core"]
+# v1-e42-t02 (ADR-0021 (1)): the tub's cut worker is a composition root over the CLI's cut services, so it
+# needs the extras their adapters do: `aws` for the job table, the result bucket, the audit log, Parameter
+# Store and Bedrock; `http` for the article fetcher, Crossref and the search providers; `extraction` to
+# read pages and PDFs; `docx` for the card's file; and `feeds`, since OpenAlex's adapter shares the feed
+# providers' matching. Never `claude`, `opencaselist` or `tub`: a web cut runs on Bedrock alone, and the
+# worker has no keychain, sign-in or search index.
+dependencies = ["debate-core[aws,docx,extraction,feeds,http]"]
 
 [tool.uv.sources]
 debate-core = { workspace = true }

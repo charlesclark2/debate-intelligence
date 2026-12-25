@@ -395,12 +395,15 @@ def test_spans_that_meet_once_widened_are_then_merged(
 def test_a_span_widened_past_a_selection_off_word_edges_is_kept_as_the_model_gave_it(
     loaded: LoadedSnapshot, registry: PromptRegistry
 ) -> None:
-    """A `card.select` 1.0.0 passage, Kiln-dried oak won't wa|rp (P1 0-23), is not snapped. The
-    underline o|ak won't wa (12-23) would widen to 11-25, past the passage; the model's own answer
-    passes the guard, so it is kept as given, with no repair."""
+    """A `card.select` 1.0.0 passage, Kiln-dried oak won't wa|rp (P1 0-23), is not snapped, and as the
+    first of two its end is not the cut's, so it is not moved to its paragraph's edge either
+    (v1-e09-t25). The underline o|ak won't wa (12-23) would widen to 11-25, past the passage; the
+    model's own answer passes the guard, so it is kept as given, with no repair."""
     answered = _markup_answer(span(1, 12, 23))
+    selection = _selection(1, 0, 1, 23)
+    selection["passages"] += _selection(2, 0, 2, None)["passages"]
 
-    kept, called = _mark_up(loaded, registry, ("1.0.0", "1.1.0"), _selection(1, 0, 1, 23), answered)
+    kept, called = _mark_up(loaded, registry, ("1.0.0", "1.1.0"), selection, answered)
 
     assert called == ["card.select", "card.markup"]
     assert spans_of(kept) == [span(1, 12, 23)]

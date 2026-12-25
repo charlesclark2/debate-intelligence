@@ -10,6 +10,12 @@ needing a session, so a route that forgets to say what it needs is closed, not o
 | `ENROLMENT` | a session, or a pending enrolment | sign-out |
 | `SIGNED_IN` | a session | every other page |
 | `COACH` | a coach's session | coach pages |
+| `CUTTING` | a session given cutting, once it is open | `/cut` and every path under it |
+
+**Cutting** (`v1-e42-t02`). Every path under `/cut` needs `CUTTING`, whether a route claims it or not, so
+none can fall back to "any session". On a function without web cutting's settings such a path is answered
+exactly as one that does not exist, for the coach too, and on one with them, for every account that was
+not given cutting (:func:`debate_api.cutting.may_cut`).
 
 :meth:`RouteAccess.register` refuses `PUBLIC` for any path but those four, so a fifth session-free
 route cannot be added without changing this module.
@@ -41,12 +47,14 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from debate_api.cookies import ENROLMENT_COOKIE, SESSION_COOKIE
+from debate_api.not_found import not_found
 from debate_api.state import PilotState, pilot_state
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import PendingEnrolment, Session
 from debate_core.application.tub.sign_in import SessionEnded
 
 __all__ = [
+    "CUTTING_PATH",
     "SAFE_METHODS",
     "SESSION_FREE_PATHS",
     "STATIC_PREFIX",
@@ -58,6 +66,7 @@ __all__ = [
 
 SESSION_FREE_PATHS: Final = frozenset({"/healthz", "/auth/callback", "/signed-out"})
 STATIC_PREFIX: Final = "/static/"
+CUTTING_PATH: Final = "/cut"
 SAFE_METHODS: Final = frozenset({"GET", "HEAD"})
 AUTHENTICATOR_PAGE: Final = "/account/authenticator"
 ACCOUNT_PAGE: Final = "/account"
@@ -69,6 +78,7 @@ class Access(StrEnum):
     ENROLMENT = "enrolment"
     SIGNED_IN = "signed-in"
     COACH = "coach"
+    CUTTING = "cutting"
 
 
 class RouteAccess:
@@ -82,16 +92,24 @@ class RouteAccess:
             raise ValueError(
                 f"{path} cannot be session-free: only {sorted(SESSION_FREE_PATHS)} and /static/ are"
             )
+        if _is_cutting(path) is not (access is Access.CUTTING):
+            raise ValueError(f"{path} cannot be {access}: cutting is every path under {CUTTING_PATH}, alone")
         self._by_path[path] = access
 
     def access_of(self, path: str) -> Access:
         if path.startswith(STATIC_PREFIX):
             return Access.PUBLIC
+        if _is_cutting(path):
+            return Access.CUTTING
         return self._by_path.get(path, Access.SIGNED_IN)
 
     @property
     def registered(self) -> Mapping[str, Access]:
         return dict(self._by_path)
+
+
+def _is_cutting(path: str) -> bool:
+    return path == CUTTING_PATH or path.startswith(f"{CUTTING_PATH}/")
 
 
 def state_change_refusal(headers: Mapping[str, str], *, csrf_token: str, public_origin: str) -> str | None:
@@ -194,4 +212,12 @@ def _refused(
         )
         if reason is not None:
             return JSONResponse({"message": "This request was refused. Reload the page and try again."}, 403)
+    # Last, so a closed path meets every check an unknown one does and then the same answer.
+    if access is Access.CUTTING and not _may_cut(holder, state):
+        return not_found()
     return None
+
+
+def _may_cut(holder: Session | PendingEnrolment, state: PilotState) -> bool:
+    cutting = state.services.cutting
+    return cutting is not None and isinstance(holder, Session) and cutting.may_cut(holder)

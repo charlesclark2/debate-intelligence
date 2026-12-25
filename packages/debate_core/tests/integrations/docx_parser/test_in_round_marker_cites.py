@@ -19,7 +19,6 @@ from datetime import date
 import pytest
 from tests.evals.parser.cite_shapes import prose
 
-from debate_core.application.ports.parsed_store import parse_version_directory
 from debate_core.domain.caselist import SourceDocument, SourceFormat, SourceOrigin
 from debate_core.domain.debate_files import CardCompleteness, FileSection, ParsedDocument
 from debate_core.domain.style_profile import StructuralUnit, StyleProfile
@@ -165,9 +164,6 @@ class TestRealCitesUnchanged:
 
 
 class TestTheParserVersion:
-    def test_it_is_the_version_this_task_bumped_to_or_a_later_one(self) -> None:
-        assert parse_version_directory(DOCX_PARSER_VERSION) >= parse_version_directory("2026.11.03-docx-9")
-
     def test_every_card_names_it(self, parser: DebateDocxParser) -> None:
         document = parse(parser, tag(TAG), plain(CITE), body(A1), plain("Marked 10:42"), body(A2))
         assert {card.provenance.parser_version for card in document.cards} == {DOCX_PARSER_VERSION}

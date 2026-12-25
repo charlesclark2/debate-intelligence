@@ -1,0 +1,128 @@
+"""What a cut job needs of the outside: a table, a bucket and a way to start the worker (`v1-e42-t02`).
+
+The adapters are :mod:`debate_core.integrations.cut_jobs`; tests use
+:mod:`debate_core.testing.fakes.cut_jobs`, and both answer to
+:mod:`debate_core.testing.contracts.cut_job_store`. Every method raises a
+:class:`~debate_core.application.errors.StoreError` when the service does not answer, and none puts what
+the student typed in a message.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Protocol
+
+from debate_core.application.cut_jobs.record import CutJob, CutJobEnd, CutStage
+from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, Tally
+from debate_core.application.errors import StoreError
+
+__all__ = [
+    "CutCreation",
+    "CutJobStore",
+    "CutResultStore",
+    "CutSpendReader",
+    "CutSwitch",
+    "CutWorkerNotStarted",
+    "CutWorkerStarter",
+]
+
+
+class CutWorkerNotStarted(StoreError):
+    """The worker was certainly not started. Any other `StoreError` from a start leaves that unknown."""
+
+    def __init__(self) -> None:
+        super().__init__("the cut worker was not started")
+
+
+@dataclass(frozen=True, slots=True)
+class CutCreation:
+    """What came of asking for a job: it was made, it was there already, or it was refused."""
+
+    refusal: CutRefusal | None = None
+    already_there: bool = False
+    running_job: str | None = None
+    """Of `ALREADY_RUNNING`, the job that holds the account's place. None when no job does and the
+    account is being kept from cutting (`v1-e42-t09`'s removal)."""
+
+
+class CutSwitch(Protocol):
+    """The coach's switch. One that was never set is off."""
+
+    def is_on(self) -> bool:
+        """Whether web cutting is on."""
+        ...
+
+
+class CutSpendReader(Protocol):
+    """Reads the tallies of :mod:`~debate_core.application.cut_jobs.spending`, and no job."""
+
+    def account_day(self, account: str, day: date) -> Tally:
+        """One account's day; an empty tally when it asked for nothing."""
+        ...
+
+    def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
+        """The team's day, and the accounts that asked for a cut on it."""
+        ...
+
+
+class CutJobStore(CutSwitch, Protocol):
+    """The job table. Each write names the state it expects, so two writers cannot both win."""
+
+    def count_submission(self, account: str, now: datetime) -> bool:
+        """Count one more submission in this clock hour; False when the account has had all of them."""
+        ...
+
+    def create(self, job: CutJob, *, caps: CutCaps, instead_of: str | None = None) -> CutCreation:
+        """Write a new job with its reservation, in one step, or write nothing and say why.
+
+        It is refused while the switch is off, while another job holds the account's place, and when a
+        whole reservation would pass a cap. `instead_of` names a job that is known to be over and may be
+        put out of that place.
+        """
+        ...
+
+    def read(self, job_id: str) -> CutJob | None:
+        """The job as written, expired or not: :func:`~debate_core.application.cut_jobs.record.standing`
+        says what it is now."""
+        ...
+
+    def claim(self, job_id: str, *, claim_id: str, now: datetime) -> CutJob | None:
+        """Move a job that may be claimed to RUNNING under `claim_id`, and return it; None otherwise."""
+        ...
+
+    def record_stage(self, job_id: str, *, claim_id: str, stage: CutStage) -> None:
+        """Say what the running job is doing, if `claim_id` still holds it."""
+        ...
+
+    def finish(self, job: CutJob, *, claim_id: str, end: CutJobEnd) -> bool:
+        """End the running job and settle its reservation, in one step, if `claim_id` still holds it;
+        False when it does not, and then nothing is written."""
+        ...
+
+    def fail_unstarted(self, job: CutJob, *, end: CutJobEnd) -> bool:
+        """End a job no worker was started for, and settle it, if it is still QUEUED; False when not."""
+        ...
+
+
+class CutResultStore(Protocol):
+    """The result bucket: each finished job's card, as a manifest and as a .docx."""
+
+    def write(self, job_id: str, *, manifest: bytes, document: bytes) -> None:
+        """Keep both files of one job."""
+        ...
+
+    def read_manifest(self, job_id: str) -> bytes | None:
+        """The card's manifest, or None when there is none."""
+        ...
+
+
+class CutWorkerStarter(Protocol):
+    """Starts the worker on one job, and does not wait for it."""
+
+    def start(self, job_id: str) -> None:
+        """Hand the worker the job's id and nothing else.
+
+        Raises :class:`CutWorkerNotStarted` only when no worker can have received it.
+        """
+        ...

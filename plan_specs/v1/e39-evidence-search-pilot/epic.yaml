@@ -310,6 +310,7 @@ spec:
       dependsOn:
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - t33
+      - t38
       - t07
       - t08
       acceptanceCriteria:
@@ -818,5 +819,85 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t34-dev-journey-checks-the-provenance-lines-season
+    - id: t35
+      kind: Task
+      name: 'The first search after a cold start stays under 8 seconds as the index grows'
+      description: >-
+        The index load keeps under 8 s with the cold start as the index grows, by the ruled change.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml
+        goalRef: v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+      dependsOn:
+      - t33
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows
+    - id: t36
+      kind: Task
+      name: 'The weekly run warns of the compressed index at ADR-0019''s 800 MB trigger'
+      description: >-
+        The compressed object's warning moves to 800,000,000 bytes.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t36-the-compressed-index-warning-moves-to-800-mb.yaml
+        goalRef: v1-e39-t36-the-compressed-index-warning-moves-to-800-mb
+      dependsOn:
+      - t09
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t36-the-compressed-index-warning-moves-to-800-mb reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t36-the-compressed-index-warning-moves-to-800-mb
+    - id: t37
+      kind: Task
+      name: 'The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held'
+      description: >-
+        The pilot function's ephemeral storage moves from 4,096 to 10,240 MB, and ADR-0019 says why.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t37-function-temporary-storage-raised-to-10240-mb.yaml
+        goalRef: v1-e39-t37-function-temporary-storage-raised-to-10240-mb
+      dependsOn:
+      - t04
+      - t14
+      - t18
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t37-function-temporary-storage-raised-to-10240-mb reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t37-function-temporary-storage-raised-to-10240-mb
+    - id: t38
+      kind: Task
+      name: 'The tub''s cookie keys stay out of Terraform state, and both keys are replaced in dev and prod'
+      description: >-
+        The cookie-keys parameter moves to a write-only value, and the operator's blocks
+        replace both keys in dev and prod.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml
+        goalRef: v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
+      dependsOn:
+      - t04
+      - t05
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
 status:
   phase: Pending

@@ -222,16 +222,29 @@ after the other."""
 
 
 class _NeverAnswers:
-    """A client whose `GetCallerIdentity` hangs, as one does when packets to AWS are dropped."""
+    """A client whose `GetCallerIdentity` hangs, as one does when packets to AWS are dropped.
+
+    The adapter asks on a thread of its own, which virtual time does not wait for: the time limit can
+    pass before that thread has reached the client. So a test waits for the calls it is about to count
+    (`wait_until_asked`) before it reads `asked` (v1-e41-t38).
+    """
 
     def __init__(self) -> None:
         self.release = threading.Event()
         self.asked = 0
+        self._counted = threading.Semaphore(0)
 
     def get_caller_identity(self) -> dict[str, Any]:
         self.asked += 1
+        self._counted.release()
         self.release.wait(timeout=30)
         return {}
+
+    def wait_until_asked(self, times: int) -> None:
+        """Return once `times` calls have been counted; fail naming the first that never came."""
+        for call in range(1, times + 1):
+            if not self._counted.acquire(timeout=30):
+                pytest.fail(f"GetCallerIdentity call {call} of {times} never came within 30 seconds")
 
 
 @pytest.fixture
@@ -261,6 +274,7 @@ class TestAnAccountThatDoesNotAnswer:
         unanswered, gave_up_at = run_in_virtual_time(ask())
 
         assert gave_up_at == 0.2, "gave up at its own limit, not when the client did"
+        never_answers.wait_until_asked(1)
         assert never_answers.asked == 1
         assert unanswered.operation == "GetCallerIdentity"
         assert str(unanswered) == (
@@ -288,6 +302,7 @@ class TestAnAccountThatDoesNotAnswer:
         found, finished_at = run_in_virtual_time(check_every_profile())
 
         assert finished_at == 0.4, "each profile gave up at its own 0.2-second limit, one after the other"
+        never_answers.wait_until_asked(2)
         assert never_answers.asked == 2
         assert [(one.session.value, one.defined) for one in found] == [
             ("no_answer", True),

@@ -24,7 +24,12 @@ import pytest
 
 from debate_core.application.ports.search_index import SearchDocument
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
-from debate_core.testing.search_index import format_two_index, published_index
+from debate_core.testing.search_index import (
+    format_four_index,
+    format_two_index,
+    published_index,
+    published_pair,
+)
 
 WORDS: Final = {"Cascade Institute": "CASCADE"}
 CAMP_URL: Final = "https://opencaselist.com/openev/2026/CASCADE"
@@ -71,15 +76,16 @@ def publish(world: Any, corpus: Sequence[SearchDocument], *, format_two: bool = 
         for document in corpus:
             sink.add(document)
         sink.finish()
-        sqlite = path.read_bytes()
-    stores: dict[str, int] = {}
-    for document in corpus:
-        stores[document.caselist] = stores.get(document.caselist, 0) + 1
-    index = (
-        published_index(format_two_index(sqlite), documents_by_store=stores, format_version=2)
-        if format_two
-        else published_index(sqlite, documents_by_store=stores)
-    )
+        stores: dict[str, int] = {}
+        for document in corpus:
+            stores[document.caselist] = stores.get(document.caselist, 0) + 1
+        index = (
+            published_index(
+                format_two_index(format_four_index(corpus)), documents_by_store=stores, format_version=2
+            )
+            if format_two
+            else published_pair(path, documents_by_store=stores)
+        )
     world.index_source.publish(index)
     world.clock.advance(timedelta(minutes=5))
     world.browser.get("/search?q=zephyr")

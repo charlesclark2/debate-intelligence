@@ -339,6 +339,29 @@ def test_hard_stop_reaches_xdist_workers_and_their_subprocesses_which_stay_in_th
 
 
 # --------------------------------------------------------------------------------------------
+# a run that waits its turn (v1-e41-t39)
+# --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("seconds_after_the_wait", "exit_code"), [(1.2, 3), (60, STOPPED_AT_LIMIT)])
+def test_hard_stop_gives_a_run_that_waited_its_whole_limit_and_no_more(
+    seconds_after_the_wait: float, exit_code: int
+) -> None:
+    program = (
+        "import os, sys, time\n"
+        "def tell(state):\n"
+        "    with open(os.environ['HARD_STOP_CLOCK'], 'a') as clock:\n"
+        "        clock.write(state + '\\n')\n"
+        "time.sleep(1.2); tell('waiting'); time.sleep(2.5); tell('running')\n"
+        f"time.sleep({seconds_after_the_wait}); sys.exit(3)\n"
+    )
+    code, _, stderr, took = _finish(_start("2", sys.executable, "-c", program))
+
+    assert code == exit_code, stderr
+    assert took < 1.2 + 2.5 + 2 + 4
+
+
+# --------------------------------------------------------------------------------------------
 # usage
 # --------------------------------------------------------------------------------------------
 

@@ -9,19 +9,22 @@ Every value is synthetic: invented tags, cites, words and the caselist slug `hsl
 
 from __future__ import annotations
 
-import gzip
 import hashlib
 import json
 import stat
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Final
 
 import pytest
+from backports import zstd
 
+import debate_core.application.search_index_holder as holder_module
 from debate_core.application.errors import NotFound, StoreUnavailable
 from debate_core.application.ports.search_index import IndexedOccurrence, SearchDocument
+from debate_core.application.ports.search_index_object import ObjectDecoderFactory, SearchIndexObjectDecoder
 from debate_core.application.search_index_holder import (
     POINTER_RECHECK_INTERVAL,
     SearchIndexHolder,
@@ -29,8 +32,9 @@ from debate_core.application.search_index_holder import (
     SearchIndexRefused,
     SearchIndexUnavailable,
 )
-from debate_core.domain.search_index import SEARCH_INDEX_POINTER_KEY
+from debate_core.domain.search_index import SEARCH_INDEX_POINTER_KEY, SearchIndexManifest, card_half_path
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_index
 
@@ -91,27 +95,28 @@ def document(doc_id: int, words: str) -> SearchDocument:
     )
 
 
-def built(directory: Path, *documents: SearchDocument) -> bytes:
+def built(directory: Path, *documents: SearchDocument) -> tuple[bytes, bytes]:
+    """The search half and the card half the writer writes for `documents` (format 5, `v1-e39-t35`)."""
     path = directory / "search-index.sqlite"
     sink = SqliteSearchIndexWriter().create(path)
     for one in documents:
         sink.add(one)
     sink.finish()
-    return path.read_bytes()
+    return path.read_bytes(), card_half_path(path).read_bytes()
 
 
 @pytest.fixture(scope="module")
 def first_index(tmp_path_factory: pytest.TempPathFactory) -> PublishedIndex:
-    sqlite = built(tmp_path_factory.mktemp("first"), document(1, "zephyr granite"))
-    return published_index(sqlite, documents_by_store={"hsld26": 1})
+    sqlite, cards = built(tmp_path_factory.mktemp("first"), document(1, "zephyr granite"))
+    return published_index(sqlite, cards=cards, documents_by_store={"hsld26": 1})
 
 
 @pytest.fixture(scope="module")
 def second_index(tmp_path_factory: pytest.TempPathFactory) -> PublishedIndex:
-    sqlite = built(
+    sqlite, cards = built(
         tmp_path_factory.mktemp("second"), document(1, "zephyr granite"), document(2, "zephyr basalt")
     )
-    return published_index(sqlite, documents_by_store={"hsld26": 2})
+    return published_index(sqlite, cards=cards, documents_by_store={"hsld26": 2})
 
 
 @pytest.fixture
@@ -127,14 +132,15 @@ def clock() -> Clock:
 @pytest.fixture
 def make_holder(
     tmp_path: Path, bucket: InMemorySearchIndexSource, clock: Clock
-) -> Iterator[Callable[[], SearchIndexHolder]]:
+) -> Iterator[Callable[..., SearchIndexHolder]]:
     made: list[SearchIndexHolder] = []
 
-    def make() -> SearchIndexHolder:
+    def make(decoder: ObjectDecoderFactory = object_decoder) -> SearchIndexHolder:
         holder = SearchIndexHolder(
             bucket,
             directory=tmp_path / "tub-index",
             open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+            object_decoder=decoder,
             clock=clock,
         )
         made.append(holder)
@@ -162,6 +168,31 @@ def refusal_of(holder: SearchIndexHolder) -> SearchIndexRefusal:
     return cause.refusal
 
 
+def publish_with_manifest(
+    bucket: InMemorySearchIndexSource, index: PublishedIndex, manifest: SearchIndexManifest, compressed: bytes
+) -> None:
+    """`index`'s keys holding `manifest` and `compressed`, the pointer naming both by digest."""
+    manifest_bytes = manifest.to_json_bytes()
+    bucket.objects[index.manifest_key] = manifest_bytes
+    bucket.objects[index.object_key] = compressed
+    bucket.write_pointer(
+        repointed(
+            index,
+            manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
+            object_sha256=hashlib.sha256(compressed).hexdigest(),
+        )
+    )
+
+
+def publish_with_object(bucket: InMemorySearchIndexSource, index: PublishedIndex, compressed: bytes) -> None:
+    """`index` with `compressed` as its object, recorded in the manifest and the pointer."""
+    recorded = index.manifest.published_object.model_copy(
+        update={"bytes": len(compressed), "sha256": hashlib.sha256(compressed).hexdigest()}
+    )
+    manifest = index.manifest.model_copy(update={"zstd_object": recorded})
+    publish_with_manifest(bucket, index, manifest, compressed)
+
+
 def repointed(index: PublishedIndex, **changes: object) -> bytes:
     pointer = json.loads(index.pointer)
     pointer.update(changes)
@@ -174,7 +205,7 @@ def repointed(index: PublishedIndex, **changes: object) -> bytes:
 
 
 def test_the_first_lease_reads_the_pointer_then_the_manifest_then_streams_the_object(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
 ) -> None:
@@ -200,7 +231,13 @@ def test_the_checked_file_is_read_only_and_opened_read_only_and_immutable(
         opened.append((path, index_id))
         return SqliteSearchIndexReader(path, index_id=index_id)
 
-    holder = SearchIndexHolder(bucket, directory=tmp_path / "tub-index", open_reader=open_reader, clock=clock)
+    holder = SearchIndexHolder(
+        bucket,
+        directory=tmp_path / "tub-index",
+        open_reader=open_reader,
+        object_decoder=object_decoder,
+        clock=clock,
+    )
     try:
         found(holder)
         [(path, index_id)] = opened
@@ -213,7 +250,7 @@ def test_the_checked_file_is_read_only_and_opened_read_only_and_immutable(
 
 
 def test_loaded_caselists_never_fetches_so_the_empty_search_page_never_waits(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
 ) -> None:
@@ -225,7 +262,7 @@ def test_loaded_caselists_never_fetches_so_the_empty_search_page_never_waits(
 
 
 def test_with_nothing_published_a_lease_is_refused_as_unavailable(
-    make_holder: Callable[[], SearchIndexHolder], bucket: InMemorySearchIndexSource
+    make_holder: Callable[..., SearchIndexHolder], bucket: InMemorySearchIndexSource
 ) -> None:
     holder = make_holder()
 
@@ -236,7 +273,7 @@ def test_with_nothing_published_a_lease_is_refused_as_unavailable(
 
 
 def test_with_no_index_loaded_every_lease_tries_again(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
 ) -> None:
@@ -250,12 +287,12 @@ def test_with_no_index_loaded_every_lease_tries_again(
 
 
 # ------------------------------------------------------------------------------------------------
-# Refusals: digests, the format version, the manifest, the gzip stream
+# Refusals: digests, sizes, the format version, the manifest, the compressed stream
 # ------------------------------------------------------------------------------------------------
 
 
 def test_an_object_whose_digest_is_not_the_pointers_is_refused_and_deleted(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     tmp_path: Path,
@@ -272,42 +309,80 @@ def test_an_object_whose_digest_is_not_the_pointers_is_refused_and_deleted(
     assert files_in(tmp_path / "tub-index") == []
 
 
-def test_an_object_that_inflates_to_another_file_is_refused_on_the_sqlite_digest(
-    make_holder: Callable[[], SearchIndexHolder],
+def test_a_whole_object_under_another_digest_is_refused(
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
-    second_index: PublishedIndex,
     tmp_path: Path,
 ) -> None:
-    """The object's own digest matches (the pointer is re-signed for it); what it inflates to does not."""
-    other = second_index.objects[second_index.object_key]
-    sqlite_size = len(gzip.decompress(other))
-    manifest = first_index.manifest.model_copy(
-        update={
-            "gzip_object": first_index.manifest.gzip_object.model_copy(
-                update={"bytes": len(other), "sha256": hashlib.sha256(other).hexdigest()}
-            ),
-            "sqlite_file": first_index.manifest.sqlite_file.model_copy(update={"bytes": sqlite_size}),
-        }
-    )
-    manifest_bytes = manifest.to_json_bytes()
+    """Right size, a whole frame, the right file inside, and not the bytes the pointer names: the
+    object's sha256 is the function's only tie to what the publish checked, so it alone decides."""
+    named = hashlib.sha256(b"another object of the same size").hexdigest()
+    recorded = first_index.manifest.published_object.model_copy(update={"sha256": named})
+    manifest_bytes = first_index.manifest.model_copy(update={"zstd_object": recorded}).to_json_bytes()
+    bucket.publish(first_index)
     bucket.objects[first_index.manifest_key] = manifest_bytes
-    bucket.objects[first_index.object_key] = other
-    bucket.write_pointer(
-        repointed(
-            first_index,
-            manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
-            object_sha256=hashlib.sha256(other).hexdigest(),
-        )
-    )
+    manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+    bucket.write_pointer(repointed(first_index, manifest_sha256=manifest_sha256, object_sha256=named))
     holder = make_holder()
 
-    assert refusal_of(holder) is SearchIndexRefusal.INDEX_DIGEST_MISMATCH
+    assert refusal_of(holder) is SearchIndexRefusal.OBJECT_DIGEST_MISMATCH
     assert files_in(tmp_path / "tub-index") == []
 
 
+@pytest.mark.parametrize("off_by", [-1, 1], ids=["a byte short", "a byte over"])
+def test_an_object_that_decompresses_to_another_size_is_refused(
+    make_holder: Callable[..., SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    first_index: PublishedIndex,
+    tmp_path: Path,
+    off_by: int,
+) -> None:
+    """Every digest the function checks matches, and the file is not the size the manifest records."""
+    recorded = first_index.manifest.sqlite_file
+    edited = first_index.manifest.model_copy(
+        update={"sqlite_file": recorded.model_copy(update={"bytes": recorded.bytes - off_by})}
+    )
+    publish_with_manifest(bucket, first_index, edited, first_index.objects[first_index.object_key])
+    holder = make_holder()
+
+    assert refusal_of(holder) is SearchIndexRefusal.INDEX_SIZE_MISMATCH
+    assert files_in(tmp_path / "tub-index") == []
+
+
+def test_the_function_does_not_hash_the_decompressed_file(
+    make_holder: Callable[..., SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    first_index: PublishedIndex,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The PM's ruling Q3 of 2026-12-19: the object's sha256 is checked here, the file's at publish."""
+    hashed: list[int] = []
+
+    class CountingSha256:
+        def __init__(self, data: bytes = b"") -> None:
+            self._hash = hashlib.sha256(data)
+            self._bytes = len(data)
+
+        def update(self, data: bytes) -> None:
+            self._hash.update(data)
+            self._bytes += len(data)
+
+        def hexdigest(self) -> str:
+            hashed.append(self._bytes)
+            return self._hash.hexdigest()
+
+    monkeypatch.setattr(holder_module, "hashlib", SimpleNamespace(sha256=CountingSha256))
+    bucket.publish(first_index)
+
+    assert found(make_holder())
+
+    sizes = [len(first_index.objects[key]) for key in (first_index.manifest_key, first_index.object_key)]
+    assert hashed == sizes, "the manifest and the object, and nothing else"
+
+
 def test_a_manifest_whose_digest_is_not_the_pointers_is_refused_before_the_object_is_fetched(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
 ) -> None:
@@ -320,10 +395,10 @@ def test_a_manifest_whose_digest_is_not_the_pointers_is_refused_before_the_objec
 
 
 def test_a_pointer_of_an_unknown_format_version_is_refused_before_anything_else_is_read(
-    make_holder: Callable[[], SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
+    make_holder: Callable[..., SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
 ) -> None:
-    sqlite = built(tmp_path, document(1, "zephyr granite"))
-    bucket.publish(published_index(sqlite, documents_by_store={"hsld26": 1}, format_version=4))
+    sqlite, cards = built(tmp_path, document(1, "zephyr granite"))
+    bucket.publish(published_index(sqlite, cards=cards, documents_by_store={"hsld26": 1}, format_version=6))
     holder = make_holder()
 
     assert refusal_of(holder) is SearchIndexRefusal.UNKNOWN_FORMAT_VERSION
@@ -331,10 +406,10 @@ def test_a_pointer_of_an_unknown_format_version_is_refused_before_anything_else_
 
 
 def test_a_manifest_of_an_unknown_format_version_is_refused(
-    make_holder: Callable[[], SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
+    make_holder: Callable[..., SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
 ) -> None:
-    sqlite = built(tmp_path, document(1, "zephyr granite"))
-    index = published_index(sqlite, documents_by_store={"hsld26": 1}, manifest_format_version=4)
+    sqlite, cards = built(tmp_path, document(1, "zephyr granite"))
+    index = published_index(sqlite, cards=cards, documents_by_store={"hsld26": 1}, manifest_format_version=6)
     bucket.publish(index)
     holder = make_holder()
 
@@ -343,13 +418,13 @@ def test_a_manifest_of_an_unknown_format_version_is_refused(
 
 
 def test_a_manifest_that_names_another_object_than_the_pointer_is_refused(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     second_index: PublishedIndex,
 ) -> None:
     bucket.publish(first_index)
-    bucket.write_pointer(repointed(first_index, object_sha256=second_index.manifest.gzip_object.sha256))
+    bucket.write_pointer(repointed(first_index, object_sha256=second_index.manifest.published_object.sha256))
     holder = make_holder()
 
     assert refusal_of(holder) is SearchIndexRefusal.MANIFEST_DISAGREES
@@ -358,7 +433,7 @@ def test_a_manifest_that_names_another_object_than_the_pointer_is_refused(
 @pytest.mark.parametrize(
     "changes",
     [
-        {"object_key": "reports/tub/search/elsewhere/search-index.sqlite.gz"},
+        {"object_key": "reports/tub/search/elsewhere/search-index.sqlite.zst"},
         {"manifest_key": "manifests/_suppression/suppression-list.jsonl"},
         {"index_id": "not-an-index-id"},
         {"sqlite_sha256": "f" * 64},
@@ -366,7 +441,7 @@ def test_a_manifest_that_names_another_object_than_the_pointer_is_refused(
     ids=["object elsewhere", "manifest elsewhere", "malformed index id", "id is not the digest's start"],
 )
 def test_a_pointer_naming_keys_outside_its_own_index_is_refused_unread(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     changes: dict[str, object],
@@ -380,7 +455,7 @@ def test_a_pointer_naming_keys_outside_its_own_index_is_refused_unread(
 
 
 def test_a_pointer_that_is_not_a_pointer_is_refused(
-    make_holder: Callable[[], SearchIndexHolder], bucket: InMemorySearchIndexSource
+    make_holder: Callable[..., SearchIndexHolder], bucket: InMemorySearchIndexSource
 ) -> None:
     bucket.write_pointer(b"{not json")
     holder = make_holder()
@@ -389,7 +464,7 @@ def test_a_pointer_that_is_not_a_pointer_is_refused(
 
 
 def test_an_object_cut_short_is_refused(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     tmp_path: Path,
@@ -402,60 +477,81 @@ def test_an_object_cut_short_is_refused(
     assert files_in(tmp_path / "tub-index") == []
 
 
-def test_bytes_after_the_gzip_stream_are_refused(
-    make_holder: Callable[[], SearchIndexHolder],
+def test_bytes_after_the_zstd_frame_are_refused(
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     tmp_path: Path,
 ) -> None:
-    """The object's size is the manifest's, so the count check alone would not catch it."""
-    whole = first_index.objects[first_index.object_key]
-    sqlite = gzip.decompress(whole)
-    shorter = gzip.compress(sqlite, compresslevel=9, mtime=0)
-    assert len(shorter) < len(whole)
-    padded = shorter + b"\x00" * (len(whole) - len(shorter))
-    bucket.publish(first_index.with_object(padded))
+    """The pointer and the manifest name the padded object, so only the stream's own end catches it."""
+    padded = first_index.objects[first_index.object_key] + b"\x00"
+    publish_with_object(bucket, first_index, padded)
     holder = make_holder()
 
     assert refusal_of(holder) is SearchIndexRefusal.UNREADABLE_OBJECT
     assert files_in(tmp_path / "tub-index") == []
 
 
-def test_an_object_that_inflates_past_the_manifests_size_stops_there(
-    make_holder: Callable[[], SearchIndexHolder],
+def test_an_object_whose_zstd_checksum_does_not_match_is_refused(
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     tmp_path: Path,
 ) -> None:
-    """A small object of zeros that inflates far beyond the file the manifest names is cut off."""
-    bomb = gzip.compress(b"\x00" * (8 * 1024 * 1024), compresslevel=9, mtime=0)
-    manifest = first_index.manifest.model_copy(
-        update={
-            "gzip_object": first_index.manifest.gzip_object.model_copy(
-                update={"bytes": len(bomb), "sha256": hashlib.sha256(bomb).hexdigest()}
-            )
-        }
-    )
-    manifest_bytes = manifest.to_json_bytes()
-    bucket.objects[first_index.manifest_key] = manifest_bytes
-    bucket.objects[first_index.object_key] = bomb
-    bucket.write_pointer(
-        repointed(
-            first_index,
-            manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
-            object_sha256=hashlib.sha256(bomb).hexdigest(),
-        )
-    )
+    """The frame's last four bytes are its checksum of what it decompresses to: the function's check of
+    the decompressed bytes, now that it does not hash the file."""
+    whole = first_index.objects[first_index.object_key]
+    publish_with_object(bucket, first_index, whole[:-1] + bytes([whole[-1] ^ 0x01]))
     holder = make_holder()
 
-    assert refusal_of(holder) is SearchIndexRefusal.INDEX_DIGEST_MISMATCH
+    assert refusal_of(holder) is SearchIndexRefusal.UNREADABLE_OBJECT
     assert files_in(tmp_path / "tub-index") == []
 
 
-def test_a_file_that_checks_out_but_is_no_index_is_refused_by_the_reader(
-    make_holder: Callable[[], SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
+def test_an_object_that_decompresses_past_the_manifests_size_stops_there(
+    make_holder: Callable[..., SearchIndexHolder],
+    bucket: InMemorySearchIndexSource,
+    first_index: PublishedIndex,
+    tmp_path: Path,
 ) -> None:
-    bucket.publish(published_index(b"SQLite format 3\x00 but not really", documents_by_store={"hsld26": 1}))
+    """A small object of zeros that decompresses far beyond the file the manifest names is cut off."""
+    decoders: list[CountingDecoder] = []
+
+    class CountingDecoder:
+        def __init__(self, inner: SearchIndexObjectDecoder) -> None:
+            self.inner = inner
+            self.given = 0
+            decoders.append(self)
+
+        @property
+        def finished(self) -> bool:
+            return self.inner.finished
+
+        def decode(self, chunk: bytes) -> Iterator[bytes]:
+            for piece in self.inner.decode(chunk):
+                self.given += len(piece)
+                yield piece
+
+    def counting(format_version: int) -> SearchIndexObjectDecoder:
+        return CountingDecoder(object_decoder(format_version))
+
+    publish_with_object(bucket, first_index, zstd.compress(b"\x00" * (64 * 1024 * 1024)))
+    holder = make_holder(counting)
+
+    assert refusal_of(holder) is SearchIndexRefusal.INDEX_SIZE_MISMATCH
+    assert files_in(tmp_path / "tub-index") == []
+    [decoder] = decoders
+    assert decoder.given <= first_index.manifest.sqlite_file.bytes + 1024 * 1024, "one piece past it at most"
+
+
+def test_a_file_that_checks_out_but_is_no_index_is_refused_by_the_reader(
+    make_holder: Callable[..., SearchIndexHolder], bucket: InMemorySearchIndexSource, tmp_path: Path
+) -> None:
+    bucket.publish(
+        published_index(
+            b"SQLite format 3\x00 but not really", cards=b"nor this", documents_by_store={"hsld26": 1}
+        )
+    )
     holder = make_holder()
 
     assert refusal_of(holder) is SearchIndexRefusal.UNREADABLE_INDEX
@@ -463,7 +559,7 @@ def test_a_file_that_checks_out_but_is_no_index_is_refused_by_the_reader(
 
 
 def test_a_refused_pointer_is_not_fetched_again_until_it_changes(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     clock: Clock,
@@ -491,7 +587,7 @@ def test_a_refused_pointer_is_not_fetched_again_until_it_changes(
 
 
 def test_within_five_minutes_no_request_reads_the_pointer_again(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     clock: Clock,
@@ -507,7 +603,7 @@ def test_within_five_minutes_no_request_reads_the_pointer_again(
 
 
 def test_five_minutes_on_the_pointer_is_read_by_conditional_get_and_an_unchanged_one_costs_no_body(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     clock: Clock,
@@ -529,7 +625,7 @@ def test_five_minutes_on_the_pointer_is_read_by_conditional_get_and_an_unchanged
 
 
 def test_an_environment_frozen_past_five_minutes_rechecks_before_it_answers(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     second_index: PublishedIndex,
@@ -548,7 +644,7 @@ def test_an_environment_frozen_past_five_minutes_rechecks_before_it_answers(
 
 
 def test_a_new_pointer_is_fetched_to_a_new_path_swapped_in_and_the_old_file_deleted(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     second_index: PublishedIndex,
@@ -572,7 +668,7 @@ def test_a_new_pointer_is_fetched_to_a_new_path_swapped_in_and_the_old_file_dele
 
 
 def test_an_index_swapped_out_under_a_request_is_deleted_when_that_request_ends(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     second_index: PublishedIndex,
@@ -595,7 +691,7 @@ def test_an_index_swapped_out_under_a_request_is_deleted_when_that_request_ends(
 
 
 def test_a_failed_recheck_keeps_the_current_index_serving_and_waits_an_interval(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     clock: Clock,
@@ -619,7 +715,7 @@ def test_a_failed_recheck_keeps_the_current_index_serving_and_waits_an_interval(
 
 
 def test_a_refused_new_index_leaves_the_current_one_serving(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     second_index: PublishedIndex,
@@ -640,7 +736,7 @@ def test_a_refused_new_index_leaves_the_current_one_serving(
 
 
 def test_the_same_index_republished_is_not_fetched_again(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     clock: Clock,
@@ -657,7 +753,7 @@ def test_the_same_index_republished_is_not_fetched_again(
 
 
 def test_a_clock_that_runs_backwards_rechecks_rather_than_trusting_the_last_check(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     clock: Clock,
@@ -685,6 +781,7 @@ def test_files_a_previous_process_left_are_deleted_when_a_holder_starts(
         bucket,
         directory=directory,
         open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+        object_decoder=object_decoder,
         clock=clock,
     )
 
@@ -692,7 +789,7 @@ def test_files_a_previous_process_left_are_deleted_when_a_holder_starts(
 
 
 def test_the_recheck_comes_five_minutes_on_as_adr_0019_sets_it(
-    make_holder: Callable[[], SearchIndexHolder],
+    make_holder: Callable[..., SearchIndexHolder],
     bucket: InMemorySearchIndexSource,
     first_index: PublishedIndex,
     clock: Clock,

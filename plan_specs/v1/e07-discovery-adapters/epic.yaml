@@ -759,6 +759,7 @@ spec:
         goalRef: v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
       dependsOn:
       - t12
+      - t36
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e07-t34-crs-enabled-in-dev-and-its-key-documented reports phase Succeeded
@@ -787,5 +788,46 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e07-t35-gao-reports-from-its-topic-feeds
+    - id: t36
+      kind: Task
+      name: 'A CRS search returns its reports: the live detail is read, and a slow update does not empty the answer'
+      description: >-
+        A CRS search returns its reports: the live detail is read, and a slow update does not
+        empty the answer.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t36-a-crs-search-returns-its-reports.yaml
+        goalRef: v1-e07-t36-a-crs-search-returns-its-reports
+      dependsOn:
+      - t12
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t36-a-crs-search-returns-its-reports reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t36-a-crs-search-returns-its-reports
+    - id: t37
+      kind: Task
+      name: 'A CRS search skips its update when the catalog was caught up within the last hour'
+      description: >-
+        A search skips the updates request when the catalog was completely caught up within
+        the last hour.
+      inputs:
+        specRef: plan_specs/v1/e07-discovery-adapters/t37-a-crs-search-skips-the-update-when-just-caught-up.yaml
+        goalRef: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
+      dependsOn:
+      - t34
+      - t36
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
 status:
   phase: Pending

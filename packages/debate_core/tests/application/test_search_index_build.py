@@ -12,7 +12,6 @@ rule 5): Maple Grove, Riverbend, `QX`, `ZT`, the Invented Invitational.
 from __future__ import annotations
 
 import asyncio
-import gzip
 import hashlib
 import json
 import random
@@ -25,6 +24,7 @@ from typing import Any, Final
 
 import jsonschema
 import pytest
+from backports import zstd
 
 from debate_core.application.caselist.suppression import RecordedSuppressionList
 from debate_core.application.ports.parsed_store import (
@@ -72,11 +72,13 @@ from debate_core.domain.debate_files import (
 )
 from debate_core.domain.file_provenance import formatting_sha256
 from debate_core.domain.search_index import (
+    SEARCH_INDEX_CARDS_SQLITE_NAME,
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_FORMAT_VERSION,
-    SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_MANIFEST_SCHEMA_FILENAME,
     SEARCH_INDEX_SQLITE_NAME,
+    SEARCH_INDEX_ZSTD_NAME,
     IndexedFontSizeSpan,
     IndexedFormattingSpan,
     SearchIndexManifest,
@@ -91,6 +93,7 @@ from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.testing.fakes.caselist import InMemoryCaselistRepository
 from debate_core.testing.fakes.parsed_store import InMemoryParsedStore
+from debate_core.testing.search_index import open_as_one_file
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[4]
 SCHEMA_PATH: Final = REPO_ROOT / "docs" / "data" / SEARCH_INDEX_MANIFEST_SCHEMA_FILENAME
@@ -407,8 +410,12 @@ class Built:
         return self.directory / SEARCH_INDEX_SQLITE_NAME
 
     def query(self, sql: str, *parameters: object) -> list[tuple[Any, ...]]:
-        with sqlite3.connect(f"file:{self.sqlite}?mode=ro", uri=True) as connection:
+        """Format 5's pair read as one file: what the index holds, not how it lays it out (`v1-e39-t35`)."""
+        connection = open_as_one_file(self.sqlite)
+        try:
             return connection.execute(sql, parameters).fetchall()
+        finally:
+            connection.close()
 
     def matches(self, expression: str) -> int:
         return int(self.query("SELECT count(*) FROM search WHERE search MATCH ?", expression)[0][0])
@@ -641,7 +648,7 @@ def test_search_index_leaves_out_a_row_a_path_hold_covers(tmp_path: Path) -> Non
 
 
 # ------------------------------------------------------------------------------------------------
-# ac4 and ac7: byte-identical, the manifest's schema, digests, versions and gzip header
+# ac4 and ac7: byte-identical, the manifest's schema, digests, versions and the object's zstd frame
 # ------------------------------------------------------------------------------------------------
 
 
@@ -650,7 +657,13 @@ def test_search_index_same_store_gives_identical_bytes_under_shuffles(tmp_path: 
         standard_store().service(tmp_path / f"data-{seed}", seed=seed).build(tmp_path / f"out-{seed}")
         for seed in (None, 11, 12, 13, 14, 15)
     ]
-    for name in (SEARCH_INDEX_SQLITE_NAME, SEARCH_INDEX_GZIP_NAME, SEARCH_INDEX_MANIFEST_NAME):
+    for name in (
+        SEARCH_INDEX_SQLITE_NAME,
+        SEARCH_INDEX_ZSTD_NAME,
+        SEARCH_INDEX_CARDS_SQLITE_NAME,
+        SEARCH_INDEX_CARDS_ZSTD_NAME,
+        SEARCH_INDEX_MANIFEST_NAME,
+    ):
         assert len({(built.directory / name).read_bytes() for built in builds}) == 1, name
     assert len({built.directory.name for built in builds}) == 1
 
@@ -670,12 +683,12 @@ def test_search_index_manifest_validates_against_the_committed_schema(standard: 
 def test_search_index_manifest_records_both_digests_and_the_versions(standard: Built) -> None:
     manifest = standard.manifest
     sqlite_bytes = standard.sqlite.read_bytes()
-    gzip_bytes = (standard.directory / SEARCH_INDEX_GZIP_NAME).read_bytes()
+    compressed = (standard.directory / SEARCH_INDEX_ZSTD_NAME).read_bytes()
     assert manifest.sqlite_file.sha256 == hashlib.sha256(sqlite_bytes).hexdigest()
     assert manifest.sqlite_file.bytes == len(sqlite_bytes)
-    assert manifest.gzip_object.sha256 == hashlib.sha256(gzip_bytes).hexdigest()
-    assert manifest.gzip_object.bytes == len(gzip_bytes)
-    assert gzip.decompress(gzip_bytes) == sqlite_bytes
+    assert manifest.published_object.sha256 == hashlib.sha256(compressed).hexdigest()
+    assert manifest.published_object.bytes == len(compressed)
+    assert zstd.decompress(compressed) == sqlite_bytes
     assert manifest.index_id == manifest.sqlite_file.sha256[:16] == standard.directory.name
     assert manifest.sqlite_version == sqlite3.sqlite_version
     assert (manifest.format_version, manifest.sqlite_feature_ceiling) == (
@@ -684,16 +697,44 @@ def test_search_index_manifest_records_both_digests_and_the_versions(standard: B
     )
     assert (manifest.parser_version, manifest.fingerprint_version) == (PARSER, FINGERPRINT_VERSION)
     assert standard.query("PRAGMA user_version") == [(SEARCH_INDEX_FORMAT_VERSION,)]
+    cards = (standard.directory / SEARCH_INDEX_CARDS_SQLITE_NAME).read_bytes()
+    card_object = (standard.directory / SEARCH_INDEX_CARDS_ZSTD_NAME).read_bytes()
+    assert manifest.card_file is not None and manifest.card_object is not None
+    assert (manifest.card_file.name, manifest.card_object.name) == (
+        SEARCH_INDEX_CARDS_SQLITE_NAME,
+        SEARCH_INDEX_CARDS_ZSTD_NAME,
+    )
+    assert (manifest.card_file.bytes, manifest.card_file.sha256) == (
+        len(cards),
+        hashlib.sha256(cards).hexdigest(),
+    )
+    assert (manifest.card_object.bytes, manifest.card_object.sha256) == (
+        len(card_object),
+        hashlib.sha256(card_object).hexdigest(),
+    )
+    assert zstd.decompress(card_object) == cards
     assert dict(standard.query("SELECT key, value FROM index_info")) == {
         "format_version": str(SEARCH_INDEX_FORMAT_VERSION),
         "sqlite_feature_ceiling": "3.40.0",
+        "card_sqlite_sha256": manifest.card_file.sha256,
     }
 
 
-def test_search_index_gzip_header_has_no_time_and_no_name(standard: Built) -> None:
-    header = (standard.directory / SEARCH_INDEX_GZIP_NAME).read_bytes()[:10]
-    magic, method, flags, mtime = header[:2], header[2], header[3], header[4:8]
-    assert (magic, method, flags, mtime) == (b"\x1f\x8b", 8, 0, b"\x00\x00\x00\x00"), "no FNAME, no MTIME"
+def test_search_index_object_is_a_zstd_frame_that_carries_its_checksum(standard: Built) -> None:
+    """RFC 8878: the magic number, then a descriptor whose third bit says a checksum ends the frame. The
+    function no longer hashes the decompressed file, so this is its check of those bytes."""
+    for name in (SEARCH_INDEX_ZSTD_NAME, SEARCH_INDEX_CARDS_ZSTD_NAME):
+        compressed = (standard.directory / name).read_bytes()
+        assert compressed[:4] == b"\x28\xb5\x2f\xfd", name
+        assert compressed[4] & 0b100, name
+    files = sorted(one.name for one in standard.directory.iterdir())
+    assert files == [
+        "manifest.json",
+        "search-index-cards.sqlite",
+        "search-index-cards.sqlite.zst",
+        "search-index.sqlite",
+        "search-index.sqlite.zst",
+    ], "and no gzip object"
 
 
 def test_search_index_manifest_counts_and_stores(standard: Built) -> None:

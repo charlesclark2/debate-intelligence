@@ -1664,8 +1664,10 @@ class ServiceContainer:
         and its shrink guard that pointer's index. Built anew for each season, never a singleton.
         """
         from debate_core.integrations.docx_parser import DebateDocxParser
+        from debate_core.integrations.local.search_index_object import object_decoder
 
         return SearchIndexPublishService(
+            object_decoder=object_decoder,
             bucket=self._evidence_bucket(),
             parser_version=DebateDocxParser().parser_version,
             minimum_share_percent=self.settings.caselist.search_index_minimum_share_percent,
@@ -1684,8 +1686,10 @@ class ServiceContainer:
 
     def _build_search_index_publish(self) -> SearchIndexPublishService:
         from debate_core.integrations.docx_parser import DebateDocxParser
+        from debate_core.integrations.local.search_index_object import object_decoder
 
         return SearchIndexPublishService(
+            object_decoder=object_decoder,
             bucket=self._evidence_bucket(),
             parser_version=DebateDocxParser().parser_version,
             minimum_share_percent=self.settings.caselist.search_index_minimum_share_percent,

@@ -15,7 +15,9 @@ value is written by hand from the store a test builds.
 from __future__ import annotations
 
 import asyncio
+import gzip
 import hashlib
+import json
 import os
 import shutil
 from collections.abc import Callable, Collection, Sequence
@@ -25,6 +27,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from backports import zstd
 
 from debate_core.application.caselist.suppression import RecordedSuppressionList
 from debate_core.application.caselist_sync import SearchIndexStageReport, StageOutcome
@@ -58,19 +61,22 @@ from debate_core.domain.caselist import Event, SourceFormat, SourceOrigin
 from debate_core.domain.debate_files import CardCompleteness, FileImportProvenance, ParsedCard, ParsedDocument
 from debate_core.domain.search_index import (
     DEFAULT_PROVENANCE_LIMIT,
-    SEARCH_INDEX_GZIP_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
+    SEARCH_INDEX_ZSTD_NAME,
     IndexFile,
+    SearchIndexManifest,
     SearchIndexPointer,
 )
 from debate_core.domain.style_profile import StyleMatchSource
 from debate_core.evidence.fingerprints import FINGERPRINT_VERSION, card_fingerprint
 from debate_core.integrations.local import FsEvidenceObjectStore
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.testing.fakes.caselist import InMemoryCaselistRepository
 from debate_core.testing.fakes.parsed_store import InMemoryParsedStore
+from debate_core.testing.search_index import format_four_of_pair, format_three_index
 
 CASELIST: Final = "hsld26"
 STORES: Final = (CASELIST, OPENEV_STORE)
@@ -325,7 +331,9 @@ class World:
             builder=self.builder,
             out=self.out,
             parser_version=PARSER,
-            publisher=SearchIndexPublishService(bucket=self.bucket, parser_version=PARSER)
+            publisher=SearchIndexPublishService(
+                object_decoder=object_decoder, bucket=self.bucket, parser_version=PARSER
+            )
             if publishing
             else None,
             bucket=self.bucket if publishing else None,
@@ -403,6 +411,89 @@ def test_index_stage_builds_and_publishes_nothing_when_the_store_has_not_changed
     assert world.bucket.puts == puts, "nothing was uploaded"
 
 
+@pytest.mark.parametrize("restored", [True, False], ids=["as the cloud run restores it", "its files here"])
+@pytest.mark.parametrize("older", [3, 4], ids=["format 3, gzip", "format 4, zstd"])
+def test_index_stage_replaces_an_older_format_index_though_no_store_changed(
+    world: World, restored: bool, older: int
+) -> None:
+    """The first weekly run on the build that writes format 5 (`v1-e39-t35`), and before it format 4 (the
+    PM's ruling Q7 of 2026-12-19): what current.json names was built from these very stores, as the
+    older build published it, and is replaced. The cloud run has only its manifest, restored from the
+    bucket; a Mac has the files too."""
+    first = world.refresh()
+    assert first.counts is not None
+    built = world.out / first.counts.index_id
+    sqlite = format_four_of_pair(built / "search-index.sqlite")
+    if older == 3:
+        sqlite = format_three_index(sqlite)
+        object_name, compressed = "search-index.sqlite.gz", gzip.compress(sqlite, compresslevel=6, mtime=0)
+    else:
+        object_name, compressed = "search-index.sqlite.zst", zstd.compress(sqlite, level=9)
+    older_sha256 = hashlib.sha256(sqlite).hexdigest()
+    older_id = older_sha256[:16]
+    manifest = json.loads((built / SEARCH_INDEX_MANIFEST_NAME).read_bytes())
+    for key in ("zstd_level", "zstd_object", "card_file", "card_object"):
+        manifest.pop(key, None)
+    published = {
+        "name": object_name,
+        "bytes": len(compressed),
+        "sha256": hashlib.sha256(compressed).hexdigest(),
+    }
+    manifest |= {
+        "format_version": older,
+        "index_id": older_id,
+        "sqlite_file": {"name": "search-index.sqlite", "bytes": len(sqlite), "sha256": older_sha256},
+    }
+    manifest |= (
+        {"gzip_level": 6, "gzip_object": published}
+        if older == 3
+        else {"zstd_level": 9, "zstd_object": published}
+    )
+    shutil.rmtree(built)
+    directory = world.out / older_id
+    directory.mkdir()
+    files = {
+        "search-index.sqlite": sqlite,
+        object_name: compressed,
+        SEARCH_INDEX_MANIFEST_NAME: SearchIndexManifest.model_validate(manifest).to_json_bytes(),
+    }
+    for name, content in files.items():
+        (directory / name).write_bytes(content)
+    prefix = f"reports/tub/search/{older_id}"
+    pointer = SearchIndexPointer(
+        format_version=older,
+        index_id=older_id,
+        manifest_key=f"{prefix}/{SEARCH_INDEX_MANIFEST_NAME}",
+        manifest_sha256=hashlib.sha256(files[SEARCH_INDEX_MANIFEST_NAME]).hexdigest(),
+        object_key=f"{prefix}/{object_name}",
+        object_sha256=hashlib.sha256(compressed).hexdigest(),
+        sqlite_sha256=older_sha256,
+    )
+    (world.root / "older-current.json").write_bytes(pointer.to_json_bytes())
+    for key, path in (
+        (pointer.object_key, directory / object_name),
+        (pointer.manifest_key, directory / SEARCH_INDEX_MANIFEST_NAME),
+        (SEARCH_INDEX_POINTER_KEY, world.root / "older-current.json"),
+    ):
+        asyncio.run(world.bucket.inner.put_file(key, path))
+    if restored:
+        for name in ("search-index.sqlite", object_name):
+            (directory / name).unlink()
+        (directory / RESTORED_INDEX_MARKER).write_text("invented", encoding="utf-8")
+
+    second = world.refresh()
+
+    assert second.outcome is StageOutcome.COMPLETED
+    assert second.counts is not None
+    assert (second.counts.built, second.counts.published) == (True, True)
+    current = world.pointer()
+    assert current is not None
+    assert (current.format_version, current.index_id) == (5, second.counts.index_id)
+    assert current.object_key == f"reports/tub/search/{current.index_id}/search-index.sqlite.zst"
+    assert current.card_object_key == f"reports/tub/search/{current.index_id}/search-index-cards.sqlite.zst"
+    assert world.refresh().outcome is StageOutcome.SKIPPED, "and the week after builds nothing"
+
+
 def test_index_stage_rebuilds_and_publishes_when_a_stores_rows_changed(world: World) -> None:
     first = world.refresh()
     write_store(world.parsed, OPENEV_STORE, ["Invented camp evidence", "Invented later camp evidence"])
@@ -437,7 +528,7 @@ def test_index_stage_rebuilds_an_index_whose_files_are_damaged_rather_than_faili
     first = world.refresh()
     assert first.counts is not None
     world.bucket.inner = FsEvidenceObjectStore(world.root / "emptied-bucket")
-    (world.out / first.counts.index_id / SEARCH_INDEX_GZIP_NAME).write_bytes(b"not the gzip object")
+    (world.out / first.counts.index_id / SEARCH_INDEX_ZSTD_NAME).write_bytes(b"not the zstd object")
 
     second = world.refresh()
 
@@ -702,11 +793,16 @@ def test_index_stage_reports_the_sqlite_bytes_and_bytes_per_document_of_every_bu
     assert report.counts is not None
     newest = newest_local_index(world.out)
     assert newest is not None
-    sqlite_bytes = newest.manifest.sqlite_file.bytes
+    manifest = newest.manifest
+    assert manifest.card_file is not None and manifest.card_object is not None
+    sqlite_bytes = manifest.sqlite_file.bytes + manifest.card_file.bytes
+    gzip_bytes = manifest.published_object.bytes + manifest.card_object.bytes
+    # Both halves, the PM's ruling Q7 of 2026-12-21: the run record's figures are the index's, not a half's.
     assert report.counts.sqlite_bytes == sqlite_bytes
-    assert report.counts.gzip_bytes == newest.manifest.gzip_object.bytes
+    assert report.counts.gzip_bytes == gzip_bytes
     assert report.counts.bytes_per_document == sqlite_bytes // 3
-    assert f"SQLite file {sqlite_bytes:,} bytes, {sqlite_bytes // 3:,} bytes a document" in report.reason
+    assert f"SQLite {sqlite_bytes:,} bytes, {sqlite_bytes // 3:,} bytes a document" in report.reason
+    assert f"compressed {gzip_bytes:,} bytes" in report.reason
     assert report.counts.warnings == ()
 
 
@@ -715,7 +811,8 @@ def test_index_stage_reports_the_sqlite_bytes_and_bytes_per_document_of_every_bu
     [
         (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING, ()),
         (900_000_001, GZIP_BYTES_WARNING, ()),
-        (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING, ("ephemeral storage",)),
+        (1_700_000_001, GZIP_BYTES_WARNING, ()),
+        (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING, ("10,240 MB of ephemeral storage",)),
         (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING + 1, ("revisit trigger",)),
         (SQLITE_BYTES_WARNING + 1, GZIP_BYTES_WARNING + 1, ("ephemeral storage", "revisit trigger")),
     ],
@@ -723,15 +820,27 @@ def test_index_stage_reports_the_sqlite_bytes_and_bytes_per_document_of_every_bu
 def test_index_stage_warns_past_each_of_adr_0019s_lines(
     world: World, sqlite_bytes: int, gzip_bytes: int, lines: tuple[str, ...]
 ) -> None:
-    # The SQLite line moved from 900,000,000 to 1,700,000,000 by the PM's ruling of 2026-10-22 (v1-e39-t14).
-    assert (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING) == (1_700_000_000, 400_000_000)
+    """Each line is of the two halves' bytes together: the card half holds a fifth of the SQLite bytes."""
+    # The SQLite line moved from 900,000,000 to 1,700,000,000 by the PM's ruling of 2026-10-22 (v1-e39-t14),
+    # and to 2,800,000,000 by the PM's ruling Q7 of 2026-12-21 and note on it (v1-e39-t35): format 5's bytes,
+    # with a season index held, against the 10,240 MB v1-e39-t37 gives the function.
+    assert (SQLITE_BYTES_WARNING, GZIP_BYTES_WARNING) == (2_800_000_000, 400_000_000)
     world.refresh()
     newest = newest_local_index(world.out)
     assert newest is not None
+    card_sqlite, card_object = sqlite_bytes // 5, gzip_bytes // 5
     manifest = newest.manifest.model_copy(
         update={
-            "sqlite_file": IndexFile(name="search-index.sqlite", bytes=sqlite_bytes, sha256="a" * 64),
-            "gzip_object": IndexFile(name="search-index.sqlite.gz", bytes=gzip_bytes, sha256="b" * 64),
+            "sqlite_file": IndexFile(
+                name="search-index.sqlite", bytes=sqlite_bytes - card_sqlite, sha256="a" * 64
+            ),
+            "zstd_object": IndexFile(
+                name="search-index.sqlite.zst", bytes=gzip_bytes - card_object, sha256="b" * 64
+            ),
+            "card_file": IndexFile(name="search-index-cards.sqlite", bytes=card_sqlite, sha256="c" * 64),
+            "card_object": IndexFile(
+                name="search-index-cards.sqlite.zst", bytes=card_object, sha256="d" * 64
+            ),
         }
     )
 

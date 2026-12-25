@@ -1,0 +1,143 @@
+# TASK v1-e09-t36-card-select-measured-on-sonnet-5-6 - card.select on Sonnet 5.6 is measured against dev's Sonnet 5.5 on the golden cards
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t36-card-select-measured-on-sonnet-5-6
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "card.select on Sonnet 5.6 is measured against dev's Sonnet 5.5 on the golden cards"
+spec:
+  # Filed by the PM, 2026-12-21, on the coach's go: he asked that day about Sonnet 5.6. The API
+  # facts are from Anthropic's documentation, read 2026-12-21: the pricing page
+  # (https://platform.claude.com/docs/en/about-claude/pricing) and the Sonnet 5.6 migration guide
+  # (https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide). P2: selection is what
+  # the coach weighs most, and the price per token does not change.
+  description: >-
+    Claude Sonnet 5.6 (model id claude-sonnet-5-6) is out at Sonnet 5.5's price: $2 per million
+    input tokens and $10 per million output, with no long-prompt tier. Measure it on card.select
+    against the route dev uses now, Sonnet 5.5 at effort high on anthropic_api, changing the model
+    and its effort alone: card.markup stays 1.1.0 on Sonnet 4.6 in every arm. Dev's one
+    card.select route serves two versions, 1.2.0 for a cut with no known type and 1.4.0 for a
+    typed one, so both are measured and a move moves both. (1) Build: a price entry for
+    claude-sonnet-5-6 (the figures above, as_of 2026-12-21, the pricing page as source) and
+    config/candidate_routing.claude-5-6.yaml, which is dev's routing file with card.select's model
+    changed. What differs from 5.5 in the API: effort defaults to medium, not high, so every
+    recording sends its effort explicitly; thinking cannot be turned off and counts toward
+    max_tokens, so an answer can be cut off at 16,384; and a structured output can stop with
+    schema_enforcement_failed, which must reach the repair and never be read as an answer. (2) Dev
+    split: the operator records 1.2.0 and 1.4.0 on 5.6, each at medium and at high, once. The
+    session names one effort for both versions from the dev split alone. (3) Held-out: each
+    version once, at that effort. (4) Baselines: for 1.4.0, v1-e09-t17's three committed samples;
+    for 1.2.0, one new Sonnet 5.5 sample at high over all 30 cards, because t17's three were cut
+    before v1-e09-t25 moved cuts to their paragraphs' edges. By t17's costs the recordings come to
+    about $8, so they take at least two days under dev's $10. Report the paired differences with
+    intervals by split and card type, underline recall, refusals, repairs, answers cut off at
+    max_tokens, tokens and cost, and say what one sample per arm cannot show. The rule for dev is
+    v1-e09-t16's, read for each version: held-out selection F1 improves with its interval above
+    zero, or improves with no type worse by more than 0.05 when the interval spans zero and the PM
+    rules so; and no more cards refused than the baseline, and unsupported text 0. If one version
+    meets it and the other does not, the PM rules, since they share the route. Dev moves only on
+    the PM's ruling, in this task. Prod is out of scope. Before the report and after any sync, run
+    the whole affected set to the end (hard_stop.py 600 affected_tests.py --run --slow).
+  priority: 2
+  constraints:
+    packages:
+      - config
+      - scripts/run_card_span_eval.py
+      - tests/scripts
+      - tests/evals
+      - tests/smoke/test_cut_smoke.py
+      - debate_core.integrations.claude_platform
+      - packages/debate_core/tests
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A live model call by a session (the operator records)"
+      - "Recording held-out more than once per version on Sonnet 5.6, or before the effort is named from the dev split"
+      - "Recording on a Wednesday or past dev's daily limit"
+      - "A recording that leaves effort to the model's default"
+      - "A fallback model answering in place of the one being measured"
+      - "Changing a released card.select or card.markup version, or raising max_tokens without the PM's ruling"
+      - "Changing dev's route without the PM's ruling"
+      - "Changing config/model_routing.prod.yaml, config/promoted.yaml or config/eval_thresholds.yaml"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t16-card-select-reaches-where-the-coach-starts
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t17-card-type-guidance-oracle-experiment
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e05-t23-claude-platform-on-aws-provider
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        claude-sonnet-5-6 is priced, and the candidate routing file sends card.select and its
+        repair to it at a named effort and every other call where dev sends it, by tests shown
+        failing first. dev's and prod's routing files are unchanged by this step.
+    - id: ac2
+      description: >-
+        An answer from the Claude adapter that stops with schema_enforcement_failed or max_tokens
+        goes to the repair and is never accepted, by tests; a test that already passes is named as
+        such.
+    - id: ac3
+      description: >-
+        The operator's recordings (first a single priced call on the candidate file, then dev,
+        then held-out once per version, each in its own cassette root) are replayed offline, their
+        reports are committed and pinned, and the paired comparison with the rule applied is in
+        docs/data (operator records).
+    - id: ac4
+      description: >-
+        The PM's ruling is recorded. On a move, card.select's route in
+        config/model_routing.dev.yaml, the comments beside it and in config/profiles/dev.toml, and
+        test_dev_routing.py name the measured model, effort and reports; with no move, dev's files
+        are unchanged.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t36-card-select-measured-on-sonnet-5-6-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    card.select on Sonnet 5.6, at medium and high on dev and once on held-out, paired against
+    dev's Sonnet 5.5 route; the PM rules on the dev move.
+  goalRef:
+    name: v1-e09-t36-card-select-measured-on-sonnet-5-6
+  graph:
+    nodes:
+      - id: card-select-measured-on-sonnet-5-6
+        kind: Task
+        name: Select on Sonnet 5.6
+        description: >-
+          card.select on Sonnet 5.6, at medium and high on dev and once on held-out, paired
+          against dev's Sonnet 5.5 route; the PM rules on the dev move.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Routing, pricing and card span tests pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, tests/scripts, packages/debate_core/tests, -k, card_span or routing or pricing or claude]
+status:
+  phase: Pending

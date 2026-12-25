@@ -129,6 +129,7 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.local.parsed_store",
         "debate_core.integrations.local.run_state_files",
         "debate_core.integrations.local.search_index",
+        "debate_core.integrations.local.search_index_object",
         "debate_core.integrations.local.sqlite_caselist_repository",
         "debate_core.integrations.local.suppression_list",
         "debate_core.integrations.local.version_directories",
@@ -288,7 +289,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 51
+    assert len(report["imported"]) == len(report["wired"]) == 52
 
 
 # ---------------------------------------------------------------------------------------------
@@ -412,12 +413,16 @@ def test_dropping_the_claude_extra_leaves_the_claude_adapter_without_its_sdk() -
     assert gaps == {"debate_core.integrations.claude_platform": {"anthropic", "httpx2"}}
 
 
-def test_dropping_the_tub_extra_leaves_the_cognito_adapter_without_cryptography() -> None:
+def test_dropping_the_tub_extra_leaves_two_adapters_without_cryptography_and_zstd() -> None:
     """`opencaselist` goes too: on Linux, its `keyring` brings `cryptography` through `SecretStorage`."""
     gaps = undeclared_imports(_with_core_extras("aws,claude,docx,extraction,http"), wired_integrations())
 
     assert gaps == {
         "debate_core.integrations.cognito": {"cryptography"},
+        # The published search index's object, zstd since format 4 (v1-e39-t33).
+        # Wired by name, and read again in its package's scan: nothing else in `local` imports it.
+        "debate_core.integrations.local": {"backports-zstd"},
+        "debate_core.integrations.local.search_index_object": {"backports-zstd"},
         "debate_core.integrations.opencaselist": {"keyring"},
     }
 
@@ -447,7 +452,8 @@ def test_dropping_the_http_extra_leaves_the_client_without_httpx() -> None:
         "debate_core.integrations.discovery.govinfo": {"httpx"},
         "debate_core.integrations.discovery.openalex": {"httpx"},
         "debate_core.integrations.discovery.semantic_scholar": {"httpx"},
-        "debate_core.integrations.http_fetcher": {"httpx"},
+        # httpcore since v1-e42-t07: the fetcher's connections go only to the addresses it checked.
+        "debate_core.integrations.http_fetcher": {"httpcore", "httpx"},
         "debate_core.integrations.opencaselist": {"httpx"},
     }
 

@@ -9,7 +9,7 @@ beside the manifest instead of republishing. Two things went on doing the work a
   week, minutes of the run for an index it then did not publish. Now a restored manifest whose
   record matches the sources is the index kept current, and the stage skips the rebuild.
 * **`tub index publish --newest`** on the index `current.json` already names uploaded it whole again,
-  the gzip object, the manifest and the pointer, and every environment's function downloaded it
+  the compressed object, the manifest and the pointer, and every environment's function downloaded it
   again. Now it records, as the stage does, or is refused when there is nothing to record.
 
 Against moto's versioned S3 through the real adapter, as t19's suite is, whose world and fixtures
@@ -49,11 +49,13 @@ from debate_core.application.search_index_publish import (
 )
 from debate_core.application.search_index_refresh import RESTORED_INDEX_MARKER
 from debate_core.domain.search_index import (
-    SEARCH_INDEX_GZIP_NAME,
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
+    SEARCH_INDEX_ZSTD_NAME,
     SearchIndexManifest,
 )
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.s3 import S3EvidenceObjectStore
 from debate_core.integrations.s3.run_lock_object import S3LockObject
 
@@ -190,7 +192,8 @@ def test_search_index_stage_rebuilds_and_publishes_when_a_store_changed_past_the
     assert world.versions() == {
         **published_once(first),
         record_key(first): 1,
-        key(second, SEARCH_INDEX_GZIP_NAME): 1,
+        key(second, SEARCH_INDEX_ZSTD_NAME): 1,
+        key(second, SEARCH_INDEX_CARDS_ZSTD_NAME): 1,
         key(second, SEARCH_INDEX_MANIFEST_NAME): 1,
         SEARCH_INDEX_POINTER_KEY: 2,
     }
@@ -258,7 +261,9 @@ def test_search_index_stage_a_restored_record_naming_another_manifest_is_not_tru
 def publisher(world: BucketWorld) -> SearchIndexPublishService:
     """`tub index publish`'s service over the bucket the index is published through."""
     return SearchIndexPublishService(
-        bucket=S3EvidenceObjectStore(bucket=world.bucket, client=world.writes), parser_version=PARSER
+        object_decoder=object_decoder,
+        bucket=S3EvidenceObjectStore(bucket=world.bucket, client=world.writes),
+        parser_version=PARSER,
     )
 
 
@@ -282,7 +287,7 @@ def test_publish_newest_on_the_current_index_records_a_longer_list_and_uploads_n
     assert isinstance(result, RecordedCheck)
     assert result.key == record_key(index_id)
     assert world.versions() == {**published_once(index_id), record_key(index_id): 1}, (
-        "the record once, and no version of the gzip object, the manifest or current.json"
+        "the record once, and no version of the compressed object, the manifest or current.json"
     )
     assert world.body(SEARCH_INDEX_POINTER_KEY) == pointer_before
     assert result.pointer == world.pointer()
@@ -327,7 +332,8 @@ def test_publish_newest_on_another_index_publishes_it_as_before(world: BucketWor
     assert world.pointer().index_id == directory.name
     assert world.versions() == {
         **published_once(first),
-        key(directory.name, SEARCH_INDEX_GZIP_NAME): 1,
+        key(directory.name, SEARCH_INDEX_ZSTD_NAME): 1,
+        key(directory.name, SEARCH_INDEX_CARDS_ZSTD_NAME): 1,
         key(directory.name, SEARCH_INDEX_MANIFEST_NAME): 1,
         SEARCH_INDEX_POINTER_KEY: 2,
     }

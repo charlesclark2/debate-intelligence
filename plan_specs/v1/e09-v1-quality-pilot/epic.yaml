@@ -20,6 +20,10 @@ spec:
   description: >-
     Build golden-card and LLM evaluation harnesses that gate prompt/model promotion, package the CLI,
     and pilot it with the team.
+    (PM amendment 2026-12-21, the coach's priority from that day until the coach changes it.) Work on card
+    quality goes to selection and underlining. Cards keep the highlighting they have now, and no task
+    here works to improve it. Highlight scores, and read-text completeness, which is scored on the
+    coach's highlight, are reported and never a reason to pick, pass or reject a candidate.
   priority: 6
   constraints:
     majorVersion: v1
@@ -532,6 +536,7 @@ spec:
         goalRef: v1-e09-t21-extraction-keeps-the-whole-argument
       dependsOn:
       - t15
+      - t44
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t21-extraction-keeps-the-whole-argument reports phase Succeeded
@@ -625,17 +630,21 @@ spec:
         - v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
     - id: t26
       kind: Task
-      name: 'A card.markup candidate aimed at underline recall on Sonnet 5.5, held-out once'
+      name: 'A card.markup candidate aimed at underline recall on Sonnet 5.5 or 5.6, three held-out samples each'
       description: >-
-        Two card.markup candidates aimed at underline recall (1.3.0 at high, a 1.3.1),
-        recorded on dev and held-out once each, against t13's thresholds.
+        New card.markup candidates aimed at underline recall, in the span format v1-e09-t18
+        leaves, recorded on dev and three times on held-out against thresholds derived on
+        version 2.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml
         goalRef: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
       dependsOn:
       - t13
       - t17
+      - t18
       - t23
+      - t36
+      - t37
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t26-a-markup-candidate-aimed-at-underline-recall reports phase Succeeded
@@ -647,10 +656,9 @@ spec:
         - v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
     - id: t27
       kind: Task
-      name: 'The paired comparison prints intervals for underline precision, highlight and read text'
+      name: 'The paired comparison prints an interval for underline precision'
       description: >-
-        PAIRED_METRICS gains underline precision, highlight and read text, with
-        highlight-free cards left out of highlight.
+        PAIRED_METRICS gains underline precision.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t27-paired-metrics-cover-underline-precision-highlight-and-read-text.yaml
         goalRef: v1-e09-t27-paired-metrics-cover-underline-precision-highlight-and-read-text
@@ -784,5 +792,246 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t33-promotion-template-names-prompt-promotion
+    - id: t34
+      kind: Task
+      name: 'A typed card.select version can be promoted to prod beside the untyped one'
+      description: >-
+        The manifest, the gate and prod's cut carry a typed card.select version, by the ruled
+        design.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t34-a-typed-select-version-can-be-promoted.yaml
+        goalRef: v1-e09-t34-a-typed-select-version-can-be-promoted
+      dependsOn:
+      - t30
+      - t17
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t34-a-typed-select-version-can-be-promoted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t34-a-typed-select-version-can-be-promoted
+    - id: ext-v1-e05-t25-anthropic-key-from-the-per-user-settings
+      kind: External
+      name: 'Prerequisite from E05: An installed build reads the Anthropic API key from the user''s own settings, so it runs outside the checkout'
+      description: >-
+        Cross-epic prerequisite owned by v1-e05-model-router.
+      inputs:
+        goalRef: v1-e05-t25-anthropic-key-from-the-per-user-settings
+        specRef: plan_specs/v1/e05-model-router/t25-anthropic-key-from-the-per-user-settings.yaml
+    - id: t35
+      kind: Task
+      name: 'Which provider and key a card prompt route uses in prod is decided, for the coach''s CLI and for web cutting'
+      description: >-
+        The provider, key and data-use choice for a prod card prompt route is proposed, ruled and
+        recorded.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t35-prods-provider-for-a-card-prompt-route-decided.yaml
+        goalRef: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      dependsOn:
+      - t30
+      - ext-v1-e05-t25-anthropic-key-from-the-per-user-settings
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t35-prods-provider-for-a-card-prompt-route-decided reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+    - id: t36
+      kind: Task
+      name: 'card.select on Sonnet 5.6 is measured against dev''s Sonnet 5.5 on the golden cards'
+      description: >-
+        card.select on Sonnet 5.6, at medium and high on dev and once on held-out, paired against
+        dev's Sonnet 5.5 route; the PM rules on the dev move.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml
+        goalRef: v1-e09-t36-card-select-measured-on-sonnet-5-6
+      dependsOn:
+      - t16
+      - t17
+      - t23
+      - t25
+      - ext-v1-e05-t23-claude-platform-on-aws-provider
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t36-card-select-measured-on-sonnet-5-6 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t36-card-select-measured-on-sonnet-5-6
+    - id: t37
+      kind: Task
+      name: 'The golden set has a version 2, with five held-out cards repaired'
+      description: >-
+        Five held-out golden cards are repaired as the coach approved, version 1 is frozen,
+        and no score is compared across versions, the promotion gate's included.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml
+        goalRef: v1-e09-t37-the-golden-set-has-a-version-2
+      dependsOn:
+      - t17
+      - t22
+      - t23
+      - t36
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t37-the-golden-set-has-a-version-2 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t37-the-golden-set-has-a-version-2
+    - id: t38
+      kind: Task
+      name: 'The selection of a card that card.markup refused is scored too'
+      description: >-
+        A card that card.markup refused also has its selection scored, beside today's
+        metrics, which do not change.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t38-a-refused-cards-selection-is-scored.yaml
+        goalRef: v1-e09-t38-a-refused-cards-selection-is-scored
+      dependsOn:
+      - t36
+      - t37
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t38-a-refused-cards-selection-is-scored reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t38-a-refused-cards-selection-is-scored
+    - id: t39
+      kind: Task
+      name: 'Four more weak golden cards are repaired, and the coach''s own cuts are added'
+      description: >-
+        The coach rules on four more weak golden cards and names cuts of the coach's own to
+        add; they become the golden set's next version.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t39-more-golden-cards-are-repaired-and-added.yaml
+        goalRef: v1-e09-t39-more-golden-cards-are-repaired-and-added
+      dependsOn:
+      - t37
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t39-more-golden-cards-are-repaired-and-added reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t39-more-golden-cards-are-repaired-and-added
+    - id: t40
+      kind: Task
+      name: 'The prompt gate notices a promoted report rewritten at the same path'
+      description: >-
+        The gate compares the promoted report's content with main's copy when the path is
+        the same.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t40-a-rewritten-promoted-report-is-noticed.yaml
+        goalRef: v1-e09-t40-a-rewritten-promoted-report-is-noticed
+      dependsOn:
+      - t04
+      - t37
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t40-a-rewritten-promoted-report-is-noticed reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t40-a-rewritten-promoted-report-is-noticed
+    - id: t41
+      kind: Task
+      name: 'A cite comes from the page that states it: arXiv papers, report PDFs, and authors the model may not overwrite'
+      description: >-
+        arXiv links take their cite from the abstract page, PDFs from their first page, and
+        a model cannot overwrite verified authors.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t41-cites-come-from-the-page-that-states-them.yaml
+        goalRef: v1-e09-t41-cites-come-from-the-page-that-states-them
+      dependsOn:
+      - t20
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t41-cites-come-from-the-page-that-states-them reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t41-cites-come-from-the-page-that-states-them
+    - id: t42
+      kind: Task
+      name: 'Author credentials are found far more often, each from a page that states them'
+      description: >-
+        Credentials are read from the article and the author pages it links to, never
+        invented, and measured with the cite metric.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml
+        goalRef: v1-e09-t42-author-credentials-are-found-far-more-often
+      dependsOn:
+      - t20
+      - t41
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t42-author-credentials-are-found-far-more-often reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t42-author-credentials-are-found-far-more-often
+    - id: t43
+      kind: Task
+      name: 'A cut is one unbroken passage: nothing between its first and last word is left out'
+      description: >-
+        Code joins a selection of several passages into one, an edit cannot make a hole, and
+        verify names the cards that have one.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t43-a-cut-never-leaves-text-out-of-its-middle.yaml
+        goalRef: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      dependsOn:
+      - t25
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+    - id: t44
+      kind: Task
+      name: 'Text inside an article is never dropped without a word: boxes, sidebars and epigraphs are kept or named'
+      description: >-
+        The extractor keeps boxed and set-off text in its place, and a cut names any it
+        still lacks.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml
+        goalRef: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      dependsOn:
+      - t43
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t44-boxed-text-in-an-article-is-kept-or-named reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
 status:
   phase: Pending

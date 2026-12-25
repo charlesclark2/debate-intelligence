@@ -317,10 +317,14 @@ How to work:
    tests for what you change. Bound every test run you start at 115 seconds with
    `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest ...`, which stops the run
    and every process it started, xdist workers included. Before the report, run the affected set
-   once with `uv run scripts/affected_tests.py --run`, plus ruff, pyright on the changed packages,
-   lint-imports and scripts/validate_specs.py, and record the commands and results. If it says the
-   whole selection is affected, run nothing more; agreement 10 says when to hand the operator one
-   whole-selection run.
+   once, in the background, with
+   `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`. If
+   another worktree's run is going it waits, and the wait does not count toward the 600 seconds. It
+   leaves tests/smoke and packages/debate_cli/tests/bucket_mode to the pull request's CI, which must
+   be green before the merge; run a file you changed in either by name. If it says the whole
+   selection is affected, run nothing more; agreement 10 says when to hand the operator one
+   whole-selection run. Also run ruff, pyright on the changed packages, lint-imports and
+   scripts/validate_specs.py. Record the commands and results, and what was left to CI.
 
 When the work is complete:
 - Set the task Goal status.phase to Succeeded ONLY if every acceptance criterion actually passed

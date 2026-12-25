@@ -3,12 +3,12 @@
 
 | | |
 |---|---|
-| Policy version | 1.24 |
-| Status | **Approved**, version 1.24, on the merge of its pull request (approved by Charlie 2026-11-12). See [Approval](#approval). |
+| Policy version | 1.25 |
+| Status | **Approved**, version 1.25, on the merge of its pull request (approved by Charlie 2026-12-17). See [Approval](#approval). |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e30-t01-caselist-data-use-policy implementation session, 2026-09-19 |
 | Applies to | Everything the platform collects from OpenCaselist and OpenEv, and everything derived from it, in every environment |
-| Approved by | Charlie Clark, product owner and head coach, 2026-09-19 (versions 1.0 and 1.1), 2026-10-01 (versions 1.3 and 1.4), 2026-10-10 (versions 1.5 and 1.6), 2026-10-11 (version 1.7), 2026-10-13 (version 1.8), 2026-10-15 (version 1.9), 2026-10-19 (version 1.10), 2026-10-22 (versions 1.11 and 1.12) and 2026-10-24 (versions 1.13, 1.14 and 1.15) and 2026-10-25 (versions 1.16, 1.17 and 1.18) and 2026-10-30 (version 1.19) and 2026-11-01 (versions 1.20 and 1.21) and 2026-11-02 (version 1.22) and 2026-11-05 (version 1.23) and 2026-11-12 (version 1.24) |
+| Approved by | Charlie Clark, product owner and head coach, 2026-09-19 (versions 1.0 and 1.1), 2026-10-01 (versions 1.3 and 1.4), 2026-10-10 (versions 1.5 and 1.6), 2026-10-11 (version 1.7), 2026-10-13 (version 1.8), 2026-10-15 (version 1.9), 2026-10-19 (version 1.10), 2026-10-22 (versions 1.11 and 1.12) and 2026-10-24 (versions 1.13, 1.14 and 1.15) and 2026-10-25 (versions 1.16, 1.17 and 1.18) and 2026-10-30 (version 1.19) and 2026-11-01 (versions 1.20 and 1.21) and 2026-11-02 (version 1.22) and 2026-11-05 (version 1.23) and 2026-11-12 (version 1.24) and 2026-12-17 (version 1.25) |
 | Next review | Start of the 2027-28 season, or sooner if a source's terms change |
 
 This is the policy that governs how the Debate Intelligence Platform collects, stores, uses and
@@ -36,6 +36,8 @@ a rule here, this policy is revised and re-approved before the affected work con
 - Everything derived from them: content-addressed source blobs, snapshot manifests, parsed cards
   and fingerprints, position classifications, argument landscape reports, and team files built
   from disclosed or camp cards.
+- What a student gives the tub's *Cut a card* page (E42): the argument sentence, the article link, the article fetched
+  for it, and the card made from it (version 1.25).
 - Every place that data lives: the operator's laptop, the dev evidence bucket, the prod evidence
   bucket, the weekly run's working copy in the team's AWS account while it runs (ADR-0020), a
   one-off backfile import's working copy there while it runs, a working copy restored on the
@@ -45,8 +47,8 @@ a rule here, this policy is revised and re-approved before the affected work con
 **Out of scope**
 
 - The team's own cut cards, files and uploads, which are the team's work product.
-- Articles and publications retrieved by the article pipeline (E04), which have their own
-  fetching rules (robots, paywalls, §19).
+- Articles and publications retrieved by the article pipeline (E04), which have their own fetching rules (robots,
+  paywalls, §19), except an article fetched for a student's web cut (version 1.25).
 - Tabroom results data. It is public and read-only, is not covered here, and must not be joined
   to caselist team codes (see [Personal data](#personal-data)).
 
@@ -155,6 +157,7 @@ The corpus may be used for the following, and only these:
 | 6 | **Operator reporting** — recording import, dedupe and publish results (e.g. `docs/data/caselist-backfill-2026-09.md`) | Aggregate counts only; no school, team code, filename or name in anything committed. |
 | 7 | **Model-assisted classification** of disclosed text | Only under [Model provider use](#model-provider-use). |
 | 8 | **Backfiles** — earlier seasons' disclosures, from 2021-22 on, kept as a reservoir of evidence for research (1) and team files (3) on later topics and events (version 1.17) | Imported from OpenCaselist's complete archives under the same terms, rate limit and removal rules as the current season. Parsed, fingerprinted and indexed (4), and searchable on the student search pilot with the same provenance line as any disclosed card. Never classified into positions (2, 7) or given a per-school view. See [Retention](#retention). |
+| 9 | **Students cutting cards** — a signed-in student the coach has granted cutting gives a sentence, or a sentence and a link, and gets back a card cut from a public article (E42, version 1.25) | Only under [the E42 gate](#e42--students-cut-a-card-on-the-tub-v19). No disclosed or camp card is an input. |
 
 ## Prohibited uses
 
@@ -241,6 +244,13 @@ Conditions, all required:
 7. **Results are cached** by item fingerprint and prompt version so a weekly rerun re-sends only
    new items, and token spend is reported per run.
 
+**A student's web cut (version 1.25).** The student's sentence, the topic and the text of the fetched article may be sent
+to Amazon Bedrock through the ModelRouter, under conditions 1, 2 and 5 above. Condition 3 does not apply: the whole
+article may be sent, since it is a public article and not a disclosed document. No username, account identifier, school
+or team code is part of a prompt. No other model provider is used for a web cut without a later version of this policy.
+Search providers receive short queries made from the sentence, or the sentence itself when that step fails, and a
+publisher receives a request for its page. Neither is told who asked.
+
 ## Personal data
 
 Disclosure paths carry personal data about people who may be minors. Treat every team code as
@@ -305,6 +315,7 @@ in stored provenance columns that are never searchable (v1-e39-t02).
 | Built-file sidecar (E33) | School, team code, side, tournament, round — inside the team only. A built file's text carries none of them (version 1.11). |
 | File recipe under the data directory's `files/` (E33) | A pin's side, tournament, round, and school and team code, each only when needed to tell two disclosures of the same bytes apart — inside the team only, on the operator's machine. A recipe is never written inside a git working tree, and a published recipe carries none of them (version 1.15). |
 | Student search pilot (E39): result rows and card pages | School, team code, side, tournament, round in a card's provenance line — to signed-in team members only. Never searchable, and no search by debater. A copied or downloaded card carries none of them (version 1.11). |
+| Web cuts (E42) | The sentence and the card, held under the account's opaque identifier and shown to that student only. Never beside a username, in a log, in a usage report or to another student. The coach sees counts and dollars per account. |
 | Removal log and suppression list (v1-e30-t07), and the records beside them (v1-e30-t13, t14, t15, t16, t23) | sha256, date, reason code, request id; a held path's digest, the keys a removal reached, and a caselist slug. |
 
 **Access.** In V1, the operator only, with two exceptions, both on the student search pilot (E39,
@@ -332,6 +343,8 @@ A **season** runs 1 August to 31 July and is labelled like `2026-27`.
 | Team files built from disclosed cards | Indefinitely (team work product), but subject to [Removal](#removal) flagging | — |
 | The student search pilot's index (E39) | Until the next build replaces it | Superseded index versions, noncurrent versions included, deleted within 30 days, and at once after a removal (v1-e39-t07) |
 | The student search pilot's access audit (E39) | 400 days | Log retention, automatically |
+| A student's web cut (E42): the sentence or link, the card and its file | 7 days, or until the student deletes it or the account is removed. Unreadable from then on, and erased within days | Expiry, automatically; `tub users remove` |
+| The article fetched for a web cut (E42) | While the job runs | The worker, when the job ends |
 | The weekly cloud run's working copy (ADR-0020) | The length of one run | Fargate, when the task stops |
 | A one-off backfile import's working copy in the cloud (version 1.18) | The length of that task | Fargate, when the task stops |
 | A working copy restored on the operator's machine from a bucket, for a comparison, a hand publish or a landscape report (versions 1.18 and 1.19) | The length of that step | The operator, at the end of the step, as the runbook that restores it says |
@@ -642,6 +655,26 @@ proven by a named test or operator record (v1-e39-t07, v1-e39-t10).
     download and no share link, and their only links out are the per-school view's OpenCaselist
     team pages (version 1.14).
 
+### E42 — students cut a card on the tub (v1.9)
+
+Every item is proven by a named test or an operator record before a student is granted cutting in prod.
+
+1. This policy (version 1.25 or later) is approved, and the school's activities director and IT have been told that
+   students will use an AI tool (open question 6).
+2. **The coach grants cutting per student,** can take it back, and can switch cutting off for everyone.
+3. **Spending is capped** per student and for the team, reserved before each job, and inside the environment's limits.
+4. **A student reads only their own jobs.**
+5. **Links are checked:** public internet addresses only, at every redirect; OpenCaselist, OpenEv, Tabroom and the team's
+   own hosts are refused; robots rules and paywalls are respected.
+6. **The page tells the student** that an AI model chooses the passage, that they must check the card and its cite, and
+   not to type anyone's name or paste another team's card.
+7. **Only a card whose words were checked against the article** can be copied or downloaded. It carries no provenance
+   line, and its page shows the article it came from.
+8. **Every request, result, copy and download is audited** for 400 days without the sentence, the link, the title or any
+   card text.
+9. **The tub's public function still calls no model and writes no evidence.** The worker cannot read the evidence bucket
+   or the accounts.
+
 ### v2-e35 — debate tub (v2.1)
 
 1. This policy is approved **and the removal runbook has been exercised end to end at least once**
@@ -678,7 +711,7 @@ before the thing it gates.
 | 3 | **OpenEv's distribution terms** and the per-camp licensing notes carried in the files | **Accepted as a known gap**, 2026-09-19 | Charlie, from the files and the camp sites | Nothing today — we redistribute nothing, so the risk is low. Revisit if camp files are ever handled differently from disclosures |
 | 4 | Confirmation that the model provider does not retain or train on our inputs: the **AWS Bedrock data-protection documentation** (Bedrock does not store prompts or completions and does not use them to train models), recorded here by URL and date read, **plus** a check that no model-invocation logging to a third-party destination is enabled in the account | **Resolved** 2026-11-01 (version 1.20), by the coach's decision: zero retention (mode `none`, set 2026-10-30) and no invocation logging (checked 2026-11-01) are recorded; a written no-training term was not found in the docs or the AWS Service Terms read 2026-11-01, and the coach judged it unnecessary while nothing is retained ([Model provider use](#model-provider-use) condition 2) | Operator, from the AWS documentation and the account's Bedrock settings | [E32 gate](#e32--model-classification-of-the-corpus). Not a blocker for this approval; it blocks the first full-corpus classification run |
 | 5 | The removal contact address to publish in [Removal](#removal) | **Resolved** 2026-09-19 — `ctcb57@gmail.com` | Charlie | — |
-| 6 | Whether school or district review is needed before students (who may be minors) get accounts on the V2 tub. This policy does not answer it and is not legal advice | **Resolved for the E39 pilot** 2026-10-19 — Charlie reports that the school's activities director and IT approved the tool for students; IT's one condition is allowing the pilot's hostname through the school web filter, since students' Chromebooks can run little else. No district review is needed for the pilot. Asked again before the V2 tub, if its scope goes beyond the pilot's (uploads, sharing, other organizations) | Charlie, with the school | [E39 gate](#e39--student-evidence-search-pilot-v17) item 10; [v2-e35 gate](#v2-e35--debate-tub-v21) item 9 |
+| 6 | Whether school or district review is needed before students (who may be minors) get accounts on the V2 tub. This policy does not answer it and is not legal advice | **Resolved for the E39 pilot** 2026-10-19 — Charlie reports that the school's activities director and IT approved the tool for students; IT's one condition is allowing the pilot's hostname through the school web filter, since students' Chromebooks can run little else. No district review is needed for the pilot. Asked again before the V2 tub, if its scope goes beyond the pilot's (uploads, sharing, other organizations). Asked again for web cutting (version 1.25): the 2026-10-19 approval was for searching disclosed cards. The coach tells the activities director and IT before any student is granted cutting in prod, and the answer and its date are recorded here. | Charlie, with the school | [E39 gate](#e39--student-evidence-search-pilot-v17) item 10; [v2-e35 gate](#v2-e35--debate-tub-v21) item 9 |
 | 7 | Whether a season's corpus may be kept beyond two seasons for year-over-year trend analysis | **Resolved** 2026-09-19 — no, for trend analysis. **Revised** 2026-10-25 (version 1.17): seasons from 2021-22 on are kept as backfiles for research and team files, never classified or reported, so trend analysis over them is still not a permitted use | Charlie | — |
 | 8 | Whether the `EvidenceOperator` permission set needs scoped delete rights for `caselist remove`, or whether removal runs under a separate elevated role | **Resolved by a spec change to v1-e29-t03 / v1-e30-t07 (PM)** | PM, in a separate specs pull request | Executing a real removal — see the [runbook](../runbooks/caselist-removal.md#manual-procedure-until-v1-e30-t07-ships) |
 
@@ -694,7 +727,7 @@ before the thing it gates.
 
 ## Approval
 
-**Version 1.24 of this policy is approved.** Publishing caselist and OpenEv imports, loading the
+**Version 1.25 of this policy is approved.** Publishing caselist and OpenEv imports, loading the
 real corpus into dev, model classification over real disclosed text, and automated download (E34)
 are unblocked, each still subject to its own conditions in [Gates](#gates). Version 1.1 recorded
 the maintainer's confirmation of scheduled API downloads and the 10-per-minute rate limit.
@@ -947,19 +980,24 @@ and changes nothing about where the line is shown or who sees it. Charlie approv
 2026-11-12, and merging its pull request records the approval below. Until the change ships, the
 pilot's lines are unchanged.
 
+Version 1.25 lets students the coach has granted cut cards from public articles on the tub (E42,
+ADR-0021). It adds a permitted use, a model-provider rule, retention and a gate. It changes
+nothing about disclosed or camp cards. Charlie approved version 1.25 on 2026-12-17, and merging
+its pull request records the approval below.
+
 The standing rule for every future version: until this table records an approval of that version,
 nothing this policy governs may happen under it.
 
 | Field | Value |
 |---|---|
-| Policy version | 1.24 (2026-11-12); 1.23 (2026-11-05); 1.22 (2026-11-02); 1.21 and 1.20 (2026-11-01); 1.19 (2026-10-30); 1.18, 1.17 and 1.16 (2026-10-25); 1.15, 1.14 and 1.13 (2026-10-24); 1.12 and 1.11 (2026-10-22); 1.10 (2026-10-19); 1.9 (2026-10-15); 1.8 (2026-10-13); 1.7 (2026-10-11); 1.6 and 1.5 (2026-10-10); 1.4 and 1.3 approved 2026-10-01, 1.3 including version 1.2's correction to rule 3; 1.0 and 1.1 approved 2026-09-19 |
+| Policy version | 1.25 (2026-12-17); 1.24 (2026-11-12); 1.23 (2026-11-05); 1.22 (2026-11-02); 1.21 and 1.20 (2026-11-01); 1.19 (2026-10-30); 1.18, 1.17 and 1.16 (2026-10-25); 1.15, 1.14 and 1.13 (2026-10-24); 1.12 and 1.11 (2026-10-22); 1.10 (2026-10-19); 1.9 (2026-10-15); 1.8 (2026-10-13); 1.7 (2026-10-11); 1.6 and 1.5 (2026-10-10); 1.4 and 1.3 approved 2026-10-01, 1.3 including version 1.2's correction to rule 3; 1.0 and 1.1 approved 2026-09-19 |
 | Approved by | Charlie Clark |
 | Role | Product owner and head coach |
-| Approval date | 2026-11-12 (version 1.24); 2026-11-05 (version 1.23); 2026-11-02 (version 1.22); 2026-11-01 (versions 1.20 and 1.21); 2026-10-30 (version 1.19); 2026-10-25 (versions 1.18, 1.17 and 1.16; 1.15, 1.14 and 1.13: 2026-10-24; 1.12 and 1.11: 2026-10-22; 1.10: 2026-10-19; 1.9: 2026-10-15; 1.8: 2026-10-13; 1.7: 2026-10-11; 1.5 and 1.6: 2026-10-10; 1.3 and 1.4: 2026-10-01; 1.0 and 1.1: 2026-09-19) |
-| Scope of approval | Sections [Scope](#scope) through [Review and change control](#review-and-change-control) of version 1.24, including the [clause register](#clause-register) read 2026-09-19 and the [community disclosure norms](#community-disclosure-norms), both confirmed by Charlie |
+| Approval date | 2026-12-17 (version 1.25); 2026-11-12 (version 1.24); 2026-11-05 (version 1.23); 2026-11-02 (version 1.22); 2026-11-01 (versions 1.20 and 1.21); 2026-10-30 (version 1.19); 2026-10-25 (versions 1.18, 1.17 and 1.16; 1.15, 1.14 and 1.13: 2026-10-24; 1.12 and 1.11: 2026-10-22; 1.10: 2026-10-19; 1.9: 2026-10-15; 1.8: 2026-10-13; 1.7: 2026-10-11; 1.5 and 1.6: 2026-10-10; 1.3 and 1.4: 2026-10-01; 1.0 and 1.1: 2026-09-19) |
+| Scope of approval | Sections [Scope](#scope) through [Review and change control](#review-and-change-control) of version 1.25, including the [clause register](#clause-register) read 2026-09-19 and the [community disclosure norms](#community-disclosure-norms), both confirmed by Charlie |
 | Open questions resolved at approval | **5** — removal contact address is `ctcb57@gmail.com`. **7** — two-season retention stands. **8** — resolved by a PM spec change to v1-e29-t03 / v1-e30-t07. **2** (version 1.1) — maintainer confirmed scheduled API downloads at 10 file downloads per minute. **6** (version 1.10) — the school's activities director and IT approved the tool for students; no district review for the E39 pilot. **4** (version 1.20) — zero retention and no invocation logging recorded, by the coach's decision without a written no-training term |
 | Open questions accepted as known gaps | **1** — OpenCaselist privacy page unread. **3** — OpenEv distribution and per-camp terms unread |
-| Open questions left open | **6** — for the V2 tub only, if its scope goes beyond the pilot's |
+| Open questions left open | **6** — for web cutting (version 1.25), which the coach tells the school about before any prod grant; and for the V2 tub, if its scope goes beyond the pilot's |
 
 A later version is approved by editing this table in a pull request, with the version bumped in
 the header and in [Review and change control](#review-and-change-control).

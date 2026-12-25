@@ -1,0 +1,97 @@
+# TASK v1-e41-t35-bedrock-grant-reads-prompt-routes - The Bedrock grant covers a prompt's own route, not only its task class's
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t35-bedrock-grant-reads-prompt-routes
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "The Bedrock grant covers a prompt's own route, not only its task class's"
+spec:
+  # Filed by the PM, 2026-12-22, from v1-e09-t30's follow-up 1 (its Q8). It belongs to E05's Bedrock
+  # access, but E05 ships in v1.2 and v1-e09-t30 in v1.5, so it joins the upkeep epic
+  # (plan_specs/README.md, Dependencies), as v1-e41-t34 did. P3: no prompt route goes to Bedrock today.
+  # It becomes a prerequisite of the promotion that adds one.
+  description: >-
+    infrastructure/modules/bedrock_access builds the BedrockInvoker permission set from the
+    routing files' routes only (local.bedrock_routes in main.tf), so a prompt route to a Bedrock
+    model would be refused by IAM on its first call. Read prompt_routes too: a prompt route
+    whose provider is bedrock is granted exactly as a class route is, its inference profile in
+    its region and the model behind it through that profile only, and a prompt route on another
+    provider grants nothing. A file with no prompt_routes stays valid. The validation on
+    routing_files that refuses a profile outside the us. geography reads prompt_routes as well.
+    Correct the comments, the module's README, the variable's description and the sentence in
+    docs/runbooks/prompt-promotion.md that says the grant reads class routes only. The committed
+    routing files hold no Bedrock prompt route, so the policy both environments plan is
+    unchanged; the tests use fixture routing files. Before the report and after any sync, run
+    the whole affected set to the end (hard_stop.py 600 affected_tests.py --run --slow).
+  priority: 3
+  constraints:
+    packages:
+      - infrastructure/modules/bedrock_access
+      - docs/runbooks
+    forbidden:
+      - "A Terraform plan or apply by a session"
+      - "A wildcard resource in the grant"
+      - "Changing a route in config/model_routing.dev.yaml or config/model_routing.prod.yaml"
+      - "An action other than bedrock:InvokeModel"
+  context:
+    - kind: TaskRef
+      name: v1-e05-t08-bedrock-invoke-access
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On a fixture routing file, a Bedrock prompt route's inference profile and the model behind
+        it are granted and a prompt route on anthropic_api grants nothing, by module tests shown
+        failing first.
+    - id: ac2
+      description: >-
+        A prompt route with a profile outside the us. geography is refused, by a module test shown
+        failing first.
+    - id: ac3
+      description: >-
+        The module's existing tests on the committed routing files pass unchanged, so the grant dev
+        and prod plan is the same.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t35-bedrock-grant-reads-prompt-routes-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    The Bedrock invoker grant reads prompt_routes as well as routes.
+  goalRef:
+    name: v1-e41-t35-bedrock-grant-reads-prompt-routes
+  graph:
+    nodes:
+      - id: bedrock-grant-reads-prompt-routes
+        kind: Task
+        name: Grant for prompt routes
+        description: >-
+          The Bedrock invoker grant reads prompt_routes as well as routes.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Terraform checks pass
+            command: bash
+            args: [scripts/terraform_checks.sh]
+status:
+  phase: Pending

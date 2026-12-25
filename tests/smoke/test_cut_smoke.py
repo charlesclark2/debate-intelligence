@@ -10,7 +10,10 @@ check gives the build what a fetch and a recorded run would have left in its dat
   in `<data dir>/cards/model-cassettes/`, where the build's router replays from in its default mode.
   The card.select answer is written for each version a dev build may select with: the promoted one,
   and the one dev's profile names (`models.card_select_version`, 1.2.0 since v1-e09-t16). Those
-  versions share their variables and their contract, so the committed answer answers either.
+  versions share their variables and their contract, so the committed answer answers either. The
+  card.markup answer is written twice: as committed for the promoted version, and by sentence and word
+  number for 2.0.0, which dev's profile names since v1-e09-t18 (`models.card_markup_version`). Both
+  mark the same words.
 
 Then the build cuts the card. Its prompt registry comes from the build itself: an installed build's
 bundled `prompts/` (`scripts/stamp_build.py`), and the checkout's console script the checkout's own. A
@@ -39,11 +42,16 @@ from tests.smoke.installed_build import InstalledCli
 
 from debate_cli.container import CARD_CASSETTES_DIRECTORY
 from debate_cli.exit_codes import ExitCode
-from debate_core.application.card_selection import CARD_SELECT_VERSION
+from debate_core.application.card_selection import CARD_MARKUP_VERSION, CARD_SELECT_VERSION
 from debate_core.application.snapshot_service import SnapshotService
 from debate_core.domain import AccessStatus, Article, ArticleIdentifiers, ProvenanceMode
 from debate_core.domain.model_contracts import ModelPrompt, ModelRequest, TaskClass
 from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
+from debate_core.evidence.labelled_passages import LabelledPassages
+from debate_core.evidence.normalization import NORMALIZER_VERSION, normalize
+from debate_core.evidence.numbered_snapshot import NumberedSnapshot
+from debate_core.evidence.selection_contract import CardSelection
+from debate_core.evidence.snapshot_text import SnapshotText
 from debate_core.integrations.local import FsSnapshotStore, SqliteArticleRepository, SqliteDatabase
 from debate_core.integrations.models.record_replay import CassetteDirectory
 from debate_core.testing.fakes.clock_and_ids import SequentialIdGenerator
@@ -73,8 +81,35 @@ CARD_SELECT_VERSIONS: Final = tuple(
     )
 )
 """The card.select versions a dev build may cut with: the promoted one, and the one dev's profile names."""
-PLANTED_CASSETTES: Final = len(CARD_SELECT_VERSIONS) + 1
-"""A card.select cassette for each of those versions, and one card.markup cassette."""
+DEV_MARKUP_VERSION: Final = tomllib.loads(DEV_PROFILE.read_text(encoding="utf-8"))["models"].get(
+    "card_markup_version", CARD_MARKUP_VERSION
+)
+"""The card.markup version a dev build marks up with: 2.0.0 since v1-e09-t18."""
+LABELLED_MARKUP_VERSION: Final = "2.0.0"
+LABELLED_MARKUP_ANSWER: Final[dict[str, Any]] = {
+    "rationale": "The underlines carry the delay and the lost funding; the highlights are read aloud.",
+    "spans": [
+        {
+            "paragraph": paragraph,
+            "first_sentence": sentence,
+            "last_sentence": sentence,
+            "first_word": first,
+            "last_word": last,
+            "style": style,
+            "purpose": purpose,
+        }
+        for paragraph, sentence, first, last, style, purpose in (
+            (2, 1, 7, 15, "underline", "warrant"),
+            (2, 1, 7, 8, "highlight", "warrant"),
+            (3, 1, 9, 13, "underline", "claim"),
+            (3, 2, 5, 21, "underline", "impact"),
+            (3, 2, 11, 21, "highlight", "impact"),
+        )
+    ],
+}
+"""The committed card.markup answer, naming the same words by sentence and word number."""
+PLANTED_CASSETTES: Final = len(CARD_SELECT_VERSIONS) + 2
+"""A card.select cassette for each of those versions, and one for each card.markup version."""
 
 
 class _Now:
@@ -134,7 +169,45 @@ def _plant_cassettes(data_dir: Path) -> list[Path]:
                     output_schema=fixture["output_schema"],
                 )
                 planted.append(directory.write_structured(request, _recorded_response(fixture, version)))
+    planted.append(_plant_labelled_markup(directory))
     return planted
+
+
+def _news_selection() -> dict[str, Any]:
+    """The committed card.select answer for the news article's need, with the call it answers."""
+    [fixture] = [
+        document
+        for path in sorted((MODEL_OUTPUTS / "card.select").glob("*.json"))
+        if (document := json.loads(path.read_text(encoding="utf-8")))["variables"]["research_need"]
+        == f"{NEWS_ARGUMENT}: {NEWS_NEED}"
+    ]
+    return fixture
+
+
+def _plant_labelled_markup(directory: CassetteDirectory) -> Path:
+    """The card.markup 2.0.0 call for the committed selection, answered by number."""
+    selection = CardSelection.model_validate(_news_selection()["output"])
+    text = normalize("\n\n".join(paragraphs_of("news-article")), NORMALIZER_VERSION)
+    shown = LabelledPassages(NumberedSnapshot(SnapshotText.from_normalized(text)), selection)
+    call: dict[str, Any] = {
+        "prompt_id": "card.markup",
+        "output": LABELLED_MARKUP_ANSWER,
+        "output_schema": "debate_core.evidence.labelled_markup_contract.LabelledMarkup",
+        "variables": {
+            "research_need": f"{NEWS_ARGUMENT}: {NEWS_NEED}",
+            "tag": selection.tag.text,
+            "passages": shown.passages(),
+            "numbered_passages": shown.render(),
+        },
+    }
+    request = ModelRequest(
+        task_class=TaskClass.COMPLEX_REASONING,
+        prompt=ModelPrompt(
+            prompt_id=call["prompt_id"], prompt_version=LABELLED_MARKUP_VERSION, variables=call["variables"]
+        ),
+        output_schema=call["output_schema"],
+    )
+    return directory.write_structured(request, _recorded_response(call, LABELLED_MARKUP_VERSION))
 
 
 def _recorded_response(fixture: dict[str, Any], version: str) -> dict[str, Any]:
@@ -161,7 +234,7 @@ def _recorded_response(fixture: dict[str, Any], version: str) -> dict[str, Any]:
 
 @pytest.fixture
 def stored_news(installed_cli: InstalledCli) -> Path:
-    """The news article's snapshot and its two recorded answers, in the build's scratch data directory."""
+    """The news article's snapshot and its recorded answers, in the build's scratch data directory."""
     asyncio.run(_store_news(installed_cli.data_dir))
     assert len(_plant_cassettes(installed_cli.data_dir)) == PLANTED_CASSETTES
     return installed_cli.data_dir
@@ -251,12 +324,7 @@ def _plant_typed_selection(data_dir: Path, card_type: str) -> Path:
     """The committed news-article selection, as the cassette of a typed cut's card.select call: dev's typed
     version, asked with `card_type`. 1.4.0 shares 1.2.0's contract, so the committed answer answers it."""
     assert TYPED_VERSION is not None, "dev's profile names no card_select_typed_version"
-    [fixture] = [
-        document
-        for path in sorted((MODEL_OUTPUTS / "card.select").glob("*.json"))
-        if (document := json.loads(path.read_text(encoding="utf-8")))["variables"]["research_need"]
-        == f"{NEWS_ARGUMENT}: {NEWS_NEED}"
-    ]
+    fixture = _news_selection()
     request = ModelRequest(
         task_class=TaskClass.COMPLEX_REASONING,
         prompt=ModelPrompt(
@@ -299,7 +367,7 @@ def test_cut_with_type_selects_with_dev_s_typed_version_given_the_card_type_offl
     assert data["status"] == "VERIFIED"
     assert [(call["prompt_id"], call["prompt_version"]) for call in data["model_calls"]] == [
         ("card.select", TYPED_VERSION),
-        ("card.markup", "1.1.0"),
+        ("card.markup", DEV_MARKUP_VERSION),
     ]
 
 

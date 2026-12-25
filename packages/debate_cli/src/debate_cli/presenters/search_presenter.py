@@ -252,13 +252,30 @@ def _reason(provider: str, text: str | None) -> str | None:
     return text.removeprefix(f"{provider}: ")
 
 
+def _each_problem_once(provider: str, texts: Sequence[str | None]) -> list[str]:
+    """Partial answers' reasons with a problem an earlier query already gave left out (v1-e07-t36).
+
+    A provider joins the problems of one answer with `"; "`. One every query shares (CRS's updates could
+    not be read) is then said once for the search, though another query adds a problem of its own to it.
+    """
+    said: set[str] = set()
+    kept: list[str] = []
+    for text in texts:
+        problems = [_reason(provider, problem) or "" for problem in (text or "").split("; ")]
+        new = [problem for problem in problems if problem and problem not in said]
+        said.update(new)
+        kept.append("; ".join(new))
+    return kept
+
+
 def provider_summaries(
     statuses: Sequence[ProviderStatus], *, uncounted: Collection[str] = (), returned: Mapping[str, int]
 ) -> tuple[ProviderSummary, ...]:
     """One summary per provider, in the order the search first asked each.
 
     The reasons of a provider in `uncounted`, which the search's status left out, follow
-    :data:`NOT_PARTIAL`. Each provider's results are `returned`'s count for it, `debate_core`'s
+    :data:`NOT_PARTIAL`. A problem several partial answers share is said once. Each provider's results
+    are `returned`'s count for it, `debate_core`'s
     (:func:`~debate_core.application.federated_search.results_returned`).
     """
     grouped: dict[str, list[ProviderStatus]] = {}
@@ -274,7 +291,9 @@ def provider_summaries(
             texts = [call.error for call in failed]
         elif partial:
             outcome = "partial"
-            texts = [call.response.error for call in partial if call.response is not None]
+            texts = _each_problem_once(
+                provider, [call.response.error for call in partial if call.response is not None]
+            )
         else:
             outcome = "ok"
             texts = []

@@ -12,6 +12,7 @@ import asyncio
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -297,9 +298,9 @@ def test_one_pair_is_offered_for_each_cluster_that_joined_another(data_dir: Path
 
 
 def test_cards_are_placed_by_the_rules_handed_over_not_the_installed_ones(data_dir: Path) -> None:
-    """`--before-rules` puts four modules from a git ref ahead of the installed package.
+    """`--before-rules` puts the matching modules of a git ref ahead of the installed package.
 
-    Here the four are today's, with the version string changed in one of them. The child process
+    Here they are today's, with the version string changed in one of them. The child process
     stamps its placements with that string, which only the copy it was handed contains, and places
     the cards exactly as this process does.
     """
@@ -867,6 +868,40 @@ def test_earlier_rules_place_the_cards_although_the_diagnosis_could_not_import_f
     )
     handed_over = script.placements_under_rules(without_what_the_diagnosis_imports, data_dir, CASELIST)
     assert len(handed_over) == 5
+
+
+def test_todays_component_rules_are_never_run_against_rules_that_have_none(data_dir: Path) -> None:
+    """A commit before `v1-e31-t39` has no `placed_components`. Today's is then taken out of the
+    copy. Here the other modules are today's, and the child stops at their import of it: left in,
+    it would have placed the cards with a mixture of two commits' rules."""
+
+    def without_component_rules(module: str) -> bytes | None:
+        if module == script.PLACED_COMPONENTS:
+            return None
+        return (script.PACKAGE_SOURCE / "debate_core" / module).read_bytes()
+
+    with pytest.raises(SystemExit, match="No module named 'debate_core.evidence.placed_components'"):
+        script.placements_under_rules(without_component_rules, data_dir, CASELIST)
+
+
+def test_only_the_component_rules_may_be_missing_from_a_git_ref(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a repository whose one commit holds one matching module, that module is read, the
+    component rules are reported absent, and any other missing module stops the script."""
+    held = tmp_path / "packages" / "debate_core" / "src" / "debate_core" / "evidence" / "fingerprints.py"
+    held.parent.mkdir(parents=True)
+    held.write_bytes(b"RULES = 1\n")
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+    for command in (["init", "--quiet"], ["add", "."], [*identity, "commit", "--quiet", "-m", "one"]):
+        subprocess.run(["git", "-C", str(tmp_path), *command], check=True, capture_output=True)
+    monkeypatch.setattr(script, "REPO_ROOT", tmp_path)
+
+    read = script._module_at("HEAD")
+    assert read("evidence/fingerprints.py") == b"RULES = 1\n"
+    assert read(script.PLACED_COMPONENTS) is None
+    with pytest.raises(SystemExit, match="git has no HEAD:.*near_duplicates"):
+        read("evidence/near_duplicates.py")
 
 
 def test_diagnose_reads_the_earlier_rules_from_a_git_ref(

@@ -1,5 +1,5 @@
 """`debate-research crs refresh`, and CRS on a search, through Typer's runner and the real composition root
-(v1-e07-t12).
+(v1-e07-t12, v1-e07-t36).
 
 The container builds the CRS provider and the refresh itself from settings; only the transport is
 replaced, under `discovery_transport`, by :class:`CongressApi`, which answers from hand-written bodies
@@ -24,6 +24,8 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
+from debate_cli.presenters.search_presenter import provider_summaries
+from debate_core.domain.discovery import ProviderOutcome, ProviderQuery, ProviderResponse, ProviderStatus
 
 runner = CliRunner()
 
@@ -135,9 +137,9 @@ def envelope(result: Result) -> dict[str, Any]:
     return document
 
 
-def filled(api: CongressApi) -> None:
-    """Fill the catalog with the two listed products, as the operator's first refresh does."""
-    api.answers[FULL_LISTING] = json_answer(LISTED)
+def filled(api: CongressApi, listed: dict[str, Any] = LISTED) -> None:
+    """Fill the catalog with the listed products, as the operator's first refresh does."""
+    api.answers[FULL_LISTING] = json_answer(listed)
     result = invoke("--json", "crs", "refresh")
     assert result.exit_code == ExitCode.OK, result.output
     api.requests.clear()
@@ -256,6 +258,122 @@ def test_crs_answers_a_search_on_the_military_ai_topic_with_the_reports_pdf(
     )
     assert {request.url.host for request in api.requests} == {"api.congress.gov"}
     assert api.urls().count(UPDATES_AFTER_THE_FILL) == 1
+
+
+SEVERAL_QUERIES: Final = ("--argument", "economy-da", "--need", "link")
+"""Options that expand one search into several queries."""
+HELD_NOTE: Final = (
+    "the updates could not be read (HTTP 503); searched the catalog as updated through "
+    "2026-12-03 18:20 UTC; run `debate-research crs refresh` to catch it up"
+)
+
+
+def test_crs_search_whose_update_fails_answers_from_the_catalog_and_says_so_once(
+    api: CongressApi, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """v1-e07-t36: the search's queries share one failed update, and each is partial for it. The footer and
+    the JSON's reasons say it once; `provider_calls` keeps each query's own reason."""
+    title = "Autonomous Weapon Programs: Cost to the Economy"
+    filled(api, {"CRSReports": [{**LISTED["CRSReports"][0], "title": title}]})
+    before = (tmp_path / "data" / "crs" / "catalog.json").read_bytes()
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["crs"]')
+    api.answers[UPDATES_AFTER_THE_FILL] = httpx.Response(503)
+    api.answers[f"{LIST}/R48999?format=json"] = json_answer(DETAIL)
+
+    result = invoke(
+        "search", "autonomous weapon", "--topic", MILITARY_AI, *SEVERAL_QUERIES, "--format", "json"
+    )
+
+    assert result.exit_code == ExitCode.SEARCH_PARTIAL, result.output
+    details = envelope(result)["error"]["details"]
+    [crs] = details["providers"]
+    assert crs["queries"] > 1 and crs["outcome"] == "partial"
+    assert json.dumps(crs["reasons"]).count("the updates could not be read") == 1
+    assert crs["reasons"] == [HELD_NOTE]
+    assert [call["error"] for call in details["provider_calls"]] == [f"crs: {HELD_NOTE}"] * crs["queries"]
+    assert [report["url"] for report in details["results"]] == [PDF]
+    assert api.urls().count(UPDATES_AFTER_THE_FILL) == 1
+    assert (tmp_path / "data" / "crs" / "catalog.json").read_bytes() == before
+
+
+def test_crs_note_is_said_once_when_its_queries_also_differ() -> None:
+    """One query adds a detail of its own to the shared note; the summary keeps that and not the note."""
+    missing = "no detail for IF12000: HTTP 503"
+
+    def partial(text: str, error: str) -> ProviderStatus:
+        response = ProviderResponse(provider="crs", elapsed_ms=1.0, partial=True, error=error)
+        return ProviderStatus(
+            provider="crs",
+            query=ProviderQuery(query=text),
+            outcome=ProviderOutcome.OK,
+            elapsed_ms=1.0,
+            response=response,
+        )
+
+    statuses = (
+        partial("one", f"crs: {HELD_NOTE}"),
+        partial("two", f"crs: {HELD_NOTE}; crs: {missing}"),
+        partial("three", f"crs: {HELD_NOTE}"),
+    )
+    [summary] = provider_summaries(statuses, returned={"crs": 0})
+    assert summary.reasons == (HELD_NOTE, missing)
+
+
+def details_of(api: CongressApi, answer: httpx.Response) -> None:
+    """The catalog filled, nothing new since, and `answer` for the one matching report's detail."""
+    filled(api)
+    api.answers[UPDATES_AFTER_THE_FILL] = json_answer({"CRSReports": [], "pagination": {"count": 0}})
+    api.answers[f"{LIST}/R48999?format=json"] = answer
+
+
+def test_crs_refresh_details_reads_a_searchs_reports_ahead_so_that_the_search_asks_for_none(
+    api: CongressApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e07-t36, ac4's route: read the details for words nobody has searched, then search for them."""
+    details_of(api, json_answer(DETAIL))
+
+    read = invoke("--json", "crs", "refresh", "--details", "autonomous weapon")
+
+    assert read.exit_code == ExitCode.OK, read.output
+    data = envelope(read)["data"]
+    assert data["reports"] == 2, "the catalog is caught up first, and reported as before"
+    assert data["details"] == {
+        "words": "autonomous weapon",
+        "matched": 1,
+        "already_held": 0,
+        "read": 1,
+        "failed": 0,
+        "failed_reports": [],
+    }
+    events = [json.loads(line)["data"] for line in read.stderr.splitlines() if '"event"' in line]
+    assert [(event["matched"], event["read"]) for event in events] == [(1, 0), (1, 1)]
+
+    api.answers[f"{LIST}/R48999?format=json"] = httpx.Response(503)
+    monkeypatch.setenv("DEBATE_PROVIDERS__ENABLED", '["crs"]')
+    found = invoke("search", "autonomous weapon", "--topic", MILITARY_AI, "--format", "json")
+    assert found.exit_code == ExitCode.OK, found.output
+    assert [report["url"] for report in envelope(found)["data"]["results"]] == [PDF]
+
+
+def test_crs_refresh_details_that_fail_end_with_the_counts_and_the_retrieval_exit_code(
+    api: CongressApi,
+) -> None:
+    details_of(api, httpx.Response(503))
+
+    result = invoke("crs", "refresh", "--details", "autonomous weapon")
+
+    assert result.exit_code == ExitCode.RETRIEVAL_FAILURE, result.output
+    said = " ".join(result.output.replace("│", " ").split())
+    assert '1 report matches "autonomous weapon", 0 already held; reading 1' in said
+    assert "0 read, 0 already held, 1 failed" in said
+    assert "Run the same command again" in said
+
+
+def test_crs_refresh_details_for_words_nothing_matches_says_so(api: CongressApi) -> None:
+    details_of(api, json_answer(DETAIL))
+    result = invoke("crs", "refresh", "--details", "zeppelin")
+    assert result.exit_code == ExitCode.OK, result.output
+    assert 'No report matches "zeppelin"' in " ".join(result.output.split())
 
 
 def test_crs_is_not_asked_by_a_search_with_no_topic(

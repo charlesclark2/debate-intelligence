@@ -1446,6 +1446,11 @@ What it will take, in order:
 4. The dev schedule is deleted and prod's enabled, by plans the PM reads, with a plan check in this
    runbook's style. Then prod's late-run alarm's email, after prod's first recorded run, and dev's off.
 5. The comparison of step 7, against a prod run.
+6. Two test files go, in the next pull request after the move (the coach approved both deletions on 2026-12-23,
+   on these conditions). `tests/docs/test_prod_publish_checks.py` goes with
+   [the hand publish to prod](#until-the-promotion-prod-is-published-by-hand), which ends here.
+   `tests/docs/test_cutover_plan_checks.py` goes only when [the fallback week](#the-fallback-week-on-the-mac)
+   no longer uses step 8's plan check on dev's schedule.
 
 ### The dev lock held for good
 

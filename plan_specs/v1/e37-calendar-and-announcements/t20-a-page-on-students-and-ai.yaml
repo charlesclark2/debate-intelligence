@@ -1,0 +1,85 @@
+# TASK v1-e37-t20-a-page-on-students-and-ai - A short page on students and AI, linked in the website's footer
+# Epic: E37 — Calendar & Announcements (Coach-Editable) | Release: v1.6 (Public team website) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e37-t20-a-page-on-students-and-ai
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.6
+    debate/epic: v1-e37-calendar-and-announcements
+  annotations:
+    debate/title: "A short page on students and AI, linked in the website's footer"
+spec:
+  # Filed 2026-12-17 on the PM's ruling Q11 A of v1-e42-t01: the public statement is a page of its own, published before the first prod grant.
+  description: >-
+    The team's students will cut cards with an AI model on the tub (ADR-0021). Anthropic's
+    guidelines for organizations serving minors ask that an organization's compliance with
+    child-safety and privacy law be stated on its website. Add one short page, Students and AI, to
+    site/content/pages/. A published page the header does not name is already linked in the footer,
+    so nothing else changes. The words are the coach's: the draft is in v1-e42-t01's session report,
+    and the coach settles its four points first, the sentence about the law with the school. The
+    page says only what is true on the day it is published. (Blocked, 2026-12-17.) Blocked until the
+    coach has approved the words and web cutting is ready for its first grant in prod; the PM then
+    sets it to Pending. It is published before that grant, which v1-e42-t06 waits for.
+  priority: 2
+  constraints:
+    packages:
+      - site/content
+      - site/tests
+      - docs/runbooks
+      - docs/data
+    forbidden:
+      - "Words the coach has not approved"
+      - "A statement that is not yet true on the day it is published"
+      - "A student named, quoted or pictured"
+      - "A form, script or embed"
+  context:
+    - kind: TaskRef
+      name: v1-e36-t04-core-pages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The page carries the words the coach approved, is linked in the footer of every page and not
+        in the header, and `pnpm --dir site lint`, `typecheck`, `test` and `build` pass offline.
+    - id: ac2
+      description: >-
+        The page is on the public site before the first student is granted cutting in prod, with the
+        date recorded (operator).
+status:
+  phase: Blocked
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e37-t20-a-page-on-students-and-ai-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.6
+    debate/epic: v1-e37-calendar-and-announcements
+spec:
+  description: >-
+    One short page on students and AI, with the coach's words, linked in the footer.
+  goalRef:
+    name: v1-e37-t20-a-page-on-students-and-ai
+  graph:
+    nodes:
+      - id: students-and-ai-page
+        kind: Task
+        name: Students and AI page
+        description: >-
+          One short page on students and AI, with the coach's words, linked in the footer.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Site tests pass
+            command: pnpm
+            args: [--dir, site, test]
+status:
+  phase: Pending

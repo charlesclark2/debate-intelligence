@@ -3,8 +3,9 @@
 Every event below is written by hand in the shape `aws logs filter-log-events --output json` gives
 the function's log group: Lambda's own `START` and `REPORT` lines, and the app's lines as
 `debate_api.app_logging` writes them. The expected figures are worked out by hand from those events
-(ADR-0019 (c) 7's 8 s, the weekly warning's 1,700,000,000 SQLite bytes), never by running the script.
-Request ids, index ids and stream names are invented.
+(ADR-0019 (c) 7's 8 s, which include the cold start in case (ii), and the weekly warning's
+1,700,000,000 SQLite bytes), never by running the script. Request ids, index ids and stream names are
+invented.
 """
 
 from __future__ import annotations
@@ -36,6 +37,16 @@ PARTS_B: Final = (
     "manifest 50 ms, reading the object 2600 ms, gunzip 3400 ms, object sha256 320 ms, "
     "file sha256 850 ms, file writes 230 ms, open 50 ms"
 )
+PARTS_ZSTD: Final = (
+    "manifest 60 ms, reading the object 700 ms, unzstd 2900 ms, object sha256 360 ms, "
+    "file writes 1240 ms, open 10 ms"
+)
+"""The line as `v1-e39-t33`'s holder writes it: no hash of the file, and the object's own decoder named."""
+PARTS_FIVE: Final = (
+    "manifest 50 ms, reading the object 900 ms, unzstd 800 ms, object sha256 250 ms, "
+    "file writes 460 ms, open 20 ms"
+)
+"""Format 5's search half, as `v1-e39-t35`'s holder writes its parts: the same words as format 4's."""
 
 
 def event(stream: str, timestamp: int, message: str) -> dict[str, Any]:
@@ -112,15 +123,17 @@ TWO_TABS_REPORT: Final = [
     "  first search: 7.12 s, against ADR-0019 (c) 7's 8 s: within",
     "  load per GB of SQLite: 6.67 s; at 1700000000 bytes: load 11.34 s, first search 11.50 s, "
     "over 8 s by 3.50 s",
+    "  8 s reached at about 1.18 GB of this SQLite file, 1.13 times its size",
     "Environment 2: a search as a new environment's first request (case ii)",
     "  cold start: Init Duration 1848 ms, on this request",
     f"  index {INDEX}: {SQLITE} SQLite bytes from a {GZIP}-byte object",
     "  index load: 7.50 s",
     f"  load parts: {PARTS_B}",
     "  query: 30 ms; the rest of the request: 170 ms",
-    "  first search: 7.70 s, against ADR-0019 (c) 7's 8 s: within; with the cold start: 9.55 s",
-    "  load per GB of SQLite: 7.19 s; at 1700000000 bytes: load 12.22 s, first search 12.42 s, "
-    "over 8 s by 4.42 s",
+    "  first search: 7.70 s; with the cold start: 9.55 s, against ADR-0019 (c) 7's 8 s: over by 1.55 s",
+    "  load per GB of SQLite: 7.19 s; at 1700000000 bytes: load 12.22 s, "
+    "first search with the cold start 14.27 s, over 8 s by 6.27 s",
+    "  8 s reached at about 0.83 GB of this SQLite file, 0.79 times its size",
     "First searches measured: 2, on 2 environments in the window.",
 ]
 
@@ -143,6 +156,100 @@ def test_first_search_in_both_cases_each_from_its_own_streams_report(
     assert code == first_search_wait.MEASURED == 0
 
 
+def test_first_search_of_a_zstd_index_names_its_parts_and_is_judged_with_the_cold_start(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The round `v1-e39-t33` asks dev for: 5.27 s of load, 5.32 s of request and a 2.28 s cold start."""
+    events = [
+        start(STREAM_A, 1_000, "a-search"),
+        loaded(STREAM_A, 6_280, "5.27"),
+        parts(STREAM_A, 6_281, PARTS_ZSTD),
+        answered(STREAM_A, 6_300, 20),
+        report(STREAM_A, 6_400, "a-search", "5320.00", init="2280.00"),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines == [
+        "Environment 1: a search as a new environment's first request (case ii)",
+        "  cold start: Init Duration 2280 ms, on this request",
+        f"  index {INDEX}: {SQLITE} SQLite bytes from a {GZIP}-byte object",
+        "  index load: 5.27 s",
+        f"  load parts: {PARTS_ZSTD}",
+        "  query: 20 ms; the rest of the request: 30 ms",
+        "  first search: 5.32 s; with the cold start: 7.60 s, against ADR-0019 (c) 7's 8 s: within",
+        "  load per GB of SQLite: 5.05 s; at 1700000000 bytes: load 8.59 s, "
+        "first search with the cold start 10.92 s, over 8 s by 2.92 s",
+        "  8 s reached at about 1.12 GB of this SQLite file, 1.08 times its size",
+        "First searches measured: 1, on 1 environment in the window.",
+    ]
+    assert code == 0
+
+
+def test_first_search_of_a_format_five_index_counts_the_search_half_and_not_the_card_half(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Format 5 (`v1-e39-t35`): the first search loads the search half alone, and its size is the one the
+    wait grows with. A card page later loads the card half, whose line is not a load of the index.
+    The rest of the wait is 3.02 + 2.10 - 2.48 = 2.64 s, so 8 s is reached at (8 - 2.64) / 2.48 = 2.16
+    times 540,000,000 bytes."""
+    events = [
+        start(STREAM_A, 1_000, "a-search"),
+        event(
+            STREAM_A,
+            3_480,
+            f"{HOLDER}search index {INDEX} loaded in 2.48 s: 540000000 bytes from a 370000000-byte object; "
+            "540000000 bytes in its directory",
+        ),
+        parts(STREAM_A, 3_481, PARTS_FIVE),
+        answered(STREAM_A, 3_500, 25),
+        report(STREAM_A, 4_020, "a-search", "3020.00", init="2100.00"),
+        start(STREAM_A, 9_000, "a-card"),
+        event(
+            STREAM_A,
+            9_600,
+            f"{HOLDER}search index {INDEX} card half loaded in 0.58 s: 110000000 bytes from a "
+            "57000000-byte object; 650000000 bytes in its directory",
+        ),
+        report(STREAM_A, 9_700, "a-card", "700.00"),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines == [
+        "Environment 1: a search as a new environment's first request (case ii)",
+        "  cold start: Init Duration 2100 ms, on this request",
+        f"  index {INDEX}: 540000000 SQLite bytes from a 370000000-byte object",
+        "  index load: 2.48 s",
+        f"  load parts: {PARTS_FIVE}",
+        "  query: 25 ms; the rest of the request: 515 ms",
+        "  first search: 3.02 s; with the cold start: 5.12 s, against ADR-0019 (c) 7's 8 s: within",
+        "  load per GB of SQLite: 4.59 s; at 1700000000 bytes: load 7.81 s, "
+        "first search with the cold start 10.45 s, over 8 s by 2.45 s",
+        "  8 s reached at about 1.17 GB of this SQLite file, 2.16 times its size",
+        "First searches measured: 1, on 1 environment in the window.",
+    ]
+    assert code == 0
+
+
+def test_first_search_whose_wait_without_the_load_is_past_eight_seconds_says_so(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A cold start of 7.9 s leaves 8 s past before any load: no size reaches it, so none is named."""
+    events = [
+        start(STREAM_A, 1_000, "a-search"),
+        loaded(STREAM_A, 2_000, "1.00"),
+        parts(STREAM_A, 2_001, PARTS_ZSTD),
+        answered(STREAM_A, 2_020, 20),
+        report(STREAM_A, 2_200, "a-search", "1200.00", init="7900.00"),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines[-2] == "  8 s reached without the load: the rest of the wait is 8.10 s"
+    assert code == 0
+
+
 def test_first_search_reads_events_in_time_order_whatever_order_the_file_holds(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -151,7 +258,7 @@ def test_first_search_reads_events_in_time_order_whatever_order_the_file_holds(
     assert (code, lines) == (0, TWO_TABS_REPORT)
 
 
-def test_first_search_over_eight_seconds_without_parts_or_a_query_says_so(
+def test_first_search_card_page_over_eight_seconds_without_parts_is_not_called_a_search(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Round one, on an image older than the parts line: a card page was the first to need the index,
@@ -168,17 +275,53 @@ def test_first_search_over_eight_seconds_without_parts_or_a_query_says_so(
     code, lines = run(tmp_path, events, capsys)
 
     assert lines == [
-        "Environment 1: the first search after the environment had served another request (case i)",
+        "Environment 1: the first page to need the index was not a search (a card's), "
+        "after the environment had served another request (case i)",
         "  cold start: before this window",
         f"  index {INDEX}: {SQLITE} SQLite bytes from a {GZIP}-byte object",
         "  index load: 9.40 s",
         "  load parts: not in the log (the function's image is older than v1-e39-t32)",
-        "  query: none in this request (another page loaded the index); the rest of the request: 210 ms",
-        "  first search: 9.61 s, against ADR-0019 (c) 7's 8 s: over by 1.61 s",
-        "  load per GB of SQLite: 9.01 s; at 1700000000 bytes: load 15.32 s, first search 15.53 s, "
+        "  query: none, this request was not a search; the rest of the request: 210 ms",
+        "  first page: 9.61 s, against ADR-0019 (c) 7's 8 s: over by 1.61 s",
+        "  load per GB of SQLite: 9.01 s; at 1700000000 bytes: load 15.32 s, first page 15.53 s, "
         "over 8 s by 7.53 s",
-        "First searches measured: 1, on 1 environment in the window.",
+        "  8 s reached at about 0.86 GB of this SQLite file, 0.83 times its size",
+        "First searches measured: 0, and 1 first page that was not a search, on 1 environment in the window.",
     ]
+    assert code == 0
+
+
+def test_first_search_card_page_as_a_new_environments_first_request_is_case_two_not_a_search(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Round two's environment 1, had the cached card's tab been the environment's first request: the
+    card page waits for the cold start and the load, and is still not a search. Beside it, a search."""
+    events = [
+        start(STREAM_C, 5_000, "c-card"),
+        loaded(STREAM_C, 12_000, "7.00"),
+        parts(STREAM_C, 12_001, PARTS_A),
+        report(STREAM_C, 12_300, "c-card", "7300.00", init="2000.00"),
+        *two_tabs()[2:],
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines[:9] == [
+        "Environment 1: the first page to need the index was not a search (a card's), "
+        "as a new environment's first request (case ii)",
+        "  cold start: Init Duration 2000 ms, on this request",
+        f"  index {INDEX}: {SQLITE} SQLite bytes from a {GZIP}-byte object",
+        "  index load: 7.00 s",
+        f"  load parts: {PARTS_A}",
+        "  query: none, this request was not a search; the rest of the request: 300 ms",
+        "  first page: 7.30 s; with the cold start: 9.30 s, against ADR-0019 (c) 7's 8 s: over by 1.30 s",
+        "  load per GB of SQLite: 6.71 s; at 1700000000 bytes: load 11.41 s, "
+        "first page with the cold start 13.71 s, over 8 s by 5.71 s",
+        "  8 s reached at about 0.85 GB of this SQLite file, 0.81 times its size",
+    ]
+    assert lines[-1] == (
+        "First searches measured: 2, and 1 first page that was not a search, on 3 environments in the window."
+    )
     assert code == 0
 
 
@@ -281,3 +424,24 @@ def test_first_search_from_a_file_that_is_not_there_exits_two(
 ) -> None:
     assert first_search_wait.main([str(tmp_path / "missing.json")]) == 2
     assert capsys.readouterr().out == ""
+
+
+def test_first_search_none_when_two_card_pages_loaded_the_index_counts_them_apart(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    events = [
+        start(STREAM_A, 1_000, "a-card"),
+        loaded(STREAM_A, 8_000, "6.96"),
+        report(STREAM_A, 8_200, "a-card", "7200.00", init="2000.00"),
+        start(STREAM_B, 2_000, "b-card"),
+        loaded(STREAM_B, 9_500, "7.50"),
+        report(STREAM_B, 9_700, "b-card", "7700.00"),
+    ]
+
+    code, lines = run(tmp_path, events, capsys)
+
+    assert lines[-1] == (
+        "First searches measured: 0, and 2 first pages that were not a search, "
+        "on 2 environments in the window."
+    )
+    assert code == 0

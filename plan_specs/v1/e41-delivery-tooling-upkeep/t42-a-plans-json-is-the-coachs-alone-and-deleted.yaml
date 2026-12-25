@@ -1,0 +1,100 @@
+# TASK v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted - A Terraform plan's JSON is readable by the coach alone, and is deleted after its check
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "A Terraform plan's JSON is readable by the coach alone, and is deleted after its check"
+spec:
+  # Filed by the PM, 2026-12-23, from the work on v1-e39-t38. After v1-e41-t41, which deletes one of
+  # the blocks.
+  description: >-
+    `terraform show -json` prints sensitive values in the clear. Runbook blocks write it to a
+    fixed name in /tmp, readable by every user of the Mac, and most leave it there. They are in
+    aws-account-baseline.md (2), bedrock-access.md (3), caselist-cloud-credentials.md,
+    caselist-cloud-run.md (5 once v1-e41-t41 is in), caselist-cutover.md (2),
+    caselist-run-alerts.md and run-lock-conditional-writes.md. Search for others.
+    Each writes the JSON so that only the coach's user can read it, from the moment the file
+    exists, and deletes it when its check ends, whether the check passes, fails or is
+    interrupted. Where the check can read the JSON from a pipe, as cut-worker.md's blocks do, no
+    file is written at all. A file left by an earlier paste is removed first, since an old file
+    keeps its old permissions. bedrock-access.md reads a JSON that another runbook's block
+    wrote; give it its own from the saved plan. The saved plan file holds the same values and
+    the apply needs it, so it is written private too, and the runbook deletes it after the
+    apply, or when the plan is refused.
+    The blocks are pasted into zsh on the Mac. What each check reads and prints does not change.
+    One block, read-only until it is confirmed, lists the plan files and JSON already lying in
+    /tmp and in the worktrees' infrastructure folders, by name, and deletes them.
+  priority: 3
+  constraints:
+    packages:
+      - docs/runbooks
+      - ops
+      - tests/docs
+      - tests/scripts
+      - tests/infrastructure
+    forbidden:
+      - "A plan or apply by a session"
+      - "A plan check weakened"
+      - "A value from a plan printed"
+      - "docs/runbooks/evidence-search.md or cut-worker.md changed where v1-e39-t38 changes them"
+  context:
+    - kind: TaskRef
+      name: v1-e41-t41-the-cleanups-leftovers-are-deleted
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        No runbook block leaves a plan's JSON behind or writes one others can read, by one
+        test over the runbooks' blocks shown failing first.
+    - id: ac2
+      description: >-
+        Run in zsh against a stand-in for terraform, one block of each shape leaves no JSON
+        after a pass, a failure and an interrupt, and its file is private while it exists.
+    - id: ac3
+      description: >-
+        Every check still accepts and refuses what it did, by its existing tests, and the
+        clean-up block lists before it deletes.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    Runbook blocks write a plan's JSON privately or not at all, and delete it with the saved
+    plan when done.
+  goalRef:
+    name: v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted
+  graph:
+    nodes:
+      - id: a-plans-json-is-the-coachs-alone-and-de
+        kind: Task
+        name: Private plan JSON
+        description: >-
+          Runbook blocks write a plan's JSON privately or not at all, and delete it with
+          the saved plan when done.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Private plan JSON checks pass
+            command: uv
+            args: [run, pytest, tests/docs, tests/scripts, -k, plan or runbook]
+status:
+  phase: Pending

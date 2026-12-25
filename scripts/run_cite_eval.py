@@ -7,11 +7,13 @@ tests/evals/baselines/cites/<candidate>__all.json
     uv run scripts/run_cite_eval.py --arm cite.choose-1.0.0 --split dev --choose 1.0.0 \
 --model-mode record --max-cost 1
 
-Each distinct golden card (`tests/fixtures/golden_cards/`) is cited as `debate-research cut` cites one,
-by the platform's own `CitationService` over in-memory stores filled from the card's local snapshot
-copy, and its author, date, title, publication and quals are scored against the coach's gold
-(`tests/evals/cites/cite_gold.json`; the metric is `tests/evals/cites/metrics.py`, the PM's ruling of
-2026-12-15). A pair of cases on one snapshot and one need is one card, cited once and counted once.
+Each distinct card of version 1 of the golden set (frozen in
+`tests/evals/card_spans/golden_sets/version-1/`, where the cite set stays, v1-e09-t37) is cited as
+`debate-research cut` cites one, by the platform's own `CitationService` over in-memory stores filled
+from the card's local snapshot copy, and its author, date, title, publication and quals are scored
+against the coach's gold (`tests/evals/cites/cite_gold.json`; the metric is `tests/evals/cites/metrics.py`,
+the PM's ruling of 2026-12-15). A pair of cases on one snapshot and one need is one card, cited once and
+counted once.
 
 **Arms.** `--arm` names the configuration this checkout cites with: the report is
 `<reports>/<arm>__<split>.json`. The arm is a label: what runs is this checkout's code, wired as `cut`
@@ -24,7 +26,7 @@ does not hold leaves the page's metadata, as a failed lookup does. The report (`
 `tests/evals/baselines/cites/` by default) is committed: it holds scores, sources and counts, never a
 word of a page or of the gold.
 
-**Splits.** `--split dev` (the default), `held-out` or `all`, from the card-span eval's `split.json`.
+**Splits.** `--split dev` (the default), `held-out` or `all`, from version 1's `split.json`.
 
 **The model step** (`--choose VERSION`). The service is also given `cite.choose` at that version, a draft
 included, as dev's `models.cite_choose_version` gives it to `cut`. Replay (`--model-mode replay`, the
@@ -70,16 +72,15 @@ if str(REPO_ROOT) not in sys.path:
 
 from tests.evals.card_spans.corpus import (  # noqa: E402
     DEFAULT_SNAPSHOTS,
-    FIXTURES_DIR,
     SetupError,
     group_cases,
     outside_checkout,
     read_corpus,
 )
+from tests.evals.card_spans.golden_set import golden_set_files  # noqa: E402
 from tests.evals.card_spans.paired_comparison import ComparisonError  # noqa: E402
 from tests.evals.card_spans.split import (  # noqa: E402
     DEFAULT_SPLIT,
-    SPLIT_FILE,
     SPLITS,
     SplitError,
     in_split,
@@ -88,6 +89,7 @@ from tests.evals.card_spans.split import (  # noqa: E402
 from tests.evals.card_spans.split import check_covers as check_split_covers  # noqa: E402
 from tests.evals.cites.comparison import ac2_verdict, compare_reports  # noqa: E402
 from tests.evals.cites.gold import (  # noqa: E402
+    CITE_GOLDEN_VERSION,
     GOLD_FILE,
     CiteGoldError,
     check_cards,
@@ -128,8 +130,12 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--arm", help="the name of the configuration this checkout cites with")
     parser.add_argument("--split", choices=SPLITS, default=DEFAULT_SPLIT)
-    parser.add_argument("--fixtures", type=Path, default=FIXTURES_DIR)
-    parser.add_argument("--split-file", type=Path, default=SPLIT_FILE)
+    parser.add_argument(
+        "--fixtures",
+        type=Path,
+        help=f"default version {CITE_GOLDEN_VERSION} of the golden set, which the cite gold is for",
+    )
+    parser.add_argument("--split-file", type=Path, default=golden_set_files(CITE_GOLDEN_VERSION).split)
     parser.add_argument("--gold-file", type=Path, default=GOLD_FILE)
     parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--crossref-cache", type=Path, default=DEFAULT_CROSSREF)
@@ -237,7 +243,8 @@ def _choice_facts(runs: Sequence[CiteRun]) -> dict[str, Any]:
 def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None = None) -> list[CiteRun]:
     snapshot_folder = outside_checkout(arguments.snapshots, "snapshots")
     outside_checkout(arguments.detail, "detail")
-    cases = read_corpus(arguments.fixtures)
+    frozen = golden_set_files(CITE_GOLDEN_VERSION)
+    cases = frozen.cases() if arguments.fixtures is None else read_corpus(arguments.fixtures)
     case_ids = [case.case_id for case in cases]
     splits = read_split(arguments.split_file)
     check_split_covers(splits, case_ids)

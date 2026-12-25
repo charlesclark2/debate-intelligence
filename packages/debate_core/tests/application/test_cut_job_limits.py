@@ -1,0 +1,338 @@
+"""The deadlines, the counts and the unknown cost of a cut job (`v1-e42-t02`, ADR-0021 (1) 8 and 9).
+
+Time is the event loop's own virtual clock, so a call that hangs for fourteen minutes costs nothing here.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable, Sequence
+from datetime import timedelta
+from typing import Any, cast
+
+import pytest
+from pydantic import BaseModel
+
+from debate_core.application.article_fetch import FetchReport
+from debate_core.application.budget import BudgetExceededError
+from debate_core.application.card_types import CutRequest, CutResult
+from debate_core.application.cut_jobs.limits import (
+    ArticleLimitReached,
+    CutTookTooLong,
+    WatchedArticles,
+    WatchedModel,
+)
+from debate_core.application.cut_jobs.record import CutStage
+from debate_core.application.errors import InvalidModelOutput, ProviderRateLimited, ProviderUnavailable
+from debate_core.domain.model_contracts import (
+    EmbeddingResponse,
+    ModelParams,
+    ModelPrompt,
+    ModelResponse,
+    ModelUsage,
+    RerankResponse,
+    TaskClass,
+)
+from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_SELECT_PROMPT_ID
+from debate_core.testing.fakes.clock_and_ids import FAKE_EPOCH
+from debate_core.testing.virtual_time import EventLoopClock, run_in_virtual_time
+
+PRICED = ModelUsage(input_tokens=10, output_tokens=5, latency_ms=1)
+
+
+class Answer(BaseModel):
+    value: int = 1
+
+
+class ActingRouter:
+    """A router whose every call does `act`, and counts how often it was reached."""
+
+    def __init__(self, act: Callable[[], Awaitable[ModelUsage]]) -> None:
+        self._act = act
+        self.calls = 0
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        self.calls += 1
+        usage = await self._act()
+        return ModelResponse[OutputT].model_construct(output=schema(), usage=usage)
+
+    async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
+        self.calls += 1
+        await self._act()
+        return EmbeddingResponse.model_construct()
+
+    async def rerank(self, query: str, documents: Sequence[str]) -> RerankResponse:
+        self.calls += 1
+        await self._act()
+        return RerankResponse.model_construct()
+
+
+async def answers_priced() -> ModelUsage:
+    return PRICED
+
+
+def raises(error: Exception) -> Callable[[], Awaitable[ModelUsage]]:
+    async def act() -> ModelUsage:
+        raise error
+
+    return act
+
+
+def takes(time: timedelta) -> Callable[[], Awaitable[ModelUsage]]:
+    async def act() -> ModelUsage:
+        await asyncio.sleep(time.total_seconds())
+        return PRICED
+
+    return act
+
+
+class Watched:
+    """One watched router over `act`, `elapsed` into its job."""
+
+    def __init__(
+        self, act: Callable[[], Awaitable[ModelUsage]], *, elapsed: timedelta = timedelta(0)
+    ) -> None:
+        self.router = ActingRouter(act)
+        self.stages: list[CutStage] = []
+        self.clock = EventLoopClock(FAKE_EPOCH + elapsed)
+        self.model = WatchedModel(
+            self.router, started_at=FAKE_EPOCH, clock=self.clock.now, report=self._report
+        )
+
+    async def _report(self, stage: CutStage) -> None:
+        self.stages.append(stage)
+
+    async def ask(self, prompt_id: str = CARD_SELECT_PROMPT_ID) -> ModelResponse[Answer]:
+        prompt = ModelPrompt.model_construct(prompt_id=prompt_id)
+        return await self.model.generate_structured(TaskClass.COMPLEX_REASONING, prompt, Answer)
+
+
+# ------------------------------------------------------------------------------------------------
+# Model calls
+# ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "started"), [(timedelta(minutes=12), True), (timedelta(minutes=12, seconds=1), False)]
+)
+def test_a_cut_job_starts_no_model_call_with_under_two_minutes_left(
+    elapsed: timedelta, started: bool
+) -> None:
+    async def ask() -> Watched:
+        watched = Watched(answers_priced, elapsed=elapsed)
+        if started:
+            await watched.ask()
+        else:
+            with pytest.raises(CutTookTooLong):
+                await watched.ask()
+            with pytest.raises(CutTookTooLong):
+                await watched.model.embed(["a"])
+            with pytest.raises(CutTookTooLong):
+                await watched.model.rerank("a", ["b"])
+        return watched
+
+    watched = run_in_virtual_time(ask())
+
+    assert watched.router.calls == int(started)
+    assert watched.model.out_of_time is not started
+    assert not watched.model.cost_is_unknown, "a call that never started costs nothing"
+
+
+def test_a_cut_jobs_model_call_is_cut_off_at_minute_fourteen_and_its_cost_is_unknown() -> None:
+    async def ask() -> tuple[Watched, timedelta]:
+        watched = Watched(takes(timedelta(minutes=30)), elapsed=timedelta(minutes=9))
+        with pytest.raises(CutTookTooLong):
+            await watched.ask()
+        return watched, watched.clock.now() - FAKE_EPOCH
+
+    watched, ended = run_in_virtual_time(ask())
+
+    assert ended == timedelta(minutes=14)
+    assert watched.model.out_of_time
+    assert watched.model.cost_is_unknown
+
+
+def test_a_cut_jobs_second_model_call_follows_the_rule_of_its_first() -> None:
+    """A repair is a second call through the same router: after a first of twelve minutes, none starts."""
+
+    async def ask() -> Watched:
+        watched = Watched(takes(timedelta(minutes=12, seconds=30)))
+        await watched.ask()
+        with pytest.raises(CutTookTooLong):
+            await watched.ask()
+        return watched
+
+    assert run_in_virtual_time(ask()).router.calls == 1
+
+
+@pytest.mark.parametrize(
+    ("act", "unknown", "unavailable"),
+    [
+        (raises(ProviderUnavailable("bedrock", "no answer")), True, True),
+        (raises(TimeoutError()), True, False),
+        (raises(ValueError("not expected")), True, False),
+        (raises(ProviderRateLimited("bedrock")), False, True),
+        (raises(BudgetExceededError.__new__(BudgetExceededError)), False, False),
+    ],
+    ids=["unavailable", "timed-out", "unexpected", "throttled", "over-budget"],
+)
+def test_a_cut_jobs_model_call_with_no_answer_has_an_unknown_cost_unless_it_was_refused(
+    act: Callable[[], Awaitable[ModelUsage]], unknown: bool, unavailable: bool
+) -> None:
+    async def ask() -> Watched:
+        watched = Watched(act)
+        with pytest.raises(Exception):  # noqa: B017, PT011 - whatever it raised passes through
+            await watched.ask()
+        return watched
+
+    model = run_in_virtual_time(ask()).model
+
+    assert model.cost_is_unknown is unknown
+    assert model.unavailable is unavailable
+    assert not model.out_of_time
+
+
+@pytest.mark.parametrize(
+    ("usage", "unknown"),
+    [
+        (PRICED, False),
+        (ModelUsage(input_tokens=None, output_tokens=5, latency_ms=1), True),
+        (ModelUsage(input_tokens=10, output_tokens=None, latency_ms=1), True),
+    ],
+    ids=["both-counts", "no-input-count", "no-output-count"],
+)
+def test_a_cut_jobs_answer_without_its_token_counts_has_an_unknown_cost(
+    usage: ModelUsage, unknown: bool
+) -> None:
+    async def answer() -> ModelUsage:
+        return usage
+
+    async def ask() -> Watched:
+        watched = Watched(answer)
+        await watched.ask()
+        return watched
+
+    async def ask_refused() -> Watched:
+        watched = Watched(raises(InvalidModelOutput("card.select", "1.0.0", "refused", usage=usage)))
+        with pytest.raises(InvalidModelOutput):
+            await watched.ask()
+        return watched
+
+    assert run_in_virtual_time(ask()).model.cost_is_unknown is unknown
+    assert run_in_virtual_time(ask_refused()).model.cost_is_unknown is unknown
+
+
+def test_a_cut_job_says_it_is_checking_after_the_markup_and_cutting_when_it_asks_again() -> None:
+    async def ask() -> list[CutStage]:
+        watched = Watched(answers_priced)
+        for prompt_id in (CARD_SELECT_PROMPT_ID, CARD_MARKUP_PROMPT_ID, CARD_MARKUP_PROMPT_ID):
+            await watched.ask(prompt_id)
+        return watched.stages
+
+    assert run_in_virtual_time(ask()) == [CutStage.CHECKING, CutStage.CUTTING, CutStage.CHECKING]
+
+
+# ------------------------------------------------------------------------------------------------
+# Articles
+# ------------------------------------------------------------------------------------------------
+
+
+class Articles:
+    """Both of `BatchCutService`'s ports, each taking `fetch_time`, watched."""
+
+    def __init__(self, *, elapsed: timedelta = timedelta(0), fetch_time: timedelta = timedelta(0)) -> None:
+        self._fetch_time = fetch_time
+        self.asked: list[str] = []
+        self.stages: list[CutStage] = []
+        self.clock = EventLoopClock(FAKE_EPOCH + elapsed)
+        self.watched = WatchedArticles(
+            fetching=self,
+            cutting=self,
+            started_at=FAKE_EPOCH,
+            clock=self.clock.now,
+            report=self._report,
+            cutting_is_on=self._on,
+        )
+
+    async def _on(self) -> bool:
+        return True
+
+    async def _report(self, stage: CutStage) -> None:
+        self.stages.append(stage)
+
+    async def retrieve(self, url: str) -> FetchReport:
+        self.asked.append(url)
+        await asyncio.sleep(self._fetch_time.total_seconds())
+        return FetchReport.model_construct(evidence=None)
+
+    async def cut_card(self, request: CutRequest) -> CutResult:
+        return cast(Any, None)
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "started"), [(timedelta(minutes=7, seconds=59), True), (timedelta(minutes=8), False)]
+)
+def test_a_cut_job_starts_no_article_from_minute_eight(elapsed: timedelta, started: bool) -> None:
+    async def fetch() -> Articles:
+        articles = Articles(elapsed=elapsed)
+        if started:
+            await articles.watched.retrieve("https://a.example")
+        else:
+            with pytest.raises(CutTookTooLong):
+                await articles.watched.retrieve("https://a.example")
+        return articles
+
+    articles = run_in_virtual_time(fetch())
+
+    assert len(articles.asked) == int(started)
+    assert articles.watched.out_of_time is not started
+
+
+def test_a_cut_jobs_fetch_is_cut_off_at_minute_fourteen() -> None:
+    async def fetch() -> tuple[Articles, timedelta]:
+        articles = Articles(elapsed=timedelta(minutes=5), fetch_time=timedelta(hours=1))
+        with pytest.raises(CutTookTooLong):
+            await articles.watched.retrieve("https://a.example")
+        return articles, articles.clock.now() - FAKE_EPOCH
+
+    articles, ended = run_in_virtual_time(fetch())
+
+    assert ended == timedelta(minutes=14)
+    assert articles.watched.out_of_time
+
+
+def test_a_cut_job_fetches_at_most_ten_articles() -> None:
+    async def fetch() -> Articles:
+        articles = Articles()
+        for number in range(10):
+            await articles.watched.retrieve(f"https://{number}.example")
+        with pytest.raises(ArticleLimitReached):
+            await articles.watched.retrieve("https://eleventh.example")
+        return articles
+
+    articles = run_in_virtual_time(fetch())
+
+    assert len(articles.asked) == 10
+    assert not articles.watched.out_of_time
+
+
+def test_a_cut_job_cuts_at_most_three_articles_and_fetches_none_after_them() -> None:
+    async def fetch() -> Articles:
+        articles = Articles()
+        for number in range(3):
+            await articles.watched.retrieve(f"https://{number}.example")
+            await articles.watched.cut_card(cast(Any, None))
+        with pytest.raises(ArticleLimitReached):
+            await articles.watched.retrieve("https://fourth.example")
+        return articles
+
+    articles = run_in_virtual_time(fetch())
+
+    assert len(articles.asked) == 3
+    assert articles.stages == [CutStage.READING_ARTICLE, CutStage.CUTTING] * 3

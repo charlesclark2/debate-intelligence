@@ -21,8 +21,9 @@ extraction's (`v1-e03-t03`); the pipeline that does that and saves a card is `v1
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Final
 
 from pydantic import JsonValue
@@ -32,8 +33,12 @@ from debate_core.application.model_errors import ModelOutputError, ValidationPol
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
+from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.card_types import CardType
+from debate_core.evidence.labelled_markup_contract import LabelledMarkup
+from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
+from debate_core.evidence.paragraph_edges import widen_to_paragraph_edges
 from debate_core.evidence.selection_contract import (
     CARD_MARKUP_PROMPT_ID,
     CARD_SELECT_PROMPT_ID,
@@ -47,8 +52,10 @@ from debate_core.evidence.selection_guard import (
     GuardProblemType,
     SnapshotWords,
     markup_problems,
+    quoted_text_problems,
     selection_problems,
 )
+from debate_core.evidence.sentences import SENTENCE_RULE_VERSION
 from debate_core.evidence.span_merge import merge_same_style_spans
 from debate_core.evidence.underline_share import distance_from_band, underline_share
 from debate_core.evidence.word_edges import snap_markup, snap_selection
@@ -57,6 +64,8 @@ __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_VERSION",
     "CARD_TYPE_FROM_VERSION",
+    "MARKUP_LABELS_FROM_VERSION",
+    "MARKUP_SENTENCE_RULES",
     "MARKUP_SNAP_AND_MERGE_FROM_VERSION",
     "MARKUP_SHARE_CHECK_FROM_VERSION",
     "MARKUP_SNAP_AND_MERGE_REVISION",
@@ -65,7 +74,9 @@ __all__ = [
     "SELECTION_TASK_CLASS",
     "CardSelector",
     "MarkupOutcome",
+    "markup_sentence_rule",
     "markup_snap_and_merge_revision",
+    "snaps_selection",
     "takes_card_type",
 ]
 
@@ -80,8 +91,9 @@ CARD_MARKUP_VERSION: Final = "1.1.0"
 SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 """The first `card.select` version whose passages are widened to whole words (v1-e09-t09).
 
-1.0.0 is cut exactly as answered, so a selector built with it cuts what it always has, and the golden
-baselines recorded on it replay unchanged. Production has cut with 1.1.0 since v1-e09-t11.
+A 1.0.0 selection is not widened to whole words, so an edge between two of its passages stays where the
+model put it. Every version's cut then starts and ends at its paragraphs' edges (v1-e09-t25, below).
+Production has cut with 1.1.0 since v1-e09-t11.
 """
 
 MARKUP_SNAP_AND_MERGE_FROM_VERSION: Final = "1.1.0"
@@ -91,8 +103,7 @@ From it on, each span the model answers is widened to whole words
 (:func:`~debate_core.evidence.word_edges.snap_markup`, the PM's amendment of 2026-12-10), and then
 overlapping or touching spans of one style are joined
 (:func:`~debate_core.evidence.span_merge.merge_same_style_spans`), before the guard. 1.0.0 is used
-exactly as answered, so a selector pinned to it, as production's is, marks what it always has, and the
-golden baselines recorded on it replay unchanged.
+exactly as answered.
 """
 
 MARKUP_SNAP_AND_MERGE_REVISION: Final = "1"
@@ -112,9 +123,24 @@ MARKUP_SHARE_CHECK_FROM_VERSION: Final = "1.3.0"
 
 From it on, :meth:`CardSelector.mark_up_measured` measures the kept answer's underline share and asks
 `card.markup` once more when it falls outside 25-60% (the PM's rulings of 2026-12-15). An earlier version
-is asked once and sent exactly the variables it always was, so the baselines recorded on it replay
-unchanged, and :data:`MARKUP_SNAP_AND_MERGE_REVISION` does not change.
+is asked once and sent exactly the variables it always was, and
+:data:`MARKUP_SNAP_AND_MERGE_REVISION` does not change.
 """
+
+MARKUP_LABELS_FROM_VERSION: Final = "2.0.0"
+"""The first `card.markup` version that names sentences and words by number (v1-e09-t18, ADR-0022).
+
+From it on, the model is shown the selection's sentences with labels and their words with numbers
+(:class:`~debate_core.evidence.labelled_passages.LabelledPassages`) and answers with a
+:class:`~debate_core.evidence.labelled_markup_contract.LabelledMarkup`, which is turned into offsets before
+anything else reads it. 2.0.0 comes from 1.1.0: its answer is snapped, merged and repaired as 1.1.0's is,
+and its share is not checked, which stays 1.3.x's.
+"""
+
+MARKUP_SENTENCE_RULES: Final[Mapping[str, str]] = {"2.0.0": "1"}
+"""The sentence rule (:data:`~debate_core.evidence.sentences.SENTENCE_RULE_VERSION`) each labelled
+`card.markup` version is shown with. Which sentence a number means is part of the prompt's contract, so a
+changed rule needs a new version here (the PM's ruling Q1 of 2026-12-22)."""
 
 CARD_TYPE_FROM_VERSION: Final = "1.4.0"
 """The first `card.select` version whose template reads the card's type (v1-e09-t17).
@@ -126,6 +152,9 @@ version is sent exactly what it was before, and a type given for it is refused.
 
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
 """Selection and markup are evidence-integrity actions: they fail closed, always."""
+
+_LABELS_NAME_EVIDENCE: Final = "its labels"
+"""How a problem tells a model that answers in labels to name evidence."""
 
 SELECTION_TASK_CLASS: Final = TaskClass.COMPLEX_REASONING
 """The task class both prompts declare and are routed as."""
@@ -163,9 +192,16 @@ class CardSelector:
     ) -> None:
         """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one
         whose type is (`v1-e09-t17`, the PM's ruling Q18 A). It must read the type: a version before
-        :data:`CARD_TYPE_FROM_VERSION` raises `ValueError` here, before any call."""
+        :data:`CARD_TYPE_FROM_VERSION` raises `ValueError` here, before any call. So does a labelled
+        `markup_version` bound to no sentence rule, or to one this build does not split by."""
         if typed_select_version is not None and not takes_card_type(typed_select_version):
             raise ValueError(_reads_no_card_type(typed_select_version))
+        rule = markup_sentence_rule(markup_version)
+        if rule is not None and rule != SENTENCE_RULE_VERSION:
+            raise ValueError(
+                f"{CARD_MARKUP_PROMPT_ID} {markup_version} is shown with sentence rule {rule}, and "
+                f"this build splits by rule {SENTENCE_RULE_VERSION}"
+            )
         self._guard = guard
         self._select_version = select_version
         self._markup_version = markup_version
@@ -181,9 +217,12 @@ class CardSelector:
         the answer and its one repair are both unusable.
 
         From `card.select` :data:`SELECTION_SNAP_FROM_VERSION` on, the accepted answer's passages are
-        widened to whole words (:func:`~debate_core.evidence.word_edges.snap_selection`) before
-        anything uses them: the markup call is asked about the snapped passages, and the card is cut
-        at them. A selection from an earlier version is used exactly as answered.
+        widened to whole words (:func:`~debate_core.evidence.word_edges.snap_selection`). Then, at every
+        version, the cut's start moves back to its first paragraph's first character and its end forward
+        to its last paragraph's last one
+        (:func:`~debate_core.evidence.paragraph_edges.widen_to_paragraph_edges`, v1-e09-t25, the PM's
+        ruling B of 2026-12-17). Both happen before anything uses the passages: the
+        markup call is asked about the moved cut, and the card is cut at it.
 
         `card_type` is the type the card is cut for, as the debater or the coach gives it, never a
         guess. With a type and a typed version set, the typed version selects; otherwise the select
@@ -209,8 +248,9 @@ class CardSelector:
             check=lambda selection: _as_output_problems(selection_problems(selection, numbered, words)),
         )
         selection = result.output
-        if _snaps(version):
+        if snaps_selection(version):
             selection = snap_selection(selection, numbered)
+        selection = widen_to_paragraph_edges(selection, numbered)
         return GeneratedCardSelection(
             snapshot_id=loaded.snapshot.snapshot_id,
             selection=selection,
@@ -262,6 +302,11 @@ class CardSelector:
         (the PM's rulings Q1 and Q8 of 2026-12-15, v1-e09-t13). When the second answer is unusable
         (`ModelOutputError`), the first, which passed, is kept: a card is never refused for its density.
         Any other error is raised as from the first call.
+
+        From `card.markup` :data:`MARKUP_LABELS_FROM_VERSION` on, the model is shown labelled sentences and
+        numbered words instead, and answers with their numbers (v1-e09-t18). They become offsets before any
+        of the above, so the guard, the snap, the merge and ruling B apply to them as to any answer, and the
+        problems a repair is sent name spans by label. A number that was not shown is such a problem.
         """
         snapshot_id = loaded.snapshot.snapshot_id
         if selected.snapshot_id != snapshot_id:
@@ -287,11 +332,14 @@ class CardSelector:
             for passage in selection.passages
             for number in range(passage.first_paragraph, passage.last_paragraph + 1)
         }
+        labelled = (
+            LabelledPassages(numbered, selection) if markup_sentence_rule(self._markup_version) else None
+        )
         variables: dict[str, JsonValue] = {
             "research_need": _need(research_need),
             "tag": selection.tag.text,
-            "passages": json.dumps(passages, indent=2),
-            "numbered_passages": numbered.render(touched),
+            "passages": json.dumps(passages, indent=2) if labelled is None else labelled.passages(),
+            "numbered_passages": numbered.render(touched) if labelled is None else labelled.render(),
         }
         checks_share = _checks_share(self._markup_version)
         tidies = _snaps_and_merges(self._markup_version)
@@ -305,14 +353,57 @@ class CardSelector:
                 return None
             return changed
 
-        def check(markup: MarkupSuggestion, attempt: int) -> tuple[OutputProblem, ...]:
-            own = markup_problems(markup, selection, numbered, words)
+        def usable(
+            markup: MarkupSuggestion, attempt: int, own: Sequence[GuardProblem]
+        ) -> tuple[OutputProblem, ...]:
             repaired_as_before = attempt == 1 and any(
                 problem.type is GuardProblemType.OVERLAPPING_SAME_STYLE for problem in own
             )
             if not repaired_as_before and tidied(markup) is not None:
                 return ()
             return _as_output_problems(own)
+
+        def check(markup: MarkupSuggestion, attempt: int) -> tuple[OutputProblem, ...]:
+            return usable(markup, attempt, markup_problems(markup, selection, numbered, words))
+
+        def check_labels(
+            shown: LabelledPassages, answer: LabelledMarkup, attempt: int
+        ) -> tuple[OutputProblem, ...]:
+            resolved = shown.resolve(answer)
+            if resolved.markup is None:
+                quoted = quoted_text_problems(answer, words, evidence_named_by=_LABELS_NAME_EVIDENCE)
+                return _as_output_problems((*resolved.problems, *quoted))
+            own = markup_problems(
+                resolved.markup,
+                selection,
+                numbered,
+                words,
+                named=shown.named(answer),
+                evidence_named_by=_LABELS_NAME_EVIDENCE,
+            )
+            return usable(resolved.markup, attempt, own)
+
+        async def answered(prompt: ModelPrompt) -> tuple[MarkupSuggestion, GeneratedArtifactMetadata]:
+            """The guard's accepted answer as offsets, before the snap and merge, and its provenance."""
+            if labelled is None:
+                offsets = await self._guard.generate(
+                    SELECTION_TASK_CLASS,
+                    prompt,
+                    MarkupSuggestion,
+                    policy=SELECTION_POLICY,
+                    attempt_check=check,
+                )
+                return offsets.output, offsets.metadata
+            numbers = await self._guard.generate(
+                SELECTION_TASK_CLASS,
+                prompt,
+                LabelledMarkup,
+                policy=SELECTION_POLICY,
+                attempt_check=partial(check_labels, labelled),
+            )
+            markup = labelled.resolve(numbers.output).markup
+            assert markup is not None  # check_labels refuses an answer that does not resolve.
+            return markup, numbers.metadata
 
         async def ask(earlier: MarkupSuggestion | None, share: float | None) -> GeneratedCardMarkup:
             asked = dict(variables)
@@ -322,14 +413,12 @@ class CardSelector:
             prompt = ModelPrompt(
                 prompt_id=CARD_MARKUP_PROMPT_ID, prompt_version=self._markup_version, variables=asked
             )
-            result = await self._guard.generate(
-                SELECTION_TASK_CLASS, prompt, MarkupSuggestion, policy=SELECTION_POLICY, attempt_check=check
-            )
-            kept = tidied(result.output)
+            markup, metadata = await answered(prompt)
+            kept = tidied(markup)
             return GeneratedCardMarkup(
                 snapshot_id=snapshot_id,
-                markup=result.output if kept is None else kept,
-                metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
+                markup=markup if kept is None else kept,
+                metadata=metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
             )
 
         first = await ask(None, None)
@@ -364,7 +453,7 @@ def _reads_no_card_type(select_version: str) -> str:
     )
 
 
-def _snaps(select_version: str) -> bool:
+def snaps_selection(select_version: str) -> bool:
     """Whether a selection answered by `card.select` at `select_version` is widened to whole words."""
     return _version_key(select_version) >= _version_key(SELECTION_SNAP_FROM_VERSION)
 
@@ -392,8 +481,24 @@ def _as_output_problems(problems: Sequence[GuardProblem]) -> tuple[OutputProblem
 
 
 def _checks_share(markup_version: str) -> bool:
-    """Whether an answer from `card.markup` at `markup_version` has its underline share checked."""
-    return _version_key(markup_version) >= _version_key(MARKUP_SHARE_CHECK_FROM_VERSION)
+    """Whether an answer from `card.markup` at `markup_version` has its underline share checked: 1.3.0 up
+    to the labelled versions, which come from 1.1.0."""
+    return (
+        _version_key(MARKUP_SHARE_CHECK_FROM_VERSION)
+        <= _version_key(markup_version)
+        < _version_key(MARKUP_LABELS_FROM_VERSION)
+    )
+
+
+def markup_sentence_rule(markup_version: str) -> str | None:
+    """The sentence rule `card.markup` at `markup_version` is shown with, or None for one that names
+    offsets. A labelled version :data:`MARKUP_SENTENCE_RULES` does not bind raises `ValueError`."""
+    if _version_key(markup_version) < _version_key(MARKUP_LABELS_FROM_VERSION):
+        return None
+    rule = MARKUP_SENTENCE_RULES.get(markup_version)
+    if rule is None:
+        raise ValueError(f"{CARD_MARKUP_PROMPT_ID} {markup_version} names no sentence rule")
+    return rule
 
 
 def _earlier_spans(markup: MarkupSuggestion) -> str:

@@ -333,16 +333,27 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
     the branch changes shared test ground (`pyproject.toml`, `uv.lock`, the root `conftest.py`,
     `tests/pytest_plugins/`, `ci.yml`) it prints that the whole selection is affected and runs
     nothing: that run is CI's, or the operator's under the exception below;
+  * **the run is shorter than CI's, on purpose** (`v1-e41-t39`). `--run` leaves two groups to the pull
+    request's `ci`, in both passes: `tests/smoke` and `packages/debate_cli/tests/bucket_mode`, 2% of
+    the tests and 45% of their time. It prints how many files and tests it left. A session that changes
+    a file in either group runs that file by name. And where a change reaches
+    `debate_core/application/settings.py`, which the root `conftest.py` imports for every test, `--run`
+    takes only the tests that reach it another way, and prints how many files it left. CI's selection has neither exception, so `ci` must be
+    green before the merge, and the report says what was left to it;
+  * **one run at a time on the machine** (`v1-e41-t39`). `--run` takes a lock that every worktree
+    shares. A second run waits, and says which worktree holds the lock and since when. The wait does
+    not count toward the 600 seconds, so a session starts the run in the background and lets it wait;
+    it never stops another session's run. A run that is killed frees the lock;
   * **the affected set runs to the end, once, under a 600-second bound** (the PM's ruling of
     2026-12-12, which replaces the two-minute hand-off of 2026-10-19). Task pull requests kept failing
     `ci` on tests the session had left to it, and each failure cost the coach a paste, a fix and a
     push. So the run before the report is
     `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, one
     run, after the last code change and again after a sync. Every failure is fixed, and the failing
-    tests rerun by name, before the report. Only two cases still go to the pull request's `ci`: a
-    branch that touches shared test ground (the whole selection, which the script refuses to run),
-    and a run the 600-second bound stops. The report then says which case applied, and how far the
-    run got;
+    tests rerun by name, before the report. Beside what `--run` always leaves, only two cases still go
+    to the pull request's `ci`: a branch that touches shared test ground (the whole selection, which the
+    script refuses to run), and a run the 600-second bound stops. The report then says which case
+    applied, and how far the run got;
   * `ruff format --check`, `ruff check`, `pyright packages/<changed packages>`, `lint-imports`,
     `scripts/validate_specs.py`, and the docs checks when docs changed. These take seconds.
 * **A test run's time limit stops its whole process group.** A session bounds every test run it
@@ -412,3 +423,21 @@ bucket. Its success check, "0 parsed", is also what an empty store prints. (Adde
   `Sources` equal to `Skipped` and above zero.
 * **The PM checks these three things** when reviewing a session's operator blocks, and a session
   writing a runbook step follows them too.
+
+## 12. A new test earns its place
+
+The last 29 task merges before 2026-12-23 added 906 test functions and removed 25, and a review that day
+found about 1,420 tests that no longer protected anything. The reason for the rule is upkeep more than
+time. (Approved by the coach, 2026-12-23, `v1-e41-t40`.)
+
+1. A new test names a failure that could happen and that no existing test catches.
+2. Each behavior is tested once, at the lowest level that can show it. A command gets one full run that
+   works and one that is refused.
+3. A task that replaces a behavior deletes the old behavior's tests in the same pull request.
+4. No test loops over the project's own records, such as session reports or finished specs.
+5. A one-off script gets one test at most, and both are deleted when its task closes.
+6. The session report states tests added, tests removed and seconds added. More than 25 added tests, or
+   more than 10 seconds, needs a sentence saying why.
+
+Evidence text, removals, access control and spending limits keep their thorough tests. No test enforces
+this agreement: the PM reads it in the report.

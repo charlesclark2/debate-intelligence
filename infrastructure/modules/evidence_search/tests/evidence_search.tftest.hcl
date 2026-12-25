@@ -20,6 +20,9 @@
 #   ac5  the role against ADR-0019's role table entry by entry, the app log group and the two
 #        parameters included, and no other grant.
 #
+# v1-e42-t08's ac2 and ac6 as well: what ADR-0021 adds to the function's role and to TubDeployer for the
+# cut worker, entry by entry. The worker's own role is in ../../tub_cut/tests.
+#
 # No real student name, username or email appears here (task spec: forbidden). The account id,
 # user names and addresses below are invented.
 
@@ -213,6 +216,15 @@ variables {
   evidence_kms_key_arn       = "arn:aws:kms:us-east-1:111122223333:key/mock-evidence-key"
   budget_notification_emails = ["maintainer@example.com"]
 
+  # The cut worker's resources, as ../tub_cut's tests hold its `tub_access` output to be.
+  cut_worker = {
+    job_table_arn   = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"
+    owner_index_arn = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"
+    job_objects_arn = "arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*"
+    function_arn    = "arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"
+    repository_arn  = "arn:aws:ecr:us-east-1:111122223333:repository/debate-dev-tub-cut"
+  }
+
   # Not module inputs: ADR-0019's role table, written out by hand once, so that the assertions
   # below compare the policy with the decision record rather than with itself.
   expected_role_table = {
@@ -221,7 +233,15 @@ variables {
       "arn:aws:s3:::debate-dev-evidence-a7508de8/reports/landscape/*",
       "arn:aws:s3:::debate-dev-evidence-a7508de8/raw/*",
       "arn:aws:s3:::debate-dev-evidence-a7508de8/manifests/_suppression/suppression-list.jsonl",
+      # A finished cut's card (ADR-0021).
+      "arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*",
     ]
+    # ADR-0021's permissions table, the tub function's column, with ruling 4's index: v1-e42-t08.
+    "dynamodb:GetItem"      = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
+    "dynamodb:PutItem"      = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
+    "dynamodb:UpdateItem"   = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
+    "dynamodb:Query"        = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"]
+    "lambda:InvokeFunction" = ["arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"]
     "s3:ListBucket" = [
       "arn:aws:s3:::debate-dev-evidence-a7508de8",
     ]
@@ -262,7 +282,7 @@ run "function_role_is_the_adr_role_table_entry_by_entry" {
       } == {
       for action, resources in var.expected_role_table : action => toset(resources)
     }
-    error_message = "The function's role must grant exactly ADR-0019's role table: GetObject on the four key patterns, ListBucket on the evidence bucket, Decrypt on the bucket key, CreateLogStream and PutLogEvents on the audit and app groups, GetParameter on the two parameters. Nothing more, nothing less."
+    error_message = "The function's role must grant exactly ADR-0019's role table: GetObject on the four key patterns, ListBucket on the evidence bucket, Decrypt on the bucket key, CreateLogStream and PutLogEvents on the audit and app groups, GetParameter on the two parameters; and ADR-0021's additions for a cut job. Nothing more, nothing less."
   }
 
   assert {
@@ -302,10 +322,10 @@ run "function_role_is_the_adr_role_table_entry_by_entry" {
     condition = alltrue(flatten([
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement : [
         for resource in flatten([statement.Resource]) :
-        startswith(resource, "${var.evidence_bucket_arn}/") if contains(flatten([statement.Action]), "s3:GetObject")
+        startswith(resource, "${var.evidence_bucket_arn}/") || resource == var.cut_worker.job_objects_arn if contains(flatten([statement.Action]), "s3:GetObject")
       ]
     ]))
-    error_message = "Every object the role reads must be in its own environment's evidence bucket."
+    error_message = "Every object the role reads must be in its own environment's evidence bucket, or a finished cut's."
   }
 
   assert {
@@ -382,6 +402,80 @@ run "function_role_lists_only_the_landscape_bundles_and_reads_them" {
     ]), "arn:aws:s3:::debate-dev-evidence-a7508de8/reports/*")
     error_message = "The role reads reports/landscape/ and reports/tub/search/, never the whole of reports/."
   }
+}
+
+run "function_role_starts_the_cut_worker_and_calls_no_model" {
+  # v1-e42-t08 ac2: the function that faces the internet never holds the model permission.
+  assert {
+    condition = length([
+      for action in flatten([
+        for statement in jsondecode(aws_iam_role_policy.function.policy).Statement : flatten([statement.Action])
+      ]) : action if startswith(action, "bedrock")
+    ]) == 0
+    error_message = "The tub's function has no model permission: the cut worker calls the models."
+  }
+
+  assert {
+    condition = [
+      for statement in jsondecode(aws_iam_role_policy.function.policy).Statement : flatten([statement.Resource])
+      if anytrue([for action in flatten([statement.Action]) : startswith(action, "lambda:")])
+    ] == [["arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"]]
+    error_message = "The function may invoke the cut worker and no other function."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
+      [for action in flatten([statement.Action]) : action if startswith(action, "dynamodb:")]
+    ])) == toset(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"])
+    error_message = "The function may read, create and update a job and query the owner index. It may not scan, and it deletes nothing until v1-e42-t04."
+  }
+}
+
+run "function_role_queries_the_owner_index_and_nothing_else" {
+  # v1-e42-t08 ac6: Query on the index's own ARN, in a statement of its own.
+  assert {
+    condition = [
+      for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
+      [flatten([statement.Action]), flatten([statement.Resource])]
+      if anytrue([for action in flatten([statement.Action]) : contains(["dynamodb:Query", "dynamodb:Scan", "dynamodb:*", "*"], action)])
+      ] == [
+      [["dynamodb:Query"], ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"]],
+    ]
+    error_message = "Exactly one statement grants Query, alone, on the owner index's own ARN: never the table, index/* or a wildcard."
+  }
+}
+
+run "a_query_grant_on_the_table_or_every_index_is_refused" {
+  command = plan
+
+  variables {
+    cut_worker = {
+      job_table_arn   = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"
+      owner_index_arn = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/*"
+      job_objects_arn = "arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*"
+      function_arn    = "arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"
+      repository_arn  = "arn:aws:ecr:us-east-1:111122223333:repository/debate-dev-tub-cut"
+    }
+  }
+
+  expect_failures = [var.cut_worker]
+}
+
+run "the_tubs_own_function_is_refused_as_the_worker" {
+  command = plan
+
+  variables {
+    cut_worker = {
+      job_table_arn   = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"
+      owner_index_arn = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"
+      job_objects_arn = "arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*"
+      function_arn    = "arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub"
+      repository_arn  = "arn:aws:ecr:us-east-1:111122223333:repository/debate-dev-tub-cut"
+    }
+  }
+
+  expect_failures = [var.cut_worker]
 }
 
 run "function_role_has_no_other_grant" {
@@ -829,11 +923,11 @@ run "function_has_the_settings_adr_0019_gives_it" {
       aws_lambda_function.pilot.package_type == "Image" &&
       aws_lambda_function.pilot.architectures == tolist(["arm64"]) &&
       aws_lambda_function.pilot.memory_size == 2048 &&
-      aws_lambda_function.pilot.ephemeral_storage[0].size == 4096 &&
+      aws_lambda_function.pilot.ephemeral_storage[0].size == 10240 &&
       aws_lambda_function.pilot.timeout == 30 &&
       aws_lambda_function.pilot.reserved_concurrent_executions == 10
     )
-    error_message = "debate-<env>-tub: an arm64 image, 2,048 MB, 4,096 MB of /tmp, 30 s, reserved concurrency 10."
+    error_message = "debate-<env>-tub: an arm64 image, 2,048 MB, 10,240 MB of /tmp, 30 s, reserved concurrency 10."
   }
 
   assert {
@@ -958,6 +1052,13 @@ run "prod_protects_its_pool_and_is_not_marked_noindex" {
     environment         = "prod"
     pilot_host          = "tub.wfbdebate.com"
     evidence_bucket_arn = "arn:aws:s3:::debate-prod-evidence-a7508de8"
+    cut_worker = {
+      job_table_arn   = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-prod-tub-cut"
+      owner_index_arn = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-prod-tub-cut/index/owner-created-at"
+      job_objects_arn = "arn:aws:s3:::debate-prod-tub-cuts-a7508de8/jobs/*"
+      function_arn    = "arn:aws:lambda:us-east-1:111122223333:function:debate-prod-tub-cut"
+      repository_arn  = "arn:aws:ecr:us-east-1:111122223333:repository/debate-prod-tub-cut"
+    }
   }
 
   assert {
@@ -986,11 +1087,23 @@ run "prod_protects_its_pool_and_is_not_marked_noindex" {
     condition = alltrue(flatten([
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement : [
         for resource in flatten([statement.Resource]) :
-        startswith(resource, "arn:aws:s3:::debate-prod-evidence-a7508de8/") if contains(flatten([statement.Action]), "s3:GetObject")
+        startswith(resource, "arn:aws:s3:::debate-prod-evidence-a7508de8/") || resource == "arn:aws:s3:::debate-prod-tub-cuts-a7508de8/jobs/*" if contains(flatten([statement.Action]), "s3:GetObject")
       ]
     ]))
-    error_message = "Prod's function reads prod's evidence bucket and no other."
+    error_message = "Prod's function reads prod's evidence bucket and prod's finished cuts, and no other."
   }
+}
+
+run "prod_is_refused_devs_cut_worker" {
+  command = plan
+
+  variables {
+    name_prefix = "debate-prod-tub"
+    environment = "prod"
+    pilot_host  = "tub.wfbdebate.com"
+  }
+
+  expect_failures = [var.cut_worker]
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -1052,8 +1165,33 @@ run "deployer_can_push_and_update_its_own_function_and_nothing_else" {
       "lambda:UpdateFunctionCode",
       "lambda:GetFunction",
       "lambda:GetFunctionConfiguration",
+      "lambda:InvokeFunction",
     ])
-    error_message = "TubDeployer pushes an image and updates its function's code, and reads the function back. Nothing else."
+    error_message = "TubDeployer pushes an image, updates a function's code and reads it back, for the pilot and the cut worker, and invokes the cut worker. Nothing else."
+  }
+
+  assert {
+    # v1-e42-t08 ac2: the read-back invokes the worker, and the deployer can invoke no other function.
+    condition = [
+      for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.deployer[0].inline_policy).Statement :
+      [flatten([statement.Action]), flatten([statement.Resource])]
+      if contains(flatten([statement.Action]), "lambda:InvokeFunction")
+      ] == [
+      [["lambda:InvokeFunction"], ["arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"]],
+    ]
+    error_message = "TubDeployer invokes the cut worker's function and no other, the pilot's own included."
+  }
+
+  assert {
+    condition = {
+      for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.deployer[0].inline_policy).Statement :
+      statement.Sid => toset(flatten([statement.Resource]))
+      if contains(flatten([statement.Action]), "ecr:PutImage") || contains(flatten([statement.Action]), "lambda:UpdateFunctionCode")
+      } == {
+      PushToItsOwnRepository   = toset([aws_ecr_repository.function.arn, "arn:aws:ecr:us-east-1:111122223333:repository/debate-dev-tub-cut"])
+      UpdateItsOwnFunctionCode = toset([aws_lambda_function.pilot.arn, "arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"])
+    }
+    error_message = "TubDeployer pushes to and updates the pilot's and the cut worker's repository and function."
   }
 
   assert {
@@ -1061,10 +1199,10 @@ run "deployer_can_push_and_update_its_own_function_and_nothing_else" {
       for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.deployer[0].inline_policy).Statement :
       alltrue([
         for resource in flatten([statement.Resource]) :
-        resource == aws_ecr_repository.function.arn || resource == aws_lambda_function.pilot.arn || (resource == "*" && flatten([statement.Action]) == ["ecr:GetAuthorizationToken"])
+        contains([aws_ecr_repository.function.arn, aws_lambda_function.pilot.arn, var.cut_worker.repository_arn, var.cut_worker.function_arn], resource) || (resource == "*" && flatten([statement.Action]) == ["ecr:GetAuthorizationToken"])
       ])
     ])
-    error_message = "Every TubDeployer grant names its own repository or its own function; only the registry sign-in, which has no resource, is on *."
+    error_message = "Every TubDeployer grant names the pilot's or the cut worker's repository or function; only the registry sign-in, which has no resource, is on *."
   }
 
   assert {

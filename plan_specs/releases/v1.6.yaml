@@ -29,9 +29,14 @@ spec:
   - id: epic-e38
     description: >-
       Epic E38 (Team Donations) goal is Succeeded.
-  - id: tagged
+  # PM amendment 2026-12-23: this replaces "Release tag v1.6.0 is pushed". A stable tag's number
+  # is a product number and plan labels only group epics
+  # (docs/process/branching-and-environments.md, Releases), so a tag called v1.6.0 would say
+  # nothing about this plan release.
+  - id: in-a-stable-release
     description: >-
-      Release tag v1.6.0 is pushed and CHANGELOG.md has a v1.6 section.
+      A published stable release's CHANGELOG.md section lists every epic of this plan release
+      under its complete epics.
   - id: gate
     description: >-
       Gate release-v1-6-gate is approved.
@@ -50,8 +55,8 @@ metadata:
 spec:
   gateType: review
   description: >-
-    Release review for v1.6 (Public team website): demo the release goal end to end, confirm CI green
-    on the release tag, and confirm no evidence-integrity regressions.
+    Release review for v1.6 (Public team website): demo the release goal end to end, confirm CI
+    green on the promotion's merge commit, and confirm no evidence-integrity regressions.
   reviewers:
   - user:charlie
 ---
@@ -66,7 +71,8 @@ metadata:
     debate/release: v1.6
 spec:
   description: >-
-    Release plan for v1.6: complete its epics, tag, and pass the release gate.
+    Release plan for v1.6: complete its epics, list them as complete in a stable release, and
+    pass the release gate.
   goalRef:
     name: release-v1-6
   series: v1
@@ -91,27 +97,53 @@ spec:
       inputs:
         goalRef: v1-e38-donations
         specRef: plan_specs/v1/e38-donations/epic.yaml
-    - id: tag-release
+    - id: close-out
       kind: Task
-      name: Tag and publish v1.6.0
+      name: Close out plan release v1.6
       description: >-
-        Update CHANGELOG.md, bump package versions, create the git tag, and publish release notes.
+        Set each epic Succeeded when its own criteria are met, and move it to the complete
+        epics in the CHANGELOG section of the next stable release. The stable tag itself is
+        cut as the Releases section of docs/process/branching-and-environments.md says,
+        under its product number.
       dependsOn:
       - e36
       - e37
       - e38
       acceptanceCriteria:
       - type: command_succeeds
-        name: Release tag exists
-        command: git
+        name: Epic E36 is Succeeded
+        command: uv
         args:
-        - rev-parse
-        - v1.6.0
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e36-team-website
+      - type: command_succeeds
+        name: Epic E37 is Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e37-calendar-and-announcements
+      - type: command_succeeds
+        name: Epic E38 is Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e38-donations
+      - type: custom
+        name: Listed as complete in a stable release
+        description: >-
+          The PM names the published stable release whose CHANGELOG.md section lists every
+          epic of this plan release as complete.
     - id: release-review
       kind: Gate
       name: v1.6 release review
       dependsOn:
-      - tag-release
+      - close-out
       gateRef:
         name: release-v1-6-gate
 status:

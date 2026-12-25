@@ -21,7 +21,26 @@ is public. So CI never runs the harness. The work is split in two halves:
 The file has one entry for every class that `config/model_routing.prod.yaml` routes. Each entry holds:
 
 * its model and `max_tokens`, which must equal the prod routing file's;
-* each prompt version that a call site sends on it.
+* each prompt version that a call site sends on it;
+* `prompt_routes`, when prod gives one of those prompts a route of its own (v1-e09-t30). No entry has it
+  today, because prod gives no prompt one.
+
+A recorded prompt route holds the provider, model, `max_tokens` and effort, under the class that pins the
+prompt. An example, for a card.select route:
+
+```yaml
+  complex_reasoning:
+    prompt_routes:
+      card.select:
+        provider: anthropic_api
+        model_id: claude-sonnet-5-5
+        max_tokens: 16384
+        effort: high
+```
+
+`PromotionManifest.consistency_problems` fails when a prompt route is in only one of the two files or any of
+the four fields differ, and the manifest is refused when a class records a route for a prompt it does not
+pin.
 
 `complex_reasoning` also names its golden evaluation's `report`. That is the committed replay report
 that measures the promoted state.
@@ -35,6 +54,9 @@ that measures the promoted state.
   also names the candidate's report under `golden_evaluation.report`.
 * **Moving a model** is the routing files plus the pin's `model_id` and `max_tokens`, in one pull
   request.
+* **Giving a prompt a route of its own in prod** is the prod routing file's `prompt_routes` plus the
+  manifest's, in one pull request. For a card prompt it also names a report recorded on that route
+  ([below](#promoting-a-card-prompt-route)).
 
 ## Making the candidate's report
 
@@ -54,14 +76,16 @@ card prompt versions from its own options, not from dev's profile: with none giv
 committed 1.1.0 hybrid (effort medium) with `--as-recorded` and its report. A recording needs the Claude
 key, which dev reads from `~/.debate-research/dev.env` since v1-e05-t25, or from the `.env` of the checkout
 it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
-The hybrid's report names both models, and the gate never measures it: prod routes no prompt on its
-own route, and `config/promoted.yaml` names no such report. A prod prompt route for a card prompt fails
-the check unless that report records it (step 7). To measure a candidate whose every prompt
+The hybrid's report names both models. Prod routes no prompt on its own route today, so
+`config/promoted.yaml` names no such report; the gate matches one once prod has the same routes (step 7,
+v1-e09-t30). To measure a candidate whose every prompt
 goes on `complex_reasoning`'s route, add `--routing-file config/model_routing.prod.yaml`, or a copy
 of dev's file without `prompt_routes`.
 
-Recording needs the dev Bedrock profile, `--max-cost`, and a day that is not a Wednesday. The
-recording, which calls the model:
+Recording needs the dev Bedrock profile and `--max-cost`. It may run on any day, Wednesdays included: it
+writes only to the operator's Mac, and so does cutting cards (the PM's ruling of 2026-12-23). What still
+never runs on a Wednesday, the weekly cloud run's day, is a write to a bucket, a Terraform plan or apply, a
+deploy, a change to the cloud run, a promotion or a tag. The recording, which calls the model:
 
 ```bash
 uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost 5
@@ -87,6 +111,11 @@ Its card rows and its dev and held-out aggregates must equal the per-split repor
 the replay reproduces both recordings. A card missing from the root stops the replay ("no recorded
 answer"); that card then needs recording, under the held-out rule below.
 
+**A report's name says which golden set it was scored on.** On version 2 it holds `__golden-2`, before any
+`__sample-N`; version 1's reports have no such part. The harness adds it by itself, refuses a set that
+[`versions.json`](../../tests/evals/card_spans/golden_sets/versions.json) does not list, and never writes over
+a report of another version (v1-e09-t37).
+
 Before committing, check that every string value in the report is an ID, enum, digest, version or
 date, as v1-e09-t03 did. Then commit the `.json` and the `.md`, and name the `.json` in
 `config/promoted.yaml`.
@@ -104,7 +133,8 @@ On every pull request into `main`, and on a dispatch of any branch:
    * `config/model_routing.*.yaml`;
    * `config/promoted.yaml`;
    * `config/eval_thresholds.yaml`;
-   * `tests/evals/baselines/card_spans/`.
+   * `tests/evals/baselines/card_spans/`;
+   * `tests/evals/card_spans/golden_sets/versions.json` and `tests/evals/card_spans/split.json`.
 2. **The head is consistent.** The head's `config/promoted.yaml` must agree with the head's prod
    routing file and lock.
 3. **Classes with no golden evaluation** are `high_volume`, `deep_audit`, `embeddings`, `rerank`, and
@@ -114,7 +144,8 @@ On every pull request into `main`, and on a dispatch of any branch:
    or `model.repair`'s own prod route (step 7), the repair prompt or the named report differ from main's, the report the head names must **match** the head's
    promoted state:
    * it is a replay of split `all`;
-   * its split digest is `tests/evals/card_spans/split.json`'s, and equals the baseline's;
+   * it was scored on the head's **current golden set and split**, by both digests in `versions.json`
+     (v1-e09-t37). A missing file, a version it does not know or a digest it does not list fails;
    * `card.select` and `card.markup` are at the head's pins, with the lock's body digests;
    * `model.repair`, when the report records it, is at its pin with its digest. A report without it is
      matched on the two card prompts, and the summary says `model.repair` is unchecked. When
@@ -122,7 +153,14 @@ On every pull request into `main`, and on a dispatch of any branch:
    * `route.model_id`, `max_tokens` and `temperature` (and `effort`) equal prod's
      `complex_reasoning`. The route's name, inference profile and region are ignored, which is why the
      Sonnet 4.6 baseline, recorded on `deep_audit`'s route, matches;
-   * `answered_by` is that one model.
+   * each card prompt's own route, and `model.repair`'s, is in both the report and prod's file or in
+     neither, with the same `model_id`, `max_tokens`, `temperature` and `effort` (v1-e09-t30);
+   * `answered_by` is the models those routes send card.select and card.markup to: with no prompt route,
+     `complex_reasoning`'s one model. `model.repair`'s own model may be there too, only when the report shows
+     a repair that goes to it (`run.repair_schemas`).
+
+   A baseline scored on another version of the golden set fails too, with nothing compared, and the summary
+   names both versions. [Moving the baseline](#moving-the-baseline-to-a-new-golden-set) is the way past it.
 
    A missing or unmatched report fails. The failure names what differs, names any committed report
    that would match, and gives the harness commands above.
@@ -130,21 +168,79 @@ On every pull request into `main`, and on a dispatch of any branch:
    `config/promoted.yaml` names, read from main, under **main's** `config/eval_thresholds.yaml`. So a
    pull request can neither rewrite its own baseline nor loosen its own thresholds. The job summary
    holds the table: baseline, candidate and change for every metric, split and event, with the gated
-   rows marked.
+   rows marked. Below it the summary lists every other committed report that matches the same promoted
+   state, with pass or fail and why. The verdict is the named report's alone: recordings of one state can
+   differ, so read the list before trusting one that passes.
 6. **A first promotion.** When `main` has no `config/promoted.yaml`, the candidate must still match.
    The absolute rules gate it (unsupported text and the event floors), with no 2-point comparison and
    no refusal comparison, and the summary says so.
 7. **Prompt routes** (v1-e09-t14). A prod routing file's `prompt_routes` give a prompt a route of its own,
    and its repair goes there too ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
    The summary lists each under **Prompt routes in `config/model_routing.prod.yaml`**, with the class route
-   it takes the place of and main's route for the same prompt (`none`, `the same`, or main's). For
-   `card.select`, `card.markup` or `model.repair` the check fails unless the report the head's
-   `config/promoted.yaml` names records that prompt on the same route (`prompt_routes.<prompt id>`: model,
-   `max_tokens`, `temperature`, `effort`): step 4 matches a report against `complex_reasoning`'s route
-   alone, so it never measured that route. A report that does record it still fails step 4's
-   `answered_by`, since the check does not yet match a report answered by two models. A prompt route for
-   any other prompt is gated by name only. Prod's routing file has no prompt route today, and
-   `packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` fails on one.
+   it takes the place of, main's route for the same prompt (`none`, `the same`, or main's) and the
+   provider. For `card.select`, `card.markup` or `model.repair` the check fails unless:
+   * the head's `config/promoted.yaml` records that route;
+   * the report it names records the prompt on the same route (step 4).
+
+   The provider is not compared with the report's: it decides the key and the data handling, not what was
+   measured. A difference is shown. Bedrock's model ids carry an `anthropic.` prefix, so a recording on the
+   first-party Claude API never matches a Bedrock route. A prompt route for any other prompt is gated by name
+   only here, and `test_promotion_manifest.py` holds it to the manifest.
+
+### Promoting a card prompt route
+
+Prod has no prompt route today. Matching a hybrid report does not make it pass: on 2026-12-21 every
+committed hybrid report of split `all` failed the held-out underline rule against main's baseline. A
+promotion needs all of these:
+
+1. **A report that passes under main's thresholds.** A threshold change has to reach `main` in an earlier
+   promotion ([below](#changing-thresholds-the-coach-approved-label)).
+2. **A provider prod can call.** `~/.debate-research/prod.env` refuses the Claude API key
+   ([claude-api-provider.md](claude-api-provider.md#rules-the-code-enforces)). The Bedrock grant
+   (`infrastructure/modules/bedrock_access`) reads the routing files' class routes only.
+3. **One pull request into `dev`** with prod's `prompt_routes`, the manifest's pin, `prompt_routes` and
+   report, and the call site's version constant.
+
+`packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` lets a prompt and its repair leave
+the class's route only when the manifest records it, and holds every other call to its class's.
+
+## Moving the baseline to a new golden set
+
+**A card promotion first needs this.** `main`'s baseline was scored on version 1 of the golden set, and the set is at
+version 2 (v1-e09-t37, the PM's rulings of 2026-12-22). The check never compares two versions, so until the
+baseline moves it refuses every change to a card prompt, its route or its repair prompt. A promotion that changes none
+of them passes as before, and the summary says the baseline is version 1's.
+
+**Nothing is recorded until a card promotion is planned.** The recording costs **about $2.04**, what the version 1
+report cost: all 30 cards, one sample, card.select and card.markup 1.1.0 on Sonnet 4.6. The saved version 1
+answers cannot be reused, because their repairs carried an answer schema that has changed since.
+
+1. **The operator records what `main` runs,** on `main`'s pins and prod's routing file, into a new cassettes root,
+   on any day. The commands below are for the state pinned today; check the versions against
+   `config/promoted.yaml` first.
+
+```zsh
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.1.0 --markup-version 1.1.0 --model-mode record --max-cost 3 --cassettes ~/.debate-intelligence/prod-baseline-golden-2/cassettes
+```
+
+   Then the replay, which makes no calls and writes the report to commit:
+
+```zsh
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.1.0 --markup-version 1.1.0 --cassettes ~/.debate-intelligence/prod-baseline-golden-2/cassettes
+```
+
+2. **One pull request into `dev`** commits the report and names it under `golden_evaluation.report`. The PM's new
+   floors can travel with it (below).
+3. **A baseline-only promotion carries it to `main`.** The check compares no scores. It passes only when:
+   * `main` and the head have the same card pins, prompt bodies, routes and repair prompt. **Any card change in the
+     same promotion fails,** so the new prompt or model needs a second one;
+   * the report is on the head's current golden set and split, and covers every card once;
+   * it matches `main`'s pins, repair prompt and routes exactly, the provider, inference profile, region and effort
+     included;
+   * no card is missing, refused or unsupported.
+
+   The summary says the baseline moved, from which report to which.
+4. **The next promotion can change a card,** compared on version 2 on both sides.
 
 ## The thresholds: `config/eval_thresholds.yaml`
 
@@ -159,10 +255,15 @@ These are the PM's rulings of 2026-12-03.
 
 * **Why held-out.** v1-e09-t09 tunes on dev. On `all`, dev gains can hide held-out losses: dev +5
   points and held-out −6 comes out at +1.3 on `all`.
-* **Why macro.** On held-out, `pf-021` holds 42% of the coach's selected characters, so a pooled
-  figure would be decided by one card.
+* **Why macro.** A pooled figure follows the longest cards. On held-out, `pf-021` held 42% of the coach's selected
+  characters in version 1 of the golden set. In version 2 `pf-003` and `policy-002` hold 47% between them.
 * **The floors** are the Sonnet 4.6 baseline of 2026-12-03 less 5 points, rounded down. They stay
   fixed when the baseline moves.
+* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`. The file has no such key
+  today, which means version 1. Against
+  a report on another version the check shows them and does not apply them. It refuses a card change until `main`'s
+  floors are the current version's. The PM rules on new ones once the version 2 baseline exists, and the file records
+  it: `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
 * **One held-out card is a tenth of the macro mean.** So a 2-point drop is one card losing 0.20 F1.
   The gate is meant to be conservative: a false fail is acceptable, a false pass is not.
 
@@ -201,7 +302,9 @@ git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
 uv run scripts/compare_evals.py gate --main-ref refs/remotes/origin/main --head-ref HEAD
 ```
 
-Compare any two committed reports under the committed thresholds; it exits 1 when a rule fails:
+Compare two committed reports of one golden set version under the committed thresholds. It exits 1 when a rule
+fails, and 2 when the two reports are of different versions or of one that is not listed (`--golden-sets`,
+the committed `versions.json` by default):
 
 ```bash
 uv run scripts/compare_evals.py compare --baseline tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6.json --candidate tests/evals/baselines/card_spans/card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json
@@ -214,7 +317,8 @@ more than that by chance alone, so before a prompt or model change is judged bet
 committed reports card by card (`v1-e09-t15`). The script pairs the cards both reports hold, gives
 each metric's mean difference with a 95% bootstrap interval resampled by article from a fixed seed,
 and calls a difference resolved only when its interval excludes 0. It reads committed reports alone
-and calls no model:
+and calls no model. It refuses reports of two golden set versions, and on version 2 it also prints held-out
+selection F1 without the one card whose selection is a tool's cut (`ld-019`), for information only:
 
 ```bash
 uv run scripts/compare_card_span_reports.py --baseline tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json --candidate tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__claude-sonnet-5-5+anthropic.claude-sonnet-4-6.json

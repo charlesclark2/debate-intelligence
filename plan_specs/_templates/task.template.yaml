@@ -28,6 +28,11 @@ spec:
     - kind: TaskRef
       name: <prerequisite-task-name>
       relation: dependsOn
+  # Tests (working agreement 12): a new test names a failure that no existing test catches; each behavior
+  # is tested once, at the lowest level; a replaced behavior's tests are deleted in the same pull request;
+  # no test loops over the project's own records; a one-off script gets one test at most, and both are
+  # deleted when its task closes. Evidence text, removals, access control and spending limits keep their
+  # thorough tests. The report states tests added, removed and seconds added.
   acceptanceCriteria:                   # 3-6 observable outcomes
     - id: ac1
       description: >-

@@ -37,6 +37,16 @@ account no longer had a second factor it may sign in with (PM ruling, 2026-10-20
   which school or which position a page was: the kind is all a record holds of where a member was
   (the PM's ruling of 2026-10-25), as a search record holds none of its words.
 
+## Cuts (`v1-e42-t02`, the PM's ruling of 2026-12-22, Q12)
+
+* `cut-requested`: written by the tub when a student asks for a card, before the worker is started. A
+  cut whose record cannot be written is not started.
+* `cut-finished`: written by the cut worker when its job ends, with `DONE` or the failure's code, and the
+  cost in millionths of a dollar or `cut_cost_unknown`.
+
+Each names the job by its id and says whether it was asked with a sentence or a link. Neither has a
+field the sentence, the link, a title or a word of the card could go into.
+
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.
 """
@@ -58,6 +68,8 @@ from debate_core.domain.landscape_pages import LandscapePage
 __all__ = [
     "AUDIT_FORMAT_VERSION",
     "CARD_REFERENCE_PATTERN",
+    "CUT_JOB_ID_PATTERN",
+    "CUT_OUTCOME_PATTERN",
     "MAX_DOWNLOAD_CARDS",
     "AuditAction",
     "AuditRecord",
@@ -72,6 +84,12 @@ Still 1 after `v1-e39-t07`, which adds actions and the `cards` field, and after 
 
 CARD_REFERENCE_PATTERN: Final = "^" + RECIPE_STORE_PATTERN.strip("^$") + "/[0-9a-f]{64}$"
 """`hsld26/<64 hex>`: a card as the pilot addresses it, the store and the cluster id in it."""
+
+CUT_JOB_ID_PATTERN: Final = "^[0-9a-f]{32}$"
+"""A cut job's id (`v1-e42-t02`): a hash, which says nothing of what was asked."""
+
+CUT_OUTCOME_PATTERN: Final = "^[A-Z][A-Z_]{1,39}$"
+"""How a cut ended: `DONE` for a verified card, or the failure's code."""
 
 MAX_DOWNLOAD_CARDS: Final = 30
 """The most cards one download holds (ADR-0019 (d), the download cart)."""
@@ -108,9 +126,14 @@ class AuditAction(StrEnum):
     CARD_COPIED = "card-copied"
     CARDS_DOWNLOADED = "cards-downloaded"
     LANDSCAPE_VIEWED = "landscape-viewed"
+    CUT_REQUESTED = "cut-requested"
+    CUT_FINISHED = "cut-finished"
 
 
 _ONE_CARD: Final = frozenset({AuditAction.CARD_VIEWED, AuditAction.CARD_COPIED})
+_CUTS: Final = frozenset({AuditAction.CUT_REQUESTED, AuditAction.CUT_FINISHED})
+_JOB_ID: Final = re.compile(CUT_JOB_ID_PATTERN)
+_OUTCOME: Final = re.compile(CUT_OUTCOME_PATTERN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +157,16 @@ class AuditRecord:
     """The snapshot of the landscape bundle a page showed."""
     page: LandscapePage | None = None
     """Which kind of landscape page was shown, never which school or position."""
+    cut_job: str | None = None
+    """The cut job's id."""
+    cut_input: str | None = None
+    """What a cut was asked with: `sentence` or `link`, never either's words."""
+    cut_outcome: str | None = None
+    """How a cut ended: `DONE`, or its failure's code."""
+    cut_cost_microusd: int | None = None
+    """What a finished cut cost, in millionths of a dollar. Absent when :attr:`cut_cost_unknown`."""
+    cut_cost_unknown: bool = False
+    """Whether a finished cut's cost could not be known: said outright, so it is never read as 0."""
 
     def __post_init__(self) -> None:
         if self.count is not None and self.count < 0:
@@ -150,6 +183,30 @@ class AuditRecord:
         if self.action is AuditAction.SEARCHED and (self.count is None or self.account_subject is not None):
             raise ValueError("a searched record carries its result count, and no account")
         self._check_landscape_fields()
+        self._check_cut_fields()
+
+    def _check_cut_fields(self) -> None:
+        finished = (self.cut_outcome, self.cut_cost_microusd)
+        if self.action not in _CUTS:
+            if (self.cut_job, self.cut_input, *finished) != (None,) * 4 or self.cut_cost_unknown:
+                raise ValueError(f"a {self.action.value} record names no cut")
+            return
+        if self.cut_job is None or _JOB_ID.fullmatch(self.cut_job) is None:
+            raise ValueError("a cut is named by its job id")
+        if self.cut_input not in {"sentence", "link"}:
+            raise ValueError("a cut was asked with a sentence or a link")
+        if self.count is not None or self.account_subject is not None or self.actor_subject is None:
+            raise ValueError("a cut's record names who asked for it, and no count or other account")
+        if self.action is AuditAction.CUT_REQUESTED:
+            if finished != (None, None) or self.cut_cost_unknown:
+                raise ValueError("a cut that was only requested has no outcome or cost")
+            return
+        if self.cut_outcome is None or _OUTCOME.fullmatch(self.cut_outcome) is None:
+            raise ValueError("a finished cut names its outcome's code")
+        if (self.cut_cost_microusd is None) is not self.cut_cost_unknown:
+            raise ValueError("a finished cut gives its cost, or says it is unknown")
+        if self.cut_cost_microusd is not None and self.cut_cost_microusd < 0:
+            raise ValueError("a cost is never negative")
 
     def _check_landscape_fields(self) -> None:
         bundle = (self.caselist, self.snapshot)
@@ -187,4 +244,10 @@ class AuditRecord:
             fields["snapshot"] = self.snapshot.isoformat()
         if self.page is not None:
             fields["page"] = self.page.value
+        for name in ("cut_job", "cut_input", "cut_outcome", "cut_cost_microusd"):
+            value = getattr(self, name)
+            if value is not None:
+                fields[name] = value
+        if self.cut_cost_unknown:
+            fields["cut_cost_unknown"] = True
         return json.dumps(fields, sort_keys=True, separators=(",", ":"))

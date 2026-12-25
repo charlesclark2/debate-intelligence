@@ -28,6 +28,7 @@ from typing import Final
 from debate_core.application.errors import DomainError
 
 __all__ = [
+    "CARD_CUTTING_GROUP",
     "EMAIL_SECOND_FACTOR_GROUP",
     "TEMPORARY_PASSWORD_ALPHABET",
     "USERNAME_PATTERN",
@@ -50,6 +51,10 @@ class Role(StrEnum):
 
 EMAIL_SECOND_FACTOR_GROUP: Final = "email-second-factor"
 """The group whose members may sign in with a verified email as their only second factor."""
+
+CARD_CUTTING_GROUP: Final = "card-cutting"
+"""The group whose members may cut cards on the web, once it is open (`v1-e42-t03`). A coach needs no
+grant. `v1-e42-t09` makes the group and gives it."""
 
 USERNAME_PATTERN: Final = re.compile(r"[a-z0-9.]{3,32}")
 """A whole username: 3 to 32 lowercase letters, digits and dots."""

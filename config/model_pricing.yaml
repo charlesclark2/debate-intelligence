@@ -35,10 +35,18 @@
 # 2026-12-11 (v1-e05-t23 ac4), per million tokens: Claude Sonnet 5.5 $2 input and $10 output; Claude
 # Haiku 5.5 $0.10 and $0.50 for prompts up to 100,000 tokens, and $0.50 and $2.50 for prompts over
 # 100,000 tokens, which price the whole call. Prompt-cache rates are not entered: nothing caches.
+# Claude Sonnet 5.6's was read off the same page on 2026-12-21 (v1-e09-t36): $2 input and $10 output
+# per million tokens, Sonnet 5.5's price, with no higher price for a long prompt.
 
 version: 1
 
 models:
+  claude-sonnet-5-6:
+    input_usd_per_1k_tokens: 0.002
+    output_usd_per_1k_tokens: 0.01
+    as_of: 2026-12-21
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+
   claude-sonnet-5-5:
     input_usd_per_1k_tokens: 0.002
     output_usd_per_1k_tokens: 0.01

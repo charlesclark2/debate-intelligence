@@ -1,0 +1,102 @@
+# TASK v1-e42-t07-links-lead-to-public-addresses-only - The article fetcher connects only to public addresses, whatever name a link uses
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t07-links-lead-to-public-addresses-only
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The article fetcher connects only to public addresses, whatever name a link uses"
+spec:
+  # Filed 2026-12-17 on the PM's approval of ADR-0021's spec changes (v1-e42-t01): t02 split, this half first.
+  description: >-
+    The fetcher refuses localhost and private addresses written as numbers, and does not look up
+    what a name resolves to (_non_public_host in integrations/http_fetcher.py). A link whose name
+    points at 127.0.0.1 or a private network is fetched. That matters little on the coach's Mac and
+    is a way into the worker once students submit links. For every request, and again at every
+    redirect and for robots.txt: resolve the name, refuse it if any address it resolves to is not
+    public (IPv4 and IPv6, IPv4-mapped IPv6 included), and connect to the address that was checked,
+    so a name that changes its answer between the check and the connection gains nothing, with the
+    host name still used for TLS and the Host header. Add a setting, off by default and turned on by
+    the cut worker, that allows the standard ports only and refuses a link with a user name or
+    password in it. The refusal is the existing non-public-address failure. It names the host and no
+    address.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.retrieval
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/runbooks
+      # PM ruling 2026-12-21 (Q2 of this task's proposal): the pinned connection imports httpcore,
+      # declared in debate_core's `http` extra, and debate_cli's installation test pins the
+      # fetcher's third-party imports. Added by the session, as the ruling asked.
+      - packages/debate_core/pyproject.toml
+      - uv.lock
+      - packages/debate_cli/tests
+    forbidden:
+      - "A live network call or a live name lookup in a test"
+      - "A connection to an address other than the one checked"
+      - "A weaker robots, redirect or size rule than today's"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t01-web-cutting-adr-and-proposal
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e04-t02-http-fetcher
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A name that resolves to a loopback, private, link-local or other non-public address is
+        refused before any connection, on the first request, on a redirect and for robots.txt, by
+        tests shown failing first.
+    - id: ac2
+      description: >-
+        The connection goes to the address that was checked even when a second lookup would answer
+        differently, and TLS still checks the host name, by tests on a fake resolver.
+    - id: ac3
+      description: >-
+        With the setting on, a port other than 80 or 443 and a link holding credentials are refused;
+        with it off, neither is refused on those grounds. Every earlier fetcher test still passes.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t07-links-lead-to-public-addresses-only-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The fetcher resolves each name, refuses a non-public address and connects to the one it checked.
+  goalRef:
+    name: v1-e42-t07-links-lead-to-public-addresses-only
+  graph:
+    nodes:
+      - id: public-address-check
+        kind: Task
+        name: Public addresses only
+        description: >-
+          The fetcher resolves each name, refuses a non-public address and connects to the one it
+          checked.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Fetcher tests pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/test_http_fetcher.py]
+status:
+  phase: Pending

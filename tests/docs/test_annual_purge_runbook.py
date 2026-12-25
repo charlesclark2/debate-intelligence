@@ -545,6 +545,8 @@ RETENTION_ROWS: Final = {
     "Team files built from disclosed cards": "Team files built from disclosed cards",
     "The student search pilot's index": "The student search pilot's index",
     "The student search pilot's access audit": "The pilot's access audit",
+    "A student's web cut (E42)": "A student's web cut on the tub",
+    "The article fetched for a web cut (E42)": "The article fetched for a web cut",
     "The weekly cloud run's working copy": WORKING_COPIES,
     "A one-off backfile import's working copy": WORKING_COPIES,
     "A working copy restored on the operator's machine": "A working copy restored on this Mac",

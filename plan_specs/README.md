@@ -18,7 +18,9 @@ Major version (V1 / V2 / V3)
 * **An epic never crosses a major version** and targets a single minor release. Every
   task in an epic ships in that epic's release.
 * **Releases** are the incremental in-season drops. A release is done when all of its
-  epics' Goals are `Succeeded`, the tag is pushed, and its review Gate is approved.
+  epics' Goals are `Succeeded`, a published stable release's CHANGELOG section lists them as
+  complete, and its review Gate is approved. A release's label (`v1.4`) groups epics and is not a
+  stable tag's number: see [Releases](../docs/process/branching-and-environments.md#releases).
 * Tasks may depend on tasks from *earlier or the same* release in any epic, never on a
   later release.
 

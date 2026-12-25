@@ -41,6 +41,8 @@ from debate_core.application.evidence_search import EvidenceSearchService
 from debate_core.application.ports.search_index import IndexedOccurrence, SearchDocument
 from debate_core.domain.caselist import Event, Side
 from debate_core.domain.evidence_search import SearchFilters, parse_passage, parse_query
+from debate_core.domain.search_index import IndexedFormattingSpan
+from debate_core.domain.style_profile import RunEmphasis
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 
@@ -127,7 +129,9 @@ def synthetic_documents(count: int, seed: int = 39) -> Iterator[SearchDocument]:
             read_aloud=read_aloud,
             text=text,
             completeness="FULL",
-            formatting_spans=(),
+            # The read-aloud is the underlined opening, as a parsed card's is: since format 5 the writer
+            # refuses a read-aloud its spans do not give, which a card page recomputes (v1-e39-t35).
+            formatting_spans=(IndexedFormattingSpan(RunEmphasis.UNDERLINE, 0, len(read_aloud)),),
             font_size_spans=(),
             sides=() if camp else (sides[event][doc_id % 2],),
             first_seen=None if camp else day,

@@ -30,6 +30,13 @@ spec:
     the data-use policy the coach approves. t01 decides the shape in ADR-0021; the tasks after it
     may be amended by that ADR. V2's E13 (async jobs) and E14 (web cut-a-card) replace its pieces
     later; the ADR says which.
+    (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) ADR-0021's questions are ruled, each
+    as recommended. A link always comes with a sentence (Q5). Card types are offered on the web only
+    after a promotion that follows v1-e09-t30 (Q6). t07, split from t02, comes before it.
+    (PM ruling 2026-12-22, Q1 of v1-e42-t02's proposal.) t08, also split from t02, is the worker in
+    AWS and comes after it. t03 waits for both.
+    (PM ruling 2026-12-23, Q1 of v1-e42-t03's proposal.) t09, split from t03, is the coach's
+    commands, their permissions and the budget split. t04 waits for both.
   priority: 2
   constraints:
     majorVersion: v1
@@ -115,6 +122,34 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t01-web-cutting-adr-and-proposal
+    - id: ext-v1-e04-t02-http-fetcher
+      kind: External
+      name: 'Prerequisite from E04: Polite HTTP fetcher'
+      description: >-
+        Cross-epic prerequisite owned by v1-e04-article-retrieval.
+      inputs:
+        goalRef: v1-e04-t02-http-fetcher
+        specRef: plan_specs/v1/e04-article-retrieval/t02-http-fetcher.yaml
+    - id: t07
+      kind: Task
+      name: 'The article fetcher connects only to public addresses, whatever name a link uses'
+      description: >-
+        The article fetcher resolves each name and connects only to public addresses.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml
+        goalRef: v1-e42-t07-links-lead-to-public-addresses-only
+      dependsOn:
+      - t01
+      - ext-v1-e04-t02-http-fetcher
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t07-links-lead-to-public-addresses-only reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t07-links-lead-to-public-addresses-only
     - id: t02
       kind: Task
       name: 'A cut job: the tub accepts a sentence or a link, runs find and cut in a worker, and keeps the result'
@@ -126,6 +161,7 @@ spec:
       dependsOn:
       - t01
       - ext-v1-e08-t31-one-sentence-finds-and-cuts-the-card
+      - t07
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t02-cut-jobs-api-and-runner reports phase Succeeded
@@ -135,6 +171,27 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t02-cut-jobs-api-and-runner
+    # PM ruling, 2026-12-22 (Q1 of v1-e42-t02's proposal): the worker's Terraform, image, deploy script
+    # and runbook, split from t02.
+    - id: t08
+      kind: Task
+      name: 'The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod'
+      description: >-
+        The cut worker's Terraform, image, deploy script and runbook.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml
+        goalRef: v1-e42-t08-the-cut-worker-in-aws
+      dependsOn:
+      - t02
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t08-the-cut-worker-in-aws reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t08-the-cut-worker-in-aws
     - id: t03
       kind: Task
       name: 'Web cuts stop at each student''s cap and the team''s daily cap, under the environment''s backstop'
@@ -145,6 +202,7 @@ spec:
         goalRef: v1-e42-t03-spend-caps-and-rate-limits
       dependsOn:
       - t02
+      - t08
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t03-spend-caps-and-rate-limits reports phase Succeeded
@@ -154,6 +212,28 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t03-spend-caps-and-rate-limits
+    # PM ruling, 2026-12-23 (Q1 of v1-e42-t03's proposal): the commands, permissions and budgets, split
+    # from t03.
+    - id: t09
+      kind: Task
+      name: 'The coach''s cutting commands, their permissions, and the budget the web''s share comes out of'
+      description: >-
+        The coach's commands, their permissions and the budget split.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml
+        goalRef: v1-e42-t09-the-coachs-cutting-commands
+      dependsOn:
+      - t03
+      - t08
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t09-the-coachs-cutting-commands reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t09-the-coachs-cutting-commands
     - id: ext-v1-e09-t17-card-type-guidance-oracle-experiment
       kind: External
       name: 'Prerequisite from E09: Cutting guidance chosen by card type is tested with the coach''s labels before it is wired to --need'
@@ -162,6 +242,14 @@ spec:
       inputs:
         goalRef: v1-e09-t17-card-type-guidance-oracle-experiment
         specRef: plan_specs/v1/e09-v1-quality-pilot/t17-card-type-guidance-oracle-experiment.yaml
+    - id: ext-v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      kind: External
+      name: 'Prerequisite from E09: A cut is one unbroken passage: nothing between its first and last word is left out'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t43-a-cut-never-leaves-text-out-of-its-middle.yaml
     - id: t04
       kind: Task
       name: 'The Cut a card page: paste a sentence or link, watch the job, copy or download the card'
@@ -173,7 +261,9 @@ spec:
       dependsOn:
       - t02
       - t03
+      - t09
       - ext-v1-e09-t17-card-type-guidance-oracle-experiment
+      - ext-v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t04-cut-pages reports phase Succeeded
@@ -218,6 +308,22 @@ spec:
       inputs:
         goalRef: v1-e09-t29-v1-promoted-from-dev-to-main
         specRef: plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml
+    - id: ext-v1-e37-t20-a-page-on-students-and-ai
+      kind: External
+      name: 'Prerequisite from E37: A short page on students and AI, linked in the website''s footer'
+      description: >-
+        Cross-epic prerequisite owned by v1-e37-calendar-and-announcements.
+      inputs:
+        goalRef: v1-e37-t20-a-page-on-students-and-ai
+        specRef: plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml
+    - id: ext-v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      kind: External
+      name: 'Prerequisite from E09: Text inside an article is never dropped without a word: boxes, sidebars and epigraphs are kept or named'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml
     - id: t06
       kind: Task
       name: 'The student pilot''s five testers cut cards on prod, and the go or no-go for the team is recorded'
@@ -230,6 +336,8 @@ spec:
       - t05
       - ext-v1-e39-t10-pilot-smoke-and-review
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
+      - ext-v1-e37-t20-a-page-on-students-and-ai
+      - ext-v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t06-pilot-extension-for-web-cutting reports phase Succeeded
@@ -239,5 +347,34 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t06-pilot-extension-for-web-cutting
+    - id: ext-v1-e09-t42-author-credentials-are-found-far-more-often
+      kind: External
+      name: 'Prerequisite from E09: Author credentials are found far more often, each from a page that states them'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t42-author-credentials-are-found-far-more-often
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml
+    - id: t10
+      kind: Task
+      name: 'A student''s web card carries the author''s credentials, as the coach''s cuts do'
+      description: >-
+        The cut worker writes credentials as the coach's cuts do, and prod's steps to allow
+        it are ruled.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml
+        goalRef: v1-e42-t10-a-students-card-carries-the-authors-credentials
+      dependsOn:
+      - ext-v1-e09-t42-author-credentials-are-found-far-more-often
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t10-a-students-card-carries-the-authors-credentials reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t10-a-students-card-carries-the-authors-credentials
 status:
   phase: Pending

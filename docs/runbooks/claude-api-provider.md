@@ -28,6 +28,9 @@ Dev's class routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x model
 and its repair, go to Sonnet 5.5 on this provider by a route of its own
 ([prompt routes](#a-prompt-on-a-route-of-its-own-prompt_routes)). An evaluation reads the candidate routes
 by name (`--routing-file config/candidate_routing.claude-5-5.yaml`).
+`config/candidate_routing.claude-5-6.yaml` is dev's file with card.select on Claude Sonnet 5.6
+(v1-e09-t36). Name an effort on every Claude route: Sonnet 5.6's own default is medium where Sonnet
+5.5's is high, and `scripts/run_card_span_eval.py` refuses to record on a route that leaves it out.
 
 ## The API key (`anthropic_api`)
 
@@ -233,12 +236,15 @@ Since v1-e09-t14 the checks read prompt routes too:
   A prompt on its class's route, card.markup and cite.choose on dev, has no row.
 * The first call above asks each prompt route's Claude model.
 * `doctor --claude` checks Claude Platform on AWS in a prompt route's region as well as a class route's.
-* The prompt-promotion check names prod's prompt routes, and fails one for a card prompt that the card
-  report was not matched against ([prompt-promotion.md](prompt-promotion.md#what-the-check-does), step 7).
+* The prompt-promotion check names prod's prompt routes, and fails one for a card prompt that the manifest
+  does not record or the card report was not recorded on
+  ([prompt-promotion.md](prompt-promotion.md#what-the-check-does), step 7).
+* The promotion manifest records prod's prompt routes, and its consistency check fails when the two files
+  differ (v1-e09-t30).
 
-Two still do not: the Bedrock first call (`debate_core.integrations.bedrock.first_call`) asks the class
-routes' Bedrock models only, and the promotion manifest's consistency check reads the prod file's class
-routes only. Prod's routing file has no prompt route, and `test_prod_routes_hold.py` fails on one.
+One still does not: the Bedrock first call (`debate_core.integrations.bedrock.first_call`) asks the class
+routes' Bedrock models only (v1-e41-t34). Prod's routing file has no prompt route, and
+`test_prod_routes_hold.py` fails on one the manifest does not record.
 
 A run whose routing file has a prompt route on `anthropic_api` needs the key, as a class route on it
 does. Until a dev build with v1-e05-t25 is installed, the coach runs the installed dev build from

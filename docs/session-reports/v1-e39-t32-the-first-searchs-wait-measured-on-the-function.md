@@ -519,3 +519,297 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 - Build accepted: 22 of 22 mutants caught; the affected set passed (9,162 + 42).
 - Open: round two after the next dev deploy (per-part times); the PM picks the load fix from it. The
   Goal stays `InProgress`.
+
+## Resumed 2026-12-17: round two, starting with which image dev runs
+
+Session status: PARTIAL. Round two has not run yet, so ac1 stays open and the Goal stays
+`InProgress`.
+
+**The sync.** `scripts/task resume` built this branch from origin/dev at `d1424f5` (PR #1060). After
+`git fetch origin` it is 0 commits behind, so there was nothing to bring in. t32's own merge into dev is
+`842c105` (PR #1057), and the commit that adds the per-part line is `2c47d65`.
+
+**Does dev's function run an image with t32's timing? Not yet known for certain; the evidence says no.**
+* The newest `debate-dev-tub` image this Mac has built (`docker image ls`, local and read-only) is
+  `0d81c542b7bfa23d1f1d815a9c8dcfd66e408ab7`, built 2026-11-12. `scripts/tub_deploy.sh` builds every
+  image on the operator's Mac and tags it with its commit, so a deploy since t32 merged would normally
+  have left a newer image here.
+* Round one, at 06:03 UTC today, found no `load parts` line, so dev ran a pre-t32 image then.
+* Which image the function runs is the function's to say, and that is an AWS read, so it goes to the
+  operator (block R2-1 below). The block names the image's digest, its commit tag and push time, and
+  whether that commit holds `2c47d65`. If it says LACKS, the next block is the dev deploy. If it says
+  HOLDS, the next block is round two itself.
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the first search's wait on dev's function measured and recorded against ADR-0019 (c) 7, and ruled by the PM | NOT RUN | Round one is recorded above. Round two (the per-part times) waits for a dev image that holds `2c47d65`: block R2-1, then the deploy if needed, then the round |
+| Node: `uv run pytest packages/debate_api/tests -k "cold or first_search"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_api/tests -k "cold or first_search" -q` → `5 passed in 6.94s` (on `d1424f5`) |
+| Affected set after the sync | PASS | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` → `389 passed in 65.64s`, `Affected set: 11 test files, pytest exited 0 after 67 s.`, `Slow tests: none of the selected files holds one this run takes.` (the always-run files; the branch changes nothing yet) |
+
+### Operator follow-ups (round two)
+
+**Block R2-1: which image dev's function runs.** Read-only, `debate-admin`, a few seconds; run it from
+this task's worktree, which holds dev's history. It prints `image`, `tags ... pushed ...`, then one
+verdict line:
+* `HOLDS t32's timing: commit <sha>` means round two can run on the image as it is.
+* `LACKS t32's timing: commit <sha> is before 2c47d65` means dev needs a deploy first.
+* `... is not in this clone` means run `git fetch origin` in the worktree and repeat.
+
+Paste the four lines back.
+
+```bash
+cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e39-t32-the-first-searchs-wait-measured-on-the-function"; U="$(aws lambda get-function --profile debate-admin --region us-east-1 --function-name debate-dev-tub --query 'Code.ResolvedImageUri' --output text)"; echo "image ${U}"; D="${U##*@}"; T="$(aws ecr describe-images --profile debate-admin --region us-east-1 --repository-name debate-dev-tub --image-ids imageDigest="${D}" --query 'imageDetails[0].imageTags' --output text)"; P="$(aws ecr describe-images --profile debate-admin --region us-east-1 --repository-name debate-dev-tub --image-ids imageDigest="${D}" --query 'imageDetails[0].imagePushedAt' --output text)"; echo "tags ${T}; pushed ${P}"; C="${T%%[[:space:]]*}"; C="${C%%-uncommitted-*}"; if git cat-file -e "${C}^{commit}" 2>/dev/null; then if git merge-base --is-ancestor 2c47d65 "${C}"; then echo "HOLDS t32's timing: commit ${C}"; else echo "LACKS t32's timing: commit ${C} is before 2c47d65"; fi; else echo "commit ${C} is not in this clone"; fi
+```
+
+**R2-1's answer** (operator, 2026-12-17): dev's function runs
+`debate-dev-tub@sha256:ef3f45026fbdda77190aad7b020b45ea53b56114c56b338a91b0ffd60d3b2fd6`, tagged
+`0d81c542b7bfa23d1f1d815a9c8dcfd66e408ab7`, pushed 2026-11-12T00:02:30-06:00. The block's verdict:
+`LACKS t32's timing: commit 0d81c542... is before 2c47d65`. So dev is deployed first.
+
+**Where the deploy is built.** The image is tagged with the checkout's commit, so it is built from
+`tub-deploy-dev`, the worktree the 2026-11-12 deploy used. That worktree is clean (no `git status
+--porcelain` lines) and still at `0d81c54`. It is moved to `d1424f5`, origin/dev's head, which holds
+`2c47d65` and whose affected set passed above. It is not built from this task branch, whose report
+commit is not on dev. The dry run comes first, then the deploy (working agreement 11).
+
+**Block R2-2: the dry run.** About 4 minutes: `uv sync`, then the image build. Docker Desktop must be
+running. No AWS call and no push.
+
+The block stops, with a message, on any of these:
+* the worktree has local changes;
+* Docker is not running;
+* `TUB_DEPLOY_PROFILE` is set, since the deploy must use its own profile.
+
+Success looks like `checkout d1424f5a44b2e3b8d46d249b545935e03600e34f, holds 2c47d65`, then
+`Dry run complete. debate-dev-tub:d1424f5a44b2e3b8d46d249b545935e03600e34f built; nothing was pushed
+and no AWS call was made.` and `exit 0`. A tag carrying `-uncommitted-` means the checkout was not
+clean: stop there. Paste the last lines back.
+
+```bash
+cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/tub-deploy-dev"; if [ -n "$(git status --porcelain)" ]; then echo "STOP: tub-deploy-dev has local changes"; elif ! docker info > /dev/null 2>&1; then echo "STOP: Docker is not running; start Docker Desktop and run this again"; elif env | grep -q '^TUB_DEPLOY_PROFILE='; then echo "STOP: TUB_DEPLOY_PROFILE is set; unset it first"; else git fetch --quiet origin && git checkout --quiet --detach d1424f5a44b2e3b8d46d249b545935e03600e34f && git merge-base --is-ancestor 2c47d65 HEAD && echo "checkout $(git rev-parse HEAD), holds 2c47d65" && uv sync --all-packages --quiet && scripts/tub_deploy.sh dev --dry-run; echo "exit $?"; fi
+```
+
+The deploy itself (R2-3) follows once the dry run's lines are back, then round two's two blocks.
+
+**R2-2's answer** (operator, 2026-12-17): `checkout d1424f5a44b2e3b8d46d249b545935e03600e34f, holds
+2c47d65`; both wheels built; `Dry run complete. debate-dev-tub:d1424f5a44b2e3b8d46d249b545935e03600e34f
+built; nothing was pushed and no AWS call was made.`; `exit 0`. The tag carries no `-uncommitted-`.
+
+**What else reaches dev with this deploy.** The function moves from `0d81c54` to `d1424f5`, 365 commits.
+Read from git (`git diff --stat 0d81c54 d1424f5 -- packages/debate_api/src infrastructure ...`), the app
+changes in them are t18's backfile seasons (`8b6e712`, PR #912) and t32's timing line. Neither stops
+the new image from starting on the function as it is configured now:
+* t18's `TUB_EARLIER_SEASONS` is optional. Unset, the search page is today's. Set, as t18's Terraform
+  sets it on dev (`hspolicy25,hsld25,hspolicy24,hsld24`), each season's index is read only when a
+  student picks it. A default search still loads `current.json`'s index, which is what round two
+  measures.
+* The index source still reads `reports/tub/search/current.json`. t18 only added a pointer key per
+  season.
+* No other Terraform change touches the function (`infrastructure/modules/evidence_search/main.tf`
+  changes only that variable).
+
+If `/healthz` fails after the push, the function still names the new digest. The image to go back to
+is the one R2-1 read: `debate-dev-tub@sha256:ef3f45026fbdda77190aad7b020b45ea53b56114c56b338a91b0ffd60d3b2fd6`.
+
+**Block R2-3: the dev deploy.** About 3 minutes: the script builds again (cached), pushes as
+`debate-dev-tub-deployer`, points `debate-dev-tub` at the new digest, and checks `/healthz` through
+CloudFront. The cost is one image in ECR, a few cents a month. The deployer profile needs a live sign-in
+(`aws sso login --sso-session debate`); the script says so if it has none.
+
+The block stops, with a message, if `tub-deploy-dev` is not at `d1424f5`, has local changes, Docker is
+not running, or `TUB_DEPLOY_PROFILE` is set. Success ends with `{"status":"ok"}`,
+`Deployed d1424f5a44b2e3b8d46d249b545935e03600e34f to dev: https://tub.dev.wfbdebate.com/`, a
+`Function debate-dev-tub runs ...@sha256:<digest>` line and `exit 0`.
+
+```bash
+cd "${HOME}/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/tub-deploy-dev"; if [ "$(git rev-parse HEAD)" != "d1424f5a44b2e3b8d46d249b545935e03600e34f" ]; then echo "STOP: tub-deploy-dev is not at d1424f5"; elif [ -n "$(git status --porcelain)" ]; then echo "STOP: tub-deploy-dev has local changes"; elif ! docker info > /dev/null 2>&1; then echo "STOP: Docker is not running; start Docker Desktop and run this again"; elif env | grep -q '^TUB_DEPLOY_PROFILE='; then echo "STOP: TUB_DEPLOY_PROFILE is set; unset it first"; else scripts/tub_deploy.sh dev; echo "exit $?"; fi
+```
+
+The deploy replaces every environment, so round two is cold as long as nobody else uses dev between the
+deploy and the searches. Round two's first block (the start time and the two-tab searches) follows once
+the deploy's last lines are back.
+
+**R2-3's answer** (operator, 2026-12-17): pushed
+`debate-dev-tub@sha256:1782bf3a380e08353c2b0d0c206ae4bc802ff2d7d1b832adb5b74a46eadda888` as
+`debate-dev-tub-deployer`; `/healthz` answered `{"status":"ok"}`; `Deployed
+d1424f5a44b2e3b8d46d249b545935e03600e34f to dev`; `exit 0`. Dev's function now runs an image that holds
+`2c47d65`, t32's per-part line.
+
+**Block R2-4: the start time, then the two-tab searches.** About a second for the block. Run it before
+anyone uses dev, so the first searches load the index cold. It prints a `start` line. Then, in Chrome:
+
+1. Open `https://tub.dev.wfbdebate.com/` and sign in.
+2. Open a second tab on its `/search` page.
+3. Open DevTools' Network panel in tab 1, and search `nuclear war` there.
+4. Within three seconds, while tab 1 is still waiting, search `climate change` in tab 2.
+5. When both result pages show, note tab 1's search request's *Waiting for server response* and its
+   total, from the request's Timing tab.
+
+```bash
+cd "${HOME}"; date -u +%s > "${HOME}/first-search-start-seconds"; echo "start $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+The read (R2-5) follows once the `start` line and tab 1's two figures are back.
+
+**R2-4's answer** (operator, 2026-12-17): the round started at 2026-12-17T18:09:02Z. Tab 1's DevTools
+showed 206 ms waiting for the server, which no cold load can produce; R2-5's read below says why.
+
+**R2-5: the read** (the runbook's read block, run from this worktree, read-only, `debate-admin`).
+Its output, whole (it holds no card, school or team):
+
+```text
+Environment 1: the first search after the environment had served another request (case i)
+  cold start: Init Duration 2270 ms, on an earlier request
+  index ff205f4a3c8344b2: 1349345280 SQLite bytes from a 500731041-byte object
+  index load: 10.82 s
+  load parts: manifest 78 ms, reading the object 1006 ms, gunzip 6806 ms, object sha256 409 ms, file sha256 950 ms, file writes 1551 ms, open 20 ms
+  query: none in this request (another page loaded the index); the rest of the request: 266 ms
+  first search: 11.09 s, against ADR-0019 (c) 7's 8 s: over by 3.09 s
+  load per GB of SQLite: 8.02 s; at 1700000000 bytes: load 13.63 s, first search 13.90 s, over 8 s by 5.90 s
+Environment 2: a search as a new environment's first request (case ii)
+  cold start: Init Duration 2296 ms, on this request
+  index ff205f4a3c8344b2: 1349345280 SQLite bytes from a 500731041-byte object
+  index load: 10.58 s
+  load parts: manifest 51 ms, reading the object 765 ms, gunzip 6853 ms, object sha256 458 ms, file sha256 937 ms, file writes 1515 ms, open 2 ms
+  query: 29 ms; the rest of the request: 284 ms
+  first search: 10.89 s, against ADR-0019 (c) 7's 8 s: over by 2.89 s; with the cold start: 13.19 s
+  load per GB of SQLite: 7.84 s; at 1700000000 bytes: load 13.33 s, first search 13.64 s, over 8 s by 5.64 s
+First searches measured: 2, on 2 environments in the window.
+exit 0
+```
+
+**The parts.** Each environment's seven parts add up to its load to the millisecond (10,820 ms and
+10,581 ms). Gunzip is most of it in both: 6,806 and 6,853 ms, 63% and 65% of the load. The rest:
+file writes 1.5 s, the file's sha256 0.9 s, reading the object 0.8 to 1.0 s, the object's sha256 0.4 to
+0.5 s, the manifest and open under 0.1 s. The index is round one's (`ff205f4a3c8344b2`), and the loads
+match round one's within 0.6 s (10.94 and 11.39 s there).
+
+**Environment 1's load came from a request with no `search answered` line.** Only a search or a card
+page loads the index (`search_pages.py`: `search_page` leases only with words, and always logs the
+query; `card_page` leases without one). So the request that loaded environment 1's index was either
+not a search, or a search whose query line did not land in it. Tab 1's 206 ms then fits a search on
+an environment already holding the index. Which request it was is read next (R2-6), from each
+request's shape only: its time, duration, cold start, and each line's level and logger, never its text.
+
+**R2-6: each request's shape.** A one-off read (`request_shapes.py`, in the session's scratchpad, not
+committed; tried first on hand-written events with a planted `WARNING` text, which it did not print). It
+prints per request its start after the window's start, `Duration`, `Init Duration`, and each line as a
+Lambda platform word or `<LEVEL> <logger> [loaded|parts|answered|closed|other]`. Read-only,
+`debate-admin`, run by the operator. In seconds after 23:29:12Z, when environment 1 started (the
+operator's start file says 18:09:02Z; nothing reached the function in between, so the round was cold):
+
+| Seconds | Environment 1 | Environment 2 |
+|---:|---|---|
+| 0.0 | cold start 2,270 ms, then a 5 ms request | |
+| 24.4 | 525 ms, no app line | |
+| 25.1 | 11,086 ms: `loaded`, `parts`, no `answered` | |
+| 36.2, 40.8, 44.1 | 4, 16 and 5 ms, no app line | 36.6: cold start 2,296 ms, then 10,893 ms: `loaded`, `parts`, `answered` |
+| 59.4, 70.0 | | 84 and 86 ms: `answered` each |
+
+The operator's account matches: the first page was a tab left on a card, sent to sign-in and back.
+So environment 1's load was a card page's, after sign-in, and tab 1's search was one of environment 2's
+two warm searches (84 or 86 ms on the function, 206 ms in the browser). Environment 2 is a true case
+(ii): a search as a new environment's first request.
+
+**What round two measured.**
+* **Case (ii), a search: 10.89 s, 13.19 s with the cold start**, over 8 s by 2.89 s (5.19 s with it).
+* **The first page after sign-in was a card's: 11.09 s**, over 8 s by 3.09 s. A student who follows a
+  card link after a cold start waits this long, so it is a real first wait, but it is not a search.
+  Case (i) as a search stands from round one: 11.75 s, on the same index and an image whose load did the
+  same work.
+* **The load, by part**, from both environments: gunzip 6.81 and 6.85 s (63 to 65% of the load); file
+  writes 1.55 and 1.52 s; the file's sha256 0.95 and 0.94 s; reading the object 1.01 and 0.77 s; the
+  object's sha256 0.41 and 0.46 s; the manifest and open under 0.1 s.
+
+**The script called the card page a first search.** That was this task's mistake. It had a test
+pinning the same wording for a card page, and called that page's request case (i), a first search. Fixed
+in `814b094`, test first:
+* Red: the card-page test's expected lines now say `the first page to need the index was not a search
+  (a card's)`, `query: none, this request was not a search`, `first page: ...`, and a summary counting
+  it apart (`First searches measured: 0, and 1 first page that was not a search, ...`). A second test
+  puts a card page as a new environment's first request (case (ii)) beside a two-tab round, with figures
+  worked out by hand (7.00 s at 1,043,304,448 bytes is 6.71 s per GB, 11.41 s at 1.7 GB, first page
+  11.71 s). `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest
+  tests/scripts/test_first_search_wait.py -q -n 0 --tb=line` → `2 failed, 11 passed`, both at the
+  heading's wording.
+* Green: `13 passed`; then a third test for two such pages' plural wording → `14 passed in 0.13s`.
+* Mutants, eight, each run against the test file and the file restored after (scratchpad
+  `mutants.py`): searched always; the card page's case (ii) heading as case (i); the summary dropping
+  other pages; the verdict always `first search`; the plural always singular; the search count counting
+  every kind; every kind a search; the query line ignoring whether it searched. **8 of 8 caught, each
+  at an assertion** (1 to 3 tests failing each; no other error).
+* The runbook's procedure now says to sign in from a new tab, not one left on a card, and what the
+  new heading and summary mean.
+* `uv run ruff format` / `ruff check` on both files: clean. `uv run pyright` (the whole project, as
+  CI): `0 errors`. Pyright on `scripts/first_search_wait.py` named directly reports
+  `"splitlines" is not a known attribute of "None"` at `__doc__.splitlines()`. That line predates this
+  fix (the same error on `HEAD~1`'s file) and is outside CI's pyright scope (`[tool.pyright] include`
+  is `packages`, `tests/architecture`, `tests/smoke`).
+
+**Recorded** in [the first-search table](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start):
+round two's two rows, and round one's image digest, now known from R2-1 (`ef3f4502...`, commit
+`0d81c542`; dev ran it from 2026-11-12 until round two's deploy).
+
+### The load fix: what round two's parts say, for the PM
+
+Gunzip alone is 6.8 s. Everything else together is 4.0 s. With the cold start (2.3 s) and the rest of
+the request (0.3 s), case (ii) cannot get within 8 s while gunzip stays at 6.8 s, even if every other part
+went to zero (6.8 + 0.3 + 2.3 = 9.4 s). So the fix has to change how the bytes are inflated. Removing
+other parts can only add to that.
+
+| Change | What it removes, from round two's parts | Changes the index format | Measured? |
+|---|---|---|---|
+| Overlap reading, hashing and writing with gunzip, in threads (zlib and hashlib release the GIL on large buffers) | up to 3.9 s of the 4.0 s besides gunzip; the load becomes about gunzip's 6.8 s | no | no |
+| Drop the file's sha256 (the object's sha256 already checks the bytes the file is inflated from) | 0.95 s | the manifest's file digest goes unused | no |
+| A faster inflater for the same gzip (zlib-ng or ISA-L, as a wheel for arm64) | some of the 6.8 s; how much on Graviton is unknown | no | no |
+| Compress the index with zstd instead of gzip | most of the 6.8 s, if zstd inflates as fast here as it usually does (several times gzip's speed) | yes: publish, manifest and holder; a new dependency in `debate_core` | no |
+
+None of these is measured. The parts show where the time goes, not how fast a different
+inflater would be on this function. Offline, a measurement would inflate today's 501 MB object with
+gzip, zlib-ng and zstd in the local arm64 run image (the `debate-dev-caselist-run` image,
+with `--network none`). That would turn the table's last column into figures before anything changes on the function.
+
+### Checks at the close
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the first search's wait on dev's function measured and recorded against ADR-0019 (c) 7, and what follows ruled by the PM | PASS | Round two above (R2-5, R2-6) and round one; recorded in the data doc's first-search table; the PM's ruling of 2026-12-17 in the review below (the inflate fix goes to `v1-e39-t33`) |
+| Node: `uv run pytest packages/debate_api/tests -k "cold or first_search"` | PASS | `.venv/bin/python scripts/hard_stop.py 115 uv run pytest packages/debate_api/tests -k "cold or first_search" -q` on `a521cb3` → `5 passed in 4.01s` |
+| The affected set, to the end | PASS | `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` on `a521cb3` (the final tree) → `108 of 870 test files (12.4%) chosen ... from 6 changed files`, `3960 passed in 366.85s`, `Affected set: 108 test files, pytest exited 0 after 372 s.`, `Slow tests: 2 test files, pytest exited 5 after 17 s; passed.` (the two slow files' only slow tests are deselected on a Mac) |
+| `uv run scripts/validate_specs.py` | PASS | `OK: 740 files, 41 epics, 677 tasks, 22 releases` |
+
+The run before it, on `9d79f00` (102 files), ended `1 failed, 3803 passed`: `tests/scripts/test_task_restart.py::test_an_existing_accepted_report_still_reads_accepted[v1-e39-t32-...]`,
+`'PENDING' == 'ACCEPTED'`. That test walks every report whose first verdict is ACCEPTED and checks
+that its last one still is, so it fails on any resumed report while its new review is empty. With the
+review filled, the file passed (`989 passed in 19.76s`), and the rerun above includes it.
+
+Dev gained two commits since this session's start (`ce25b47`, PM batch 2026-12-17b): specs and other
+tasks' docs, none of this branch's files (`comm` of the two name lists, C collation, is empty), so
+no sync was run.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM, 2026-12-17
+
+**Notes:** Accepted (complete).
+
+- ac1 PASS: measured and recorded against (c) 7 in two rounds. Round two (image d1424f5, digest
+  1782bf3a): case (ii) search 10.89 s, 13.19 s with the cold start; first card page after sign-in
+  11.09 s; case (i) search stands from round one (11.75 s). Load parts: gunzip 6.81/6.85 s (63-65%),
+  file writes ~1.5 s, file sha256 ~0.95 s, read 0.8-1.0 s, object sha256 ~0.4 s.
+- The PM's ruling on what follows: the fix must change the inflate (6.8 + 0.3 + 2.3 = 9.4 s > 8 s with
+  every other part at zero). It goes to v1-e39-t33, which first benchmarks gzip, zlib-ng and zstd
+  offline on today's 501 MB object in the arm64 run image (--network none), then proposes; overlapping
+  read/hash/write in threads and dropping the file sha256 are added on top. Correcting ADR-0019 (c) 7's
+  "overlapped" sentence goes with t33.
+- 814b094 (the card-page labelling fix) accepted: red 2 failed, green 14 passed, 8 of 8 mutants
+  caught; runbook updated.
+- The dev deploy to d1424f5 (R2-3) recorded, with the rollback digest ef3f4502.
+- Follow-up: first_search_wait.py's __doc__ pyright error outside CI scope (E41 P3).
+- Set the Goal to Succeeded.

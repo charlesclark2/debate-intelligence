@@ -5,7 +5,9 @@ parsed source in its version directory, and until this task it read every source
 signed every distinct full body with MinHash on every run: about 30% and 50 to 80% of a rebuild. The
 placement state keeps, beside the aggregates, exactly what placing a card reads of it, so that a run
 reads the documents only of the sources it added and signs only their new bodies, and places every
-card as a full rebuild does.
+card as a full rebuild does. Since `v1-e31-t39` it keeps where each body was placed as well, so that a
+run clusters only the bodies the new ones reach
+(:mod:`debate_core.evidence.placed_components`).
 
 ## What it holds
 
@@ -15,11 +17,14 @@ card as a full rebuild does.
   abbreviated or cite-only card its link key, or none. The words of both are numbers in the
   vocabulary.
 * **For each distinct full body**, by exact fingerprint: its words as numbers in the vocabulary (the
-  clusterer's words, :func:`~debate_core.evidence.near_duplicates.matching_words`), and its MinHash
-  signature.
-* **The vocabulary**: each word once.
-* **Stamps**: the parser and profile versions of the directory, the fingerprint version, and a digest
-  of the rules that decide what it holds (:attr:`PlacementState.rules`).
+  clusterer's words, :func:`~debate_core.evidence.near_duplicates.matching_words`), its MinHash
+  signature, its cluster, its dependency component and how many distinct shingles it has.
+* **The vocabulary**: each word once, in sorted order. So the words' numbers are the same however the
+  state was built, and the file of a weekly run is byte for byte the file of a full rebuild of the same
+  store in the same month (the PM's ruling of 2026-12-19, item 4).
+* **Stamps**: the parser and profile versions of the directory, the fingerprint version, a digest of
+  the rules that decide what it holds (:attr:`PlacementState.rules`), and the month of the full rebuild
+  it comes from (:attr:`PlacementState.month`).
 
 Card words as numbers plus a vocabulary, short-cite keys and digests: no path, no school, no team, no
 tag, no cite beyond its short-cite key, nothing `parsed/` does not already hold (the PM's ruling,
@@ -30,6 +35,11 @@ item 1). A source the suppression list stops is not in it, because it is not pla
 Only when it is readable and every stamp matches, and its sources are exactly the ones the rebuild
 places less the ones this run added (the ruling's item 2). Anything else is a full rebuild, which
 writes a new state. Deleting it is always safe: the next run rebuilds in full.
+
+**Once a month in any case** (the PM's ruling of 2026-12-19, item 5): a state whose month is not the
+run's is not used, so a caselist's first rebuild of each calendar month (UTC) is a full one. Until
+`v1-e31-t39` a run clustered every body again and a mistake lasted a week; with clusters kept, this is
+what bounds one. A run placed from the state keeps the state's month, which is its own.
 """
 
 from __future__ import annotations
@@ -55,8 +65,9 @@ __all__ = [
 PLACEMENT_STATE_NAME: Final = "placement-state.sqlite"
 """The state's file in a version directory, beside the aggregates, here and in the bucket."""
 
-PLACEMENT_STATE_SCHEMA_VERSION: Final = 1
-"""The file's layout. A file of another layout is not read: the run rebuilds in full."""
+PLACEMENT_STATE_SCHEMA_VERSION: Final = 2
+"""The file's layout. A file of another layout is not read: the run rebuilds in full. 2 since
+`v1-e31-t39`: each body's cluster, component and shingle count, and the month."""
 
 type WordNumbers = tuple[int, ...]
 
@@ -89,11 +100,18 @@ class PlacedCard:
 
 @dataclass(frozen=True, slots=True)
 class PlacedBody:
-    """One distinct full body: its words as numbers, and its MinHash signature (`None` for a body with
-    no words, which is never signed)."""
+    """One distinct full body: its words as numbers, its MinHash signature (`None` for a body with no
+    words, which is never signed), and where it was placed."""
 
     words: array[int]
     signature: array[int] | None
+    cluster: str
+    """The smallest fingerprint in its cluster."""
+    component: str
+    """The smallest fingerprint in its dependency component
+    (:mod:`debate_core.evidence.placed_components`)."""
+    shingles: int
+    """How many distinct shingles it has."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,8 +123,10 @@ class PlacementState:
     fingerprint_version: str
     rules: str
     """Digest of what decides the state's contents beside the fingerprint version: the clusterer's
-    shingle size, MinHash permutations and seed, the linker's fewest anchor words, and the ellipsis
-    markers (:func:`~debate_core.application.caselist_card_stats.placement_rules`)."""
+    thresholds and limits, its MinHash permutations, bands and seed, the linker's fewest anchor words,
+    and the ellipsis markers (:func:`~debate_core.application.caselist_card_stats.placement_rules`)."""
+    month: str
+    """The calendar month (UTC) of the full rebuild it comes from, `YYYY-MM`."""
     vocabulary: tuple[str, ...]
     sources: Mapping[str, tuple[PlacedCard, ...]]
     """Each source it was built from, by SHA-256, to its cards in the order the rebuild takes them."""

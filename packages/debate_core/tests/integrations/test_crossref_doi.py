@@ -347,3 +347,77 @@ async def test_httpx_logs_the_request_without_the_contact_email(
     request_lines = [record for record in caplog.records if record.name == "httpx"]
     assert request_lines, "httpx logged no request line, so this test checked nothing"
     assert all(contact_email() not in record.getMessage() for record in caplog.records)
+
+
+# ------------------------------------------------------------------------------------------------
+# A DOI chosen by a page somebody else wrote (v1-e42-t02 ac6, the PM's ruling of 2026-12-22, Q8)
+# ------------------------------------------------------------------------------------------------
+
+HOSTILE_DOIS: Final = (
+    "10.5555/../../../elsewhere",
+    "../../elsewhere.example/x",
+    "//elsewhere.example/x",
+    "10.5555///elsewhere.example/x",
+    "@elsewhere.example/x",
+    "10.5555/a@elsewhere.example:8080/x",
+    "10.5555/a?url=https://elsewhere.example/",
+    "10.5555/a#@elsewhere.example/",
+    "https://elsewhere.example/10.5555/a",
+    "\\\\elsewhere.example\\x",
+    "%2F%2Felsewhere.example/x",
+    "%2e%2e/%2e%2e/elsewhere",
+    "10.5555/%40elsewhere.example",
+    "10.5555/a%3Fb%23c",
+    "10.5555/a\r\nHost: elsewhere.example",
+    ".elsewhere.example/x",
+    ":8080/x",
+)
+
+
+@pytest.mark.parametrize("doi", HOSTILE_DOIS)
+async def test_no_doi_a_page_gives_sends_the_lookup_to_another_host(doi: str) -> None:
+    asked: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(404)
+
+    client = crossref_doi_client(
+        HttpSettings(),
+        ProviderSettings(),
+        version=VERSION,
+        cache=InMemoryDoiCache(),
+        transport=httpx.MockTransport(answer),
+    )
+
+    assert await client.lookup(doi) is None
+
+    (request,) = asked
+    assert (request.url.scheme, request.url.host, request.url.port) == ("https", "api.crossref.org", None)
+    assert request.url.userinfo == b""
+    assert (request.url.query, request.url.fragment) == (b"", "")
+    assert request.headers.get_list("host") == ["api.crossref.org"]
+    await client.aclose()
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+async def test_a_redirect_from_the_doi_lookup_is_not_followed(status: int) -> None:
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        return httpx.Response(status, headers={"Location": "https://elsewhere.example/works/x"})
+
+    client = crossref_doi_client(
+        HttpSettings(),
+        ProviderSettings(),
+        version=VERSION,
+        cache=InMemoryDoiCache(),
+        transport=httpx.MockTransport(answer),
+    )
+
+    with pytest.raises(ProviderUnavailable):
+        await client.lookup("10.5555/a")
+
+    assert asked == ["api.crossref.org"]
+    await client.aclose()

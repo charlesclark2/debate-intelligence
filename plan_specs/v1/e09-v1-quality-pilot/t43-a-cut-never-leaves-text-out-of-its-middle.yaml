@@ -1,0 +1,158 @@
+# TASK v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle - A cut is one unbroken passage: nothing between its first and last word is left out
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A cut is one unbroken passage: nothing between its first and last word is left out"
+spec:
+  # Filed by the PM, 2026-12-23, on the coach's rule of that day: NSDA and WDCA rules do not allow a
+  # card to leave out paragraphs of the article from inside the cut, even with a mark, so everything
+  # between a card's first and last words stays in, not underlined if it is not used. P1 because a
+  # card that breaks the rule can cost a debater a round, the tool makes such cards today without a
+  # warning, and it must hold before students cut on the web. No proposal is needed; the ruling is
+  # below.
+  description: >-
+    **What happens today.** card.select may answer with several passages, and the card is cut
+    from them with an omission between each two, printed as " … ". Every version allows it:
+    1.0.0, 1.1.0 (prod, and the cut worker's default) and 1.3.0 for text "off the claim", and
+    1.2.0 (dev's version for a card with no type) for "an aside, a different point or a long
+    example". 1.4.0 asks for one continuous passage only when it is given a type it has guidance
+    for; with none, or with kritik, it reads as 1.2.0 does. No code refuses or joins the
+    passages. In one set of 19 cuts, 7 had an omission, of 131 to 2,204 characters.
+    **The PM's ruling: code joins them.** CardSelector makes a selection of several passages
+    one, from the first passage's start to the last one's end in the article's order, at every
+    version and before the markup call, beside the step of v1-e09-t25 that moves the outer
+    edges. The model's choice of where a card starts and ends stands; only the hole is filled,
+    and what fills it is marked up like the rest. So `cut`, auto-cut, `find` and the web's cut
+    worker all follow it, with no new prompt version and no new recording. No length makes the
+    tool leave text out again: when more than 3,000 characters were added, `cut` says how many,
+    so a person can choose a shorter cut. ADR-0018 calls leaving text out the ordinary case and
+    gives a card omitted ranges for it. Amend it: the field stays, because stored cards and
+    other teams' cards have omissions, but the tool makes none.
+    **Edits and Word files.** The edit rules of v1-e03-t05 let a deletion inside the quotation
+    become an omission. It is refused now, with a sentence that gives the rule; a deletion at
+    either edge still shortens the card. `verify` names each card that leaves text out, by its
+    manifest or by text missing from the middle of the Word file's body, with how many
+    characters. It is a warning, not a note: it stands beside the card's status, wherever that
+    is shown, and says that the card cannot be read in a round as it stands. The words are still
+    the source's, so the status does not change, and a card that reads VERIFIED must not look
+    ready when it has a hole. The --json output carries the warning too.
+    **Cards already cut.** Finding them needs no new tool: `verify` over a folder of .docx files
+    names them, since each file carries its manifest. The PM read the manifests of the team's
+    190 cut files on 2026-12-23: beside that set, one older card has a gap, of 47 characters. A
+    manifest can be older than its file, so the body is read too. The fix is to cut the card
+    again after this task, at about $0.07, or to shorten it by hand to one side of the gap. The
+    tool never rewrites a file someone has edited. The guide the coach cuts from says both. A
+    card whose text was lost at extraction is not found this way; that is v1-e09-t44.
+    **The evals.** The markup call about a joined cut is a new question, so a report whose run
+    had cuts of several passages no longer replays. Treat it as v1-e09-t25 treated its moved
+    cuts: count those cards in each committed report, replay as recorded where there are none,
+    and keep the others as records. The report gives that count, and the change in selection F1
+    that joining makes on the saved answers. v1-e09-t26's candidates mark up the same saved cuts
+    as their baseline, from their own worktree, so its recordings stay valid; this task merges
+    after they are finished, or t26 does not sync until they are. The golden labels are not
+    changed here. Five golden cards have gaps of more than 4 characters between their segments:
+    ld-007 (359), pf-014 (23 and 215), pf-003 (36 and 54), ld-009 (20) and ld-017 (29 and 5).
+    The report says what stands in each gap, and the coach rules on them in v1-e09-t39.
+    **Order.** The cut worker's image must hold this before cutting is ever turned on. Its
+    runbook's list of what the deployed commit must hold gains this task.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_cli.commands
+      - debate_cli.presenters
+      - packages/debate_cli/tests
+      - packages/debate_cli/README.md
+      - packages/debate_workers/tests
+      - scripts
+      - tests/scripts
+      - tests/smoke
+      - tests/evals
+      - docs/adr
+      - docs/data
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "A card.select or card.markup version added or changed, or prod's pins moved"
+      - "A live model call or a live request by a session or a test"
+      - "A golden label changed"
+      - "A stored card or snapshot changed in place, or a file someone may have edited rewritten"
+      - "A stored card with an omission made unreadable or UNVERIFIED for that alone"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t25-a-cut-starts-at-its-paragraphs-first-word
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A selection of several passages, at every card.select version and with or without a
+        type, gives a card with no omitted range whose text is the snapshot's from its first
+        word to its last, by tests shown failing first in the CLI's path and in the cut
+        worker's.
+    - id: ac2
+      description: >-
+        A deletion inside a card's quotation is refused with the rule, and one at an edge
+        still works, by tests shown failing first.
+    - id: ac3
+      description: >-
+        `verify` names a card with text left out, from its manifest and from its body, with
+        the count of characters and no change of status, in a warning beside the status that
+        says the card cannot be read in a round as it stands, by tests shown failing first,
+        and the coach's guide says how to check a folder and what to do.
+    - id: ac4
+      description: >-
+        The report counts, for each committed report, the cards cut as several passages,
+        gives the change in selection F1 on the saved answers, and says what stands in the
+        five golden cards' gaps. No report that no longer replays is presented as if it did.
+    - id: ac5
+      description: >-
+        ADR-0018 carries the rule and the date, and the cut worker's runbook names this task
+        among what the deployed image must hold.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Code joins a selection of several passages into one, an edit cannot make a hole, and verify
+    names the cards that have one.
+  goalRef:
+    name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+  graph:
+    nodes:
+      - id: a-cut-never-leaves-text-out-of-its-midd
+        kind: Task
+        name: Unbroken cuts
+        description: >-
+          Code joins a selection of several passages into one, an edit cannot make a hole,
+          and verify names the cards that have one.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Unbroken cuts checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application, packages/debate_core/tests/evidence, tests/evals/card_spans, -k, passage or omission or paragraph_edges or edit_policy or verify]
+status:
+  phase: Pending

@@ -8,17 +8,21 @@ refresh (`v1-e39-t09`) read the index by. Decision:
 [`v1-e39-t02`](../../plan_specs/v1/e39-evidence-search-pilot/t02-search-index-build.yaml). How to
 build and publish one: [docs/guides/search-index.md](../guides/search-index.md).
 
-## One build is three files
+## One build's files
 
 ```
-<data_dir>/tub-index/<index id>/search-index.sqlite       the index: SQLite 3, FTS5
-<data_dir>/tub-index/<index id>/search-index.sqlite.gz    the same file gzipped: what is published
-<data_dir>/tub-index/<index id>/manifest.json             what the build is and was built from
+<data_dir>/tub-index/<index id>/search-index.sqlite             the index, or its search half: SQLite 3, FTS5
+<data_dir>/tub-index/<index id>/search-index.sqlite.zst         the same file as one zstd frame: what is published
+<data_dir>/tub-index/<index id>/search-index-cards.sqlite       format 5's card half
+<data_dir>/tub-index/<index id>/search-index-cards.sqlite.zst   the card half as one zstd frame
+<data_dir>/tub-index/<index id>/manifest.json                   what the build is and was built from
 ```
 
-The **index id** is the first 16 hex characters of the SQLite file's sha256. The same store gives
-the same bytes, built by the same SQLite and zlib, so a rebuild of an unchanged store has the same
-id. Published, the gzip object and the manifest go to
+An index of format 4 or earlier is one SQLite file and its object; from format 5 it is two
+([below](#format-5-two-halves)). The **index id** is the first 16 hex characters of the SQLite file's
+sha256, the search half's from format 5, which records the card half's sha256. The same store gives
+the same bytes, built by the same SQLite and zstd library, so a rebuild of an unchanged store has the same
+id. Published, the zstd object and the manifest go to
 `reports/tub/search/<index id>/` and the pointer to `reports/tub/search/current.json`, last. A
 rebuild with the published id writes only `reports/tub/search/<index id>/checked-against.json`, what it
 was checked against, and leaves the object, the manifest and the pointer (`v1-e39-t19`)
@@ -81,10 +85,72 @@ kept, numbered among themselves. Timed read-only on the operator's Mac on 2026-1
 sources), about 2.1 ms a document, so roughly 100 s more for the whole dev store's 52,059. The full
 build is not re-timed here.
 
-## The schema, format version 3
+## Format 5: two halves
+
+`v1-e39-t35`, the PM's rulings Q1 and Q2 of 2026-12-21, to keep the first search after a cold start
+under 8 s through the season ([ADR-0019](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md)
+(c) 7). The rows are format 4's; how they are laid out is not. **Nothing a student sees changes**: on
+dev's index of 2026-12-16, 798 searches, 81,944 cards and 678,171 occurrences answer the same from both
+formats, every row and snippet in order, and `scripts/search_index_format_five_proof.py` repeats that
+check on any index of format 1 to 4
+([the runbook](../runbooks/evidence-search.md#moving-the-index-to-format-5)).
+
+**The search half**, `search-index.sqlite`, `PRAGMA application_id` `TUBS`, `user_version` 5, is what a
+search reads, and the only file a first search waits for:
+
+| Table | What changes from format 4 |
+|---|---|
+| `index_info` | A third key, `card_sqlite_sha256`: the card half's sha256, so the search half, whose sha256 makes the index id, names its card half. The reader attaches no card half with another digest |
+| `documents` | Keeps `doc_id`, `caselist`, `cluster_id`, `event`, `camp`, `tag`, `short_cite`, `text`, `sides`, `first_seen` and the three counts. `text` is a blob: the text as UTF-8 in one zstd frame at level 9, with no checksum of its own (the object's covers it). `cite`, `read_aloud`, `completeness`, `formatting_spans`, `font_size_spans` and `last_seen` move to the card half, or, `read_aloud`, are stored nowhere |
+| `sources` | New. `source_id`, then what occurrences share, once: `source_sha256`, `disclosure`, `caselist`, `snapshot`, `last_snapshot`, `attributed`, and the ten provenance columns, `side` to `openev_id`. A source file is one row; a camp file in two releases, or a disclosure listed again in other weeks, is a row for each. The provenance columns hold what the occurrences that keep provenance hold; the writer refuses rows that disagree |
+| `occurrences` | `doc_id`, `ordinal`, `source_id`, `first_element_index`, `last_element_index`, `completeness` and `provenance`, `WITHOUT ROWID`. An occurrence with `provenance` 0 reads its source's provenance columns as null, as format 4 stored them. No index on a source's digest: nothing looked one up |
+| `search` | The same four columns, tokenizer and ranking, over the view `search_content`, which gives the tag and the decompressed text and leaves `cite` and `read_aloud` empty. The FTS5 index still holds their words, written from the build's rows, so a search matches and ranks them as format 4's does; a snippet reads only the text |
+
+The view calls `search_index_text`, a function the reader registers on its connection, so the search
+half opened by the `sqlite3` shell can be read table by table, but not searched.
+
+**The card half**, `search-index-cards.sqlite`, `PRAGMA application_id` `TUBC`, so no reader opens it as
+an index, holds what only a card page, Copy card or a download reads: `index_info` (the format version
+and the SQLite ceiling), and `card_documents`, one row per document by `doc_id`: `cite`,
+`completeness`, `formatting_spans`, `font_size_spans` (format 4's JSON) and `last_seen`.
+`formatting_spans` is the spans in a compact form, then one zstd frame: each span is its emphasis's
+letter (`U` underline, `E` emphasis, `C` cite, `T` undertag, `A` analytic, `H` highlight, `B` bold, `S`
+shrunk, `G` heading), its start as a step from the start before it, a comma and its length, and after
+a highlight's, a comma and its colour, joined by `;`:
+`[["UNDERLINE",0,15],["HIGHLIGHT",9,22,"cyan"]]` is `U0,15;H9,13,cyan`. The read-aloud text is
+`read_aloud_text(text, spans)`, recomputed by the card page; the writer refuses a document whose
+read-aloud text is not what that gives.
+
+**Published,** each half is its own zstd object at level 9 with its checksum, the search half's first.
+The manifest's `card_file` and `card_object`, and the pointer's three `card_` fields, name the card half;
+both are absent before format 5. The function fetches the card half at an environment's first card
+page, copy or download, and refuses that request, never a search, when it cannot
+([ADR-0019](../adr/0019-student-search-pilot-stack-sign-in-and-hosting.md) (c) 3).
+
+**Sizes, on dev's index of 2026-12-16** (1,349,345,280 SQLite bytes and 411,339,470 zstd bytes as
+format 4), measured on 2026-12-22 by building format 5 from it with
+[`scripts/search_index_format_five_proof.py`](../../scripts/search_index_format_five_proof.py):
+
+| File | SQLite bytes | zstd bytes |
+|---|---:|---:|
+| Search half | 528,052,224 | 360,643,953 |
+| Card half | 107,184,128 | 49,848,714 |
+| Both | 635,236,352 | 410,492,667 |
+
+The SQLite of both together is 47% of format 4's; the objects together are about format 4's, because
+compressed rows do not compress again. A first search decodes and writes the search half alone, so its
+load follows the search half's SQLite bytes, not the object's: about 5.0 s with the cold start by
+`v1-e39-t33`'s estimate, against format 4's estimated 7.6 s. The same run answered all 798 searches,
+81,944 cards and 678,171 occurrences exactly as the published file does.
+
+## The schema, format version 4
+
+Formats 1 to 4 are one file in this schema. Format 5's two halves are [above](#format-5-two-halves).
 
 `PRAGMA user_version` is the format version, and `PRAGMA application_id` is `0x54554253`
-(`TUBS`). **Format 3** (`v1-e39-t16`) differs from format 2 in one thing: `occurrences` has an
+(`TUBS`). **Format 4** (`v1-e39-t33`) has format 3's schema unchanged: it differs in the object the
+file is published as, zstd at level 9 where formats 1 to 3 are gzip at level 6
+([why](#format-4-the-measurement-before-it)). **Format 3** (`v1-e39-t16`) differs from format 2 in one thing: `occurrences` has an
 `openev_id` column, the OpenEv id of a camp occurrence's file, which a camp card's page links to and
 no full-text table holds ([below](#a-camp-files-openev-id-format-3)). **Format 2** (`v1-e39-t13`)
 differs from format 1 in one thing: the `search` table's
@@ -360,7 +426,13 @@ model by `uv run scripts/export_search_index_schema.py` and checked against it b
 run. It records the format version, the parser and fingerprint versions, the building SQLite version
 and the 3.40.0 ceiling, the provenance limit, each store read (version directory, latest snapshot,
 row count and a digest of its rows), the suppression list's digest, the counts, and the size and
-sha256 of the SQLite file and of the gzip object. It holds no time, host or path.
+sha256 of the SQLite file and of the compressed object, and from format 5 of the card half's file and
+object (`card_file`, `card_object`). It holds no time, host or path. Its sizes as the weekly run reports
+them, and as its warnings read them, are both halves' together.
+
+The compressed object is `zstd_object`, with `zstd_level` 9, since format 4, and `gzip_object`, with
+`gzip_level` 6, in formats 1 to 3. A manifest holds its own format's two keys and not the other's, so
+an earlier format's manifest reads, and is written back, byte for byte.
 
 ## The pointer
 
@@ -372,8 +444,9 @@ sha256 of the SQLite file and of the gzip object. It holds no time, host or path
 | `format_version` | The current index's format version |
 | `index_id` | The current index's id |
 | `manifest_key`, `manifest_sha256` | Its manifest, by key and digest |
-| `object_key`, `object_sha256` | Its gzip object, by key and digest |
-| `sqlite_sha256` | The digest of the SQLite file the object decompresses to |
+| `object_key`, `object_sha256` | Its compressed object, by key and digest: `search-index.sqlite.zst` since format 4, `search-index.sqlite.gz` before |
+| `sqlite_sha256` | The digest of the SQLite file the object decompresses to. The publish checks it; the function does not hash the file again (ADR-0019 (c) 3) |
+| `card_object_key`, `card_object_sha256`, `card_sqlite_sha256` | Since format 5: the card half's object, by key and digest, and the digest of the SQLite file it decompresses to; absent before. The function refuses a pointer and a manifest that disagree on them |
 
 `publish` refuses an index whose parser or fingerprint version is not the running build's, or whose
 format version it does not write, before it uploads anything.
@@ -406,7 +479,7 @@ upper estimate and under the 0.9 GB the PM set as the line for an ADR note. It l
 1 GB the plan allows for the season, about 33% growth at today's 16,125 bytes a document. The gzip
 object, 282 MB, is above the 110 to 220 MB estimate and below the 400 MB revisit trigger; at 78 MB/s
 it downloads in about 3.6 s. A live copy and an incoming one at a weekly swap take 1.50 GB of the
-function's 4,096 MB of ephemeral storage.
+4,096 MB of ephemeral storage the function had then.
 
 Where the space goes in the second build, as a share of the 752 MB file (MB from SQLite's `dbstat`
 and the columns' byte lengths, read-only):
@@ -426,6 +499,26 @@ and the columns' byte lengths, read-only):
 
 The `documents` table is 509.9 MB in all, 67.8%; the rest of it is page and record overhead.
 `v1-e39-t09` can track growth against the 1 GB allowance by bytes per document.
+
+## Format 4: the measurement before it
+
+Taken by `v1-e39-t33` on 2026-12-19 in the pilot function's own image, arm64, on the operator's Mac,
+held to the function's 1.16 vCPUs, before format 4 was adopted. The index is the one dev's function
+loaded on 2026-12-17, `ff205f4a3c8344b2`: 1,349,345,280 SQLite bytes. Every run gave back the
+manifest's sha256. Medians of three runs; the method and every figure are in
+[the task's report](../session-reports/v1-e39-t33-the-first-searchs-wait-brought-under-8-seconds.md).
+
+| Object | Bytes | Decompressed in (s) |
+|---|---:|---:|
+| gzip level 6, the standard library's zlib: formats 1 to 3 | 500,731,041 | 4.86 |
+| The same object, zlib-ng | 500,731,041 | 2.70 |
+| zstd level 3 | 468,090,895 | 1.51 |
+| **zstd level 9, `backports.zstd`: format 4** | 411,339,470 | 1.65 |
+| zstd level 12 | 404,252,225 | 1.44 |
+
+The PM ruled for level 9 and `backports.zstd`, which is later Pythons' own
+`compression.zstd` module, packaged for earlier ones.
+Compressing at level 9 takes about 7 s and half a gibibyte in the run image with eight workers.
 
 ## Format 2: the measurement before it
 
@@ -472,42 +565,59 @@ smaller than format 1 on every count.
 
 ## The function's temporary storage while one index replaces another
 
+**Since format 5 and `v1-e39-t18`** (`v1-e39-t35`, the PM's ruling Q7 of 2026-12-21 and its note): a
+swap holds the old pair and the new one, and an environment that answered a search of an earlier
+season holds that season's index beside them. The weekly stage warns at 2,800,000,000 SQLite bytes,
+both halves together: three of that, 8,400,000,000 bytes, are 78% of the 10,240 MB of ephemeral storage
+`v1-e39-t37` gives the function. **That line relies on `v1-e39-t37`'s apply:** against 4,096 MB it would
+be past the storage itself. The working below is `v1-e39-t14`'s, for one file and 4,096 MB.
+
 Worked out from `SearchIndexHolder`'s code (`debate_core.application.search_index_holder`) by
 `v1-e39-t14`, 2026-10-22. It is not a measurement taken on the function: no log line records the
-bytes on `/tmp`. Sizes are bytes; the function has 4,096 MB of ephemeral storage, 4,294,967,296
-bytes.
+bytes on `/tmp`. Sizes are bytes; the function has 10,240 MB of ephemeral storage, 10,737,418,240
+bytes, since `v1-e39-t37` (4,096 MB before it).
 
 **What exists at once.** While an environment serves index A and the pointer names index B:
 
 1. A's SQLite file stays in `/tmp/tub-index/`, open and serving, until the swap.
-2. B's gzip object is never written to disk. `S3SearchIndexSource.stream_object` reads it in 1 MiB
-   chunks, and the holder inflates each chunk as it arrives, hashing both streams, into
+2. B's compressed object is never written to disk. `S3SearchIndexSource.stream_object` reads it in
+   1 MiB chunks, and the holder hashes and decompresses each chunk as it arrives, into
    `<B>-<uuid>.part`. That file grows to B's SQLite size.
-3. Once both digests and both sizes check out, the `.part` file is made read-only and renamed to
+3. Once the object's digest and both sizes check out, the `.part` file is made read-only and renamed to
    `.sqlite`. That is the same file, so nothing is copied.
 4. The reader opens B, the holder swaps to it, and A's file is deleted at once, because no request
    holds A then: the refresh runs before a request takes its lease, and Lambda gives an environment
    one request at a time. A refused download deletes its `.part` file, and a new process deletes any
    `.sqlite` or `.part` file an earlier one left.
 
-So the peak is **A's SQLite file plus B's**, during step 2, and the gzip object adds nothing. The
-holder never keeps more than one old index. Only a request still reading A at the swap would keep A
+So, with no earlier season held, the peak is **A's SQLite file plus B's**, during step 2, and the
+compressed object adds nothing. The holder never keeps more than one old index. Only a request still reading A at the swap would keep A
 until it finishes, and the function never has one. The reader opens the file `mode=ro&immutable=1`,
 so SQLite writes no journal beside it. SQLite's own temporary files for a large sort are not
 counted here.
 
-| Case | A's SQLite | B's SQLite | Peak | Share of 4,096 MB |
-|---|---|---|---|---|
-| Today, B the same size as A | 839,438,336 | 839,438,336 | 1,678,876,672 | 39.1% |
-| Next week at 2026-10-22's 11.6% | 839,438,336 | 936,813,183 | 1,776,251,519 | 41.4% |
-| ADR-0019's 1 GB allowance | 1,000,000,000 | 1,000,000,000 | 2,000,000,000 | 46.6% |
-| A SQLite file of 2,029,757,701 bytes, growing 11.6% | 2,029,757,701 | 2,265,209,594 | 4,294,967,295 | 100% |
+| Case | A's SQLite | B's SQLite | Season held | Peak | Share of 10,240 MB |
+|---|---|---|---|---|---|
+| 2026-10-22, B the same size as A | 839,438,336 | 839,438,336 | none | 1,678,876,672 | 15.6% |
+| 2026-12-17, B the same size as A | 1,349,345,280 | 1,349,345,280 | none | 2,698,690,560 | 25.1% |
+| **The same, with `hspolicy25` held** | 1,349,345,280 | 1,349,345,280 | 878,616,576 | 3,577,307,136 | 33.3% |
+| The same, B a week's 64 MB larger | 1,349,345,280 | 1,413,345,280 | 878,616,576 | 3,641,307,136 | 33.9% |
+| The swap that fills it, with `hspolicy25` held | 4,929,400,832 | 4,929,400,832 | 878,616,576 | 10,737,418,240 | 100.0% |
+| The swap that fills it, with no season held | 5,368,709,120 | 5,368,709,120 | none | 10,737,418,240 | 100.0% |
+
+**With an earlier season held** (`v1-e39-t37`, 2026-12-21). An environment also keeps the last earlier
+season a student picked, one at a time (`v1-e39-t18`), and a swap of the current index leaves it in
+place, so the peak is A's file, B's file and the season's. The largest season measured is `hspolicy25`,
+878,616,576 bytes. Until `v1-e39-t37` the function had 4,096 MB, which that swap filled once A
+reached 1,708,175,360 bytes. It now fills 10,240 MB when A reaches **4,929,400,832 bytes**, 3.7 times
+2026-12-17's index.
 
 The 11.6% of the week to 2026-10-22 is new documents: index `767b9c7c056b80cb` holds 52,059 of
 them, 11.6% more than the 46,658 of 2026-10-20, at the same 16,125 SQLite bytes a document. At that
 rate every week, the SQLite file passes `v1-e39-t09`'s 900,000,000-byte warning within the week (the
 PM moved that warning to 1,700,000,000 on 2026-10-22, from this working),
-ADR-0019's 1 GB allowance in about two, and fills `/tmp` at a swap in about eight. The gzip object,
+ADR-0019's 1 GB allowance in about two, and fills the 4,096 MB of that date at a swap in about eight.
+The gzip object,
 314,054,035 bytes, passes the 400,000,000-byte revisit trigger in about three. Each weekly run's
 growth is in its summary from `v1-e39-t14` on (`documents_growth`, `sqlite_bytes_growth`,
 `gzip_bytes_growth`), so the rate can be read rather than assumed.

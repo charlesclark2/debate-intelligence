@@ -36,6 +36,7 @@ BROKEN_VERDICT = re.compile(r"^(?P<name>.+) BROKEN(?: \(\d+ ignored imports?\))?
 AWS_SDK = "The AWS SDK never reaches the domain, the application layer or the other adapters"
 HTTP_CLIENT = "The HTTP client stays inside the adapters that talk HTTP"
 KEYCHAIN = "The keychain library stays inside debate_core.integrations.opencaselist"
+ZSTD_LIBRARY = "The zstd library stays inside debate_core.integrations.local"
 CLI_HTTP_CLIENT = "The CLI reaches httpx and keyring only through debate_core.integrations"
 DELIVERY_AWS_SDK = "The CLI and the API reach the AWS SDK only through debate_core.integrations"
 CLAUDE_SDK = "The Claude SDK stays inside debate_core.integrations.claude_platform"
@@ -48,6 +49,7 @@ SAFE_XML_PARSER = "The safe XML parser stays inside debate_core.integrations.dis
 CLI_SAFE_XML_PARSER = "The CLI reaches defusedxml only through debate_core.integrations.discovery"
 EXTRACTION_LIBRARIES = "The extraction libraries stay inside the HTML and PDF extractors"
 CLI_EXTRACTION_LIBRARIES = "The CLI reaches the extraction libraries only through debate_core.integrations"
+WORKER_LIBRARIES = "The cut worker reaches its libraries only through debate_core.integrations"
 CORE_LAYERS = (
     "debate_core layers: integrations and testing above application above evidence and retrieval above domain"
 )
@@ -97,6 +99,9 @@ VIOLATIONS = [
     # other than OpenCaselist's may use httpx but not the keychain.
     Violation("debate_core.integrations.discovery.boundary_probe", "import keyring", KEYCHAIN),
     Violation("debate_cli.commands.boundary_probe", "import httpx", CLI_HTTP_CLIENT),
+    # The search index's object is compressed and read in integrations.local alone (v1-e39-t33).
+    Violation("debate_core.application.boundary_probe", "from backports import zstd", ZSTD_LIBRARY),
+    Violation("debate_core.integrations.s3.boundary_probe", "from backports import zstd", ZSTD_LIBRARY),
     Violation("debate_cli.commands.boundary_probe", "import boto3", DELIVERY_AWS_SDK),
     Violation("debate_core.application.boundary_probe", "import lxml", DOCUMENT_LIBRARIES),
     Violation("debate_cli.commands.boundary_probe", "import lxml", CLI_DOCUMENT_LIBRARIES),
@@ -129,6 +134,26 @@ VIOLATIONS = [
         EXTRACTION_LIBRARIES,
     ),
     Violation("debate_cli.commands.boundary_probe", "from pypdf import PdfReader", CLI_EXTRACTION_LIBRARIES),
+    # The cut worker's composition root builds adapters over these (v1-e42-t02); none of its own modules
+    # imports one, and it has no keychain and no Claude SDK, even by a chain.
+    Violation("debate_workers.boundary_probe", "import boto3", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "from botocore.client import BaseClient", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import httpx", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "from lxml import html", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "from docx import Document", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import trafilatura", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "from pypdf import PdfReader", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import defusedxml", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import keyring", KEYCHAIN),
+    Violation(
+        "debate_workers.boundary_probe",
+        "from debate_core.integrations.claude_platform import router",
+        CLAUDE_SDK,
+    ),
+    Violation(
+        "debate_workers.boundary_probe", "from debate_core.integrations import cut_jobs", COMPOSITION_ROOT
+    ),
+    Violation("debate_core.integrations.cut_jobs.boundary_probe", "import httpx", HTTP_CLIENT),
     # Retrieval is the pure layer of E04: fetching and parsing are adapters (PM ruling, v1-e04-t01).
     Violation("debate_core.retrieval.boundary_probe", "import boto3", AWS_SDK),
     Violation("debate_core.retrieval.boundary_probe", "import httpx", HTTP_CLIENT),

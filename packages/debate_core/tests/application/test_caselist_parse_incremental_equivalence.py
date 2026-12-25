@@ -10,13 +10,19 @@ store (:mod:`.rebuild_at_start`, the oracle):
   `v1-e30-t33`'s removal leaves the directory under this task's ruling;
 * **a source stopped elsewhere**, with the state left in place;
 * **the state deleted**;
-* **a parser version change**: a new version directory, every live source parsed again.
+* **a parser version change**: a new version directory, every live source parsed again;
+* **a threshold change**: what decides a cluster is not what the state's clusters were made by
+  (`v1-e31-t39`);
+* **a new month**: the caselist's one scheduled full rebuild (`v1-e31-t39`).
+
+Since `v1-e31-t39` the state holds clusters, and is compared too: after every step the tables **and the
+state** are also what this build's own full rebuild of the same store writes, byte for byte.
 
 The cards are drawn from four invented articles, so weeks bring copies, copies with a word or three
 changed, cuts, short cuts, longer extents, abbreviated and cite-only cards, one text under two short
 cites and full cards with no short cite: what joins, splits and links clusters. Each step is labelled
 with `event()` by the way the rebuild placed its cards and by whether a week moved an older row to
-another cluster, so `--hypothesis-show-statistics` says what was generated.
+another cluster, joined two or split one, so `--hypothesis-show-statistics` says what was generated.
 """
 
 from __future__ import annotations
@@ -26,6 +32,7 @@ import json
 import logging
 import tempfile
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
@@ -33,6 +40,7 @@ from hypothesis import HealthCheck, event, given, settings
 from hypothesis import strategies as st
 
 from debate_core.domain.debate_files import CardCompleteness
+from debate_core.evidence.near_duplicates import NearDuplicateThresholds
 
 from .placement_world import LOGGER, WEEKS, Card, PlacementWorld, passage
 
@@ -113,7 +121,22 @@ steps = st.one_of(
     st.tuples(st.just("stop elsewhere"), st.integers(0, 50)),
     st.tuples(st.just("state deleted")),
     st.tuples(st.just("version change")),
+    st.tuples(st.just("threshold change"), st.sampled_from((0.5, 0.8, 0.95))),
+    st.tuples(st.just("new month")),
 )
+
+
+#: The way each step's cards must be placed.
+WAYS: Final = {
+    "week": "from the state",
+    "nothing new": "from the state",
+    "remove": "(NO_STATE)",
+    "state deleted": "(NO_STATE)",
+    "version change": "(NO_STATE)",
+    "stop elsewhere": "(SOURCES_DIFFER)",
+    "threshold change": "(RULES_DIFFER)",
+    "new month": "(MONTHLY)",
+}
 
 
 class Paths(logging.Handler):
@@ -134,6 +157,23 @@ def clusters_of(table: bytes) -> dict[tuple[str, int], str]:
         (row["source_sha256"], row["first_element_index"]): row["cluster_id"]
         for row in map(json.loads, table.decode().splitlines())
     }
+
+
+def say_what_moved(before: dict[tuple[str, int], str], after: dict[tuple[str, int], str]) -> None:
+    """Label a week by what it did to the cards placed before it."""
+    moved = {(before[key], after[key]) for key in before if key in after}
+    if any(old != new for old, new in moved):
+        event("a week moved an older card to another cluster")
+    if len({new for _, new in moved}) < len(moved):
+        event("a week joined two older clusters")
+    if len({old for old, _ in moved}) < len(moved):
+        event("a week split an older cluster")
+
+
+async def check(world: PlacementWorld, step: object) -> None:
+    assert world.written() == await world.at_start(), step
+    placed = world.written_with_the_state()
+    assert placed == await world.rebuilt_in_full(), step
 
 
 async def walk(world: PlacementWorld, first: list[list[Drawn]], later: list[tuple[object, ...]]) -> None:
@@ -160,7 +200,7 @@ async def walk(world: PlacementWorld, first: list[list[Drawn]], later: list[tupl
 
         add_week(first)
         await world.run()
-        assert world.written() == await world.at_start(), "the first week"
+        await check(world, "the first week")
         for step in later:
             kind = step[0]
             before = clusters_of(world.written()["occurrences.jsonl"])
@@ -179,6 +219,10 @@ async def walk(world: PlacementWorld, first: list[list[Drawn]], later: list[tupl
             elif kind == "version change":
                 version += 1
                 world.parser_version = f"2031.01.01-synthetic-{version}"
+            elif kind == "threshold change" and step[1] != world.thresholds.jaccard:
+                world.thresholds = NearDuplicateThresholds(jaccard=float(step[1]))  # type: ignore[arg-type]
+            elif kind == "new month":
+                world.today += timedelta(days=31)
             else:
                 kind = "nothing new"
             paths.lines.clear()
@@ -188,12 +232,10 @@ async def walk(world: PlacementWorld, first: list[list[Drawn]], later: list[tupl
                 "from the state" if "placement state" in line else line[line.index("(") : line.index(")") + 1]
             )
             event(f"{kind}: placed {way}")
-            after = clusters_of(world.written()["occurrences.jsonl"])
-            if kind == "week" and any(
-                after[key] != cluster for key, cluster in before.items() if key in after
-            ):
-                event("a week moved an older card to another cluster")
-            assert world.written() == await world.at_start(), (kind, way)
+            assert way == WAYS.get(str(kind), way)
+            if kind == "week":
+                say_what_moved(before, clusters_of(world.written()["occurrences.jsonl"]))
+            await check(world, (kind, way))
     finally:
         logger.removeHandler(paths)
         logger.setLevel(level)
@@ -208,3 +250,33 @@ def test_after_every_step_the_table_is_todays_full_rebuilds(
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="equivalence-") as scratch:
         asyncio.run(walk(PlacementWorld(Path(scratch)), first, later))
+
+
+@st.composite
+def weeks_of_one_article(draw: st.DrawFn) -> tuple[list[list[Drawn]], list[tuple[object, ...]]]:
+    """Weeks of cards from one article or two, at a few starts and lengths, so that most weeks bring
+    bodies an older one is joined to: what merges, splits and renames clusters."""
+    articles = draw(st.integers(1, 2))
+    card = st.builds(
+        Drawn,
+        kind=st.sampled_from(KINDS[1:8]),
+        article=st.integers(0, articles - 1),
+        start=st.sampled_from((0, 15, 30, 45, 60)),
+        length=st.sampled_from((30, 50, 80, 100)),
+        cite=st.integers(0, 1),
+    )
+    source = st.lists(card, min_size=1, max_size=3)
+    first = draw(st.lists(source, min_size=1, max_size=3))
+    later = draw(st.lists(st.lists(source, min_size=1, max_size=2), min_size=3, max_size=5))
+    return first, [("week", batch, False) for batch in later]
+
+
+@settings(
+    max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large]
+)
+@given(weeks_of_one_article())
+def test_after_every_week_of_related_cards_the_table_is_todays_full_rebuilds(
+    drawn: tuple[list[list[Drawn]], list[tuple[object, ...]]],
+) -> None:
+    with tempfile.TemporaryDirectory(prefix="equivalence-") as scratch:
+        asyncio.run(walk(PlacementWorld(Path(scratch)), *drawn))

@@ -86,6 +86,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t29-v1-promoted-from-dev-to-main
       relation: dependsOn
+    # PM amendment 2026-12-23: the cookie keys are replaced before the coach makes the beta's prod accounts.
+    - kind: TaskRef
+      name: v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-

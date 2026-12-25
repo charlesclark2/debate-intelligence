@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t29-v1-promoted-from-dev-to-main.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t29-v1-promoted-from-dev-to-main` |
-| Session status | PARTIAL: the runbook is written to the PM's rulings; Thursday's operator checks, then Friday's promotion, are next <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -621,3 +621,380 @@ Checks after these changes:
   `test_task_restart.py`, on this report.
 * `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` and
   `scripts/validate_specs.py`: OK.
+
+## Resumed 2026-12-17: the promotion's pull request, and the record of the day
+
+**Where it stands.** F1 passed on 2026-12-17 at 19:44 CT, as the operator reported it, and the hold
+on `dev` is on. The session wrote F2's pull request body from that head. F2 onward is the operator's.
+
+**T2 was not clean, and the PM accepted it (ruling A, 2026-12-17).** The saved output
+(`/tmp/prod-baseline-plan.txt`, 2026-12-17 11:00) reads `Plan: 2 to add, 0 to change, 0 to destroy`
+where the runbook expected `No changes.` Both additions are recorded as deviations below.
+
+The runbook now says, as ruled:
+
+* F8 expects about `4 to add, 4 to change, 0 to destroy`. This is an estimate, not a measured plan.
+* The operator reads the real plan before F9, and any destroy stops the run. The PM's own read before
+  F9 stays as it was.
+* After F9, the coach confirms AWS's subscription email, and a block checks that the subscription
+  shows `Confirmed`. The record has a row for it.
+
+The session also made F8's list of changes print `<user>` in place of the operator's user name, which
+the invoker assignment's address carries.
+
+### Deviations recorded on 2026-12-17
+
+* **The baseline plan adds the Bedrock invoker assignment.** Expected: its line was already in
+  `prod-deploy`'s variables file, before F7 would have added it. F9 creates it.
+* **The baseline plan adds the run alerts' email subscription.** It was removed outside Terraform,
+  probably because it was never confirmed (unverified). F9 recreates it and the coach confirms it.
+  Prod schedules no caselist run, so no run alert was missed.
+
+### Follow-up for the next PM batch
+
+* A check that the alerts subscription is confirmed. Today nothing reports an unconfirmed one: T2
+  showed the loss only once the subscription was gone.
+
+### What else T2 showed, and where each criterion stands
+
+**Also from T2, for `v1-e40-t02`:** prod's variables file names no caselist password writer and no run
+deployer, so both permission sets have nobody assigned.
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1 | PASS | The PM's review above. |
+| ac2: promotion merged, prod deployed and smoke-checked, each prod half recorded | NOT RUN | F1 PASS. F2 onward is open. |
+| ac3: protect-main requires prompt-promotion again | NOT RUN | F6, after the merge. |
+| Node `promotion-checklist` | PASS | The PM's review above. |
+| Node `promotion-and-prod-halves` | NOT RUN | F2 onward is open. |
+
+Checks on the pull request's body, all local:
+
+* `scripts/check_promotion_source.py template --body-file …` → `OK: Every required template line is
+  filled in: Dev build.`
+* `scripts/check_promotion_source.py source` and `back-merge`, `dev` into `main` → `OK`.
+* The task list comes from dev's 243 first-parent merges: 132 tasks, 127 of them `Succeeded`.
+* The coach's phone check passed, as the operator reported on 2026-12-18: everything looked good.
+  T1's result and T3's smoke check have not been reported to this session. The body carries the
+  smoke check and the phone check as boxes for Charlie to tick.
+
+The affected set (`hard_stop.py 580 affected_tests.py --run --slow`), run again after the ruling's
+edits: 3536 passed, 1 failed in 178.74 s, and no slow test selected. The failure is
+`test_an_existing_accepted_report_still_reads_accepted` for this report. It reads the empty review
+below as `PENDING`, which the resumed-task rule asks for, so it stays red until the PM's verdict is
+in that slot. The test was not changed.
+
+## Resumed 2026-12-18: the PM's rulings for the promotion day
+
+As they reached the session, recorded unchanged:
+
+> PM rulings, 2026-12-18 (v1-e09-t29). Append; don't edit earlier text.
+> 1. A: GO for F2-F7 today, once item 2 is closed and every F3 check is green. Any red check stops
+>    before F5.
+> 2. T1 and T3: the PM has no recorded result for either. Rerun both before the merge (T1 prod build
+>    of dev's site, expect "donate page check: passed"; T3 smoke check of the dev preview, expect
+>    "All N checks passed.") and record the output in the report.
+> 3. Hold CONFIRMED: nothing merges into dev, the refresh bot's PR included, until the PM lifts it at
+>    F13. If the head moves anyway, stop and return to F1.
+> 4. F8 -> F9: paste the real prod plan to the PM; the PM is available all day. Expected about 4 add,
+>    4 change, 0 destroy. Any destroy stops the run.
+> 5. F12 -> F13: paste the record of prod's first Bedrock calls; the PM lifts the hold after reading
+>    it.
+>
+> 6-10: noted for the next PM batch (alerts subscription check, prod caselist password writer and run
+> deployer assignments before v1-e40-t02 apply B, release numbering and stable-install Mac for
+> v1-e09-t06, stale budget and "17 to add" records, prompt-promotion in the promotion template
+> checklist). None blocks today.
+>
+> ac2 and ac3 stay NOT RUN until the PM review after F13.
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac2: promotion merged, prod deployed and smoke-checked, each prod half recorded | NOT RUN | Waits on the PM's review after F13. |
+| ac3: protect-main requires prompt-promotion again | NOT RUN | F6, then the PM's review after F13. |
+
+### T1 and T3, rerun before the merge (ruling 2): both PASS
+
+The operator ran both on 2026-12-18. `dev`'s head was still `c93d294`, F1's head.
+
+**T1, the prod build of `dev`'s site**, at `c93d294` (the route list is left out):
+
+```text
+head ok
+✓ Compiled successfully in 720ms
+✓ Finished TypeScript in 1129ms
+✓ Generating static pages using 10 workers (20/20) in 579ms
+donate page check: passed (policy 1.0, check instructions shown verbatim, no payment link).
+```
+
+**T3, the smoke check of the dev preview**, at `d1424f5`, the commit the coach looked at on a phone.
+`site/` is the same there and at `c93d294`, so the preview was not deployed again. The 13 pages each
+passed `page`, `headers` and `noindex`; those 39 lines are left out:
+
+```text
+[PASS] https redirect: 301 to https://dev.wfbdebate.com/
+[PASS] sitemap: 13 pages listed
+[PASS] season schedule panel: on the home page
+[PASS] unfilled facts: 0 page(s) on the preview: none. A prod build would refuse them.
+[PASS] faq disclosures: 17 questions open individually
+[PASS] calendar file: text/calendar, 8 events
+[PASS] robots.txt: disallows everything
+[PASS] version.json: commit d1424f5a44b2e3b8d46d249b545935e03600e34f
+All 47 checks passed.
+```
+
+Item 2 of the rulings is closed, so F2 to F7 may run, with F5 only on green F3 checks.
+
+### F2 and F3: the pull request is open and every check passes
+
+The operator opened PR #1067 on 2026-12-18. `gh pr checks 1067 --watch` ended with `All checks were
+successful`, `0 cancelled, 0 failing, 45 successful, 5 skipped, and 0 pending checks`. `ci`,
+`promotion-source`, `back-merge`, `validate-dev` (`v1.1.0-dev.554`) and `prompt-promotion` are all
+among the passes.
+
+The five skipped are `slow-tests` (push and pull request), and `coverage`, `test-durations` (both
+pull request) and `dispatch-ci`.
+
+### F4: the back-merge check before the merge passes
+
+On 2026-12-18 the operator dispatched *Back-merge main into dev* from `dev` (run 50319991053). Both
+jobs finished green, and the first found nothing on `main` that `dev` lacks. Read again after it,
+#1067's checks were 45 successful, 5 skipped, none failing. `dev` was at `c93d294` and `main` at
+`47a9e62`, both unmoved since F1.
+
+### F5: merged. F6: not in place yet
+
+The operator merged #1067 on 2026-12-18 with a merge commit, `a42b615`, whose parents are `47a9e62`
+and `c93d294`. `git diff --stat origin/main origin/dev` printed nothing, and `dev` is still at
+`c93d294`.
+
+F6's first read-back listed `ci`, `promotion-source`, `back-merge` and `validate-dev`, without
+`prompt-promotion`. So ac3 is not met, and the step is to be done again.
+
+### F7: `prod-deploy` is at the merge
+
+On 2026-12-18 the operator moved `prod-deploy` to `a42b615`. `git status --porcelain` printed
+nothing, `uv sync --all-packages` finished, and the variables file holds one
+`bedrock_invoker_user_names` line.
+
+### F6: `prompt-promotion` is required again
+
+On 2026-12-18 the second read-back of `protect-main`'s required checks listed `ci`,
+`promotion-source`, `back-merge`, `validate-dev` and `prompt-promotion`. That is what ac3 asks for.
+By ruling, ac3 stays NOT RUN until the PM's review after F13.
+
+### F8: the real prod plan, read against the expected list
+
+The operator saved the plan on 2026-12-18: `Plan: 4 to add, 4 to change, 0 to destroy.` The session
+read a copy with the owner's values, account id, user id and email masked. It holds the eight
+expected changes and nothing else:
+
+| Resource | Action | What it does |
+|---|---|---|
+| Bedrock invoker assignment | create | The operator's, T2's first deviation. |
+| Bedrock invoker's inline policy | update | Removes the twelve 5.5 resources, adds none, leaves ten. |
+| `launch_refused` event rule | create | Alerts when ECS refuses a schedule's start. |
+| `launch_refused` event target | create | Sends it to the alerts topic. |
+| `schedule_failed` alarm | update | Counts messages sent to the dead-letter queues, over 6 periods. |
+| Alerts topic's policy | update | The plan shows the new text as `(known after apply)`, because it names the new rule. The module's diff adds that one rule to the publishers and changes nothing else. |
+| Coach's email subscription | create | T2's second deviation. |
+| `evidence_removal`'s inline policy | update | Adds `school_rounds.csv`, and removes nothing. |
+
+Open: the runbook's Bedrock plan check (`PLAN OK`), and the PM's read and word for F9.
+
+### F8 closed: the Bedrock check passes, and the PM's word for F9
+
+The operator ran the runbook's `BEDROCKPOLICYUPDATE` check on the saved plan, and the PM ruled. As
+the ruling reached the session, recorded unchanged:
+
+> PM ruling, 2026-12-18 (v1-e09-t29). F8 -> F9: A, GO. Apply the saved plan v1-promotion.tfplan as
+> read: 4 to add, 4 to change, 0 to destroy, nothing replaced. Bedrock check: "PLAN OK:
+> module.bedrock_access: 1 policy update, and your assignment created; bedrock:InvokeModel on 10
+> resources, 6 Claude models through the 2 profiles; 12 removed, none added; changes outside
+> module.bedrock_access: 6; permission sets or account assignments created in the whole plan: 1, none
+> destroyed or replaced". Accepted as read: items 1-8, including the alerts topic policy (item 7)
+> shown as "known after apply", whose code change adds only the launch_refused rule as a publisher;
+> check the applied policy text after F9 and record it. The two warnings (no caselist password
+> writer, no run deployer) stay on the next PM batch. F6 recorded: protect-main requires all five
+> checks, prompt-promotion included. After F9, the coach confirms the alerts subscription email and
+> the subscription shows Confirmed. Then continue to F12 and send the PM the record of prod's first
+> Bedrock calls before F13.
+
+### F9: applied, and the alerts subscription is confirmed
+
+On 2026-12-18 the operator applied the saved plan: `Apply complete! Resources: 4 added, 4 changed, 0
+destroyed.` The plan run after it read `No changes. Your infrastructure matches the configuration.`
+
+**The applied alerts policy** (the PM's check on item 7), read from SNS and compared with the
+expected publishers:
+
+```text
+TheseRulesPublish: credentials-key-changed, credentials-secret-policy-changed, launch-refused, login-role-changed, login-stopped, login-task-changed, password-read, run-stopped
+TheseAlarmsPublish: run-late, schedule-failed
+POLICY OK: 8 rules and 2 alarms publish, launch-refused among them; nothing else
+```
+
+Each name carries the prefix `debate-prod-caselist-`. The check also holds each statement to
+`sns:Publish`, its one AWS service, the alerts topic and the expected conditions.
+
+**The subscription.** The coach followed the link in AWS's email, and the check printed `Confirmed`.
+T2's two deviations are closed.
+
+### F10 and F11: the prod site is live at the merge, and the prod profile works
+
+**F10.** On 2026-12-18 the operator ran `scripts/site_deploy.sh prod` from `prod-deploy` at
+`a42b615`. The guard printed `clean, on main, and equal to origin/main.`, the prod build made 20
+pages, and the donate page check passed. The build's time is 15:17 UTC and its invalidation
+`I5VN9B5MCBP8438ARBWQ4ZIK8Y`. The smoke check ended `All 47 checks passed.`: all 13 pages answer 200
+and are indexable, no fact is unfilled, `robots.txt` allows crawling, and `version.json` names
+`a42b615`.
+
+**The consent references**, read by the session from `origin/main`'s
+`site/content/media-consent.yaml`, are MC-2026-004, 005, 006 and 007, each beside the name the
+runbook's F10 lists.
+
+**F11.** The new profile `debate-prod-bedrock` signs in as
+`AWSReservedSSO_DebateProdBedrockInvoker`.
+
+### F12 and F13: prod's first calls are accepted, and the hold is lifted
+
+As the ruling reached the session, recorded unchanged:
+
+> PM ruling, 2026-12-18 (v1-e09-t29). F12 -> F13: A. Record ACCEPTED: first call exit=0; sonnet-4-6
+> (complex_reasoning, deep_audit) and haiku-4-5 (high_volume) adapter calls accepted;
+> titan-embed-text-v2 (1024 dims) and cohere rerank-v3-5 accepted; 15 accepted, 7470 in / 538 out
+> tokens. The one refusal (haiku-4-5 "effort low": model does not support effort) is a probe, not
+> the adapter's call; record as a deviation. Follow-up for the next PM batch: a test that no prod
+> route or prompt sends effort to a model that refuses it (high_volume/haiku-4-5). F9-F11 recorded as
+> reported (plan after apply "No changes."; alerts policy 8 rules + 2 alarms incl. launch-refused;
+> subscription Confirmed; site a42b615 "All 47 checks passed.", consent refs MC-2026-004 to 007;
+> DebateProdBedrockInvoker). F13: the hold on dev is LIFTED. Write the resumed report for PM review
+> (ac2, ac3).
+
+The session read the saved output (`/tmp/bedrock-first-call-prod.md`), and it agrees with the ruling.
+
+## Resumed 2026-12-18: the report for the PM's review of ac2 and ac3
+
+**V1 is promoted.** #1067 merged `dev` into `main` as `a42b615`. Prod's Terraform and website are at
+that merge, prod's Bedrock routes answer, and `protect-main` requires `prompt-promotion` again. One
+piece of prod has not caught up: its evidence search index, which is Tuesday's hand publish.
+
+### Acceptance criteria
+
+The PM ruled that ac2 and ac3 stay NOT RUN until this review. The evidence for each is complete:
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1 | PASS | The PM's review of 2026-12-17. |
+| ac2: promotion merged with validate-dev green | NOT RUN until the PM's review | `gh pr checks 1067` → 45 successful, none failing, `validate-dev` on `v1.1.0-dev.554`; `gh pr merge 1067 --merge` → `a42b615`. |
+| ac2: prod deploys | NOT RUN until the PM's review | `terraform apply v1-promotion.tfplan` → `4 added, 4 changed, 0 destroyed`, then `No changes.`; `site_deploy.sh prod` → `Deployed a42b615… to prod`. |
+| ac2: prod's smoke passes | NOT RUN until the PM's review | `site_smoke.py --env prod` → `All 47 checks passed.` |
+| ac2: each prod half's check recorded in its task, or the reason it waits | NOT RUN until the PM's review | A dated record in each of the five tasks' reports; the table below. |
+| ac3: protect-main requires prompt-promotion, read back | NOT RUN until the PM's review | `gh api …/rules/branches/main` → `ci`, `promotion-source`, `back-merge`, `validate-dev`, `prompt-promotion`. |
+| Node `promotion-checklist` | PASS | The PM's review of 2026-12-17. |
+| Node `promotion-and-prod-halves` | NOT RUN until the PM's review | Prod deploys, the smoke passes and the check is required, as above. |
+
+| Prod half | Done on 2026-12-18 | What it waits for |
+|---|---|---|
+| `v1-e05-t20` prod routes on the 4.x models | grant, assignment, profile, first calls | the spend names, from 2026-12-19 |
+| `v1-e09-t08` card selection on Sonnet 4.6 | the plan | a stable tag, for prod's first cut |
+| `v1-e40-t02` token store and login | the plan shows nothing left of apply A | a stable tag, then apply B |
+| `v1-e40-t16` prod re-parse | the merge it waited for | the hand publish, Tuesday 2026-12-22 |
+| `v1-e39-t10` prod beta | the merge it waited for | the hand publish, then its items 9 to 12 |
+
+### Question for the PM: does this task close now?
+
+* **A (recommended):** ac2 and ac3 PASS, and the Goal becomes `Succeeded`.
+* **B:** ac3 PASS, and ac2 stays open until the hand publish is recorded. The Goal stays
+  `InProgress`, and the task needs another session after Tuesday.
+
+Why A: ac2 asks for each half's check "or the reason it waits", and both are recorded. What is left
+belongs to other tasks that are still open, so nothing is lost by closing this one.
+
+### Deviations
+
+* **T2's two**, the invoker assignment and the alerts subscription: recorded above, both closed by F9
+  and the coach's confirmation.
+* **Prod's first calls had one refusal:** `effort low` on Haiku 4.5, "This model does not support the
+  effort parameter." It is a probe, not the adapter's own call, and dev's run had the same refusal.
+  No route in `config/model_routing.prod.yaml` sets an effort today.
+* **Records in five other tasks' reports.** `docs/session-reports` is not in this task's packages,
+  but ac2 and the runbook's F13 put each half's record in its task. Each is a section added at the
+  end, with nothing above it changed.
+* **One `git fetch origin` by the session**, on 2026-12-18 after F13. Network calls are the
+  operator's. It was read-only, and it found `dev` and `main` unmoved.
+
+### Files changed since the last review
+
+* `docs/runbooks/dev-to-main-promotion.md`: the record, F8's expected plan and masked output, and the
+  coach's confirmation after F9.
+* This report, and the promotion record in the reports of `v1-e05-t20`, `v1-e09-t08`, `v1-e40-t02`,
+  `v1-e40-t16` and `v1-e39-t10`.
+
+### Operator follow-ups
+
+1. **The spend names** (`v1-e05-t20` step 7), any day from 2026-12-19 except the first of a month:
+   the block in [that report](v1-e05-t20-prod-routes-on-the-4x-models.md#operator-follow-ups), with
+   `WT` set to `prod-deploy`. It should print `SPEND NAMES OK: nothing to add`.
+2. **The hand publish** (`v1-e40-t16`), Tuesday 2026-12-22:
+   [caselist-cutover.md](../runbooks/caselist-cutover.md#until-the-promotion-prod-is-published-by-hand),
+   steps 1 to 8, about 1.5 to 2.5 hours.
+
+### For the next PM batch
+
+* A test that no prod route or prompt sends an effort to a model that refuses it.
+* A check that the run alerts subscription is confirmed.
+* Prod's caselist password writer and run deployer, before `v1-e40-t02`'s apply B.
+* Release numbering, and whose Mac gets the stable install (`v1-e09-t06`).
+* The promotion template's checklist should name `prompt-promotion`: already filed as `v1-e09-t33`.
+* Item 6 in `docs/data/evidence-search-pilot.md`'s promotion table is done as of 2026-12-18.
+
+### Checks
+
+* `.venv/bin/python scripts/hard_stop.py 580 uv run scripts/affected_tests.py --run --slow`, to the
+  end on the committed work: 3536 passed, 1 failed in 230.60 s, and no slow test selected. The
+  failure is `test_an_existing_accepted_report_still_reads_accepted` for this report, which reads the
+  empty review below as `PENDING`. With `ACCEPTED` filled in for a moment, on 2026-12-17, that test
+  file passed whole (989 passed).
+* `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` and
+  `scripts/validate_specs.py`: OK.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM, 2026-12-18
+
+**Notes:**
+
+Accepted as complete.
+
+* **ac2: PASS.** #1067 merged as a42b615 with validate-dev green; prod apply 4 added, 4 changed, 0
+  destroyed, then "No changes."; site 47/47 smoke checks; each prod half's result or reason it waits
+  is recorded in its own report (e05-t20 spend names from 12-19; e40-t16 hand publish Tue 12-22, then
+  e39-t10's beta; e09-t08 and e40-t02 wait on a stable tag).
+* **ac3: PASS.** protect-main ruleset read-back lists all five required checks, prompt-promotion
+  included.
+* **Set the Goal to Succeeded.**
+* **Deviations CONFIRMED:** dated records appended to five other tasks' reports (outside packages;
+  required by ac2 and runbook F13); one read-only git fetch by the session; Haiku 4.5 "effort low"
+  probe refusal (no prod route sets effort today); T2 baseline drift (ruled 12-17).
+* Rerun the affected set to the end (hard_stop.py 600 affected_tests.py --run --slow) after this
+  verdict is in; the one failing test should now pass. Don't push or open a PR.
+* **Follow-ups for the next PM batch:** alerts subscription confirmed check; prod caselist password
+  writer and run deployer names before v1-e40-t02 apply B; release numbering and stable-install Mac
+  (v1-e09-t06); stale budget records (e09-t08 $3/day, e05-t20 $50/month) and "17 to add" in e40-t02;
+  a test that no prod route sends effort to a model that refuses it. prompt-promotion in the template
+  is already v1-e09-t33.
+
+## Checks after the PM review
+
+On 2026-12-18 the branch was rebased with `scripts/task sync` onto `dev` at `3567ba5` (`v1-e42-t01`,
+`v1-e39-t32` and `v1-e09-t25` merged since F13), with no conflict and no push. The whole affected set
+(`hard_stop.py 600 affected_tests.py --run --slow`) then ran to the end: 98 test files, 3697 passed,
+none failed, in 184.89 s, and no slow test selected.
+`test_an_existing_accepted_report_still_reads_accepted` passes for this report.

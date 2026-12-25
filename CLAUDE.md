@@ -23,9 +23,14 @@ Rules:
 * Tests never hit the live network or real models: recorded fixtures and the fake/replay
   ModelRouter only.
 * Never run the whole test suite, in one command or in parts: run the tests for what you change
-  while working, and the affected set once before the report, to the end, with `--run --slow`
-  under a 600-second bound (working agreement 10). CI runs the affected set on a pull
-  request into dev and everything on dev's push run (working agreement 10).
+  while working and, once before the report, the affected set:
+  `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`. It waits
+  while another worktree's run is going, and leaves `tests/smoke` and the CLI's `bucket_mode` tests to
+  the pull request's CI, which must be green before the merge; run a file you changed there by name,
+  and say in the report what was left to CI (working agreement 10).
+* A new test names a failure no existing test catches, each behavior is tested once, and replaced
+  behavior's tests are deleted; evidence text, removals, access control and spending limits keep their
+  thorough tests. The report states tests added, tests removed and seconds added (working agreement 12).
 * Finish by setting the task Goal to `Succeeded`, running `uv run scripts/validate_specs.py`, and
   completing `docs/session-reports/<task-name>.md` (leave its PM review section alone).
   Don't regenerate `ROADMAP.md` or the table in `docs/README.md` in a task: a workflow refreshes

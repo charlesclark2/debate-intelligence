@@ -23,7 +23,8 @@ reads the fields and writes the words.
   named by its tag or short cite, as its page shows them; one no longer in the search is named by its
   place alone.
 * **Unavailable**: `503` when the index or the suppression list cannot be read, or the record cannot
-  be written. No file goes out unaudited.
+  be written. No file goes out unaudited. A format 5 index's card half that cannot be loaded answers
+  `503` with a sentence saying the search still works (`v1-e39-t35`).
 
 Nothing here logs. A reference names a card, and the request's body is never repeated in a message.
 """
@@ -47,7 +48,7 @@ from debate_core.application.card_download import (
     RefusedCard,
     RefusedCardReason,
 )
-from debate_core.application.search_index_holder import SearchIndexUnavailable
+from debate_core.application.search_index_holder import CardHalfUnavailable, SearchIndexUnavailable
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
 
@@ -60,6 +61,9 @@ _BODY_LIMIT: Final = 4096
 
 _NAME_LIMIT: Final = 80
 _UNAVAILABLE: Final = "The download could not be made right now. Try again in a minute."
+_CARDS_UNAVAILABLE: Final = (
+    "The search still works, but the cards could not be loaded for a download. Try again in a few minutes."
+)
 
 _REFUSALS: Final[Mapping[DownloadRefusal, str]] = {
     DownloadRefusal.SWITCHED_OFF: (
@@ -169,6 +173,8 @@ async def card_download(request: Request) -> Response:
         result = await pilot_state(request).services.card_download.download(session, cart, pocket)
     except (SearchIndexUnavailable, AccessNotRecorded):
         return JSONResponse({"message": _UNAVAILABLE}, status_code=503)
+    except CardHalfUnavailable:
+        return JSONResponse({"message": _CARDS_UNAVAILABLE}, status_code=503)
     if not isinstance(result, DownloadedFile):
         return refusal_answer(result)
     return Response(

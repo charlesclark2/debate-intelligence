@@ -20,6 +20,8 @@ Every one is a `GET` and none changes anything, so none needs a CSRF token (ADR-
 * A card page and a copy write their `card-viewed` and `card-copied` records before the card is
   sent. A record that cannot be written answers 503 with no card (the PM's ruling of 2026-10-22);
   Copy card's script then shows its error and leaves the clipboard alone.
+* A card the index's card half cannot be loaded for (format 5, `v1-e39-t35`) answers 503 with a
+  sentence saying the search still works, and writes nothing; the results page goes on answering.
 * A search's first page writes one `searched` record with the number of results on it. A next
   page, a refused form, a search with no search terms and an unavailable index write nothing, and a
   failed write leaves the search answering.
@@ -103,7 +105,11 @@ from starlette.datastructures import QueryParams
 
 from debate_api.copy_card import copied_card
 from debate_api.state import PilotState, pilot_state
-from debate_core.application.search_index_holder import ScreenedSearch, SearchIndexUnavailable
+from debate_core.application.search_index_holder import (
+    CardHalfUnavailable,
+    ScreenedSearch,
+    SearchIndexUnavailable,
+)
 from debate_core.application.season_indexes import is_season, season_label
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
@@ -147,6 +153,10 @@ _CURSOR_LIMIT: Final = 64
 
 _UNAVAILABLE_HEADING: Final = "Search is not available right now"
 _UNAVAILABLE: Final = "The search could not be loaded. Try again in a minute."
+_CARDS_UNAVAILABLE_HEADING: Final = "Cards are not available right now"
+_CARDS_UNAVAILABLE: Final = (
+    "The search still works, but this card could not be loaded. Try again in a few minutes."
+)
 _NOT_FOUND_HEADING: Final = "That card is not in the search"
 _NOT_FOUND: Final = "It may have been removed, or the link may be wrong. Search for it again."
 _FRESH_SEARCH: Final = "/search"
@@ -466,6 +476,8 @@ def card_page(caselist: str, cluster_id: str, request: Request) -> HTMLResponse:
                     download_on = pilot_state(request).services.card_download.is_on(search)
     except SearchIndexUnavailable:
         return _refused(request, 503, _UNAVAILABLE_HEADING, _UNAVAILABLE)
+    except CardHalfUnavailable:
+        return _refused(request, 503, _CARDS_UNAVAILABLE_HEADING, _CARDS_UNAVAILABLE)
     if card is None:
         return _refused(request, 404, _NOT_FOUND_HEADING, _NOT_FOUND)
     try:
@@ -507,6 +519,8 @@ def card_copy(caselist: str, cluster_id: str, request: Request) -> Response:
         card = _card(request, caselist, cluster_id)
     except SearchIndexUnavailable:
         return JSONResponse({"message": _UNAVAILABLE}, status_code=503)
+    except CardHalfUnavailable:
+        return JSONResponse({"message": _CARDS_UNAVAILABLE}, status_code=503)
     if card is None:
         return JSONResponse({"message": "That card is not in the search any more."}, status_code=404)
     try:

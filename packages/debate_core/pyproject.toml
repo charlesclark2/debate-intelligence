@@ -81,9 +81,12 @@ docx = [
 # (debate_core.integrations.discovery, E07) and the OpenCaselist client. Optional for the same
 # reason boto3 is: the domain and application layers never import it. Its own extra, rather than a
 # passenger in one adapter's, so that a missing httpx is reported as this extra whichever adapter
-# reached for it (PM ruling 2026-10-21, v1-e04-t02 packaging).
+# reached for it (PM ruling 2026-10-21, v1-e04-t02 packaging). httpcore is httpx's own transport
+# layer, named because the article fetcher builds its connection pool over a network backend that
+# connects only to the addresses its public-address gate checked (PM ruling 2026-12-21, v1-e42-t07).
 http = [
     "httpx>=0.28",
+    "httpcore>=1.0,<2",
 ]
 
 # PM ruling 2026-10-22 (v1-e07-t05: feedparser falls back to a loose parser on a hostile feed).
@@ -125,8 +128,14 @@ opencaselist = [
 # cloudwatch_audit and parameter_store, come with the `aws` extra, so a front end that wires them
 # asks for both: `debate-core[aws,tub]`. Kept apart from `aws` so that each distribution belongs to
 # one extra, which is how `debate_cli.installation` names the extra a missing module needs.
+#
+# And the pilot's search index as one zstd object (v1-e39-t33): the CLI compresses it and the function
+# decompresses it, in debate_core.integrations.local.search_index_object. backports.zstd is later
+# Pythons' own compression.zstd, with the same interface, so it goes when requires-python reaches a
+# Python that has it. A 0.5 MB wheel that bundles libzstd. PSF-2.0.
 tub = [
     "cryptography>=44",
+    "backports.zstd>=1.9",
 ]
 
 # The local classifier compared against the deterministic placements (v1-e32-t21): word and

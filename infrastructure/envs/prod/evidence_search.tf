@@ -47,6 +47,9 @@ module "evidence_search" {
 
   # Earlier seasons on the search page (v1-e39-t18): from terraform.tfvars, the per-environment list.
   earlier_seasons = var.evidence_search_earlier_seasons
+
+  # What the function and TubDeployer are granted on the cut worker (ADR-0021, tub_cut.tf).
+  cut_worker = module.tub_cut.tub_access
 }
 
 # As for the evidence store: a permission set nobody is assigned is easy to end up with, because

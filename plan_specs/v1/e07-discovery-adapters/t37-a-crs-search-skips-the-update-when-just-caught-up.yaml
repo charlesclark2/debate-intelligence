@@ -1,0 +1,111 @@
+# TASK v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up - A CRS search skips its update when the catalog was caught up within the last hour
+# Epic: E07 Discovery Provider Adapters | Release: v1.4 (Federated research from the CLI) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+  annotations:
+    debate/title: "A CRS search skips its update when the catalog was caught up within the last hour"
+spec:
+  # Filed by the PM, 2026-12-23, from v1-e07-t36's follow-up work (the PM's review, 2026-12-22).
+  description: >-
+    Every CRS search first asks for the updates since the catalog's date. A refresh that finds
+    something moves that date, so the next search asks for an address the API has not seen,
+    which is slow: it gives up after 4 seconds and marks its answer partial, right after the
+    operator caught the catalog up. A search skips the update when the catalog was caught up
+    within the last hour. `updated_through` does not say that: it is the newest update date
+    read, not when the API was asked. So the catalog also keeps the time of its last complete
+    catch-up, by a refresh or by a search's own update, taken from the injected clock. A catalog
+    without the field, as today's are, asks as now. An update that failed, or stopped at its
+    page limit, does not count as a catch-up. A skipped update makes no answer partial, since
+    the answer is current to within the hour.
+    (PM amendment 2026-12-23, from v1-e07-t34's follow-up.) Two places still say CRS is off,
+    though its live smoke passed on 2026-12-22 and v1-e07-t34 enables it in dev:
+    packages/debate_cli/README.md, in the list of providers the committed profiles enable and in
+    "CRS products" ("No committed profile enables `crs` until its live smoke passes"), and
+    `discovery_providers`' docstring in debate_cli/container.py, which also still says Semantic
+    Scholar is enabled in no profile. Say what each profile enables as this task finds it. And
+    with the key set and no catalog, a search's footer adds the missing key's cure ("get a free
+    key at api.data.gov/signup and …") to "no CRS catalog on this machine yet; run
+    `debate-research crs refresh` once". The cure is added whatever the reason; it should follow
+    only a missing key.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.application.crs_catalog
+      - debate_core.application.federated_search
+      - debate_core.application.provider_credentials
+      - debate_cli.container
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - packages/debate_cli/README.md
+    forbidden:
+      - "A live request in a test"
+      - "updated_through moved by a skipped or failed update"
+  context:
+    - kind: TaskRef
+      name: v1-e07-t36-a-crs-search-returns-its-reports
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e07-t34-crs-enabled-in-dev-and-its-key-documented
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A search within an hour of a complete catch-up asks for no update and its answer is
+        not partial for it; one after an hour, one after a failed or cut-short update, and
+        one on a catalog without the new field each ask, by tests on an injected clock shown
+        failing first.
+    - id: ac2
+      description: >-
+        An existing catalog.json still loads and the README says when a search skips the
+        update.
+    - id: ac3
+      description: >-
+        With the key set and no catalog, the footer gives the refresh command and does not
+        say to get a key; without the key it still does, by tests shown failing first where
+        they change. The README and the docstring name the providers each committed profile
+        enables, CRS and Semantic Scholar included.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.4
+    debate/epic: v1-e07-discovery-adapters
+spec:
+  description: >-
+    A search skips the updates request when the catalog was completely caught up within the last
+    hour.
+  goalRef:
+    name: v1-e07-t37-a-crs-search-skips-the-update-when-just-caught-up
+  graph:
+    nodes:
+      - id: a-crs-search-skips-the-update-when-just
+        kind: Task
+        name: CRS update skip
+        description: >-
+          A search skips the updates request when the catalog was completely caught up
+          within the last hour.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: CRS update skip checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, crs]
+status:
+  phase: Pending

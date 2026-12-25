@@ -95,6 +95,7 @@ def test_a_whole_invented_case_has_no_problems() -> None:
     [
         (("coach_cut_and_reviewed_for_names",), KeyError, "the coach's attestation is missing"),
         (("case_id",), "ld-004", "case_id is not the folder's name, or not <event>-<three digits>"),
+        (("selection_origin",), "a guess", "selection_origin is not a known origin"),
         (("page_text",), "words", "unexpected keys: page_text"),
         (("snapshot",), KeyError, "no snapshot record"),
         (("snapshot", "raw_sha256"), KeyError, "snapshot record lacks: raw_sha256"),

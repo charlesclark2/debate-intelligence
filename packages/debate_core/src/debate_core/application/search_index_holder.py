@@ -8,23 +8,41 @@ the image; the function fetches it the first time a request needs one, and
 ## Fetching
 
 1. Read the pointer, `reports/tub/search/current.json` (:class:`~debate_core.domain.search_index.
-   SearchIndexPointer`), and refuse one whose format version this build does not read: format 2,
-   and format 1 while the first weekly update after `v1-e39-t13` builds format 2
+   SearchIndexPointer`), and refuse one whose format version this build does not read
    (:data:`~debate_core.domain.search_index.READABLE_SEARCH_INDEX_FORMAT_VERSIONS`). A refused index
    is never served: the one already loaded goes on serving, and with none the search page says
    search is not available.
 2. Read the manifest it names, check its bytes against the pointer's digest, and check it names the
    same index, format version and digests.
-3. Stream the gzip object through `gunzip` and `sha256` into a new file in the holder's directory,
-   counting as it goes, so neither the object nor the SQLite file is ever held in memory and an
-   object that inflates past the manifest's size stops there. Refuse it unless both digests and the
-   size are the manifest's.
+3. Stream the compressed object, zstd since format 4 and gzip before it, through `sha256` and its
+   decoder into a new file in the holder's directory, counting as it goes, so neither the object nor
+   the SQLite file is ever held in memory and an object that decompresses past the manifest's size
+   stops there. Refuse it unless the object's digest and both sizes are the manifest's. The SQLite
+   file is not hashed here (the PM's ruling Q3 of 2026-12-19): the publish checked that these very
+   bytes decompress to it before it wrote the pointer, and zstd's checksum, or gzip's, is checked
+   as the stream ends.
 4. Open it read-only and immutable, through the reader the composition root supplies
    (:class:`~debate_core.integrations.local.search_index_reader.SqliteSearchIndexReader`, which
    refuses a file whose application id or format version it does not know).
 
 A refusal is a :class:`SearchIndexRefused`, and the file is deleted. Nothing is ever written to the
 bucket, and a file once checked is never written again: it is made read-only.
+
+## Format 5's card half (`v1-e39-t35`)
+
+A format 5 index is two halves (the PM's ruling Q2 of 2026-12-21, with Q5). Steps 1 to 4 fetch the
+search half, all a search reads, so the first search after a cold start waits for it alone; the
+pointer and the manifest name the card half's object and both its digests too, and are refused unless
+they agree on them. The card half is fetched by the first request that shows a card, copies one or
+downloads one (:meth:`ScreenedSearch.card` and :meth:`ScreenedSearch.card_source`), the same way:
+streamed through `sha256` and zstd into the holder's directory, refused unless its object's digest and
+both sizes are the manifest's, then attached to the open reader, which refuses it unless the search
+half records the card half's sha256 the pointer names. The two halves are deleted together.
+
+A card half that is missing, damaged or another index's refuses that request with
+:class:`CardHalfUnavailable`, and the search half goes on serving: a results page never waits for the
+card half and never fails for it. A failed card half is fetched again at the first card request a
+full :data:`POINTER_RECHECK_INTERVAL` later, not at every card page in between.
 
 ## Freshness
 
@@ -79,13 +97,17 @@ what:
   once per index an environment fetches. The time runs from the manifest's read to the reader's open,
   the fetch a cold start or a new pointer waits for. The directory's total is taken before the old
   index is deleted, so at a replacement it is the peak the holder puts on `/tmp`: both SQLite files.
-* `search index <id> load parts: manifest <n> ms, reading the object <n> ms, gunzip <n> ms, object
-  sha256 <n> ms, file sha256 <n> ms, file writes <n> ms, open <n> ms`, right after each load line
-  (`v1-e39-t32`): where the load's time went. *Reading the object* is the time spent waiting for the
-  bucket's next chunk, the first one's request included; the other parts are this process's own work
-  on each chunk, one after another in this one thread, so the parts add up to the load. They say
-  whether a first search's wait is the network or the CPU, and what dropping one of the two hashes
-  would save.
+* `search index <id> load parts: manifest <n> ms, reading the object <n> ms, unzstd <n> ms, object
+  sha256 <n> ms, file writes <n> ms, open <n> ms`, right after each load line (`v1-e39-t32`), with
+  `gunzip` in place of `unzstd` for an index of format 3 or earlier (`v1-e39-t33`): where the
+  load's time went. *Reading the object* is the time spent waiting for the bucket's next chunk, the
+  first one's request included; the other parts are this process's own work on each chunk, one after
+  another in this one thread, so the parts add up to the load. They say whether a first search's wait
+  is the network or the CPU.
+* `search index <id> card half loaded in <s> s: <n> bytes from a <m>-byte object; <t> bytes in its
+  directory`, once per format 5 index whose card half an environment fetches (`v1-e39-t35`). Its words
+  after the id are not `loaded in`, so `scripts/first_search_wait.py`, which measures the first search,
+  never reads it as a load.
 * `search answered in <n> ms`, once per search a lease answers, the index already loaded. Not even
   the search's mode: a passage search's words could be any word, that one included. No query, card,
   cursor, filter or user is in any of the three lines.
@@ -105,7 +127,6 @@ import os
 import threading
 import time
 import uuid
-import zlib
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -118,6 +139,7 @@ from pydantic import ValidationError
 
 from debate_core.application.errors import DomainError
 from debate_core.application.evidence_search import CardSource, EvidenceSearchService, SuppressionPredicate
+from debate_core.application.ports.search_index_object import ObjectDecoderFactory, UnreadableIndexObject
 from debate_core.application.ports.search_index_reader import SearchIndexReader, UnreadableSearchIndex
 from debate_core.application.ports.search_index_source import SearchIndexSource, SuppressionListSource
 from debate_core.application.ports.suppression import SuppressionEntry, SuppressionState
@@ -125,16 +147,20 @@ from debate_core.domain.evidence_search import Card, SearchFilters, SearchPage
 from debate_core.domain.search_index import (
     INDEX_ID_LENGTH,
     READABLE_SEARCH_INDEX_FORMAT_VERSIONS,
-    SEARCH_INDEX_GZIP_NAME,
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
+    ZSTD_OBJECT_FORMAT_VERSION,
+    IndexHalf,
     SearchIndexManifest,
     SearchIndexPointer,
     index_object_key,
+    index_object_name,
     readable_formats_sentence,
 )
 
 __all__ = [
     "MANIFEST_MAX_BYTES",
+    "CardHalfUnavailable",
     "ScreenedSearch",
     "SuppressionListUnavailable",
     "POINTER_RECHECK_INTERVAL",
@@ -153,8 +179,8 @@ POINTER_RECHECK_INTERVAL: Final = timedelta(minutes=5)
 MANIFEST_MAX_BYTES: Final = 1024 * 1024
 """A manifest is a few kilobytes; a pointer naming anything this large names no manifest."""
 
-_INFLATE_CHUNK: Final = 1024 * 1024
 _INDEX_FILE_SUFFIX: Final = ".sqlite"
+_CARD_HALF_FILE_SUFFIX: Final = "-cards.sqlite"
 _PARTIAL_FILE_SUFFIX: Final = ".part"
 
 
@@ -177,13 +203,14 @@ class SearchIndexRefusal(StrEnum):
     """The manifest names another index, format version or other digests than the pointer."""
 
     UNREADABLE_OBJECT = "UNREADABLE_OBJECT"
-    """The object is not one whole gzip stream: damaged, cut short, or followed by other bytes."""
+    """The object is not one whole stream of its format's compression: damaged, cut short, or followed by
+    other bytes."""
 
     OBJECT_DIGEST_MISMATCH = "OBJECT_DIGEST_MISMATCH"
     """The object's bytes, or their count, are not the ones the pointer and the manifest name."""
 
-    INDEX_DIGEST_MISMATCH = "INDEX_DIGEST_MISMATCH"
-    """The file the object inflates to, or its size, is not the one the pointer and the manifest name."""
+    INDEX_SIZE_MISMATCH = "INDEX_SIZE_MISMATCH"
+    """The file the object decompresses to is not the size its manifest records."""
 
     UNREADABLE_INDEX = "UNREADABLE_INDEX"
     """The file checks out, and the reader still refuses it, or it is another format than its manifest's."""
@@ -197,11 +224,11 @@ _REFUSAL_SENTENCES: Final = {
     SearchIndexRefusal.UNREADABLE_MANIFEST: "its manifest is not a search index manifest",
     SearchIndexRefusal.MANIFEST_DIGEST_MISMATCH: "its manifest is not the one the pointer names",
     SearchIndexRefusal.MANIFEST_DISAGREES: "its manifest and the pointer name different files or formats",
-    SearchIndexRefusal.UNREADABLE_OBJECT: "its object is not one whole gzip stream",
+    SearchIndexRefusal.UNREADABLE_OBJECT: "its object is not one whole compressed stream",
     SearchIndexRefusal.OBJECT_DIGEST_MISMATCH: "its object is not the one the pointer names",
-    SearchIndexRefusal.INDEX_DIGEST_MISMATCH: "its object does not inflate to the file the pointer names",
+    SearchIndexRefusal.INDEX_SIZE_MISMATCH: "its object does not decompress to the size its manifest records",
     SearchIndexRefusal.UNREADABLE_INDEX: (
-        "the reader refuses the file it inflates to, or it is not the format its manifest names"
+        "the reader refuses the file it decompresses to, or it is not the format its manifest names"
     ),
 }
 
@@ -223,6 +250,15 @@ class SearchIndexUnavailable(DomainError):
         super().__init__("no search index is loaded")
 
 
+class CardHalfUnavailable(DomainError):
+    """A format 5 index's card half could not be fetched, checked or opened: no card is shown, and search
+    goes on (the PM's ruling Q2 of 2026-12-21). The cause is on `__cause__`."""
+
+    def __init__(self, index_id: str) -> None:
+        self.index_id = index_id
+        super().__init__(f"search index {index_id}'s card half is not available, so no card is shown")
+
+
 class SuppressionListUnavailable(DomainError):
     """The suppression list could not be read, or holds a line this build cannot read."""
 
@@ -237,7 +273,7 @@ class ScreenedSearch:
     download all go through the same list. It offers no search without it.
     """
 
-    __slots__ = ("_is_suppressed", "_parser_version", "_service", "_timer")
+    __slots__ = ("_ensure_cards", "_is_suppressed", "_parser_version", "_service", "_timer")
 
     def __init__(
         self,
@@ -246,11 +282,15 @@ class ScreenedSearch:
         *,
         parser_version: str,
         timer: Callable[[], float] = time.perf_counter,
+        ensure_cards: Callable[[], None] | None = None,
     ) -> None:
+        """`ensure_cards` makes the index's cards readable before one is read, or raises
+        :class:`CardHalfUnavailable`: the holder's, for a format 5 index (`v1-e39-t35`)."""
         self._service = service
         self._is_suppressed = is_suppressed
         self._parser_version = parser_version
         self._timer = timer
+        self._ensure_cards = ensure_cards
 
     @property
     def parser_version(self) -> str:
@@ -273,10 +313,15 @@ class ScreenedSearch:
         return page
 
     def card(self, caselist: str, cluster_id: str) -> Card | None:
+        """The card, under this request's list. :class:`CardHalfUnavailable` when its half cannot be read."""
+        if self._ensure_cards is not None:
+            self._ensure_cards()
         return self._service.card(caselist, cluster_id, is_suppressed=self._is_suppressed)
 
     def card_source(self, caselist: str, cluster_id: str) -> CardSource | None:
         """Where the card's representative was read from, under this request's list (`v1-e39-t08`)."""
+        if self._ensure_cards is not None:
+            self._ensure_cards()
         return self._service.card_source(caselist, cluster_id, is_suppressed=self._is_suppressed)
 
     def check_cursor(
@@ -292,6 +337,20 @@ class ClosableSearchIndexReader(SearchIndexReader, Protocol):
 
     def close(self) -> None: ...
 
+    def attach_cards(self, path: Path, *, card_sqlite_sha256: str) -> None:
+        """Attach a format 5 index's checked card half; :class:`UnreadableSearchIndex` if it is not this
+        index's."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class _PublishedHalf:
+    """One half of a published index as the pointer and manifest name it: where it is, and its digests."""
+
+    object_key: str
+    object_sha256: str
+    half: IndexHalf
+
 
 ReaderOpener = Callable[[Path, str], ClosableSearchIndexReader]
 """Opens one checked index file, read-only, given its path and index id."""
@@ -303,9 +362,8 @@ class _LoadParts:
 
     manifest: float = 0.0
     reading: float = 0.0
-    gunzip: float = 0.0
+    decompressing: float = 0.0
     object_sha256: float = 0.0
-    file_sha256: float = 0.0
     writes: float = 0.0
     open: float = 0.0
 
@@ -315,9 +373,8 @@ class _LoadParts:
             for seconds in (
                 self.manifest,
                 self.reading,
-                self.gunzip,
+                self.decompressing,
                 self.object_sha256,
-                self.file_sha256,
                 self.writes,
                 self.open,
             )
@@ -345,7 +402,7 @@ class _Stopwatch:
 
 @dataclass(eq=False, slots=True)
 class _LoadedIndex:
-    """One index file in use, and how many requests are reading it."""
+    """One index file in use, and how many requests are reading it; since format 5, its card half too."""
 
     index_id: str
     sqlite_sha256: str
@@ -354,6 +411,13 @@ class _LoadedIndex:
     path: Path
     reader: ClosableSearchIndexReader = field(repr=False)
     service: EvidenceSearchService = field(repr=False)
+    format_version: int = 0
+    card: _PublishedHalf | None = None
+    """The card half to fetch on a card's first need; `None` before format 5."""
+    card_path: Path | None = None
+    """The card half's file, once fetched and attached."""
+    cards_failed_at: datetime | None = None
+    """When the card half last failed to load: not fetched again for a recheck interval."""
     leases: int = 0
     retired: bool = False
 
@@ -371,6 +435,7 @@ class SearchIndexHolder:
         *,
         directory: Path,
         open_reader: ReaderOpener,
+        object_decoder: ObjectDecoderFactory,
         clock: Callable[[], datetime],
         recheck_interval: timedelta = POINTER_RECHECK_INTERVAL,
         build_service: Callable[[SearchIndexReader], EvidenceSearchService] = EvidenceSearchService,
@@ -384,6 +449,7 @@ class SearchIndexHolder:
         self._suppression_etag: str | None = None
         self._directory = directory
         self._open_reader = open_reader
+        self._object_decoder = object_decoder
         self._clock = clock
         self._interval = recheck_interval
         self._build_service = build_service
@@ -412,7 +478,11 @@ class SearchIndexHolder:
             if loaded is None:
                 raise SearchIndexUnavailable() from self._refused
             screened = ScreenedSearch(
-                loaded.service, self._suppressed, parser_version=loaded.parser_version, timer=self._timer
+                loaded.service,
+                self._suppressed,
+                parser_version=loaded.parser_version,
+                timer=self._timer,
+                ensure_cards=(lambda: self._ensure_cards(loaded)) if loaded.card is not None else None,
             )
             loaded.leases += 1
         try:
@@ -503,6 +573,8 @@ class SearchIndexHolder:
                 current.index_id,
                 current.sqlite_sha256,
             ):
+                # The search half records its card half's sha256, so the same search half names the same
+                # card half, and no pointer naming another is loaded beside it (the reader refuses the pair).
                 self._etag, self._refused = read.etag, None
                 return
             loaded = self._load(pointer)
@@ -523,7 +595,8 @@ class SearchIndexHolder:
         manifest = self._manifest(pointer)
         parts.manifest = watch.lap()
         path = self._directory / f"{index_id}-{uuid.uuid4().hex}{_INDEX_FILE_SUFFIX}"
-        self._download(pointer, manifest, path, parts)
+        search = _PublishedHalf(pointer.object_key, pointer.object_sha256, manifest.halves[0])
+        self._download(index_id, search, manifest.format_version, path, parts)
         watch.lap()  # the download, whose parts `_download` took itself
         try:
             reader = self._open_reader(path, index_id)
@@ -540,15 +613,20 @@ class SearchIndexHolder:
             index_id,
             watch.since_start(),
             path.stat().st_size,
-            manifest.gzip_object.bytes,
+            manifest.published_object.bytes,
             self._directory_bytes(),
         )
+        zstd = manifest.format_version >= ZSTD_OBJECT_FORMAT_VERSION
         logger.info(
-            "search index %s load parts: manifest %.0f ms, reading the object %.0f ms, gunzip %.0f ms, "
-            "object sha256 %.0f ms, file sha256 %.0f ms, file writes %.0f ms, open %.0f ms",
+            "search index %s load parts: manifest %.0f ms, reading the object %.0f ms, "
+            f"{'unzstd' if zstd else 'gunzip'} %.0f ms, "
+            "object sha256 %.0f ms, file writes %.0f ms, open %.0f ms",
             index_id,
             *parts.milliseconds(),
         )
+        card: _PublishedHalf | None = None
+        if pointer.card_object_key is not None and pointer.card_object_sha256 is not None:
+            card = _PublishedHalf(pointer.card_object_key, pointer.card_object_sha256, manifest.halves[1])
         return _LoadedIndex(
             index_id=index_id,
             sqlite_sha256=pointer.sqlite_sha256,
@@ -557,7 +635,53 @@ class SearchIndexHolder:
             path=path,
             reader=reader,
             service=self._build_service(reader),
+            format_version=manifest.format_version,
+            card=card,
         )
+
+    def _ensure_cards(self, loaded: _LoadedIndex) -> None:
+        """Fetch, check and attach `loaded`'s card half, once; :class:`CardHalfUnavailable` if it fails.
+
+        Under the holder's lock, as a pointer refresh is: the function serves one request at a time. A
+        failure is remembered, and the half not fetched again until a recheck interval has passed.
+        """
+        card = loaded.card
+        if card is None:
+            return
+        with self._lock:
+            if loaded.card_path is not None:
+                return
+            now = self._clock()
+            failed = loaded.cards_failed_at
+            if failed is not None and failed <= now < failed + self._interval:
+                raise CardHalfUnavailable(loaded.index_id)
+            path = self._directory / f"{loaded.index_id}-{uuid.uuid4().hex}{_CARD_HALF_FILE_SUFFIX}"
+            watch = _Stopwatch(self._timer)
+            try:
+                self._download(loaded.index_id, card, loaded.format_version, path, _LoadParts())
+                loaded.reader.attach_cards(path, card_sqlite_sha256=card.half.sqlite_file.sha256)
+            except (DomainError, UnreadableSearchIndex, OSError) as problem:
+                path.unlink(missing_ok=True)
+                loaded.cards_failed_at = now
+                logger.warning(
+                    "search index %s card half was not loaded, so no card is shown: %s",
+                    loaded.index_id,
+                    problem.refusal.value
+                    if isinstance(problem, SearchIndexRefused)
+                    else type(problem).__name__,
+                )
+                raise CardHalfUnavailable(loaded.index_id) from problem
+            loaded.card_path, loaded.cards_failed_at = path, None
+            watch.lap()
+            logger.info(
+                "search index %s card half loaded in %.2f s: %d bytes from a %d-byte object; "
+                "%d bytes in its directory",
+                loaded.index_id,
+                watch.since_start(),
+                path.stat().st_size,
+                card.half.published_object.bytes,
+                self._directory_bytes(),
+            )
 
     def _manifest(self, pointer: SearchIndexPointer) -> SearchIndexManifest:
         index_id = pointer.index_id
@@ -576,28 +700,37 @@ class SearchIndexHolder:
         if (
             manifest.index_id,
             manifest.format_version,
-            manifest.gzip_object.sha256,
+            manifest.published_object.sha256,
             manifest.sqlite_file.sha256,
-        ) != (index_id, pointer.format_version, pointer.object_sha256, pointer.sqlite_sha256):
+            manifest.card_object.sha256 if manifest.card_object is not None else None,
+            manifest.card_file.sha256 if manifest.card_file is not None else None,
+        ) != (
+            index_id,
+            pointer.format_version,
+            pointer.object_sha256,
+            pointer.sqlite_sha256,
+            pointer.card_object_sha256,
+            pointer.card_sqlite_sha256,
+        ):
             raise SearchIndexRefused(SearchIndexRefusal.MANIFEST_DISAGREES, index_id)
         return manifest
 
     def _download(
-        self, pointer: SearchIndexPointer, manifest: SearchIndexManifest, path: Path, parts: _LoadParts
+        self, index_id: str, published: _PublishedHalf, format_version: int, path: Path, parts: _LoadParts
     ) -> None:
-        """The object through gunzip and sha256 into `path`, or nothing at `path` and an error.
+        """One half's object through sha256 and its decoder into `path`, or nothing at `path` and an error.
 
         Each step's time is added to its part in `parts`: waiting for a chunk to `reading`, the
         file's opening, writes, closing and rename to `writes`.
         """
-        index_id = pointer.index_id
-        object_limit, file_limit = manifest.gzip_object.bytes, manifest.sqlite_file.bytes
-        compressed, inflated = hashlib.sha256(), hashlib.sha256()
-        inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
+        object_limit = published.half.published_object.bytes
+        file_limit = published.half.sqlite_file.bytes
+        compressed = hashlib.sha256()
+        decoder = self._object_decoder(format_version)
         received = written = 0
         partial = path.with_suffix(_PARTIAL_FILE_SUFFIX)
         watch = _Stopwatch(self._timer)
-        chunks = self._source.stream_object(pointer.object_key)
+        chunks = self._source.stream_object(published.object_key)
         try:
             with partial.open("xb") as out:
                 parts.writes += watch.lap()
@@ -608,31 +741,25 @@ class SearchIndexHolder:
                         raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
                     compressed.update(chunk)
                     parts.object_sha256 += watch.lap()
-                    pending = chunk
-                    while pending:
-                        if inflater.eof:
-                            raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
-                        data = inflater.decompress(pending, _INFLATE_CHUNK)
-                        parts.gunzip += watch.lap()
+                    for data in decoder.decode(chunk):
+                        parts.decompressing += watch.lap()
                         written += len(data)
                         if written > file_limit:
-                            raise SearchIndexRefused(SearchIndexRefusal.INDEX_DIGEST_MISMATCH, index_id)
-                        inflated.update(data)
-                        parts.file_sha256 += watch.lap()
+                            raise SearchIndexRefused(SearchIndexRefusal.INDEX_SIZE_MISMATCH, index_id)
                         out.write(data)
                         parts.writes += watch.lap()
-                        pending = inflater.unconsumed_tail or inflater.unused_data
+                    parts.decompressing += watch.lap()
                 parts.reading += watch.lap()
-            if not inflater.eof:
+            if not decoder.finished:
                 raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id)
-            if received != object_limit or compressed.hexdigest() != pointer.object_sha256:
+            if received != object_limit or compressed.hexdigest() != published.object_sha256:
                 raise SearchIndexRefused(SearchIndexRefusal.OBJECT_DIGEST_MISMATCH, index_id)
-            if written != file_limit or inflated.hexdigest() != pointer.sqlite_sha256:
-                raise SearchIndexRefused(SearchIndexRefusal.INDEX_DIGEST_MISMATCH, index_id)
+            if written != file_limit:
+                raise SearchIndexRefused(SearchIndexRefusal.INDEX_SIZE_MISMATCH, index_id)
             os.chmod(partial, 0o444)
             partial.rename(path)
             parts.writes += watch.lap()
-        except zlib.error:
+        except UnreadableIndexObject:
             partial.unlink(missing_ok=True)
             raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_OBJECT, index_id) from None
         except BaseException:
@@ -655,6 +782,8 @@ class SearchIndexHolder:
     def _discard(self, loaded: _LoadedIndex) -> None:
         loaded.reader.close()
         loaded.path.unlink(missing_ok=True)
+        if loaded.card_path is not None:
+            loaded.card_path.unlink(missing_ok=True)
         logger.info("search index %s closed and deleted", loaded.index_id)
 
     def _directory_bytes(self) -> int:
@@ -710,11 +839,15 @@ def _parse_pointer(raw: bytes) -> SearchIndexPointer:
     try:
         expected = (
             index_object_key(index_id, SEARCH_INDEX_MANIFEST_NAME),
-            index_object_key(index_id, SEARCH_INDEX_GZIP_NAME),
+            index_object_key(index_id, index_object_name(pointer.format_version)),
         )
     except ValueError:
         raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_POINTER) from None
     if (pointer.manifest_key, pointer.object_key) != expected:
+        raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_POINTER, index_id)
+    if pointer.card_object_key is not None and pointer.card_object_key != index_object_key(
+        index_id, SEARCH_INDEX_CARDS_ZSTD_NAME
+    ):
         raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_POINTER, index_id)
     if pointer.sqlite_sha256[:INDEX_ID_LENGTH] != index_id:
         raise SearchIndexRefused(SearchIndexRefusal.UNREADABLE_POINTER, index_id)

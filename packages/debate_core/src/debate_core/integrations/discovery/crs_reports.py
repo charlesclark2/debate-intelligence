@@ -1,4 +1,6 @@
-"""CRS products by search: the Congress.gov API's CRS list, held in a local title catalog (v1-e07-t12).
+"""CRS products by search: the Congress.gov API's CRS list, held in a local title catalog.
+
+Built in v1-e07-t12; how it reads the live detail and what a failed update does are v1-e07-t36's.
 
 The Congressional Research Service's reports, In Focus pieces, Insights and legal sidebars are on
 Congress.gov, and its API is the only official way a program may read them: the website's own search
@@ -10,14 +12,25 @@ module keeps the list on disk and searches it here (the PM's rulings of 2026-12-
 * **The catalog** (:class:`CrsCatalog`, in `<data dir>/crs/catalog.json`, :class:`FileCrsStore`) holds
   every listed product's id, title, publish and update dates, version, type and status, and the
   newest update date it has read (`updated_through`). The operator fills it once with
-  `debate-research crs refresh` (:class:`CrsCatalogRefresh`), about 95 pages of 250, which no
-  search's 10 seconds could hold. Without it the provider is not built and is reported not
-  configured, with that command as its cure.
+  `debate-research crs refresh` (:class:`CrsCatalogRefresh`), 58 pages of 250 and 14,329 reports when
+  it was measured on 2026-12-22, which no search's 10 seconds could hold. Without it the provider is
+  not built and is reported not configured, with that command as its cure.
 * **Each search** first asks for the updates since `updated_through` (`fromDateTime`, usually one
   request), once per provider, so the queries of one expanded search share it. A search reads at most
   :data:`MAX_UPDATE_PAGES_PER_SEARCH` pages of updates; a catalog further behind keeps its date and
-  the answer says to run the refresh. An update that fails fails the query: nothing has been asked
-  that could be answered.
+  the answer says to run the refresh.
+* **An update that fails does not empty the answer** (the PM's rulings of 2026-12-22, which reverse
+  v1-e07-t12's: there a failed update failed every query of the search). The live API took 11.19
+  seconds over one update and 0.3 over the next two. So the whole update gets :data:`UPDATE_SHARE` of
+  the provider's timeout, 4 of its 10 seconds. When it is given up there, or fails in a way that may
+  pass (no connection, a `408`, a `5xx`, a `429`, an answer that cannot be read), the search reads the
+  catalog exactly as it is on disk, any page of updates already read discarded, and every answer is
+  partial, with a note saying why, the date the catalog is updated through and the refresh command.
+  Nothing is saved and `updated_through` stays, so the next search asks for the same updates; this
+  provider does not ask again. A request the API refuses outright (a key refused with `401` or `403`,
+  any other `4xx`, a redirect) still fails every query: each detail would be refused too, and a person
+  has to put it right. So does a catalog file that cannot be read. The refresh keeps its own limits: it
+  is how a catalog catches up when the API is slow every time.
 * **A query matches** a product when every one of its terms is a whole word or quoted phrase of the
   title, or of the topics of a detail already cached for the product's version, under the feeds' rule
   (:func:`~debate_core.integrations.discovery.feeds.query_terms`); never a detail call just to match.
@@ -26,7 +39,22 @@ module keeps the list on disk and searches it here (the PM's rulings of 2026-12-
 * **Each returned hit** needs its detail, for the authors, the summary and the PDF: one
   `GET /v3/crsreport/{id}` per product and version, cached in `<data dir>/crs/details.json`
   (:class:`ReportDetail`), so a later search asks nothing for it. A detail that cannot be had leaves
-  its hit out, and the answer is partial and names it. After a `429` no further detail is asked.
+  its hit out, and the answer is partial and names it. After a `429`, on the update or on a detail, no
+  further detail is asked: the hits whose details are cached are answered.
+* **A query answers by :data:`ANSWER_SHARE` of the timeout**, 9 of its 10 seconds, with the details it
+  has by then. One still running is left out and named, and its request is cancelled unless another
+  query is waiting for it; the ones already read are kept and cached.
+* **Details read ahead.** The API takes over 10 seconds the first time it is asked for an address and a
+  quarter of a second soon after (the operator's timings of 2026-12-22), so a search's first look at a
+  report usually leaves it out. `debate-research crs refresh --details "<words>"`
+  (:meth:`CrsCatalogRefresh.read_details`) reads the details a search for those words needs, with the
+  refresh's long limits, and an answer that leaves reports out says how many and prints that command with
+  its own words. The command also reads again the details already held: a report can be revised without
+  the list's version moving, and a search then shows the older one until the command is run again.
+* **A cached detail is judged by the list's version, never by its own number.** The list's items carry
+  `version` and the live detail `currentVersion`, and nothing says the two always agree. So a detail is
+  kept with the list's version it was asked for (`listed_version`): it is asked once per version the
+  list gives, and its topics match, whatever number the detail itself carries.
 * **Never a congress.gov web page.** A candidate's URL is the PDF the detail's `formats` name (an
   `https` URL whose path ends `.pdf`), which ArticleService fetches when a card is cut. A product with
   no PDF is not a candidate. The website's pages (`congress.gov/crs-product/...`), which its
@@ -46,7 +74,9 @@ update date; a list item has `id`, `title`, `publishDate`, `updateDate`, `versio
 `status` and `url`; a detail adds `authors`, `topics`, `summary` and `formats`) and
 `Documentation/CRSReportEndpoint.md` in github.com/LibraryOfCongress/api.congress.gov. The openapi
 file gives a detail as the report object itself, and the list wraps its items in `CRSReports`; a detail
-wrapped in `CRSReport`, as Congress.gov's other single-item answers are, is read too.
+wrapped in `CRSReport`, as Congress.gov's other single-item answers are, is read too. The live detail of
+2026-12-22 differs from that documentation: it has `currentVersion` and no `version`, so the first is
+read and then the second, each as a whole number or a string of digits.
 """
 
 from __future__ import annotations
@@ -54,6 +84,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import shlex
 import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -61,13 +92,19 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from pathlib import Path
-from typing import Any, Final, cast
+from typing import Any, ClassVar, Final, cast
 from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from debate_core.application.crs_catalog import CatalogRefreshSummary
+from debate_core.application.crs_catalog import (
+    MAX_DETAILS,
+    CatalogRefreshSummary,
+    DetailsProgress,
+    DetailsSummary,
+    TooManyReportsMatch,
+)
 from debate_core.application.errors import ProviderError, ProviderRateLimited, ProviderUnavailable
 from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import HttpSettings, ProviderSettings, SearchProviderName
@@ -81,6 +118,7 @@ from debate_core.integrations.discovery.redaction import logger
 from debate_core.integrations.discovery.registry import ProviderNotConfigured
 
 __all__ = [
+    "ANSWER_SHARE",
     "CATALOG_DIRECTORY",
     "CRS_LIST_URL",
     "CRS_PACE",
@@ -89,6 +127,7 @@ __all__ = [
     "PROVIDER_NAME",
     "PUBLICATION",
     "REFRESH_COMMAND",
+    "UPDATE_SHARE",
     "CatalogEntry",
     "CatalogUnreadable",
     "CrsCatalog",
@@ -120,6 +159,12 @@ LIST_PAGE_SIZE: Final = 250
 MAX_UPDATE_PAGES_PER_SEARCH: Final = 4
 """Pages of updates one search reads, 1,000 products; further behind, the refresh catches it up."""
 
+UPDATE_SHARE: Final = 0.4
+"""The share of the provider's timeout a search's whole update may take: 4 of 10 seconds."""
+
+ANSWER_SHARE: Final = 0.9
+"""The share of the provider's timeout a query answers by, with the details it has: 9 of 10 seconds."""
+
 CATALOG_DIRECTORY: Final = "crs"
 """The directory inside `storage.data_dir` the composition root gives :class:`FileCrsStore`."""
 
@@ -129,8 +174,14 @@ REFRESH_COMMAND: Final = "debate-research crs refresh"
 CRS_PACE: Final = Pace(requests=5000, interval_seconds=3600.0, burst=25, concurrency=5)
 """The README's 5,000 requests an hour; 25 back to back, so a search's details go at once; 5 in flight."""
 
+_MAY_PASS: Final = frozenset({408, 429})
+"""The `4xx` answers that say "not now", not "no"."""
+
 REFRESH_TURN_SECONDS: Final = 3600.0
 """How long a refresh page may wait for its turn: the refresh has no search's timeout."""
+
+_DIGITS: Final = re.compile(r"^[0-9]{1,9}$")
+"""A version written as a string."""
 
 _REPORT_ID: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,19}$")
 """A product id as the API prints it (`R43083`, `IF11150`, `LSB11000`), safe as a key and in a URL."""
@@ -150,7 +201,7 @@ class CatalogEntry(BaseModel):
     title: str
     publish_date: datetime | None = Field(default=None, description="`publishDate`, in UTC.")
     update_date: datetime = Field(description="`updateDate`, in UTC: what `fromDateTime` filters on.")
-    version: int = Field(description="The product's version; a detail is cached for one version.")
+    version: int = Field(description="The product's version in the list; a detail is cached for one.")
     content_type: str | None = None
     status: str | None = None
 
@@ -161,13 +212,25 @@ class ReportDetail(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str
-    version: int
+    version: int = Field(description="The number the detail itself carries; for information only.")
+    listed_version: int | None = Field(
+        default=None,
+        description=(
+            "The list's version this detail was asked for, which it is judged by; `None` in a file "
+            "written before v1-e07-t36, whose details are judged by `version`."
+        ),
+    )
     authors: tuple[str, ...] = ()
     topics: tuple[str, ...] = ()
     summary: str | None = None
     pdf_url: str | None = Field(
         default=None, description="The `https` PDF the detail's formats name, if any."
     )
+
+    def is_current_for(self, entry: CatalogEntry) -> bool:
+        """Whether this is the detail of the version the list gives `entry`, or of a later one."""
+        judged_by = self.version if self.listed_version is None else self.listed_version
+        return judged_by >= entry.version
 
 
 class CrsCatalog(BaseModel):
@@ -306,7 +369,9 @@ def detail_from_document(document: object) -> ReportDetail | None:
             return None
         fields = cast(dict[str, Any], inner)
     report = _text(fields.get("id"))
-    version = _whole_number(fields.get("version"))
+    version = _whole_number(fields.get("currentVersion"))
+    if version is None:
+        version = _whole_number(fields.get("version"))
     if report is None or _REPORT_ID.match(report) is None or version is None:
         return None
     return ReportDetail(
@@ -383,7 +448,7 @@ def matching_entries(
         if not in_window(entry.publish_date, query.filters):
             continue
         detail = details.get(report)
-        topics = detail.topics if detail is not None and detail.version == entry.version else ()
+        topics = detail.topics if detail is not None and detail.is_current_for(entry) else ()
         if text_matches_terms(" ".join((entry.title, *topics)), terms):
             kept.append(entry)
     return newest_first(kept, lambda entry: entry.publish_date)
@@ -402,6 +467,10 @@ def _text(value: object) -> str | None:
 
 
 def _whole_number(value: object) -> int | None:
+    """A whole number, or a string of digits as one."""
+    text = _text(value)
+    if text is not None:
+        return int(text) if _DIGITS.match(text) else None
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
@@ -447,6 +516,17 @@ def _merged(
 # --------------------------------------------------------------------------------------------
 
 
+class _RequestRefused(ProviderUnavailable):
+    """The API refused the request itself, by a `4xx` other than 408 and 429 or a redirect: asking
+    again, or asking for something else, would be refused too, until a person puts it right."""
+
+    ERROR_CODE: ClassVar[str] = "PROVIDER_UNAVAILABLE"
+
+    @classmethod
+    def of(cls, failure: ProviderError) -> _RequestRefused:
+        return cls(PROVIDER_NAME, _without_name(failure))
+
+
 class _Api:
     """The requests both the provider and the refresh send: one GET each, paced, never retried."""
 
@@ -484,13 +564,29 @@ class _Api:
                 ) from error
             self._answer_times.answered((self._clock.now() - sent_at).total_seconds())
         if 300 <= response.status_code < 400:
-            raise redirect_failure(PROVIDER_NAME, response.status_code, response.headers)
+            raise _RequestRefused.of(redirect_failure(PROVIDER_NAME, response.status_code, response.headers))
         failure = provider_error_for_status(
             PROVIDER_NAME, response.status_code, response.headers, now=self._clock.now()
         )
         if failure is not None:
-            raise failure
+            passes = response.status_code in _MAY_PASS or response.status_code >= 500
+            raise failure if passes else _RequestRefused.of(failure)
         return response
+
+    async def detail(
+        self, entry: CatalogEntry, *, within: float | Callable[[], float]
+    ) -> ReportDetail | None:
+        """`entry`'s detail, marked with the list's version it was asked for; `None` if not sent."""
+        response = await self.get(f"{CRS_LIST_URL}/{entry.id}", [("format", "json")], within=within)
+        if response is None:
+            return None
+        try:
+            detail = detail_from_document(_json(response))
+        except ProviderUnavailable:
+            detail = None
+        if detail is None or detail.id != entry.id:
+            raise ProviderUnavailable(PROVIDER_NAME, "unreadable response")
+        return detail.model_copy(update={"listed_version": entry.version})
 
     async def list_page(
         self, *, offset: int, limit: int, since: datetime | None, within: float | Callable[[], float]
@@ -533,6 +629,31 @@ def _pace_phrase(pace: Pace) -> str:
     return f"{pace.requests} requests every {pace.interval_seconds:g} seconds"
 
 
+def _without_name(failure: ProviderError) -> str:
+    return str(failure).removeprefix(f"{PROVIDER_NAME}: ")
+
+
+def _held_catalog_note(catalog: CrsCatalog, why: str) -> str:
+    """What every answer from the catalog on disk says when its updates could not be read."""
+    through = catalog.updated_through
+    until = f" as updated through {through:%Y-%m-%d %H:%M} UTC" if through is not None else " on disk"
+    return (
+        f"{PROVIDER_NAME}: the updates could not be read ({why}); searched the catalog{until}; "
+        f"run `{REFRESH_COMMAND}` to catch it up"
+    )
+
+
+def _left_out_note(count: int, words: str) -> str:
+    """How many reports an answer left out, and the command that reads their details for its words. No
+    `"; "` of its own: that is what joins one answer's problems."""
+    quoted = f'"{words}"' if not set(words) & set('"$`\\!') else shlex.quote(words)
+    reports = "1 report" if count == 1 else f"{count} reports"
+    return (
+        f"{PROVIDER_NAME}: {reports} left out, run `{REFRESH_COMMAND} --details {quoted}` to read the "
+        "details, or search again shortly"
+    )
+
+
 def _detail_problem(report: str, message: str) -> str:
     return f"{PROVIDER_NAME}: no detail for {report}: {message}"
 
@@ -542,9 +663,22 @@ def _detail_problem(report: str, message: str) -> str:
 # --------------------------------------------------------------------------------------------
 
 
+type _DetailAnswer = tuple[ReportDetail | None, str | None]
+"""A hit's detail, or what went wrong instead."""
+
+
+@dataclass(slots=True)
+class _DetailRequest:
+    """One detail call in the air, and how many queries are waiting for it."""
+
+    task: asyncio.Task[_DetailAnswer]
+    waiting: int = 0
+
+
 @dataclass(slots=True)
 class _Prepared:
-    """One provider's catalog after its update, the details it knows, and what the update could not do."""
+    """One provider's catalog, after its update or as it was on disk when that failed; the details it
+    knows; and what the update could not do."""
 
     catalog: CrsCatalog
     details: dict[str, ReportDetail]
@@ -554,8 +688,10 @@ class _Prepared:
 class CrsProvider:
     """Searches the CRS catalog; a :class:`~debate_core.application.ports.SearchProvider`.
 
-    The first query brings the catalog up to date; every query then matches the catalog and asks for
-    the details of its hits it does not have. Owns `client`; close it with :meth:`aclose`.
+    The first query brings the catalog up to date, or finds that it cannot; every query then matches the
+    catalog and asks for the details of its hits it does not have. All of it fits inside
+    `timeout_seconds`, by :data:`UPDATE_SHARE` and :data:`ANSWER_SHARE`. Owns `client`; close it with
+    :meth:`aclose`.
     """
 
     def __init__(
@@ -575,7 +711,7 @@ class CrsProvider:
         self._lock = asyncio.Lock()
         self._prepared: _Prepared | None = None
         self._update_failure: ProviderError | None = None
-        self._fetching: dict[tuple[str, int], asyncio.Task[tuple[ReportDetail | None, str | None]]] = {}
+        self._fetching: dict[tuple[str, int], _DetailRequest] = {}
         self._rate_limited = False
 
     @property
@@ -596,11 +732,12 @@ class CrsProvider:
 
     async def search(self, query: ProviderQuery) -> ProviderResponse:
         started = time.perf_counter()
+        answer_by = asyncio.get_running_loop().time() + self._timeout_seconds * ANSWER_SHARE
         if not query_terms(query.query):
             return ProviderResponse(provider=self.name, elapsed_ms=(time.perf_counter() - started) * 1000)
         prepared = await self._prepare()
         hits = matching_entries(prepared.catalog, prepared.details, query)[: query.filters.max_results]
-        answers = await asyncio.gather(*(self._detail_for(entry, prepared) for entry in hits))
+        answers = await self._details_for(hits, prepared, answer_by)
         problems = [prepared.note] if prepared.note else []
         results: list[CandidateResult] = []
         for entry, (detail, problem) in zip(hits, answers, strict=True):
@@ -609,6 +746,9 @@ class CrsProvider:
             candidate = candidate_from(entry, detail) if detail is not None else None
             if candidate is not None:
                 results.append(candidate)
+        left_out = sum(1 for detail, _ in answers if detail is None)
+        if left_out:
+            problems.append(_left_out_note(left_out, query.query))
         elapsed_ms = (time.perf_counter() - started) * 1000
         error = "; ".join(dict.fromkeys(problems)) or None
         return ProviderResponse(
@@ -624,7 +764,8 @@ class CrsProvider:
         return self._timeout_seconds - self._api.reserve_seconds(self._timeout_seconds)
 
     async def _prepare(self) -> _Prepared:
-        """The catalog brought up to date, once per provider; a failed update fails every later query too."""
+        """The catalog brought up to date, or as it is on disk with a note when the update could not be
+        read, once per provider. A request refused outright fails this query and every later one."""
         async with self._lock:
             if self._prepared is not None:
                 return self._prepared
@@ -639,12 +780,31 @@ class CrsProvider:
             if catalog is None:
                 raise ProviderUnavailable(self.name, f"no CRS catalog; run `{REFRESH_COMMAND}`")
             try:
-                catalog, note = await self._update(catalog)
-            except ProviderError as error:
+                catalog, note = await self._update_or_held(catalog)
+            except _RequestRefused as error:
                 self._update_failure = error
                 raise
             self._prepared = _Prepared(catalog, self._store.load_details(), note)
             return self._prepared
+
+    async def _update_or_held(self, catalog: CrsCatalog) -> tuple[CrsCatalog, str | None]:
+        """:meth:`_update` within its share of the timeout; `catalog` untouched, and a note, when it fails."""
+        seconds = self._timeout_seconds * UPDATE_SHARE
+        limit = asyncio.timeout(seconds)
+        try:
+            async with limit:
+                return await self._update(catalog)
+        except TimeoutError:
+            if not limit.expired():
+                raise
+            why = f"no answer in {seconds:g} s"
+        except _RequestRefused:
+            raise
+        except ProviderError as error:
+            self._rate_limited = isinstance(error, ProviderRateLimited)
+            why = _without_name(error)
+        logger.warning("CRS updates not read (%s); searching the catalog on disk", why)
+        return catalog, _held_catalog_note(catalog, why)
 
     async def _update(self, catalog: CrsCatalog) -> tuple[CrsCatalog, str | None]:
         """The catalog with the updates since its date laid over it, saved if anything changed."""
@@ -675,48 +835,78 @@ class CrsProvider:
             self._store.save_catalog(updated)
         return updated, note
 
-    async def _detail_for(
-        self, entry: CatalogEntry, prepared: _Prepared
-    ) -> tuple[ReportDetail | None, str | None]:
-        """The hit's detail, cached or asked once per product and version, and what went wrong if none."""
-        cached = prepared.details.get(entry.id)
-        if cached is not None and cached.version >= entry.version:
-            return cached, None
-        key = (entry.id, entry.version)
-        task = self._fetching.get(key)
-        if task is None:
-            task = asyncio.ensure_future(self._fetch_detail(entry, prepared))
-            self._fetching[key] = task
-        return await asyncio.shield(task)
+    async def _details_for(
+        self, hits: Sequence[CatalogEntry], prepared: _Prepared, answer_by: float
+    ) -> list[_DetailAnswer]:
+        """Each hit's detail, cached or asked once per product and list version, or what went wrong.
 
-    async def _fetch_detail(
-        self, entry: CatalogEntry, prepared: _Prepared
-    ) -> tuple[ReportDetail | None, str | None]:
+        Waits until `answer_by`, on the event loop's clock. A detail not here by then is a problem of
+        this query's; its request is cancelled when no other query is waiting for it.
+        """
+        cached: dict[str, ReportDetail] = {}
+        requests: dict[str, _DetailRequest] = {}
+        for entry in hits:
+            known = prepared.details.get(entry.id)
+            if known is not None and known.is_current_for(entry):
+                cached[entry.id] = known
+            else:
+                requests[entry.id] = self._request_for(entry, prepared)
+        for request in requests.values():
+            request.waiting += 1
+        try:
+            if requests:
+                left = max(answer_by - asyncio.get_running_loop().time(), 0.0)
+                await asyncio.wait([request.task for request in requests.values()], timeout=left)
+            too_late = f"no answer in the search's {self._timeout_seconds * ANSWER_SHARE:g} s"
+            answers: list[_DetailAnswer] = []
+            for entry in hits:
+                if entry.id in cached:
+                    answers.append((cached[entry.id], None))
+                elif requests[entry.id].task.done():
+                    answers.append(requests[entry.id].task.result())
+                else:
+                    answers.append((None, _detail_problem(entry.id, too_late)))
+            return answers
+        finally:
+            for entry in hits:
+                request = requests.get(entry.id)
+                if request is not None:
+                    self._stop_waiting(entry, request)
+
+    def _request_for(self, entry: CatalogEntry, prepared: _Prepared) -> _DetailRequest:
+        key = (entry.id, entry.version)
+        request = self._fetching.get(key)
+        if request is None:
+            request = _DetailRequest(asyncio.ensure_future(self._fetch_detail(entry, prepared)))
+            self._fetching[key] = request
+        return request
+
+    def _stop_waiting(self, entry: CatalogEntry, request: _DetailRequest) -> None:
+        """One query fewer waits for `request`; the last one cancels it if it is still running, so a later
+        query may ask again. A detail is saved in one step, with nothing awaited, so none is half-written."""
+        request.waiting -= 1
+        if request.waiting == 0 and not request.task.done():
+            request.task.cancel()
+            del self._fetching[(entry.id, entry.version)]
+
+    async def _fetch_detail(self, entry: CatalogEntry, prepared: _Prepared) -> _DetailAnswer:
         after_limit = _detail_problem(entry.id, "not asked after a rate limit")
         if self._rate_limited:
             return None, after_limit
         try:
-            response = await self._api.get(
-                f"{CRS_LIST_URL}/{entry.id}", [("format", "json")], within=self._detail_within
-            )
+            detail = await self._api.detail(entry, within=self._detail_within)
         except ProviderRateLimited:
             self._rate_limited = True
             return None, _detail_problem(entry.id, "rate limited (HTTP 429); no further detail asked")
         except ProviderError as error:
-            return None, _detail_problem(entry.id, str(error).removeprefix(f"{self.name}: "))
-        if response is None:
+            return None, _detail_problem(entry.id, _without_name(error))
+        if detail is None:
             reason = (
                 after_limit
                 if self._rate_limited
                 else _detail_problem(entry.id, f"not asked: the pace is {_pace_phrase(self.pace)}")
             )
             return None, reason
-        try:
-            detail = detail_from_document(_json(response))
-        except ProviderError:
-            detail = None
-        if detail is None or detail.id != entry.id:
-            return None, _detail_problem(entry.id, "unreadable response")
         prepared.details[entry.id] = detail
         self._store.save_details(prepared.details)
         if detail.pdf_url is None:
@@ -739,7 +929,8 @@ class CrsCatalogRefresh:
 
     With no catalog (or an unreadable one) it lists every product from the start, page by page; with
     one it lists only the updates since its date. Nothing is saved until the last page is read, so a
-    refresh that fails leaves the catalog as it was. Owns `client`; close it with :meth:`aclose`.
+    refresh that fails leaves the catalog as it was. :meth:`read_details` reads the details for some
+    words ahead of a search, at the same pace. Owns `client`; close it with :meth:`aclose`.
     """
 
     def __init__(
@@ -806,6 +997,55 @@ class CrsCatalogRefresh:
             reports=len(reports),
             updated_through=newest,
         )
+
+    async def read_details(
+        self, words: str, on_progress: Callable[[DetailsProgress], None]
+    ) -> DetailsSummary:
+        """Read and keep the detail of every report a search for `words` matches, held already or not.
+
+        Those not held come first. Each is saved as it is read, and one that fails leaves what was held
+        and does not stop the rest, except that nothing more is asked after a `429`. Raises
+        :class:`~debate_core.application.crs_catalog.TooManyReportsMatch`, with nothing asked, when more
+        than :data:`~debate_core.application.crs_catalog.MAX_DETAILS` match.
+        """
+        catalog = self._store.load_catalog()
+        if catalog is None:
+            raise ProviderUnavailable(PROVIDER_NAME, f"no CRS catalog; run `{REFRESH_COMMAND}`")
+        details = self._store.load_details()
+        entries = matching_entries(catalog, details, ProviderQuery(query=words))
+        if len(entries) > MAX_DETAILS:
+            raise TooManyReportsMatch(words, len(entries))
+        entries.sort(key=lambda entry: entry.id in details)
+        matched, held = len(entries), sum(1 for entry in entries if entry.id in details)
+        on_progress(DetailsProgress(matched=matched, already_held=held))
+        read = 0
+        failed: list[str] = []
+        rate_limited = False
+
+        async def read_one(entry: CatalogEntry) -> None:
+            nonlocal read, rate_limited
+            problem: str | None = None
+            try:
+                detail = await self._api.detail(
+                    entry, within=lambda: 0.0 if rate_limited else REFRESH_TURN_SECONDS
+                )
+                if detail is None:
+                    problem = "not asked after a rate limit" if rate_limited else "not asked"
+                else:
+                    details[entry.id] = detail
+                    self._store.save_details(details)
+                    read += 1
+            except ProviderError as error:
+                rate_limited = rate_limited or isinstance(error, ProviderRateLimited)
+                problem = _without_name(error)
+            if problem is not None:
+                failed.append(entry.id)
+            on_progress(DetailsProgress(matched, held, read, len(failed), entry.id, problem))
+
+        async with asyncio.TaskGroup() as group:
+            for entry in entries:
+                group.create_task(read_one(entry))
+        return DetailsSummary(words, matched, held, read, tuple(failed))
 
 
 # --------------------------------------------------------------------------------------------

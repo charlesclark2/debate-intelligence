@@ -31,8 +31,9 @@ from debate_core.application.search_index_holder import (
 )
 from debate_core.domain.search_index import SEARCH_INDEX_POINTER_KEY
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
-from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_index
+from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_pair
 
 START: Final = datetime(2026, 11, 2, 15, 0, tzinfo=UTC)
 JUST_UNDER: Final = POINTER_RECHECK_INTERVAL - timedelta(seconds=1)
@@ -126,7 +127,7 @@ def index(tmp_path_factory: pytest.TempPathFactory) -> PublishedIndex:
     )
     sink.add(document(ALONE, "zephyr basalt", occurrence(ALONE, 0, school="Maple Grove", team="QX")))
     sink.finish()
-    return published_index(path.read_bytes(), documents_by_store={"hsld26": 2})
+    return published_pair(path, documents_by_store={"hsld26": 2})
 
 
 @pytest.fixture
@@ -147,6 +148,7 @@ def holder(tmp_path: Path, bucket: InMemorySearchIndexSource, clock: Clock) -> I
         bucket,
         directory=tmp_path / "tub-index",
         open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+        object_decoder=object_decoder,
         clock=clock,
         suppression_list=bucket,
     )

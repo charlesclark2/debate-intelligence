@@ -97,9 +97,9 @@ class InventedCard:
     select_rationale: str
     markup_rationale: str
     refuse_selection: bool = False
-    model_passage: tuple[int, int, int, int | None] | None = None
-    """The model's one passage as (first paragraph, start offset, last paragraph, end offset), when it
-    is not `model_paragraphs` whole: how a card answers with a boundary inside a word."""
+    model_passages: tuple[tuple[int, int, int, int | None], ...] | None = None
+    """The model's passages, each as (first paragraph, start offset, last paragraph, end offset), when they
+    are not `model_paragraphs` whole: how a card answers with an edge inside a word or a paragraph."""
     reprompt_underline: tuple[tuple[int, str], ...] | None = None
     """The underline `card.markup` 1.3.0 answers when asked again (v1-e09-t13); None: no second answer."""
     reprompt_highlight: tuple[tuple[int, str], ...] = ()
@@ -123,13 +123,11 @@ class InventedCard:
         return offset + start, offset + end
 
     def select_answer(self) -> dict[str, Any]:
-        first, last = self.model_paragraphs
-        start, end = 0, None
-        if self.model_passage is not None:
-            first, start, last, end = self.model_passage
+        whole = (self.model_paragraphs[0], 0, self.model_paragraphs[1], None)
         return {
             "passages": [
                 {"first_paragraph": first, "last_paragraph": last, "start_offset": start, "end_offset": end}
+                for first, start, last, end in self.model_passages or (whole,)
             ],
             "tag": {
                 "text": self.tag,
@@ -250,13 +248,24 @@ POLICY_CARD: Final = InventedCard(
     markup_rationale="The marks keep the installation itself.",
 )
 
-LD_INSIDE_WORDS_CARD: Final = InventedCard(**{**LD_CARD.__dict__, "model_passage": (2, 5, 2, 70)})
-"""The LD card again, its passage starting at "s|ubsidy" (offset 5) and ending at "vall|ey" (70).
+LD_INSIDE_WORDS_CARD: Final = InventedCard(
+    **{**LD_CARD.__dict__, "model_passages": ((2, 0, 2, 2), (2, 14, 2, None))}
+)
+"""The LD card again, cut as two passages whose edges between them fall inside words: "Th|e" (offset 2)
+and "pr|ogram" (14). Its outer edges are the paragraph's own, so only the word snap changes it: from
+v1-e09-t25 on a cut's first start and last end are paragraph edges at every version.
 
 Paragraph 2 is "The"0-3 "subsidy"4-11 "program"12-19 "added"20-25 "twelve"26-32 "hundred"33-40
-"seasonal"41-49 "jobs"50-54 "across"55-61 "the"62-65 "valley"66-72 ".". As answered, the passage holds
-56 scored characters ("ubsidy" to "vall"); widened to whole words, 4 to 72, it holds 59 ("subsidy" to
-"valley"), the whole paragraph's 63 less "The" and the full stop.
+"seasonal"41-49 "jobs"50-54 "across"55-61 "the"62-65 "valley"66-72 ".": 63 scored characters. As
+answered, the cut holds 53 (all but "e", "subsidy" and "pr"); widened to whole words it holds 56 (all
+but "subsidy"), in one piece from "program" on, so the marked words lie inside it at either version.
+"""
+
+LD_PARTWAY_CARD: Final = InventedCard(**{**LD_CARD.__dict__, "model_passages": ((2, 13, 2, 53),)})
+"""The LD card again, answered from "p|rogram" (13) to "job|s" (53): partway through its paragraph at
+both ends, and inside a word at both. Snapped to whole words it runs from "program" (12) to "jobs" (54)
+and holds 37 scored characters (7, 5, 6, 7, 8 and 4), as card.select 1.1.0 cut it before v1-e09-t25;
+since then it is the whole paragraph at every version, 63.
 """
 
 LD_REPROMPTED_CARD: Final = InventedCard(
@@ -297,6 +306,8 @@ POLICY_DUPLICATE: Final = InventedCard(**{**POLICY_CARD.__dict__, "case_id": "po
 """The same card again under another case ID, as policy-002 and policy-016 are in the real corpus."""
 
 CARDS: Final = (LD_CARD, PF_CARD, POLICY_CARD, POLICY_DUPLICATE)
+UNTYPED_WORLD_TYPE: Final = "link"
+"""Every card's type in the card types file of a world built without types."""
 SPLIT: Final = {"ld-901": "dev", "pf-901": "dev", "policy-901": "held-out", "policy-902": "held-out"}
 
 
@@ -316,8 +327,9 @@ class InventedWorld:
     """The routing file a run reads unless the test names another: dev's class routes alone."""
     card_types: Mapping[str, str] = field(default_factory=dict)
     """Each case's card type, when the world has them: recorded into a `card.select` call that reads
-    one, and written to `card_types_file` (v1-e09-t17)."""
+    one (v1-e09-t17)."""
     card_types_file: Path | None = None
+    """Every case's type, `card_types`' or `UNTYPED_WORLD_TYPE`: a run names its golden set by it."""
 
     def cli_arguments(self, *extra: str) -> list[str]:
         routing = ["--routing-file", str(self.routing_file)] if self.routing_file is not None else []
@@ -454,8 +466,9 @@ def build_invented_world(
     """The world, its cassettes answered by `model_id` at `versions` (`card.select`, `card.markup`)
     and filed under `route_directory`.
 
-    With `card_types` (case ID to type), the world has a card types file whose every entry is
-    `confirmed` or not, and each card's type is recorded into a `card.select` version that reads one."""
+    With `card_types` (case ID to type), each card's type is recorded into a `card.select` version that
+    reads one, and the card types file's every entry is `confirmed` or not. Without, the file gives every
+    card `UNTYPED_WORLD_TYPE`, which is recorded into no call."""
     world = InventedWorld(
         root=root,
         fixtures=root / "golden_cards",
@@ -468,12 +481,13 @@ def build_invented_world(
         routing_file=write_class_routing(root / "routing"),
         card_types=dict(card_types or {}),
     )
-    if card_types is not None:
-        world.card_types_file = root / "card_types.json"
-        types = {case_id: {"card_type": kind, "confirmed": confirmed} for case_id, kind in card_types.items()}
-        world.card_types_file.write_text(
-            json.dumps({"format": "card-span-card-types/1", "cases": types}, indent=2), encoding="utf-8"
-        )
+    world.card_types_file = root / "card_types.json"
+    kinds = card_types if card_types is not None else {card.case_id: UNTYPED_WORLD_TYPE for card in cards}
+    types = {case_id: {"card_type": kind, "confirmed": confirmed} for case_id, kind in kinds.items()}
+    root.mkdir(parents=True, exist_ok=True)
+    world.card_types_file.write_text(
+        json.dumps({"format": "card-span-card-types/1", "cases": types}, indent=2), encoding="utf-8"
+    )
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     recorded: set[tuple[str, str]] = set()
     for number, card in enumerate(cards, start=1):

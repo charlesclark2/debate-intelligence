@@ -497,30 +497,49 @@ and aggregates that are either the previous run's or the next one's.
 
 `placement-state.sqlite`, beside the aggregates since `v1-e31-t10`, holds what placing a card reads of
 it, so that a weekly rebuild reads the documents of only the sources it added and signs only their new
-bodies with MinHash. Every card is still placed again on every run, so the occurrence table is the
+bodies with MinHash. Since `v1-e31-t39` it also holds where each body was placed, so that the rebuild
+clusters only the bodies the new ones reach. The occurrence table, and the state a run leaves, are the
 full rebuild's, byte for byte.
 
 | Table | One row per | What it holds |
 |---|---|---|
-| `meta` | stamp | the layout (`schema_version` 1), the parser, profile and fingerprint versions, a digest of the rules that decide its contents (the ellipsis markers, the fewest anchor words, the shingle size, the MinHash permutations and seed), and the vocabulary, each word once |
+| `meta` | stamp | the layout (`schema_version` 2), the parser, profile and fingerprint versions, a digest of the rules that decide its contents (the ellipsis markers, the fewest anchor words, the near-duplicate thresholds, and every limit of the clusterer and of MinHash), the month of the full rebuild it comes from, and the vocabulary, each word once in sorted order |
 | `sources` | source it was built from, by SHA-256 | each card in the order the rebuild takes it: paragraph range, completeness, exact fingerprint, a full card's short-cite key, an abbreviated or cite-only card's link key, the words as numbers in the vocabulary |
-| `bodies` | distinct full body, by exact fingerprint | its words as numbers, and its 128 MinHash values, little-endian 32-bit |
+| `bodies` | distinct full body, by exact fingerprint | its words as numbers and its 128 MinHash values, little-endian 32-bit; its cluster and its component, each named by its smallest member's fingerprint; and how many distinct shingles it has |
 
 It holds card words, short-cite keys and digests only: no path, school, team, tag or full cite, nothing
 `parsed/` does not already hold (the PM's ruling of 2026-11-06). Its sources are the ones the rebuild
 places, so a source the suppression list stops is in no state written after the stop.
 
-**When it is used.** Only when it can be read whole, its versions and rules are the run's, and its
-sources are exactly the ones placed less the ones the run added. Anything else (no state, a damaged
-one, another version, a source stopped, reinstated or removed since) is a full rebuild, which writes a
-new state, and the run's log line names the reason. So deleting it is always safe. The setting
+**What a week clusters.** Two bodies belong to one *component* when one near-duplicate decision can
+depend on both: MinHash pairs them at the threshold, one holds the other, or one is short and the other
+opens and closes with the same words. No decision reads past a component, so a run clusters again only
+the components its new bodies belong to, and leaves every other body where it was. Every abbreviated and
+cite-only card is linked again on every run. The rule, and why it gives the same clusters, is in
+[`placed_components.py`](../../packages/debate_core/src/debate_core/evidence/placed_components.py).
+
+**When it is used.** Only when it can be read whole, its versions and rules are the run's, its sources
+are exactly the ones placed less the ones the run added, and its month is the run's (UTC). Anything else
+is a full rebuild, which writes a new state, and the run's log line names the reason: `NO_STATE`,
+`UNREADABLE` (a damaged one, or one of an earlier layout), `VERSIONS_DIFFER`, `RULES_DIFFER`,
+`SOURCES_DIFFER` (a source stopped, reinstated or removed since), `MONTHLY` or `TURNED_OFF`. So deleting
+it is always safe.
+
+**Each caselist is rebuilt in full once a month**, by its first run of the calendar month, which logs
+`MONTHLY`. A cluster kept from run to run would keep a mistake too, and this bounds how long
+(the PM's ruling of 2026-12-19). A change to how bodies are clustered needs a new
+`FINGERPRINT_VERSION`, which makes every caselist's next run a full one;
+[`test_clusters_are_pinned_to_the_fingerprint_version.py`](../../packages/debate_core/tests/evidence/test_clusters_are_pinned_to_the_fingerprint_version.py)
+fails when a change moves a body without one.
+
+The setting
 `parse.incremental_rebuild`, on by default, turns the state's use off; a rebuild then reads every
 document and still writes a new state. For a by-hand full rebuild, set
 `DEBATE_PARSE__INCREMENTAL_REBUILD=false` for that one command.
 
 It is written fresh on every rebuild, never edited, so no deleted row survives in a free page. Its
 measured sizes on synthetic stores, and the estimate for the real ones, are in `v1-e31-t10`'s session
-report.
+report; what a week takes, and how much of a store it clusters, are in `v1-e31-t39`'s.
 
 ## A directory this machine refuses
 
@@ -646,19 +665,19 @@ versions and the delete markers left under one caselist's `sha256/`, which shoul
 |---|---|---|---|---|---|
 | `2026.09.20-docx-1` | this machine | 2026-10-11, by hand, before the command existed | not counted | about 5.8 GB | |
 | `2026.09.20-docx-1` | dev bucket | 2026-10-17, tagged | 11,138 | about 6.2 GB | |
-| `2026.09.20-docx-1` | prod bucket | not yet: `not yet superseded` (dry run 2026-11-03), until prod holds `docx-7` | 11,138 listed | about 6.2 GB | |
+| `2026.09.20-docx-1` | prod bucket | 2026-12-22, tagged | 11,138 | about 6.2 GB | |
 | `2026.10.10-docx-2` | this machine | 2026-10-17, deleted | 11,138 | about 6.3 GB | |
 | `2026.10.10-docx-2` | dev bucket | 2026-10-17, tagged | 11,138 | about 6.3 GB | |
-| `2026.10.10-docx-2` | prod bucket | not yet: `not yet superseded` (dry run 2026-11-03), until prod holds `docx-7` | 11,138 listed | about 6.3 GB | |
+| `2026.10.10-docx-2` | prod bucket | 2026-12-22, tagged | 11,138 | about 6.3 GB | |
 | `2026.10.12-docx-3` | dev bucket | 2026-10-20, tagged | 12,713 | about 7.5 GB (hsld26 4,973 objects, 2.5 GB; hspf26 4,440, 1.3 GB; hspolicy26 3,193, 3.5 GB; openev 107, 198.9 MB) | |
 | `2026.10.12-docx-3` | this machine | 2026-10-20, deleted | 12,713 | about 7.5 GB | |
-| `2026.10.12-docx-3` | prod bucket | not yet: the Terraform applied 2026-11-03; `not yet superseded` (dry run 2026-11-03), until prod holds `docx-7` | 12,713 listed | about 7.5 GB | |
+| `2026.10.12-docx-3` | prod bucket | 2026-12-22, tagged | 12,713 | about 7.5 GB | |
 | `2026.10.18-docx-5` | dev bucket | 2026-10-22, tagged | 12,713 | about 7.5 GB (hsld26 4,973 objects, 2.5 GB; hspf26 4,440, 1.3 GB; hspolicy26 3,193, 3.5 GB; openev 107, 200.7 MB) | |
 | `2026.10.18-docx-5` | this machine | 2026-10-22, deleted | 12,713 | about 7.5 GB | |
-| `2026.10.18-docx-5` | prod bucket | not yet: `not yet superseded` (dry run 2026-11-03), until prod holds the installed build's version, `docx-9` ([evidence-search runbook](../runbooks/evidence-search.md#promoting-the-pilot-to-prod), item 10) | 12,713 listed | about 7.5 GB | |
+| `2026.10.18-docx-5` | prod bucket | 2026-12-22, tagged | 12,713 | about 7.5 GB | |
 | `2026.10.20-docx-6` | dev bucket | 2026-11-05, tagged | 16,299 | about 9.8 GB (hsld26 6,417 objects, 3.3 GB; hspf26 5,429, 1.6 GB; hspolicy26 4,345, 4.7 GB; openev 108, 200.7 MB) | The first lifecycle run's check (2026-11-06): 10,000 expired (all of hsld26, 3,583 of hspf26), 6,299 still current and tagged (hspf26 1,846, hspolicy26 4,345, openev 108), queued under the same rule. Checked again 2026-11-08: all 16,299 expired. The 32-day check falls about 2026-12-08 |
-| `2026.10.20-docx-6` | this machine | not yet: kept while `v1-e32-t49` replays the coach's sample from it | | | |
-| `2026.10.20-docx-6` | prod bucket | not yet: as `docx-5`, after prod holds `docx-7` | 12,713 listed | about 7.5 GB | |
+| `2026.10.20-docx-6` | this machine | not yet: kept for `v1-e32-t49`, which has succeeded, so it can go | | | |
+| `2026.10.20-docx-6` | prod bucket | 2026-12-22, tagged | 12,713 | about 7.5 GB | |
 
 ## Reading it from a shell
 

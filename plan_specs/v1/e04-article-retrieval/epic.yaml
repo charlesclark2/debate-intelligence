@@ -332,5 +332,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e04-t11-a-reported-status-never-sets-the-articles-status
+    - id: t12
+      kind: Task
+      name: 'A site whose robots.txt cannot be reached says try again later, not that its rules forbid the page'
+      description: >-
+        An unreachable robots.txt is reported as a site to try again later, not as a
+        refusal.
+      inputs:
+        specRef: plan_specs/v1/e04-article-retrieval/t12-an-unreachable-robots-file-is-not-a-refusal.yaml
+        goalRef: v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
+      dependsOn:
+      - t03
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e04-t12-an-unreachable-robots-file-is-not-a-refusal
 status:
   phase: Pending

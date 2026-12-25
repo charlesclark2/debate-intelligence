@@ -24,22 +24,72 @@ spec:
     route returns the job's state, its failure reason in plain words, and the card. Infrastructure
     (the worker function, its queue or invoke, the job table, roles) in Terraform for dev and
     prod, applied by the coach. Tests run on the fake or replay router; no live call in CI.
+    (PM amendment 2026-12-17, from the rulings on v1-e42-t01.) Split in two: the fetcher's
+    public-address check is v1-e42-t07, done first, and no link is accepted before it. A link always
+    comes with a sentence, since the pipeline cuts an article for an argument (Q5). The tub's
+    function writes the job record and invokes the worker function asynchronously with the job's id
+    alone: retry attempts 0, event age 600 s, timeout 900 s, reserved concurrency 3 (Q1). The worker
+    claims the job with a conditional write before any spending, tries at most 3 articles for one
+    VERIFIED card, and keeps ADR-0021 (1)'s deadlines. It runs prod's routing file and the promoted
+    prompts in dev and prod, and refuses a route whose provider is not Bedrock (Q6). It does not ask
+    Semantic Scholar (Q10). It signs its calls with its own role, not the AWS profile a config
+    profile names. Jobs and results are kept 7 days and the app refuses one past its time (Q7). The
+    tub's function gains the job table, the result bucket's reads and the one invoke; the worker
+    gets no evidence bucket and no Cognito. The record for the student is read by its owner alone.
+    (PM amendment 2026-12-21, from v1-e42-t07's review.) The worker's settings turn on
+    http.strict_links, which is off by default, so a link that names a port other than 80 or 443,
+    or holds a user name or password, is refused at every hop. Every request made for a student's
+    link, the page itself, its redirects and anything the pipeline fetches because of it, goes
+    through the fetcher that checks addresses (v1-e42-t07); no other HTTP client may reach a host
+    that the link chose.
+    (PM rulings 2026-12-22, on this task's proposal.) Split in two (Q1): this task is the job in
+    code, and v1-e42-t08 is the worker in AWS (Terraform, the image, its deploy script and the
+    runbook). At most 3 articles are cut and 10 fetched for a job (Q2). A model call is cut off at
+    minute 14 and none starts with under 120 seconds left, a repair call included, and an unknown
+    cost is recorded as unknown, never as 0 (Q3). Every /cut path answers exactly as an unknown page
+    does until v1-e42-t03, for the coach too (Q5). The worker's settings are one committed file for
+    dev and prod, holding nothing of one environment (Q6). The worker checks the topic before any
+    call, and any card type is refused until prod has a typed prompt (Q7). Crossref's DOI lookup,
+    whose host is fixed, keeps its own client (Q8). The fetcher refuses a list of hosts by name at
+    every hop, off unless configured (Q9). The tub writes cut-requested and the worker cut-finished
+    (Q12).
   priority: 2
   constraints:
     packages:
       - debate_api
       - debate_core.application
+      # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021): the table, bucket and invoke adapters, the worker's settings and the
+      # worker image's deploy.
+      - debate_core.integrations
+      - config
+      - scripts
+      - tests/scripts
       - debate_workers
       - packages/debate_api/tests
       - packages/debate_core/tests
       - packages/debate_workers/tests
-      - infrastructure
-      - docs/runbooks
+      # PM ruling, 2026-12-22 (Q15 of this task's proposal): the import rules, the worker's dependencies
+      # and their lock, the contracts' own tests, the smoke check and the audit record's published
+      # schema. Nothing else in docs/data, which v1-e09-t36 holds. `infrastructure` and
+      # `docs/runbooks` left with v1-e42-t08 (Q1). docs/adr for the amendments the rulings asked for.
+      - pyproject.toml
+      - packages/debate_workers/pyproject.toml
+      - uv.lock
+      - tests/architecture
+      - tests/smoke
+      - docs/data/tub-audit-record.schema.json
+      - docs/adr
     forbidden:
       - "A live model call in a test"
       - "An apply or deploy by a session"
       - "A second find or cut pipeline beside the CLI's"
       - "A job readable by another student"
+      # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+      - "A model permission on the tub's own function"
+      - "A web cut on a model provider other than Bedrock"
+      - "A second run of a job that has already been claimed"
+      # PM amendment, 2026-12-21 (v1-e42-t07's review).
+      - "A request to a host a student's link chose that does not go through the address-checking fetcher"
   context:
     - kind: TaskRef
       name: v1-e42-t01-web-cutting-adr-and-proposal
@@ -47,18 +97,38 @@ spec:
     - kind: TaskRef
       name: v1-e08-t31-one-sentence-finds-and-cuts-the-card
       relation: dependsOn
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021): the address check comes before any link is accepted.
+    - kind: TaskRef
+      name: v1-e42-t07-links-lead-to-public-addresses-only
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
-        A job from a sentence and a job from a link each reach a verified card or a named failure, on the replay router, by tests shown failing first.
+        A job from a sentence and a job from a link with its sentence each reach a verified card or a named failure, on the replay router, by tests shown failing first.
     - id: ac2
       description: >-
         A student reads only their own jobs, by tests.
-    - id: ac3
+    # ac3 (the PM reads the dev plan) and ac5 (both roles entry by entry) moved to v1-e42-t08, by the
+    # PM's ruling of 2026-12-22 (Q1). The other ids are kept, since the rulings cite them.
+    # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
+    - id: ac4
       description: >-
-        The dev plan for the worker and its job table is read by the PM before the coach applies it (operator).
+        A second delivery of the same job makes no model call, a route whose provider is not Bedrock
+        is refused before any call, and a job past its 7 days is not readable, by tests shown
+        failing first.
+    # PM amendment, 2026-12-21 (v1-e42-t07's review).
+    - id: ac6
+      description: >-
+        The worker as it is deployed has http.strict_links on, and refuses a job whose link names
+        a port other than 80 or 443 or holds credentials; and a job from a link, run whole with
+        every other way out of the process failing the test, makes all its requests for that link
+        through the address-checking fetcher, by tests shown failing first. The report lists each
+        place the pipeline fetches from. (PM ruling 2026-12-22, Q8.) One request is a named exception:
+        the citation step's Crossref lookup of the page's DOI, whose host is fixed. Tests show that no
+        DOI a page gives can send it to a host other than api.crossref.org, and that it follows no
+        redirect.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

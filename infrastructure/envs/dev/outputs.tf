@@ -193,6 +193,40 @@ output "evidence_search_accounts_profile_name" {
   value       = module.evidence_search.accounts_profile_name
 }
 
+# --- The tub's cut worker (v1-e42-t08-the-cut-worker-in-aws) --------------------------------------
+#
+# docs/runbooks/cut-worker.md reads these. scripts/tub_cut_deploy.sh derives its names itself.
+
+output "tub_cut_job_table_name" {
+  description = "The cut jobs' table (debate-<env>-tub-cut)."
+  value       = module.tub_cut.job_table_name
+}
+
+output "tub_cut_owner_index_name" {
+  description = "The job table's one index: an owner's jobs by created_at, keys only."
+  value       = module.tub_cut.owner_index_name
+}
+
+output "tub_cut_result_bucket_name" {
+  description = "The bucket holding each finished cut for seven days (debate-<env>-tub-cuts-<suffix>)."
+  value       = module.tub_cut.result_bucket_name
+}
+
+output "tub_cut_function_name" {
+  description = "The cut worker's function. Null until tub_cut_image_digest is set."
+  value       = module.tub_cut.function_name
+}
+
+output "tub_cut_log_group_name" {
+  description = "The cut worker's own log, kept 30 days."
+  value       = module.tub_cut.log_group_name
+}
+
+output "tub_cut_provider_key_parameter_names" {
+  description = "The SecureString parameters the coach stores OpenAlex's and api.data.gov's keys in."
+  value       = module.tub_cut.provider_key_parameter_names
+}
+
 output "caselist_password_secret_name" {
   description = "The Tabroom password secret (debate-<env>-caselist-tabroom-password), which `caselist auth set-password` writes."
   value       = module.caselist_run.password_secret_name

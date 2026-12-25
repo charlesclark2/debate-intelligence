@@ -55,14 +55,16 @@ from debate_core.application.search_index_refresh import (
 )
 from debate_core.domain.caselist import Event
 from debate_core.domain.search_index import (
-    SEARCH_INDEX_GZIP_NAME,
+    SEARCH_INDEX_CARDS_ZSTD_NAME,
     SEARCH_INDEX_MANIFEST_NAME,
     SEARCH_INDEX_POINTER_KEY,
     SEARCH_INDEX_PREFIX,
+    SEARCH_INDEX_ZSTD_NAME,
     SearchIndexManifest,
     SearchIndexPointer,
 )
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.integrations.local.suppression_list import local_suppression_list_file
 from debate_core.integrations.s3 import S3EvidenceObjectStore
@@ -165,6 +167,7 @@ class BucketWorld:
             out=self.out,
             parser_version=PARSER,
             publisher=SearchIndexPublishService(
+                object_decoder=object_decoder,
                 bucket=ExpiringUploads(
                     S3EvidenceObjectStore(bucket=self.bucket, client=self.writes), self.session_expires_at
                 ),
@@ -214,9 +217,10 @@ def record_key(index_id: str) -> str:
 
 
 def published_once(index_id: str) -> dict[str, int]:
-    """A first publish: the gzip object, the manifest and the pointer, each put once."""
+    """A first publish: the two compressed objects, the manifest and the pointer, each put once."""
     return {
-        key(index_id, SEARCH_INDEX_GZIP_NAME): 1,
+        key(index_id, SEARCH_INDEX_ZSTD_NAME): 1,
+        key(index_id, SEARCH_INDEX_CARDS_ZSTD_NAME): 1,
         key(index_id, SEARCH_INDEX_MANIFEST_NAME): 1,
         SEARCH_INDEX_POINTER_KEY: 1,
     }
@@ -383,7 +387,8 @@ def test_index_refresh_a_different_index_is_published_as_before_and_records_noth
     assert world.pointer().index_id == second
     assert world.versions() == {
         **published_once(first),
-        key(second, SEARCH_INDEX_GZIP_NAME): 1,
+        key(second, SEARCH_INDEX_ZSTD_NAME): 1,
+        key(second, SEARCH_INDEX_CARDS_ZSTD_NAME): 1,
         key(second, SEARCH_INDEX_MANIFEST_NAME): 1,
         SEARCH_INDEX_POINTER_KEY: 2,
     }
@@ -516,6 +521,7 @@ def test_index_refresh_record_is_never_read_by_the_function_which_loads_the_inde
         S3SearchIndexSource(bucket=world.bucket, client=world.reads),
         directory=tmp_path / "function-tmp",
         open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+        object_decoder=object_decoder,
         clock=Clock(),
     )
     try:
@@ -527,7 +533,7 @@ def test_index_refresh_record_is_never_read_by_the_function_which_loads_the_inde
     assert read == [
         SEARCH_INDEX_POINTER_KEY,
         key(index_id, SEARCH_INDEX_MANIFEST_NAME),
-        key(index_id, SEARCH_INDEX_GZIP_NAME),
+        key(index_id, SEARCH_INDEX_ZSTD_NAME),
     ]
 
 

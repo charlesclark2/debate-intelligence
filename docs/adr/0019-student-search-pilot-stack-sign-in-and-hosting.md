@@ -87,6 +87,8 @@ This record covers release v1.7 and its two environments. It decides the pilot o
      emulation.
    - **Memory:** 2,048 MB.
    - **Ephemeral storage:** 4,096 MB, sized in [(c)](#c-the-index-one-sqlite-fts5-file-fetched-at-cold-start).
+     **Amended 2026-12-21 (PM ruling Q6 A, `v1-e39-t37`): 10,240 MB**, Lambda's maximum, so that a
+     weekly swap fits with an earlier season's index held; the working is in (c) 6.
    - **Timeout:** 30 s, matching CloudFront's default origin response timeout.
    - **Reserved concurrency:** 10, a ceiling on cost and on how many copies of the index can be
      live at once.
@@ -185,13 +187,62 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    So the index uses no SQLite or FTS5 feature added after 3.40.0. The manifest records the
    building SQLite version and an index format version, and the function refuses an index whose
    format version it does not know.
+
+   **Amended 2026-12-21 (PM rulings Q1 and Q2, `v1-e39-t35`): two files since format 5.** An index of
+   format 5 is a pair under one index id. The *search half*, `search-index.sqlite`, holds what a search
+   reads: the FTS5 index, each document's keys, filters, tag, short cite and text, and every occurrence,
+   with what an occurrence shares with the others of its source file stored once, in a `sources` table.
+   The *card half*, `search-index-cards.sqlite`, holds what only a card page, a copy or a download reads:
+   the cite, the formatting and font-size spans, the completeness and the last-seen date. The text and
+   the spans are compressed row by row with zstd, the spans are written in a compact form, and the
+   read-aloud text is no longer stored: the card page computes it from the text and the spans with the
+   build's own function. The `occurrences_by_source` index, which nothing read, is gone. The search half
+   records the card half's sha256, so the index id, the first 16 characters of the search half's sha256,
+   names the pair. Nothing a student sees changes: on dev's index of 2026-12-16, 798 searches, 81,944
+   cards and 678,171 occurrences answer exactly as format 4 does, a check
+   `scripts/search_index_format_five_proof.py` repeats on any index. It uses nothing past SQLite 3.40.0.
 2. **Published compressed.** The SQLite file is uploaded as one gzip object (level 6, `mtime` 0,
    no file name in the header), so the same store still gives the same bytes. The manifest carries
    the sha256 of the compressed object and of the SQLite file.
+
+   **Amended 2026-12-19 (PM rulings Q1 and Q2, `v1-e39-t33`): zstd, not gzip.** Since index format 4
+   the object is one zstd frame, level 9 with its checksum, `search-index.sqlite.zst`, written by
+   `backports.zstd` in its threaded mode, whose output does not depend on the machine's cores. On the
+   index of 2026-12-17 (1,349,345,280 SQLite bytes) it is 411 MB where gzip is 501 MB, and it
+   decompresses in about a third of the time. The function reads formats 1 to 3 as gzip still.
+   Publish checks both digests before it uploads anything: the object's, and that of the SQLite file
+   it decompresses to.
+
+   **Amended 2026-12-21 (PM rulings Q2 and Q7, `v1-e39-t35`): two objects since format 5.** Each half is
+   published as its own zstd object, as in format 4: `search-index.sqlite.zst` and
+   `search-index-cards.sqlite.zst`, in the index's directory. The manifest carries both objects' sha256
+   and sizes and both SQLite files' sha256 and sizes, and `current.json` the digests. Publish decompresses
+   and checks both halves before it uploads anything, then uploads the search object, the card object,
+   the manifest and, last, `current.json`, so the pair is published and swapped together. The run
+   record's `gzip_bytes` is the two objects together.
 3. **The function downloads it to ephemeral storage the first time a request needs it.** It reads
    `current.json` and the manifest, then streams the object through `gunzip` and `sha256` into
    `/tmp`. It refuses the file on a digest mismatch and opens it read-only. Sign-in, the callback,
    the health check and the empty search page do not need the index, so they never wait for it.
+
+   **Amended 2026-12-19 (PM ruling Q3, `v1-e39-t33`): one digest on the function.** It checks the
+   compressed object's sha256, its size and the decompressed file's size, and no longer the SQLite
+   file's sha256, which cost 0.94 s of every first search. Nothing unchecked is served: the publish
+   decompressed an object with that sha256 and found the manifest's SQLite file in it, and the same
+   bytes decompress to the same file. The decompressor also checks zstd's checksum (gzip's CRC-32
+   before format 4) as the stream ends.
+
+   **Amended 2026-12-21 (PM rulings Q2 and Q5, `v1-e39-t35`): the card half on demand.** For an index of
+   format 5 the first search fetches the search half alone, checked as above. The first request on an
+   environment that shows a card, copies one or downloads one fetches the card half the same way: its
+   object's sha256 and both sizes against the manifest, zstd's checksum as the stream ends, and, when it
+   is attached, the sha256 the search half records for it, so a card half of another index is refused.
+   The page shows no extra line while it loads. A card half that is missing, damaged or another index's
+   refuses that request with *Cards are not available right now* (`503`) and never a search, and it is
+   fetched again a full five minutes later, not at every card page in between. The two halves are
+   swapped and deleted together. The suppression list screens the search half's occurrences for searches
+   and counts and the same occurrences for a card, and the shrink guard compares the pair's one manifest,
+   so both act on the whole index. The function reads formats 1 to 5.
 4. **The index is not carried in the image.** That would put school, team code and card text in
    ECR. ECR is not one of the places the policy lets that data live: the local store, the
    buckets' `manifests/`, built files' provenance, the per-school view, and the pilot's index in
@@ -226,11 +277,67 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    2026-10-22 the index was 839,438,336 SQLite bytes, a peak of 1,678,876,672 at a swap (39.1%).
    The working is in [the search index data model](../data/search-index.md#the-functions-temporary-storage-while-one-index-replaces-another)
    and [the task's session report](../session-reports/v1-e39-t14-index-shrink-guard.md#the-storage-measurement).
+
+   **Amended 2026-12-21 (PM ruling Q6 A, `v1-e39-t37`): the storage is 10,240 MB (10,737,418,240
+   bytes), because a swap can hold three files, not two.** Since `v1-e39-t18` an environment also
+   holds the last earlier season a student picked, and keeps it through a swap of the current index.
+   The largest season measured is `hspolicy25`, 878,616,576 SQLite bytes. The working:
+
+   - **Under 4,096 MB:** (4,294,967,296 − 878,616,576) ÷ 2 = 1,708,175,360, so a same-size swap with
+     that season held fits only up to 1.71 GB of current index, not the 2 GB above. The index was
+     1,349,345,280 bytes on 2026-12-17 and grows about 64 MB a week, so a dev swap could fill the
+     storage from about 2027-01-24.
+   - **On 2026-12-17's index:** 2 × 1,349,345,280 + 878,616,576 = 3,577,307,136 bytes at a swap,
+     83.3% of 4,096 MB and 33.3% of 10,240 MB.
+   - **The new limit:** (10,737,418,240 − 878,616,576) ÷ 2 = 4,929,400,832. **A weekly swap with that
+     season held fills 10,240 MB when the current index reaches about 4.93 GB of SQLite**, or
+     4.90 GB when the incoming index is a week's 64 MB larger. With no season held it is 5.37 GB.
+
+   10,240 MB is the most Lambda gives a function, so past that size the index has to shrink or a swap
+   has to stop holding both copies. The added cost is in
+   [(g)](#g-monthly-cost-at-30-users).
+
+   **Amended 2026-12-21 (PM ruling Q7 and its note, `v1-e39-t35`): both halves and a season index, in
+   10,240 MB.** Since `v1-e39-t18` an environment that answered a search of an earlier season also holds
+   that season's index, so a swap can hold the live pair, the incoming pair and a season's index at once.
+   `v1-e39-t37` raises the function's ephemeral storage to 10,240 MB. The weekly stage warns at
+   **2,800,000,000 SQLite bytes, both halves together**: three of that are 8.4 GB, 78% of 10,240 MB.
+   **The figure relies on `v1-e39-t37`'s apply:** against 4,096 MB it would be past the storage itself,
+   so format 5's function is deployed to an environment only after `v1-e39-t37` is applied there (the
+   PM's order of 2026-12-21). The 8 s line in 7 comes long before it, at about 1.44 GB of format 5.
 7. **Expected cold start.** Lambda caps one execution environment at 625 Mbps, about 78 MB/s.
    - **A request to a new environment:** about 1 to 2 s to start Python, FastAPI and the adapter.
    - **The first search on that environment:** a further 2 to 4 s to download 110 to 220 MB at
      that cap, with decompression and hashing overlapped. That is 6 to 8 s at the 1 GB ceiling.
    - **A warm search:** `v1-e39-t03`'s measured 95th-percentile query time, plus the network.
+
+   **Amended 2026-12-19 (PM rulings Q4 and Q5, `v1-e39-t33`): the 8 s are the whole wait.** A first
+   search is under 8 s when the cold start, the index load, the query and the render together are, so
+   a search that is a new environment's first request is judged with its `Init Duration`. And
+   decompression and hashing are *not* overlapped, as the line above supposed: the function works on
+   each chunk one step after another in one thread. Measured on 2026-12-17 at 1.35 GB
+   ([the rounds](../data/evidence-search-pilot.md#the-first-search-after-a-cold-start)), gzip took
+   6.8 s of a 10.6 s load, and a first search 13.2 s with its cold start. Format 4 and the one digest
+   are estimated to bring that to 7.6 s. Threads, which would save about another 0.7 s, are added only
+   if dev measures more than 8 s with the cold start.
+
+   **Corrected 2026-12-21 (PM rulings Q1 to Q4, `v1-e39-t35`): what the holder does.** The holder works
+   on one chunk of the object at a time, in one thread: it waits for the bucket's next chunk, adds it to
+   the object's sha256, decompresses it and writes it to the file, and only then reads the next. Nothing
+   overlaps, and the SQLite file is not hashed (3). Since format 5 a first search waits for the search
+   half alone; the card half's load, about 0.4 to 0.6 s on today's index, falls on an environment's
+   first card page, copy or download instead. Format 5 was built from dev's index of 2026-12-16 on
+   2026-12-22 (1.35 GB as format 4): a search half of 528,052,224 SQLite and 360,643,953 zstd bytes and a
+   card half of 107,184,128 and 49,848,714. By `v1-e39-t33`'s estimate on those sizes the first search
+   waits about 5.0 s with the cold start, and crosses 8 s at about 3.06 GB of format 4's layout, about
+   1.44 GB of format 5 (both halves), around 2027-06-21 at 64 MB a week (2027-05-15 at 80). The size
+   that must stay under 8 s is 3.04 GB, reached around 2027-06-20, after the national tournament, when
+   disclosure stops (ruling Q1): there the estimate is 7.97 s, a margin of one day and 0.03 s, which
+   only dev's format 5 round can confirm.
+   Row compression makes the search half's object larger and its work smaller, so it is faster only
+   while the bucket delivers more than about 108 MB/s to one environment: format 4's round on dev
+   measures that before format 5 is published (ruling Q3). Threads are not added (ruling Q4) unless
+   dev's format 5 round measures over 8 s with the cold start, or the index grows at 80 MB a week.
 
    `v1-e39-t04` records the init duration from the function's `REPORT` lines, and `v1-e39-t02`
    records the index size.
@@ -498,6 +605,14 @@ index of up to 0.5 GB kept in up to three versions. Up to 500 emails.
 **If every free tier ended, the total would be under $2 a month:** Cognito $0.45, Lambda about
 $0.50, CloudFront about $0.40, the rest unchanged. Either way it fits ADR-0010's $25 and $50
 budgets. The pilot's own budget alarm is set at $10 a month per environment.
+
+**Amended 2026-12-21 (`v1-e39-t37`): 10,240 MB of ephemeral storage adds about $0.002 a month.** The
+[Lambda pricing page](https://aws.amazon.com/lambda/pricing/), read that day, gives $0.0000000309
+for every GB-second above the 512 MB included, with 1 GB as 1,024 MB. The added storage is
+(10,240 − 4,096) ÷ 1,024 = 6 GB, so 12,000 billed seconds × 6 GB × $0.0000000309 = $0.0022, and the
+storage line is now 9.5 GB and $0.0035, still under the 0.01 in the table. The most it could add is
+$4.81 in a 30-day month for one function, if all 10 of its environments ran without a pause:
+2,592,000 s × 10 × 6 GB × $0.0000000309.
 
 ### Where the code goes
 

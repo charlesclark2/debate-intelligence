@@ -3,6 +3,8 @@
   "task": "v1-e09-t20-cite-accuracy-measured-and-quals-written",
   "ruled": "PM rulings of 2026-12-15, Q2 and Q3; the coach confirmed every entry on 2026-12-15 (C5)",
   "rule": "One entry per golden case, written by hand from the case's team cite, never from the pipeline. date is YYYY, YYYY-MM or YYYY-MM-DD at the precision a coach prints. publication and author_aliases list every name the field may go by. quals_keys lists the phrases good quals hold, each as its acceptable wordings; an empty list means the team wrote no quals. A cutter's mark is never copied.",
+  "golden_set_version": 1,
+  "golden_set_note": "The cases are version 1 of the golden set's, frozen in tests/evals/card_spans/golden_sets/version-1/, ld-011 included and ld-019 not: the PM's ruling Q9 A of 2026-12-22 (v1-e09-t37).",
   "cases": {
     "ld-003": {"authors": ["Katy Li"], "date": "2017-08-07", "title": "Expanding the EITC: The Path to a Smarter Social Safety Net", "publication": ["Niskanen Center"], "quals_keys": [["intern"], ["niskanen center"]], "confirmed": true},
     "ld-006": {"authors": ["Georgina Gustin"], "date": "2023-07-11", "title": "As an Obscure United Nations Gathering Deliberates the Fate of Deep-Sea Mining, the Tuna Industry Calls for a Halt", "publication": ["Inside Climate News"], "quals_keys": [["agriculture"], ["inside climate news"]], "note": "The team cite names no publication; its quals and URL name Inside Climate News.", "confirmed": true},

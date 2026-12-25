@@ -1,0 +1,367 @@
+"""Runs one cut job in the worker: claim it, run `find`'s and `cut`'s services, keep the card (`v1-e42-t02`).
+
+**Claim first.** :meth:`CutJobRunner.run` moves the job from QUEUED to RUNNING before it opens the
+pipeline, so a second delivery of the same event reads no key, searches nothing and calls no model.
+
+**The switch.** The coach's switch is read once the job is claimed and before each article
+(`v1-e42-t03`). Off, the job ends `CUTTING_OFF`, and one that had not begun costs nothing.
+
+**One pipeline.** :class:`CutPipeline` is the CLI's own services, built by the worker's composition root:
+the claim reader, the federated search, the article fetch, the card service and the exporter. This module
+puts them in `find`'s order and asks `BatchCutService` for one card. A link is its one candidate, with no
+reading and no search. :mod:`~debate_core.application.cut_jobs.limits` adds the deadlines and counts.
+
+**Every ending is written down.** The files go to the bucket first and then the record says DONE, so a
+job that says so has its card. That write settles the job's reservation too. A failure is a code, and
+anything unexpected is `INTERNAL_ERROR`. Its log line names the exception's type and where it was raised,
+never its message, which can quote the article or the sentence. The `cut-finished` audit record follows,
+with the cost or the fact that it is unknown; one that cannot be written changes nothing already settled.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import traceback
+import uuid
+from collections.abc import Callable, Sequence
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import PurePath
+from typing import Final, Protocol, cast
+
+from debate_core.application.article_service import InvalidSourceUrl
+from debate_core.application.batch_cut_service import (
+    BatchCandidate,
+    BatchCutRequest,
+    BatchCutService,
+    BatchEntryStatus,
+    BatchNeed,
+    BatchReport,
+    BatchStopReason,
+    CommandSpend,
+    Cutting,
+    Retrieving,
+    batch_candidates,
+)
+from debate_core.application.card_types import CutResult
+from debate_core.application.claim_reading import ClaimReading
+from debate_core.application.cut_jobs.limits import WatchedArticles, WatchedModel
+from debate_core.application.cut_jobs.record import (
+    NO_COST,
+    UNKNOWN_COST,
+    CutCost,
+    CutFailure,
+    CutJob,
+    CutJobEnd,
+    CutStage,
+)
+from debate_core.application.errors import StoreError, error_code_of, error_code_of_class
+from debate_core.application.export_service import ExportService
+from debate_core.application.federated_search import SearchTopics
+from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
+from debate_core.application.ports.cut_jobs import CutJobStore, CutResultStore
+from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.ports.tub import AuditSink
+from debate_core.application.query_expansion import UnknownExpansionChoice
+from debate_core.application.tub.audit import AuditAction, AuditRecord
+from debate_core.domain import SearchStatus, Ulid
+from debate_core.evidence.card_types import CardType
+from debate_core.evidence.format_profile import ResolvedFormatProfile
+
+__all__ = [
+    "WEB_CUT_OWNER_ID",
+    "CutJobRunner",
+    "CutPipeline",
+    "OpenCutPipeline",
+    "Reading",
+    "Searching",
+    "describe_failure",
+]
+
+logger = logging.getLogger(__name__)
+
+WEB_CUT_OWNER_ID: Final[Ulid] = "01KD2WEBCVTS00000000000000"
+"""The owner every web cut's card carries. One fixed id, so a card never says which student asked for it."""
+
+
+class Reading(Protocol):
+    """Reads a sentence into search queries: `ClaimReader`."""
+
+    async def read(self, sentence: str, *, topic_id: str) -> ClaimReading: ...
+
+
+class Searching(Protocol):
+    """Searches for articles: `FederatedSearchService`."""
+
+    async def search(self, request: SearchRequest) -> SearchOutcome: ...
+
+
+@dataclass(frozen=True, slots=True)
+class CutPipeline:
+    """The CLI's `find` and `cut` services, open for one job."""
+
+    topics: SearchTopics
+    reading: Reading
+    searching: Searching
+    fetching: Retrieving
+    cutting: Cutting
+    export: ExportService
+    profile: ResolvedFormatProfile
+    spend: CommandSpend
+    """What the job's model calls have cost, as the budget guard counts them against its limit."""
+    card_types: frozenset[CardType] = frozenset()
+    """The types a cut may be made for: none unless the settings name a typed prompt."""
+
+
+class OpenCutPipeline(Protocol):
+    """Builds the pipeline for one claimed job, and closes it. Every model router goes through `watch`."""
+
+    def __call__(
+        self, *, watch: Callable[[ModelRouter], ModelRouter]
+    ) -> AbstractAsyncContextManager[CutPipeline]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class _Files:
+    manifest: bytes
+    document: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class _Ports:
+    """What a run works with, shared by the runner and the job it is running."""
+
+    jobs: CutJobStore
+    results: CutResultStore
+    audit: AuditSink
+    clock: Callable[[], datetime]
+    open_pipeline: OpenCutPipeline
+
+
+class CutJobRunner:
+    """Runs cut jobs, one at a time."""
+
+    def __init__(
+        self,
+        *,
+        jobs: CutJobStore,
+        results: CutResultStore,
+        audit: AuditSink,
+        clock: Callable[[], datetime],
+        open_pipeline: OpenCutPipeline,
+        new_claim_id: Callable[[], str] = lambda: uuid.uuid4().hex,
+    ) -> None:
+        self._ports = _Ports(jobs, results, audit, clock, open_pipeline)
+        self._new_claim_id = new_claim_id
+
+    async def run(self, job_id: str) -> CutJob | None:
+        """Run the job `job_id` names to its end, and return it ended; None when it was not this run's.
+
+        Raises a :class:`StoreError` only when the claim itself could not be tried, before any spending.
+        """
+        claim_id = self._new_claim_id()
+        job = await asyncio.to_thread(
+            self._ports.jobs.claim, job_id, claim_id=claim_id, now=self._ports.clock()
+        )
+        if job is None:
+            logger.info("cut job %s was not claimed: it is unknown, already claimed, or too old", job_id)
+            return None
+        logger.info("cut job %s started", job_id)
+        end = await _Attempt(self._ports, job, claim_id).ended()
+        return await self._finish(job, claim_id, end)
+
+    async def _finish(self, job: CutJob, claim_id: str, end: CutJobEnd) -> CutJob | None:
+        outcome = "DONE" if end.failure is None else end.failure.value
+        try:
+            held = await asyncio.to_thread(self._ports.jobs.finish, job, claim_id=claim_id, end=end)
+        except StoreError as problem:
+            logger.error("cut job %s ended %s unrecorded: %s", job.job_id, outcome, error_code_of(problem))
+            held = True
+        if not held:
+            logger.error("cut job %s ended %s after losing its claim", job.job_id, outcome)
+            return None
+        logger.info("cut job %s ended %s", job.job_id, outcome)
+        record = AuditRecord(
+            time=end.at,
+            action=AuditAction.CUT_FINISHED,
+            actor_role=job.owner_role,
+            actor_subject=job.owner,
+            cut_job=job.job_id,
+            cut_input=job.input.value,
+            cut_outcome=outcome,
+            cut_cost_microusd=end.cost.microusd,
+            cut_cost_unknown=not end.cost.known,
+        )
+        try:
+            await asyncio.to_thread(self._ports.audit.record, record)
+        except StoreError as problem:
+            logger.error("cut job %s has no cut-finished record: %s", job.job_id, error_code_of(problem))
+        return job.ended(end)
+
+
+class _Attempt:
+    """One claimed job being run: its watched services, and how it ended."""
+
+    def __init__(self, ports: _Ports, job: CutJob, claim_id: str) -> None:
+        self._ports = ports
+        self._job = job
+        self._claim_id = claim_id
+        self._models: list[WatchedModel] = []
+        self._cost = NO_COST
+        """What the pipeline has cost: nothing, until it has been opened."""
+
+    async def ended(self) -> CutJobEnd:
+        failure: CutFailure | None
+        if not await self._cutting_is_on():
+            return CutJobEnd(at=self._ports.clock(), cost=NO_COST, failure=CutFailure.CUTTING_OFF)
+        try:
+            async with self._ports.open_pipeline(watch=self._watched) as pipeline:
+                self._cost = UNKNOWN_COST
+                try:
+                    outcome = await self._cut(pipeline)
+                finally:
+                    self._cost = self._cost_of(pipeline)
+                if isinstance(outcome, _Files):
+                    await asyncio.to_thread(
+                        self._ports.results.write,
+                        self._job.job_id,
+                        manifest=outcome.manifest,
+                        document=outcome.document,
+                    )
+                    failure = None
+                else:
+                    failure = outcome
+        except Exception as problem:
+            logger.error("cut job %s failed: %s", self._job.job_id, describe_failure(problem))
+            failure = CutFailure.INTERNAL_ERROR
+        return CutJobEnd(at=self._ports.clock(), cost=self._cost, failure=failure)
+
+    # The pipeline, in find's order -------------------------------------------------------------
+
+    async def _cut(self, pipeline: CutPipeline) -> _Files | CutFailure:
+        job = self._job
+        try:
+            pipeline.topics.check(job.topic_id)
+        except UnknownExpansionChoice:
+            return CutFailure.UNKNOWN_TOPIC
+        if job.card_type is not None and job.card_type not in pipeline.card_types:
+            return CutFailure.CARD_TYPE_NOT_OFFERED
+        if job.link is not None:
+            candidates: Sequence[BatchCandidate] = (BatchCandidate(rank=1, url=job.link, title="the link"),)
+        else:
+            await self._report(CutStage.READING_SENTENCE)
+            reading = await pipeline.reading.read(job.sentence, topic_id=job.topic_id)
+            await self._report(CutStage.SEARCHING)
+            found = await pipeline.searching.search(
+                SearchRequest(query=reading.sentence, queries=reading.queries, topic_id=job.topic_id)
+            )
+            candidates = batch_candidates(found) if found.status is not SearchStatus.FAILED else ()
+            if not candidates:
+                complete = found.status is SearchStatus.COMPLETE
+                return CutFailure.NO_ARTICLE_FOUND if complete else CutFailure.SEARCH_UNAVAILABLE
+        articles = WatchedArticles(
+            fetching=pipeline.fetching,
+            cutting=pipeline.cutting,
+            started_at=self._started_at,
+            clock=self._ports.clock,
+            report=self._report,
+            cutting_is_on=self._cutting_is_on,
+        )
+        report = await BatchCutService(fetching=articles, cutting=articles).cut(
+            BatchCutRequest(
+                candidates=candidates,
+                wanted=1,
+                need=BatchNeed(
+                    argument=None, need=job.sentence, heading=job.sentence, card_type=job.card_type
+                ),
+                owner_id=WEB_CUT_OWNER_ID,
+                concurrency=1,
+                format_profile=pipeline.profile.name,
+            )
+        )
+        if not report.verified:
+            return self._why_no_card(report, articles)
+        return await self._files(pipeline, report.verified[0])
+
+    async def _files(self, pipeline: CutPipeline, result: CutResult) -> _Files:
+        return _Files(
+            manifest=await pipeline.export.export_json([result.card]),
+            document=await pipeline.export.export_docx(
+                [result.card], profile=pipeline.profile, failures={result.card.card_id: result.reasons}
+            ),
+        )
+
+    def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:
+        if articles.turned_off:
+            return CutFailure.CUTTING_OFF
+        if report.stop_reason is BatchStopReason.BUDGET_EXCEEDED:
+            return CutFailure.LIMIT_REACHED
+        if articles.out_of_time or any(model.out_of_time for model in self._models):
+            return CutFailure.TOOK_TOO_LONG
+        if report.unverified:
+            return CutFailure.NO_VERIFIED_CARD
+        if any(model.unavailable for model in self._models):
+            return CutFailure.MODEL_UNAVAILABLE
+        if self._job.link is not None and (
+            articles.last_fetch_error in _LINK_REFUSALS
+            or any(error_code_of_class(InvalidSourceUrl) in entry.reasons for entry in report.entries)
+        ):
+            return CutFailure.LINK_NOT_ALLOWED
+        read = any(
+            entry.status is BatchEntryStatus.FAILED and entry.snapshot_id is not None
+            for entry in report.entries
+        )
+        return CutFailure.NO_VERIFIED_CARD if read else CutFailure.ARTICLE_NOT_READABLE
+
+    # What is watched ---------------------------------------------------------------------------
+
+    @property
+    def _started_at(self) -> datetime:
+        assert self._job.started_at is not None, "a claimed job says when it started"
+        return self._job.started_at
+
+    def _watched(self, router: ModelRouter) -> ModelRouter:
+        model = WatchedModel(
+            router, started_at=self._started_at, clock=self._ports.clock, report=self._report
+        )
+        self._models.append(model)
+        return model
+
+    def _cost_of(self, pipeline: CutPipeline) -> CutCost:
+        if any(model.cost_is_unknown for model in self._models):
+            return UNKNOWN_COST
+        return CutCost.of_usd(pipeline.spend.usd())
+
+    async def _cutting_is_on(self) -> bool:
+        """The coach's switch now. One that cannot be read is off: nothing more is spent."""
+        try:
+            return await asyncio.to_thread(self._ports.jobs.is_on)
+        except StoreError as problem:
+            logger.error("cut job %s: switch not read: %s", self._job.job_id, error_code_of(problem))
+            return False
+
+    async def _report(self, stage: CutStage) -> None:
+        """Show the page what the job is doing. A stage that cannot be written never ends a cut."""
+        logger.info("cut job %s: %s", self._job.job_id, stage.value)
+        try:
+            await asyncio.to_thread(
+                self._ports.jobs.record_stage, self._job.job_id, claim_id=self._claim_id, stage=stage
+            )
+        except StoreError as problem:
+            logger.warning("cut job %s: stage not written: %s", self._job.job_id, error_code_of(problem))
+
+
+_LINK_REFUSALS: Final = frozenset({"non_public_address", "unsupported_scheme"})
+"""The fetch errors that say the link itself may not be followed."""
+
+
+def describe_failure(problem: BaseException) -> str:
+    """An exception's type and where it was raised, with no word of its message."""
+    if isinstance(problem, BaseExceptionGroup):
+        inner = cast("BaseExceptionGroup[BaseException]", problem).exceptions
+        return "; ".join(describe_failure(one) for one in inner)
+    frames = traceback.extract_tb(problem.__traceback__)
+    where = f" at {PurePath(frames[-1].filename).name}:{frames[-1].lineno}" if frames else ""
+    return f"{type(problem).__name__}{where}"

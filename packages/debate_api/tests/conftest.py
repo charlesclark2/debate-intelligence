@@ -112,9 +112,10 @@ from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWri
 from debate_core.integrations.docx_parser.package import declared_document_bytes
 from debate_core.integrations.docx_parser.parser import DebateDocxParser
 from debate_core.integrations.local.search_index import SqliteSearchIndexWriter
+from debate_core.integrations.local.search_index_object import object_decoder
 from debate_core.integrations.local.search_index_reader import SqliteSearchIndexReader
 from debate_core.testing.docx_builder import build_docx, paragraph_xml, run_xml
-from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_index
+from debate_core.testing.search_index import InMemorySearchIndexSource, PublishedIndex, published_pair
 
 REGION = "us-east-1"
 POOL_ID = "us-east-1_SyntheticPool"
@@ -1027,13 +1028,12 @@ def published_corpus(
         for document in corpus:
             sink.add(document)
         sink.finish()
-        sqlite = path.read_bytes()
-    stores: dict[str, int] = {}
-    for document in corpus:
-        stores[document.caselist] = stores.get(document.caselist, 0) + 1
-    if parser_version is None:
-        return published_index(sqlite, documents_by_store=stores)
-    return published_index(sqlite, documents_by_store=stores, parser_version=parser_version)
+        stores: dict[str, int] = {}
+        for document in corpus:
+            stores[document.caselist] = stores.get(document.caselist, 0) + 1
+        if parser_version is None:
+            return published_pair(path, documents_by_store=stores)
+        return published_pair(path, documents_by_store=stores, parser_version=parser_version)
 
 
 def configuration() -> PilotConfiguration:
@@ -1182,6 +1182,7 @@ class PilotWorld:
             NothingPublished(),
             directory=self.index_directory,
             open_reader=_no_index_to_open,
+            object_decoder=object_decoder,
             clock=self.clock,
         )
 
@@ -1258,6 +1259,7 @@ class PilotWorld:
             revalidated_at=self.clock(),
             csrf_token=secrets.token_urlsafe(32),
             refresh_token=self.login.issue_refresh_token(username),
+            card_cutting="card-cutting" in account.groups,
         )
         return replace(session, **changes)
 
@@ -1331,6 +1333,7 @@ class SearchWorld(PilotWorld):
             self.index_source,
             directory=self.index_directory,
             open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+            object_decoder=object_decoder,
             clock=self.clock,
             build_service=(
                 EvidenceSearchService
@@ -1424,6 +1427,7 @@ class SeasonWorld(SearchWorld):
             self.season_pointer(season),
             directory=self.season_directory,
             open_reader=lambda path, index_id: SqliteSearchIndexReader(path, index_id=index_id),
+            object_decoder=object_decoder,
             clock=self.clock,
             suppression_list=self.index_source,
         )

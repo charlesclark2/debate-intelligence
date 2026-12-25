@@ -33,6 +33,12 @@ tests/scripts/test_hard_stop.py checks with a real `pytest -n 2` run whose tests
 subprocess. SIGKILL sent to this script
 itself also leaves the group running, since nothing is left to stop it.
 
+A command that waits its turn does not spend its limit waiting (v1-e41-t39). The script names a file in
+the environment variable HARD_STOP_CLOCK; a command that writes the line `waiting` there stops the
+clock, and one that then writes `running` starts it again from zero, with the whole limit ahead of it.
+`scripts/affected_tests.py --run` does so while another worktree's run holds its lock
+(scripts/one_run_at_a_time.py). A command that writes nothing is bounded from its start.
+
 Python's standard library only, so it runs under any interpreter: macOS has no `setsid` command, and
 `subprocess`'s `start_new_session` calls setsid() on macOS and Linux alike.
 """
@@ -45,7 +51,9 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
 from types import FrameType
 
 STOPPED_AT_LIMIT = 124
@@ -55,6 +63,11 @@ DEFAULT_GRACE_SECONDS = 5.0
 # SIGKILL cannot be caught, so a group lasts after it only while the kernel tears it down.
 AFTER_KILL_SECONDS = 5.0
 POLL_SECONDS = 0.05
+# The environment variable naming the file a command writes its waits to, and the two lines it writes.
+CLOCK = "HARD_STOP_CLOCK"
+WAITING = "waiting"
+RUNNING = "running"
+CLOCK_POLL_SECONDS = 0.2
 FORWARDED_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
@@ -146,6 +159,23 @@ def _stop_group(run: subprocess.Popen[bytes], grace: float) -> str:
     )
 
 
+def _wait_within(run: subprocess.Popen[bytes], seconds: float, clock: Path) -> int:
+    """The command's return code; TimeoutExpired once it has run for `seconds`, its waits left out."""
+    deadline = time.monotonic() + seconds
+    lines_read = 0
+    while True:
+        lines = clock.read_text(encoding="utf-8").split("\n")[:-1]  # whole lines only
+        waiting = lines[-1:] == [WAITING]
+        if len(lines) != lines_read and not waiting:
+            deadline = time.monotonic() + seconds
+        lines_read = len(lines)
+        left = CLOCK_POLL_SECONDS if waiting else deadline - time.monotonic()
+        if left <= 0:
+            raise subprocess.TimeoutExpired(run.args, seconds)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            return run.wait(timeout=min(left, CLOCK_POLL_SECONDS))
+
+
 def _exit_code(returncode: int) -> int:
     return 128 - returncode if returncode < 0 else returncode
 
@@ -154,10 +184,20 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse(sys.argv[1:] if argv is None else argv)
     for signum in FORWARDED_SIGNALS:
         signal.signal(signum, _raise_interrupted)
+    try:
+        with tempfile.TemporaryDirectory(prefix="hard-stop-") as scratch:
+            clock = Path(scratch) / "clock"
+            clock.touch()
+            return _run(args, clock)
+    except _Interrupted as interrupted:  # before the command started, or after it ended
+        return 128 + interrupted.signum
+
+
+def _run(args: argparse.Namespace, clock: Path) -> int:
     run: subprocess.Popen[bytes] | None = None
     try:
-        run = subprocess.Popen(args.command, start_new_session=True)
-        returncode = run.wait(timeout=args.seconds)
+        run = subprocess.Popen(args.command, start_new_session=True, env={**os.environ, CLOCK: str(clock)})
+        returncode = _wait_within(run, args.seconds, clock)
     except FileNotFoundError:
         _say(f"command not found: {args.command[0]}")
         return COMMAND_NOT_FOUND

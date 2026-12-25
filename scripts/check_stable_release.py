@@ -18,15 +18,27 @@ promotion, validated in dev. Each check below is named, and a refusal says which
                    by GitHub Actions: the status protect-main required when the promotion merged
   version          the tag names the version source, packages/debate_cli/pyproject.toml, and every
                    workspace pyproject carries that version (release_version.py)
-  epics            plan_specs/releases/vX.Y.yaml exists and each epic it lists is Succeeded, by
-                   the rule of `validate_specs.py --require-succeeded`
   changelog        CHANGELOG.md has a `## vX.Y.Z` section that no longer says "Not yet released";
                    it becomes the release's notes (`notes`, below)
+  epics            that section names every epic of the tag's major version in exactly one of its
+                   two lists, "Epics complete" and "Epics in this build, unfinished", and each one
+                   it calls complete is Succeeded, by the rule of
+                   `validate_specs.py --require-succeeded`
   full-suite       CI's push run on `main` for the commit concluded `success`. A push to main runs
                    the whole default test selection (working agreement 10), so this is the full
                    suite, run once on exactly this commit, reused rather than run a second time. A
                    run still in progress is waited for, up to --wait-minutes; the offline slow tier
                    and the smoke tier ran on the dev parent, which `validate-dev` records
+
+**A stable tag's number is a product number** (the PM's ruling of 2026-12-23): the minor number goes up
+by one at each stable release. The plan's release labels (`plan_specs/releases/v1.1.yaml` to
+`v1.9.yaml`) only group epics, so `v1.1.0` is not plan release v1.1, and no check reads the label.
+
+**What `epics` no longer catches: a tag cut while planned work is open.** Until that ruling the check
+refused a tag unless every epic of plan release vX.Y was Succeeded. Now an unfinished epic passes
+once the notes list it as unfinished, and whether the build is worth releasing is the PM's decision.
+What it still refuses is a release whose notes call an unfinished epic complete, or leave one out.
+An epic listed as unfinished that is in fact Succeeded is not refused: that claims too little.
 
 The checks that need nothing from GitHub run first. Git reads the checkout, which the workflow
 fetches whole; GitHub is read through `gh api` with the workflow's GITHUB_TOKEN, which the workflow
@@ -76,7 +88,10 @@ CI_WORKFLOW = "ci.yml"
 CHANGELOG = Path("CHANGELOG.md")
 NOT_YET_RELEASED = "Not yet released"
 """What a CHANGELOG section says until the PM writes it at the release's close-out."""
-RELEASE_SPECS = Path("plan_specs/releases")
+EPICS_COMPLETE = "Epics complete"
+EPICS_UNFINISHED = "Epics in this build, unfinished"
+"""The two `### ` headings of a CHANGELOG section under which every epic is named, as E and its number."""
+EPIC_NUMBER = re.compile(r"\bE\d{2}\b")
 COMMIT_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 DEFAULT_WAIT_MINUTES = 50
@@ -249,37 +264,10 @@ def check_version(tag: str, root: Path) -> Outcome:
     return Outcome("version", True, f"every workspace pyproject is at {source}")
 
 
-def release_of(tag: str) -> str:
-    """`v1.5.0` → `v1.5`: the release spec a stable tag belongs to, its patches included."""
-    release = release_version.Release.from_stable_tag(tag)
-    if release is None:
-        raise ValueError(f"{tag!r} is not a stable tag")
-    return f"v{release.major}.{release.minor}"
-
-
 def require_succeeded(root: Path, name: str) -> bool:
     """`validate_specs.py --require-succeeded NAME --root ROOT`, in process; its line is discarded."""
     with contextlib.redirect_stdout(io.StringIO()):
         return validate_specs.main(["--root", str(root), "--require-succeeded", name]) == 0
-
-
-def check_epics(tag: str, root: Path) -> Outcome:
-    release = release_of(tag)
-    spec = RELEASE_SPECS / f"{release}.yaml"
-    tree = validate_specs.collect(root)
-    if release not in tree.release_epics:
-        return Outcome("epics", False, f"no release spec {spec.as_posix()} for {tag}")
-    epics = tree.release_epics[release]
-    if not epics:
-        return Outcome("epics", False, f"{spec.as_posix()} lists no epics")
-    unfinished = [
-        f"{epic} is {tree.phase(epic) if epic in tree.goals else 'not a Goal'}"
-        for epic in epics
-        if epic is None or not require_succeeded(root, epic)
-    ]
-    if unfinished:
-        return Outcome("epics", False, f"{spec.as_posix()}: " + "; ".join(unfinished))
-    return Outcome("epics", True, f"{spec.as_posix()}: {', '.join(str(epic) for epic in epics)} Succeeded")
 
 
 def changelog_section(text: str, tag: str) -> tuple[str, str] | None:
@@ -309,6 +297,55 @@ def check_changelog(tag: str, root: Path) -> Outcome:
             f"{CHANGELOG}'s {tag} section still says {NOT_YET_RELEASED!r}; write it before tagging",
         )
     return Outcome("changelog", True, f"{CHANGELOG} has the {tag} section: {section[0]}")
+
+
+def epics_under(section: str, heading: str) -> list[str]:
+    """The epic numbers (`E09`) named under a section's `### <heading>`, up to the next heading."""
+    _, _, following = f"\n{section}".partition(f"\n### {heading}\n")
+    return EPIC_NUMBER.findall(re.split(r"^#", following, maxsplit=1, flags=re.MULTILINE)[0])
+
+
+def epics_of_major_version(tree: validate_specs.SpecTree, major: int) -> dict[str, str]:
+    """`E09` → `v1-e09-v1-quality-pilot`, for every epic whose name starts with the major version."""
+    names = sorted(name for name in tree.epics if name.startswith(f"v{major}-e"))
+    return {name.split("-")[1].upper(): name for name in names}
+
+
+def check_epics(tag: str, root: Path) -> Outcome:
+    release = release_version.Release.from_stable_tag(tag)
+    section = changelog_section((root / CHANGELOG).read_text(encoding="utf-8"), tag)
+    if release is None or section is None:
+        raise ValueError(f"check_epics needs a stable tag with a {CHANGELOG} section, not {tag!r}")
+    complete = epics_under(section[1], EPICS_COMPLETE)
+    listed = complete + epics_under(section[1], EPICS_UNFINISHED)
+    tree = validate_specs.collect(root)
+    epics = epics_of_major_version(tree, release.major)
+    where = f"{CHANGELOG}'s {tag} section"
+
+    problems = [f"{name} is in neither list" for number, name in epics.items() if number not in listed]
+    problems += [
+        f"{name} is listed {listed.count(number)} times"
+        for number, name in epics.items()
+        if listed.count(number) > 1
+    ]
+    problems += [
+        f"{number} is not a v{release.major} epic" for number in dict.fromkeys(listed) if number not in epics
+    ]
+    if problems:
+        return Outcome("epics", False, f"{where}: " + "; ".join(problems))
+    unfinished = [
+        f"{epics[number]}, which is {tree.phase(epics[number])}"
+        for number in complete
+        if not require_succeeded(root, epics[number])
+    ]
+    if unfinished:
+        return Outcome("epics", False, f"{where} lists as complete: " + "; ".join(unfinished))
+    return Outcome(
+        "epics",
+        True,
+        f"{where} names all {len(epics)} v{release.major} epics; the {len(complete)} it calls complete "
+        "are Succeeded",
+    )
 
 
 def check_full_suite(
@@ -366,7 +403,14 @@ def run_checks(
     outcomes = [check_stable_tag(tag)]
     if not outcomes[0].passed:
         return outcomes
-    outcomes += [check_version(tag, root), check_epics(tag, root), check_changelog(tag, root)]
+    changelog = check_changelog(tag, root)
+    outcomes += [check_version(tag, root), changelog]
+    if changelog.passed:
+        outcomes.append(check_epics(tag, root))
+    else:
+        outcomes.append(
+            Outcome("epics", False, "not checked: the changelog section that lists the epics is not written")
+        )
     outcomes.append(check_on_main(history, sha, main_ref))
     promotion = check_promotion_merge(history, github, sha, repository)
     outcomes.append(promotion)

@@ -908,5 +908,190 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t34-bedrock-first-call-reads-prompt-routes
+    - id: ext-v1-e05-t08-bedrock-invoke-access
+      kind: External
+      name: 'Prerequisite from E05: A profile that may call Bedrock, and the model access its first call needs'
+      description: >-
+        Cross-epic prerequisite owned by v1-e05-model-router.
+      inputs:
+        goalRef: v1-e05-t08-bedrock-invoke-access
+        specRef: plan_specs/v1/e05-model-router/t08-bedrock-invoke-access.yaml
+    - id: ext-v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      kind: External
+      name: 'Prerequisite from E09: The promotion gate and the manifest check read prompt routes, so a card prompt route can reach prod'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t30-promotion-gate-matches-a-hybrid-report.yaml
+    - id: t35
+      kind: Task
+      name: 'The Bedrock grant covers a prompt''s own route, not only its task class''s'
+      description: >-
+        The Bedrock invoker grant reads prompt_routes as well as routes.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t35-bedrock-grant-reads-prompt-routes.yaml
+        goalRef: v1-e41-t35-bedrock-grant-reads-prompt-routes
+      dependsOn:
+      - ext-v1-e05-t08-bedrock-invoke-access
+      - ext-v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t35-bedrock-grant-reads-prompt-routes reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t35-bedrock-grant-reads-prompt-routes
+    - id: ext-v1-e01-t17-installed-build-extras
+      kind: External
+      name: 'Prerequisite from E01: The installed build carries what its commands need'
+      description: >-
+        Cross-epic prerequisite owned by v1-e01-repo-foundation.
+      inputs:
+        goalRef: v1-e01-t17-installed-build-extras
+        specRef: plan_specs/v1/e01-repo-foundation/t17-installed-build-extras.yaml
+    - id: t36
+      kind: Task
+      name: 'The declared-distributions test stops counting a dependency''s own dependencies as declared'
+      description: >-
+        undeclared_imports in test_installation.py accepts only a direct dependency, with any gaps
+        it finds declared or ruled.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t36-installation-test-counts-direct-dependencies-only.yaml
+        goalRef: v1-e41-t36-installation-test-counts-direct-dependencies-only
+      dependsOn:
+      - ext-v1-e01-t17-installed-build-extras
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t36-installation-test-counts-direct-dependencies-only reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t36-installation-test-counts-direct-dependencies-only
+    - id: t37
+      kind: Task
+      name: 'No route or prompt sends an effort to a model that refuses one'
+      description: >-
+        A test over the committed routing files and every registered prompt that no resolved call
+        carries an effort its model refuses.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t37-no-route-sends-an-effort-its-model-refuses.yaml
+        goalRef: v1-e41-t37-no-route-sends-an-effort-its-model-refuses
+      dependsOn:
+      - ext-v1-e05-t20-prod-routes-on-the-4x-models
+      - ext-v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t37-no-route-sends-an-effort-its-model-refuses reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t37-no-route-sends-an-effort-its-model-refuses
+    - id: t38
+      kind: Task
+      name: 'The caller-identity no-answer tests wait until the client has been asked before they count'
+      description: >-
+        The two no-answer tests wait until the stand-in client has been asked before they count its
+        calls, and the other tests v1-e07-t16 changed are checked for the same race.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked.yaml
+        goalRef: v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked
+      dependsOn:
+      - ext-v1-e07-t16-public-pool-footer-test-on-an-injected-clock
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t38-the-caller-identity-no-answer-tests-wait-until-the-client-is-asked
+    - id: t39
+      kind: Task
+      name: 'A session''s test run on the Mac is short: the slow groups go to CI, one run at a time, and fewer tests chosen by mistake'
+      description: >-
+        The Mac's run leaves the slow groups to CI, runs one at a time, stops choosing tests
+        by mistake and chooses faster.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t39-a-sessions-test-run-on-the-mac-is-short.yaml
+        goalRef: v1-e41-t39-a-sessions-test-run-on-the-mac-is-short
+      dependsOn:
+      - ext-v1-e01-t28-affected-test-selection
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t39-a-sessions-test-run-on-the-mac-is-short reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t39-a-sessions-test-run-on-the-mac-is-short
+    - id: t40
+      kind: Task
+      name: 'The obsolete tests are deleted, and a rule limits new ones'
+      description: >-
+        The approved list of obsolete tests and unused scripts is deleted, and the rule for
+        new tests is written down.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t40-obsolete-tests-deleted-and-new-ones-limited.yaml
+        goalRef: v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited
+      dependsOn:
+      - ext-v1-e01-t28-affected-test-selection
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited
+    - id: t41
+      kind: Task
+      name: 'The test cleanup''s leftovers are deleted, with the plan check mode nothing uses'
+      description: >-
+        The leftovers the coach approved are deleted, with the plan check mode of one
+        finished apply.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t41-the-cleanups-leftovers-are-deleted.yaml
+        goalRef: v1-e41-t41-the-cleanups-leftovers-are-deleted
+      dependsOn:
+      - t40
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t41-the-cleanups-leftovers-are-deleted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t41-the-cleanups-leftovers-are-deleted
+    - id: t42
+      kind: Task
+      name: 'A Terraform plan''s JSON is readable by the coach alone, and is deleted after its check'
+      description: >-
+        Runbook blocks write a plan's JSON privately or not at all, and delete it with the
+        saved plan when done.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t42-a-plans-json-is-the-coachs-alone-and-deleted.yaml
+        goalRef: v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted
+      dependsOn:
+      - t41
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted
 status:
   phase: Pending

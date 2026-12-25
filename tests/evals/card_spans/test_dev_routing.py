@@ -17,7 +17,11 @@ v1-e09-t13's rule (the PM's ruling Q6 of 2026-12-15), on held-out macro means: d
 card.markup 1.3.0 on Sonnet 5.5 only when its underline recall is at least Sonnet 4.6's, its selection F1 no
 more than 0.01 below the hybrid's, its refused cards no more than Sonnet 4.6's and its unsupported text rate
 0. The committed candidate's underline recall is 0.329 against 0.424, so it does not (case M2): dev's markup
-stays on 1.1.0 on Sonnet 4.6, with no card.markup route and no card_markup_version.
+stayed on 1.1.0 on Sonnet 4.6, with no card.markup route.
+
+v1-e09-t18's six conditions (markup_format_rule.py) held on 2026-12-23 for card.markup 2.0.0 on Sonnet 4.6
+against 1.1.0, over three samples of typed cuts, and the PM ruled that day that dev marks up every cut with
+2.0.0 (config/profiles/dev.toml). The route does not change.
 """
 
 from __future__ import annotations
@@ -198,17 +202,33 @@ def test_the_committed_held_out_figures_put_card_markup_1_3_0_in_case_m2() -> No
     )
 
 
-def test_under_case_m2_dev_marks_up_as_the_hybrid_does() -> None:
-    """No card.markup route and no card_markup_version: dev marks up with 1.1.0 on Sonnet 4.6."""
-    policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
-    profile = tomllib.loads((CONFIG / "profiles" / "dev.toml").read_text(encoding="utf-8"))
-
-    assert "card.markup" not in policy.prompt_routes
-    assert "card_markup_version" not in profile["models"]
-
-
 HYBRID_MARKUP: Final = "anthropic.claude-sonnet-4-6"
 """card.markup's and model.repair's model in dev, the Sonnet 4.6 half of the hybrid."""
+MARKUP_BY_NUMBER_SAMPLES: Final = tuple(
+    REPORTS / f"card.select-1.4.0+card.markup-2.0.0__claude-sonnet-5-5@high+{HYBRID_MARKUP}"
+    f"__golden-2__sample-{n}.json"
+    for n in (4, 5, 6)
+)
+"""v1-e09-t18's new format, three samples, which the PM's ruling of 2026-12-23 was made on."""
+
+
+def test_dev_marks_up_with_the_version_and_route_the_markup_by_number_samples_were_measured_on() -> None:
+    """v1-e09-t18: card.markup 2.0.0 on Sonnet 4.6 by the class route, with no card.markup route."""
+    policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
+    profile = tomllib.loads((CONFIG / "profiles" / "dev.toml").read_text(encoding="utf-8"))
+    route = policy.for_prompt("card.markup").resolve(TaskClass.COMPLEX_REASONING)
+
+    assert "card.markup" not in policy.prompt_routes
+    for sample in MARKUP_BY_NUMBER_SAMPLES:
+        measured = json.loads(sample.read_text(encoding="utf-8"))
+        versions = {prompt["prompt_id"]: prompt["version"] for prompt in measured["prompts"]}
+        assert profile["models"]["card_markup_version"] == versions["card.markup"] == "2.0.0", sample.name
+        assert (measured["route"]["provider"], measured["route"]["model_id"]) == (
+            route.provider.value,
+            route.model_id,
+        ), sample.name
+
+
 TYPED_SAMPLES: Final = tuple(
     REPORTS / f"card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+{HYBRID_MARKUP}__sample-{n}.json"
     for n in (1, 2, 3)

@@ -37,6 +37,10 @@ spec:
     change under them. The coach's rulings on the cards can be collected before then; no
     fixture changes. It also waits for v1-e09-t45 and v1-e09-t46, which compare their
     recordings with version 2 baselines.
+    (PM amendment 2026-12-25.) **Kritik cards.** The golden set has no kritik case, and v1-e09-t47's
+    gate refuses a pin that guides a type with none. If v1-e09-t51 is done by then, the coach is asked
+    whether its cards join this version, with the split and type fixed there before any score. This
+    task does not wait for it.
     Before the report and after any sync, run the whole affected set to the end (hard_stop.py
     600 affected_tests.py --run --slow).
   priority: 3

@@ -111,9 +111,18 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (complete)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
-**Notes:**
+**Notes:** Accepted as complete. The diff, the spec and the tests were read on the branch, and no test was run for this review.
+
+* **ac1 and ac2 pass, and the Goal is Succeeded.** The constant is 800,000,000, and the warning's text, the two runbooks, the data page and ADR-0019 (c) 8 say so, with the quota already raised.
+* **Nothing forbidden changed:** `GZIP_BYTES_WARNING` and `gzip_bytes` keep their names, and `SQLITE_BYTES_WARNING` and the index format are untouched.
+* **No live 400 MB trigger is left.** The lines that still name it are dated history, or are followed by the note that moves it.
+* **No assertion was weakened.** The two cases past the compressed line now assert more of the text, the case at exactly 800,000,000 bytes still gives no warning, and the pin moved to the end of the same test.
+* **PM correction to "The warning comes before the 8 s line" (Decisions and assumptions):** do not rely on it. It rests on ADR-0019 (c) 7's estimate, and dev's round of 2026-12-24 was slower than that estimate: 10.07 s with the cold start on format 4's object of 446,823,007 bytes. So 8 s is already passed on format 4, far below 800,000,000 bytes, with no size warning. If format 5 runs as much slower than its estimate, it too would pass 8 s before this warning, at very roughly 640,000,000 compressed bytes. The warning marks a size, not the 8 s target; `v1-e39-t35`'s own round on dev measures that.
+* **The documents and the warning's text do not make that claim,** so they stand as written.
+* **Not checked:** the test results are the report's.
+* **Merge order:** none. No file is shared with what reached dev since the branch started. The branch is behind dev, so commit this review, sync, run the affected set once more as the spec asks, then the pull request. Its `ci` must be green.

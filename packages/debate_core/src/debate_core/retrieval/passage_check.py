@@ -14,14 +14,17 @@ from __future__ import annotations
 import bisect
 import difflib
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
 __all__ = [
+    "MissingCount",
     "MissingText",
     "PassageCheck",
+    "PassageCounts",
     "TextKind",
     "Uncheckable",
     "align_words",
@@ -71,9 +74,36 @@ class PassageCheck:
     missing: tuple[MissingText, ...] = ()
     uncheckable: Uncheckable | None = None
 
-    @property
-    def characters_missing(self) -> int:
-        return sum(stretch.characters for stretch in self.missing)
+    def counted(self) -> PassageCounts:
+        """The finding with no word of the page in it, as a record keeps it."""
+        pieces = Counter(stretch.kind for stretch in self.missing)
+        characters = Counter[TextKind]()
+        for stretch in self.missing:
+            characters[stretch.kind] += stretch.characters
+        return PassageCounts(
+            missing=tuple(
+                MissingCount(kind, pieces[kind], characters[kind]) for kind in TextKind if pieces[kind]
+            ),
+            uncheckable=self.uncheckable,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class MissingCount:
+    """How much of one kind of text a passage goes past."""
+
+    kind: TextKind
+    pieces: int
+    characters: int
+
+
+@dataclass(frozen=True, slots=True)
+class PassageCounts:
+    """A :class:`PassageCheck` as a record keeps it: kinds and counts, never the page's words."""
+
+    missing: tuple[MissingCount, ...] = ()
+    """One entry a kind, in :class:`TextKind`'s order."""
+    uncheckable: Uncheckable | None = None
 
 
 _WORD: Final = re.compile(r"[^\W_]+")

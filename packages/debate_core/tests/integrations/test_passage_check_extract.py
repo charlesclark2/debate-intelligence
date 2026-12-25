@@ -12,7 +12,13 @@ import pytest
 from tests.fixtures.extraction.expected_output import sample_bytes
 
 from debate_core.integrations.page_blocks import PageTextPassageCheck
-from debate_core.retrieval.passage_check import PassageCheck, TextKind, Uncheckable
+from debate_core.retrieval.passage_check import (
+    MissingCount,
+    PassageCheck,
+    PassageCounts,
+    TextKind,
+    Uncheckable,
+)
 
 from .test_html_extractor_set_off_text import CLOSING, DRAWN_BOX, LEFT_OUT, OPENING, STORY, article_with
 
@@ -40,8 +46,9 @@ def test_a_passage_that_goes_past_a_boxed_story_names_every_piece_of_it() -> Non
     pieces = ("Story: The Night of the Flood", *STORY)
     assert named(check) == [(TextKind.BOX, len(piece)) for piece in pieces]
     assert [stretch.opening for stretch in check.missing][0] == "Story: The Night of the Flood"
-    # The words are for a person's screen, and stay out of anything that prints the finding whole.
+    # The words are for a person's screen: not for a log, and not for a record, which has the counts.
     assert "Flood" not in repr(check)
+    assert check.counted() == PassageCounts((MissingCount(TextKind.BOX, 3, sum(map(len, pieces))),))
 
 
 def test_text_outside_the_passage_is_not_named() -> None:

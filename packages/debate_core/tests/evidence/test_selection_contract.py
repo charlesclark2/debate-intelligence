@@ -142,16 +142,13 @@ RECORDED_MARKUP: dict[str, JsonValue] = {
 """The answer the committed `card.markup` fixture and cassette hold, written by hand."""
 
 MOVED_PASSAGES: list[JsonValue] = [
-    {"first_paragraph": 2, "last_paragraph": 2, "start_offset": 0, "end_offset": None},
-    {"first_paragraph": 3, "last_paragraph": 3, "start_offset": 59, "end_offset": None},
+    {"first_paragraph": 2, "last_paragraph": 3, "start_offset": 0, "end_offset": None},
 ]
-"""RECORDED_SELECTION's passages as `CardSelector` cuts them (v1-e09-t25): the first from its paragraph's
-first word, the last to its paragraph's last. The second passage's start is between the two, and stays."""
+"""RECORDED_SELECTION's two passages as `CardSelector` cuts them: one, with nothing left out between them
+(v1-e09-t43), from its first paragraph's first word to its last paragraph's last (v1-e09-t25)."""
 
-#: The evidence the moved selection selects, by hand: P2 whole, and P3 from 59 to its end, which is
-#: 111-238 and P3's 299-361 in the snapshot, with 238-299 omitted between them.
-SEGMENT_ONE = P2
-SEGMENT_TWO = "a shutdown follows within weeks 😬 and the grid program stalls."
+#: The evidence the joined selection selects, by hand: P2 and P3 whole, 111-361 in the snapshot.
+QUOTED = f"{P2}\n\n{P3}"
 
 #: The marked words, by hand, at snapshot offsets: P2 62-126 is 173-237, 69-94 is 180-205; P3 59-90
 #: is 299-330, 61-69 is 301-309 and 93-120 is 333-360.
@@ -528,8 +525,7 @@ async def test_prompt_markup_shows_only_the_selected_paragraphs_with_their_own_n
     assert variables["numbered_passages"] == f"[P2] {P2}\n\n[P3] {P3}"
     assert variables["tag"] == "An energy fight leaves no time for a budget, so a shutdown follows"
     assert json.loads(cast("str", variables["passages"])) == [
-        {"first_paragraph": 2, "last_paragraph": 2, "start_offset": 0, "end_offset": 127},
-        {"first_paragraph": 3, "last_paragraph": 3, "start_offset": 59, "end_offset": 121},
+        {"first_paragraph": 2, "last_paragraph": 3, "start_offset": 0, "end_offset": 121},
     ]
 
 
@@ -986,16 +982,10 @@ async def test_round_trip_selection_and_markup_extract_byte_identical_evidence(
     card_markup = CardMarkup(evidence, numbered.markup_spans(marked.markup))
 
     assert selected.selection == selection_with(passages=MOVED_PASSAGES)
-    assert [(segment.start, segment.end) for segment in evidence.segments] == [(111, 238), (299, 361)]
-    assert [(omitted.start, omitted.end) for omitted in evidence.omitted_ranges] == [(238, 299)]
-    assert [segment.text.encode("utf-8") for segment in evidence.segments] == [
-        SEGMENT_ONE.encode("utf-8"),
-        SEGMENT_TWO.encode("utf-8"),
-    ]
-    assert [segment.text.encode("utf-8") for segment in evidence.segments] == [
-        SOURCE[111:238].encode("utf-8"),
-        SOURCE[299:361].encode("utf-8"),
-    ]
+    assert [(segment.start, segment.end) for segment in evidence.segments] == [(111, 361)]
+    assert evidence.omitted_ranges == ()
+    assert [segment.text.encode("utf-8") for segment in evidence.segments] == [QUOTED.encode("utf-8")]
+    assert SOURCE[111:361].encode("utf-8") == QUOTED.encode("utf-8")
     assert [
         (mark.start, mark.end, mark.style, mark.purpose, SOURCE[mark.start : mark.end])
         for mark in card_markup.spans

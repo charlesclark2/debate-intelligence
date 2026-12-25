@@ -44,7 +44,7 @@
   "prompt_version": "1.1.0",
   "variables": {
     "numbered_passages": "[P2] Analysts at the Café Économique institute warn that the fight leaves no room for a budget deal this spring 🌍 before the recess.\n\n[P3] If the budget deal fails—and “fails” is the word staff use—a shutdown follows within weeks 😬 and the grid program stalls.",
-    "passages": "[\n  {\n    \"first_paragraph\": 2,\n    \"last_paragraph\": 2,\n    \"start_offset\": 0,\n    \"end_offset\": 127\n  },\n  {\n    \"first_paragraph\": 3,\n    \"last_paragraph\": 3,\n    \"start_offset\": 59,\n    \"end_offset\": 121\n  }\n]",
+    "passages": "[\n  {\n    \"first_paragraph\": 2,\n    \"last_paragraph\": 3,\n    \"start_offset\": 0,\n    \"end_offset\": 121\n  }\n]",
     "research_need": "Politics DA link: an energy fight costs the majority the budget",
     "tag": "An energy fight leaves no time for a budget, so a shutdown follows"
   }

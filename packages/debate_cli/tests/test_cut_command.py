@@ -16,7 +16,8 @@ container name:
 
 Expected values are written by hand: the tag is the committed `card.select` answer's, the cite is
 `tests/fixtures/citation/news-article.expected.json`'s with this test's clock as the accessed date,
-the evidence is v1-e06-t02's `EVIDENCE` (P2's first sentence and all of P3), and the underlined
+the evidence is P2 and P3 whole, though the committed answer names P2's first sentence and all of P3
+(v1-e09-t43: a cut leaves nothing out between its first and last word), and the underlined
 passages are the committed `card.markup` answer's offsets read off t04's paragraphs by hand.
 """
 
@@ -26,6 +27,7 @@ import gc
 import hashlib
 import io
 import json
+import re
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -50,6 +52,7 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
+from debate_cli.presenters import cut_presenter
 from debate_core.application.errors import (
     ModelAccessDenied,
     ModelRequestRejected,
@@ -87,7 +90,8 @@ FULL_CITE: Final = (
 )
 EVIDENCE: Final = (
     "The delay follows two years of failed attempts to grow edited elephant embryos to term in surrogate "
-    "animals.Conservation biologists who have criticized the project said the timeline was never "
+    "animals. The company said the setbacks were biological, not financial, and that its funding remained "
+    "secure.\n\nConservation biologists who have criticized the project said the timeline was never "
     "realistic. “Every year this slips, the money raised for it is money that did not go to elephants "
     "that are alive now,” said Priya Ramaswamy, who studies elephant populations and was not involved "
     "in the work."
@@ -288,8 +292,25 @@ def test_a_verified_card_exit_code_is_0_and_the_docx_holds_tag_cite_underlined_e
         EVIDENCE,
         "team-default",
     )
+    assert embedded["omitted_ranges"] == [], "the model named two passages; the card leaves nothing out"
     assert [snapshot["snapshot_id"] for snapshot in manifest["snapshots"]] == [embedded["snapshot_id"]]
     assert card["card_id"] in result.stdout
+
+
+@pytest.mark.parametrize(("most", "said"), [(101, True), (102, False)])
+def test_a_cut_says_how_many_characters_joining_its_passages_kept_when_they_are_many(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most: int, said: bool
+) -> None:
+    """P2's second sentence and the paragraph break are 102 characters between the answer's passages."""
+    assert cut_presenter.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
+    monkeypatch.setattr(cut_presenter, "MANY_CHARACTERS_JOINED", most)
+
+    person = cut_news(tmp_path / "person.docx")
+    script = envelope(cut_news(tmp_path / "script.docx", json_output=True))["data"]
+
+    shown = " ".join(re.sub(r"[│┃|]", " ", person.stdout).split())
+    assert ("102 characters lie between the passages the model chose" in shown) is said
+    assert script.get("characters_joined") == (102 if said else None)
 
 
 def test_the_embedded_manifest_verifies_against_the_stored_snapshot(

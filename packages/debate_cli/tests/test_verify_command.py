@@ -20,7 +20,7 @@ from typing import Annotated, Any
 import docx
 import pytest
 import typer
-from tests.fixtures.card.card_world import CardWorld, news_request
+from tests.fixtures.card.card_world import CardWorld, news_request, passages_left_apart
 from tests.fixtures.permissions import needs_permissions, refused
 from tests.fixtures.verification.verification_world import run
 from tests.fixtures.verify.docx_world import (
@@ -464,7 +464,8 @@ def copy_snapshot(world: CardWorld, snapshot: SourceSnapshot, data_dir: Path) ->
 def exported_card(tmp_path_factory: pytest.TempPathFactory) -> ExportedCard:
     world = CardWorld()
     loaded = run(world.add_page())
-    card = run(world.card_service.cut_card(news_request(loaded.snapshot.snapshot_id))).card
+    with passages_left_apart():
+        card = run(world.card_service.cut_card(news_request(loaded.snapshot.snapshot_id))).card
     assert (card.card_id, card.verification_status) == (EXPORTED_CARD_ID, VerificationStatus.VERIFIED)
     manifest = run(ExportService(articles=world.articles, clock=world.clock).export_json([card]))
     data_dir = tmp_path_factory.mktemp("exported") / "data"
@@ -684,6 +685,43 @@ def written(tmp_path: Path, document: bytes, name: str = "evidence.docx") -> Pat
     return path
 
 
+def test_docx_a_card_that_leaves_text_out_is_marked_beside_its_status_and_changes_no_exit_code(
+    tmp_path: Path, docx_world: ExportedDocx
+) -> None:
+    """The snapshot's characters 320-422, 102 of them, are missing from the middle (v1-e09-t43)."""
+    path = written(tmp_path, docx_world.export.document)
+
+    for_a_person = invoke("verify", str(path))
+    as_json = invoke("--json", "verify", str(path))
+
+    assert for_a_person.exit_code == as_json.exit_code == ExitCode.OK
+    table = for_a_person.stdout
+    assert "1 of 1 card(s) verified, 1 not ready to read" in table
+    status = [line.split("│")[3].strip() for line in table.splitlines() if line.startswith("│")]
+    assert "VERIFIED TEXT_LEFT_OUT" in " ".join(status)
+    assert "TEXT_LEFT_OUT (warning): 102 characters" in table
+    assert (
+        "1 card(s) leave text out between their first and last words, which NSDA and WDCA rules do not "
+        "allow. They cannot be read in a round as they stand: cut each again, or shorten it to one side of "
+        "what is missing."
+    ) in " ".join(table.split())
+    [card] = envelope(as_json)["data"]["cards"]
+    assert card["status"] == "VERIFIED"
+    assert [(w["code"], w["characters_left_out"]) for w in card["warnings"]] == [("TEXT_LEFT_OUT", 102)]
+
+
+def test_docx_an_unverified_card_that_leaves_text_out_says_so_in_the_panel_too(
+    tmp_path: Path, docx_world: ExportedDocx
+) -> None:
+    changed = edited(docx_world.export.document, replace_in_evidence("two years", "three years"))
+
+    result = invoke("verify", str(written(tmp_path, changed)))
+
+    assert result.exit_code == ExitCode.DOMAIN_FAILURE
+    panel = " ".join(result.stderr.replace("│", " ").split())
+    assert "text left out: 1 card(s) cannot be read in a round as they stand (TEXT_LEFT_OUT)" in panel
+
+
 def test_docx_an_untouched_export_exits_zero_and_lists_its_card_verified_with_its_snapshot_id(
     tmp_path: Path, docx_world: ExportedDocx
 ) -> None:
@@ -801,7 +839,8 @@ def test_docx_a_bracketed_interpolation_is_shown_as_a_warning_and_exits_zero(
     [card] = envelope(as_json)["data"]["cards"]
     assert card["status"] == "VERIFIED"
     assert [(warning["code"], warning["evidence_offset"]) for warning in card["warnings"]] == [
-        ("INTERPOLATION_PRESENT", 156)
+        ("TEXT_LEFT_OUT", None),
+        ("INTERPOLATION_PRESENT", 156),
     ]
     assert "INTERPOLATION_PRESENT (warning) at offset 156" in for_a_person.stdout
     assert "Okapi" not in as_json.stdout + for_a_person.stdout + for_a_person.stderr
@@ -823,6 +862,7 @@ def test_docx_a_deletion_that_removes_a_negation_is_shown_as_a_warning_and_exits
     assert [
         (warning["code"], warning["evidence_range"], warning["snapshot_range"])
         for warning in card["warnings"]
+        if warning["code"] != "TEXT_LEFT_OUT"
     ] == [("NEGATION_REMOVED", {"start": 186, "end": 192}, {"start": 500, "end": 506})]
     assert "NEGATION_REMOVED (warning) at 186-192" in for_a_person.stdout
     shown = as_json.stdout + for_a_person.stdout + for_a_person.stderr

@@ -152,6 +152,7 @@ class CardService:
             verification=verification,
             metadata=saved.generated_by,
             reasons=tuple(dict.fromkeys((*cut.failures, *failures_of(verification, saved)))),
+            characters_joined=0 if selected is None else selected.characters_joined,
         )
 
     async def _extract_and_mark(

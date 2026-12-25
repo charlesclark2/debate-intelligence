@@ -3,6 +3,25 @@
 - Status: Accepted
 - Date: 2026-10-01
 - Deciders: Charlie Clark (coach, operator), PM
+- Amended: 2026-12-23 (PM ruling, `v1-e09-t43`): the tool leaves nothing out of a card's middle
+
+## Amendment, 2026-12-23: the tool makes no omission
+
+**A card this tool cuts is one unbroken passage. Nothing between its first and last word is left out.**
+NSDA and WDCA rules do not allow a card to leave out text between its first and last words, even with a
+mark such as an ellipsis. The coach's answer of 2026-12-17 says the same: a card is one stretch, and what is
+not read aloud stays in it, small. The context below took removal from the middle to be the ordinary case.
+For these events it is not allowed at all.
+
+* **A cut is joined.** When the model names several passages, `CardSelector` cuts from the first one's start
+  to the last one's end, at every `card.select` version.
+* **An edit cannot open a gap.** A deletion inside the quotation is refused (`LEAVES_TEXT_OUT`). A deletion
+  at either edge still shortens the card.
+* **`omitted_ranges` stays, and so does the rest of this decision.** Cards cut before 2026-12-23 and cards
+  imported from other teams have omissions. They stay readable, keep their marker when exported, and verify
+  as before.
+* **`verify` names each card that leaves text out,** with how many characters, as the warning
+  `TEXT_LEFT_OUT`. The card's status does not change: the words it does quote are still the source's.
 
 ## Context
 

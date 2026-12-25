@@ -63,6 +63,7 @@ from debate_core.evidence.docx_verify import (
     HiddenCut,
     ManualEdit,
     body_evidence,
+    characters_left_out,
     compare_body,
     match_body_cards,
 )
@@ -523,6 +524,57 @@ def test_diff_a_body_too_different_to_compare_is_one_manual_edit_of_all_of_it(ca
     )
 
 
+# --------------------------------------------------------------------------------------------
+# Text left out between the card's first and last words (v1-e09-t43)
+# --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("body", "count"),
+    [
+        pytest.param(RENDERED_EVIDENCE, 102, id="the card's own omission"),
+        pytest.param(FIRST_SENTENCE + MARKER + LAST_PART, 102 + 94, id="and a sentence deleted beside it"),
+        pytest.param(FIRST_SENTENCE + MARKER + CRITICS_SENTENCE, 102, id="shortened at its end only"),
+        pytest.param(CRITICS_SENTENCE + LAST_PART, 0, id="shortened to after the gap"),
+        pytest.param("… " + CRITICS_SENTENCE + LAST_PART, 0, id="the same, its marker left behind"),
+        pytest.param(FIRST_SENTENCE, 0, id="shortened to before the gap"),
+    ],
+)
+def test_left_out_counts_what_the_body_no_longer_shows_between_its_first_and_last_words(
+    card: Card, body: str, count: int
+) -> None:
+    """A card shortened to one side of its gap leaves nothing out, and hides no cut: that is the fix the
+    coach's guide gives, so it must read as a clean card."""
+    comparison = compare_body(card, body, MARKER)
+
+    assert characters_left_out(card, comparison, None) == count
+    assert comparison.follows_the_policy
+
+
+def test_left_out_does_not_count_a_paragraph_break_where_the_source_can_be_read() -> None:
+    """Two whole paragraphs next to each other were cut as two pieces: only the break lies between."""
+    world = VerificationWorld()
+    source = world.add_source("Marshes slow storm surge.\n\nThey feed crabs.")
+    card = world.cut_card_from_ranges(source, ((0, 25), (27, 43)), ())
+
+    assert characters_left_out(card, None, source.normalized) == 0
+    assert characters_left_out(card, None, None) == 2, "it cannot be told to be only a break"
+
+
+def test_left_out_is_counted_for_a_deletion_too_long_to_compare_word_by_word() -> None:
+    """1,500 words of eight characters each, five kept at the start and three at the end. The card is one
+    manual edit of all of it, as before, and the count is still given."""
+    words = [f"word{number:04d}" for number in range(1500)]
+    world = VerificationWorld()
+    source = world.add_source(" ".join(words))
+    card = world.cut_card(source, 0, len(" ".join(words)), ())
+
+    comparison = compare_body(card, " ".join(words[:5] + words[-3:]), MARKER)
+
+    assert len(comparison.manual_edits) == 1
+    assert characters_left_out(card, comparison, source.normalized) == 1492 * 9
+
+
 def test_diff_text_the_card_itself_brackets_is_quoted_text_not_an_interpolation(card: Card) -> None:
     """A source may bracket its own words; the same group in the body is the source's, not the student's.
 
@@ -620,7 +672,9 @@ def docx_verdict(
     world: VerificationWorld | None = None,
     source_words: tuple[str, ...] = SOURCE_WORDS,
 ) -> dict[str, Any]:
-    """The one card's verdict on ``export`` changed by each of ``changes``, as `verify --json` gives it.
+    """The one card's verdict on ``export`` changed by each of ``changes``, as `verify --json` gives it,
+    less its ``TEXT_LEFT_OUT``: these cards were cut in pieces before v1-e09-t43, and tests with ``left_out``
+    in their name are that warning's.
 
     ``source_words`` are words of the card's source that the report may not quote."""
     document = export.document
@@ -636,7 +690,8 @@ def docx_verdict(
     [verdict] = report["cards"]
     text = json.dumps(report)
     assert not [word for word in source_words if word in text], "the report quotes the evidence"
-    return verdict
+    warnings = [warning for warning in verdict.pop("warnings", []) if warning["code"] != "TEXT_LEFT_OUT"]
+    return {**verdict, "warnings": warnings} if warnings else verdict
 
 
 def negation_warnings(verdict: dict[str, Any]) -> list[tuple[str, tuple[int, int], tuple[int, int]]]:

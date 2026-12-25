@@ -248,6 +248,8 @@ class CardRun:
     to the paragraphs' edges after it (v1-e09-t25) is not counted."""
     cut_partway: bool = False
     """Whether the card was cut partway through a paragraph, as `CardSelector` cuts none since v1-e09-t25."""
+    several_passages: bool = False
+    """Whether the card was cut as several passages, as `CardSelector` cuts none since v1-e09-t43."""
     underline_share: UnderlineShare | None = None
     """The markup answer's first and kept underline share, from `card.markup` 1.3.0 (v1-e09-t13)."""
 
@@ -459,6 +461,7 @@ async def _cut(
         verifier_codes=verifier_codes,
         snap_moved_boundaries=snap_moved,
         cut_partway=cut_partway,
+        several_passages=selector.selected is not None and len(selector.selected.selection.passages) > 1,
         underline_share=_underline_share(selector.outcome),
     )
 

@@ -287,11 +287,14 @@ def test_the_typed_rejection_is_reported_under_the_fetch_commands_code() -> None
 # =============================================================================================
 
 #: The news article (t04's hand-written paragraphs): P1 0-210, P2 212-420, P3 422-712, P4 714-889,
-#: P5 891-1106. The committed answers select P2 0-108 and all of P3, which is snapshot 212-320 and
-#: 422-712 with 320-422 left out. Worked by hand from the paragraphs.
+#: P5 891-1106. The committed answer names P2 0-108 and all of P3, snapshot 212-320 and 422-712. The
+#: 102 characters between them, 320-422, are cut too (v1-e09-t43). Worked by hand from the paragraphs.
 SEGMENT_ONE: Final = (
     "The delay follows two years of failed attempts to grow edited elephant embryos to term in surrogate "
     "animals."
+)
+BETWEEN: Final = (
+    " The company said the setbacks were biological, not financial, and that its funding remained secure.\n\n"
 )
 SEGMENT_TWO: Final = (
     "Conservation biologists who have criticized the project said the timeline was never realistic. "
@@ -302,7 +305,7 @@ SEGMENT_TWO: Final = (
 NEWS_TAG: Final = "Each delay in reviving the mammoth costs living elephants funding"
 
 #: The marks, by hand, in evidence_text: P2 31-86 and 31-46 stay put (P2's passage starts at 0);
-#: P3's 61-93, 119-199 and 146-199 move on by P2's 108 characters.
+#: P3's 61-93, 119-199 and 146-199 move on by P2's 208 characters and the paragraph break's two.
 NEWS_SPANS: Final = [
     (
         31,
@@ -312,17 +315,17 @@ NEWS_SPANS: Final = [
         "failed attempts to grow edited elephant embryos to term",
     ),
     (31, 46, SpanStyle.HIGHLIGHT, SpanPurpose.WARRANT, "failed attempts"),
-    (169, 201, SpanStyle.UNDERLINE, SpanPurpose.CLAIM, "the timeline was never realistic"),
+    (271, 303, SpanStyle.UNDERLINE, SpanPurpose.CLAIM, "the timeline was never realistic"),
     (
-        227,
-        307,
+        329,
+        409,
         SpanStyle.UNDERLINE,
         SpanPurpose.IMPACT,
         "the money raised for it is money that did not go to elephants that are alive now",
     ),
     (
-        254,
-        307,
+        356,
+        409,
         SpanStyle.HIGHLIGHT,
         SpanPurpose.IMPACT,
         "money that did not go to elephants that are alive now",
@@ -343,11 +346,12 @@ async def test_an_accessible_article_is_cut_into_a_verified_card_whose_evidence_
         VerificationStatus.VERIFIED,
         (),
     )
-    assert card.evidence_text == SEGMENT_ONE + SEGMENT_TWO
+    assert card.evidence_text == SEGMENT_ONE + BETWEEN + SEGMENT_TWO
     text = source.normalized.text
-    assert card.evidence_text == text[212:320] + text[422:712]
+    assert card.evidence_text == text[212:712]
     assert (card.evidence_start_offset, card.evidence_end_offset) == (212, 712)
-    assert [(omitted.start_offset, omitted.end_offset) for omitted in card.omitted_ranges] == [(320, 422)]
+    assert card.omitted_ranges == ()
+    assert result.characters_joined == 102
     assert card.tag == NEWS_TAG
 
 
@@ -589,7 +593,7 @@ async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapsh
     assert result.reasons[0].detail == (
         "card.markup@1.1.0 was refused after 2 attempt(s): highlight_not_underlined"
     )
-    assert card.evidence_text == SEGMENT_ONE + SEGMENT_TWO
+    assert card.evidence_text == SEGMENT_ONE + BETWEEN + SEGMENT_TWO
     assert (card.spans, card.tag) == ((), NEWS_TAG)
     assert [metadata.prompt_id for metadata in card.generated_by] == ["card.select"]
 
@@ -615,8 +619,8 @@ class SelectionOffTheEnd:
         return await self.inner.mark_up(loaded, selected, research_need)
 
 
-class MarkupAcrossTheCut:
-    """A selector whose markup was never checked: it underlines P2 100-150, past the passage's end at 108."""
+class MarkupOutsideTheCut:
+    """A selector whose markup was never checked: it underlines P1 100-150, before the card's first word."""
 
     def __init__(self, inner: CardSelector) -> None:
         self.inner = inner
@@ -630,11 +634,11 @@ class MarkupAcrossTheCut:
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
     ) -> GeneratedCardMarkup:
         marked = await self.inner.mark_up(loaded, selected, research_need)
-        across = MarkupSpan(paragraph=2, start_offset=100, end_offset=150, style=SpanStyle.UNDERLINE)
-        return marked.evolve(markup=marked.markup.evolve(spans=(across,)))
+        outside = MarkupSpan(paragraph=1, start_offset=100, end_offset=150, style=SpanStyle.UNDERLINE)
+        return marked.evolve(markup=marked.markup.evolve(spans=(outside,)))
 
 
-def unchecked_world(selector: type[SelectionOffTheEnd | MarkupAcrossTheCut]) -> CardWorld:
+def unchecked_world(selector: type[SelectionOffTheEnd | MarkupOutsideTheCut]) -> CardWorld:
     plain = CardWorld()
     return CardWorld(
         plain.router.inner,
@@ -662,7 +666,7 @@ async def test_a_selection_that_does_not_fit_the_snapshot_is_saved_unverified_wi
 
 
 async def test_markup_that_does_not_fit_the_evidence_is_saved_unverified_with_span_mismatch() -> None:
-    world = unchecked_world(MarkupAcrossTheCut)
+    world = unchecked_world(MarkupOutsideTheCut)
     source = await world.add_page("news-article")
 
     result = await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))
@@ -673,7 +677,7 @@ async def test_markup_that_does_not_fit_the_evidence_is_saved_unverified_with_sp
         (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
     ]
     assert result.reasons[0].detail.startswith("the markup does not fit the evidence: ")
-    assert (card.evidence_text, card.spans) == (SEGMENT_ONE + SEGMENT_TWO, ())
+    assert (card.evidence_text, card.spans) == (SEGMENT_ONE + BETWEEN + SEGMENT_TWO, ())
     assert [metadata.prompt_id for metadata in card.generated_by] == ["card.select", "card.markup"]
 
 
@@ -694,7 +698,7 @@ async def test_a_card_whose_page_states_no_date_is_saved_unverified_naming_publi
     assert codes(result) == [(CardFailureReason.CITATION_UNVERIFIED, ReasonCode.CITATION_UNVERIFIED)]
     assert result.reasons[0].fields == ("published_at",)
     assert result.reasons[0].detail == "required citation fields not verified: published_at"
-    assert card.evidence_text == SEGMENT_ONE + SEGMENT_TWO and len(card.spans) == 5
+    assert card.evidence_text == SEGMENT_ONE + BETWEEN + SEGMENT_TWO and len(card.spans) == 5
     assert card.citation.published_at.source.value == "heuristic"  # the URL's own /2026/09/14/
 
 
@@ -782,7 +786,7 @@ async def test_a_user_supplied_snapshot_is_cut_whatever_status_its_user_reported
         ProvenanceMode.USER_SUPPLIED,
         source.snapshot.snapshot_id,
     )
-    assert card.evidence_text == SEGMENT_ONE + SEGMENT_TWO
+    assert card.evidence_text == SEGMENT_ONE + BETWEEN + SEGMENT_TWO
     assert card.tag == NEWS_TAG
     assert len(world.router.calls) == 2
     assert card.verification_status is VerificationStatus.UNVERIFIED

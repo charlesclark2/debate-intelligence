@@ -22,7 +22,6 @@ from debate_core.application.errors import NotFound, RevisionMismatch
 from debate_core.application.verify_manifest import VerifyManifest
 from debate_core.domain import (
     Card,
-    CardOmission,
     CardSpan,
     CitationField,
     CitationFieldSource,
@@ -31,7 +30,6 @@ from debate_core.domain import (
     SpanStyle,
     VerificationStatus,
 )
-from debate_core.evidence.edit_policy import NegationFlag
 from debate_core.evidence.edits import (
     AddInterpolation,
     DeleteRange,
@@ -160,7 +158,7 @@ def is_verified(card: Card) -> bool:
 # =============================================================================================
 
 ACCEPTED: list[EvidenceEdit] = [
-    DeleteRange(5, 9),
+    DeleteRange(0, 2),
     SetMarkup((build_card_span(start_offset=0, end_offset=11, purpose=WARRANT),)),
     AddInterpolation(0, "the U.S."),
     RemoveInterpolation(3),
@@ -204,15 +202,14 @@ def test_every_allowed_kind_of_edit_keeps_a_verified_card_verified_at_the_next_r
 
 
 def test_a_deletion_is_saved_as_the_policy_cut_it(world: EditWorld) -> None:
-    """Delete "will " from the cut card (evidence 8-13, snapshot 12-17): its own omission."""
+    """Delete "council " from the start of the cut card (evidence 0-8, snapshot 4-12)."""
     card = world.cut()
 
-    saved = world.edit(card, DeleteRange(8, 13)).card
+    saved = world.edit(card, DeleteRange(0, 8)).card
 
-    assert saved.evidence_text == (
-        "council not approvethe old dam can hold for a decade at most.don't expect rationing this summer."
-    )
-    assert [(o.start_offset, o.end_offset) for o in saved.omitted_ranges] == [(12, 17), (28, 75), (117, 129)]
+    assert saved.evidence_text == CUT_TEXT[8:]
+    assert (saved.evidence_start_offset, saved.evidence_end_offset) == (12, 164)
+    assert [(o.start_offset, o.end_offset) for o in saved.omitted_ranges] == [(28, 75), (117, 129)]
     assert saved.revision == 2
     assert is_verified(saved)
 
@@ -220,7 +217,7 @@ def test_a_deletion_is_saved_as_the_policy_cut_it(world: EditWorld) -> None:
 def test_successive_edits_each_add_one_revision_and_one_entry(world: EditWorld) -> None:
     card = world.cut()
 
-    first = world.edit(card, DeleteRange(8, 13)).card
+    first = world.edit(card, DeleteRange(0, 8)).card
     second = world.edit(first, EditTag("Rationing is years away")).card
     third = world.edit(second, AddInterpolation(0, "the city")).card
 
@@ -248,12 +245,12 @@ def statuses(result: CardEditResult) -> tuple[VerificationStatus, VerificationSt
 def test_a_verified_card_that_loses_its_markup_is_saved_unverified_and_markup_brings_it_back(
     world: EditWorld,
 ) -> None:
-    """Delete 4-58 of the plain card: every underlined character goes, "The " and "." stay."""
+    """Delete 4-59 of the plain card: every underlined character goes, "The " stays."""
     card = world.plain()
 
-    stripped = world.edit(card, DeleteRange(4, 58))
+    stripped = world.edit(card, DeleteRange(4, 59))
 
-    assert stripped.card.evidence_text == "The ."
+    assert stripped.card.evidence_text == "The "
     assert stripped.card.spans == ()
     assert stripped.card.verification_status is UNV
     assert stripped.verification.reason_codes == (ReasonCode.CARD_INCOMPLETE,)
@@ -384,7 +381,7 @@ def test_a_quotation_edit_on_that_card_is_still_refused(world: EditWorld) -> Non
     tampered = run(world.cards.save(card.evolve(evidence_text="cooncil" + CUT_TEXT[7:]), expected_revision=1))
 
     with pytest.raises(InvalidEvidenceEdit) as refused:
-        world.edit(tampered, DeleteRange(8, 13))
+        world.edit(tampered, DeleteRange(88, 101))
 
     assert refused.value.problem is EditProblem.QUOTATION_DOES_NOT_MATCH_SNAPSHOT
     assert world.stored(card) == tampered
@@ -498,7 +495,7 @@ def test_a_stale_revision_is_refused_and_nothing_changes(world: EditWorld) -> No
     current = world.stored(card)
 
     with pytest.raises(RevisionMismatch) as stale:
-        world.edit(card, DeleteRange(8, 13), expected_revision=1)
+        world.edit(card, DeleteRange(0, 8), expected_revision=1)
 
     assert (stale.value.expected_revision, stale.value.actual_revision) == (1, 2)
     assert world.stored(card) == current
@@ -509,7 +506,7 @@ def test_a_stale_revision_is_reported_before_the_edits_offsets_are_read(world: E
     """The offsets index the text at the revision the student saw. After deleting 30 characters, 95-101
     is past the end of the current text; the answer is "your copy is stale", not "out of range"."""
     card = world.cut()
-    world.edit(card, DeleteRange(30, 60))
+    world.edit(card, DeleteRange(0, 30))
 
     with pytest.raises(RevisionMismatch):
         world.edit(card, DeleteRange(95, 101), expected_revision=1)
@@ -531,7 +528,7 @@ def test_an_edit_that_loses_a_race_is_refused_at_the_save_and_logs_nothing() -> 
     card = world.cut()
 
     with pytest.raises(RevisionMismatch) as raced:
-        world.edit(card, DeleteRange(8, 13))
+        world.edit(card, DeleteRange(0, 8))
 
     assert (raced.value.expected_revision, raced.value.actual_revision) == (1, 2)
     stored = run(InMemoryCardRepository.get(world.cards, card.card_id))
@@ -547,7 +544,7 @@ def test_an_edit_that_loses_a_race_is_refused_at_the_save_and_logs_nothing() -> 
 def test_an_accepted_edit_appends_one_entry_with_the_actor_kind_revisions_and_time(world: EditWorld) -> None:
     card = world.cut()
 
-    result = world.edit(card, DeleteRange(8, 13))
+    result = world.edit(card, DeleteRange(0, 8))
 
     assert {field.name for field in dataclasses.fields(result.entry)} == {
         "card_id",
@@ -571,7 +568,7 @@ def test_an_accepted_edit_appends_one_entry_with_the_actor_kind_revisions_and_ti
 
 def test_no_entry_holds_evidence_a_tag_a_cite_or_an_interpolation(world: EditWorld) -> None:
     card = world.cut()
-    world.edit(card, DeleteRange(13, 17))
+    world.edit(card, DeleteRange(0, 17))
     world.edit(world.stored(card), AddInterpolation(0, "Brightwater's"))
     world.edit(world.stored(card), EditTag("Rationing is years away"))
 
@@ -584,7 +581,12 @@ def test_no_entry_holds_evidence_a_tag_a_cite_or_an_interpolation(world: EditWor
 
 def test_a_refused_edit_appends_nothing(world: EditWorld) -> None:
     card = world.cut()
-    refusals: list[EvidenceEdit] = [InsertText(0, "x"), DeleteRange(0, 101), AddInterpolation(0, "[x]")]
+    refusals: list[EvidenceEdit] = [
+        InsertText(0, "x"),
+        DeleteRange(0, 101),
+        DeleteRange(8, 13),
+        AddInterpolation(0, "[x]"),
+    ]
     for operation in refusals:
         with pytest.raises(EvidenceEditRefused):
             world.edit(card, operation)
@@ -599,23 +601,17 @@ def test_a_refused_edit_appends_nothing(world: EditWorld) -> None:
 
 
 def test_a_dropped_not_is_saved_and_flagged_in_the_result_and_the_entry(world: EditWorld) -> None:
-    """Delete "not " (evidence 13-17, snapshot 17-21)."""
+    """Delete "council will not " (evidence 0-17, snapshot 4-21); "council " (0-8) alone is not flagged."""
     card = world.cut()
 
-    result = world.edit(card, DeleteRange(13, 17))
+    result = world.edit(card, DeleteRange(0, 17))
 
-    flag = NegationFlag(CardOmission(start_offset=17, end_offset=21))
-    assert result.negation_flag == flag
-    assert result.entry.negation_flag == flag
+    assert (result.negation_flag, result.entry.negation_flag) == (True, True)
     assert is_verified(result.card)
     assert result.card.revision == 2
 
-
-def test_an_ordinary_deletion_is_saved_unflagged(world: EditWorld) -> None:
-    result = world.edit(world.cut(), DeleteRange(8, 13))
-
-    assert result.negation_flag is None
-    assert result.entry.negation_flag is None
+    ordinary = world.edit(world.cut(), DeleteRange(0, 8))
+    assert (ordinary.negation_flag, ordinary.entry.negation_flag) == (False, False)
 
 
 def test_only_deletions_are_ever_flagged(world: EditWorld) -> None:
@@ -623,7 +619,7 @@ def test_only_deletions_are_ever_flagged(world: EditWorld) -> None:
     world.edit(card, EditTag("Not no never"))
     world.edit(world.stored(card), AddInterpolation(0, "not"))
 
-    assert [entry.negation_flag for entry in world.log.entries] == [None, None]
+    assert [entry.negation_flag for entry in world.log.entries] == [False, False]
 
 
 # =============================================================================================
@@ -720,10 +716,12 @@ def step(data: st.DataObject, oracle: Oracle) -> tuple[EvidenceEdit, type[Except
     n = len(oracle.kept)
     kind = data.draw(st.sampled_from(["delete", "delete", "delete", "markup", "add", "remove", "tag"]))
     if kind == "delete":
-        start = evidence_offset(data, oracle, 0)
-        if start == n:
-            start = n - 1
-        end = evidence_offset(data, oracle, start + 1)
+        place = data.draw(st.sampled_from(["start", "end", "anywhere"]))
+        start = 0 if place == "start" else min(evidence_offset(data, oracle, 0), n - 1)
+        end = n if place == "end" else evidence_offset(data, oracle, start + 1)
+        if start > 0 and end < n:
+            event("delete: inside, refused")
+            return DeleteRange(start, end), InvalidEvidenceEdit, oracle
         kept = oracle.kept[:start] + oracle.kept[end:]
         if not kept:
             return DeleteRange(start, end), InvalidEvidenceEdit, oracle
@@ -731,7 +729,7 @@ def step(data: st.DataObject, oracle: Oracle) -> tuple[EvidenceEdit, type[Except
             return DeleteRange(start, end), InterpolationBlocksDeletion, oracle
         marks = {key: purpose for key, purpose in oracle.marks.items() if key[1] in kept}
         anchors = {(a if a <= start else a - (end - start)): t for a, t in oracle.anchors.items()}
-        event(f"delete: {'at an edge' if start == 0 or end == n else 'inside'}")
+        event("delete: at an edge")
         if any(start < seam < end for seam in oracle.seams()):
             event("delete: across a cut")
         if start in oracle.seams() or end in oracle.seams():
@@ -740,19 +738,7 @@ def step(data: st.DataObject, oracle: Oracle) -> tuple[EvidenceEdit, type[Except
             event("delete: moved an interpolation")
         if start in oracle.anchors or end in oracle.anchors:
             event("delete: an interpolation at its edge")
-        if (
-            start > 0
-            and end < n
-            and any(
-                (style, oracle.kept[start - 1]) in oracle.marks and (style, oracle.kept[end]) in oracle.marks
-                for style in SpanStyle
-            )
-        ):
-            event("delete: cut through a marked run")
-        after = Oracle(kept, marks, anchors)
-        if len(after.gaps()) < len(oracle.gaps()):
-            event("delete: merged omissions")
-        return DeleteRange(start, end), None, after
+        return DeleteRange(start, end), None, Oracle(kept, marks, anchors)
     elif kind == "markup":
         spans = draw_markup(data, n)
         if any(

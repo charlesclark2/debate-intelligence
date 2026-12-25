@@ -23,6 +23,9 @@ applied, and the coach's switch is off until it is set.
 ([A new image, later](#a-new-image-later)). An older image does not read the switch, and it never gives back what
 a job did not spend, so every cut would count at $0.75.
 
+**That build must also have `v1-e09-t43`,** which joins a cut's passages. An older image can leave text out
+between a card's first and last words, which NSDA and WDCA rules do not allow.
+
 ## What this builds
 
 | | dev | prod |

@@ -1,17 +1,19 @@
-"""A report counts the cards its run cut partway through a paragraph, and a replay checks it first
-(v1-e09-t25, the PM's rulings Q2 A and Q3 A of 2026-12-17).
+"""A report counts the cards its run cut partway through a paragraph or as several passages, and a replay
+checks both first (v1-e09-t25, the PM's rulings Q2 A and Q3 A of 2026-12-17; v1-e09-t43).
 
 `CardSelector` moves every cut to its paragraphs' edges, and `card.markup` is asked about the moved cut.
 So a report whose run cut a card partway through a paragraph no longer replays: the recorded markup
 answer was given about another cut, under another cassette key. A run records how many such cards it has
 (`run.cards_cut_partway_through_a_paragraph`, absent for none), and `--as-recorded` refuses a report that
-has any before it replays anything.
+has any before it replays anything. A cut of several passages is joined into one the same way, and counted
+under `run.cards_cut_as_several_passages`.
 
 Offline, over the invented corpus (`invented_corpus.py`). `LD_PARTWAY_CARD` is answered from "p|rogram" to
 "job|s", which the word snap makes 37 scored characters of the coach's 63; moved, it is the whole
 paragraph. The PF card's answer
-is whole paragraphs. A run from before the move is made here by putting a move that does nothing in the
-selector's place, for the recording and the replay alike.
+is whole paragraphs. `LD_INSIDE_WORDS_CARD` is answered as two passages of one paragraph, 56 of its 63
+once snapped. A run from before either rule is made here by putting one that does nothing in the selector's
+place, for the recording and the replay alike.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from tests.evals.card_spans.invented_corpus import (
     InventedWorld,
     build_invented_world,
 )
+from tests.fixtures.card.card_world import passages_left_apart
 
 from debate_core.application import card_selection
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
@@ -44,6 +47,7 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 import run_card_span_eval as harness  # noqa: E402
 
 KEY: Final = "cards_cut_partway_through_a_paragraph"
+SEVERAL_KEY: Final = "cards_cut_as_several_passages"
 DEV_STEM: Final = (
     f"card.select-{PINNED_VERSIONS[0]}+card.markup-{PINNED_VERSIONS[1]}__anthropic.claude-sonnet-4-6__dev"
 )
@@ -68,6 +72,12 @@ def _ran_before_the_move(tmp_path: Path, ld_card: InventedCard) -> tuple[Invente
         return _ran(tmp_path, ld_card)
 
 
+def _ran_before_the_join(tmp_path: Path) -> tuple[InventedWorld, Path]:
+    """`LD_INSIDE_WORDS_CARD`'s run, cut as a checkout from before v1-e09-t43 cut it."""
+    with passages_left_apart():
+        return _ran(tmp_path, LD_INSIDE_WORDS_CARD)
+
+
 def _document(report: Path) -> dict[str, Any]:
     return json.loads(report.read_text(encoding="utf-8"))
 
@@ -81,11 +91,14 @@ def _selected(report: Path) -> dict[str, int]:
 # --------------------------------------------------------------------------------------------
 
 
-def test_a_run_cuts_an_answer_partway_through_a_paragraph_whole_and_records_no_count(tmp_path: Path) -> None:
-    _, report = _ran(tmp_path, LD_PARTWAY_CARD)
+@pytest.mark.parametrize("ld_card", [LD_PARTWAY_CARD, LD_INSIDE_WORDS_CARD], ids=["partway", "several"])
+def test_a_run_cuts_the_answer_as_one_whole_paragraph_and_records_no_count(
+    tmp_path: Path, ld_card: InventedCard
+) -> None:
+    _, report = _ran(tmp_path, ld_card)
 
     assert _selected(report) == {"ld-901": 63, "pf-901": 117}
-    assert KEY not in _document(report)["run"]
+    assert {KEY, SEVERAL_KEY}.isdisjoint(_document(report)["run"])
 
 
 def test_a_run_that_cut_a_card_partway_through_a_paragraph_counts_it(tmp_path: Path) -> None:
@@ -95,11 +108,14 @@ def test_a_run_that_cut_a_card_partway_through_a_paragraph_counts_it(tmp_path: P
     assert _document(report)["run"].get(KEY) == 1
 
 
-def test_an_edge_between_two_passages_is_not_counted(tmp_path: Path) -> None:
-    """The known limit: a cut from a paragraph's first word to its last, with a gap inside, is whole."""
-    _, report = _ran_before_the_move(tmp_path, LD_INSIDE_WORDS_CARD)
+def test_a_run_that_cut_a_card_as_several_passages_counts_it_apart_from_the_partway_ones(
+    tmp_path: Path,
+) -> None:
+    _, report = _ran_before_the_join(tmp_path)
 
-    assert KEY not in _document(report)["run"]
+    assert _selected(report) == {"ld-901": 56, "pf-901": 117}
+    run = _document(report)["run"]
+    assert (run.get(SEVERAL_KEY), run.get(KEY)) == (1, None)
 
 
 # --------------------------------------------------------------------------------------------
@@ -148,6 +164,18 @@ def test_a_report_with_both_reasons_names_both(tmp_path: Path, capsys: pytest.Ca
     err = capsys.readouterr().err
     assert f"its card.markup repairs carried the answer schema {'0' * 64}, and this checkout's carry " in err
     assert "its run cut cards partway through a paragraph (1), and this checkout cuts none" in err
+
+
+def test_a_report_with_a_card_cut_as_several_passages_is_refused_for_that_reason_alone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world, report = _ran_before_the_join(tmp_path)
+    capsys.readouterr()
+
+    assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
+    err = capsys.readouterr().err
+    assert "its run cut cards as several passages (1), and this checkout cuts none" in err
+    assert "partway through a paragraph" not in err
 
 
 @pytest.mark.parametrize("ld_card", [LD_PARTWAY_CARD, LD_INSIDE_WORDS_CARD])

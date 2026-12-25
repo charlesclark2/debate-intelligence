@@ -6,8 +6,8 @@ Every edit :class:`~debate_core.application.card_edit_service.CardEditService` a
 ## What an entry holds, and what it never holds
 
 Who made the edit (an opaque actor id), which card, what kind of edit, the card's revision and
-verification status before and after, when, and whether the edit removed a negation (and which
-omission now holds it, as snapshot offsets). That is all. A status is not student data.
+verification status before and after, when, and whether the edit removed a negation. That is all.
+A status is not student data.
 
 It never holds evidence text, the text that was deleted, an interpolation's words, a tag, a cite, or
 any payload an editor sent. It holds no student data beyond the actor id: no name, no email, no
@@ -33,7 +33,6 @@ from datetime import datetime
 from typing import Protocol
 
 from debate_core.domain import Ulid, VerificationStatus
-from debate_core.evidence.edit_policy import NegationFlag
 from debate_core.evidence.edits import EditKind
 
 __all__ = ["CardEditEntry", "CardEditLog"]
@@ -67,8 +66,8 @@ class CardEditEntry:
     recorded_at: datetime
     """When the edit was saved, in UTC."""
 
-    negation_flag: NegationFlag | None
-    """Set when a deletion removed a word that negates, naming the omission that holds it."""
+    negation_flag: bool
+    """Whether the edit was a deletion that removed a word that negates."""
 
 
 class CardEditLog(Protocol):

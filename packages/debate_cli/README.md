@@ -429,10 +429,16 @@ A document `debate-research cut` wrote carries its manifest, so verify needs not
 cards in the manifest are verified as above, then the body is read in the format profile the cards
 name and each card's evidence paragraph is compared with its `evidence_text` under the edit policy:
 
+* **text missing from a card's middle** gives the warning `TEXT_LEFT_OUT` beside the card's status, with how
+  many of the source's characters are missing (`characters_left_out` in `--json`). NSDA and WDCA rules do not
+  allow a card to leave out text between its first and last words, marked or not, so the card cannot be read
+  in a round as it stands. It is counted from the manifest, for a card cut before `v1-e09-t43`, and from the
+  body, for words deleted by hand. The status and the exit code do not change;
 * deleting whole words or sentences, with or without the profile's ` … ` marker, and changing
-  underlining, highlighting or sizes leave the card VERIFIED. The marker may be typed by hand as three
+  underlining, highlighting or sizes leave the card VERIFIED: the words it still quotes are the source's.
+  A deletion at the card's start or end shortens it and gives no warning. The marker may be typed by hand as three
   full stops with a space either side, ` ... `; without the spaces they are not a marker;
-* each of the card's own cuts must still show its marker. A body that takes one out, on its own or
+* each of the card's own cuts must still show its marker, while text stands on both sides of it. A body that takes one out, on its own or
   with words deleted beside it, makes the card UNVERIFIED with `HIDDEN_CUT`, the cut's `evidence_text`
   offset and the body offset where the marker belongs, and the run exits `1`;
 * a bracketed interpolation, `[like this]`, leaves it VERIFIED with the warning
@@ -549,6 +555,10 @@ evidence for the need is and what to underline, cuts that passage from the store
 `--format` profile (`team-default`, `flow` or `plain`, from `config/format_profiles/`) with its
 manifest embedded. The command only parses options, runs the three in order and reports what came
 back; the words are `debate_cli.presenters.cut_presenter`'s.
+
+A card is one unbroken passage (`v1-e09-t43`). When the model names several, the cut runs from the first
+one's start to the last one's end. When that adds more than 3,000 characters, a `Long cut` row says how many,
+and `--json` carries `characters_joined`: read it for whether one side of the gap is enough.
 
 ```console
 $ uv run debate-research cut https://www.example.org/news/2026/10/some-story --need "revival diverts conservation money" --argument "Conservation DA" --output evidence.docx

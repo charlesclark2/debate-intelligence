@@ -14,7 +14,6 @@ from tests.fixtures.verification.verification_world import VerificationWorld
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.domain import (
     Card,
-    CardOmission,
     CitationField,
     CitationFieldSource,
     Interpolation,
@@ -25,7 +24,6 @@ from debate_core.domain import (
 from debate_core.evidence.card_mapping import snapshot_ranges_of
 from debate_core.evidence.edit_policy import (
     EditedCard,
-    NegationFlag,
     allowed_edit,
     apply_quotation_edit,
     apply_tag_or_cite_edit,
@@ -171,21 +169,31 @@ def test_the_fixture_cards_are_what_the_comments_say(
 # =============================================================================================
 
 
-def test_a_deletion_inside_a_plain_card_becomes_an_omission_and_splits_the_span_it_cuts(
-    world: VerificationWorld, source: LoadedSnapshot, plain: Card
+@pytest.mark.parametrize(
+    ("shape", "start", "end"),
+    [
+        ("plain", 12, 17),  # "will "
+        ("plain", 1, 58),  # all but the first and the last character
+        ("plain", 20, 58),  # up to the full stop
+        ("cut", 8, 13),  # "will ", with the omission at 24 further on
+        ("cut", 16, 24),  # " approve", which ends where the first omission starts
+        ("cut", 24, 66),  # the whole piece between the two omissions
+        ("cut", 20, 30),  # across the first omission
+    ],
+)
+def test_a_deletion_inside_the_quotation_is_refused_with_the_rule(
+    source: LoadedSnapshot, plain: Card, cut: Card, shape: str, start: int, end: int
 ) -> None:
-    """Delete "will " (12-17). The claim underline 4-28 loses its middle: two underlines, both claims."""
-    edited = edit(plain, DeleteRange(12, 17), source)
+    """The PM's ruling of 2026-12-23: a card leaves nothing out between its first and last word, so the
+    way to a shorter card is a deletion at an edge. A card already cut with omissions gets no new one."""
+    with pytest.raises(InvalidEvidenceEdit) as refused:
+        edit(plain if shape == "plain" else cut, DeleteRange(start, end), source)
 
-    card = edited.card
-    assert card.evidence_text == "The council not approve the new reservoir before 2030."
-    assert (card.evidence_start_offset, card.evidence_end_offset) == (0, 59)
-    assert omissions(card) == [(12, 17)]
-    assert marked(card) == [(U, 4, 12, CLAIM), (U, 12, 23, CLAIM), (H, 12, 15, CLAIM), (U, 32, 53, IMPACT)]
-    assert card.verification_status is VerificationStatus.UNVERIFIED
-    assert edited.kind is EditKind.DELETE_RANGE
-    assert edited.negation_flag is None
-    assert world.verify(card).status is VerificationStatus.VERIFIED
+    assert (refused.value.kind, refused.value.problem) == (EditKind.DELETE_RANGE, EditProblem.LEAVES_TEXT_OUT)
+    assert "NSDA and WDCA rules" in str(refused.value)
+    assert "from its start or its end" in str(refused.value)
+    for word in ("council", "approve", "dam"):
+        assert word not in str(refused.value)
 
 
 def test_a_deletion_at_the_start_of_a_plain_card_shrinks_its_envelope_and_adds_no_omission(
@@ -200,72 +208,17 @@ def test_a_deletion_at_the_start_of_a_plain_card_shrinks_its_envelope_and_adds_n
     assert world.verify(card).status is VerificationStatus.VERIFIED
 
 
-def test_a_deletion_near_an_omission_adds_a_separate_one_and_the_set_stays_canonical(
+def test_a_deletion_from_the_start_may_cross_an_omission_and_leaves_one_side_of_it(
     world: VerificationWorld, source: LoadedSnapshot, cut: Card
 ) -> None:
-    """Delete evidence 8-13, "will " (snapshot 12-17). "not approve" (17-28) is still kept between it
-    and the omission at 28, so it is an omission of its own, not part of that one."""
-    card = edit(cut, DeleteRange(8, 13), source).card
+    """Delete evidence 0-30: "council will not approve" and "the ol", snapshot 4-28 and 75-81, either side
+    of the omission 28-75. The card starts at 81 and that omission is gone; the span cut keeps its rest."""
+    card = edit(cut, DeleteRange(0, 30), source).card
 
-    assert card.evidence_text == (
-        "council not approvethe old dam can hold for a decade at most.don't expect rationing this summer."
-    )
-    assert (card.evidence_start_offset, card.evidence_end_offset) == (4, 164)
-    assert omissions(card) == [(12, 17), (28, 75), (117, 129)]
-    assert marked(card) == [
-        (U, 0, 8, CLAIM),
-        (U, 8, 19, CLAIM),
-        (H, 8, 11, CLAIM),
-        (U, 19, 61, WARRANT),
-        (H, 27, 39, WARRANT),
-        (U, 61, 96, IMPACT),
-    ]
-    assert world.verify(card).status is VerificationStatus.VERIFIED
-
-
-def test_deleting_the_kept_piece_between_two_omissions_merges_them_into_one(
-    world: VerificationWorld, source: LoadedSnapshot, cut: Card
-) -> None:
-    """Delete evidence 24-66, the whole middle piece (snapshot 75-117). 28-75, 75-117 and 117-129
-    touch, so they are one omission, 28-129. The warrant underline and highlight lose all their text
-    and are dropped, their purpose with them."""
-    card = edit(cut, DeleteRange(24, 66), source).card
-
-    assert card.evidence_text == "council will not approvedon't expect rationing this summer."
-    assert omissions(card) == [(28, 129)]
-    assert marked(card) == [(U, 0, 24, CLAIM), (H, 13, 16, CLAIM), (U, 24, 59, IMPACT)]
-    assert world.verify(card).status is VerificationStatus.VERIFIED
-
-
-def test_a_deletion_that_touches_an_omission_widens_it(
-    world: VerificationWorld, source: LoadedSnapshot, cut: Card
-) -> None:
-    """Delete evidence 16-24, " approve" (snapshot 20-28), which ends where the omission 28-75 starts."""
-    card = edit(cut, DeleteRange(16, 24), source).card
-
-    assert omissions(card) == [(20, 75), (117, 129)]
-    assert card.evidence_text.startswith("council will notthe old dam")
-    assert marked(card)[:2] == [(U, 0, 16, CLAIM), (H, 13, 16, CLAIM)]
-    assert world.verify(card).status is VerificationStatus.VERIFIED
-
-
-def test_a_deletion_across_a_cut_takes_from_both_kept_pieces_and_never_from_the_omission(
-    world: VerificationWorld, source: LoadedSnapshot, cut: Card
-) -> None:
-    """Delete evidence 20-30, "rove" + "the ol": snapshot 24-28 and 75-81, either side of 28-75."""
-    card = edit(cut, DeleteRange(20, 30), source).card
-
-    assert card.evidence_text == (
-        "council will not appd dam can hold for a decade at most.don't expect rationing this summer."
-    )
-    assert omissions(card) == [(24, 81), (117, 129)]
-    assert marked(card) == [
-        (U, 0, 20, CLAIM),
-        (H, 13, 16, CLAIM),
-        (U, 20, 56, WARRANT),
-        (H, 22, 34, WARRANT),
-        (U, 56, 91, IMPACT),
-    ]
+    assert card.evidence_text == "d dam can hold for a decade at most.don't expect rationing this summer."
+    assert (card.evidence_start_offset, card.evidence_end_offset) == (81, 164)
+    assert omissions(card) == [(117, 129)]
+    assert marked(card) == [(U, 0, 36, WARRANT), (H, 2, 14, WARRANT), (U, 36, 71, IMPACT)]
     assert world.verify(card).status is VerificationStatus.VERIFIED
 
 
@@ -318,54 +271,18 @@ def test_a_deletion_that_is_not_a_range_is_refused_when_it_is_built(
 # =============================================================================================
 
 
-def test_a_dropped_not_is_flagged_with_the_omission_that_holds_it(
-    world: VerificationWorld, source: LoadedSnapshot, cut: Card
-) -> None:
-    """Delete evidence 13-17, "not " (snapshot 17-21). Accepted, flagged, and the highlight that marked
-    only "not" is dropped."""
-    edited = edit(cut, DeleteRange(13, 17), source)
-
-    assert edited.negation_flag == NegationFlag(CardOmission(start_offset=17, end_offset=21))
-    assert edited.card.evidence_text.startswith("council will approvethe old dam")
-    assert (H, 13, 16, CLAIM) not in marked(edited.card)
-    assert world.verify(edited.card).status is VerificationStatus.VERIFIED
-
-
-def test_an_ordinary_deletion_is_not_flagged(source: LoadedSnapshot, cut: Card) -> None:
-    assert edit(cut, DeleteRange(8, 13), source).negation_flag is None
-
-
-def test_cutting_the_contraction_out_of_a_word_is_flagged(source: LoadedSnapshot, cut: Card) -> None:
-    """Delete evidence 68-71, "n't" of "don't" (snapshot 131-134): the cut is inside a word, so the
-    whole word, "don't", is what it touched."""
-    edited = edit(cut, DeleteRange(68, 71), source)
-
-    assert edited.negation_flag == NegationFlag(CardOmission(start_offset=131, end_offset=134))
-    assert edited.card.evidence_text.endswith("at most.do expect rationing this summer.")
-
-
-def test_a_negation_cut_from_the_edge_is_flagged_with_no_omission_to_point_at(
-    source: LoadedSnapshot, plain: Card
-) -> None:
-    """Delete 0-21, "The council will not ". The envelope shrinks to 21-59; nothing records the cut."""
+def test_a_negation_cut_from_the_edge_is_flagged(source: LoadedSnapshot, plain: Card) -> None:
+    """Delete 0-21, "The council will not ": the edit is accepted, and says a negation went."""
     edited = edit(plain, DeleteRange(0, 21), source)
 
-    assert edited.negation_flag == NegationFlag(None)
-    assert edited.card.omitted_ranges == ()
-
-
-def test_a_negation_cut_into_an_existing_omission_names_the_widened_omission(
-    source: LoadedSnapshot, cut: Card
-) -> None:
-    """Delete evidence 12-24, " not approve" (snapshot 16-28), which joins the omission 28-75."""
-    edited = edit(cut, DeleteRange(12, 24), source)
-
-    assert edited.negation_flag == NegationFlag(CardOmission(start_offset=16, end_offset=75))
+    assert edited.negation_flag is True
+    assert edited.card.evidence_text == "approve the new reservoir before 2030."
 
 
 def test_a_cut_beside_a_kept_negation_is_not_flagged_for_it(source: LoadedSnapshot, plain: Card) -> None:
-    """Delete 20-28, " approve": it starts at a word's edge, so the "not" it leaves is not touched."""
-    assert edit(plain, DeleteRange(20, 28), source).negation_flag is None
+    """Delete 20-59, " approve ... 2030.": it starts at a word's edge, so the "not" it leaves is not
+    touched."""
+    assert edit(plain, DeleteRange(20, 59), source).negation_flag is False
 
 
 @pytest.mark.parametrize(
@@ -484,31 +401,31 @@ def test_an_interpolation_is_removed_by_its_anchor(source: LoadedSnapshot, cut: 
     assert missing.value.problem is EditProblem.NO_INTERPOLATION_THERE
 
 
-def test_a_deletion_moves_the_interpolations_after_it_back_and_those_before_it_not_at_all(
+def test_a_deletion_at_the_start_moves_every_interpolation_back_and_one_at_the_end_only_the_last(
     source: LoadedSnapshot, cut: Card
 ) -> None:
-    """Delete evidence 8-13 ("will "): 5 characters. 0 and 8 stay; 24 and 101 move to 19 and 96."""
-    card = edit(with_interpolations(cut, 0, 8, 24, 101), DeleteRange(8, 13), source).card
+    """Delete evidence 0-8, "council ": 8 characters. 8 lands on the new start, 24 and 101 on 16 and 93.
+    Delete 88-101, " this summer.": 0 and 24 stay, and 101 lands on the new end, 88."""
+    start = edit(with_interpolations(cut, 8, 24, 101), DeleteRange(0, 8), source).card
+    end = edit(with_interpolations(cut, 0, 24, 101), DeleteRange(88, 101), source).card
 
-    assert [item.anchor for item in card.interpolations] == [0, 8, 19, 96]
-    assert [item.text for item in card.interpolations] == ["note 0", "note 8", "note 24", "note 101"]
-
-
-def test_an_interpolation_at_the_far_edge_of_a_deletion_moves_with_the_seam(
-    source: LoadedSnapshot, cut: Card
-) -> None:
-    """Anchored before "not" (13); delete "will " (8-13): it is now before "not" at 8."""
-    card = edit(with_interpolations(cut, 13), DeleteRange(8, 13), source).card
-
-    assert card.interpolations == (Interpolation(anchor=8, text="note 13"),)
-    assert card.evidence_text[8:11] == "not"
+    assert [(item.anchor, item.text) for item in start.interpolations] == [
+        (0, "note 8"),
+        (16, "note 24"),
+        (93, "note 101"),
+    ]
+    assert [(item.anchor, item.text) for item in end.interpolations] == [
+        (0, "note 0"),
+        (24, "note 24"),
+        (88, "note 101"),
+    ]
 
 
 def test_a_deletion_with_an_interpolation_strictly_inside_it_is_refused(
     source: LoadedSnapshot, cut: Card
 ) -> None:
     with pytest.raises(InterpolationBlocksDeletion) as refused:
-        edit(with_interpolations(cut, 10), DeleteRange(8, 13), source)
+        edit(with_interpolations(cut, 10), DeleteRange(0, 13), source)
 
     assert refused.value.anchors == (10,)
     assert refused.value.kind is EditKind.DELETE_RANGE
@@ -519,9 +436,9 @@ def test_a_deletion_that_would_bring_two_interpolations_to_one_place_is_refused(
     source: LoadedSnapshot, cut: Card
 ) -> None:
     with pytest.raises(InterpolationBlocksDeletion) as refused:
-        edit(with_interpolations(cut, 8, 13), DeleteRange(8, 13), source)
+        edit(with_interpolations(cut, 0, 13), DeleteRange(0, 13), source)
 
-    assert refused.value.anchors == (8, 13)
+    assert refused.value.anchors == (0, 13)
 
 
 def test_the_card_refuses_interpolations_out_of_order_past_the_text_or_without_evidence(cut: Card) -> None:
@@ -734,7 +651,7 @@ def test_anything_that_is_not_an_edit_is_refused() -> None:
 
 @pytest.mark.parametrize(
     "operation",
-    [DeleteRange(8, 13), AddInterpolation(0, "x"), RemoveInterpolation(0), SetMarkup((build_card_span(),))],
+    [DeleteRange(88, 101), AddInterpolation(0, "x"), RemoveInterpolation(0), SetMarkup((build_card_span(),))],
     ids=repr,
 )
 def test_a_quotation_edit_to_a_card_that_does_not_match_its_snapshot_is_refused_not_repaired(

@@ -32,6 +32,7 @@ from tests.fixtures.card.card_world import (
     news_request,
     page_bytes,
     paragraphs_of,
+    passages_left_apart,
 )
 from tests.fixtures.card.every_page_router import EVERY_PAGE_TAG, EveryPageRouter
 from tests.fixtures.verification.verification_world import run
@@ -371,7 +372,7 @@ was before v1-e08-t06 added the UNVERIFIED section (commit 07039c0), and committ
 Measured again in v1-e09-t11, when `cut` moved to card prompts 1.1.0: the inputs' cards now record
 1.1.0. Unzipped, each profile's bytes differ from those of the 1.0.0 cards in the embedded manifest's
 four `prompt_version` values and in the datastore item id derived from that manifest's digest, and
-nowhere else."""
+nowhere else. The cards are cut as they were then, two passages left apart (v1-e09-t43 joins them)."""
 
 
 def fixed_span_ids(card: Card, first: int) -> Card:
@@ -385,10 +386,11 @@ def fixed_span_ids(card: Card, first: int) -> Card:
 
 def todays_render_inputs(world: ExportWorld) -> tuple[CardManifest, list[CardToRender]]:
     """The committed news-article card, VERIFIED, then a second cut of it filed UNVERIFIED with its codes."""
-    verified = fixed_span_ids(world.cut(world.add_news_page()), 1)
-    unverified = fixed_span_ids(world.cut(world.add_news_page()), 10).evolve(
-        verification_status=VerificationStatus.UNVERIFIED
-    )
+    with passages_left_apart():
+        verified = fixed_span_ids(world.cut(world.add_news_page()), 1)
+        unverified = fixed_span_ids(world.cut(world.add_news_page()), 10).evolve(
+            verification_status=VerificationStatus.UNVERIFIED
+        )
     manifest = run(world.export.manifest([verified, unverified]))
     return manifest, [
         CardToRender(verified, CiteText(*_short_and_full(verified))),

@@ -96,6 +96,17 @@ change is not a difference at all. Every other hunk is a :class:`ManualEdit`, wi
 replaced and the body range it holds. A body that keeps none of the card's words is one too: E03
 refuses the deletion that would leave nothing quoted.
 
+A cut with nothing of the card left on one side of it is not one the body has to show (`v1-e09-t43`):
+the card was shortened to one side of what it left out, and reads as one passage.
+
+## Text left out of the middle (`v1-e09-t43`)
+
+NSDA and WDCA rules do not allow a card to leave out text between its first and last words, marked or
+not. :func:`characters_left_out` counts what is missing there, from the card's own omissions and from the
+body's deletions, because the manifest a document carries can be older than its body. It is a warning
+beside the card's status and changes neither the status nor what this module calls a manual edit: a card
+cut before that rule is still its source's words.
+
 ## A deletion that removes a negation (`v1-e06-t10`)
 
 E03's DeleteRange flags a cut that takes out a word that negates, and :func:`removed_negations` asks
@@ -141,6 +152,7 @@ __all__ = [
     "ManualEdit",
     "RemovedNegation",
     "body_evidence",
+    "characters_left_out",
     "compare_body",
     "match_body_cards",
     "removed_negations",
@@ -323,7 +335,11 @@ def compare_body(card: Card, body_text: str, omission_marker: str) -> BodyCompar
         [unit.text for unit in evidence_units], [unit.text for unit in body_units], MAXIMUM_BODY_EDIT_TOKENS
     )
     if unit_hunks is None:
-        return BodyComparison(manual_edits=(whole,), interpolations=(), deletions=())
+        return BodyComparison(
+            manual_edits=(whole,),
+            interpolations=(),
+            deletions=_one_long_deletion(evidence_units, body_units, signs),
+        )
     unit_hunks = _merged(_slid(unit_hunks, evidence_units, body_units), evidence_units, body_units)
     hunks = _trimmed(_expanded(unit_hunks, evidence_bounds, body_bounds), evidence, body)
     removed_words = sum(
@@ -338,6 +354,40 @@ def compare_body(card: Card, body_text: str, omission_marker: str) -> BodyCompar
         # E03 refuses the deletion that leaves nothing quoted ("delete the card instead").
         return BodyComparison(manual_edits=(whole,), interpolations=(), deletions=())
     return _Classifier(card, evidence, body, marker, signs).classify(hunks)
+
+
+def characters_left_out(
+    card: Card, comparison: BodyComparison | None, snapshot_text: SnapshotText | None
+) -> int:
+    """How many characters are missing between the first and the last word ``card`` still shows.
+
+    What is missing is each of the card's omissions with something kept on both sides of it, and each of
+    ``comparison``'s deletions that is inside what the body keeps; ``comparison`` is None for a card with no
+    body to read. Whitespace alone is not text: a deleted space does not count, nor an omission that is only
+    a paragraph break, which only ``snapshot_text`` can tell. Without it every omission counts.
+    """
+    text = card.evidence_text
+    deletions = () if comparison is None else comparison.deletions
+    kept = [
+        offset
+        for offset, character in enumerate(text)
+        if not character.isspace() and not any(gone.start <= offset < gone.end for gone in deletions)
+    ]
+    if not kept:
+        return 0
+    first, last = kept[0], kept[-1]
+    omitted = sum(
+        omission.end_offset - omission.start_offset
+        for offset, omission in zip(omission_offsets(card), card.omitted_ranges, strict=True)
+        if first < offset <= last
+        and (snapshot_text is None or snapshot_text.text[omission.start_offset : omission.end_offset].strip())
+    )
+    deleted = sum(
+        gone.end - gone.start
+        for gone in deletions
+        if first < gone.start < last and text[gone.start : gone.end].strip()
+    )
+    return omitted + deleted
 
 
 def removed_negations(
@@ -604,6 +654,24 @@ def _same_text(hunk: _Hunk, removed: Sequence[_Token], added: Sequence[_Token]) 
     )
 
 
+def _one_long_deletion(
+    evidence: Sequence[_Token], body: Sequence[_Token], signs: Sequence[Sequence[str]]
+) -> tuple[CharacterRange, ...]:
+    """The card range a body too different to compare leaves out, when that is all it did: it is the card's
+    start and the card's end, with nothing or only an omission marker between them."""
+    shorter = min(len(evidence), len(body))
+    start = 0
+    while start < shorter and evidence[start].text == body[start].text:
+        start += 1
+    end = 0
+    while end < shorter - start and evidence[-1 - end].text == body[-1 - end].text:
+        end += 1
+    between = "".join(token.text for token in body[start : len(body) - end]).strip()
+    if start + end >= len(evidence) or between not in {"", *("".join(sign) for sign in signs)}:
+        return ()
+    return (CharacterRange(evidence[start].start, evidence[len(evidence) - end - 1].end),)
+
+
 def _trimmed(hunks: list[_Hunk], removed: Sequence[_Token], added: Sequence[_Token]) -> list[_Hunk]:
     """Each hunk without the tokens it removes and adds back unchanged at either end."""
     trimmed: list[_Hunk] = []
@@ -688,12 +756,20 @@ class _Classifier:
         hidden.extend(
             HiddenCut(cut, self._body_offset(hunks, cut)) for cut in self._cuts if cut not in reached
         )
-        return BodyComparison(
-            tuple(edits),
-            tuple(interpolations),
-            tuple(deletions),
-            tuple(sorted(hidden, key=lambda cut: cut.evidence_offset)),
+        shown = sorted(
+            (cut for cut in hidden if self._text_is_kept_either_side(cut.evidence_offset, deletions)),
+            key=lambda cut: cut.evidence_offset,
         )
+        return BodyComparison(tuple(edits), tuple(interpolations), tuple(deletions), tuple(shown))
+
+    def _text_is_kept_either_side(self, cut: int, deletions: Sequence[CharacterRange]) -> bool:
+        """Whether the body still shows something of the card before ``cut`` and something after it."""
+        kept = [
+            token.start
+            for token in self._evidence
+            if not token.is_space and not any(gone.start <= token.start < gone.end for gone in deletions)
+        ]
+        return bool(kept) and kept[0] < cut <= kept[-1]
 
     def _length_before(self, hunk: _Hunk, cut: int) -> int:
         """How many characters the hunk's card tokens hold before ``cut``, a token boundary inside it."""

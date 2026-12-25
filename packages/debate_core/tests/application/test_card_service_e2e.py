@@ -59,12 +59,14 @@ NEWS_PARAGRAPHS: Final[list[str]] = json.loads(
 )["paragraphs"]
 EVIDENCE: Final = (
     "The delay follows two years of failed attempts to grow edited elephant embryos to term in surrogate "
-    "animals.Conservation biologists who have criticized the project said the timeline was never "
+    "animals. The company said the setbacks were biological, not financial, and that its funding remained "
+    "secure.\n\nConservation biologists who have criticized the project said the timeline was never "
     "realistic. “Every year this slips, the money raised for it is money that did not go to elephants "
     "that are alive now,” said Priya Ramaswamy, who studies elephant populations and was not involved "
     "in the work."
 )
-"""P2's first sentence and all of P3, joined with nothing, written out by hand from t04's paragraphs."""
+"""P2 and P3 whole, written out by hand from t04's paragraphs: the committed answer names P2's first
+sentence and all of P3, and a cut leaves nothing out between them (v1-e09-t43)."""
 
 
 @pytest.fixture

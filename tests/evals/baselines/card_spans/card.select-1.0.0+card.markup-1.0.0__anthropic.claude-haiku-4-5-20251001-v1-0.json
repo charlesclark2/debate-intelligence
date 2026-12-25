@@ -10,7 +10,8 @@
     "repair_schemas": {
       "card.select": "d2012ad0437ec219d840e5c1c2ffb3ec80d5c2080f0b988329151ee670498a2d"
     },
-    "cards_cut_partway_through_a_paragraph": 10
+    "cards_cut_partway_through_a_paragraph": 10,
+    "cards_cut_as_several_passages": 2
   },
   "prompts": [
     {

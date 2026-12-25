@@ -11,7 +11,8 @@
     "sample": 4,
     "repair_schemas": {
       "card.markup": "cb8da6363a675bc395f8d83aceead8674c3242b143adfa81d706e762e6e24007"
-    }
+    },
+    "cards_cut_as_several_passages": 3
   },
   "prompts": [
     {

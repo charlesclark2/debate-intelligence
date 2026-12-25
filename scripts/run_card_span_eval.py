@@ -102,6 +102,12 @@ replays anything, and `--write-replayed` with it, naming this reason beside the 
 both. Seven committed reports that replayed until then stop for it; they replay from `c93d294`, dev before
 v1-e09-t25's merge.
 
+**The same, for a card cut as several passages** (v1-e09-t43). `CardSelector` joins a selection's passages
+into one, so nothing between a cut's first and last word is left out, and `card.markup` is asked about the
+joined cut. A report records how many of its cards were cut as several passages
+(`run.cards_cut_as_several_passages`, absent for none, as for every run since), and is refused the same
+way when it has any.
+
 **The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
 (1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`
 by default): the file must name exactly the corpus's cases, and every card the run cuts must carry a
@@ -389,6 +395,9 @@ class RecordedReplay:
     cards_cut_partway: int = 0
     """How many of the run's cards were cut partway through a paragraph, which this checkout cuts none
     (v1-e09-t25); 0 for a report that names no count."""
+    cards_cut_as_several_passages: int = 0
+    """How many of the run's cards were cut as several passages, which this checkout cuts none
+    (v1-e09-t43); 0 for a report that names no count."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -413,6 +422,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
             sample=run.get("sample"),
             repair_schemas=dict(run.get("repair_schemas") or {}),
             cards_cut_partway=int(run.get("cards_cut_partway_through_a_paragraph") or 0),
+            cards_cut_as_several_passages=int(run.get("cards_cut_as_several_passages") or 0),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -448,8 +458,8 @@ class ReplayState(StrEnum):
     """Cut with another markup snap and merge: replayed to the end, compared with its replayed report."""
     DOES_NOT_REPLAY = "a record that does not replay from this checkout"
     """Its repairs carried an answer schema this checkout's repairs do not, or its run cut cards partway
-    through a paragraph and asked `card.markup` about cuts this checkout does not make: its cassettes do
-    not answer this checkout's calls, and it is refused before any replay."""
+    through a paragraph or as several passages and asked `card.markup` about cuts this checkout does not
+    make: its cassettes do not answer this checkout's calls, and it is refused before any replay."""
 
 
 def checkout_repair_schema(prompt_id: str, version: str) -> str:
@@ -480,7 +490,7 @@ def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, s
 def replays_from_this_checkout(recorded: RecordedReplay) -> bool:
     """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23):
     its repairs carried this checkout's schemas, and no card was cut partway through a paragraph
-    (v1-e09-t25)."""
+    (v1-e09-t25) or as several passages (v1-e09-t43)."""
     return not _why_it_does_not_replay(recorded)
 
 
@@ -501,11 +511,18 @@ def _why_it_does_not_replay(recorded: RecordedReplay) -> list[tuple[str, str]]:
                 "none of this checkout's repairs.",
             )
         )
-    if recorded.cards_cut_partway:
+    cuts = [
+        f"its run cut cards {how} ({count}), and this checkout cuts none"
+        for how, count in (
+            ("partway through a paragraph", recorded.cards_cut_partway),
+            ("as several passages", recorded.cards_cut_as_several_passages),
+        )
+        if count
+    ]
+    if cuts:
         reasons.append(
             (
-                f"its run cut cards partway through a paragraph ({recorded.cards_cut_partway}), and this "
-                "checkout cuts none",
+                "; ".join(cuts),
                 "card.markup is asked about the cut, so its card.markup cassettes for those cards answer "
                 "none of this checkout's calls.",
             )
@@ -1140,6 +1157,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         sample=arguments.sample,
         repair_schemas=repair_schemas,
         cards_cut_partway_through_a_paragraph=sum(run.cut_partway for run in runs),
+        cards_cut_as_several_passages=sum(run.several_passages for run in runs),
         golden_set=golden_set,
         markup_sentence_rule=markup_sentence_rule(versions.markup),
     )

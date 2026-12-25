@@ -6,13 +6,46 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` |
-| Session status | IN PROGRESS: stopped at the proposal for the PM's rulings (2026-12-24). No code, card or recording yet <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ruled and built (2026-12-24). Waits for the coach's paste and import, then for `v1-e09-t43`. No card is in and nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Stopped for the PM with a proposal; nothing is built.** Cards 3 and 6 can be labelled with a small tolerance. That
-gives 3 cards, or 4 with card 8. **Only cards 4 and 5 can take the count to 5,** and robots.txt now refuses their PDF
-outright, so the task turns on Q1.
+**The tools and card.select 1.5.0 are built; no kritik card is in the repository yet, and nothing is recorded.** The
+coach's two steps come next: paste the Lancaster text, and import the six cards. If at least 5 cards then label, the
+recording waits for `v1-e09-t43`. If fewer do, the task stops for the PM.
+
+**No kritik version reaches prod from this result alone** (the PM's ruling of 2026-12-24): the set is small, and the
+coach's guidance was drafted from these cards.
+
+## The PM's rulings (2026-12-24) and what was built
+
+| Ruling | Built |
+|---|---|
+| Q1 A: the hand copy, kritik set only, as a written exception | [`golden_cards_kritik/README.md`](../../tests/fixtures/golden_cards_kritik/README.md) states it. `record` and the structure check take `USER_SUPPLIED` for that one link in that one folder. The main set's rule stands, and its README points to the exception |
+| Q2 A: breaks of at most 12 characters a side, no letters but "Footnote" | `align_through_breaks` in `scripts/golden_snapshots.py`. The labeller prints every accepted break and `expected.json` lists it |
+| Q3 A: one passage | A label runs through an accepted break |
+| Q4 A: the sentence goes | card.select 1.5.0: 1.4.0's text plus the 156-word kritik paragraph. No type, and the other five types, render exactly as 1.4.0 |
+| Q5 A: record after `v1-e09-t43` | The recording blocks, with a cost cap, are written after the sync |
+| Q6: four paths | In the spec |
+
+**The importer's initials are fixed.** A cutter's mark inside the cite's closing bracket is now removed and the bracket
+kept. A new test fails if any committed cite in either set carries one.
+
+### Every accepted break, by offset and length
+
+From a rehearsal on the coach's real cards, in a scratch folder deleted afterwards. Nothing from it is committed; its
+attestation was a stand-in, and the coach answers the real one. Offsets are into the saved article, lengths in compared
+characters.
+
+| Card | Card side | Article side | Where |
+|---|---|---|---|
+| 3 | 0 | 8 | 38066-38074, 38545-38553, 39899-39907, 43043-43051, 44270-44278, 45125-45133, 46037-46045, 46377-46385 |
+| 3 | 0 | 10 | 40738-40749 |
+| 3 | 0 | 1 | 39037-39038, 40707-40708 |
+| 6 | 2 | 10 | 34566-34577, 35239-35250, 36078-36089, 36451-36462, 36982-36993, 37184-37195, 37993-38004, 38391-38402, 41945-41956, 42026-42037, 42607-42618, 42727-42738, 43244-43255, 43320-43331, 43741-43752, 45188-45199, 45347-45358, 46082-46093, 47017-47028, 47451-47462, 47551-47562, 48129-48140 |
+
+Cards 3 and 6 label as one passage each. Card 8 labels as 2 passages and card 9 as 5, with no break: the gaps are
+ellipses, three characters each, which the labeller has always left out. Cards 4 and 5 are known only once the text is pasted.
 
 ## Proposal (2026-12-24)
 
@@ -151,7 +184,7 @@ recorded cuts, and card 6 is longer than any of them.
 * **C1: re-cut by the coach.** "I did re-cut it myself." The answer does not mention the check for names, so that half
   is still open. Card 8 is not imported until the coach confirms it, which the import command also asks.
 * **C2: yes.** The sentence may be removed. Q4 is still the PM's to rule.
-* **C3:** not answered. It is needed only if Q1 is A.
+* **C3:** Q1 is A, so the paste block below asks for it.
 
 ### Two things found on the way
 
@@ -180,7 +213,7 @@ difference itself beside the verdict.
 
 | Node | Status | Notes |
 |---|---|---|
-| `kritik-guidance-tested-once-five-kritik-cards-are-in` | Proposal only | Waits for Q1 to Q6, C1's check for names, and C3 if Q1 is A |
+| `kritik-guidance-tested-once-five-kritik-cards-are-in` | In progress | Tools and prompt built. Waits for the paste, the import and `v1-e09-t43` |
 
 ## Acceptance criteria
 
@@ -188,37 +221,109 @@ difference itself beside the verdict.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the labeller's breaks | NOT RUN | Not built. The breaks are measured in the proposal |
-| ac2: at least 5 kritik cards | NOT RUN | 3 without cards 4, 5 and 8 |
+| ac1: the labeller's breaks | PASS on the tests and on cards 3 and 6; closes when those cards are committed | `pytest tests/golden` → 383 passed. The 31 committed cards: the same labels as before, 0 refused |
+| ac2: at least 5 kritik cards | NOT RUN | 0 imported. 4 label in the rehearsal (3, 6, 8, 9); 4 and 5 need the paste |
 | ac3: the kritik paragraph recorded and judged | NOT RUN | Needs ac2 |
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* `scripts/`: the breaks and the hand-copy exception (`golden_snapshots.py`), the labels through breaks
+  (`label_golden_card.py`), the cutter's mark, the exception and the case numbers (`import_golden_card.py`).
+* `prompts/`: `card/select@1.5.0.md` and its lock entry.
+* `tests/fixtures/`: the kritik set's folder (README and an empty index), and a pointer in the main set's README.
+* `tests/golden/` and `test_card_type_guidance.py`: below.
+* The spec: the rulings and the four paths.
 
 ## Tests added and removed
 
-<!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying
-why. Evidence text, removals, access control and spending limits keep their thorough tests. -->
-
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| | | |
+| 25 (8 for the kritik set, 5 for the importer, 7 for card.select 1.5.0, 5 for the committed folders) | 0 | about 3 |
+
+**Shown failing first.** The breaks, the hand copy and the importer: 10 failed, 67 passed, before the code was
+written. The import test then failed for a wrong reason, so it was run again on the old importer and failed at its
+assertion. card.select 1.5.0 as a copy of 1.4.0: 1 failed, the kritik test, because the paragraph is not there.
+
+**Planted breaks: 13 run, 12 caught, 1 survived and was fixed.** The survivor let the structure check take a hand copy
+of any other link in the kritik set. An assertion was added, and the same break now fails.
+
+**A gap of my own, fixed.** The first version accepted a listed break in the **main** set as well, in both checks. The
+ruling is for the kritik set only. A test was added, shown failing, and both checks now refuse it.
+
+| Check | Result |
+|---|---|
+| `pytest tests/golden` | 383 passed |
+| `test_card_type_guidance.py`, the model tests, and two evidence files | 1071 passed |
+| `ruff check scripts tests`, `pyright`, `lint-imports` | clean; 0 errors; 24 kept |
+| `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | OK |
+| The affected set | NOT RUN yet: it runs once, when the cards are in |
 
 ## Deviations from the spec
 
-None.
+None beyond the paths the PM added.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The kritik set's case IDs start at `ld-101`**, so both sets can share the operator's snapshot folder, which is
+  keyed by case ID.
+* **In the kritik set, any gap that is not an accepted break refuses the card.** The main set splits a card at text the
+  cutter dropped without a mark; Q3 rules that out here.
+* **Digits alone are allowed in a break**, as ruled. So a break could hide a changed number of up to 12 characters. The 33
+  breaks measured are 31 footnote markers and 2 hyphens.
+* **`case.json` records the PDF's link for cards 4 and 5**, not the cite's, because the PDF is what was copied.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+Two steps, both the coach's own, in either order. Then the session records and labels the cards itself.
 
-None.
+### Paste the Lancaster text
+
+1. Open this PDF in a browser, select all of it and copy:
+   `https://eprints.lancs.ac.uk/id/eprint/143765/1/Algorithmic_Warfare_preprint.pdf`
+2. Save the copy and open it:
+
+```sh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+LC_ALL=en_US.UTF-8 pbpaste > ~/.debate-intelligence/t24-lancaster-manuscript.txt
+open -e ~/.debate-intelligence/t24-lancaster-manuscript.txt
+```
+
+3. Add one blank line between paragraphs, and save. **Include** everything from the title to the last reference, with
+   page numbers, headers and notes where they fall. **Leave out** nothing, and add nothing but blank lines: no notes, no
+   spelling fixes, no blank line inside a paragraph, even where it crosses a page. Do not look at the cards while doing it.
+4. Store it. `--i-have-lawful-access` is the coach's own statement that they may read this text and that it is this
+   article's. It takes a few seconds and fetches nothing.
+
+```sh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+DEBATE_ENV=dev uv run --frozen debate-research fetch --paste ~/.debate-intelligence/t24-lancaster-manuscript.txt --source-url https://eprints.lancs.ac.uk/id/eprint/143765/1/Algorithmic_Warfare_preprint.pdf --title "Algorithmic Warfare and the Reinvention of Accuracy" --author "Lucy Suchman" --date 2020 --publication "Critical Studies on Security" --i-have-lawful-access --json > ~/.debate-intelligence/t17-kritik-fetches/card-04-05-hand-copy.json
+grep -oE '"(status|access_status|provenance_mode|paragraph_count|code)": *[^,}]*' ~/.debate-intelligence/t17-kritik-fetches/card-04-05-hand-copy.json
+```
+
+Success: `"status": "ok"`, `"access_status": "UNKNOWN"`, `"provenance_mode": "USER_SUPPLIED"`, and a
+`"paragraph_count"` close to the number of paragraphs in the PDF. A count of 1 or 2 means the blank lines were not saved.
+
+### Import the six cards
+
+It asks about each card by its ID: did the coach cut or re-cut it, and review it for names? Only `yes` imports it. In the
+order it asks:
+
+| ID | Card |
+|---|---|
+| `ld-a4b4f52cce` | Downey 2025 |
+| `ld-45c3b526b8` | Suchman 2020, the longer card |
+| `ld-2bfca28f6f` | Suchman 2020, the shorter card |
+| `ld-a24bf8cc61` | Renic and Schwarz 2023 |
+| `ld-11c4944ede` | Zimmer 2025 |
+| `ld-dc1c0909a4` | Butler 2001 |
+
+```sh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+uv run --frozen python scripts/import_golden_card.py import --shortlist ~/.debate-intelligence/t24-kritik-shortlist --fixtures tests/fixtures/golden_cards_kritik --ids ld-a4b4f52cce ld-45c3b526b8 ld-2bfca28f6f ld-a24bf8cc61 ld-11c4944ede ld-dc1c0909a4
+```
+
+Success: `imported 6, refused 0`, with `cutter marks removed 1` on every line. The cards come from a copy of the coach's
+file made on 2026-12-24, `~/.debate-intelligence/t24-kritik-source`, so later edits to the original change nothing.
 
 ## Follow-up work
 

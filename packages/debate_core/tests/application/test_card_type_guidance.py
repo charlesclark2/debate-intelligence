@@ -204,12 +204,16 @@ def test_select_1_4_0_answers_cuts_a_source_that_does_not_set_up_the_view(regist
     assert "do not count its absence against it in need_alignment" in user
 
 
-def test_select_1_5_0_gives_kritik_its_paragraph_and_the_whole_paragraph_rule(registry: PromptRegistry) -> None:
+def test_select_1_5_0_gives_kritik_its_paragraph_and_the_whole_paragraph_rule(
+    registry: PromptRegistry,
+) -> None:
     """v1-e09-t24: the paragraph the coach approved in v1-e09-t17, less the sentence that let a kritik card
     leave a stretch out (the PM's ruling Q4 A of 2026-12-24)."""
-    block = _render(registry, "1.5.0", CardType.KRITIK.value).user.removeprefix(
-        f"Research need: {NEED}\n\n"
-    ).removesuffix(f"\n\nThe source:\n\n{SNAPSHOT}")
+    block = (
+        _render(registry, "1.5.0", CardType.KRITIK.value)
+        .user.removeprefix(f"Research need: {NEED}\n\n")
+        .removesuffix(f"\n\nThe source:\n\n{SNAPSHOT}")
+    )
     paragraph, rule = block.split("\n\n")
 
     assert paragraph.startswith("Card type: kritik. This is a kritik card. It criticizes the assumptions,")

@@ -1442,6 +1442,17 @@ edit it by hand. The research need is the card's tag, which says what the card i
 |---|---|---|---|---|---|---|
 """
 
+_KRITIK_INDEX_HEADER: Final = _INDEX_HEADER.replace(
+    """# Golden card corpus
+
+The cases E09's tests and evaluations are measured on (`v1-e09-t01-golden-card-fixtures`). Each
+folder""",
+    """# The kritik set
+
+A small golden set apart from the corpus, for `card.select`'s kritik guidance alone (`v1-e09-t24`). Each
+folder""",
+)
+
 
 def _cell(text: str) -> str:
     return " ".join(text.split()).replace("|", "\\|")
@@ -1477,8 +1488,9 @@ def render_index(fixtures_dir: Path, retired: Iterable[str] = ()) -> str:
         f"{_cell(case['research_need'])} |"
         for case in sorted(_existing_cases(fixtures_dir), key=lambda case: case["case_id"])
     ]
+    header = _KRITIK_INDEX_HEADER if snapshots.is_kritik_set(fixtures_dir) else _INDEX_HEADER
     return (
-        _INDEX_HEADER
+        header
         + "".join(f"{row}\n" for row in rows)
         + "\n"
         + "".join(f"{line}\n" for line in corpus_count_lines(_existing_cases(fixtures_dir)))
@@ -2311,9 +2323,10 @@ def check_snapshots(fixtures_dir: Path, snapshot_folder: Path) -> SnapshotCheck:
             continue
         expected = json.loads(expected_path.read_text(encoding="utf-8"))
         segments, breaks = expected.get("segments") or [], expected.get("breaks") or []
-        if snapshots.reproduces(
-            text.text, segments, card.evidence_text, markers
-        ) or snapshots.reproduces_through_breaks(text.text, segments, card.evidence_text, markers, breaks):
+        if snapshots.reproduces(text.text, segments, card.evidence_text, markers) or (
+            snapshots.is_kritik_set(fixtures_dir)
+            and snapshots.reproduces_through_breaks(text.text, segments, card.evidence_text, markers, breaks)
+        ):
             report.evidence_reproduced += 1
         else:
             report.problems.append((case_id, NOT_REPRODUCED))

@@ -45,6 +45,7 @@ from debate_core.evidence.manifest import CardManifest  # noqa: E402
 
 __all__ = [
     "FIXTURES_DIR",
+    "KRITIK_FIXTURES_DIR",
     "RENDER_REASONS",
     "ReplayRefused",
     "Rewrite",
@@ -58,6 +59,8 @@ __all__ = [
 ]
 
 FIXTURES_DIR: Final = REPO_ROOT / "tests" / "fixtures" / "golden_cards"
+KRITIK_FIXTURES_DIR: Final = REPO_ROOT / "tests" / "fixtures" / "golden_cards_kritik"
+"""`v1-e09-t24`'s separate set: its renders are goldens too."""
 EXPECTED_RENDER: Final = label.EXPECTED_RENDER_NAME
 EXPECTED_CARD: Final = "expected.json"
 CASE: Final = "case.json"

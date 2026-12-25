@@ -896,11 +896,14 @@ def _has_text_key(value: Any) -> bool:
     return False
 
 
-def expected_structure_problems(expected: Mapping[str, Any], folder_name: str) -> list[str]:
+def expected_structure_problems(
+    expected: Mapping[str, Any], folder_name: str, *, kritik: bool = False
+) -> list[str]:
     """What a committed `expected.json` lacks or holds that it may not. Empty when it is whole.
 
     It holds offsets into the recorded snapshot and the team's own tag, cite and research need,
-    never evidence text (the spec's forbidden list): any key naming text is refused.
+    never evidence text (the spec's forbidden list): any key naming text is refused. `kritik` is for the
+    kritik set, the only one whose labels run through a break and list it.
     """
     problems: list[str] = []
     if expected.get("format") != EXPECTED_FORMAT:
@@ -909,6 +912,8 @@ def expected_structure_problems(expected: Mapping[str, Any], folder_name: str) -
         problems.append("case_id is not the folder's name")
     if set(expected) - {_BREAKS_KEY} != _EXPECTED_KEYS:
         problems.append(f"keys are not exactly {', '.join(sorted(_EXPECTED_KEYS))}")
+    if _BREAKS_KEY in expected and not kritik:
+        problems.append("breaks are the kritik set's only")
     if _has_text_key(dict(expected)):
         problems.append("a key names evidence text; expected.json holds offsets only")
     for name in ("tag", "research_need"):

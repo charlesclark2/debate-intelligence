@@ -14,6 +14,7 @@ by hand, and so is each break's length.
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -135,7 +136,7 @@ def test_a_card_with_small_breaks_is_one_passage_and_every_break_is_listed(
         _break(_at("marked", "Footnote 13"), 0),
         _break([hyphen, hyphen + 1], 0),
     ]
-    assert snaps.expected_structure_problems(expected, world.case_for("marked")) == []
+    assert snaps.expected_structure_problems(expected, world.case_for("marked"), kritik=True) == []
     lines = out.splitlines()
     first = next(
         n for n, line in enumerate(lines) if line.startswith(f"{world.case_for('marked')}: 1 segments")
@@ -189,6 +190,20 @@ def test_the_operators_check_accepts_the_listed_breaks_and_no_others(
         path.write_text(json.dumps(document), encoding="utf-8")
         world.check()
         assert f"snapshot: {case_id}: {golden.NOT_REPRODUCED}" in capsys.readouterr().out
+
+
+def test_the_main_set_takes_no_listed_break(world: World) -> None:
+    """The ruling is for the kritik set only: the same case in another folder fails both checks."""
+    _label(world)
+    case_id = world.case_for("marked")
+    main = world.fixtures.with_name("golden_cards")
+    shutil.copytree(world.fixtures / case_id, main / case_id)
+
+    assert golden.check_snapshots(world.fixtures, world.snapshots).evidence_reproduced == 2
+    assert golden.check_snapshots(main, world.snapshots).problems == [(case_id, golden.NOT_REPRODUCED)]
+    assert "breaks are the kritik set's only" in snaps.expected_structure_problems(
+        _expected(world, "marked"), case_id
+    )
 
 
 # ------------------------------------------------------------------------------------------------

@@ -4,7 +4,7 @@ The product owner's ruling of 2026-11-14 replaced the roster denylist with the c
 attestation: the corpus takes only cards the coach cut or re-cut, and the coach reviews each for
 names. The denylist is optional and off by default.
 
-* **The committed fixtures.** Every `.docx` under `tests/fixtures/golden_cards/` carries no author,
+* **The committed fixtures.** Every `.docx` in the golden corpus and the kritik set carries no author,
   last editor, company or manager, no comment or people part, and no tracked-change author but
   `Redacted`, and every case carries the coach's attestation, checked here on every run.
 * **The tooling, on invented files.** A team file built in memory hides an invented name in every
@@ -48,6 +48,8 @@ from debate_core.integrations.docx_file_writer.package_writer import write_packa
 from debate_core.integrations.docx_parser import DebateDocxParser  # noqa: E402
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "golden_cards"
+KRITIK_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "golden_cards_kritik"
+BOTH_SETS = pytest.mark.parametrize("fixtures", [FIXTURES, KRITIK_FIXTURES], ids=lambda path: path.name)
 TEST_KEY = b"a test key that is not the operator's".ljust(32, b".")
 IMPORTED_ON = date(2026, 11, 13)
 
@@ -122,9 +124,10 @@ def _all_bytes(package: Path) -> bytes:
 # ------------------------------------------------------------------------------------------------
 
 
-def test_every_committed_fixture_docx_carries_no_author_metadata() -> None:
-    packages = sorted(FIXTURES.rglob("*.docx"))
-    cases = sorted(FIXTURES.glob(f"*/{golden.CASE_NAME}"))
+@BOTH_SETS
+def test_every_committed_fixture_docx_carries_no_author_metadata(fixtures: Path) -> None:
+    packages = sorted(fixtures.rglob("*.docx"))
+    cases = sorted(fixtures.glob(f"*/{golden.CASE_NAME}"))
 
     # Not vacuous by accident: every case has its excerpt, and no document is outside a case or
     # named anything but the excerpt or the expected render.
@@ -136,27 +139,40 @@ def test_every_committed_fixture_docx_carries_no_author_metadata() -> None:
     # The excerpt carries no author at all; the render only the renderer's own name and manifest.
     assert [
         (
-            path.relative_to(FIXTURES).as_posix(),
+            path.relative_to(fixtures).as_posix(),
             golden.metadata_problems(path.read_bytes(), rendered=path.name == golden.EXPECTED_RENDER_NAME),
         )
         for path in packages
-    ] == [(path.relative_to(FIXTURES).as_posix(), []) for path in packages]
+    ] == [(path.relative_to(fixtures).as_posix(), []) for path in packages]
 
 
-def test_the_committed_index_is_what_the_importer_writes() -> None:
-    assert (FIXTURES / golden.INDEX_NAME).read_text(encoding="utf-8") == golden.render_index(FIXTURES)
+@BOTH_SETS
+def test_the_committed_index_is_what_the_importer_writes(fixtures: Path) -> None:
+    assert (fixtures / golden.INDEX_NAME).read_text(encoding="utf-8") == golden.render_index(fixtures)
 
 
-def test_every_committed_case_carries_the_coachs_attestation() -> None:
-    cases = sorted(FIXTURES.glob(f"*/{golden.CASE_NAME}"))
+@BOTH_SETS
+def test_every_committed_case_carries_the_coachs_attestation(fixtures: Path) -> None:
+    cases = sorted(fixtures.glob(f"*/{golden.CASE_NAME}"))
     assert sorted(path.parent for path in cases) == sorted(
-        path for path in FIXTURES.iterdir() if path.is_dir()
+        path for path in fixtures.iterdir() if path.is_dir()
     )
     assert [
         path.parent.name
         for path in cases
         if json.loads(path.read_text(encoding="utf-8")).get("coach_cut_and_reviewed_for_names") is not True
     ] == []
+
+
+@BOTH_SETS
+def test_no_committed_cite_carries_a_cutters_mark(fixtures: Path) -> None:
+    """A cite whose bracket closes after the mark kept the cutter's initials until v1-e09-t24."""
+    kept = [
+        f"{path.parent.name}/{path.name}"
+        for path in sorted(fixtures.glob(f"*/{golden.EXPECTED_NAME}"))
+        if golden._carries_a_mark(json.loads(path.read_text(encoding="utf-8"))["cite"]["full_cite"])
+    ]
+    assert kept == []
 
 
 # ------------------------------------------------------------------------------------------------

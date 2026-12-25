@@ -30,6 +30,17 @@ spec:
     derived under a new extractor version, and older snapshots still verify.
     (PM amendment 2026-12-23.) v1-e09-t44 goes first. It keeps boxed and set-off text in its place
     and adds a check for text the snapshot lacks, so this task starts from its extractor.
+    (PM amendment 2026-12-25, from v1-e09-t44's report.) **Formulas.** On a web page a formula can
+    come out as code: one card has `\(6\sigma\)` where the page shows 6σ. A formula on its own line
+    was lost on 2 stored pages. A formula in a sentence reads as the page shows it when plain
+    characters can say it, by the page's own text for it and never by a guess. One that they cannot
+    say stays in its place in a form the snapshot marks as a formula. None is lost without a word.
+    The verifier compares a card with its own snapshot, so older cards are not affected.
+    **What the coach ruled there** settles two points above: headings are part of the article and
+    captions are not, so no caption is left to label. PDFs are v1-e09-t53's.
+    **Golden set version 2 keeps its snapshots** while v1-e09-t48 and v1-e09-t49 score on it. The
+    golden articles are measured under the new extractor beside the set, and their snapshots are
+    re-derived in its next version (v1-e09-t39).
   priority: 2
   constraints:
     packages:
@@ -63,6 +74,11 @@ spec:
         extraction recall on the extraction-only cases (team cards with their snapshots, no
         labels, re-imported by the operator from the local team files) is better overall, both
         recorded in docs/data.
+    # PM amendment, 2026-12-25 (v1-e09-t44's follow-up).
+    - id: ac3
+      description: >-
+        A formula in a sentence reads as its page shows it, or is marked as a formula, and one on
+        its own line is kept in its place, by tests on made-up pages shown failing first.
 status:
   phase: Pending
 ---

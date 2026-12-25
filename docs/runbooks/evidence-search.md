@@ -2686,8 +2686,8 @@ for.
 | 12: IT request sent; confirmed and date | n/a | |
 | Landscape pages: the read grant's apply (`0 added, 1 changed`); deploy digest | | |
 | Landscape pages: the coach saw the hspolicy26 report and its school view; the `landscape-viewed` lines | | |
-| Temporary storage at 10,240 MB: the plan's last line, read by the PM; the apply's line and date | | |
-| Temporary storage at 10,240 MB: the read-back (`10240 2048 30 Successful`, `10`); on dev, a search with no season and one with `hspolicy25` returned results | | |
+| Temporary storage at 10,240 MB: the plan's last line, read by the PM; the apply's line and date | 2026-12-22: 0 to add, 1 to change, 0 to destroy; applied the same | 2026-12-25, in the cut worker's first apply: 17 to add, 4 to change, 0 to destroy, this setting the tub function's only change; applied the same |
+| Temporary storage at 10,240 MB: the read-back (`10240 2048 30 Successful`, `10`); on dev, a search with no season and one with `hspolicy25` returned results | `10240 2048 30 Successful`, `10`; both searches returned results | `10240`, `Successful`; the plan left the memory, timeout and concurrency unchanged |
 
 ## Rolling back a deploy
 

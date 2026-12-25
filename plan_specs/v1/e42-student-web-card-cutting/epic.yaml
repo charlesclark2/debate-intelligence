@@ -264,6 +264,7 @@ spec:
       - t09
       - ext-v1-e09-t17-card-type-guidance-oracle-experiment
       - ext-v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      - ext-v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t04-cut-pages reports phase Succeeded

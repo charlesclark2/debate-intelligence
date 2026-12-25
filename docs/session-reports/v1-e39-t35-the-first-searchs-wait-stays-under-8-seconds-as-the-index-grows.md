@@ -1306,3 +1306,9 @@ Not a review; nothing above is changed. From the operator's output of that day.
 The function and the image are one commit, so both are at format 5 and at one parser version; the runbook's format
 check was left out for that reason. The Mac's everyday `debate-research` is `v1.2.0-dev.7` too, installed after the
 function's deploy. The published index is still format 4. The Goal stays `InProgress` for ac3.
+
+### PM record, 2026-12-25: prod's function reads format 5
+
+Not a review; nothing above is changed. After `v1-e39-t37`'s prod apply, prod's function was deployed from `main` at
+`f325570` and answers `/healthz`. The coach signed in, searched and opened a card. No format 5 index is published
+to prod yet. ac3 is dev's round and is still open, so the Goal stays `InProgress`.

@@ -41,6 +41,8 @@ spec:
     gate refuses a pin that guides a type with none. If v1-e09-t51 is done by then, the coach is asked
     whether its cards join this version, with the split and type fixed there before any score. This
     task does not wait for it.
+    **Extraction.** Snapshots re-derived under a newer extractor, from v1-e09-t21 or v1-e09-t53, come
+    into the golden set with this version and not before.
     Before the report and after any sync, run the whole affected set to the end (hard_stop.py
     600 affected_tests.py --run --slow).
   priority: 3

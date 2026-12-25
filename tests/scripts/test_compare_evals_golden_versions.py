@@ -555,7 +555,7 @@ def test_new_floors_are_refused_without_a_ruling_of_their_own(at_main: str, at_h
 # The committed files -----------------------------------------------------------------------------
 
 
-def test_the_committed_floors_are_version_1_s_and_the_committed_baseline_is_too() -> None:
+def test_the_committed_baseline_is_on_the_current_version_and_the_floors_are_version_1_s() -> None:
     root = Path(__file__).resolve().parents[2]
     versions = ce.parse_golden_sets((root / ce.GOLDEN_SETS_FILE).read_text(encoding="utf-8"))
     floors = ce.parse_thresholds((root / ce.THRESHOLDS_FILE).read_text(encoding="utf-8"))
@@ -563,7 +563,7 @@ def test_the_committed_floors_are_version_1_s_and_the_committed_baseline_is_too(
     report = promoted["task_classes"]["complex_reasoning"]["golden_evaluation"]["report"]
 
     assert (versions.current, floors.floors_version, floors.floors_ruled) == (2, 1, None)
-    assert versions.version_of(json.loads((root / report).read_text(encoding="utf-8"))) == 1
+    assert versions.version_of(json.loads((root / report).read_text(encoding="utf-8"))) == 2
     assert versions.split_digests[2] == hashlib.sha256((root / ce.SPLIT_FILE).read_bytes()).hexdigest()
 
 

@@ -315,9 +315,10 @@ version 2 (v1-e09-t37, the PM's rulings of 2026-12-22). The check never compares
 baseline moves it refuses every change to a card prompt, its route or its repair prompt. A promotion that changes none
 of them passes as before, and the summary says the baseline is version 1's.
 
-**Nothing is recorded until a card promotion is planned.** The recording costs **about $2.04**, what the version 1
-report cost: all 30 cards, one sample, card.select and card.markup 1.1.0 on Sonnet 4.6. The saved version 1
-answers cannot be reused, because their repairs carried an answer schema that has changed since.
+**Version 2's recording is made** (`v1-e09-t48`, 2026-12-25). It cost **$1.78**: all 30 cards, one sample, card.select
+and card.markup 1.1.0 on Sonnet 4.6. `config/promoted.yaml` on `dev` names its report, so step 1 below is done and is not
+run again: a second recording would be a second sample. The saved version 1 answers could not be reused, because their
+repairs carried an answer schema that has changed since.
 
 **When** (the PM's ruling of 2026-12-24): after v1.1.0 is tagged, from a checkout that has `v1-e09-t43`. That task joins a
 cut's passages into one before card.markup sees them, so a recording made without it asks different questions from the

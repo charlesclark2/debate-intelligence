@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t48-prods-baseline-on-golden-set-version-2.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t48-prods-baseline-on-golden-set-version-2.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t48-prods-baseline-on-golden-set-version-2` |
-| Session status | IN PROGRESS: recorded, replayed and named. Waiting for the PM's ruling on the event floors <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the session's work is done. ac3 needs the operator's promotion, so the phase stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -14,9 +14,11 @@
 30 cards, one sample, `card.select` and `card.markup` 1.1.0 on Sonnet 4.6 on Bedrock, for **$1.78**. No card was refused,
 missing or unsupported. No card pin, route, repair prompt or prompt changed.
 
-* **First for the PM:** the event floors, [below](#question-for-the-pm-the-event-floors). `config/eval_thresholds.yaml` is
-  untouched until the ruling.
-* **The gate already passes this branch as a baseline-only promotion**, run locally against `main`.
+* **The event floors are version 2's,** by the PM's ruling of 2026-12-25: the baseline less 5 points, rounded down.
+* **What is open is ac3,** the promotion to `main`. Run locally, the gate passes this branch as a baseline-only promotion
+  with the `coach-approved` label, and fails without it, as the spec expects.
+* **Look at this first:** LD's selection floor is close enough that a sound candidate can fail on it
+  ([below](#the-event-floors-and-the-ld-risk)).
 
 ## The recording
 
@@ -39,9 +41,9 @@ The two columns are not a comparison of quality: the cards differ, and version 1
 * The passages were counted from the saved `card.select` answers before the join, the last answer the guard accepted
   for each card.
 
-## Question for the PM: the event floors
+## The event floors, and the LD risk
 
-The rule is the baseline less 5 points, rounded down.
+**Ruled A (PM, 2026-12-25):** the six floors as the existing rule gives them.
 
 | Event | Cards | Selection F1 | Floor | Underline recall | Floor |
 |---|---|---|---|---|---|
@@ -49,61 +51,82 @@ The rule is the baseline less 5 points, rounded down.
 | LD | 9 | 0.718 | **0.66** | 0.364 | **0.31** |
 | PF | 14 | 0.465 | **0.41** | 0.321 | **0.27** |
 
-**The LD selection floor is inside the spread between recordings.** `card.select` 1.4.0 with `card.markup` 1.1.0 was
-recorded three times on version 2, and scored 0.707, 0.721 and 0.596 on LD. The third would fail 0.66. Every other event
-figure passes, in all seven committed version 2 reports of split `all`: this one, those three, and three with
+**The risk: LD's selection floor is inside the spread between recordings.** `card.select` 1.4.0 with `card.markup` 1.1.0
+was recorded three times on version 2, and scored **0.707, 0.721 and 0.596** on LD. The third is under 0.66. Every other
+event figure passes, in all seven committed version 2 reports of split `all`: this one, those three, and three with
 `card.markup` 2.0.0.
 
-* **A (recommended). The six floors as the rule gives them.** The gate is meant to refuse too often, not too seldom.
-  The cost: a sound candidate can fail on one LD recording, and it is not recorded again in the hope of passing.
-* **B. The same, with LD selection F1 at 0.59.** All seven committed reports would pass. It departs from the rule, and the
-  figure is chosen to fit reports already seen.
+* **A candidate that fails on LD alone comes to the PM with its per-card scores.** It is not recorded again in the hope of
+  passing, and no floor is lowered to fit it. The runbook now says so.
+* **B, LD selection F1 at 0.59, was refused:** it fits a floor to reports already seen.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `prods-baseline-on-golden-set-version-2` | In progress | The report is in. The floors wait for the PM, the promotion for the operator |
+| `prods-baseline-on-golden-set-version-2` | In progress | The report and the ruled floors are in. The promotion is the operator's |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1 the report is committed and named | PASS | The replay and an `--as-recorded` replay both reproduce it, exit 0. Every string in it is an ID, enum, digest, version or date. Figures above |
-| ac2 the PM's floors | NOT RUN | Proposed above; waits for the ruling |
-| ac3 the gate passes, and the report and floors are on `main` | NOT RUN | The operator's promotion. Preview: `compare_evals.py gate --main-ref refs/remotes/origin/main --head-ref HEAD` → pass, "A baseline-only promotion" |
-| Node: `tests/scripts/test_compare_evals.py` | PASS | In a run of the card span, gate, manifest and routing tests: 996 passed |
+| ac2 the PM's floors | PASS | `config/eval_thresholds.yaml`: `golden_set_version: 2`, `ruled: {by: the PM, date: 2026-12-25}`, the six figures. Two tests hold them |
+| ac3 the gate passes, and the report and floors are on `main` | NOT RUN | It is the operator's promotion, after this branch merges. Preview against `main`: `compare_evals.py gate --main-ref refs/remotes/origin/main --head-ref HEAD` → fails for the missing label alone; with `--labels-json '["coach-approved"]'` → pass, "A baseline-only promotion" |
+| Node: `tests/scripts/test_compare_evals.py` | PASS | Run with the gate's two other test files: 203 passed |
+
+**Other checks**
+
+| Check | Result |
+|---|---|
+| Affected set, `--run --slow` | 264 files: `8564 passed, 2 xfailed in 317.78s`, then its 1 slow test passed. Exit 0. The 2 expected failures are the parser's, not this task's |
+| `pyright`, whole project | 0 errors |
+| `ruff check`, `ruff format --check` | clean |
+| `lint-imports` | 24 kept, 0 broken |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | OK |
+
+**Left to CI:** `tests/smoke` and the CLI's `bucket_mode` tests. This branch changes no file in either.
 
 ## Files changed
 
 * **`tests/evals/baselines/card_spans`:** the report and its Markdown.
 * **`config/promoted.yaml`:** `golden_evaluation.report` and the comment about it. No pin.
-* **Tests that pin the promoted report or list the committed ones:** `test_card_span_runner.py`, `test_dev_routing.py`,
-  `test_promotion_manifest.py`, `test_compare_evals_golden_versions.py`.
+* **`config/eval_thresholds.yaml`:** the floors, their golden set version and the ruling.
+* **Tests that pin the promoted report, the floors or the list of committed reports:** `test_compare_evals.py`,
+  `test_compare_evals_golden_versions.py`, `test_card_span_runner.py`, `test_dev_routing.py`, `test_promotion_manifest.py`.
 * **Documents:** the promotion runbook, `card-span-committed-reports.md`, `golden-set-versions.md`.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 (the parametrized checks of committed reports take in one more) | 0 | under 1 |
+| 1 | 1 | under 1 |
+
+The one added replaces the one removed, which held version 1 reports to version 1's floors. It shows prod's baseline meeting
+the new floors, and the 0.596 recording failing on LD selection alone.
 
 ## Deviations from the spec
 
-1. **Four test files outside the spec's packages.** They pin which report is promoted and list every committed one, so they
-   fail when the report is named. `test_dev_routing.py` no longer checks that the version 1 report is the promoted one:
-   its rule was made on that report, and `test_promotion_manifest.py` holds the promoted name.
+1. **Five test files outside the spec's packages.** They pin which report is promoted and list every committed one, so they
+   fail when the report is named, or they hold the floors. `test_dev_routing.py` no longer checks that the version 1
+   report is the promoted one: its rule was made on that report, and `test_promotion_manifest.py` holds the promoted name.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The coach's share is of the coach's own cuts.** Of the text the model selected, the coach underlined 0.325.
+* **Version 1's report stays committed** as the record of what `v1-e09-t11` promoted.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
-
-None.
+1. **Merge this into `dev`, marked partial.** ac3 cannot pass before the promotion.
+2. **Then the promotion to `main`,** by [dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md), not on a Wednesday:
+   * `dev` must hold no change to a card pin, a prod card route or the repair prompt, and no typed pin. A baseline-only
+     promotion with one is refused.
+   * It needs the `coach-approved` label, because it carries new floors and `card.markup` files `main` does not have. Only
+     Charlie applies it, once the coach has agreed.
+   * The `prompt-promotion` summary should say "A baseline-only promotion", from the version 1 report to the
+     `__golden-2` one.
+3. **After it,** ac3 is met and the Goal can be set to `Succeeded`.
 
 ## Follow-up work
 

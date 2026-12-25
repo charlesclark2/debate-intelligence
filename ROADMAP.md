@@ -65,11 +65,11 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 108 | 93 | 396 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 50 | 30 | 242 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 53 | 31 | 257 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 29 | 175 |
-| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 38 | 30 | 119 |
+| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 38 | 31 | 119 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 98 | 65 | 188 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 13 | 4 | 71 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 13 | 5 | 71 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -586,7 +586,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [End-to-end recorded suite](plan_specs/v1/e09-v1-quality-pilot/t05-e2e-fixture-suite.yaml) `v1-e09-t05-e2e-fixture-suite` | Succeeded | 1 | 12.0 |
 | [Packaging and release workflow](plan_specs/v1/e09-v1-quality-pilot/t06-packaging-release.yaml) `v1-e09-t06-packaging-release` | Succeeded | 2 | 6.0 |
 | [Student/coach guide and team pilot](plan_specs/v1/e09-v1-quality-pilot/t07-team-pilot.yaml) `v1-e09-t07-team-pilot` | Cancelled | 2 | 14.0 |
-| [Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose](plan_specs/v1/e09-v1-quality-pilot/t08-card-selection-routes-to-sonnet-4-6.yaml) `v1-e09-t08-card-selection-routes-to-sonnet-4-6` | InProgress | 1 | 2.0 |
+| [Card selection routes to Sonnet 4.6 in dev and prod, the model the golden evaluation chose](plan_specs/v1/e09-v1-quality-pilot/t08-card-selection-routes-to-sonnet-4-6.yaml) `v1-e09-t08-card-selection-routes-to-sonnet-4-6` | Succeeded | 1 | 2.0 |
 | [The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split](plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml) `v1-e09-t09-card-prompts-cut-what-the-coach-cuts` | Succeeded | 1 | 4.0 |
 | [Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused](plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) `v1-e09-t10-overlapping-underlines-merged-before-the-guard` | Succeeded | 2 | 3.0 |
 | [card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them](plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml) `v1-e09-t11-card-prompts-1-1-0-promoted` | Succeeded | 2 | 2.0 |
@@ -626,9 +626,12 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Code stretches the phrases Sonnet 5.6 underlines to whole sentences, tested once on held-out](plan_specs/v1/e09-v1-quality-pilot/t45-an-underlined-phrase-grows-to-its-sentence.yaml) `v1-e09-t45-an-underlined-phrase-grows-to-its-sentence` | Pending | 2 | 4.0 |
 | [On longer cards, the cut holds more of the argument the coach underlined](plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml) `v1-e09-t46-longer-cards-hold-the-coachs-whole-argument` | Pending | 3 | 6.0 |
 | [The promotion gate refuses a typed pin that guides a card type with no golden case](plan_specs/v1/e09-v1-quality-pilot/t47-the-gate-refuses-a-card-type-nothing-measured.yaml) `v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured` | Pending | 1 | 2.0 |
-| [Prod's baseline is recorded on version 2 of the golden set and promoted by itself](plan_specs/v1/e09-v1-quality-pilot/t48-prods-baseline-on-golden-set-version-2.yaml) `v1-e09-t48-prods-baseline-on-golden-set-version-2` | Pending | 3 | 3.0 |
+| [Prod's baseline is recorded on version 2 of the golden set and promoted by itself](plan_specs/v1/e09-v1-quality-pilot/t48-prods-baseline-on-golden-set-version-2.yaml) `v1-e09-t48-prods-baseline-on-golden-set-version-2` | InProgress | 3 | 3.0 |
 | [card.select 1.1.1, which cuts one passage, is measured with card.markup 2.0.0 on prod's model](plan_specs/v1/e09-v1-quality-pilot/t49-card-select-1-1-1-measured-with-markup-2-0-0.yaml) `v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0` | Pending | 4 | 6.0 |
 | [Prod's own settings file may hold a Claude API key, and only the card prompts may use it](plan_specs/v1/e09-v1-quality-pilot/t50-prods-settings-file-allows-the-claude-key.yaml) `v1-e09-t50-prods-settings-file-allows-the-claude-key` | Blocked | 3 | 4.0 |
+| [The kritik guidance is tested on new kritik cards that it was not drafted from](plan_specs/v1/e09-v1-quality-pilot/t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from.yaml) `v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from` | Pending | 1 | 4.0 |
+| [An author's credentials are looked for by name when no linked page states them](plan_specs/v1/e09-v1-quality-pilot/t52-credentials-found-by-a-search-for-the-author.yaml) `v1-e09-t52-credentials-found-by-a-search-for-the-author` | Pending | 1 | 5.0 |
+| [Footnotes and running lines come out of a PDF's passages, and nothing the author wrote in the body is lost](plan_specs/v1/e09-v1-quality-pilot/t53-footnotes-come-out-of-pdf-passages.yaml) `v1-e09-t53-footnotes-come-out-of-pdf-passages` | Pending | 2 | 6.0 |
 
 
 ### v1.6 — Public team website
@@ -730,7 +733,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [The dev journey checks that the card page's provenance line names its season](plan_specs/v1/e39-evidence-search-pilot/t34-dev-journey-checks-the-provenance-lines-season.yaml) `v1-e39-t34-dev-journey-checks-the-provenance-lines-season` | Pending | 1 | 1.0 |
 | [The first search after a cold start stays under 8 seconds as the index grows](plan_specs/v1/e39-evidence-search-pilot/t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows.yaml) `v1-e39-t35-the-first-searchs-wait-stays-under-8-seconds-as-the-index-grows` | InProgress | 1 | 6.0 |
 | [The weekly run warns of the compressed index at ADR-0019's 800 MB trigger](plan_specs/v1/e39-evidence-search-pilot/t36-the-compressed-index-warning-moves-to-800-mb.yaml) `v1-e39-t36-the-compressed-index-warning-moves-to-800-mb` | Succeeded | 1 | 1.0 |
-| [The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held](plan_specs/v1/e39-evidence-search-pilot/t37-function-temporary-storage-raised-to-10240-mb.yaml) `v1-e39-t37-function-temporary-storage-raised-to-10240-mb` | InProgress | 3 | 2.0 |
+| [The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held](plan_specs/v1/e39-evidence-search-pilot/t37-function-temporary-storage-raised-to-10240-mb.yaml) `v1-e39-t37-function-temporary-storage-raised-to-10240-mb` | Succeeded | 3 | 2.0 |
 | [The tub's cookie keys stay out of Terraform state, and both keys are replaced in dev and prod](plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml) `v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state` | Pending | 2 | 3.0 |
 
 
@@ -858,11 +861,11 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [ADR-0021: students cut a card on the tub, its jobs, spend caps, sign-in and data use](plan_specs/v1/e42-student-web-card-cutting/t01-web-cutting-adr-and-proposal.yaml) `v1-e42-t01-web-cutting-adr-and-proposal` | Succeeded | 3 | 4.0 |
 | [A cut job: the tub accepts a sentence or a link, runs find and cut in a worker, and keeps the result](plan_specs/v1/e42-student-web-card-cutting/t02-cut-jobs-api-and-runner.yaml) `v1-e42-t02-cut-jobs-api-and-runner` | Succeeded | 3 | 8.0 |
 | [Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop](plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) `v1-e42-t03-spend-caps-and-rate-limits` | Succeeded | 2 | 6.0 |
-| [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Pending | 5 | 6.0 |
+| [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Pending | 6 | 6.0 |
 | [Smoke checks and an operator-run dev journey for web cutting](plan_specs/v1/e42-student-web-card-cutting/t05-web-cutting-smoke-and-dev-journey.yaml) `v1-e42-t05-web-cutting-smoke-and-dev-journey` | Pending | 1 | 3.0 |
 | [The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 6 | 2.0 |
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
-| [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | InProgress | 1 | 8.0 |
+| [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Succeeded | 1 | 8.0 |
 | [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Pending | 2 | 8.0 |
 | [A student's web card carries the author's credentials, as the coach's cuts do](plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) `v1-e42-t10-a-students-card-carries-the-authors-credentials` | Pending | 2 | 6.0 |
 | [The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod](plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml) `v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt` | Pending | 3 | 3.0 |

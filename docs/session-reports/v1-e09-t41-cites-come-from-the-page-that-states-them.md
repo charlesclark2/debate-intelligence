@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t41-cites-come-from-the-page-that-states-them.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t41-cites-come-from-the-page-that-states-them.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t41-cites-come-from-the-page-that-states-them` |
-| Session status | PARTIAL: built and tested; waits for the coach to confirm the gold and the operator to record the model step |
+| Session status | COMPLETE |
 
 ## Summary
 
@@ -14,11 +14,14 @@ All five fixes are built as ruled on 2026-12-24. An arXiv link takes its cite fr
 the model step can no longer undo right authors, and report PDFs, the author tag and reference dates are read
 as the spec asks.
 
-On the 30 golden cards, with no model, no field falls and the cite score goes from 0.672 to 0.678. The second
-set has no score to report until the coach confirms its gold.
+**On the second set the cite score rises from 0.667 to 0.862**, +0.195 with an interval of [+0.054, +0.366], and no
+card's score falls. On the 30 golden cards it goes from 0.749 to 0.756, and no field falls. Every integrity count is 0.
 
-**The Goal stays `InProgress`.** Two criteria need other people: the coach's confirmation (ac1) and three
-recordings by the operator, about $0.11 in all (ac4).
+The second set shows these faults fixed. It does not show the accuracy to expect: its 13 pages were picked because
+their cites were wrong, and the fixes were written while looking at them.
+
+The coach confirmed the gold and the operator recorded the model step on 2026-12-24, so every criterion passes and
+the Goal is `Succeeded`.
 
 The second set's sources are not in this repository. Cases are named here by number only. The key, the gold
 and the first draft of this report are on the operator's Mac, outside every checkout.
@@ -53,7 +56,7 @@ to it. They ran today's harvester on the stored bytes of the 13 pages behind the
 | P10, C6 | The sources stay out of the repository. The gold stays on the Mac, and CI does not score the set. |
 | C3 | More than ten authors print as the first plus "et al." |
 | C4, C5 | Settled, in the private gold. |
-| C1 | Open: the coach still has to confirm the marked values that are not from arXiv. No final score on this set until then. |
+| C1 | The arXiv values were settled from the three saved pages. The coach confirmed the rest on 2026-12-24. |
 
 ## What was built
 
@@ -74,10 +77,10 @@ rules apply. Students' web cuts are unchanged (P9).
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the proposal is ruled on, and the coach confirms the second set's gold | NOT RUN | The rulings are above. The arXiv values are settled from the three saved pages. None of the 13 gold cites is confirmed yet, and six carry a value to check (cases 03, 04, 06, 07, 09, 11). |
+| ac1: the proposal is ruled on, and the coach confirms the second set's gold | PASS | The rulings are above. The coach confirmed all 13 gold cites on 2026-12-24, after checking the six with a marked value (cases 03, 04, 06, 07, 09, 11). A run now reports 0 unconfirmed. |
 | ac2: every form of an arXiv link takes its cite from the abstract page, and an unreadable one leaves the cut working with a warning, by tests shown failing first | PASS | `test_arxiv_cites.py`: 11 of 12 cases failed before the service was wired, each for a missing value or warning. The twelfth (a user's own text) passed and stays as a guard. `test_arxiv_links.py` covers the link forms and look-alike hosts. Two tests in `test_cut_command.py` cut through the real command: one page asked for once across two cuts, and one refused with HTTP 403. With the link rule switched off in a scratch copy, the seven real link forms and both `cut` tests fail; the eight other link cases expect no link or test the address, and pass. |
 | ac3: the model cannot replace verified authors as described and can still correct one; the author tag, a PDF's first page and reference dates are read, by tests shown failing first | PASS | Run against the unchanged code: 22 failed and 247 passed. 19 failed for the reason they name. Three expected the wrong field list and were corrected. |
-| ac4: the second set's score rises over today's; no golden field falls by more than 0.02; integrity 0; figures in `docs/data/cite-accuracy.md` | NOT RUN | Done without the model: no golden field falls (title +0.033, the rest 0) and integrity is 0 on both sets. Still needed: the operator's three recordings and the confirmed gold. |
+| ac4: the second set's score rises over today's; no golden field falls by more than 0.02; integrity 0; figures in `docs/data/cite-accuracy.md` | PASS | `run_cite_eval.py --compare`: second set 0.667 → 0.862, +0.195 [+0.054, +0.366]. Golden cards, against `cite.choose-1.0.0__all.json`: title +0.033, every other field 0. Integrity 0 in all four reports. The figures are in [`docs/data/cite-accuracy.md`](../data/cite-accuracy.md#cites-from-the-page-that-states-them-v1-e09-t41). The prompt's version did not change. |
 | Node command: `uv run pytest packages/debate_core/tests tests/evals -k "cite or citation or harvest"` | PASS | 1,699 passed, 2 expected failures, in 19 s (run with four workers). |
 
 ### Deliberate breaks
@@ -133,31 +136,17 @@ the author, since ruling P7 needs that, and the two pinned lists above. The new 
 
 ## The operator's recordings
 
-Run them in this order, on any day, each from this task's worktree. Each calls Haiku 4.5 on dev and stops before any call if dev's settings are
-overridden in the shell or the AWS session has expired. Success is a `record exit=0` line. If one stops part way,
-run it again: it asks only for what is missing. The first two print a provisional score, which is not to be
-quoted. Each should take a minute or two.
+Three recordings of `cite.choose` 1.0.0 on dev's Haiku 4.5, 2026-12-24. Each ended `record exit=0`, and the session
+replayed each one offline to identical cards and scores.
 
-**1. The second set as cited before the fixes** (13 cards, capped at $0.25). It makes a second checkout at the
-commit before any fix.
+| Recording | Arm | Code | New answers |
+|---|---|---|---|
+| The second set before the fixes | `today` | `2427b7a` | 13 |
+| The second set after them | `after-the-fixes` | `c51156b` | 8 |
+| The golden cards | `cite.choose-1.0.0-from-the-page-that-states-it` | `c51156b` | 1 (ld-009) |
 
-```zsh
-git worktree add --detach ../v1-e09-t41-before-the-fixes 2427b7a
-cd ../v1-e09-t41-before-the-fixes && uv sync --frozen --quiet --all-packages
-if [ "$(git rev-parse --short=7 HEAD)" != 2427b7a ]; then echo "STOP: this is not the checkout from before the fixes"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ settings are set in this shell"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: run aws sso login --sso-session debate, then this again"; else uv run --frozen scripts/run_cite_eval.py --set arxiv-and-reports --arm today --choose 1.0.0 --model-mode fill --max-cost 0.25; echo "record exit=$?"; fi
-```
-
-**2. The second set after the fixes** (up to 13 cards, capped at $0.25).
-
-```zsh
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ settings are set in this shell"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: run aws sso login --sso-session debate, then this again"; else uv run --frozen scripts/run_cite_eval.py --set arxiv-and-reports --arm after-the-fixes --choose 1.0.0 --model-mode fill --max-cost 0.25; echo "record exit=$?"; fi
-```
-
-**3. The golden cards** (one new answer, for ld-009; the other 29 replay; capped at $0.05).
-
-```zsh
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ settings are set in this shell"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: run aws sso login --sso-session debate, then this again"; else uv run --frozen scripts/run_cite_eval.py --arm cite.choose-1.0.0-from-the-page-that-states-it --split all --choose 1.0.0 --model-mode fill --max-cost 0.05; echo "record exit=$?"; fi
-```
+They took 22 calls and 9 repairs, 83,017 tokens in and 6,403 out: about $0.12 at the prices in
+`docs/data/cite-accuracy.md`, worked out from the recorded token counts.
 
 ## PM review
 

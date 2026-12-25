@@ -318,7 +318,7 @@ v1-e09-t17's Day 1 recorded first, stood at $3.70 of its $10 after both.
 
 ## Cites from the page that states them (`v1-e09-t41`)
 
-This is the pipeline as of `2c1a298`. No model takes part in the figures below. What changed:
+This is the pipeline as of `2c1a298`. What changed:
 
 * **An arXiv link**, in any form and on ar5iv too, takes its authors, title and date from the paper's
   abstract page. The publication is `arXiv:<id>` and the date is the first submission's. A journal the
@@ -334,7 +334,7 @@ This is the pipeline as of `2c1a298`. No model takes part in the figures below. 
 
 ### The golden cards
 
-The report is `tests/evals/baselines/cites/cites-from-the-page-that-states-them__all.json`, paired here
+**Without the model.** The report is `tests/evals/baselines/cites/cites-from-the-page-that-states-them__all.json`, paired here
 against the deterministic arm.
 
 | Score, all 30 cards | Deterministic | This arm | Difference | 95% interval |
@@ -351,8 +351,20 @@ to move. Two cards changed:
 * **ld-009:** it no longer names the file's maker as its author. The author is now missing, so its score
   stays 0.
 
-The model arm stands at 0.749 until the operator records one new `cite.choose` answer. The other 29 cards
-replay from the answers already recorded. ld-009 does not, because its call no longer offers the file's maker.
+**With the model step** (`cite.choose` 1.0.0, unchanged). The operator recorded one new answer on 2026-12-24,
+for ld-009, whose call no longer offers the file's maker. The other 29 cards replay from the answers recorded for
+`v1-e09-t20`. The report is `tests/evals/baselines/cites/cite.choose-1.0.0-from-the-page-that-states-it__all.json`,
+paired against `cite.choose-1.0.0__all.json`.
+
+| Score, all 30 cards | Before | After | Difference | 95% interval |
+|---|---|---|---|---|
+| cite score (mean of the five fields) | 0.749 | **0.756** | +0.007 | not computed |
+| cite score, each card's own | 0.761 | 0.768 | +0.007 | [+0.000, +0.020] |
+| title | 0.926 | 0.959 | +0.033 | [+0.000, +0.100] |
+| author, date, publication, quals | | | 0 | [0, 0] |
+
+No field falls, every integrity count is 0, and nothing fell open. The golden cards show that nothing got worse.
+They do not show a gain.
 
 ### The second set: arXiv papers and reports
 
@@ -369,6 +381,35 @@ folder a run stops and says what is missing.
 uv run scripts/run_cite_eval.py --set arxiv-and-reports --arm today
 ```
 
-**No score is final yet.** The coach has still to confirm the gold, and every run says how many of its cites
-are unconfirmed. The scores before and after this work go here once the gold is confirmed and the operator has
-recorded the model step for both.
+The coach confirmed all 13 gold cites on 2026-12-24. The operator recorded `cite.choose` 1.0.0 for both arms the
+same day: the code before any fix (`2427b7a`) and after them (`c51156b`). Both replay offline to the same scores.
+
+| Score, 13 cards | Before | After | Difference | 95% interval |
+|---|---|---|---|---|
+| **cite score** | 0.667 | **0.862** | +0.195 | [+0.054, +0.366] |
+| author | 0.758 | 1.000 | +0.242 | [+0.022, +0.473] |
+| date | 0.846 | 0.962 | +0.115 | [+0.000, +0.308] |
+| title | 0.846 | 1.000 | +0.154 | [+0.000, +0.385] |
+| publication | 0.615 | 0.923 | +0.308 | [+0.077, +0.538] |
+| quals | 0.269 | 0.423 | +0.154 | [+0.000, +0.385] |
+
+The first author is right on 13 cards, against 10. Quals are present on 8, against 5. Every integrity count is 0,
+and nothing fell open.
+
+**Read this as the faults being fixed, not as the accuracy to expect.** The pages were picked because their cites
+were wrong, and the fixes were written while looking at the same pages.
+
+No card's score falls. The cards that changed:
+
+| Card | Cite score | What changed |
+|---|---|---|
+| 05 | 0.20 → 1.00 | author, date and publication from the abstract page; quals now written |
+| 13 | 0.20 → 1.00 | author, title and publication from the abstract page; quals now written |
+| 07 | 0.30 → 0.80 | author, date and publication from the abstract page |
+| 09 | 0.60 → 0.80 | arXiv named as the publication, not the journal |
+| 11 | 0.50 → 0.70 | title read from the report's first page |
+| 06 | 0.97 → 1.00 | the page's own author names kept, not link text |
+| 10, 12 | no change | the right authors now come from the page's author tag, verified, where the model had supplied them unverified |
+
+**What is still missed:** case 11's publication, and its date at half marks; and quals on more than half the cards,
+which is `v1-e09-t42`'s work.

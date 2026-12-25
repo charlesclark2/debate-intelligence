@@ -755,17 +755,16 @@ Outlines only. The full text is in [Tasks for the PM to file](#tasks-for-the-pm-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal sets out the four options for the CLI and web cutting, with key, policy, cost, caps and re-recording, and a numbered question and recommendation for each choice | PASS | [Proposal](#proposal) |
-| ac2: the coach's decision is recorded, with its date, before the ADR is written | PASS | [Rulings](#rulings-of-2026-12-24), as the PM relayed them, committed as `d3b5a95`; the ADR is in a later commit |
+| ac2: the coach's decision is recorded, with its date, before the ADR is written | PASS | [Rulings](#rulings-of-2026-12-24), as the PM relayed them, committed on their own; the ADR is in a later commit |
 | ac3: the ADR and the runbook state the decision, any approved policy text is ready to apply, and the build tasks are written out | PASS | [ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md); the [runbook](../runbooks/prompt-promotion.md#promoting-a-card-prompt-route); the [policy text](#policy-version-126-ready-to-apply); the [six tasks](#tasks-for-the-pm-to-file) |
-| Node: `uv run scripts/check_links.py` | PASS | `OK: 4706 relative links and anchors in 835 Markdown files` |
+| Node: `uv run scripts/check_links.py` | PASS | `OK: 4710 relative links and anchors in 848 Markdown files` |
 
 ### Checks
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `3161 passed in 233.97s (0:03:53)`, exit 0, on the final documents: 99 of 899 test files. 2 of them hold slow tests, all of which the selection leaves out, so none ran. Left to the pull request's CI: 5 files, 91 tests in `tests/smoke` and the CLI's `bucket_mode` |
-| After the last edits (this report and `bedrock-access.md` only): the tests that name that runbook or read `docs/` | `290 passed in 6.01s` |
-| After AWS's answer was recorded on 2026-12-25 (documents only): the tests that name the two runbooks, and `tests/docs` | `627 passed in 23.37s` |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, after the sync with dev at `6d17537` on 2026-12-25 | `3210 passed in 154.47s (0:02:34)`, exit 0: 100 of 900 test files. 2 of them hold slow tests, all of which the selection leaves out, so none ran. Left to the pull request's CI: 6 files, 111 tests in `tests/smoke` and the CLI's `bucket_mode`. Only this table and the report's evidence lines were edited after it |
+| `uv sync --all-packages`, before the checks | The packages moved from 1.1.0 to 1.2.0; `uv.lock` unchanged |
 | `scripts/validate_specs.py` | `OK: 792 files, 42 epics, 727 tasks, 23 releases` |
 | `scripts/check_command_blocks.py --base origin/dev` | OK |
 | `scripts/docs_index.py --check-descriptions` | OK |

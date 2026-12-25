@@ -148,6 +148,33 @@ replayed each one offline to identical cards and scores.
 They took 22 calls and 9 repairs, 83,017 tokens in and 6,403 out: about $0.12 at the prices in
 `docs/data/cite-accuracy.md`, worked out from the recorded token counts.
 
+## After the sync with `v1-e09-t43`
+
+Rebased onto `origin/dev` at `c8fe3ab` on 2026-12-25 with `scripts/task sync`, after the PM's review below. That
+brought in `v1-e09-t43`, `v1-e09-t26` and the 1.2.0 version change.
+
+**One conflict,** in `application/card_service.py`, where `cut_card` builds its `CutResult`. Both sides are kept: this
+branch's `reasons` with `page_warning`, and `v1-e09-t43`'s `characters_joined`. `failures_of` keeps its `page_warning`
+parameter.
+
+**Two files merged by themselves** and were checked. `test_cut_command.py` has `v1-e09-t43`'s evidence, its empty
+`omitted_ranges` assertion and its joined-characters test, beside the two arXiv tests. The CLI README has both tasks'
+paragraphs. Nothing `dev` had was lost from either.
+
+| Check on the rebased branch | Result |
+|---|---|
+| The nine named test files and folders | 545 passed |
+| Affected set, `scripts/affected_tests.py --run --slow` (219 test files) | 7,797 passed, 2 expected failures, in 266 s; the 12 slow tests passed. This is the full run that was missing after the four fixes above. |
+| Left to the pull request's CI | `tests/smoke` and `packages/debate_cli/tests/bucket_mode` (16 files, 198 tests) |
+| Integrations the container imports | 53, counted from `container.py` and equal to the pinned list name for name |
+| ruff check and format, pyright (whole project), lint-imports, `check_thin_handlers.py`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | clean |
+| The recorded answers replayed offline | the same cards and scores: 0.862 on the second set and 0.756 on the golden cards |
+| Sources' names: `git log -p origin/dev..HEAD` for the 77 private terms, after the last commit | no hits |
+
+**Commit ids.** The rebase gave this branch's commits new ids. The figures and the committed reports keep the ids they
+were run at: `2427b7a` is now `40b99a5`, `2c1a298` is `5ca7938`, and `c51156b` is `36d6e9e`. The code of this task in
+them is the same.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

@@ -140,9 +140,18 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (partial)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
-**Notes:**
+**Notes:** Accepted as partial. ac1 and ac2 pass. ac3 is open until the promotion has put the report and the floors on `main`, so the phase stays `InProgress`. The branch was read. No test suite was run for this review.
+
+* **The six floors are the ones ruled A on 2026-12-25,** and they follow from the committed report: each event's mean less 5 points, rounded down. The file names golden set version 2, the PM and the date.
+* **`config/promoted.yaml` changes only the named report and its comment.** No pin, route or repair prompt changed.
+* **The report is prod's state:** `card.select` and `card.markup` 1.1.0 on Sonnet 4.6 on Bedrock, 30 cards, one sample, $1.78, none refused or unsupported. It holds no card text and no source address.
+* **The gate was run for this review** with these two files and the report on `dev` at `38c2324`, against `main` at `f325570`. It fails for the missing `coach-approved` label alone, and passes with it as a baseline-only promotion.
+* **Until that promotion merges, `dev` takes no change to a card pin, a prod card route or the repair prompt, and no typed pin.** New card prompt files that nothing pins are allowed. The promotion now also carries `card.select` 1.5.0, unpinned, beside the `card.markup` files.
+* **The LD risk is stated rightly.** Of the seven version 2 reports of split `all`, only the 0.596 recording falls under a floor, on LD selection alone. The runbook holds the rule: such a failure comes to the PM with its per-card scores, with no new recording and no lower floor.
+* **The changes to the five test files were needed.** The check dropped from `test_dev_routing.py` tied a past ruling to whichever report is promoted. `test_promotion_manifest.py` still holds the promoted name, so nothing is lost.
+* **Not checked:** the counts and lengths of the joined cuts and the underlined shares, which come from saved answers on the operator's Mac, and the test results. The pull request's `ci` must be green, `tests/smoke` and `bucket_mode` included.

@@ -6,10 +6,11 @@ recordings kept on the operator's Mac. This page says, for each one, whether dev
 It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
 answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), on 2026-12-22 for
-v1-e09-t36's eight, and on 2026-12-23 for v1-e09-t18's six. **17 of the 37 reports reproduce; 20 are records**, for
+v1-e09-t36's eight, on 2026-12-23 for v1-e09-t18's six and on 2026-12-24 for v1-e09-t26's nine. **26 of the 46 reports
+reproduce; 20 are records**, for
 one or both of two reasons.
 
-**The six with `__golden-2` in their name were scored on version 2 of the golden set, and the other 31 on version 1.** The set has been at version 2 since v1-e09-t37
+**The 15 with `__golden-2` in their name were scored on version 2 of the golden set, and the other 31 on version 1.** The set has been at version 2 since v1-e09-t37
 (2026-12-22, [golden-set-versions.md](golden-set-versions.md)). `--as-recorded` reads the version a report was
 scored on, so 11 of those 31 replay against version 1's frozen files. All 11 were replayed that way on 2026-12-22 and
 reproduced. None is compared with a version 2 report, whose name holds `__golden-2`. No report was edited.
@@ -100,6 +101,15 @@ measured, and replays from an earlier commit:
 | `card.select-1.4.0+card.markup-2.0.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-4` (the new format, v1-e09-t18) | card.markup 2.0.0 | 0 | reproduces |
 | `card.select-1.4.0+card.markup-2.0.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-5` (the new format, v1-e09-t18) | card.markup 2.0.0 | 0 | reproduces |
 | `card.select-1.4.0+card.markup-2.0.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__golden-2__sample-6` (the new format, v1-e09-t18) | card.markup 2.0.0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__dev__golden-2__sample-4` (Sonnet 4.6, v1-e09-t26) | none | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__dev__golden-2__sample-5` (Sonnet 4.6, v1-e09-t26) | none | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6__dev__golden-2__sample-6` (Sonnet 4.6, v1-e09-t26) | card.markup 2.0.0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-5__dev__golden-2__sample-4` (Sonnet 5.5, v1-e09-t26) | card.markup 2.0.0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-5__dev__golden-2__sample-5` (Sonnet 5.5, v1-e09-t26) | card.markup 2.0.0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-5__dev__golden-2__sample-6` (Sonnet 5.5, v1-e09-t26) | card.markup 2.0.0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-2__sample-4` (Sonnet 5.6, v1-e09-t26) | none | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-2__sample-5` (Sonnet 5.6, v1-e09-t26) | none | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-2__sample-6` (Sonnet 5.6, v1-e09-t26) | none | 0 | reproduces |
 
 ## What a record still serves
 
@@ -115,13 +125,13 @@ measured, and replays from an earlier commit:
   2026-12-17 on today's schema and cut before v1-e09-t25's move. The committed 1.2.0-high report stays
   the record that v1-e09-t16's ruling was made on. v1-e09-t36's sample 4 (2026-12-22) is the one measured
   since the move, and it reproduces.
-* **v1-e09-t26**'s candidates start from card.markup 2.0.0, by the PM's ruling of 2026-12-23. That task proposes which
-  samples they are compared against.
+* **v1-e09-t26's candidate, card.markup 2.2.0,** was compared with v1-e09-t18's 2.0.0 samples on the dev cards, and none
+  of its three models passed ([the comparison](card-span-markup-right-sentences.md)).
 
 ## Figures recorded before 2026-12-15
 
 Figures recorded before 2026-12-15 measured card.markup under the pre-v1-e09-t13 schema wording. The
 schema reaches the model with every markup call, not only with a repair. That is true of every report
-above except v1-e09-t13's candidate, v1-e09-t17's six samples, v1-e09-t36's eight reports and v1-e09-t18's six. A first markup call's key covers the
+above except v1-e09-t13's candidate, v1-e09-t17's six samples, v1-e09-t36's eight reports, v1-e09-t18's six and v1-e09-t26's nine. A first markup call's key covers the
 schema's name, not its text, so such an answer can replay under today's wording without having been given
 under it.

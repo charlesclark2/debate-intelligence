@@ -1151,6 +1151,21 @@ MARKUP_BY_NUMBER: Final = tuple(
 )
 """v1-e09-t18's six reports, both arms on the same cuts, recorded 2026-12-23: the first on version 2 of the
 golden set."""
+RIGHT_SENTENCES_REPAIRED: Final = tuple(
+    f"card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+{sample}.json"
+    for sample in (
+        "anthropic.claude-sonnet-4-6__dev__golden-2__sample-6",
+        *(f"claude-sonnet-5-5__dev__golden-2__sample-{number}" for number in (4, 5, 6)),
+    )
+)
+RIGHT_SENTENCES_NOT_REPAIRED: Final = tuple(
+    f"card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+{sample}.json"
+    for sample in (
+        *(f"anthropic.claude-sonnet-4-6__dev__golden-2__sample-{number}" for number in (4, 5)),
+        *(f"claude-sonnet-5-6__dev__golden-2__sample-{number}" for number in (4, 5, 6)),
+    )
+)
+"""v1-e09-t26's nine dev reports, card.markup 2.2.0 on three models, recorded 2026-12-24."""
 TYPE_GUIDANCE_SAMPLES: Final = tuple(
     f"{stem}{number}.json"
     for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)
@@ -1182,13 +1197,14 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     **{f"{TYPE_GUIDANCE_BASELINE_SAMPLE}{number}.json": DOES_NOT_REPLAY for number in (1, 2, 3)},
     **dict.fromkeys(SONNET_5_6_MEASURED, REPRODUCES),
     **dict.fromkeys((*MARKUP_BY_OFFSET, *MARKUP_BY_NUMBER), REPRODUCES),
+    **dict.fromkeys((*RIGHT_SENTENCES_REPAIRED, *RIGHT_SENTENCES_NOT_REPAIRED), REPRODUCES),
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure: 17. The three samples of v1-e09-t17's guidance
+* **Reproduces:** replayed and compared figure for figure: 26. The three samples of v1-e09-t17's guidance
   arm (card.select 1.4.0 given the coach's type): every cut in them is whole paragraphs as answered, and
-  their markup repairs carried today's schema. And v1-e09-t36's eight and v1-e09-t18's six, recorded on
-  this code.
+  their markup repairs carried today's schema. And v1-e09-t36's eight, v1-e09-t18's six and
+  v1-e09-t26's nine, recorded on this code.
 * **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
   rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
   `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
@@ -1271,7 +1287,8 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     **dict.fromkeys(TYPE_GUIDANCE_SAMPLES, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
     **dict.fromkeys(SONNET_5_6_MEASURED, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
     **dict.fromkeys(MARKUP_BY_OFFSET, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
-    **dict.fromkeys(MARKUP_BY_NUMBER, {"card.markup": LABELLED_MARKUP_SCHEMA}),
+    **dict.fromkeys((*MARKUP_BY_NUMBER, *RIGHT_SENTENCES_REPAIRED), {"card.markup": LABELLED_MARKUP_SCHEMA}),
+    **dict.fromkeys(RIGHT_SENTENCES_NOT_REPAIRED, {}),
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
 the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their

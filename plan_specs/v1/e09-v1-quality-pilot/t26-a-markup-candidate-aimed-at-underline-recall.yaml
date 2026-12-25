@@ -157,7 +157,7 @@ spec:
         baseline and read against the ruled conditions; when no arm meets them on dev, the figures
         go to the PM instead. Any dev move waits for the PM's ruling.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

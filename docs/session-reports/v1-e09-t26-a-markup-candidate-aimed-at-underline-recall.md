@@ -6,25 +6,30 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t26-a-markup-candidate-aimed-at-underline-recall.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**card.markup 2.2.0 is recorded on dev with Sonnet 4.6 and Sonnet 5.5, and neither goes to held-out.** Sonnet 4.6 misses
-condition 2 by 0.006 in F1. Sonnet 5.5 misses it by 0.002, and its recall falls by 0.127 where 0.05 is allowed. Next, the
-coach runs [block 3](#3-dev-sonnet-56-at-medium) (Sonnet 5.6). The Goal stays InProgress.
+**No arm passes on dev, so nothing went to held-out, and dev stays on card.markup 2.0.0 with Sonnet 4.6.** The figures are
+with the PM, as ruled. They are in
+[the comparison](../data/card-span-markup-right-sentences.md), and the PM's questions are [below](#questions-for-the-pm).
 
-* **2.1.0 is not a tested version.** Its only recording stopped after 17 of 20 cards, because most rationales ran past
-  their limit. It cost $0.74, is written off and counts toward nothing. 2.2.0 is 2.1.0 plus one line on that length.
+| On the 20 dev cards | 2.0.0 now | Sonnet 4.6 | Sonnet 5.5 | Sonnet 5.6 |
+|---|---|---|---|---|
+| Precision | 0.473 | 0.503 | 0.584 | 0.563 |
+| Recall | 0.606 | 0.569 | **0.478** | **0.508** |
+| F1 | 0.489 | **0.483** | **0.487** | **0.484** |
+| Average share, beside the coach's 0.50 | 0.567 | 0.510 | 0.374 | 0.401 |
 
-* **The aim is the right sentences.** The coach says "usually around 50% of the selection", with the right sentences
-  before the number. 2.0.0 underlines 0.55 of a cut, but 41% of the sentences it marks have no underlining by the
-  coach, and it misses 29% of the ones the coach did underline.
-* **One new wording on three models:** Sonnet 4.6, Sonnet 5.5 at medium and Sonnet 5.6 at medium.
-* **The seven conditions were committed before the prompt existed** (`16e9ebd`, then `aa70752`), and do not change.
-* **The recordings left cost about $6.75 to $12.45 on dev,** and $0.90 to $3.40 more on held-out. The 5.5 and 5.6 figures
-  are estimates.
-* **Nothing moves dev or prod.**
+Bold misses its condition.
+
+* **Every model got more precise and lost as much in recall.** Told to leave out what the card does not need, each also
+  left out sentences the coach kept.
+* **The recordings cost $4.47,** and the stopped run of 2.1.0 $0.74 more.
+* **2.1.0 is not a tested version.** Its one recording was stopped and written off. 2.2.0 is 2.1.0 plus one line on the
+  rationale's length, and with it no first answer in 180 ran over the limit.
+* **The seven conditions were committed before the prompt existed** (`16e9ebd`, then `aa70752`), and never changed.
+* **Nothing moves dev or prod.** The Goal is Succeeded: ac3 says the figures go to the PM when no arm passes on dev.
 
 ## The rulings of 2026-12-23
 
@@ -207,7 +212,8 @@ better choices, does not look at density, and its selection F1 test is empty whe
 | Held-out, the best arm: 10 cards, three samples | 30 | $0.90 to $3.40 | 4 to 40 minutes | Set with its block | After dev |
 | **Total left** | **210, plus repairs** | **$7.65 to $15.85** | **about 1 to 2.5 hours** | | |
 
-The $0.74 already spent on 2.1.0 is not in the table.
+These were the estimates. Dev cost $1.53, $1.11 and $1.83, which is $4.47, and held-out was not recorded. The $0.74 spent
+on 2.1.0 is not in the table.
 
 * **Sonnet 4.6's cost is measured** on 2.1.0's 17 first answers, $0.029 each. The top of the range adds nine repairs.
 * **Sonnet 5.5's are estimates:** it has never answered in this format. The range runs from its 1.1.0 answers (2,015
@@ -388,18 +394,45 @@ Three samples of 20 cards with 2.2.0, each `exit=0`, for $1.11, in under 8 minut
 * **This arm does not go to held-out.** The gain in precision is clear and so is the loss in recall: more of what it
   underlines is the coach's, and it leaves out more of what the coach underlined.
 
+### Dev, Sonnet 5.6 at medium, recorded on 2026-12-24
+
+Three samples of 20 cards with 2.2.0, each `exit=0`, for $1.83.
+
+| | Condition on dev | 2.0.0 to 2.2.0 | Holds |
+|---|---|---|---|
+| 1 | Underline precision is up | 0.473 to 0.563: +0.091 (+0.057 to +0.122) | Yes |
+| 2 | Underline F1 is not below | 0.489 to 0.484: -0.005 (-0.033 to +0.022) | **No** |
+| 3 | Underline recall falls by at most 0.05 | 0.606 to 0.508: -0.097 (-0.139 to -0.056) | **No** |
+| 4 | Mean share 0.35 to 0.55, beside the coach's 0.50 | 0.401 | Yes |
+| 5 | At most 1 of 20 cards over three quarters underlined | 0 | Yes |
+
+**The ruled choice over all three arms:** `To held-out: none. No arm meets conditions 1 to 5`.
+
 ### Each arm's first answers
 
 | Arm | First answers | Over the rationale limit | Cut off at max_tokens | Repaired | Refused |
 |---|---|---|---|---|---|
 | Sonnet 4.6 | 60 | 0 | 0 | 2 | 0 |
 | Sonnet 5.5 at medium | 60 | 0 | 0 | 5 | 0 |
+| Sonnet 5.6 at medium | 60 | 0 | 0 | 0 | 0 |
+
+### Questions for the PM
+
+1. **Does dev stay on 2.0.0 with Sonnet 4.6?** Recommended: yes. No arm passed, and the conditions were fixed first.
+2. **What should follow?** On Sonnet 5.6, stretching each underlined phrase to its whole sentence in code would meet all five
+   dev conditions: precision 0.519, recall 0.567, F1 0.493, share 0.489. It was found afterwards, on the same 20 cards, and
+   its F1 gain is 0.004, so it is a lead and not a result.
+   * **A. A small new task tests it,** with its rule fixed first. The dev answers are saved, and three held-out samples cost
+     about $1. Recommended, because it comes closest to the coach's answer: about half the card, in better-chosen sentences.
+   * **B. Work on the cut instead.** A fifth of the coach's underlining is outside the tool's cut, and long cards score 0.36
+     in F1 against 0.61 for shorter ones.
+   * **C. Neither now.**
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-markup-candidate-aimed-at-underline-recall` | Built, tests pass | Waits for the recordings |
+| `a-markup-candidate-aimed-at-underline-recall` | Done, tests pass | Recorded on dev on three models. No arm passed |
 
 ## Acceptance criteria
 
@@ -407,7 +440,7 @@ Three samples of 20 cards with 2.2.0, each `exit=0`, for $1.11, in under 8 minut
 |---|---|---|
 | ac1: each new version is registered and locked, with tests shown failing first | PASS | Red, then green: 10 of the rule's 12 cases failed with every condition made to hold; the version test failed with 2.1.0 unregistered; the lock check named it unlocked; the wording test failed with a highlight line changed. For 2.2.0 the version tests and the lock check failed before it was listed and locked, and the wording test failed with one highlight number changed. No earlier version changes |
 | ac2: before any recording, the coach's answer is recorded and the PM has ruled | PASS | Both are above, and in the spec |
-| ac3: the arms are recorded, compared and read against the ruled conditions | NOT RUN | The operator records, below |
+| ac3: the arms are recorded, compared and read against the ruled conditions; when none meets them on dev, the figures go to the PM | PASS | Nine dev reports, three an arm, each replayed offline and reproduced. No arm meets conditions 1 to 5, so held-out was not recorded, and the figures are above and in the comparison page |
 | Node: `pytest tests/evals/card_spans -k markup` | PASS | 227 passed in 7 s |
 
 ## Checks run
@@ -415,6 +448,7 @@ Three samples of 20 cards with 2.2.0, each `exit=0`, for $1.11, in under 8 minut
 | Command | Result |
 |---|---|
 | `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | Run again with 2.2.0: exit 0. 200 test files, 7,078 passed in 357 s; then 4 slow files, 12 passed in 21 s |
+| After the recordings, with the nine reports added: `pytest tests/evals/card_spans` with the promotion manifest's tests, and the tests of the spec and document checks | 668 passed and 524 passed |
 | `ruff format --check .`, `ruff check .`, `pyright` (whole project), `lint-imports`, `check_thin_handlers.py` | All pass. 24 contracts kept |
 | `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
 | `run_card_span_eval.py --as-recorded` on the three committed 2.0.0 samples | Each reproduces its report |
@@ -428,7 +462,9 @@ Three samples of 20 cards with 2.2.0, each `exit=0`, for $1.11, in under 8 minut
 * **`prompts/card`, `prompts.lock.json`:** 2.1.0 and 2.2.0, and their lock entries.
 * **`packages/debate_core`:** two entries in `card_selection.py`, and `test_labelled_markup.py`.
 * **`tests/evals/card_spans`:** the rule, its test file and the first-answer counter.
-* **`plan_specs`:** this task's spec, amended with the rulings. **`docs`:** this report.
+* **`tests/evals/baselines/card_spans`:** the nine dev reports. `test_card_span_runner.py` lists them.
+* **`plan_specs`:** this task's spec, amended with the rulings. **`docs`:** this report,
+  `card-span-markup-right-sentences.md` (new) and `card-span-committed-reports.md`.
 
 ## Deviations from the spec
 
@@ -446,7 +482,7 @@ Three samples of 20 cards with 2.2.0, each `exit=0`, for $1.11, in under 8 minut
 
 ## Operator follow-ups
 
-**Run them one at a time.** Blocks 1 and 2 are done, on 2026-12-24. Block 3 is left. Everything goes under
+**All three are done, on 2026-12-24, and nothing is left to run.** Everything goes under
 `~/.debate-intelligence/t26-markup-2.2.0/`, and nothing in the repository changes. All three blocks check for an AWS
 session, and blocks 2 and 3 also need the Claude API key.
 
@@ -548,7 +584,7 @@ fi
 
 ### 3. Dev, Sonnet 5.6 at medium
 
-About $1.10 to $2.50 and 8 to 20 minutes, estimated again from what Sonnet 5.5 used. Each sample is capped at $3.00 and needs $6.00 left.
+**Done on 2026-12-24.** About $1.10 to $2.50 and 8 to 20 minutes, estimated again from what Sonnet 5.5 used. Each sample is capped at $3.00 and needs $6.00 left.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall

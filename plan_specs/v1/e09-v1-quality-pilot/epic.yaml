@@ -1205,5 +1205,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t52-credentials-found-by-a-search-for-the-author
+    - id: t53
+      kind: Task
+      name: 'Footnotes and running lines come out of a PDF''s passages, and nothing the author wrote in the body is lost'
+      description: >-
+        PDF extraction takes footnotes and missed running lines out of the text, records
+        them, and never takes out body text.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t53-footnotes-come-out-of-pdf-passages.yaml
+        goalRef: v1-e09-t53-footnotes-come-out-of-pdf-passages
+      dependsOn:
+      - t44
+      - t42
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t53-footnotes-come-out-of-pdf-passages reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t53-footnotes-come-out-of-pdf-passages
 status:
   phase: Pending

@@ -449,4 +449,9 @@ Moved up from 2026-12-25 on the coach's word. Dates are Chicago time.
 | The release check | 2026-12-24 | PASS on all eight lines, at `f325570`. |
 | The stable tag | 2026-12-24 | PASS. `v1.1.0` on `f325570`, published by run 51716050073 ([v1-e09-t06's record](../session-reports/v1-e09-t06-packaging-release.md#pm-record-2026-12-25-v110-is-tagged-published-and-installed)). |
 | `v1-e09-t08` block 4, prod's first cut on the stable build | 2026-12-25 | PASS. `VERIFIED`, both card prompts on Sonnet 4.6, $0.0564 ([the record](../session-reports/v1-e09-t08-card-selection-routes-to-sonnet-4-6.md#pm-record-2026-12-25-prods-first-cut-passed-and-the-task-is-succeeded)). |
+| `v1-e42-t08` prod, the cut worker | 2026-12-25 | PASS. `17 added, 4 changed, 0 destroyed`, then `2 added, 0 changed, 0 destroyed`, as the plans the PM read. The read-back, the settings and 14 role checks are as expected ([the record](cut-worker.md#what-to-record)). Cutting stays off. |
+| `v1-e39-t37` prod, the tub's temporary storage | 2026-12-25 | PASS. In the cut worker's first apply; reads back `10240`, `Successful`. |
+| Prod's tub, deployed from the promoted `main` | 2026-12-25 | PASS. `f325570`, `sha256:750d5bf5492cfeaa2fd2b37d57485d53177d7e910cf3137d9834ae397b4f2b50`, `/healthz` ok. The coach signed in, searched and opened a card. Prod's function now reads index format 5, so the rule that nothing publishes prod's index before this deploy is met. |
+| Accounts in prod's tub | 2026-12-25 | The coach has one. Student accounts wait for `v1-e39-t38`. |
+| Prod's weekly run | | Its schedule stays off (`v1-e40-t02`, `v1-e40-t06`). |
 | The other prod halves | | |

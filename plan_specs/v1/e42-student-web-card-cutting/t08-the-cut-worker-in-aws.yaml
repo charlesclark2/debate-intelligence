@@ -17,8 +17,8 @@ spec:
   # Filed 2026-12-22 by v1-e42-t02's session, on the PM's ruling of that day (Q1 of t02's proposal):
   # t02 split, the job in code first and its AWS half here. t02's ac3 and ac5 are this task's ac1 and ac2.
   # PM 2026-12-25: ac1 is met. The PM read both dev plans before the coach applied them on 2026-12-24, and
-  # dev is done (docs/runbooks/cut-worker.md, What to record). The phase stays InProgress for prod, which
-  # follows the promotion.
+  # dev is done (docs/runbooks/cut-worker.md, What to record). Prod was applied and read back on 2026-12-25,
+  # after the promotion, so the phase is Succeeded.
   description: >-
     The AWS half of ADR-0021's cut job, whose code is v1-e42-t02's. A Terraform module for dev and
     prod holds the job table, the result bucket, the image repository, the worker function (arm64,
@@ -111,7 +111,7 @@ spec:
         when the Query is missing, names the table, index/* or a wildcard, or is given to
         the worker.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

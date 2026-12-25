@@ -194,3 +194,18 @@ season picked, and one with last season's Policy (`hspolicy25`). `v1-e39-t35` ha
 | ac4: prod's plan and read-back | not run | not run | With the next promotion |
 
 The Goal stays `InProgress` for ac4 alone.
+
+## Operator records, prod (recorded by the PM, 2026-12-25)
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+Prod's apply went with `v1-e42-t08`'s first prod plan, from `main` at `f325570` after the promotion. The PM checked
+the saved plan: on `module.evidence_search.aws_lambda_function.pilot` it changes `ephemeral_storage` from 4,096 to
+10,240 and nothing else. The apply changed that function, and it reads back `10240` and `Successful`. The read-back
+did not print the memory, the timeout or the concurrency, which the plan left unchanged.
+
+| Criterion | Was | Now |
+|---|---|---|
+| ac4: prod's plan and read-back | not run | PASS |
+
+ac1 to ac3 passed before, so the Goal is Succeeded. Prod may now be given an earlier season.

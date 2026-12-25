@@ -604,4 +604,17 @@ answer, the settings' six lines, and the count of `ok` lines.
 This image holds `v1-e42-t03`, so it settles its jobs and reads the switch. It does not hold
 `v1-e09-t43`, so it is deployed again before cutting is ever turned on.
 
-**Prod:** nothing is applied yet. It follows the promotion.
+**Prod, 2026-12-25,** from `main` at `f325570`. The PM read both plans before their applies.
+
+| What | Outcome |
+|---|---|
+| First plan and apply, without the function | 17 to add, 4 to change, 0 to destroy; applied the same. The fourth change is `v1-e39-t37`'s temporary storage |
+| Image | Built and pushed, digest `sha256:f73a29dd634373db3f1f305d776659ec4b8fffdce5bb675bd447038a2756a1a8` |
+| Second plan and apply, the function | 2 to add; `2 added, 0 changed, 0 destroyed` |
+| Read-back | `{"outcome": "not-claimed"}`: the worker starts, and claimed nothing |
+| The settings' six lines | All as expected, the same as dev's: `2048 900 arm64 Successful`, six variables and no `DEBATE_` one, `3`, `0 600`, the index `ACTIVE` with keys only, `expires_at ENABLED` |
+| The roles | 14 `ok` lines of 14 |
+| The provider keys | Not stored: both parameters still hold Terraform's placeholder. The worker runs without them |
+
+**Cutting stays off in prod until `v1-e42-t11`.** This image selects with `card.select` 1.1.0 and does not hold
+`v1-e09-t43`, so it is replaced before cutting is ever turned on.

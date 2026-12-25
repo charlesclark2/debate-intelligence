@@ -77,6 +77,16 @@ spec:
     pinned. scripts/tub_deploy.sh does not ship that folder today; scripts/tub_cut_deploy.sh
     already does for the worker. This task makes tub_deploy.sh ship it, and its deploy refuses
     when the folder is missing.
+    (PM amendment 2026-12-25, from the rulings on v1-e09-t44.) **Missing text.** After a cut,
+    v1-e09-t44 compares the card's passage with the article's own page. It stores in the job
+    record the kinds and counts of article text the card lacks, or that the card could not be
+    checked, through debate_workers. This task shows it. On the card's page, above Copy card and
+    the download, the student reads in plain words what is missing, by kind and count (for
+    example, "This card is missing 1 section heading from the article"), and is told to compare
+    the card with the article, with its link. A card that could not be checked says so. It is a
+    warning: the card can still be copied and downloaded, and nothing is added to either. The page
+    never shows the missing words, because the record does not hold them. A job recorded without
+    the check's result says that the card was not checked.
   priority: 2
   constraints:
     packages:
@@ -129,6 +139,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
       relation: dependsOn
+    # PM amendment, 2026-12-25: the job record's missing text, which the card's page shows.
+    - kind: TaskRef
+      name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -167,6 +181,13 @@ spec:
       description: >-
         The image scripts/tub_deploy.sh builds holds the committed prompts/, and the deploy
         refuses without it, by a test shown failing first.
+    # PM amendment, 2026-12-25 (v1-e09-t44's rulings).
+    - id: ac8
+      description: >-
+        The card's page names the article text the card lacks by kind and count, says when a
+        card could not be or was not checked, and shows no warning for a card that lacks
+        nothing. The copied and the downloaded card stay as they are. By tests shown failing
+        first.
 status:
   phase: Pending
 ---

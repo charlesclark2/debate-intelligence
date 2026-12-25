@@ -478,6 +478,21 @@ which its author's printed name does. Case 08 gives the institution without "rep
 **What is still missed:** quals on 5 golden cards (ld-007, ld-009, pf-026, policy-003, policy-011) and 2 of the second set (03, 07).
 No page the source links to states them; ld-009 names no author.
 
+**pf-033 has a true credential and still scores 0.** Its quals give the author's current job and field, both stated in the page's bio. The
+gold wants the foundation the author is a member of, which the page also states and the model did not choose.
+
+**What the check does not catch:**
+
+* a past role written as a current one: "was a professor" on the page lets "professor" through;
+* a role joined to the wrong one of the author's own institutions, since each word is stated about them;
+* another person's role after "of" or "for" ("wrote a profile of Dana Pike, chief economist at ..."), or that of someone unnamed ("reports the
+  bank's chief economist agreed").
+
+The coach looks for the first two in the ten real cuts. Only the prompt guards against them.
+
+**After the recording,** two faults were fixed: text that made a cut hang, and another person's role in two more shapes. Nothing the model is
+shown changed on any of the 43 cards, and a replay of the saved answers gives the same scores.
+
 **Read the second set as the faults being fixed,** as before: its pages were picked for them, and the code was written while looking at both sets.
 
 ```sh

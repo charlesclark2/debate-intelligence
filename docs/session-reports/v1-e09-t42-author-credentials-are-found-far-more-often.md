@@ -6,13 +6,13 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t42-author-credentials-are-found-far-more-often` |
-| Session status | PARTIAL: built, recorded and passing; stopped for the PM before the coach's ten cuts |
+| Session status | PARTIAL: built, recorded and passing, with the PM's fixes made; only the coach's ten cuts are open |
 
 ## Summary
 
 **ac3 passes: credentials are on 25 of the 30 golden cards, against 18, and the quals score doubles, 0.365 to 0.731.** No other field
 falls, no card's author gets worse, and every integrity count is 0. The Goal stays `InProgress`, because ac4 needs the coach's ten real
-cuts. This is the stop for the PM before them.
+cuts, which the PM ruled come after a `--partial` merge.
 
 * **The model now sees what an article says about its author,** wherever it stands: the bio, the byline, an "About the author"
   section, the page's hidden data.
@@ -23,8 +23,8 @@ cuts. This is the stop for the PM before them.
 * **When nothing is found, `cut` says so and names the author,** on screen and in `--json`. The cite and the .docx never do.
 * **Dev now uses `cite.choose` 1.1.0.** Prod is not touched.
 
-**For the PM:** [the scores](#the-scores), [the two cards that lost a word](#two-cards-lost-a-true-word), and
-[which build to use for the ten cuts](#the-coachs-ten-cuts).
+**For the PM:** [the fixes after your review of `146e5f9`](#the-fixes-after-the-pms-review). A page can no longer make a cut hang, another
+person's role is refused in both shapes you named, and the scores are unchanged.
 
 ## The PM's rulings
 
@@ -46,6 +46,54 @@ the role its page states; its gold is in the private folder, with the old file k
 "writer".
 
 **They give the older arm nothing,** so [the code's gain and the gold's](#the-scores) can be told apart.
+
+**Ruled after the PM's review of `146e5f9`:** merge `--partial` with only ac4 open; the coach's ten cuts use the dev build that merge makes;
+pf-004 and case 08 stay as they are.
+
+## The fixes after the PM's review
+
+### No page makes a cut hang
+
+**The fault was real, and the PM's three lines were not the only way to reach it.** One of the 121 sources already cut into the Mac's dev store
+also hung. The pattern for the degrees after a name no longer backtracks (atomic and possessive, as the PM suggested). I then ran long,
+awkward text through every other pattern in the module and through the whole cite. These stalled too, and are fixed:
+
+| Text | Before | Now |
+|---|---|---|
+| The PM's three lines | Never ended | About 0.1 s for the whole cite |
+| A long list of initials, as in a bibliography | Over 8 s | Under 0.1 s |
+| "Dr" thousands of times | Over 8 s | Under 0.1 s |
+| A long paragraph after a bio | Over 8 s | Under 0.1 s |
+| A paper with 3,000 authors | Over 40 s | 0.25 s for the whole cite |
+| One paragraph naming the author 3,000 times | 30 s, as the PM measured on theirs | 0.13 s for the whole cite, on mine |
+
+**The caps:** 40 mentions of a name in one paragraph, 100 of a work's names, 50 notes a page. A bio after an author's 40th mention in a single
+paragraph would be missed.
+
+### Another person's role
+
+**Both shapes are closed by one rule: a passage about the author ends where it turns to somebody else.** That is at "reports that", at someone
+the author wrote to, met or interviewed, or at another person's name with a role beside it. "She" in the next sentence is then not taken
+as the author.
+
+**It costs nothing on the cards.** The regions, authors and dates offered to the model are identical on all 43, before and after. On the
+dev store's other 120 sources, no note changed either.
+
+**Still open,** because closing them would cut true bios, where an institution stands in the same place:
+* another person named after "of" or "for": "wrote a profile of Dana Pike, chief economist at Tide Bank";
+* someone unnamed, without "that": "reports the bank's chief economist agreed".
+
+### The scores after the fixes
+
+**Unchanged.** Both sets were replayed from the saved answers, with no model call: quals 0.731 on the golden cards and 0.769 on the second
+set, every integrity count 0. Every card's cite is the same as before, and no saved answer failed to match.
+
+### pf-033 scores 0 on quals, and its credential is true
+
+The cite says "Director of the Clinical Laboratory Science Program at the University of Missouri; expert on the environmental consequences
+of nuclear war". The page's bio states both, of this author, the first as the current job. The gold wants "Nuclear Age Peace Foundation". The page
+says the author is an associate member there, and the model was shown that line, but it chose the job and the expertise instead. So pf-033 is
+not one of the last 8 below: nothing more needs finding. The gold is unchanged.
 
 ### The last 8
 
@@ -92,7 +140,7 @@ The model left these words out; the check did not remove them. Each card falls f
 | pf-004 | "Ambassador at the Wilson Center" | "President Emeritus, Wilson Center" | "Ambassador" is a title the author holds, but not at that center, so the old wording was wrong. The author's printed name still has it. |
 | Case 08 | "reporter for" the institution | The institution alone | The page says only that the author "reported from" a city. The new prompt tells the model to add no role. |
 
-I recommend leaving both. Neither new wording is wrong, and pressing the model for a role risks bringing back the unsupported ones.
+**Both stay as they are, as the PM ruled.** Neither new wording is wrong, and pressing the model for a role risks bringing back the unsupported ones.
 
 ## The build
 
@@ -150,13 +198,18 @@ uv run --frozen scripts/run_cite_eval.py --set arxiv-and-reports --arm cite.choo
 
 ## The coach's ten cuts
 
-**The build to use: the dev build made when this branch merges.** I recommend merging it `--partial`, since only ac4's ten cuts would stay open, and
-`ci` checks the whole change first. A build made before that writes credentials the old way, so its cuts would not count.
+**The build to use: the dev build made when this branch merges,** as the PM ruled. A build made before that writes credentials the old way, so
+its cuts would not count.
 
-For cuts before the merge, use this worktree at `a10ff13` or later instead.
+**What to look for:**
+* a wrong credential, or one that belongs to someone else;
+* **a past role written as a current one.** The check does not catch it: "was a professor" on the page lets "professor" through;
+* **a role joined to the wrong institution, when the page gives the author several.** The check does not catch it: it asks only that each
+  word is stated about the author. For both of these, only the prompt guards against it;
+* "none were found" where the page plainly states one;
+* whether the coach still adds any by hand.
 
-**What to look for:** a wrong credential, one that belongs to someone else, a "none were found" where the page plainly states one, and whether
-the coach still adds any by hand. **These will be the first cuts to ask a live site for an author's page.** The eval reads saved copies, so it cannot show how
+**These will be the first cuts to ask a live site for an author's page.** The eval reads saved copies, so it cannot show how
 often a site refuses.
 
 ## The proposal
@@ -372,22 +425,26 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1: the count, and the proposal ruled on | PASS | [The count](#where-the-missing-credentials-are-stated); [ruled 2026-12-25](#the-pms-rulings) |
-| ac2: read within the limits, a failure leaves the cut working, no other page is read, by tests failing first | PASS | `test_author_sources.py` and `test_author_notes.py`: 64 passed. [Each rule broken in turn](#tests) fails its test. |
+| ac2: read within the limits, a failure leaves the cut working, no other page is read, by tests failing first | PASS | `test_author_sources.py` and `test_author_notes.py`: 90 passed. [Each rule broken in turn](#tests) fails its test. |
 | ac3: quals rise on the golden cards, more cards have them, no other field falls, integrity 0 | PASS | `run_cite_eval.py --rule credentials --compare`: "the credentials rule passes", exit 0. [The scores](#the-scores). |
-| ac4: `cut` says when none were found; the coach has read ten real cuts | NOT RUN | The first half passes (`test_cut_command.py`). The ten cuts wait for the PM. |
-| Node command: `uv run pytest packages/debate_core/tests tests/evals -k "cite or citation or quals"` | PASS | 1,732 passed, 2 expected failures that predate this task |
+| ac4: `cut` says when none were found; the coach has read ten real cuts | NOT RUN | The first half passes (`test_cut_command.py`). The ten cuts wait for the dev build the merge makes. |
+| Node command: `uv run pytest packages/debate_core/tests tests/evals -k "cite or citation or quals"` | PASS | 1,733 passed, 2 expected failures that predate this task |
 
 The Goal stays `InProgress`.
 
 ## Tests
 
-* **Added: 38 tests.** 12 in `test_author_sources.py`, 17 in `test_author_notes.py`, and 9 in files that existed. **Removed: none.** The two new
-  files take about 4 seconds.
+* **Added: 42 tests.** 13 in `test_author_sources.py`, 20 in `test_author_notes.py`, and 9 in files that existed. **Removed: none.** The two new
+  files take about 4 seconds. The 4 added after the PM's review hold 26 cases and take about 2 of them.
 * **No test makes a request.** Pages in tests are made up; the saved pages stay out of the repository.
 * **Failing first:** I broke 24 rules one at a time in scratch copies. 23 made a test fail at an assertion. The other was a second copy of the
   3-page limit, which could not change anything, so I removed it. Breaking the limit itself is caught.
   Among those caught: the page's site, the author's name on the link and on the page, one try only, a failed page, the time limit, and
   no request when the article gives a role.
+
+* **The fixes, failing first:** on the code before them, 20 of the 26 new cases failed, each at its own assertion. The other 6 guard true bios.
+  An alarm stops a test that would hang after 5 seconds, so it cannot hang the suite. I then broke each of the 19 new rules and limits in
+  turn, and each made a test fail.
 
 ## Deviations from the spec
 
@@ -402,11 +459,11 @@ The Goal stays `InProgress`.
 
 | Check | Result |
 |---|---|
-| The affected set: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, after the last code change | **19,004 passed, 2 expected failures, none failed.** Its slow pass then showed all 42 tests passing, but the 600-second limit stopped it before pytest printed its closing line, so it exited 124. An earlier run, before the recording, was stopped at 91% with no failure. |
-| The changed test files, by name | 524 passed: 110 in `tests/evals/cites`, 322 in `debate_core`, 92 in `test_cut_command.py` |
+| The affected set, after the fixes: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **All passed, exit 0:** 19,030 passed and 2 expected failures in 325 seconds, then the 42 slow tests in 41 seconds. |
+| The changed test files, by name | 558 passed |
 | `ruff format`, `ruff check`, `pyright` on the whole project, `lint-imports` | Clean; 24 import contracts kept |
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py`, `docs_index.py --check-descriptions`, `lock_prompts.py --check` | Pass |
-| The branch searched for the second set's 77 private terms | None found |
+| The branch searched for the second set's 77 private terms, as whole words | None found |
 
 **Left to the pull request's `ci`,** which must be green before the merge: `tests/smoke` and
 `packages/debate_cli/tests/bucket_mode`.

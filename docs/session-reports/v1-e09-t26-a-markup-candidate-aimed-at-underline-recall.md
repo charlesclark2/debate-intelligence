@@ -10,8 +10,9 @@
 
 ## Summary
 
-**card.markup 2.2.0 is built and tested, and its recording blocks are rehearsed. It has not been recorded yet.** Next,
-the coach runs [block 1](#1-dev-sonnet-46), then block 2. Block 3 waits for 2026-12-24. The Goal stays InProgress.
+**card.markup 2.2.0 is recorded on dev with Sonnet 4.6, and that arm does not go to held-out:** its F1 is 0.483 against
+the baseline's 0.489, and condition 2 asks for no fall. Next, the coach runs [block 2](#2-dev-sonnet-55-at-medium)
+(Sonnet 5.5), then block 3 (Sonnet 5.6). The Goal stays InProgress.
 
 * **2.1.0 is not a tested version.** Its only recording stopped after 17 of 20 cards, because most rationales ran past
   their limit. It cost $0.74, is written off and counts toward nothing. 2.2.0 is 2.1.0 plus one line on that length.
@@ -228,6 +229,9 @@ it can be lower by the morning.
 * **Each sample starts only when its cap and $3 are both left,** today and in the month to date. So if the coach cuts more
   cards first, a block stops before a sample and does not overspend.
 
+**Read again at 20:00 on 2026-12-24, after block 1:** $18.47 is left of the day's $20 and $16.69 in the month to date, so
+$13.69 is free after the coach's $3. Sonnet 5.5 and 5.6 together cost up to $10.40, so both can run that evening.
+
 ### 6. The cards the coach re-underlined
 
 **Recommended: do not score on them here.**
@@ -353,6 +357,26 @@ not start. It spent 0.735 USD: 0.497 on 17 first answers and 0.238 on 8 repairs.
 **By the PM's ruling of the same day** this run is written off and counts toward nothing, and 2.2.0 replaces 2.1.0. The
 seven conditions have not changed. 2.2.0's answers are saved in a folder of their own, so none of 2.1.0's can be reused.
 
+### Dev, Sonnet 4.6, recorded on 2026-12-24
+
+Three samples of 20 cards with 2.2.0, each `exit=0`, for $1.53. The reports are dated 2026-12-25, because they use UTC.
+
+| | Condition on dev | 2.0.0 to 2.2.0 | Holds |
+|---|---|---|---|
+| 1 | Underline precision is up | 0.473 to 0.503: +0.030 (-0.007 to +0.072) | Yes |
+| 2 | Underline F1 is not below | 0.489 to 0.483: -0.006 (-0.028 to +0.018) | **No** |
+| 3 | Underline recall falls by at most 0.05 | 0.606 to 0.569: -0.037 (-0.089 to +0.018) | Yes |
+| 4 | Mean share 0.35 to 0.55, beside the coach's 0.50 | 0.510 | Yes |
+| 5 | At most 1 of 20 cards over three quarters underlined | 1 | Yes |
+
+* **This arm does not go to held-out.** The F1 fall is small and its interval spans zero, but the condition asks for no
+  fall and was fixed before the recording.
+* **The rationale's line worked.** No first answer ran over the limit in 60, and the longest was 699 characters.
+
+| Arm | First answers | Over the rationale limit | Cut off at max_tokens | Repaired | Refused |
+|---|---|---|---|---|---|
+| Sonnet 4.6 | 60 | 0 | 0 | 2 | 0 |
+
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -404,7 +428,7 @@ seven conditions have not changed. 2.2.0's answers are saved in a folder of thei
 
 ## Operator follow-ups
 
-**Run them one at a time: blocks 1 and 2 on 2026-12-23, block 3 on 2026-12-24.** Everything goes under
+**Run them one at a time.** Block 1 is done, on 2026-12-24. Blocks 2 and 3 are left. Everything goes under
 `~/.debate-intelligence/t26-markup-2.2.0/`, and nothing in the repository changes. All three blocks check for an AWS
 session, and blocks 2 and 3 also need the Claude API key.
 
@@ -421,7 +445,7 @@ it prints.
 
 ### 1. Dev, Sonnet 4.6
 
-For 2026-12-23. About $1.75 to $2.05 and 7 minutes. Each sample is capped at $1.25 and needs $4.25 left.
+**Done on 2026-12-24.** About $1.75 to $2.05 and 7 minutes. Each sample is capped at $1.25 and needs $4.25 left.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
@@ -460,7 +484,7 @@ fi
 
 ### 2. Dev, Sonnet 5.5 at medium
 
-For 2026-12-23, after block 1's output is read. About $1.80 to $3.70 and 15 to 30 minutes. Each sample is capped at $1.75 and needs $4.75 left.
+About $1.80 to $3.70 and 15 to 30 minutes. Each sample is capped at $1.75 and needs $4.75 left.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
@@ -506,7 +530,7 @@ fi
 
 ### 3. Dev, Sonnet 5.6 at medium
 
-For 2026-12-24. About $3.20 to $6.70 and 30 to 75 minutes. Each sample is capped at $3.00 and needs $6.00 left.
+After block 2's output is read. About $3.20 to $6.70 and 30 to 75 minutes. Each sample is capped at $3.00 and needs $6.00 left.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t26-a-markup-candidate-aimed-at-underline-recall

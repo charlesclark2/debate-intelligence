@@ -1,4 +1,4 @@
-"""What the Cut a card page says about a job: its progress, its missing text, who holds what was sent.
+"""What the Cut a card page says about a job: its progress, what to check, who holds what was sent.
 
 `v1-e42-t04`. The words are for a high school student. A failure's are
 :func:`~debate_core.application.cut_jobs.record.failure_message`, a refusal's are
@@ -9,13 +9,20 @@ figure or a word of the article.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutStage, CutState
 from debate_core.retrieval.passage_check import PassageCounts, TextKind, Uncheckable
 
-__all__ = ["missing_text_words", "progress_words", "what_deleting_leaves", "where_the_text_goes"]
+__all__ = [
+    "cite_check_words",
+    "missing_text_words",
+    "progress_words",
+    "what_deleting_leaves",
+    "where_the_text_goes",
+]
 
 _STAGES: Final = {
     CutStage.READING_SENTENCE: "Reading your sentence.",
@@ -36,6 +43,16 @@ _KINDS: Final = {
     TextKind.WORDS: ("group of words inside a paragraph", "groups of words inside paragraphs"),
 }
 """Every kind but UNCLEAR, which is not said to be missing: a person decides."""
+
+_CITE_PARTS: Final = {
+    "authors": "the author",
+    "author_credentials": "the author's credentials",
+    "title": "the title",
+    "publication": "the publication",
+    "published_at": "the date",
+    "canonical_url": "the link",
+    "accessed_at": "the accessed date",
+}
 
 _REASONS: Final = {
     Uncheckable.NOT_A_WEB_PAGE: "the article is not a web page",
@@ -66,8 +83,7 @@ def missing_text_words(passage: PassageCounts | None) -> tuple[str, ...]:
     said: list[str] = []
     if pieces:
         parts = [f"{count} {_KINDS[kind][count != 1]}" for kind, count in pieces.items()]
-        listed = parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
-        said.append(f"This card is missing {listed} from the article.")
+        said.append(f"This card is missing {_listed(parts)} from the article.")
     if unclear:
         more, they = ("piece", "It") if unclear == 1 else ("pieces", "They")
         said.append(
@@ -75,6 +91,19 @@ def missing_text_words(passage: PassageCounts | None) -> tuple[str, ...]:
             f"{they} may or may not be part of the article."
         )
     return tuple(said)
+
+
+def cite_check_words(unconfirmed: Sequence[str]) -> str | None:
+    """Which parts of the cite to check, by :attr:`FinishedCard.unconfirmed`; None when all are confirmed."""
+    if not unconfirmed:
+        return None
+    parts = _listed([_CITE_PARTS[name] for name in unconfirmed])
+    them = "it" if len(unconfirmed) == 1 and unconfirmed[0] != "author_credentials" else "them"
+    return f"Check {parts}. This site could not confirm {them}."
+
+
+def _listed(parts: Sequence[str]) -> str:
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
 def where_the_text_goes(company: ModelCompany) -> str:

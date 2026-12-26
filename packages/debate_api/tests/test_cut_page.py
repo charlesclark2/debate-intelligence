@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import html
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 import pytest
@@ -17,11 +17,11 @@ from debate_core.application.cut_jobs.choices import CutChoices, what_a_card_typ
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutFailure, CutStage, failure_message
-from debate_core.domain import Card, VerificationStatus
+from debate_core.domain import Card, CitationField, CitationFieldSource, VerificationStatus
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.manifest import SnapshotReference
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
-from debate_core.testing.builders import build_card, build_source_snapshot
+from debate_core.testing.builders import FAKE_EPOCH, build_card, build_citation, build_source_snapshot
 
 from .test_cut_job_routes import SENTENCE, TOPICS, UNTYPED, WORD_FILE, OpenCutting, as_answered
 
@@ -303,6 +303,25 @@ def test_a_finished_jobs_cut_page_shows_the_card_and_the_article_it_came_from(cu
     assert " ".join(shown.text.split()) in said
     assert "Disclosed evidence" not in page
     assert f'data-tub-copy="{path}/copy"' in page and f'href="{path}/card.docx"' in page
+
+
+def test_a_cut_page_names_the_parts_of_the_cite_to_check_and_the_copy_does_not(cutting: OpenCutting) -> None:
+    read_on = CitationField[datetime](value=FAKE_EPOCH, source=CitationFieldSource.RETRIEVAL, verified=True)
+    confirmed = build_citation(verified=True).evolve(accessed_at=read_on)
+    written = CitationField[str](
+        value="Professor of stone", source=CitationFieldSource.MODEL, raw="quals from the page's bio"
+    )
+    path = finished(cutting, verified(citation=confirmed.evolve(author_credentials=written)))
+
+    page = markup(cutting, path)
+
+    said = "Check the author's credentials. This site could not confirm them."
+    assert said in words(page)
+    assert page.index("card-cite-line") < page.index("data-tub-cite-check") < page.index("data-tub-copy=")
+    copied = cutting.world.browser.get(path + "/copy").text
+    assert "Professor of stone" in copied and "confirm" not in copied and "Check the" not in copied
+    whole = markup(cutting, finished(OpenCutting(cutting.world), verified(citation=confirmed)))
+    assert "data-tub-cite-check" not in whole and "could not confirm" not in whole
 
 
 def test_a_cut_page_says_so_where_the_article_named_no_author_or_date(cutting: OpenCutting) -> None:

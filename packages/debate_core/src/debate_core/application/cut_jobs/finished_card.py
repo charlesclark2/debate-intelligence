@@ -12,6 +12,9 @@ the two together.
 **Where the card came from** is for the page alone (ADR-0021 (6)); neither the copy nor the file has it.
 The link is the address that was fetched. The cite's own link is what the article's page says about itself,
 so it is shown as text and never followed.
+
+**What to check in the cite** is for the page alone too (the PM's ruling of 2026-12-26):
+:attr:`FinishedCard.unconfirmed` names the fields the coach's Word files mark `[... unverified]`.
 """
 
 from __future__ import annotations
@@ -23,7 +26,12 @@ from typing import Final
 from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.citation_service import format_cite, stated_day
 from debate_core.domain.card import Card
-from debate_core.domain.citation import Citation
+from debate_core.domain.citation import (
+    CITATION_FIELD_NAMES,
+    REQUIRED_CITATION_FIELDS,
+    Citation,
+    CitationField,
+)
 from debate_core.domain.enums import DatePrecision, SpanStyle
 from debate_core.domain.evidence_search import CardRun
 from debate_core.domain.style_profile import RunEmphasis
@@ -68,6 +76,8 @@ class FinishedCard:
     authors: str | None = field(default=None, repr=False)
     published: str | None = None
     """The article's date, as far as its page states it."""
+    unconfirmed: tuple[str, ...] = ()
+    """The cite's fields nobody confirmed, in cite order: ones it shows, and ones it needs and lacks."""
 
     @classmethod
     def of(cls, card: Card, article: SnapshotReference) -> FinishedCard:
@@ -84,6 +94,7 @@ class FinishedCard:
             publication=card.citation.publication.value,
             authors=", ".join(names) if names else None,
             published=_published(card.citation),
+            unconfirmed=_unconfirmed(card.citation),
         )
 
     @property
@@ -106,6 +117,16 @@ def _run(piece: EvidencePiece, evidence: str) -> CardRun:
             return CardRun(OMISSION_MARKER, font_sizes=(READ_HALF_POINTS,))
         case InterpolationMark(interpolation=added):
             return CardRun(added.rendered, font_sizes=(READ_HALF_POINTS,))
+
+
+def _unconfirmed(citation: Citation) -> tuple[str, ...]:
+    """The fields :func:`~debate_core.evidence.card_rendering.cite_marks` marks unverified in a Word file."""
+
+    def is_named(name: str) -> bool:
+        stated: CitationField[object] = getattr(citation, name)
+        return not stated.verified and (stated.is_present or name in REQUIRED_CITATION_FIELDS)
+
+    return tuple(name for name in CITATION_FIELD_NAMES if is_named(name))
 
 
 def _published(citation: Citation) -> str | None:

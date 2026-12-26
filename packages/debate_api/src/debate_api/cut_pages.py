@@ -6,8 +6,9 @@ three seconds and loads the page again when the job is over, so the card is writ
 
 A web card's page is not a disclosed card's. It never says "Disclosed evidence": it says that an AI model
 chose the passage and wrote the tag, that the words were checked against the article, and that the student
-checks the cite. What the check for missing text found is a warning above Copy card and the download, and
-on the page alone: the copy holds the tag, the cite and the text, and the file is the one the worker wrote.
+checks the cite, and it names each part of the cite nobody confirmed. What the check for missing text found
+is a warning above Copy card and the download. Both are on the page alone: the copy holds the tag, the cite
+and the text, and the file is the one the worker wrote.
 The whole card is always shown and copied, whatever its length. A copy and a download are each recorded
 before the card or the file is sent, and one that cannot be recorded is not sent.
 
@@ -34,6 +35,7 @@ from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cut_jobs.choices import card_type_name, what_a_card_type_shows
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.page_words import (
+    cite_check_words,
     missing_text_words,
     progress_words,
     what_deleting_leaves,
@@ -134,6 +136,7 @@ def cut_job_page(job_id: str, request: Request) -> Response:
         card=card,
         card_html=render_card_html(card.runs) if card else None,
         article=_article_facts(card) if card else (),
+        cite_check=cite_check_words(card.unconfirmed) if card else None,
         missing_text=missing_text_words(job.passage) if card else (),
         deleting_leaves=what_deleting_leaves(job.sent_to),
     )

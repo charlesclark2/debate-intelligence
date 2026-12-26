@@ -19,9 +19,16 @@ from debate_core.domain import CardOmission, Citation, CitationField, Interpolat
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.evidence_search import CardRun
 from debate_core.domain.style_profile import RunEmphasis
+from debate_core.evidence.card_rendering import CITE_FIELD_LABELS, cite_marks
 from debate_core.evidence.format_profile import load_format_profiles
 from debate_core.evidence.manifest import SnapshotReference
-from debate_core.testing.builders import build_card, build_card_span, build_source_snapshot
+from debate_core.testing.builders import (
+    FAKE_EPOCH,
+    build_card,
+    build_card_span,
+    build_citation,
+    build_source_snapshot,
+)
 
 SNAPSHOT = SnapshotReference.of(build_source_snapshot())
 
@@ -113,3 +120,31 @@ def test_a_web_card_never_gives_its_article_a_day_nobody_stated(precision: DateP
     finished = FinishedCard.of(build_card(citation=citation), SNAPSHOT)
 
     assert (finished.published, finished.title, finished.authors) == (said, None, None)
+
+
+@pytest.mark.parametrize(
+    "citation",
+    [
+        pytest.param(
+            build_citation(verified=True).evolve(accessed_at=stated(FAKE_EPOCH)), id="only-confirmed-fields"
+        ),
+        pytest.param(
+            build_citation(verified=True).evolve(
+                author_credentials=CitationField[str](
+                    value="Professor of stone",
+                    source=CitationFieldSource.MODEL,
+                    raw="quals from the page's bio",
+                )
+            ),
+            id="credentials-a-model-wrote",
+        ),
+        pytest.param(build_citation(), id="found-and-not-confirmed"),
+        pytest.param(Citation(), id="nothing-found"),
+    ],
+)
+def test_a_web_card_names_the_cite_fields_the_word_file_would_mark(citation: Citation) -> None:
+    """One rule for both, so a mark the web's Word file stops carrying is said on the page (`v1-e42-t11`)."""
+    finished = FinishedCard.of(build_card(citation=citation), SNAPSHOT)
+
+    marks = tuple(f"[{CITE_FIELD_LABELS[name]} unverified]" for name in finished.unconfirmed)
+    assert marks == cite_marks(citation)

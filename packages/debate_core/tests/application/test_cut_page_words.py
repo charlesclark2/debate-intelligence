@@ -6,12 +6,14 @@ import pytest
 
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.page_words import (
+    cite_check_words,
     missing_text_words,
     progress_words,
     what_deleting_leaves,
     where_the_text_goes,
 )
 from debate_core.application.cut_jobs.record import CutStage, CutState
+from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
 
 
@@ -101,3 +103,23 @@ def test_deleting_a_cut_says_what_anthropic_may_still_hold_and_nothing_of_the_ki
     )
     assert what_deleting_leaves(ModelCompany.AMAZON) is None
     assert what_deleting_leaves(None) is None, "every job from before the company was kept was Amazon's"
+
+
+@pytest.mark.parametrize(
+    ("fields", "said"),
+    [
+        ((), None),
+        (("authors",), "Check the author. This site could not confirm it."),
+        (("author_credentials",), "Check the author's credentials. This site could not confirm them."),
+        (("authors", "published_at"), "Check the author and the date. This site could not confirm them."),
+        (
+            CITATION_FIELD_NAMES,
+            "Check the author, the author's credentials, the title, the publication, the date, the link and "
+            "the accessed date. This site could not confirm them.",
+        ),
+    ],
+)
+def test_the_cut_page_names_each_part_of_the_cite_nobody_confirmed(
+    fields: tuple[str, ...], said: str | None
+) -> None:
+    assert cite_check_words(fields) == said

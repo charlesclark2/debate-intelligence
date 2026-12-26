@@ -174,11 +174,25 @@ carry no `Environment` tag. That exception is a `.tflint.hcl` of its own in that
 | Thing | Pin | Where |
 |---|---|---|
 | Terraform | `>= 1.10.0, < 2.0.0`, tested on the version in [`.terraform-version`](../.terraform-version) | every root's `versions.tf` |
+| Terraform, for the write-only values below | `>= 1.11.0, < 2.0.0` | `modules/evidence_search` and `modules/tub_cut`, so both roots need it too |
 | `hashicorp/aws` | `~> 5.100`, exact version in each root's `.terraform.lock.hcl` | every root's `versions.tf` |
 | tflint AWS ruleset | `0.44.0` | [`.tflint.hcl`](.tflint.hcl) |
 
 The floor of 1.10 is what makes the S3 backend's native state locking (`use_lockfile`) available,
 so there is no DynamoDB lock table for this project to own.
+
+## Secrets a person writes
+
+A parameter that Terraform creates and a person fills in is made with `value_wo` and `value_wo_version = 1`,
+and with `ignore_changes = [description]`. The tub's cookie keys and the cut worker's provider keys are
+the two cases.
+
+* `value` under `ignore_changes` does **not** keep the secret out of state: the provider reads it back at
+  every refresh, and it is in the state and in a saved plan's JSON from then on.
+* Raising the version, or changing anything else about the parameter but its tags, writes over the secret.
+
+`client-secret`, in `modules/evidence_search`, is in state on purpose: Terraform makes that secret (PM,
+2026-10-19). So a saved plan and its JSON still hold a secret, and are deleted once applied.
 
 ## Applies are operator-run
 

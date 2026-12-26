@@ -30,7 +30,9 @@ The tub's own grants on these, and TubDeployer's, are [`evidence_search`](../evi
 
 - **`image_digest` holds the function back.** Null creates everything else. Once it is set, a plan without
   it destroys the function. The deploy script moves the function to later images, which Terraform ignores.
-- **`value_wo_version` stays 1.** Raising it writes the placeholder over the coach's key.
+- **`value_wo_version` stays 1, and nothing else about a key's parameter changes but its tags.** Raising
+  the version writes the placeholder over the coach's key, and any other change sends an empty value. The
+  description is ignored for that reason.
 - **No `DEBATE_` variable in the function's environment.** How a cut runs is `config/cut_worker.toml`'s, in
   the image. `packages/debate_workers/tests/test_cut_worker_image.py` fails on one.
 

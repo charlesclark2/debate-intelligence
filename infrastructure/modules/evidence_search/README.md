@@ -24,7 +24,7 @@ evidence bucket are inputs. So are the ARNs of the environment's cut worker, `cu
 | `distribution.tf` | Origin access control (type `lambda`), response headers policy, distribution | One origin, the function URL. CachingDisabled and AllViewerExceptHostHeader. CSP, HSTS, nosniff, `no-referrer`, `DENY`, a Permissions-Policy, and `noindex` on dev. **No logging and no WAF** |
 | `certificate.tf` | ACM certificate, its validation, alias records, DKIM records | One certificate for the pilot and login hosts. A and AAAA aliases for both. The zone is read by the calling root, never created |
 | `user_pool.tf` | SES identity, user pool, groups, managed login domain, app client | See [The pool](#the-pool) |
-| `parameters.tf` | Two SecureString parameters | The client secret (copied from the client, so in state); the cookie keys (a placeholder, ignored after creation, written by the operator) |
+| `parameters.tf` | Two SecureString parameters | The client secret (copied from the client, so in state); the cookie keys (a placeholder through `value_wo`, so the keys the operator writes never enter state) |
 | `budget.tf` | A $10 monthly budget | Scoped to this environment's tag and the pilot's services |
 | `pilot_access.tf` | `TubDeployer` and `TubAccounts` permission sets with their assignments | Push and update the tub's function and its cut worker, and invoke the worker alone; manage one pool and append to one audit stream |
 
@@ -49,6 +49,14 @@ Provider 5.100.0 cannot make three settings. Each is a CLI step with a read-back
 - deletion protection on the audit log group (`aws logs put-log-group-deletion-protection`);
 - the managed login branding (`aws cognito-idp create-managed-login-branding`);
 - the login domain's minimum TLS version (`CustomDomainConfig.SecurityPolicy`).
+
+## The cookie keys' parameter
+
+`value_wo_version` stays 1, and no argument of the parameter but its tags changes: either writes over the
+keys the operator stored, which stops every new environment of the function. The description is ignored
+for that reason. `tests/infrastructure/test_hand_written_parameters_stay_out_of_state.py` holds both this
+parameter and `tub_cut`'s to it, and [the runbook](../../../docs/runbooks/evidence-search.md) says what an
+apply from a checkout older than `v1-e39-t38` would do.
 
 ## The first apply in an environment
 

@@ -834,10 +834,19 @@ run "app_client_is_confidential_code_flow_only" {
   assert {
     condition = (
       aws_ssm_parameter.cookie_keys.type == "SecureString" &&
-      aws_ssm_parameter.cookie_keys.name == "/debate-dev-tub/cookie-keys" &&
-      strcontains(aws_ssm_parameter.cookie_keys.value, "placeholder")
+      aws_ssm_parameter.cookie_keys.name == "/debate-dev-tub/cookie-keys"
     )
-    error_message = "The cookie keys parameter is a SecureString created with a placeholder; the operator writes the real keys, never Terraform."
+    error_message = "The cookie keys parameter is a SecureString under /debate-<env>-tub/."
+  }
+
+  assert {
+    # A parameter made with `value` has the stored keys read back into state at the next refresh. The
+    # mock makes a value up when the module sets none, so what is refused is the module's own.
+    condition = (
+      coalesce(aws_ssm_parameter.cookie_keys.value_wo_version, 0) == 1 &&
+      !strcontains(aws_ssm_parameter.cookie_keys.value, "placeholder")
+    )
+    error_message = "The placeholder is written with value_wo at version 1, never with value, so the keys the operator writes stay out of Terraform state."
   }
 }
 

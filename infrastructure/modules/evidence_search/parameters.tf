@@ -6,10 +6,19 @@
 #   client-secret  Terraform creates the app client, so the secret is in state already. It is
 #                  copied here so the function reads it by name. Accepted: the state bucket is
 #                  encrypted and restricted (PM, 2026-10-19).
-#   cookie-keys    Never in state. Terraform creates the parameter with a placeholder and then
-#                  ignores its value; the operator generates the real keys once with
-#                  `openssl rand` and writes them with `aws ssm put-parameter --overwrite`
-#                  (docs/runbooks/evidence-search.md). The app refuses the placeholder.
+#   cookie-keys    Never in state. Terraform writes a placeholder through `value_wo`, a write-only
+#                  argument, and the operator writes the real keys with `aws ssm put-parameter
+#                  --overwrite` (docs/runbooks/evidence-search.md). The app refuses the placeholder.
+#
+# Until v1-e39-t38 cookie-keys was made with `value` under `ignore_changes`, which does not keep a
+# stored key out: the provider reads it back at every refresh and Terraform saves it in state. Two
+# rules keep the keys the operator wrote, both measured with provider 5.100.0 (v1-e39-t38's report):
+#
+#   * `value_wo_version` stays 1. Raising it writes the placeholder over the keys.
+#   * No other argument of cookie-keys changes. The provider rewrites the parameter for any change but
+#     a tag's, and with the version unchanged it sends an empty value. That is why the description is
+#     ignored: a new sentence here is not a change. A change that has to be made is made in one sitting
+#     with new keys, by the runbook.
 
 locals {
   parameter_path = "/${var.name_prefix}"
@@ -34,11 +43,12 @@ resource "aws_ssm_parameter" "cookie_keys" {
   name        = "${local.parameter_path}/cookie-keys"
   description = "The ${var.environment} pilot's session cookie keys: a JSON object with a current and a previous key, each 32 random bytes in base64. Written by the operator, never by Terraform (ADR-0019 (d))."
   type        = "SecureString"
-  value       = local.cookie_keys_placeholder
+
+  value_wo         = local.cookie_keys_placeholder
+  value_wo_version = 1
 
   lifecycle {
-    # The operator's put-parameter replaces the placeholder; Terraform must never put it back,
-    # and never learn the real value.
-    ignore_changes = [value]
+    # Never `value`, `value_wo` or `value_wo_version`: see the top of this file.
+    ignore_changes = [description]
   }
 }

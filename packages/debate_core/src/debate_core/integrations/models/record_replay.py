@@ -79,7 +79,11 @@ is, and raises the error on. Its response holds what the model said and why it w
 `output` is the tool's input, or `null` when the model never called the tool. `problems` and
 `usage` are the error's. A cassette with `problems` replays as that same error, its problems,
 model id and usage included, so the structured-output guard sends the same repair request and finds
-the repair's own cassette. Replay logs nothing and costs nothing: the usage recorder sits inside it.
+the repair's own cassette. One recorded problem is not final: an answer refused only for the length of
+its explanation is returned, not refused, when the guard asks for that rule
+(:class:`~debate_core.application.structured_output.LongExplanation`, v1-e09-t62). The cassette is not
+rewritten. An answer the rule keeps while recording is written as any answer is, its explanation whole.
+Replay logs nothing and costs nothing: the usage recorder sits inside it.
 
 Nothing is written for a provider error, a budget refusal, a call that never reached the provider,
 or an invalid answer the router did not hand over, since record mode has no answer to write for it.
@@ -101,7 +105,7 @@ from debate_core.application.errors import InvalidModelOutput, OutputProblem
 from debate_core.application.model_errors import describe_problems
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.settings import ConfigurationError
-from debate_core.application.structured_output import validate_model_output
+from debate_core.application.structured_output import validate_model_output, validate_refused_answer
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
@@ -125,6 +129,7 @@ from debate_core.integrations.models.errors import (
     MissingFixtureError,
     RecordingRefusedError,
 )
+from debate_core.integrations.models.fake_router import FAKE_TIMEOUT_SECONDS, FIXTURE_EPOCH
 from debate_core.integrations.models.fixture_key import (
     FIXTURE_KEY_LENGTH,
     embedding_key,
@@ -443,7 +448,11 @@ class RecordReplayModelRouter:
         recorded = self.cassettes.read_structured(request)
         response = recorded.response
         if _PROBLEMS in response:
-            raise _replayed_refusal(recorded, request.prompt)
+            refusal = _replayed_refusal(recorded, request.prompt)
+            if refusal.model_id is None or refusal.usage is None:  # Too little recorded to answer with.
+                raise refusal
+            taken = validate_refused_answer(schema, response.get("output"), refusal)
+            return _replayed_refused_answer(request, schema, taken, refusal.model_id, refusal.usage)
         route = _replayed_route(recorded, response.get("route"))
         usage = _validated(recorded, ModelUsage, response.get("usage"))
         prompt = request.prompt
@@ -539,6 +548,29 @@ def _replayed_refusal(recorded: RecordedCall, prompt: ModelPrompt) -> InvalidMod
         model_id=model_id,
         problems=problems,
         usage=_validated(recorded, ModelUsage, usage) if usage is not None else None,
+    )
+
+
+def _replayed_refused_answer[OutputT: BaseModel](
+    request: ModelRequest, schema: type[OutputT], output: OutputT, model_id: str, usage: ModelUsage
+) -> ModelResponse[OutputT]:
+    """The response of an answer saved as refused that is kept now. A refusal records no route, request id
+    or time, so the route holds the request's own values and the time is the fixtures' fixed one."""
+    params = request.params
+    return ModelResponse[schema](
+        output=output,
+        route=ResolvedRoute(
+            task_class=request.task_class,
+            provider=ModelProvider.FAKE,
+            model_id=model_id,
+            temperature=params.temperature,
+            max_tokens=params.max_tokens,
+            timeout_seconds=params.timeout_seconds or FAKE_TIMEOUT_SECONDS,
+        ),
+        usage=usage,
+        prompt_id=request.prompt.prompt_id,
+        prompt_version=request.prompt.prompt_version,
+        invoked_at=FIXTURE_EPOCH,
     )
 
 

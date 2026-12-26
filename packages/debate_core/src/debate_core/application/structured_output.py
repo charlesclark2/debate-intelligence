@@ -29,6 +29,21 @@ four things in this order:
 A refused, throttled or unreachable model call is not invalid output: the router's error passes
 through unchanged and nothing is repaired. Whether a refusal may be retried is v1-e05-t09's.
 
+## An explanation that is only too long (v1-e09-t62)
+
+An answer may explain itself in a field nothing scores or shows. A call that passes a
+:class:`LongExplanation` has an answer kept, with no second call, when its one problem is that field's
+length: the field is shortened in code and nothing else is touched. The problem hides others, because a
+field that does not fit stops the schema's own checks and the call's `check`. So, before the answer is
+kept, the answer with its explanation shortened must fit the schema and pass the call's `check`, and
+:attr:`LongExplanation.usable` must pass the explanation whole, as the model wrote it. An answer that
+fails any of them is repaired exactly as before, told of the length and nothing else, which is what it was
+told before the rule and what a recorded repair was asked. The model is still sent the schema's limit.
+
+Only this guard asks for the rule, for the length of its one router call; any other caller of a router is
+refused such an answer as before. A router returns the answer with the explanation whole, so a recording
+keeps the model's words, and :attr:`StructuredResult.explanation_shortened_from` says what was cut.
+
 ## Strict, for every call
 
 :func:`validate_model_output` validates in pydantic's strict mode with extra keys forbidden, at every
@@ -57,9 +72,11 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Final, Protocol
+from typing import Final, Protocol, cast
 
 import pydantic_core
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -97,6 +114,7 @@ __all__ = [
     "REPAIR_PROMPT_VERSION",
     "AttemptCheck",
     "CatalogedPrompt",
+    "LongExplanation",
     "OutputCheck",
     "PromptCatalog",
     "RepairedSchema",
@@ -106,6 +124,7 @@ __all__ = [
     "repair_prompt",
     "repaired_prompt_id",
     "validate_model_output",
+    "validate_refused_answer",
 ]
 
 logger = logging.getLogger(__name__)
@@ -151,6 +170,44 @@ then refused. A problem's message must not quote the answer, as pydantic's never
 """
 
 
+@dataclass(frozen=True, slots=True)
+class LongExplanation:
+    """The rule for one free-text field whose length alone does not cost an answer its repair."""
+
+    field: str
+    """The top-level field of the schema that holds the explanation."""
+    shorten: Callable[[str], str | None]
+    """The explanation cut to the schema's limit, or None when it cannot be: the answer is then repaired."""
+    usable: Callable[[str], bool]
+    """Whether the explanation, whole and as the model wrote it, passes the checks on its words."""
+
+
+@dataclass(slots=True)
+class _LongAnswer:
+    """What the guard asks of one router call, and what :func:`validate_model_output` found."""
+
+    rule: LongExplanation
+    explanation: str | None = None
+    """The whole explanation of the answer that was let through; None when the answer fits the schema."""
+    shortened: str | None = None
+    problems: tuple[OutputProblem, ...] = ()
+    """The one problem the answer had, for the repair it gets when it is not kept after all."""
+
+
+_LETTING_THROUGH: ContextVar[_LongAnswer | None] = ContextVar("long_explanation", default=None)
+
+
+@contextmanager
+def _letting_through(rule: LongExplanation | None) -> Generator[_LongAnswer | None]:
+    """Lets :func:`validate_model_output` pass an answer that is only too long under `rule`."""
+    asked = None if rule is None else _LongAnswer(rule)
+    token = _LETTING_THROUGH.set(asked)
+    try:
+        yield asked
+    finally:
+        _LETTING_THROUGH.reset(token)
+
+
 class CatalogedPrompt(Protocol):
     """What the guard reads of a registered prompt: its front matter and the schema it answers."""
 
@@ -194,10 +251,12 @@ class StructuredResult[OutputT: BaseModel]:
     """Every model call made, in order; two when a repair was needed."""
     policy: ValidationPolicy
     """The policy the call was made under."""
+    explanation_shortened_from: int | None = None
+    """How many characters the explanation had before code shortened it; None when it was not shortened."""
 
     @property
     def output(self) -> OutputT:
-        """The validated answer, exactly as the router returned it."""
+        """The validated answer: as the router returned it, but for an explanation that was shortened."""
         return self.response.output
 
     @property
@@ -268,6 +327,7 @@ class StructuredOutputGuard:
         policy: ValidationPolicy,
         check: OutputCheck[OutputT] | None = None,
         attempt_check: AttemptCheck[OutputT] | None = None,
+        explanation: LongExplanation | None = None,
     ) -> StructuredResult[OutputT]:
         """Run `prompt` as `task_class` and return a strictly valid instance of `schema`.
 
@@ -275,6 +335,9 @@ class StructuredOutputGuard:
         and refused exactly as one that does not fit `schema`. `attempt_check` is the same, and is also
         told the attempt's number; a call passes one or the other, and `ValueError` is raised, before
         any model call, when it passes both.
+
+        With `explanation`, an answer whose only fault is that field's length is kept and the field is
+        shortened, as the module docstring sets out.
 
         Raises `PromptMismatchError` before any model call when `schema` or `task_class` is not
         what the prompt's registry entry declares, and the registry's `UnknownPromptError` when the
@@ -297,18 +360,25 @@ class StructuredOutputGuard:
                         prompt, rendered, schema, problems, version=self._repair_version
                     )
                 try:
-                    response = await self._router.generate_structured(
-                        task_class, attempt_prompt, schema, params
-                    )
+                    with _letting_through(explanation) as long:
+                        response = await self._router.generate_structured(
+                            task_class, attempt_prompt, schema, params
+                        )
                 except InvalidModelOutput as invalid:
                     problems = _described(invalid.problems)
                     model_id = invalid.model_id
                     usage = invalid.usage
                 else:
+                    whole = None if long is None else long.explanation
+                    if long is not None and whole is not None:
+                        shortened = response.output.model_copy(update={long.rule.field: long.shortened})
+                        response = response.model_copy(update={"output": shortened})
                     if attempt_check is not None:
                         problems = tuple(attempt_check(response.output, number))
                     else:
                         problems = tuple(check(response.output)) if check is not None else ()
+                    if long is not None and whole is not None and (problems or not long.rule.usable(whole)):
+                        problems = long.problems
                     usage = response.usage
                     if not problems:
                         attempts.append(
@@ -319,7 +389,11 @@ class StructuredOutputGuard:
                         if number > 1:
                             _log(logging.WARNING, REPAIRED_MESSAGE, prompt, attempts)
                         return StructuredResult(
-                            prompt=prompt, response=response, attempts=tuple(attempts), policy=policy
+                            prompt=prompt,
+                            response=response,
+                            attempts=tuple(attempts),
+                            policy=policy,
+                            explanation_shortened_from=None if whole is None else len(whole),
                         )
                     model_id = response.route.model_id
                 attempts.append(
@@ -432,7 +506,13 @@ def validate_model_output[OutputT: BaseModel](
 
     The error is raised outside the `except`, so it carries no chained `ValidationError`, whose
     text quotes the answer.
+
+    Inside a guard's call that passed a :class:`LongExplanation`, an answer that is only too long there is
+    returned instead, its explanation whole: the guard shortens it, or refuses it after all.
     """
+    long = _LETTING_THROUGH.get()
+    if long is not None:
+        long.explanation = None  # A router may ask again within one call; only its last answer counts.
     if answer is None:
         problems: tuple[OutputProblem, ...] = (missing_tool_call(),)
     else:
@@ -445,6 +525,10 @@ def validate_model_output[OutputT: BaseModel](
                 return schema.model_validate_json(document, strict=True, extra="forbid")
             except ValidationError as error:
                 problems = output_problems(error)
+            if long is not None and _is_only_too_long(problems, long.rule.field):
+                kept = _with_its_explanation_whole(schema, answer, problems, long)
+                if kept is not None:
+                    return kept
     raise InvalidModelOutput(
         prompt.prompt_id,
         prompt.prompt_version,
@@ -453,6 +537,54 @@ def validate_model_output[OutputT: BaseModel](
         problems=problems,
         usage=usage,
     )
+
+
+def validate_refused_answer[OutputT: BaseModel](
+    schema: type[OutputT], answer: object, refusal: InvalidModelOutput
+) -> OutputT:
+    """`answer`, saved with the `refusal` it met, as an instance of `schema` when the guard asking now lets
+    it through as only too long; otherwise `refusal` is raised as it was recorded.
+
+    The refusal's own problems decide, never the answer validated again, so an answer refused for anything
+    else, one cut off at the token limit among them, is refused for that however long its explanation is.
+    """
+    long = _LETTING_THROUGH.get()
+    if long is None or not _is_only_too_long(refusal.problems, long.rule.field):
+        raise refusal
+    long.explanation = None
+    kept = _with_its_explanation_whole(schema, answer, refusal.problems, long)
+    if kept is None:
+        raise refusal
+    return kept
+
+
+def _is_only_too_long(problems: Sequence[OutputProblem], field: str) -> bool:
+    """Whether `problems` is one problem, and it is the length of the top-level `field`."""
+    return [(problem.loc, problem.type) for problem in problems] == [((field,), "string_too_long")]
+
+
+def _with_its_explanation_whole[OutputT: BaseModel](
+    schema: type[OutputT], answer: object, problems: tuple[OutputProblem, ...], long: _LongAnswer
+) -> OutputT | None:
+    """`answer`, whose one problem is its explanation's length, as an instance holding that explanation
+    whole; None when it cannot be shortened, or does not fit the schema once it is."""
+    if not isinstance(answer, Mapping):
+        return None
+    given = cast("Mapping[str, object]", answer)
+    field = long.rule.field
+    whole = given.get(field)
+    if not isinstance(whole, str):
+        return None
+    shortened = long.rule.shorten(whole)
+    if shortened is None or shortened == whole:
+        return None
+    try:
+        document = pydantic_core.to_json({**given, field: shortened})
+        fitting = schema.model_validate_json(document, strict=True, extra="forbid")
+    except ValidationError:
+        return None
+    long.explanation, long.shortened, long.problems = whole, shortened, problems
+    return fitting.model_copy(update={field: whole})
 
 
 def missing_tool_call(detail: str = "the answer did not call the schema's tool") -> OutputProblem:

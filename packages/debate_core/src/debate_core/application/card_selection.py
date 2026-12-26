@@ -10,7 +10,9 @@ partial or coerced answer (v1-e05-t06-card-selection-contract). Each call also p
 check from :mod:`debate_core.evidence.selection_guard`, so an answer whose offsets fall outside the
 snapshot or the selection, or whose free text repeats the snapshot, is repaired once and then
 refused with :class:`~debate_core.application.model_errors.ModelOutputError`, exactly like an answer
-that does not fit its schema.
+that does not fit its schema. An answer of `card.select` or `card.markup` whose only fault is an
+explanation over the schema's limit is the one kept without a repair: code shortens the explanation
+(:mod:`debate_core.evidence.explanations`, v1-e09-t62) and touches nothing else.
 
 A repair resends the call's rendered prompt, numbered snapshot included, with the problems; the
 problems name fields, counts and offsets, never the answer's text (v1-e05-t05).
@@ -34,12 +36,17 @@ from pydantic import JsonValue
 from debate_core.application.errors import OutputProblem
 from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
 from debate_core.application.snapshot_service import LoadedSnapshot
-from debate_core.application.structured_output import PromptCatalog, StructuredOutputGuard
+from debate_core.application.structured_output import (
+    LongExplanation,
+    PromptCatalog,
+    StructuredOutputGuard,
+    StructuredResult,
+)
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, RenderedPrompt, TaskClass
-from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.cut_extension import extension_problems, lengthened, read_labels
 from debate_core.evidence.cut_trim import trim_problems, trimmed
+from debate_core.evidence.explanations import shorten_explanation
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup
 from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
@@ -238,6 +245,7 @@ class CardSelector:
         extend_version: str | None = None,
         whole_sentences: bool = False,
         trim_version: str | None = None,
+        shortens_explanations: bool = True,
     ) -> None:
         """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one of
         a type it guides (`v1-e09-t17`, the PM's ruling Q18 A, and `v1-e09-t34`): :func:`guided_card_types`
@@ -260,7 +268,10 @@ class CardSelector:
         `trim_version`, when set, asks that version of `card.trim` where the argument starts and ends in a
         cut that joined several passages (v1-e09-t56), and may shorten it. None, the default, is off in
         the same way. It is measured with `card.select` :data:`SECOND_STEP_SELECT_VERSION` alone and not
-        beside a second look, so `ValueError` is raised here for another `select_version` or for both."""
+        beside a second look, so `ValueError` is raised here for another `select_version` or for both.
+
+        `shortens_explanations`, off, repairs an answer whose only fault is a long explanation, as every
+        build before v1-e09-t62 did. The evaluation alone turns it off, to replay a report made then."""
         if (
             extend_version is not None
             and labels_what_it_passes(extend_version)
@@ -286,6 +297,7 @@ class CardSelector:
                 f"this build splits by rule {SENTENCE_RULE_VERSION}"
             )
         self._guard = guard
+        self._shortens_explanations = shortens_explanations
         self._select_version = select_version
         self._markup_version = markup_version
         self._typed_select_version = typed_select_version
@@ -349,6 +361,7 @@ class CardSelector:
             CardSelection,
             policy=SELECTION_POLICY,
             check=lambda selection: _as_output_problems(selection_problems(selection, numbered, words)),
+            explanation=self._long_explanation(words),
         )
         selection = result.output
         if snaps_selection(version):
@@ -381,6 +394,7 @@ class CardSelector:
             ),
             second_look=second_look,
             trim=trim,
+            rationale_shortened_from=result.explanation_shortened_from,
         )
 
     async def _look_at_every_cut(
@@ -512,6 +526,16 @@ class CardSelector:
         metadata = result.metadata.with_inputs(snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=())
         return trimmed(selection, result.output), look.model_copy(update={"metadata": metadata})
 
+    def _long_explanation(self, words: SnapshotWords) -> LongExplanation | None:
+        """The rule for an answer whose only fault is its explanation's length; None when it is left out."""
+        if not self._shortens_explanations:
+            return None
+        return LongExplanation(
+            field="rationale",
+            shorten=shorten_explanation,
+            usable=lambda explanation: words.quoted_run(explanation) is None,
+        )
+
     def _version_for(self, card_type: CardType | None) -> str:
         """The card.select version that selects a card of `card_type`: the typed one for a type it guides,
         when it is set; otherwise the select version. A type it reads and has no paragraph for would be
@@ -637,8 +661,10 @@ class CardSelector:
             )
             return usable(resolved.markup, attempt, own)
 
-        async def answered(prompt: ModelPrompt) -> tuple[MarkupSuggestion, GeneratedArtifactMetadata]:
-            """The guard's accepted answer as offsets, before the snap and merge, and its provenance."""
+        async def answered(
+            prompt: ModelPrompt,
+        ) -> tuple[MarkupSuggestion, StructuredResult[MarkupSuggestion] | StructuredResult[LabelledMarkup]]:
+            """The guard's accepted answer as offsets, before the snap and merge, and its call."""
             if labelled is None:
                 offsets = await self._guard.generate(
                     SELECTION_TASK_CLASS,
@@ -646,18 +672,20 @@ class CardSelector:
                     MarkupSuggestion,
                     policy=SELECTION_POLICY,
                     attempt_check=check,
+                    explanation=self._long_explanation(words),
                 )
-                return offsets.output, offsets.metadata
+                return offsets.output, offsets
             numbers = await self._guard.generate(
                 SELECTION_TASK_CLASS,
                 prompt,
                 LabelledMarkup,
                 policy=SELECTION_POLICY,
                 attempt_check=partial(check_labels, labelled),
+                explanation=self._long_explanation(words),
             )
             markup = labelled.resolve(numbers.output).markup
             assert markup is not None  # check_labels refuses an answer that does not resolve.
-            return markup, numbers.metadata
+            return markup, numbers
 
         async def ask(earlier: MarkupSuggestion | None, share: float | None) -> GeneratedCardMarkup:
             asked = dict(variables)
@@ -667,14 +695,15 @@ class CardSelector:
             prompt = ModelPrompt(
                 prompt_id=CARD_MARKUP_PROMPT_ID, prompt_version=self._markup_version, variables=asked
             )
-            markup, metadata = await answered(prompt)
+            markup, result = await answered(prompt)
             kept = tidied(markup) or markup
             if labelled is not None and self._whole_sentences:
                 kept = labelled.grown_to_sentences(kept)
             return GeneratedCardMarkup(
                 snapshot_id=snapshot_id,
                 markup=kept,
-                metadata=metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
+                metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
+                rationale_shortened_from=result.explanation_shortened_from,
             )
 
         first = await ask(None, None)

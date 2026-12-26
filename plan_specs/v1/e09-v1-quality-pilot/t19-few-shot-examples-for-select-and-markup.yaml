@@ -66,6 +66,44 @@ spec:
     shown) follows the same rule, and the paired comparison reports the uniqueness cards apart.
     v1-e09-t25's move of a cut's first passage to its paragraph's first word stays consistent
     with it. The proposal says how the paragraph's effect is told apart from the examples'.
+    (PM ruling 2026-12-26, on this task's proposal.) **All ten of its questions are answered
+    yes, with changes.** The examples' exact words are in the session report and not here.
+    Nothing is built until the coach has confirmed them there: the coach has agreed to a longer
+    first example, and found the internal-link example confusing, so that one is written again
+    and read again.
+    **Chosen by card type.** The type is what is compared, in place of similarity of words or
+    meaning: it says what a card has to prove, and it is given and never guessed. A typed card
+    sees three invented examples, its type's own and two shared ones. With no type, or with
+    kritik, none is shown and the prompt is word for word what 1.4.0 sends. The first shared
+    example is the longer one, so that every type sees a long card as well as short ones.
+    **When an answers card stops** (the coach, 2026-12-26). It stops once its claim is proved,
+    even if more examples of the same proof follow. New reasons still go in. card.select 1.4.0's
+    answers paragraph asks for every reason and piece of evidence, which says otherwise, so that
+    paragraph changes in both arms and the coach reads its words with the examples. On answers
+    cards a change then comes from the paragraph and the examples together, so they are reported
+    apart.
+    **Two arms,** each three samples on the 20 dev cards on Sonnet 5.5 at effort high: 1.7.0 has
+    the examples, and 1.8.0 also has the new line on length, as the proposal words it. 1.6.0,
+    with the uniqueness paragraph alone, is recorded on `pf-027` only, to tell that paragraph's
+    effect from the examples'. The paragraph keeps 1.4.0's words "not a heading, a caption or a
+    byline".
+    **The pass rule is the proposal's eight conditions, with three changes,** committed before
+    any recording. (1) The cards cut right today are `ld-013`, `policy-006`, `policy-011`,
+    `pf-004`, `pf-011` and `ld-016`, the last scored at the end the coach ruled, about 808
+    words. Each loses at most 0.10 of selection F1 on average and at most 0.20 in any one
+    sample. (2) The condition on underlining uses the markup dev runs now, card.markup 2.2.0 on
+    Sonnet 5.6 with whole sentences, whose baseline on these same cuts is already recorded:
+    underline F1 0.493. (3) Conditions 1, 3 and 5 hold on `ld-016`'s label and again at its
+    ruled end. That end goes into the rule as a paragraph number, with no text, and is built and
+    tested before any recording.
+    **Order and caps.** The caps are $26.85 in all, with a separate go for each step, and the
+    two markup steps' worst cases are worked out again from the real cuts first. December is
+    open: until v1-e05-t27's limits are in, each command carries its own daily and monthly
+    limit, which the PM gives with the go. Before the prompt is locked, a program counts the
+    four-word runs it shares with the golden articles, held-out ones included, and prints a
+    number only. Held-out is recorded once, for one arm. After it, and before dev moves, the
+    coach reads about ten new real articles, each cut by 1.4.0 and by the winner, without being
+    told which is which. **Sonnet 4.6 waits for v1-e09-t56's result.**
     **Underlining examples are not in this task.** (PM amendment 2026-12-25.) The first plan was
     three card.markup examples from OpenCaseList cards. The data-use policy does not allow text
     from the caselist to be republished, and this repository is public. v1-e09-t45 and
@@ -118,9 +156,10 @@ spec:
         built.
     - id: ac2
       description: >-
-        The example store and its choice by similarity hold by tests shown failing first: a
-        held-out card is refused, and no card is shown an example from itself or its own
-        article. The ruled arms are recorded (operator) and read once against the rule,
+        The examples and their choice by card type hold by tests shown failing first: every
+        example is listed as invented, one made from any golden card is refused, each type
+        gets its own example and the two shared ones, and no type and kritik get none and
+        render as 1.4.0. The ruled arms are recorded (operator) and read once against the rule,
         longer and shorter cards apart, with the paired comparison in docs/data. Dev moves
         only on the PM's ruling.
     - id: ac3
@@ -128,6 +167,12 @@ spec:
         (PM amendment 2026-12-17) The typed card.select's uniqueness paragraph carries the coach's
         rule (start where the first claim or warrant used is made), approved by the coach in
         words, with the uniqueness cards' paired result reported apart.
+    - id: ac4
+      description: >-
+        The answers paragraph carries the coach's rule of 2026-12-26 in both arms, in words
+        the coach has read, and the answers cards' paired result is reported apart. The
+        committed rule scores `ld-016` at its ruled end and refuses a loss over 0.20 in one
+        sample on a card that is right today, by tests shown failing first.
 status:
   phase: Pending
 ---

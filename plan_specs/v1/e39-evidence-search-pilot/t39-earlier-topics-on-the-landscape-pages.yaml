@@ -1,0 +1,122 @@
+# TASK v1-e39-t39-earlier-topics-on-the-landscape-pages - The landscape pages keep each earlier topic's last report
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t39-earlier-topics-on-the-landscape-pages
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The landscape pages keep each earlier topic's last report"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's request of that day about the tub's landscape
+  # section. The coach approved it and data-use policy 1.28 that day. The policy must be on dev
+  # first: today's gate item 11 allows only the newest bundle.
+  description: >-
+    /landscape shows each caselist's newest bundle only, so a topic's reports vanish from the
+    site when the next topic's first report is published. The older bundles are still in the
+    bucket. The page lists This topic and Earlier topics, by name, each with the date of the
+    report. An earlier topic shows its last report and that report's school view, not every
+    week's.
+    **Stop at a short proposal first**, on two questions. (1) How a bundle's topic is known. The
+    `Topic` row in report.md's own header says it; today's topics.yaml does not, since it says
+    what a date's topic is now. Reading the header of every stored week on a first load may be
+    slow, so the proposal counts the bundles and measures it. One way to weigh: the bucket
+    listing gives each report.md's ETag, so a header is read again only when it changes, and a
+    read can ask for the first few kilobytes alone. (2) Where the names come from. The function
+    image does not appear to carry config/landscape/topics.yaml; the proposal says how the names
+    and events reach it. An unknown topic shows its id.
+    New paths, such as /landscape/<caselist>/topics/<topic-id>/ and below; the paths of today
+    keep working and keep meaning the newest report. Every rule of v1-e39-t17 holds on the new
+    ones: signed-in members only, private and uncached, a bundle held at most five minutes, no
+    search, download or share link, and the same audit record with the caselist and the
+    snapshot. A page of an earlier topic says at the top that the topic has ended and gives the
+    report's date.
+    A school view that the yearly purge or a removal has deleted is said to be gone, and the
+    page never falls back to an older week's. A caselist or topic with no report is not listed:
+    Space colonization and public forum never had one. Before the build the operator runs a
+    read-only listing, in each environment, of which snapshots are stored; the session writes
+    that block and refuses nothing on a guess.
+  priority: 2
+  constraints:
+    packages:
+      - debate_api
+      - packages/debate_api/tests
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - docs/runbooks
+      - docs/guides
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A merge before policy 1.28 is on dev"
+      - "A bundle held longer than five minutes"
+      - "A school or team code in an audit record or a log"
+      - "An earlier week served in place of a deleted school view"
+      - "A new grant for the function's role"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t17-landscape-pages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the stored snapshots per caselist and environment, the measured
+        first load, and one answer to each question, and is ruled on.
+    - id: ac2
+      description: >-
+        With synthetic bundles of two topics in one caselist, the page lists both by name,
+        today's paths serve the newest, and the earlier topic serves its last bundle and no
+        older one, by tests shown failing first.
+    - id: ac3
+      description: >-
+        Signed-out, expired and tampered sessions are refused on every new route in the
+        authorization matrix; a purged school view says so within five minutes; each view
+        writes the audit record; by test.
+    - id: ac4
+      description: >-
+        The first load of /landscape and the weight of each page stay within the limits
+        v1-e39-t17 set, with the figures in the report.
+    - id: ac5
+      description: >-
+        In dev, a signed-in coach opens an earlier topic's last report after the operator's
+        deploy (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t39-earlier-topics-on-the-landscape-pages-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The landscape pages list earlier topics by name and serve each one's last report.
+  goalRef:
+    name: v1-e39-t39-earlier-topics-on-the-landscape-pages
+  graph:
+    nodes:
+      - id: earlier-topics-on-the-landscape-pages
+        kind: Task
+        name: Earlier topics
+        description: >-
+          The landscape pages list earlier topics by name and serve each one's last
+          report.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Earlier topics checks pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, packages/debate_core/tests, -k, landscape_pages]
+status:
+  phase: Pending

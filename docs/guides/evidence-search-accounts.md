@@ -1,4 +1,4 @@
-<!-- docs-index: For the coach and students: accounts for the team evidence search, first sign-in, the authenticator app, the backup email, resets and lost phones -->
+<!-- docs-index: For the coach and students: accounts for the team evidence search, first sign-in, the authenticator app, the backup email, resets, lost phones, and who may cut a card on the web -->
 # Signing in to the team evidence search: a guide for the coach and students
 
 The team evidence search is at **<https://tub.wfbdebate.com/>**. It works in Chrome on a school
@@ -22,6 +22,7 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [A student with no phone](#a-student-with-no-phone)
   - [Resetting a password or a phone](#resetting-a-password-or-a-phone)
   - [Suspending and removing accounts](#suspending-and-removing-accounts)
+  - [Web cutting: the switch, the spend and who may cut](#web-cutting-the-switch-the-spend-and-who-may-cut)
 - [When something goes wrong](#when-something-goes-wrong)
 
 ## For students
@@ -111,11 +112,14 @@ pilot's audit log, naming the account by its internal identifier and never by us
 | You want to | Command |
 |---|---|
 | Make an account | `tub users add` |
-| See every account | `tub users list` (usernames and roles, nothing else) |
+| See every account | `tub users list` (usernames, roles and who may cut; nothing else) |
 | Reset a lost password or phone | `tub users reset` |
 | Suspend an account, and undo it | `tub users disable`, `tub users enable` |
-| Delete an account and everything on it | `tub users remove` |
+| Delete an account, its cuts and everything on it | `tub users remove` |
 | Let a student with no phone use email | `tub users email-second-factor --allow` |
+| Let one student cut cards on the web, or take it back | `tub users cutting <username> on`, `off` |
+| Turn web cutting on or off for everyone, or see which | `tub cutting on`, `off`, `status` |
+| See what web cuts cost | `tub cutting usage` |
 
 ### Before you start
 
@@ -158,8 +162,8 @@ The temporary password is shown only here, once. It is not in the audit log, and
 up later: if it is lost, run `reset`. Give it to the student in person, not by email or message. For
 another coach, use `--role coach`.
 
-`tub users list --env prod` shows every account's username and role and nothing else, not even
-whether a student added an email.
+`tub users list --env prod` shows every account's username, role and whether it may cut cards, and nothing
+else, not even whether a student added an email.
 
 ### A student with no phone
 
@@ -211,8 +215,9 @@ Give the new temporary password in person, as when [adding a student](#adding-a-
 ### Suspending and removing accounts
 
 `disable` stops an account signing in and ends any open session within five minutes; `enable`
-undoes it. `remove` deletes the account and everything on it, the email included, and cannot be
-undone (the student would need a new account).
+undoes it. `remove` deletes the account and everything on it, its web cuts and the email included, and
+cannot be undone (the student would need a new account). Only the spend figures and the audit log are kept,
+under the account's internal identifier.
 
 ```bash
 STUDENT='debater.2027'
@@ -224,8 +229,74 @@ STUDENT='debater.2027'
 uv run debate-research tub users remove "$STUDENT" --env prod
 ```
 
+Success looks like `Removed debater.2027. Its cuts are deleted. Any open session ends within five minutes.`
+
+**If `remove` says the removal is not finished**, the account still exists, and it can neither sign in nor
+start a cut. The message says why, and ends with the exact command to run again:
+
+- **A cut may still be running.** Nothing is deleted yet. Run the command again after the time it gives, 27
+  minutes later at most.
+- **AWS did not answer, or your sign-in expired.** Some of its cuts may be gone already. Sign in again if it
+  says so, and run the command. It carries on from where it stopped.
+
+Do not run `enable` in between. If you change your mind, `enable` lets the student sign in again, but they can
+start no web cut for up to a day.
+
+If it says *the audit log could not record it*, the account is gone. There is nothing to run again: write down
+the account id it prints, and the time.
+
 At the end of the season, run `tub users list --env prod` and remove everyone who has graduated or
 left the team.
+
+### Web cutting: the switch, the spend and who may cut
+
+A student can cut a card on the web only when **both** are true: cutting is on, and you gave it to that student.
+Nobody has it until you give it. You need no grant yourself, and your own web cuts have a student's limits.
+
+**Do not turn cutting on until the PM says it is ready.** Then check first
+[which commit the deployed worker is from](../runbooks/cut-worker.md#which-commit-the-deployed-worker-is-from).
+`tub cutting on` changes nothing until you add `--worker-checked`, which says that you did. Without it, the command
+says what the deployed worker must have.
+
+```bash
+uv run debate-research tub cutting on --env prod --worker-checked
+```
+
+```bash
+uv run debate-research tub cutting off --env prod
+```
+
+`off` works at once: no new cut starts, and a running one stops before its next article. `status` says which it
+is. The switch is off until you set it.
+
+**Who may cut:**
+
+```bash
+STUDENT='debater.2027'
+uv run debate-research tub users cutting "$STUDENT" on --env prod
+```
+
+Use `off` to take it back. Either takes effect within five minutes, and a cut that is already running finishes.
+For a new account, `tub users add` takes `--cutting`. In `tub users list`, the *Cutting* column says `yes`, `no`,
+or `as coach`.
+
+**What it cost:**
+
+```bash
+uv run debate-research tub cutting usage --env prod
+```
+
+This shows this month so far, by day and by account, in Chicago's days. Add `--from 2027-01-04 --to 2027-01-10`
+for other days. A cut that is still running, or whose cost is not known, counts at the full $0.75, and the last
+column says how many do. The report never shows what a student typed. It looks usernames up as it runs and keeps
+them nowhere, so an account you have removed shows only its identifier.
+
+No command here reads a cut. Your AWS sign-in could still show one, because a delete written by hand could return
+the cut it was aimed at.
+
+Web cuts have their own caps, which come out of the same $10 a day and $100 a month in prod as your own work
+there, and out of dev's $30 and $250 in dev
+([model spend](../process/branching-and-environments.md#the-v1-cli-channels-dev-pre-releases-and-stable-releases)).
 
 ## When something goes wrong
 
@@ -237,5 +308,7 @@ left the team.
 | You are sent back to the sign-in page | You were signed out: an hour without use, twelve hours since signing in, or the coach reset or disabled the account | Sign in again; if that fails, ask the coach |
 | The page does not load on the school network | The school's web filter blocks it | Tell the coach; the request to school IT is the runbook's step 12 |
 | `not a username: ...` (coach) | The name has capitals, an `@` or other characters | Use lowercase letters, digits and dots |
+| The removal is not finished (coach) | A cut may be running, or AWS did not answer | Run the command it prints, when it says ([more](#suspending-and-removing-accounts)) |
+| `remove`, `cutting` or `usage` is refused for want of a permission (coach) | The environment's cutting permissions are not applied yet. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) |
 | `aws sso login --profile debate-prod-tub-accounts` (coach) | Your AWS sign-in expired | Run that command, then the one that failed |
 | The audit record could not be written (coach) | The change was made but not recorded, and no password was shown | Run `reset` once AWS answers again |

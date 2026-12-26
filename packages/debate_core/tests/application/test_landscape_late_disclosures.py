@@ -26,10 +26,10 @@ from debate_core.application.landscape_late_disclosures import (
     WordClass,
     count_late_disclosures,
 )
-from debate_core.application.landscape_seeding import read_seed_sources
+from debate_core.application.landscape_seeding import SeedReading, read_seed_sources
 from debate_core.application.ports.parsed_store import SourceOutcome
 from debate_core.application.ports.suppression import ReasonCode, SuppressionAction, SuppressionEntry
-from debate_core.domain.landscape import LateDisclosures, TopicMap
+from debate_core.domain.landscape import LateDisclosures, OtherTopicFiles, TopicMap
 from debate_core.integrations.local import BLOB_DIRECTORY, FsEvidenceObjectStore
 from debate_core.integrations.local.parsed_store import LocalParsedStore
 from debate_core.testing.fakes.suppression import InMemoryAppendOnlyRecord, empty_suppression_list
@@ -51,7 +51,7 @@ def path(school: str, code: str, side: str, tournament: str, round_number: int) 
     return f"{school}/{code}/{school}-{code}-{side}-{tournament}-Round {round_number}.docx"
 
 
-def topics(*, key: bool = False, check_words: bool = False) -> TopicMap:
+def topics(*, key: bool = False, check_words: bool = False, set_apart: bool = False) -> TopicMap:
     old_words = (
         {"check_words": ["space col", "coloniz"], "label": "Space colonization"} if check_words else {}
     )
@@ -85,6 +85,7 @@ def topics(*, key: bool = False, check_words: bool = False) -> TopicMap:
                             "spellings": ["harborcity"],
                             "from": NOV_03,
                             "to": NOV_03,
+                            "earlier_topic_files_set_apart": set_apart,
                         }
                     ],
                 },
@@ -516,3 +517,77 @@ async def test_seeding_with_the_key_on_reads_no_late_disclosure_on_the_newer_top
     assert await sources(OLD, topics(key=True)) == sorted([early, late])
     assert await sources(NEW, topics()) == sorted([late, entry, new])
     assert await sources(OLD, topics()) == [early]
+
+
+# ------------------------------------------------------------------------------------------------
+# Files on the earlier topic from an entry's tournament are set apart (`v1-e32-t67`)
+# ------------------------------------------------------------------------------------------------
+
+
+def plant_a_tournament_on_two_topics(planted: PlantedCaselist) -> dict[str, str]:
+    """Harbor City Classic, the entry's tournament, with files on either topic, on both and on neither."""
+    harbor, lakeside = "Harbor City Classic", "Lakeside Open"
+    files = {
+        "varsity": (NEW_WORDS, NOV_03, "Alder", harbor),
+        "novice": (OLD_WORDS, NOV_03, "Brook", harbor),
+        "both": (BOTH_WORDS, NOV_03, "Cedar", harbor),
+        "neither": (NO_WORDS, NOV_03, "Dune", harbor),
+        "elsewhere": (OLD_WORDS, NOV_03, "Fern", lakeside),
+        "novice-late": (OLD_WORDS, NOV_10, "Elm", "2026 Harbor City"),
+        "other-tournament": (OLD_WORDS, NOV_10, "Grove", "Pinecrest Open"),
+    }
+    return {
+        name: planted.source(name, cards, disclosures=[(day, path(school, "AbCd", "Aff", tournament, 1))])
+        for name, (cards, day, school, tournament) in files.items()
+    }
+
+
+async def read_new_topic(planted: PlantedCaselist, map_: TopicMap, through: str) -> SeedReading:
+    return await read_seed_sources(
+        store=LocalParsedStore(planted.data_dir),
+        local=local(planted.data_dir),
+        suppression=empty_suppression_list(),
+        topic=map_.topic(NEW),
+        caselist=CASELIST,
+        through=date.fromisoformat(through),
+        topic_map=map_,
+    )
+
+
+@pytest.mark.anyio
+async def test_a_keyed_entrys_file_holding_only_the_earlier_topics_words_is_set_apart_that_week_and_later(
+    planted: PlantedCaselist,
+) -> None:
+    files = plant_a_tournament_on_two_topics(planted)
+    keyed = topics(check_words=True, set_apart=True)
+
+    first = await read_new_topic(planted, keyed, NOV_03)
+    later = await read_new_topic(planted, keyed, NOV_10)
+
+    stay = [files["varsity"], files["both"], files["neither"]]
+    assert sorted(one.sha256 for one in first.sources) == sorted(stay)
+    assert sorted(one.source_sha256 for one in first.disclosures) == sorted(stay)
+    assert first.other_topic_files == OtherTopicFiles(
+        other_topic="Space colonization", files=4, set_apart=1, both_topics=1, neither_topic=1
+    )
+    (week,) = first.tournament_entry_snapshots
+    assert (week.disclosures_on_topic, week.disclosures, week.names_withheld) == (3, 5, True)
+
+    assert sorted(one.sha256 for one in later.sources) == sorted([*stay, files["other-tournament"]])
+    assert sorted(one.source_sha256 for one in later.disclosures) == sorted(
+        [*stay, files["other-tournament"]]
+    )
+    assert later.other_topic_files is not None
+    assert (later.other_topic_files.files, later.other_topic_files.set_apart) == (5, 2)
+
+
+@pytest.mark.anyio
+async def test_an_entry_without_the_key_sets_no_file_apart(planted: PlantedCaselist) -> None:
+    files = plant_a_tournament_on_two_topics(planted)
+
+    reading = await read_new_topic(planted, topics(check_words=True), NOV_10)
+
+    assert {one.sha256 for one in reading.sources} == set(files.values()) - {files["elsewhere"]}
+    assert reading.other_topic_files is None
+    (week,) = reading.tournament_entry_snapshots
+    assert week.names_withheld is False and "names_withheld" not in week.model_dump()

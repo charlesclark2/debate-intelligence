@@ -18,6 +18,8 @@ What is worth asserting, and why:
 * the function is pointed at the pushed image by digest, never by tag, then waited for, then
   checked through CloudFront at the origin the function's configuration names;
 * an environment's first deploy, before the function exists, pushes and stops with the next step;
+* the image holds the files the Cut a card form follows, those git tracks and no others, and the script
+  refuses without them (`v1-e42-t04`);
 * `--dry-run` builds and makes no AWS call at all; the prod guard runs before anything is built.
 """
 
@@ -34,6 +36,8 @@ from pathlib import Path
 import pytest
 from tests.scripts.stub_calls import clear_calls, read_calls, write_stub
 
+from debate_core.integrations.cut_jobs.choice_files import CutChoiceFiles
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEPLOY_SCRIPT = REPO_ROOT / "scripts" / "tub_deploy.sh"
 DOCKERFILE = REPO_ROOT / "packages" / "debate_api" / "Dockerfile"
@@ -45,6 +49,14 @@ ACCOUNT_ID = "111122223333"
 DIGEST = "sha256:" + "ab" * 32
 DEV_ORIGIN = "https://tub.dev.wfbdebate.com"
 
+THE_FORMS_FILES = (
+    "config/argument_taxonomy.yaml",
+    "config/cut_worker.toml",
+    "config/model_routing.prod.yaml",
+    "prompts",
+)
+"""What the Cut a card form follows: the topics, the worker's settings, the route they name, the prompts."""
+
 # The utilities the script and the stubs use besides the stubbed tools, linked into the sandbox PATH.
 ORDINARY_UTILITIES = (
     "bash",
@@ -52,6 +64,7 @@ ORDINARY_UTILITIES = (
     "dirname",
     "basename",
     "cat",
+    "cp",
     "sed",
     "head",
     "tr",
@@ -104,6 +117,7 @@ class World:
     function_exists: bool = True
     health_reply: str = '{"status":"ok"}'
     requires_python: str | None = None
+    untracked: tuple[str, ...] = ()
     environment_overrides: dict[str, str] = field(default_factory=dict)
 
     def write_stubs(self) -> None:
@@ -113,6 +127,11 @@ class World:
             self.stub_dir,
             "git",
             f"""
+[ "${{3:-}}" = ls-files ] && shift 5 && while IFS= read -r path; do
+  for asked in "$@"; do
+    case "${{path}}" in "${{asked}}" | "${{asked}}"/*) printf '%s\\0' "${{path}}" ;; esac
+  done
+done < "{state}/tracked" && exit 0
 for argument in "$@"; do
   case "${{argument}}" in
     status) cat "{state}/porcelain"; exit 0 ;;
@@ -142,6 +161,9 @@ case "${{1:-}}" in
     [ "$(cat "{state}/daemon")" = "running" ] && exit 0
     echo "Cannot connect to the Docker daemon" >&2
     exit 1
+    ;;
+  buildx)
+    [ "${{2:-}}" = build ] && cp -R "${{@: -1}}" "{state}/context"
     ;;
   image)
     image="${{@: -1}}"
@@ -207,6 +229,15 @@ exit 0
         (state / "function").write_text("exists" if self.function_exists else "missing", encoding="utf-8")
         (state / "health").write_text(self.health_reply, encoding="utf-8")
         (state / "docker-login-stdin").unlink(missing_ok=True)
+        shutil.rmtree(state / "context", ignore_errors=True)
+        here = [
+            path.relative_to(self.root).as_posix()
+            for folder in ("config", "prompts")
+            for path in (self.root / folder).rglob("*")
+            if path.is_file()
+        ]
+        tracked = sorted(path for path in here if path not in self.untracked)
+        (state / "tracked").write_text("".join(f"{path}\n" for path in tracked), encoding="utf-8")
         if self.requires_python is not None:
             declaration = self.root / "packages" / "debate_core" / "pyproject.toml"
             declaration.write_text(
@@ -252,6 +283,11 @@ exit 0
         return {line for line in self.profile_log.read_text(encoding="utf-8").splitlines() if line}
 
     @property
+    def shipped(self) -> Path:
+        """The files the image was built with, besides its packages."""
+        return self.root / ".stub-state" / "context" / "files"
+
+    @property
     def docker_login_stdin(self) -> str | None:
         """What `docker login` read on stdin, or None when it was not called."""
         received = self.root / ".stub-state" / "docker-login-stdin"
@@ -268,6 +304,10 @@ def world(tmp_path: Path) -> Iterator[World]:
     shutil.copy2(PYTHON_DECLARATION, root / "packages" / "debate_core" / "pyproject.toml")
     (root / "packages" / "debate_api").mkdir(parents=True)
     shutil.copy2(DOCKERFILE, root / "packages" / "debate_api" / "Dockerfile")
+    for name in THE_FORMS_FILES:
+        source, copy = REPO_ROOT / name, root / name
+        copy.parent.mkdir(exist_ok=True)
+        shutil.copytree(source, copy) if source.is_dir() else shutil.copy2(source, copy)
     (root / ".tmp").mkdir()
 
     sandbox = root / ".sandbox-bin"
@@ -393,6 +433,46 @@ def test_the_build_context_is_the_staged_lock_export_and_wheels(world: World) ->
     assert built == {"debate-core", "debate-api"}
     [build] = run.calls_starting("docker", "buildx", "build")
     assert build[-1] != str(world.root), "the build context must be the staging directory, not the checkout"
+
+
+def test_the_image_holds_what_the_cut_form_follows_and_no_stray_file(world: World) -> None:
+    (world.root / "prompts" / "notes.txt").write_text("a draft", encoding="utf-8")
+    (world.root / "config" / "profiles.toml").write_text("not the form's", encoding="utf-8")
+    world.untracked = ("prompts/notes.txt",)
+
+    run = world.deploy("dev", "--dry-run")
+
+    assert run.returncode == 0, run.output
+    assert CutChoiceFiles(world.shipped)() == CutChoiceFiles(REPO_ROOT)()
+    shipped = {
+        path.relative_to(world.shipped).as_posix() for path in world.shipped.rglob("*") if path.is_file()
+    }
+    prompts = {path.relative_to(REPO_ROOT).as_posix() for path in (REPO_ROOT / "prompts").rglob("*")}
+    assert shipped == {*THE_FORMS_FILES[:3], *(path for path in prompts if (REPO_ROOT / path).is_file())}
+
+
+@pytest.mark.parametrize("missing", ["prompts", *THE_FORMS_FILES[:3]])
+def test_a_deploy_without_the_files_the_cut_form_follows_is_refused(world: World, missing: str) -> None:
+    left_out = world.root / missing
+    shutil.rmtree(left_out) if left_out.is_dir() else left_out.unlink()
+
+    run = world.deploy("dev")
+
+    assert run.returncode != 0
+    assert missing in run.stderr
+    assert "Nothing has been built or pushed" in run.stderr
+    assert run.calls_starting("docker", "buildx", "build") == []
+    assert run.calls_to("aws") == []
+
+
+def test_the_image_puts_the_forms_files_where_the_tub_reads_them() -> None:
+    """Lambda runs the function as a user of its own, so they are readable whatever the umask here."""
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    configuration = REPO_ROOT / "packages" / "debate_api" / "src" / "debate_api" / "configuration.py"
+    [reads] = re.findall(r'_DEFAULT_CUT_FILES: Final = Path\("(.+)"\)', configuration.read_text("utf-8"))
+
+    assert f"COPY files/ {reads}/\n" in dockerfile
+    assert f"RUN chmod -R a+rX {reads}\n" in dockerfile
 
 
 def test_dry_run_builds_and_makes_no_aws_call(world: World) -> None:

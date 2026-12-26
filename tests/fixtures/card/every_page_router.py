@@ -2,14 +2,13 @@
 
 `--auto-cut` runs cuts side by side, so `ScriptedModelRouter`'s one queue, answered in call order,
 cannot say which page an answer is for. :class:`EveryPageRouter` gives every `card.select` the same
-answer, paragraph 2 whole, and every `card.markup` the same answer, its first 20 characters
-underlined (from card.markup 1.1.0 on, v1-e09-t10's markup snap widens that end to the end of the
-word it falls in, before the guard, as it does any model answer). Every page the HTTP cassettes
-serve as ACCESSIBLE has a second paragraph longer than that, so each answer fits each page, and the
+answer, paragraph 2 whole, and every `card.markup` the same answer, its first four words
+underlined, named by number as `card.markup` 2.0.0 answers. In every page the HTTP cassettes serve as
+ACCESSIBLE the second paragraph's first sentence is longer than that, so each answer fits each page, and the
 cut is as real as any: the evidence is cut from the snapshot by CardService, never taken from the
 answer, and only the verifier passes it.
 
-The answers are offsets only, written by hand, and hold no word of any page.
+The answers are paragraph, sentence and word numbers only, written by hand, and hold no word of any page.
 """
 
 from __future__ import annotations
@@ -46,7 +45,15 @@ EVERY_PAGE_SELECTION: Final[dict[str, Any]] = {
 }
 EVERY_PAGE_MARKUP: Final[dict[str, Any]] = {
     "spans": [
-        {"paragraph": 2, "start_offset": 0, "end_offset": 20, "style": "underline", "purpose": "claim"}
+        {
+            "paragraph": 2,
+            "first_sentence": 1,
+            "last_sentence": 1,
+            "first_word": 1,
+            "last_word": 4,
+            "style": "underline",
+            "purpose": "claim",
+        }
     ],
     "rationale": "The opening words carry the claim.",
 }

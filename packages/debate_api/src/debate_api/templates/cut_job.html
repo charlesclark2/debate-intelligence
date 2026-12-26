@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{% if card %}Your card{% elif progress %}Your cut is running{% else %}Your cut{% endif %} · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">
+<script src="{{ cut_js }}" defer></script>{% endblock %}
+{% block main %}
+<nav class="back-link" aria-label="Back"><a href="/cut">Back to Cut a card</a></nav>
+{% if card %}<article class="card" aria-labelledby="card-tag">
+<p>An AI model chose this passage and wrote the tag. The card's words were checked against the article. Check the cite yourself before you use this card. Its author and date were read from the article's page and may be wrong.</p>
+<h1 id="card-tag" class="card-tag">{{ card.tag }}</h1>
+<p class="card-cite-line">{{ card.cite }}</p>
+{% if cite_check %}<p class="cut-warning" data-tub-cite-check>{{ cite_check }}</p>
+{% endif %}<h2>The article it came from</h2>
+<dl class="article-facts">
+{% for name, value in article %}<div><dt>{{ name }}</dt><dd>{{ value or "Not found on the article's page" }}</dd></div>
+{% endfor %}<div><dt>Link</dt><dd><a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">{{ card.link }}<span class="new-tab"> (opens in a new tab)</span></a></dd></div>
+</dl>
+{% if missing_text %}<div class="cut-warning" data-tub-missing-text>
+{% for said in missing_text %}<p>{{ said }}</p>
+{% endfor %}<p>Compare the card with the article before you use it. <a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">Open the article<span class="new-tab"> (opens in a new tab)</span></a></p>
+</div>
+{% endif %}<div class="card-actions">
+<button type="button" data-tub-copy="{{ path }}/copy" aria-describedby="copy-help">Copy card</button>
+<span id="copy-help" class="copy-help">Keeps its formatting.</span>
+<span class="copy-status" data-tub-copy-message role="status"></span>
+<div class="download-actions"><a href="{{ path }}/card.docx" download>Download .docx</a></div>
+</div>
+<div class="card-text">{{ card_html | safe }}</div>
+</article>
+{% elif progress %}<h1>Your cut is running</h1>
+<p class="notice" role="status" data-tub-cut-status="{{ path }}/status">{{ progress }}</p>
+<p>This can take several minutes. You can close this page. Your cut carries on, and you'll find it under Cut a card.</p>
+{% elif job.card_unreadable %}<h1>Your cut</h1>
+<p class="problem">{{ problem }}</p>
+{% else %}<h1>No card was cut</h1>
+<p class="problem">{{ problem }}</p>
+{% endif %}
+<h2>What you asked for</h2>
+<p>{{ job.sentence }}</p>
+{% if job.link %}<p class="help">From the link you gave: {{ job.link }}</p>
+{% endif %}<p class="help">If something here looks wrong, show this page to your coach on your own screen. This site shows it only to you.</p>
+{% if not progress %}<h2>Delete this cut</h2>
+<p>This erases your sentence, the card and its file from this site. It can't be undone. It doesn't give you a cut back.{% if deleting_leaves %} {{ deleting_leaves }}{% endif %}</p>
+<form method="post" action="{{ path }}/delete" data-tub-confirm="Delete this cut? It can't be undone.">
+<button type="submit" class="secondary">Delete this cut</button>
+<p data-tub-message role="status"></p>
+</form>
+{% endif %}
+{% endblock %}

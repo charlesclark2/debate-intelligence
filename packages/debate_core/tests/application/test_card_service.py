@@ -75,6 +75,7 @@ from debate_core.evidence.verification_types import (
     VerificationReason,
     VerificationResult,
 )
+from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind, Uncheckable
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 pytestmark = pytest.mark.anyio
@@ -315,20 +316,20 @@ NEWS_SPANS: Final = [
         "failed attempts to grow edited elephant embryos to term",
     ),
     (31, 46, SpanStyle.HIGHLIGHT, SpanPurpose.WARRANT, "failed attempts"),
-    (271, 303, SpanStyle.UNDERLINE, SpanPurpose.CLAIM, "the timeline was never realistic"),
+    (271, 304, SpanStyle.UNDERLINE, SpanPurpose.CLAIM, "the timeline was never realistic."),
     (
         329,
-        409,
+        411,
         SpanStyle.UNDERLINE,
         SpanPurpose.IMPACT,
-        "the money raised for it is money that did not go to elephants that are alive now",
+        "the money raised for it is money that did not go to elephants that are alive now,\u201d",
     ),
     (
         356,
-        409,
+        411,
         SpanStyle.HIGHLIGHT,
         SpanPurpose.IMPACT,
-        "money that did not go to elephants that are alive now",
+        "money that did not go to elephants that are alive now,\u201d",
     ),
 ]
 
@@ -353,6 +354,52 @@ async def test_an_accessible_article_is_cut_into_a_verified_card_whose_evidence_
     assert card.omitted_ranges == ()
     assert result.characters_joined == 102
     assert card.tag == NEWS_TAG
+
+
+class PassageSpy:
+    """A passage checker that keeps what it was asked and gives one answer, or fails."""
+
+    def __init__(self, answer: PassageCheck | Exception) -> None:
+        self.answer = answer
+        self.asked: list[tuple[bytes, str | None, str, int, int]] = []
+
+    def check(self, raw: bytes, *, content_type: str | None, text: str, start: int, end: int) -> PassageCheck:
+        self.asked.append((raw, content_type, text, start, end))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+LACKING: Final = PassageCheck(missing=(MissingText(TextKind.BOX, 208, "Nobody on Mill Lane"),))
+
+
+@pytest.mark.parametrize(
+    ("answer", "said"),
+    [
+        (LACKING, LACKING),
+        (RuntimeError("a page's words"), PassageCheck(uncheckable=Uncheckable.PAGE_UNREADABLE)),
+    ],
+    ids=["text is missing", "the check fails"],
+)
+async def test_a_cards_passage_is_compared_with_its_stored_page_and_nothing_else_about_it_changes(
+    answer: PassageCheck | Exception, said: PassageCheck, caplog: pytest.LogCaptureFixture
+) -> None:
+    plain, spy = CardWorld(), PassageSpy(answer)
+    checked = CardWorld(passages=spy)
+    results: list[CutResult] = []
+    for world in (plain, checked):
+        source = await world.add_page("news-article")
+        results.append(await world.card_service.cut_card(news_request(source.snapshot.snapshot_id)))
+
+    assert [result.passage for result in results] == [None, said]
+    ids = {"spans": {"__all__": {"span_id"}}}
+    saved = [await world.cards.get(results[0].card.card_id) for world in (plain, checked)]
+    assert saved[0].model_dump(exclude=ids) == saved[1].model_dump(exclude=ids)
+    assert (results[1].verification, results[1].reasons) == (results[0].verification, results[0].reasons)
+    assert spy.asked == [
+        (source.raw_bytes, source.snapshot.content_type, source.normalized.text, 212, 712),
+    ]
+    assert "a page's words" not in caplog.text
 
 
 async def test_the_verified_card_carries_its_snapshot_spans_and_cite(world: CardWorld) -> None:
@@ -413,7 +460,7 @@ async def test_the_verified_card_records_the_model_prompt_and_parameters_of_both
     assert stored.generated_by == result.metadata
     assert [(m.prompt_id, m.prompt_version) for m in stored.generated_by] == [
         ("card.select", "1.1.0"),
-        ("card.markup", "1.1.0"),
+        ("card.markup", "2.0.0"),
     ]
     for metadata in stored.generated_by:
         assert metadata.model_id == "fake-fixture-model"
@@ -527,7 +574,15 @@ PAST_THE_LAST_PARAGRAPH: Final[dict[str, JsonValue]] = {
 
 HIGHLIGHT_NOT_UNDERLINED: Final[dict[str, JsonValue]] = {
     "spans": [
-        {"paragraph": 3, "start_offset": 119, "end_offset": 199, "style": "highlight", "purpose": "impact"}
+        {
+            "paragraph": 3,
+            "first_sentence": 2,
+            "last_sentence": 2,
+            "first_word": 5,
+            "last_word": 21,
+            "style": "highlight",
+            "purpose": "impact",
+        }
     ],
     "rationale": "The highlight carries the lost funding.",
 }
@@ -561,7 +616,8 @@ def codes(result: CutResult) -> list[tuple[CardFailureReason, ReasonCode | None]
 
 
 async def test_a_selection_the_guard_refused_is_saved_unverified_with_model_output_invalid() -> None:
-    world = scripted_world(PAST_THE_LAST_PARAGRAPH, PAST_THE_LAST_PARAGRAPH)
+    spy = PassageSpy(LACKING)
+    world = CardWorld(ScriptedModelRouter([PAST_THE_LAST_PARAGRAPH, PAST_THE_LAST_PARAGRAPH]), passages=spy)
     source = await world.add_page("news-article")
 
     result = await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))
@@ -577,6 +633,7 @@ async def test_a_selection_the_guard_refused_is_saved_unverified_with_model_outp
     assert (card.evidence_text, card.spans, card.generated_by, card.tag) == ("", (), (), NEWS_NEED)
     assert card.snapshot_id == source.snapshot.snapshot_id
     assert [prompt.prompt_id for prompt in world.router.calls] == ["card.select", "model.repair"]
+    assert (result.passage, spy.asked) == (None, []), "a card with no evidence has no passage to compare"
 
 
 async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapshot_slice_unmarked() -> None:
@@ -591,7 +648,7 @@ async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapsh
         (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
     ]
     assert result.reasons[0].detail == (
-        "card.markup@1.1.0 was refused after 2 attempt(s): highlight_not_underlined"
+        "card.markup@2.0.0 was refused after 2 attempt(s): highlight_not_underlined"
     )
     assert card.evidence_text == SEGMENT_ONE + BETWEEN + SEGMENT_TWO
     assert (card.spans, card.tag) == ((), NEWS_TAG)
@@ -908,8 +965,24 @@ PDF_SELECTION: Final[dict[str, JsonValue]] = {
 }
 PDF_MARKUP: Final[dict[str, JsonValue]] = {
     "spans": [
-        {"paragraph": 5, "start_offset": 133, "end_offset": 215, "style": "underline", "purpose": "warrant"},
-        {"paragraph": 5, "start_offset": 162, "end_offset": 215, "style": "highlight", "purpose": "impact"},
+        {
+            "paragraph": 5,
+            "first_sentence": 2,
+            "last_sentence": 2,
+            "first_word": 10,
+            "last_word": 22,
+            "style": "underline",
+            "purpose": "warrant",
+        },
+        {
+            "paragraph": 5,
+            "first_sentence": 2,
+            "last_sentence": 2,
+            "first_word": 15,
+            "last_word": 22,
+            "style": "highlight",
+            "purpose": "impact",
+        },
     ],
     "rationale": "The underline is the hazard; the highlight is its consequence.",
 }
@@ -956,7 +1029,15 @@ GOVERNMENT_SELECTION: Final[dict[str, JsonValue]] = {
 }
 GOVERNMENT_MARKUP: Final[dict[str, JsonValue]] = {
     "spans": [
-        {"paragraph": 1, "start_offset": 0, "end_offset": 20, "style": "underline", "purpose": "claim"}
+        {
+            "paragraph": 1,
+            "first_sentence": 1,
+            "last_sentence": 1,
+            "first_word": 1,
+            "last_word": 4,
+            "style": "underline",
+            "purpose": "claim",
+        }
     ],
     "rationale": "The underline is the announcement.",
 }

@@ -1,0 +1,61 @@
+{
+  "output": {
+    "rationale": "The underlines carry the delay and the lost funding; the highlights are what a judge must hear.",
+    "spans": [
+      {
+        "first_sentence": 1,
+        "first_word": 7,
+        "last_sentence": 1,
+        "last_word": 15,
+        "paragraph": 2,
+        "purpose": "warrant",
+        "style": "underline"
+      },
+      {
+        "first_sentence": 1,
+        "first_word": 7,
+        "last_sentence": 1,
+        "last_word": 8,
+        "paragraph": 2,
+        "purpose": "warrant",
+        "style": "highlight"
+      },
+      {
+        "first_sentence": 1,
+        "first_word": 9,
+        "last_sentence": 1,
+        "last_word": 13,
+        "paragraph": 3,
+        "purpose": "claim",
+        "style": "underline"
+      },
+      {
+        "first_sentence": 2,
+        "first_word": 5,
+        "last_sentence": 2,
+        "last_word": 21,
+        "paragraph": 3,
+        "purpose": "impact",
+        "style": "underline"
+      },
+      {
+        "first_sentence": 2,
+        "first_word": 11,
+        "last_sentence": 2,
+        "last_word": 21,
+        "paragraph": 3,
+        "purpose": "impact",
+        "style": "highlight"
+      }
+    ]
+  },
+  "output_schema": "debate_core.evidence.labelled_markup_contract.LabelledMarkup",
+  "prompt_id": "card.markup",
+  "prompt_version": "2.0.0",
+  "variables": {
+    "numbered_passages": "[P2.S1] 1|The 2|delay 3|follows 4|two 5|years 6|of 7|failed 8|attempts 9|to 10|grow 11|edited 12|elephant 13|embryos 14|to 15|term 16|in 17|surrogate 18|animals.\n\n[P3.S1] 1|Conservation 2|biologists 3|who 4|have 5|criticized 6|the 7|project 8|said 9|the 10|timeline 11|was 12|never 13|realistic.\n[P3.S2] 1|“Every 2|year 3|this 4|slips, 5|the 6|money 7|raised 8|for 9|it 10|is 11|money 12|that 13|did 14|not 15|go 16|to 17|elephants 18|that 19|are 20|alive 21|now,” 22|said 23|Priya 24|Ramaswamy, 25|who 26|studies 27|elephant 28|populations 29|and 30|was 31|not 32|involved 33|in 34|the 35|work.",
+    "passages": "- [P2.S1] to [P2.S1]\n- [P3.S1] to [P3.S2]",
+    "research_need": "De-extinction DA: money spent reviving the mammoth is money lost to living elephants",
+    "tag": "Each delay in reviving the mammoth costs living elephants funding"
+  }
+}

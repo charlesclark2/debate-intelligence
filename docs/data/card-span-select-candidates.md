@@ -1,4 +1,4 @@
-<!-- docs-index: card.select 1.3.0 and 1.2.0 on Sonnet 5.5, at effort medium and high, paired against the 1.1.0 hybrid on the golden cards, with the noise floor and the dev move rule applied (v1-e09-t16) -->
+<!-- docs-index: card.select 1.3.0 and 1.2.0 on Sonnet 5.5, at effort medium and high, paired against the 1.1.0 hybrid on the golden cards, with the noise floor and the dev move rule applied (v1-e09-t16); and why 1.1.1 on Sonnet 4.6 is not pinned (v1-e09-t49) -->
 # Card span evaluation: card.select candidates against the 1.1.0 hybrid
 
 Recorded by `v1-e09-t16-card-select-reaches-where-the-coach-starts` on 2026-12-15. The operator made
@@ -180,6 +180,26 @@ resolved one near zero is weak evidence.
 
 1.3.0's dev gains are partly in-sample: its length and start-point figures were read off these 20
 cards.
+
+## card.select 1.1.1 on Sonnet 4.6: released, not pinned (v1-e09-t49)
+
+`card.select` 1.1.1 is 1.1.0 with one rule added: cut the card as one continuous passage of whole paragraphs. It was measured
+once, on 2026-12-25, with `card.markup` 2.0.0 on prod's route, on version 2 of the golden set. **It failed the promotion gate on two
+rules, and the PM ruled that nothing is pinned:**
+
+| Gate rule | Asks | Prod's 1.1.0 | 1.1.1 |
+|---|---|---|---|
+| Selection F1, held-out | at most 0.020 lower | 0.688 | 0.600 |
+| LD selection F1, all 9 cards | 0.66 or more | 0.718 | 0.653 |
+
+**Why.** 1.1.1 answers with one passage on 28 of the 30 cards, where 1.1.0 did on 18. But the one passage loses argument that
+1.1.0's joined passages held. On `ld-017` it kept only the first of seven passages, and selection recall fell from 1.000 to 0.106. On
+`pf-001` it dropped the passage that held the coach's text (0.591 to 0.000). `policy-005` fell for the opposite reason: it kept all
+of the coach's cut and added a paragraph, so precision fell from 1.000 to 0.473.
+
+One recording of each version was compared, so a single card's move may be chance, as the noise floor above shows. Both rules
+score only the cut, so `card.markup` 2.0.0 does not affect them. Every figure is in
+[the session report](../session-reports/v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0.md).
 
 ## The commands
 

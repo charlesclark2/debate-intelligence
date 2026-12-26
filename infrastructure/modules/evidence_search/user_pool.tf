@@ -144,6 +144,16 @@ resource "aws_cognito_user_group" "email_second_factor" {
   precedence   = 3
 }
 
+# Not a role either: who may cut a card on the tub's web page (ADR-0021 (3)). Nobody is in it until the
+# coach adds them with `tub users cutting <username> on` or `tub users add --cutting` (v1-e42-t09). The
+# coach needs no grant, and nobody can cut while `tub cutting` is off, in the group or not.
+resource "aws_cognito_user_group" "card_cutting" {
+  name         = "card-cutting"
+  user_pool_id = aws_cognito_user_pool.pilot.id
+  description  = "May cut a card on the web page. Set by the coach."
+  precedence   = 4
+}
+
 # ---------------------------------------------------------------------------------------------
 # Managed login, at the login host
 # ---------------------------------------------------------------------------------------------

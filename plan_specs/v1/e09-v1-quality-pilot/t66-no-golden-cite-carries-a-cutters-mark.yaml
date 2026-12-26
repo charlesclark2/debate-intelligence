@@ -1,0 +1,95 @@
+# TASK v1-e09-t66-no-golden-cite-carries-a-cutters-mark - No golden card's cite carries a cutter's mark, and the importer knows the forms it missed
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t66-no-golden-cite-carries-a-cutters-mark
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "No golden card's cite carries a cutter's mark, and the importer knows the forms it missed"
+spec:
+  # Filed and done by the PM in the pull request that adds this file, 2026-12-26, from v1-e09-t39's
+  # check of every golden cite. There is no session and no session report: the pull request holds
+  # the evidence.
+  description: >-
+    The golden cards are public. Their import takes a cutter's or team's mark off the end of a
+    cite, and the review of 2026-12-26 found cites that still ended in one. The PM read each and
+    ruled that every mark comes out. The rest of each cite stays as it was, byte for byte, and
+    nothing else in a card changes.
+    The rule in scripts/import_golden_card.py missed five forms. It now also knows a word or
+    joined initials after the bracket that holds the cite's link, a longer word behind two
+    slashes, a mark after a comma, any of these inside the closing bracket, and a symbol after a
+    mark. Degrees, states, universities, countries, wires and file types stay. The name review
+    at import stays too, because no rule knows every form.
+    No mark is written out in a spec, a test, a document or a commit message, and every example
+    in a test is made up. The marks stay in the public git history: taking them out there means
+    rewriting main, which is the coach's to decide and is not part of this task.
+  priority: 2
+  constraints:
+    packages:
+      - scripts/import_golden_card.py
+      - tests/golden
+      - tests/fixtures/golden_cards
+      - plan_specs
+    forbidden:
+      - "A real cutter's mark, or a person's initials, written in a test, a document or a commit message"
+      - "A golden card's evidence, tag, underlining or selection changed"
+      - "A golden set version, a split or a digest changed"
+      - "The name review at import dropped or made shorter"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        No cite of either golden set ends in a mark that the rule knows, by the test that
+        reads them all, shown failing first on 13 cites.
+    - id: ac2
+      description: >-
+        In each changed file only the cite differs, by the mark alone, and the digests of
+        both golden set versions and their splits are as before.
+    - id: ac3
+      description: >-
+        Made-up cites of each new form lose the mark and nothing else, and made-up cites
+        that end in words of their own keep them, by tests shown failing first.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t66-no-golden-cite-carries-a-cutters-mark-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Take the marks out of the golden cites, and teach the importer the forms it missed.
+  goalRef:
+    name: v1-e09-t66-no-golden-cite-carries-a-cutters-mark
+  graph:
+    nodes:
+      - id: no-golden-cite-carries-a-cutters-mark
+        kind: Task
+        name: No marks in golden cites
+        description: >-
+          Take the marks out of the golden cites, and teach the importer the forms it
+          missed.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: No marks in golden cites checks pass
+            command: uv
+            args: [run, pytest, tests/golden]
+status:
+  phase: Pending

@@ -297,3 +297,19 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **If dev's sitting cannot come before the promotion's checks,** the merge waits until after the promotion.
 * **Every checkout that applies is brought up to date after the merge:** `dev-deploy` and `caselist-credentials-dev` now, `prod-deploy` after the promotion.
 * **Not checked by the PM:** no test was run again, and no real plan, state or key was read. CI must be green before the merge.
+
+## PM record, 2026-12-25: both keys are replaced in dev and prod, and the task is Succeeded
+
+Added by the PM. Nothing above is changed, and this section is not a review. Dates are Chicago time.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac4: dev | NOT RUN | PASS | The PM read the plan: `0 to add, 1 to change, 0 to destroy`, the cookie-keys parameter alone. The sitting ended in `Finished`, with the parameter at version 4. The state check found no cookie key in the current state. In the tab from before, the old cookie got a `302` to sign-in, and a fresh sign-in in an Incognito window worked |
+| ac5: prod | NOT RUN | PASS | After the promotion that carries this task (#1131, `d769ba4b`), from the `main` worktree. The PM read the plan: `0 to add, 1 to change, 0 to destroy`, the same one change; applied the same. Two new 32-byte keys are stored as version 4 of the parameter, neither of them in an earlier version. The function was updated on the image it already ran, `/healthz` answered, a cookie from before was refused, and the one environment that answered had started after the keys were stored. It ended in `Finished`. The current state holds none of the 4 keys the parameter has ever held. The old tab got a `302`, and a fresh sign-in in an Incognito window worked |
+
+* **Saved plans.** Each sitting deleted its own. The 14 older ones in `caselist-credentials-dev` and `v1-promotion` in
+  `prod-deploy`, listed above, are gone too: the PM looked for them by file name the same evening and found none.
+* **Other Terraform.** Dev and prod can be planned and applied again, from a checkout that has this task.
+* **Testers' accounts.** `v1-e39-t10`'s item 12 no longer waits for this task.
+
+Every criterion passes, and the Goal is `Succeeded`.

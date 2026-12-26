@@ -262,15 +262,19 @@ def test_export_docx_refuses_a_mismatched_card_before_reading_any_snapshot(world
 
 
 TODAYS_MATCHING_EXPORT_SHA256: Final = {
-    "team-default": "e8eb037d44bcb83186f49303542ffe43894b702684ea31e1dcfddbce8dcab2d7",
-    "flow": "627b5a8c55c3c0fa494846a9961e902d38bad5681457b68d23cba60c13380fc6",
-    "plain": "8209b35ac43a666b37095f78d9b66dcc1b38274425aa8f44bf53ed3f900bb720",
+    "team-default": "cd3f6b9cccdcf93511b2bfbe29761754c86461b3cf037a9d71b189b6312e2959",
+    "flow": "48eca65c14441437a819d943020628d5f68ef1500c3b734dfca8ef50c0694f3a",
+    "plain": "a6a1c891609666e98d6797dec84d04b609533ad8c00bcbdfe8c71d98e79a81c9",
 }
 """SHA-256 of `export_docx`'s bytes for the news card, its span ids fixed, named in and rendered in each
 shipped profile. Measured in v1-e06-t11 on the service as it was before the profile check (commit
 bb6059a), twice with the same result, and committed before the check was written. The zip entries' times
 are the fixed clock's, so the bytes carry no wall-clock time. The card is cut as it was then, two passages
-left apart (v1-e09-t43 joins them), so the digests still compare the export with what it wrote then."""
+left apart (v1-e09-t43 joins them).
+
+Measured again in v1-e09-t55, when card.markup 2.0.0 was pinned. That day the same export of a 1.1.0 card
+still gave the earlier digests. A 2.0.0 card's document has the same text: its underlining takes in the
+punctuation of its last words, and its manifest says 2.0.0 and the two later offsets."""
 
 
 def with_fixed_span_ids(card: Card) -> Card:

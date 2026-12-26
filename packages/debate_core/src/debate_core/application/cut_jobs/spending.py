@@ -13,7 +13,7 @@ and month it was submitted in, whenever it ends.
 
 **The caps** are here and not in `config/`, because the tub's image carries no `config/`. Beside them, in
 each environment, is what the command line may spend (`v1-e42-t09`): neither can see the other's ledger, so
-the two are fixed parts of one $10 a day and $100 a month.
+the two are fixed parts of one environment's day and month: $30 and $250 in dev, $10 and $100 in prod.
 
 Money is whole millionths of a dollar throughout. No message holds a dollar figure or what was typed.
 """
@@ -75,6 +75,17 @@ class CutCaps:
     team_day_microusd: int
     team_month_microusd: int
 
+    def cuts_left(self, spent: Tally) -> int:
+        """How many more cuts an account that has `spent` this today is sure of.
+
+        The fewer of the cuts it has left and the whole reservations its dollars still cover, so it is 0
+        exactly when the account's own caps would refuse the next one. A cut that ends costs less than it
+        reserved, so the number may stay the same after one.
+        """
+        by_count = self.account_day_cuts - spent.cuts
+        by_dollars = (self.account_day_microusd - spent.committed_microusd) // RESERVED_MICROUSD
+        return max(0, min(by_count, by_dollars))
+
 
 WEB_CUT_CAPS: Final[Mapping[str, CutCaps]] = MappingProxyType(
     {
@@ -82,7 +93,8 @@ WEB_CUT_CAPS: Final[Mapping[str, CutCaps]] = MappingProxyType(
         "prod": CutCaps(5, 1_500_000, 3_000_000, 30_000_000),
     }
 )
-"""ADR-0021 (2)'s table. The team's day and month are the web's share of the environment's $10 and $100."""
+"""ADR-0021 (2)'s table. The team's day and month are the web's share of the environment's: $30 and
+$250 in dev, $10 and $100 in prod (`v1-e05-t27`)."""
 
 
 class CutRefusal(StrEnum):

@@ -34,6 +34,17 @@ spec:
     content filter beyond the model's own refusals (Q12). The coach's note to the activities
     director and IT says so, and the coach reads a sample of the testers' cards and decides whether
     the team needs a filter.
+    (PM amendment 2026-12-26.) **If the pinned route is Anthropic's own service,** four more
+    things are recorded before the first grant: the policy's version is 1.27 or later; the coach
+    told the activities director and IT that a student's sentence goes to Anthropic and may be
+    kept for up to 30 days, and asked whether the school or district has its own rule on AI
+    services or student data; no student with the grant is under 13; and whether zero retention
+    was granted, which no grant waits on.
+    (PM, 2026-12-25.) **No date.** The coach chose that day to wait for a better passage
+    selection than prod's before any student cuts on the web, so this task waits for v1-e42-t11,
+    and through it, since 2026-12-26, for v1-e09-t63. The rest of the pilot, search, Copy
+    card and download, does
+    not wait for it.
   priority: 2
   constraints:
     packages:
@@ -76,9 +87,10 @@ spec:
     # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
     - id: ac3
       description: >-
-        Before the first grant in prod, the date the coach told the activities director and IT, and
-        their answer, are in the data-use policy's open question 6, and the E42 gate's items are
-        each recorded as met (operator).
+        Before the first grant in prod, the date the coach told the activities director and
+        IT, and their answer, are in the data-use policy's open question 6, the E42 gate's
+        items are each recorded as met, and, if the pinned route is Anthropic's own service,
+        so are the four things above (operator).
     # PM rulings, 2026-12-17 (v1-e42-t01, Q11 and Q12).
     - id: ac4
       description: >-

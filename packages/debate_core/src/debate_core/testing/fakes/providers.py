@@ -169,6 +169,9 @@ class FakeContentExtractor:
     def name(self) -> str:
         return self._name
 
+    def is_outdated(self, extractor_version: str) -> bool:
+        return False
+
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         content_type = (fetched.content_type or "text/plain").split(";")[0].strip().lower()
         if not content_type.startswith("text/") and content_type != "application/xhtml+xml":

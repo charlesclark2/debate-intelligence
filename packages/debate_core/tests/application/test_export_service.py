@@ -119,11 +119,11 @@ class BedrockRouteRouter:
         return await self.inner.rerank(query, documents)
 
 
-def call(prompt_id: str) -> dict[str, Any]:
+def call(prompt_id: str, version: str) -> dict[str, Any]:
     """One model call as the card records it: the Bedrock route, and the snapshot it was shown."""
     return {
         "prompt_id": prompt_id,
-        "prompt_version": "1.1.0",
+        "prompt_version": version,
         "route": {
             "task_class": "complex_reasoning",
             "provider": "bedrock",
@@ -209,7 +209,10 @@ def test_export_json_carries_every_model_calls_model_route_prompt_and_temperatur
 ) -> None:
     document = json.loads(world.export_json([card]))
 
-    assert document["cards"][0]["generated_by"] == [call("card.select"), call("card.markup")]
+    assert document["cards"][0]["generated_by"] == [
+        call("card.select", "1.1.0"),
+        call("card.markup", "2.0.0"),
+    ]
 
 
 def test_export_json_writes_every_field_a_default_leaves_empty(world: ExportWorld, card: Card) -> None:
@@ -362,17 +365,18 @@ def test_export_json_lets_a_missing_snapshot_record_propagate(world: ExportWorld
 
 BUNDLE_BLOCK = "Politics DA — Link: health insurance"
 TODAYS_RENDER_SHA256 = {
-    "team-default": "ad93fb90349a00558bbc9d7b77d8832109447f0bdfb9e5341197ca31d40e4c53",
-    "flow": "78882dbe91d8807e59e35cf3904e9c0ec7f00297a615a5cfb1e37e9e959ada7e",
-    "plain": "1cf0b68bd0a27342c2a5f14bb8927b60722752f58c1c37ac940d3b75f0f74d44",
+    "team-default": "a3568b6f24abc3037f134da8e7cdc5a511e7e74db5f9d786b12190607502ed51",
+    "flow": "2486b867f15cba951a8bb924b87b6bd97553d1a6f28102f35d24096a25b0daf8",
+    "plain": "6a4663d9edfec68688252a1b5806c035e6dd59ee836526cc3bb459f8af4cc85b",
 }
 """SHA-256 of `render_cards_docx`'s bytes for :func:`todays_render_inputs`, measured on the renderer as it
 was before v1-e08-t06 added the UNVERIFIED section (commit 07039c0), and committed before it changed.
 
-Measured again in v1-e09-t11, when `cut` moved to card prompts 1.1.0: the inputs' cards now record
-1.1.0. Unzipped, each profile's bytes differ from those of the 1.0.0 cards in the embedded manifest's
-four `prompt_version` values and in the datastore item id derived from that manifest's digest, and
-nowhere else. The cards are cut as they were then, two passages left apart (v1-e09-t43 joins them)."""
+Measured again when `cut` moved to card prompts 1.1.0 (v1-e09-t11) and to card.markup 2.0.0 (v1-e09-t55).
+At the second move the same renderer still gave 1.1.0's digests for 1.1.0's cards. The document's text is the
+same; the underlining takes in the punctuation of its last words, and the embedded manifest's versions and
+later offsets, and the datastore item id derived from it, say so. The cards are cut as they were then, two
+passages left apart (v1-e09-t43 joins them)."""
 
 
 def fixed_span_ids(card: Card, first: int) -> Card:
@@ -624,10 +628,12 @@ def test_bundle_refuses_cards_whose_format_profile_is_not_the_bundles_in_either_
     assert bundle_world.renderer.calls == []
 
 
-TODAYS_MATCHING_BUNDLE_SHA256 = "a4633b74abfa198f35d95d4ea1b4745af917c47880960fa2f450c066e6d5987c"
+TODAYS_MATCHING_BUNDLE_SHA256 = "ecf39964e8f39f431bdce69077d60960240d9d9775eef321f9bb58ed24d0f35c"
 """SHA-256 of `export_docx_bundle`'s bytes for three VERIFIED cards and one UNVERIFIED card, span ids
 fixed, every card naming team-default and rendered in it. Measured in v1-e06-t11 on the service as it was
-before the profile check (commit bb6059a), and committed before the check was written."""
+before the profile check (commit bb6059a), and committed before the check was written. Measured again in
+v1-e09-t55: only the manifest's card.markup version and the item id derived from it differ. And in
+v1-e09-t59: only two short cites (both of two authors), one title without its site's name, and the item id."""
 
 
 def test_bundle_of_cards_in_the_rendering_profile_writes_todays_bytes(bundle_world: BundleWorld) -> None:

@@ -42,6 +42,14 @@ candidate is `missing`. The publication date is chosen at the finest precision a
 taken only when no source states a day. So no cite that had a day loses it, and no year or month is
 ever completed to one.
 
+**The page's own author line** (`v1-e09-t59`), "By ..." or "Authors: ..." under the article's title, is then
+set against the authors that won. When the two share nobody, the metadata named somebody else, such as the
+journal's editor, and the line's names are the cite's, unverified
+(:mod:`~debate_core.application.credited_authors`). Crossref's authors and arXiv's are never set against it.
+
+**The site's name at the end of a title** is dropped (`v1-e09-t59`): "Title | Site", when what follows the
+last separator is exactly the cite's publication. The field's `raw` keeps the whole.
+
 A value is **verified** when its source is an explicit statement (anything but `heuristic`) and the
 platform retrieved the source itself (`PUBLISHER_RETRIEVED`). A heuristic is never verified, and
 nothing about a user's pasted text is: not even Crossref's answer for a DOI in its URL, because
@@ -57,7 +65,12 @@ typed source names as the author stands in: a JSON-LD `author` typed `Organizati
 a Crossref contributor deposited with a whole name and no family name. The cite marks it
 (`authors_are_organizations`), and its short cite keeps the name whole. Beside a named person an
 organization is not an author, and nothing else ever makes one: not a site name, `og:site_name`, a
-publisher or the publication. With no typed organization, `authors` stays missing.
+publisher or the publication. With no typed organization, `authors` stays missing, but for one case:
+
+**An organization's own statement** (`v1-e09-t59`), an open letter or a press release that names no writer, is
+the organization's, when `cite.choose` was asked, answered and named nobody either, and the page shows whose
+it is (:mod:`debate_core.retrieval.own_statement`). It is never verified, and
+:attr:`CitationResolution.author_note` asks the coach to check it.
 
 **The platform's retrieval record** (`retrieval`, `v1-e06-t02`) is the accessed date, the snapshot's
 `retrieved_at` with the timestamp as `raw`, and the URL of last resort: the retrieved URL,
@@ -113,9 +126,9 @@ recorded at that precision (`v1-e06-t13`).
 
 ## Formatting (ac4)
 
-:func:`format_cite` writes the short cite, "Lastname YY" (first author's last name, "et al." for
-more, an organization's name whole; with no author the publication, then the title; "ND" with no
-date), and the full cite line:
+:func:`format_cite` writes the short cite, "Lastname YY" (the first author's last name, both of two authors',
+"et al." from three on, `v1-e09-t59`; an organization's name whole; with no author the publication, then the
+title; "ND" with no date), and the full cite line:
 authors with their credentials in parentheses (first name first, whichever way the source writes them,
 and past ten the first with "et al.", `v1-e09-t41`), the title in quotes, the publication, the date at
 the precision its source states it (`September 14, 2026`, `September 2026` or `2026`, `v1-e06-t13`;
@@ -136,7 +149,17 @@ from enum import StrEnum
 from typing import Any, Final
 
 from debate_core.application.author_sources import AuthorSources, authors_without_credentials
-from debate_core.application.cite_choice import ChoiceOutcome, CiteChooser, cite_offer
+from debate_core.application.cite_choice import (
+    MAX_AUTHORS_WITH_QUALS,
+    ChoiceOutcome,
+    CiteChooser,
+    cite_offer,
+)
+from debate_core.application.credited_authors import (
+    ISSUER_NOTE,
+    credit_the_author_line,
+    credit_the_issuer,
+)
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.card_edit_log import CardEditLog
 from debate_core.application.ports.cite_pages import CitePages, CitePageUnavailable
@@ -150,17 +173,22 @@ from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.edits import EditKind
 from debate_core.retrieval.arxiv_abstract import ArxivLink, arxiv_link, read_arxiv_abstract
+from debate_core.retrieval.author_line import AuthorLine, labelled_editors, read_author_line
 from debate_core.retrieval.author_names import natural_order
+from debate_core.retrieval.author_notes import names_in_full
 from debate_core.retrieval.citation_harvest import (
     CitationCandidates,
     Harvested,
+    PageFacts,
     combine_candidates,
     harvest_page,
     harvest_url,
+    page_facts,
     page_text,
     parse_stated_date,
 )
-from debate_core.retrieval.cite_regions import cite_regions
+from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, cite_regions
+from debate_core.retrieval.own_statement import Issuer, is_a_statement, issuer_of, shows_a_writer, signers
 
 __all__ = [
     "CITATION_FIELD_NAMES",
@@ -246,6 +274,11 @@ class CitationResolution:
     states (`v1-e09-t41`); None when it was read, or no such page exists."""
     authors_without_credentials: tuple[str, ...] = ()
     """The authors a credential was looked for and not found, of the first three (`v1-e09-t42`)."""
+    authors_past_the_credentials_limit: int | None = None
+    """How many authors the cite has, when credentials were looked for only for the first three; None when
+    it has no more, or a source states a later author's too (`v1-e09-t59`)."""
+    author_note: str | None = None
+    """What a coach must check about the author the cite credits (`v1-e09-t59`); None when nothing."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +327,10 @@ def resolve_citation(
         published_at, precision = _chosen(candidates.published_months, verifies), DatePrecision.MONTH
     people = (*deposit.authors, *(candidates.leading_authors or candidates.authors))
     organizations = (*deposit.organization_authors, *candidates.organization_authors)
+    publication = _chosen((*deposit.publication, *candidates.publication), verifies)
+    title = _chosen((*deposit.title, *candidates.title), verifies)
+    if title and publication:
+        title["value"] = without_the_sites_name(title["value"], publication["value"])
     return Citation.model_validate(
         {
             "authors": _chosen(people or organizations, verifies),
@@ -301,8 +338,8 @@ def resolve_citation(
             "author_credentials": _chosen(
                 (*deposit.author_credentials, *candidates.author_credentials), verifies
             ),
-            "title": _chosen((*deposit.title, *candidates.title), verifies),
-            "publication": _chosen((*deposit.publication, *candidates.publication), verifies),
+            "title": title,
+            "publication": publication,
             "published_at": published_at,
             "published_at_precision": precision,
             "canonical_url": _chosen(candidates.canonical_url, verifies),
@@ -314,6 +351,19 @@ def resolve_citation(
             },
         }
     )
+
+
+_SITE_SEPARATOR: Final = re.compile(r"\s*[|·]\s*|\s+[-–—]\s+")
+
+
+def without_the_sites_name(title: str, publication: str) -> str:
+    """`title` without the site's name at its end ("Silt Rises | Harbor News"): only when what follows its
+    last separator, a bar, a dot or a spaced dash, is exactly the cite's publication, and something is left
+    (the PM's ruling of 2026-12-26, `v1-e09-t59`)."""
+    separators = list(_SITE_SEPARATOR.finditer(title))
+    if not separators or title[separators[-1].end() :] != publication:
+        return title
+    return title[: separators[-1].start()] or title
 
 
 def _chosen(candidates: Sequence[Harvested[Any]], verifies: bool) -> dict[str, Any]:
@@ -538,6 +588,7 @@ class CitationService:
             )
         mode = snapshot.provenance_mode
         page_warning: str | None = None
+        abstract: CitationCandidates | None = None
         dois = tuple(filter(None, [article.identifiers.doi]))
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
             candidates = harvest_page(
@@ -564,12 +615,24 @@ class CitationService:
         work, outcome = await self._look_up(doi)
         citation = resolve_citation(candidates, work, provenance_mode=mode, accessed_at=snapshot.retrieved_at)
         choice = ChoiceOutcome(citation=citation)
-        if mode is ProvenanceMode.PUBLISHER_RETRIEVED and self._chooser is not None:
-            choice = await self._choose(citation, candidates, source, may_fetch=may_fetch)
-            citation = choice.citation
+        author_note: str | None = None
+        if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
+            page = _PageAuthors.read(source, citation)
+            if abstract is None:
+                citation = credit_the_author_line(citation, page.line, page.editors)
+            choice = ChoiceOutcome(citation=citation)
+            if self._chooser is not None:
+                choice, named = await self._choose(citation, candidates, source, page, may_fetch=may_fetch)
+                citation = choice.citation
+                answered = choice.model is not None and choice.warning is None
+                if answered and not named and not citation.authors.is_present:
+                    issuer = page.issuer(citation)
+                    if issuer is not None:
+                        citation, author_note = credit_the_issuer(citation, issuer), ISSUER_NOTE
         stated_fields: tuple[str, ...] = ()
         if snapshot.stated_citation is not None:
             citation, stated_fields = keep_student_edits(snapshot.stated_citation, citation)
+        looked_for = mode is ProvenanceMode.PUBLISHER_RETRIEVED and self._chooser is not None
         return CitationResolution(
             citation=citation,
             provenance_mode=mode,
@@ -581,11 +644,9 @@ class CitationService:
             choice_code=choice.code,
             choice_model=choice.model,
             page_warning=page_warning,
-            authors_without_credentials=(
-                authors_without_credentials(citation)
-                if mode is ProvenanceMode.PUBLISHER_RETRIEVED and self._chooser is not None
-                else ()
-            ),
+            authors_without_credentials=authors_without_credentials(citation) if looked_for else (),
+            authors_past_the_credentials_limit=_past_the_limit(citation) if looked_for else None,
+            author_note=author_note,
         )
 
     async def _arxiv_abstract(
@@ -623,15 +684,19 @@ class CitationService:
         citation: Citation,
         candidates: CitationCandidates,
         source: LoadedSnapshot,
+        page: _PageAuthors,
         *,
         may_fetch: bool,
-    ) -> ChoiceOutcome:
+    ) -> tuple[ChoiceOutcome, bool]:
         """`cite.choose`'s choice for a page the platform retrieved (`v1-e09-t20`), shown the regions of
-        its bytes and its stored text that name, or may name, its authors."""
+        its bytes and its stored text that name, or may name, its authors; and whether a rule found anybody
+        the page names as its author."""
         assert self._chooser is not None
         snapshot, text = source.snapshot, source.normalized
         url = _retrieved_url(snapshot)
-        found = await self._author_sources.read(source, url, citation, candidates, may_fetch=may_fetch)
+        found = await self._author_sources.read(
+            source, url, citation, candidates, line=page.names, signers=page.signers, may_fetch=may_fetch
+        )
         names = [
             *(citation.authors.value or ()),
             *(name for candidate in candidates.authors for name in candidate.value),
@@ -642,8 +707,8 @@ class CitationService:
             names,
             found=found.regions,
         )
-        offer = cite_offer(citation, found.candidates, regions)
-        return await self._chooser.choose(citation, offer, url=url)
+        offer = cite_offer(citation, found.candidates, regions, signers=page.signers)
+        return await self._chooser.choose(citation, offer, url=url), bool(offer.authors)
 
     async def re_resolve(self, card: Card) -> CitationResolution:
         """`card`'s cite resolved again from its snapshot, keeping a student's changed fields (ac5).
@@ -709,6 +774,68 @@ def _page_warning(reason: str) -> str:
     return warning
 
 
+@dataclass(frozen=True, slots=True)
+class _PageAuthors:
+    """What a retrieved page shows of who wrote it, besides its metadata (`v1-e09-t59`)."""
+
+    source: LoadedSnapshot
+    facts: PageFacts | None
+    line: AuthorLine | None = None
+    editors: tuple[str, ...] = ()
+    signers: tuple[str, ...] = ()
+    """Who signs the statement the page is, by its title; nobody for any other page."""
+
+    @classmethod
+    def read(cls, source: LoadedSnapshot, citation: Citation) -> _PageAuthors:
+        facts = page_facts(source.raw_bytes, content_type=source.snapshot.content_type)
+        if facts is None:
+            return cls(source, None)
+        title, publication = citation.title.value, citation.publication.value
+        bodies = [publication] if publication is not None else []
+        if citation.authors_are_organizations:
+            bodies += citation.authors.value or ()
+        statement = is_a_statement(title) or issuer_of(facts, title, publication) is not None
+        return cls(
+            source,
+            facts,
+            line=read_author_line(facts.own_lines, title, bodies=bodies),
+            editors=labelled_editors(facts.own_lines),
+            signers=signers([line.text for line in facts.own_lines]) if statement else (),
+        )
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return self.line.names if self.line is not None else ()
+
+    def issuer(self, citation: Citation) -> Issuer | None:
+        """The organization whose own statement the page is, when nothing on it shows a writer."""
+        if self.facts is None or self.line is not None:
+            return None
+        text = self.source.normalized
+        closing = [
+            " ".join(text.text[paragraph.start : paragraph.end].split())
+            for paragraph in text.paragraphs[-EDGE_PARAGRAPHS:]
+        ]
+        shown = page_text(self.source.raw_bytes, content_type=self.source.snapshot.content_type)
+        if shows_a_writer(self.facts, shown, closing, self.signers):
+            return None
+        return issuer_of(self.facts, citation.title.value, citation.publication.value)
+
+
+def _past_the_limit(citation: Citation) -> int | None:
+    """How many people the cite names, when it gives credentials to the first three alone for the limit's
+    sake: never when Crossref, or a page, states them for all."""
+    names, credentials = citation.authors.value or (), citation.author_credentials
+    if citation.authors_are_organizations or len(names) <= MAX_AUTHORS_WITH_QUALS:
+        return None
+    later = names[MAX_AUTHORS_WITH_QUALS:]
+    if credentials.source is _CROSSREF or (
+        credentials.value is not None and any(names_in_full(name, credentials.value) for name in later)
+    ):
+        return None
+    return len(names)
+
+
 def _cited_from(abstract: CitationCandidates, page: CitationCandidates) -> CitationCandidates:
     """`page`'s candidates with everything the paper's abstract page is the source for taken from it."""
     return replace(
@@ -767,8 +894,10 @@ def format_cite(citation: Citation, *, provenance_mode: ProvenanceMode) -> Forma
 def _short_name(citation: Citation) -> str:
     names = citation.authors.value
     if names:
-        first = names[0] if citation.authors_are_organizations else _last_name(names[0])
-        return first + (" et al." if len(names) > 1 else "")
+        shown = names if citation.authors_are_organizations else [_last_name(name) for name in names[:2]]
+        if len(names) == 2:
+            return f"{shown[0]} and {shown[1]}"
+        return shown[0] + (" et al." if len(names) > 2 else "")
     return citation.publication.value or citation.title.value or NO_AUTHOR
 
 

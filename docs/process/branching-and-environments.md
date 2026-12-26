@@ -40,7 +40,7 @@ dev is the pre-production validation environment.)
 | **V1 (CLI, v1.0–v1.3)** | Pre-release build `vX.Y.Z-dev.N` published as a GitHub pre-release; installed with `uv tool install` from the pre-release tag; `DEBATE_ENV=dev` uses a separate data dir and dev provider/model config | Stable tagged release `vX.Y.Z` the team installs; `DEBATE_ENV=prod` |
 | **V2+ (AWS)** | Separate AWS account/state (`infrastructure/envs/dev`), dev Cognito pool, dev domain | `infrastructure/envs/prod`, prod Cognito pool, prod domain |
 | Data | Cloud dev (V2+): synthetic/test accounts and scrubbed fixtures only — **never real student data**. V1 dev channel: runs on the tester's own machine against public sources; nothing leaves it | Real users (students may be minors — §14) |
-| Model spend | $100 a month, a day up to what the month has accrued, under a $10 backstop; replay router where possible | $100 a month, a day up to what the month has accrued, under a $10 backstop (E19 sets production quotas) |
+| Model spend | $250 a month and $30 a day in all: the command line has $240 and $28, web cuts $10 and $2. Replay router where possible | $100 a month and $10 a day in all: the command line has $70 and $7, web cuts $30 and $3 (E19 sets production quotas) |
 | Deploy | V1: the dev pre-release builds on merge to `dev`; every AWS deploy is the operator's command. V2+ plan (`v2-e12-t07`): automatic on merge to `dev` | V1: nothing deploys on a merge to `main`; the operator plans and applies prod, deploys the site and the search function, and cuts the stable tag ([dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md)). V2+ plan (`v2-e12-t07`): automatic on merge to `main`, **after** the `production` environment approval |
 
 ## What "validated in dev" means
@@ -390,24 +390,93 @@ setting `DEBATE_CASELIST__API_ENABLED=false` in its environment. Editing `config
 does not reach it. Dev and prod never share a data directory (`~/.debate-research/dev` and `…/prod`)
 or a model-routing file (`config/model_routing.dev.yaml` routes to cheaper models).
 
-**Model spend.** The coach's ceiling is **$100 a month** of model spend **in each profile**, dev
-and prod (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-03, `v1-e05-t21`), and
-no committed budget is above it. Both profiles set `models.budget_usd_monthly = 100.0`, a calendar
-month in America/Chicago. The account's total is two profiles' worth, **$200 a month**, and that is
-what the AWS Budgets alarm (`v1-e05-t16`, `modules/model_spend_budget`) watches: what AWS bills,
-which no one machine's usage log sees. The alarm notifies and never stops spend; the usage log's
-monthly limit is what refuses a call.
+**Model spend.** The coach's limit is **$400 a month for everything together**
+(`PLATFORM_MONTHLY_LIMIT_USD`, the coach's decision of 2026-12-25, `v1-e05-t27`): $250 for dev's
+models, $100 for prod's (`MONTHLY_MODEL_BUDGET_CEILING_USD`) and $50 for hosting on AWS
+(`HOSTING_MONTHLY_SHARE_USD`). A day's models may cost $30 in dev and $10 in prod
+(`DAILY_BUDGET_BACKSTOP_USD`). The command line and students' web cuts cannot see what the other has
+spent, so each has a fixed share ([ADR-0021](../adr/0021-students-cut-a-card-on-the-tub.md),
+`v1-e42-t09`):
 
-**A day may spend what the month has accrued** (`v1-e05-t22`, the PM's ruling of 2026-12-03). By
-day d of an N-day month in America/Chicago, the month's spend may reach `budget_usd_monthly x d / N`,
-so days that spend less carry the rest forward: $3.23 on 1 October, $56.67 on 17 September, the whole
-$100 on a month's last day. Each profile keeps a fixed **$10/day backstop**, `models.budget_usd_daily
-= 10.0` (`DAILY_BUDGET_BACKSTOP_USD`), on the machine's local day, so a runaway command late in a
-month cannot spend the carried balance in one day; `--max-cost` still caps one run. The budget guard
-admits a call only while all four hold, with the call's ceiling and the calls in flight counted: the
-run's limit, the day's backstop, the month and the month-to-date allowance, checked in that order, and
-a refusal names the limit that held (`per-run`, `per-day`, `per-month`, `month-to-date`) with the
-accrued allowance, the month's spend and the backstop. `debate-research usage` shows the same
-figures and, for today, what remains under each. An operator override such as
-`DEBATE_MODELS__BUDGET_USD_DAILY=5` still sets the backstop for that command. The fixed caps this
-replaced, dev's $2 and prod's $3 a day, held a month to about $62 and $93.
+| | The command line, a day / a month | Web cuts, a day / a month | Total |
+|---|---|---|---|
+| Dev | **$28** / **$240** | $2 / $10 | $30 / $250 |
+| Prod | **$7** / **$70** | $3 / $30 | $10 / $100 |
+| Hosting | | | $50 a month |
+
+If hosting turns out dearer than $50, dev's share goes down and the $400 stays.
+
+The command line's are `models.budget_usd_daily` and `models.budget_usd_monthly`, in
+`config/profiles/` and built in alike. The web's are the team's caps in `WEB_CUT_CAPS`, held before a
+cut starts.
+
+**To spend more on the command line for a while**, set the day's figure for that command. This one may
+spend $40 today:
+
+```bash
+DEBATE_MODELS__BUDGET_USD_DAILY=40 uv run debate-research usage
+```
+
+`usage` shows the limits a command would be held to, so it is a safe way to see the override work; put
+the same words in front of a command that cuts. The override replaces only the day's $28 or $7. The month,
+and what it has accrued by today, still hold: if they are what refuses a call,
+`DEBATE_MODELS__BUDGET_USD_MONTHLY` raises those in the same way. While an override is set, the
+environment's total can pass its day's figure, and a month's override can take the platform past $400.
+
+**The month so far, against the $400.**
+
+```bash
+uv run debate-research usage --month --aws
+```
+
+It shows dev's and prod's models on the command line, with Bedrock and the Claude API apart, the web's
+cuts in both environments, and AWS hosting, each against its share, then the total against $400. It
+warns at 75% ($300) and 90% ($360), and names any limit that is set in the environment as it runs.
+Cost Explorer is asked only with `--aws`: two requests, $0.02, under the `debate-dev` sign-in. A part
+that cannot be read says so and why, and the total is then marked incomplete. Without `--aws`, hosting
+is not read, so the total is always incomplete.
+
+- **No call is counted twice.** Billed model charges are set beside what was logged on Bedrock and for
+  web cuts, and only what AWS billed above that is added.
+- **Hosting** is what carries our `Environment` tag, plus the untagged Fargate charge. AWS bills
+  Fargate with no tag; it is matched to our weekly cloud run, not proved, and another project in the
+  account using Fargate would make the match wrong.
+- **Other untagged spend** is listed by service beside the total. Some of it could be ours. It does not
+  count toward the $400 and sets off no warning.
+
+A command that made a paid call also says so on stderr once its own environment's month has passed 75%
+or 90% of `models.budget_usd_monthly`. Its exit code and `--json` stay the same.
+
+**The AWS alarms** ([the runbook](../runbooks/aws-account-baseline.md#the-model-spend-budget)). All of
+them send email and none stops spending; the usage log's monthly limit is what refuses a call, and
+hosting has no such stop.
+
+| Budget | A month | What it watches | What it cannot see |
+|---|---|---|---|
+| Models | $350 | What AWS bills for model calls, dev and prod | Claude API charges |
+| Whole account | $400 | Every AWS charge, with no filter. It also counts the account's other projects, so its notices come early | Claude API charges |
+| Dev's hosting, prod's hosting | $25 each | Charges tagged with that environment | Anything untagged, the weekly run's Fargate charge included |
+
+**What no tool of ours sees:**
+
+- **Claude API charges** are not on the AWS bill or in any AWS alarm. Our own log estimates them; the
+  Claude Console holds the real figure. The Console's own limit is $240, dev's command line
+  ([claude-api-provider.md](../runbooks/claude-api-provider.md#the-console-spend-limit)).
+- **A usage log belongs to one machine.** Calls from a second computer, or with another data folder,
+  are not in it.
+- **AWS's figures** can be a day late, and use UTC months where ours use Chicago's.
+- **Anything paid outside AWS and the Console** is not counted: subscriptions, the domain, the
+  newsletter service.
+
+**A day may spend what the month has accrued** (`v1-e05-t22`, the PM's ruling of 2026-12-03). By day
+d of an N-day month in America/Chicago, the month's spend may reach `budget_usd_monthly x d / N`, so
+days that spend less carry the rest forward: in dev $7.74 on 1 October, $136.00 on 17 September and
+the whole $240 on a month's last day; in prod $2.26, $39.67 and $70. Each profile keeps a fixed
+**backstop on the day**, `models.budget_usd_daily`, $28 in dev and $7 in prod, on the machine's local
+day, so a runaway command late in a month cannot spend the carried balance in one day; `--max-cost`
+still caps one run. The budget guard admits a call only while all four hold, with the call's ceiling
+and the calls in flight counted: the run's limit, the day's backstop, the month and the
+month-to-date allowance, checked in that order, and a refusal names the limit that held (`per-run`,
+`per-day`, `per-month`, `month-to-date`) with the accrued allowance, the month's spend and the
+backstop. `debate-research usage` shows the same figures and, for today, what remains under each.
+The fixed caps this replaced, dev's $2 and prod's $3 a day, held a month to about $62 and $93.

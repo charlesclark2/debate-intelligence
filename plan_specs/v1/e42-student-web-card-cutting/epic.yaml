@@ -378,14 +378,6 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t10-a-students-card-carries-the-authors-credentials
-    - id: ext-v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
-      kind: External
-      name: 'Prerequisite from E09: card.select 1.1.1 is measured and pinned with card.markup 2.0.0'
-      description: >-
-        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
-      inputs:
-        goalRef: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
-        specRef: plan_specs/v1/e09-v1-quality-pilot/t49-card-select-1-1-1-measured-with-markup-2-0-0.yaml
     - id: t11
       kind: Task
       name: 'The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod'
@@ -398,7 +390,9 @@ spec:
       dependsOn:
       - t08
       - ext-v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
-      - ext-v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+      - ext-v1-e09-t63-a-newer-models-cards-pass-for-students
+      - t14
+      - t13
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt reports phase Succeeded
@@ -472,19 +466,36 @@ spec:
       inputs:
         goalRef: v1-e09-t50-prods-settings-file-allows-the-claude-key
         specRef: plan_specs/v1/e09-v1-quality-pilot/t50-prods-settings-file-allows-the-claude-key.yaml
+    - id: ext-v1-e09-t63-a-newer-models-cards-pass-for-students
+      kind: External
+      name: 'Prerequisite from E09: A newer model''s cuts and underlining pass the promotion gate, for students and for the coach in prod'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t63-a-newer-models-cards-pass-for-students
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml
+    - id: ext-v1-e09-t67-prods-baseline-on-golden-set-version-3
+      kind: External
+      name: 'Prerequisite from E09: Prod''s baseline and event floors move to version 3 of the golden set'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t67-prods-baseline-on-golden-set-version-3
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml
     - id: t13
       kind: Task
-      name: 'The coach''s command line in prod selects cards on the candidate that passed, through the Claude API'
+      name: 'Prod''s command line and cut worker select cards on the candidate that passed'
       description: >-
-        The coach's command line in prod moves to the candidate that passed the gate, and
-        web cutting stays on Bedrock.
+        The coach's command line in prod moves to the candidate that passed the gate, with the cut worker that students use.
       inputs:
         specRef: plan_specs/v1/e42-student-web-card-cutting/t13-the-coachs-prod-card-selection-moves-provider.yaml
         goalRef: v1-e42-t13-the-coachs-prod-card-selection-moves-provider
       dependsOn:
+      - ext-v1-e09-t67-prods-baseline-on-golden-set-version-3
       - ext-v1-e09-t50-prods-settings-file-allows-the-claude-key
-      - t12
       - ext-v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      - t14
+      - ext-v1-e09-t63-a-newer-models-cards-pass-for-students
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t13-the-coachs-prod-card-selection-moves-provider reports phase Succeeded
@@ -494,5 +505,28 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t13-the-coachs-prod-card-selection-moves-provider
+    - id: t14
+      kind: Task
+      name: 'The cut worker may send the two card prompts to Claude through Anthropic, and nothing else'
+      description: >-
+        The cut worker may send card.select, card.markup and their repairs to Claude through
+        Anthropic's own service, and every other call stays on Bedrock.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t14-the-cut-worker-reaches-the-newer-model.yaml
+        goalRef: v1-e42-t14-the-cut-worker-reaches-the-newer-model
+      dependsOn:
+      - t08
+      - t03
+      - t09
+      - ext-v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t14-the-cut-worker-reaches-the-newer-model reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t14-the-cut-worker-reaches-the-newer-model
 status:
   phase: Pending

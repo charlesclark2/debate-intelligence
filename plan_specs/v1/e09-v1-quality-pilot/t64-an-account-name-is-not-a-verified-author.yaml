@@ -1,0 +1,116 @@
+# TASK v1-e09-t64-an-account-name-is-not-a-verified-author - A site's account name, such as admin, is never a verified author
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t64-an-account-name-is-not-a-verified-author
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A site's account name, such as admin, is never a verified author"
+spec:
+  # Filed by the PM, 2026-12-26, from question 9 of v1-e09-t59's proposal, which the PM ruled a task
+  # of its own. P2: a card can be VERIFIED today with an author who is nobody.
+  description: >-
+    **Stop at a short proposal; the PM rules before any code.** Some sites put the login that
+    posted an article where the author's name belongs, "admin" for one. The platform trusts that
+    data, so when nothing else on the page contradicts it the account becomes the cite's author
+    and is marked verified. v1-e09-t59 lets the page's own author line win when the two share
+    nobody. This task is for the pages that have no such line.
+    **What is known.** v1-e09-t59's session found such authors on 3 of the 120 dev sources. On
+    two of them the stored cards show that the model has since named people. The model is
+    already refused a listed author who is not a full name, but the cite's own authors are let
+    through, and they are verified before the model is asked.
+    **One word alone is not the test.** A rule against one-word names would also unverify the
+    golden card policy-014, whose author is right. The proposal compares ways to tell an account
+    from a person, such as a short fixed list of account and role words, a name written like a
+    login, and a name that the page's address or its author link shows to be a login. It says
+    what policy-014's page states, and keeps that card as it is.
+    **What happens to such a name.** It is never marked verified. The proposal says for each way
+    whether the name is dropped or kept unverified, and prefers a real author: cite.choose still
+    sees the page and may name the person a region states. With nobody found, the cite has no
+    author and the card says why. The site's name never takes the place. An organization that
+    typed data names as the author is not an account, and stays as it is.
+    **How it is measured.** On v1-e09-t42's 43 cards, replayed free, and on the 120 dev sources:
+    the proposal lists every source each way would change, by id, and whether the change is
+    right. No card's author may get worse. If a request to cite.choose changes, the proposal
+    gives the number of calls to record and their cost. Stored cards do not change until they
+    are cut again.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A name unverified only because it is one word"
+      - "A site's name or publisher made the author in an account's place"
+      - "A person or a site named in the repository as an example: tests use made-up pages"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t59-the-right-author-is-credited
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal counts what each way changes on the 43 cards and the 120 dev sources,
+        says what policy-014's page states, picks one way and is ruled on.
+    - id: ac2
+      description: >-
+        A page whose data names only an account gives a cite with no verified author, and
+        the card says why; a page that also states a person is cited to the person, by tests
+        shown failing first.
+    - id: ac3
+      description: >-
+        A real one-word author stays verified, and policy-014's author and its status are
+        unchanged, by tests.
+    - id: ac4
+      description: >-
+        On the 43 cards no card's author gets worse and every integrity count stays 0
+        (counts only).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t64-an-account-name-is-not-a-verified-author-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A login or role name that a site puts in the author's place is never marked as a verified
+    author.
+  goalRef:
+    name: v1-e09-t64-an-account-name-is-not-a-verified-author
+  graph:
+    nodes:
+      - id: an-account-name-is-not-a-verified-autho
+        kind: Task
+        name: Account names
+        description: >-
+          A login or role name that a site puts in the author's place is never marked as a
+          verified author.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Account names checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, tests/evals, -k, cite or citation or author]
+status:
+  phase: Pending

@@ -84,8 +84,10 @@ variable "evidence_kms_key_arn" {
 variable "cut_worker" {
   description = <<-EOT
     The cut worker's resources (module.tub_cut.tub_access, ADR-0021), which this module grants on: the
-    function reads and writes jobs, queries the owner index, reads results and invokes the worker;
-    TubDeployer pushes the worker's image, updates its code and invokes it.
+    function reads and writes jobs, queries the owner index, reads results and invokes the worker, and
+    is told the table, bucket and worker by name; TubDeployer pushes the worker's image, updates its
+    code and invokes it; TubAccounts sets the cutting switch, reads the spend counters and deletes a
+    removed account's jobs and results.
   EOT
   type = object({
     job_table_arn   = string
@@ -175,7 +177,7 @@ variable "deployer_user_names" {
 variable "accounts_user_names" {
   description = <<-EOT
     Identity Center user names assigned this environment's TubAccounts permission set, which the
-    coach's `tub users` commands run as (v1-e39-t05). Adult maintainers only, never a student.
+    coach's `tub users` and `tub cutting` commands run as (v1-e39-t05, v1-e42-t09). Adult maintainers only, never a student.
     Supplied through the gitignored owner.auto.tfvars.
   EOT
   type        = list(string)

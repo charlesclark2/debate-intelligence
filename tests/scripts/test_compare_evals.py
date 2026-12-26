@@ -64,6 +64,8 @@ DIGESTS = {
     ("model.repair", "1.0.0"): "e" * 64,
     ("model.repair", "1.1.0"): "f" * 64,
     ("search.expand", "1.0.0"): "1" * 64,
+    ("card.recheck", "1.0.0"): "2" * 64,
+    ("card.recheck", "1.1.0"): "3" * 64,
 }
 REPORTS = "tests/evals/baselines/card_spans"
 CURRENT = f"{REPORTS}/current.json"
@@ -343,6 +345,22 @@ def test_with_no_baseline_the_absolute_rules_gate_and_the_relative_ones_are_said
     assert any("no baseline" in note for note in passing.notes)
     assert not below_floor.passed
     assert not unsupported.passed
+
+
+def test_two_reports_that_treat_long_explanations_differently_are_said_to() -> None:
+    """A note, not a rule: the first report made with the rule is compared with one made before it."""
+    before, after = invented_report(), invented_report()
+    after["run"]["long_explanations"] = {"rule": "1", "shortened": 4}
+
+    crossed = ce.compare(before, after, thresholds())
+    [note] = [note for note in crossed.notes if "too-long explanation" in note]
+
+    assert crossed.passed
+    assert "**which these two reports treat differently**" in note
+    assert "The baseline was made without the rule" in note
+    assert "The candidate was made with revision 1: 4 such answers kept." in note
+    assert note in ce.render_comparison(crossed)
+    assert not [n for n in ce.compare(after, after, thresholds()).notes if "too-long explanation" in n]
 
 
 def test_a_gated_metric_missing_from_the_candidate_fails_rather_than_crashing() -> None:
@@ -767,6 +785,134 @@ def test_a_class_with_no_golden_evaluation_is_gated_by_name_only() -> None:
     assert "invented.model-tiny" in result.summary
 
 
+# A further step of the card class (v1-e09-t56) -----------------------------------------------------
+
+STEP = "card.recheck"
+
+
+def with_step(version: str | None = "1.0.0", **fields: Any) -> str:
+    """The manifest, with a third card prompt pinned beside the two; None leaves it out."""
+    document = yaml.safe_load(manifest(**fields))
+    if version is not None:
+        document["task_classes"]["complex_reasoning"]["prompts"][STEP] = version
+    return yaml.safe_dump(document)
+
+
+def step_report(version: str = "1.0.0", *, digest: str | None = None, **fields: Any) -> dict[str, Any]:
+    """A report whose run asked the step too."""
+    report = invented_report(**fields)
+    body = digest or DIGESTS[(STEP, version)]
+    report["prompts"].append({"prompt_id": STEP, "version": version, "body_sha256": body})
+    return report
+
+
+@pytest.mark.parametrize(
+    ("report", "named"),
+    [
+        (invented_report(), f"does not record {STEP}"),
+        (step_report("1.1.0"), f"{STEP} is 1.1.0 in the report; the head promotes 1.0.0"),
+        (step_report(digest="8" * 64), f"{STEP} 1.0.0's body_sha256"),
+    ],
+    ids=["not-recorded", "another-version", "another-body"],
+)
+@pytest.mark.parametrize("already_on_main", [False, True], ids=["newly-pinned", "nothing-changed"])
+def test_a_card_step_pinned_that_the_named_report_does_not_measure_is_refused(
+    already_on_main: bool, report: dict[str, Any], named: str
+) -> None:
+    """It was only listed as gated by name, so prod could have sent a step no report had measured."""
+    head = tree_files(**{ce.PROMOTED_FILE: with_step(), CURRENT: report})
+    main = head if already_on_main else tree_files()
+
+    result = gate(head, main, [ce.PROMOTED_FILE])
+
+    assert not result.passed
+    assert named in summary_of(result)
+    assert f"`{STEP}` (complex_reasoning)" not in result.summary
+
+
+def test_a_card_step_its_report_measures_is_compared_with_main_s_baseline() -> None:
+    def promote(held_out: tuple[float, float]) -> Any:
+        report = step_report(held_out=held_out)
+        head = tree_files(**{ce.PROMOTED_FILE: with_step(report=CANDIDATE), CANDIDATE: report})
+        return gate(head, tree_files(), [ce.PROMOTED_FILE, CANDIDATE])
+
+    holds, falls = promote((0.41, 0.31)), promote((0.30, 0.31))
+
+    assert holds.passed, holds.summary
+    assert f"{STEP} 1.0.0" in summary_of(holds)
+    assert not falls.passed
+    assert "selection_f1 on held-out" in falls.summary
+
+
+def test_a_card_step_taken_out_or_moved_needs_a_report_of_what_is_left() -> None:
+    main = tree_files(**{ce.PROMOTED_FILE: with_step(), CURRENT: step_report()})
+    out = tree_files(**{ce.PROMOTED_FILE: with_step(None), CURRENT: step_report()})
+    moved = tree_files(**{ce.PROMOTED_FILE: with_step("1.1.0"), CURRENT: step_report()})
+
+    assert f"the report records {STEP}, which the head does not pin" in summary_of(
+        gate(out, main, [ce.PROMOTED_FILE])
+    )
+    assert f"{STEP} is 1.0.0 in the report; the head promotes 1.1.0" in summary_of(
+        gate(moved, main, [ce.PROMOTED_FILE])
+    )
+
+
+def test_a_card_step_is_a_card_change_for_the_thresholds_label() -> None:
+    loosened = THRESHOLDS.replace("selection_f1: 0.02", "selection_f1: 0.20")
+    files = {ce.PROMOTED_FILE: with_step(report=CANDIDATE), CANDIDATE: step_report()}
+    head = tree_files(**files, **{ce.THRESHOLDS_FILE: loosened})
+
+    result = gate(head, tree_files(), [ce.PROMOTED_FILE, CANDIDATE, ce.THRESHOLDS_FILE])
+
+    assert not result.passed
+    assert ce.COACH_APPROVED_LABEL in result.summary
+
+
+def test_a_card_step_s_own_route_must_be_the_one_its_report_ran_on() -> None:
+    routes = {STEP: SELECT_ROUTE}
+    promoted = with_manifest_routes(with_step(report=CANDIDATE), routes, under="complex_reasoning")
+
+    def promote(report: dict[str, Any], promoted: str = promoted) -> Any:
+        head = tree_files(
+            **{
+                ce.PROD_ROUTING_FILE: with_prompt_routes(routes),
+                ce.PROMOTED_FILE: promoted,
+                CANDIDATE: report,
+            }
+        )
+        return gate(head, tree_files(), [ce.PROD_ROUTING_FILE, ce.PROMOTED_FILE, CANDIDATE])
+
+    same = step_report(answered_by=sorted([MODEL, SELECT_MODEL]))
+    same["prompt_routes"] = {STEP: recorded(SELECT_ROUTE)}
+
+    assert promote(same).passed, promote(same).summary
+    assert "gated by name only" not in promote(same).summary
+    assert f"prompt_routes.{STEP} is not in the report" in promote(step_report()).summary
+    assert f"gives {STEP} a route of its own that" in promote(same, with_step(report=CANDIDATE)).summary
+
+
+def test_a_released_prompt_listed_for_evaluation_only_still_passes_unpinned() -> None:
+    promoted = f"evaluation_only: [{STEP}]\n" + manifest()
+    head = tree_files(**{ce.PROMOTED_FILE: promoted})
+
+    result = gate(head, tree_files(), [ce.PROMOTED_FILE, "prompts/card/recheck@1.0.0.md", ce.LOCK_FILE])
+
+    assert result.passed, result.summary
+
+
+def test_a_new_golden_baseline_with_a_card_step_added_is_a_card_change() -> None:
+    """A step slipped in beside a moved baseline would otherwise be compared with nothing."""
+    promoted = with_step(report=CANDIDATE)
+    changes = ce._card_changes(  # pyright: ignore[reportPrivateUsage]
+        ce._state(ce.FilesInMemory(tree_files()), require_manifest=True),  # pyright: ignore[reportPrivateUsage]
+        ce._state(  # pyright: ignore[reportPrivateUsage]
+            ce.FilesInMemory(tree_files(**{ce.PROMOTED_FILE: promoted})), require_manifest=True
+        ),
+    )
+
+    assert changes == [f"{STEP} None → 1.0.0"]
+
+
 def test_loosened_thresholds_with_a_card_change_and_no_label_fail_naming_the_label() -> None:
     loosened = THRESHOLDS.replace("selection_f1: 0.02", "selection_f1: 0.20")
     head = tree_files(
@@ -857,11 +1003,10 @@ def test_a_head_manifest_that_disagrees_with_the_prod_routing_file_fails() -> No
 
 # Prompt routes in prod's routing file (v1-e09-t14) -----------------------------------------------
 
-DEV_PROMPT_ROUTES: dict[str, Any] = yaml.safe_load(
+DEV_SELECT: dict[str, Any] = yaml.safe_load(
     (REPO_ROOT / "config" / "model_routing.dev.yaml").read_text(encoding="utf-8")
-)["prompt_routes"]
-"""Dev's committed prompt routes: card.select on a route of its own since v1-e09-t12."""
-DEV_SELECT = DEV_PROMPT_ROUTES["card.select"]
+)["prompt_routes"]["card.select"]
+"""Dev's committed route for card.select, on its own since v1-e09-t12."""
 
 
 def with_prompt_routes(prompt_routes: dict[str, Any], **route: Any) -> str:
@@ -884,7 +1029,7 @@ def recorded(route: dict[str, Any]) -> dict[str, Any]:
 
 def test_dev_s_card_select_route_as_prod_s_is_named_and_fails_the_gate_unmatched() -> None:
     """The class-route report was never matched against card.select's own route, so it cannot pass it."""
-    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)})
+    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT})})
 
     result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
 
@@ -919,7 +1064,9 @@ def test_a_card_report_that_records_the_same_prompt_route_is_not_failed_by_the_p
     alone, though the route it records sends card.select to another. And the head's manifest does not record
     the route.)"""
     report = invented_report() | {"prompt_routes": {"card.select": recorded(DEV_SELECT)}}
-    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES), CURRENT: report})
+    head = tree_files(
+        **{ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT}), CURRENT: report}
+    )
 
     result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
 
@@ -935,7 +1082,9 @@ def test_a_card_report_recording_another_prompt_route_is_failed_naming_what_it_r
     field: str, value: Any
 ) -> None:
     report = invented_report() | {"prompt_routes": {"card.select": recorded(DEV_SELECT) | {field: value}}}
-    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES), CURRENT: report})
+    head = tree_files(
+        **{ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT}), CURRENT: report}
+    )
 
     result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
 
@@ -946,7 +1095,7 @@ def test_a_card_report_recording_another_prompt_route_is_failed_naming_what_it_r
 
 
 def test_a_prompt_route_main_already_has_is_said_to_be_the_same() -> None:
-    files = {ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)}
+    files = {ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT})}
 
     result = gate(tree_files(**files), tree_files(**files), [ce.PROD_ROUTING_FILE])
 
@@ -972,7 +1121,7 @@ def test_a_route_of_its_own_for_another_prompt_is_named_and_gated_by_name_only()
 
 
 def test_a_prompt_route_main_had_and_the_head_drops_is_named() -> None:
-    main = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)})
+    main = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT})})
 
     result = gate(tree_files(), main, [ce.PROD_ROUTING_FILE])
 

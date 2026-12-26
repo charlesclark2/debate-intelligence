@@ -29,6 +29,10 @@
         "account-removed",
         "email-second-factor-allowed",
         "email-second-factor-withdrawn",
+        "card-cutting-allowed",
+        "card-cutting-withdrawn",
+        "cutting-turned-on",
+        "cutting-turned-off",
         "backup-email-added",
         "backup-email-removed",
         "authenticator-registered",
@@ -39,7 +43,9 @@
         "cards-downloaded",
         "landscape-viewed",
         "cut-requested",
-        "cut-finished"
+        "cut-finished",
+        "cut-copied",
+        "cut-downloaded"
       ]
     },
     "actor_role": {
@@ -337,7 +343,9 @@
           "action": {
             "enum": [
               "cut-requested",
-              "cut-finished"
+              "cut-finished",
+              "cut-copied",
+              "cut-downloaded"
             ]
           }
         }
@@ -404,7 +412,11 @@
       "if": {
         "properties": {
           "action": {
-            "const": "cut-finished"
+            "enum": [
+              "cut-finished",
+              "cut-copied",
+              "cut-downloaded"
+            ]
           }
         }
       },

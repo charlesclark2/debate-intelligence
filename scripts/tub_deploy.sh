@@ -23,8 +23,9 @@
 #   2. for prod, refuses unless the checkout is clean, on main, and equal to origin/main (ADR-0013);
 #   3. derives the base image's Python from packages/debate_core/pyproject.toml's requires-python,
 #      which has to allow exactly one Python minor;
-#   4. stages the build context: requirements.txt exported from uv.lock with hashes, and wheels of
-#      debate-core and debate-api;
+#   4. stages the build context: requirements.txt exported from uv.lock with hashes, wheels of
+#      debate-core and debate-api, and the committed files the Cut a card form follows (prompts/, the
+#      topics, the cut worker's settings and the routing file they name). It refuses without them;
 #   5. builds the linux/arm64 image with provenance attestations off (Lambda refuses the manifest
 #      list they produce);
 #   6. pushes it to debate-<env>-tub and reads back the digest it was pushed as;
@@ -52,6 +53,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOCKERFILE="${REPO_ROOT}/packages/debate_api/Dockerfile"
 PYTHON_DECLARATION="${REPO_ROOT}/packages/debate_core/pyproject.toml"
+readonly CUT_WORKER_SETTINGS="config/cut_worker.toml"
 
 # ADR-0010: everything is in us-east-1.
 readonly AWS_REGION_FOR_PILOT="us-east-1"
@@ -224,6 +226,25 @@ staging_dir="$(mktemp -d "${TMPDIR:-/tmp}/tub-image.XXXXXX")"
 trap 'rm -rf "${staging_dir}"' EXIT
 
 step "Staging the build context in ${staging_dir}"
+
+# The Cut a card form offers the card types the pinned prompts hold and names the company their route
+# sends the text to, so the image holds those files (v1-e42-t04). Only what git tracks: a stray file
+# never reaches the image.
+routing_file="$(sed -n 's/^routing_file *= *"\([^"]*\)" *$/\1/p' "${REPO_ROOT}/${CUT_WORKER_SETTINGS}" 2> /dev/null || true)"
+[ -n "${routing_file}" ] \
+  || fail "${CUT_WORKER_SETTINGS} is missing, or names no routing_file, and the Cut a card form cannot open without it. Nothing has been built or pushed."
+git -C "${REPO_ROOT}" ls-files -z -- prompts config/argument_taxonomy.yaml "${CUT_WORKER_SETTINGS}" "${routing_file}" \
+  > "${staging_dir}/files.list" || fail "could not list the files the Cut a card form follows."
+while IFS= read -r -d '' path; do
+  mkdir -p "${staging_dir}/files/$(dirname "${path}")"
+  cp "${REPO_ROOT}/${path}" "${staging_dir}/files/${path}" \
+    || fail "could not stage ${path}. Nothing has been built or pushed."
+done < "${staging_dir}/files.list"
+rm "${staging_dir}/files.list"
+for needed in prompts/prompts.lock.json config/argument_taxonomy.yaml "${CUT_WORKER_SETTINGS}" "${routing_file}"; do
+  [ -f "${staging_dir}/files/${needed}" ] \
+    || fail "${needed} is not among the files git tracks here, and the Cut a card form cannot open without it. Nothing has been built or pushed."
+done
 
 uv export --directory "${REPO_ROOT}" --package debate-api --frozen --no-dev --no-emit-workspace \
   --format requirements.txt --output-file "${staging_dir}/requirements.txt" > /dev/null \

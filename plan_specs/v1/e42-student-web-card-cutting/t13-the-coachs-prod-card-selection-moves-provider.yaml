@@ -1,4 +1,4 @@
-# TASK v1-e42-t13-the-coachs-prod-card-selection-moves-provider - The coach's command line in prod selects cards on the candidate that passed, through the Claude API
+# TASK v1-e42-t13-the-coachs-prod-card-selection-moves-provider - Prod's command line and cut worker select cards on the candidate that passed
 # Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,7 +12,7 @@ metadata:
     debate/release: v1.9
     debate/epic: v1-e42-student-web-card-cutting
   annotations:
-    debate/title: "The coach's command line in prod selects cards on the candidate that passed, through the Claude API"
+    debate/title: "Prod's command line and cut worker select cards on the candidate that passed"
 spec:
   # Filed by the PM, 2026-12-25, from v1-e09-t35's report, "Tasks for the PM to file", with the PM's
   # rulings of that day. It is in E42 because it depends on v1-e42-t12.
@@ -20,15 +20,32 @@ spec:
     Promote the candidate that passed for the coach's command line in prod, by
     docs/runbooks/prompt-promotion.md, "Promoting a card prompt route". One pull request into
     dev gives prod's routing file the prompt route, config/promoted.yaml the same route, the
-    version and the report, and the call site its constant. The web's file and pins do not
-    change. Before the coach's first cut in prod, the coach creates prod's workspace, spend
-    limit and key by the runbook. Policy version 1.26 is on main first. The coach then cuts one
+    version and the report, and the call site its constant. The cut worker reads the same
+    file and pins. Before the coach's first cut in prod, the coach creates prod's workspace,
+    spend
+    limit and key by the runbook. The coach then cuts one
     public article in prod, and the session report records its models, its cost and that the
     usage log counted it. AWS's budget alarm does not see this spend, so the report says which
-    two limits hold it. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked until a
-    card candidate on the Claude API passes the gate's comparison. If AWS has granted the Sonnet
+    two limits hold it. (PM amendment 2026-12-26.) **One promotion moves the coach's command
+    line and students' web cuts together,** because the coach has allowed a newer model for
+    both and ADR-0023's amendment keeps them on one file. The candidate is the state
+    v1-e09-t63 passed, recorded there. So this task no longer waits for v1-e42-t12. It waits
+    for v1-e42-t14 instead: a worker built before that task refuses to start with such a
+    route. Policy version 1.27 is on main first. The promotion turns nothing on: v1-e42-t11
+    deploys the worker, and students wait for v1-e42-t06. (Blocked, 2026-12-24; the
+    condition changed by the PM, 2026-12-26.) Blocked until v1-e09-t63's candidate passes
+    the gate. If AWS has granted the Sonnet
     5.5 quota by then, this task is ruled on again for Bedrock.
-  priority: 3
+    (PM amendment 2026-12-26, from v1-e09-t47.) **If the state that passed underlines whole
+    sentences, the setting and the reports move in the same promotion.** The gate refuses a
+    named card report made with the whole-sentence step while prod runs without it, and the
+    other way round, and no label clears it. So the pull request that turns
+    `card_markup_whole_sentences` on for prod also names reports made with the step, the untyped
+    one and the typed one. Prod's settings refuse that setting today (v1-e09-t45), so this task
+    lifts that refusal, with its test. It sets the value in config/profiles/prod.toml. If the
+    settings' default moves instead, `WHOLE_SENTENCES_DEFAULT` in scripts/compare_evals.py moves
+    with it.
+  priority: 2
   constraints:
     packages:
       - config
@@ -36,33 +53,43 @@ spec:
       - packages/debate_core/tests
       - tests/evals/baselines/card_spans
       - docs/runbooks
+      # PM amendment, 2026-12-26: only for WHOLE_SENTENCES_DEFAULT, if the settings' default moves.
+      - scripts/compare_evals.py
     forbidden:
       - "A live model call by a session"
       - "A key created, read or printed by a session"
-      - "A change to the web's routing file or pins, or to a threshold"
-      - "A promotion before the web's own routing file and pins are on main"
+      - "A threshold changed, or a state pinned that v1-e09-t63 did not pass"
+      - "A promotion before policy version 1.27 and v1-e42-t14 are on main"
   context:
     - kind: TaskRef
       name: v1-e09-t50-prods-settings-file-allows-the-claude-key
       relation: dependsOn
     - kind: TaskRef
-      name: v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
       relation: dependsOn
     - kind: TaskRef
-      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      name: v1-e42-t14-the-cut-worker-reaches-the-newer-model
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t63-a-newer-models-cards-pass-for-students
+      relation: dependsOn
+    # PM ruling, 2026-12-26: the gate compares nothing until main is on version 3.
+    - kind: TaskRef
+      name: v1-e09-t67-prods-baseline-on-golden-set-version-3
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The prompt-promotion check passes on the promotion, and its summary shows the
-        command line's new route and the web's unchanged one (operator).
+        The prompt-promotion check passes on the promotion, and its summary shows the new
+        route and pins that the command line and the cut worker share (operator).
     - id: ac2
       description: >-
         The coach's first cut in prod is recorded with its models, cost and usage log entry
         (operator).
     - id: ac3
       description: >-
-        Web cutting in dev still cuts on Sonnet 4.6 on Bedrock after the change (operator).
+        Before v1-e42-t11's deploy, the worker already running in each environment still
+        cuts with the state its own build holds, by the runbook's check (operator).
 status:
   phase: Blocked
 ---
@@ -78,8 +105,8 @@ metadata:
     debate/epic: v1-e42-student-web-card-cutting
 spec:
   description: >-
-    The coach's command line in prod moves to the candidate that passed the gate, and web
-    cutting stays on Bedrock.
+    The coach's command line in prod moves to the candidate that passed the gate, with the
+    cut worker that students use.
   goalRef:
     name: v1-e42-t13-the-coachs-prod-card-selection-moves-provider
   graph:
@@ -89,7 +116,7 @@ spec:
         name: Coach's prod selection route
         description: >-
           The coach's command line in prod moves to the candidate that passed the gate,
-          and web cutting stays on Bedrock.
+          with the cut worker that students use.
         estimatedEffort: 4h
         acceptanceCriteria:
           - type: test_passes

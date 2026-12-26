@@ -1,0 +1,104 @@
+# TASK v1-e40-t57-the-weekly-run-writes-the-position-summaries - The weekly cloud run writes the position summaries
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t57-the-weekly-run-writes-the-position-summaries
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "The weekly cloud run writes the position summaries"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's request of that day about the tub's landscape
+  # section. Starts only if v1-e32-t70 closes with a model that passed.
+  description: >-
+    The weekly run makes its landscape reports with no model stage, and its role has no right to
+    call one. Give the run's role the right to call the one Bedrock model that passed and no
+    other, turn the summaries on for the topics the coach names, and keep the saved summaries
+    with the run's landscape state, so an unchanged position costs nothing.
+    The report never waits on the summaries. A refused call, a cost cap reached or a scan hit on
+    a summary leaves the report with the fixed lines and says so in the run's record. The cap
+    for one run starts at $4, about twice the estimate for both events, and the spend counts
+    toward the platform's $400 a month.
+    The Terraform change is planned by the operator, read by the PM and applied on a day other
+    than Wednesday, dev first. The first run with summaries is read by the PM before the next
+    one.
+  priority: 3
+  constraints:
+    packages:
+      - infrastructure
+      - tests/infrastructure
+      - debate_core.application
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - config
+      - docs/runbooks
+    forbidden:
+      - "A plan or apply by a session"
+      - "An operator step on a Wednesday"
+      - "A right to call any other model"
+      - "A report held back or lost because a summary failed"
+  context:
+    - kind: TaskRef
+      name: v1-e40-t19-landscape-stage-in-the-weekly-run
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t70-a-written-summary-of-each-position
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The role may call the one model and no other, by a policy test shown failing first;
+        the PM reads the plan (operator).
+    - id: ac2
+      description: >-
+        A refused call, the cap and a scan hit each leave a published report with fixed
+        lines and a record of why, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A second run on unchanged inputs makes no model call, by test.
+    - id: ac4
+      description: >-
+        The first weekly run with summaries is read back: summaries written, reused and
+        refused, and the spend (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t57-the-weekly-run-writes-the-position-summaries-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    The weekly run writes and reuses the summaries under a cost cap, without ever holding back a
+    report.
+  goalRef:
+    name: v1-e40-t57-the-weekly-run-writes-the-position-summaries
+  graph:
+    nodes:
+      - id: the-weekly-run-writes-the-position-summ
+        kind: Task
+        name: Weekly summaries
+        description: >-
+          The weekly run writes and reuses the summaries under a cost cap, without ever
+          holding back a report.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Weekly summaries checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, landscape and (weekly or cloud or summary)]
+status:
+  phase: Pending

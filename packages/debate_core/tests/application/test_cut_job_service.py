@@ -7,8 +7,12 @@ import tomllib
 from datetime import datetime, timedelta
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 from tests.fixtures.card.card_world import REPOSITORY_ROOT
 
+from debate_core.application.cut_jobs.choices import CutChoices, TopicChoice
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     CutCost,
     CutFailure,
@@ -20,14 +24,21 @@ from debate_core.application.cut_jobs.record import (
 )
 from debate_core.application.cut_jobs.service import (
     CutJobService,
-    CutJobView,
     CutNotStarted,
     CutRefused,
     CutRequest,
+    CutStillRunning,
+    DeskCut,
 )
-from debate_core.application.cut_jobs.spending import RESERVED_MICROUSD, WEB_CUT_CAPS, CutCaps, CutRefusal
+from debate_core.application.cut_jobs.spending import (
+    RESERVED_MICROUSD,
+    WEB_CUT_CAPS,
+    CutCaps,
+    CutRefusal,
+)
 from debate_core.application.cut_jobs.usage import AccountUsage, CutUsageService, DayUsage
 from debate_core.application.errors import StoreUnavailable
+from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.application.tub.identity import Role
 from debate_core.domain import VerificationStatus
@@ -39,6 +50,7 @@ from debate_core.evidence.manifest import (
     SnapshotReference,
     serialize_manifest,
 )
+from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
 from debate_core.testing.builders import build_card, build_source_snapshot
 from debate_core.testing.contracts.cut_job_store import CREATED_AT, DAY, ROOMY_CAPS
 from debate_core.testing.fakes.cut_jobs import (
@@ -51,6 +63,9 @@ STUDENT, OTHER = "11111111-2222-3333-4444-555555555555", "99999999-8888-7777-666
 TOKEN = "a-submission-token-0001"
 SENTENCE = "Zephyr winds raise granite costs"
 LINK = "https://example.org/zephyr-private"
+TOPICS = (TopicChoice("ld-2027", "LD: granite"),)
+UNTYPED = CutChoices(topics=TOPICS, card_types=(), sent_to=ModelCompany.AMAZON)
+TYPED = CutChoices(topics=TOPICS, card_types=(CardType.LINK, CardType.IMPACT), sent_to=ModelCompany.AMAZON)
 
 
 class Audit:
@@ -74,6 +89,7 @@ class World:
         self.audit = Audit()
         self.now: datetime = CREATED_AT
         self.tokens = 0
+        self.choices = UNTYPED
 
     @property
     def service(self) -> CutJobService:
@@ -84,6 +100,7 @@ class World:
             audit=self.audit,
             clock=lambda: self.now,
             caps=self.caps,
+            choices=lambda: self.choices,
         )
 
     def submit(self, *, subject: str | None = None, **changes: str | None) -> str:
@@ -95,9 +112,16 @@ class World:
         self.tokens += 1
         return self.submit(submission_token=f"another-submission-{self.tokens}", **changes)
 
-    def end(self, job_id: str, *, cost: int | None, failure: CutFailure | None = None) -> None:
+    def end(
+        self,
+        job_id: str,
+        *,
+        cost: int | None,
+        failure: CutFailure | None = None,
+        passage: PassageCounts | None = None,
+    ) -> None:
         self.jobs.claim(job_id, claim_id="c", now=self.now)
-        end = CutJobEnd(at=self.now, cost=CutCost(cost), failure=failure)
+        end = CutJobEnd(at=self.now, cost=CutCost(cost), failure=failure, passage=passage)
         assert self.jobs.finish(self.jobs.jobs[job_id], claim_id="c", end=end)
 
     def finished(self, *cards: Card, manifest: bytes | None = None) -> str:
@@ -117,6 +141,14 @@ def manifest_of(*cards: Card) -> bytes:
             snapshots=(SnapshotReference.of(build_source_snapshot()),),
         )
     )
+
+
+TAKEN_AWAY = [("copy", "cut-copied"), ("document", "cut-downloaded")]
+"""The two ways a card leaves the site, by the service's method and the record each writes."""
+
+
+def taken_away(world: World, way: str, job_id: str, *, subject: str = STUDENT) -> object:
+    return getattr(world.service, way)(job_id, subject=subject, role=Role.STUDENT)
 
 
 def verified_card() -> Card:
@@ -352,21 +384,216 @@ def test_a_cut_job_nobody_may_ask_for_writes_nothing(world: World, changes: dict
     assert world.jobs.team_day(DAY)[0].cuts == 0
 
 
-def test_a_cut_job_may_name_a_card_type_once_one_is_offered(world: World) -> None:
-    service = CutJobService(
-        jobs=world.jobs,
-        results=world.results,
-        worker=world.worker,
-        audit=world.audit,
-        clock=lambda: world.now,
-        caps=ROOMY_CAPS,
-        card_types=[CardType.LINK],
+@pytest.mark.parametrize(
+    ("named", "said"),
+    [
+        (None, "Choose a card type."),
+        ("", "Choose a card type."),
+        ("kritik", "That type of card can't be cut here yet. Reload the page and try again."),
+        ("nonsense", "That type of card can't be cut here yet. Reload the page and try again."),
+    ],
+)
+def test_where_types_are_offered_a_cut_without_one_of_them_is_refused_with_nothing_counted(
+    world: World, named: str | None, said: str
+) -> None:
+    world.choices = TYPED
+
+    with pytest.raises(InvalidCutRequest) as refused:
+        world.submit(card_type=named)
+
+    assert refused.value.reason == said
+    assert (world.jobs.jobs, world.jobs.submissions, world.jobs.tallies) == ({}, {}, {})
+    assert (world.audit.records, world.worker.started) == ([], [])
+
+
+def test_where_types_are_offered_a_cut_job_keeps_the_one_chosen(world: World) -> None:
+    world.choices = TYPED
+
+    assert world.jobs.jobs[world.submit(card_type="link")].card_type is CardType.LINK
+
+
+@pytest.mark.parametrize("company", list(ModelCompany))
+def test_a_cut_job_keeps_which_company_its_text_was_sent_to(world: World, company: ModelCompany) -> None:
+    """The route may move within the job's seven days, and its page must still say who holds the text."""
+    world.choices = CutChoices(topics=TOPICS, card_types=(), sent_to=company)
+    job_id = world.submit()
+    world.choices = UNTYPED
+
+    view = world.service.view(job_id, subject=STUDENT)
+
+    assert view is not None
+    assert view.sent_to is company
+
+
+# ------------------------------------------------------------------------------------------------
+# The desk: what is left today, and the student's own recent cuts
+# ------------------------------------------------------------------------------------------------
+
+
+@given(
+    caps=st.builds(
+        CutCaps,
+        account_day_cuts=st.integers(0, 6),
+        account_day_microusd=st.integers(0, 4_000_000),
+        team_day_microusd=st.just(10**12),
+        team_month_microusd=st.just(10**12),
+    ),
+    ended=st.lists(st.one_of(st.none(), st.integers(0, 900_000)), max_size=6),
+)
+def test_the_web_cuts_left_are_how_many_would_still_be_accepted(
+    caps: CutCaps, ended: list[int | None]
+) -> None:
+    world = World()
+    for cost in ended:
+        world.end(world.ask_again(), cost=cost)
+    world.now += timedelta(minutes=1)
+    world.jobs.submissions.clear()
+    world.caps = caps
+
+    left = world.service.desk(subject=STUDENT).cuts_left
+
+    accepted = 0
+    while accepted < 10:
+        try:
+            job_id = world.ask_again()
+        except CutRefused as refused:
+            assert refused.refusal is CutRefusal.ACCOUNT_DAY
+            break
+        # At the dearest: each costs its whole reservation.
+        world.end(job_id, cost=RESERVED_MICROUSD)
+        world.jobs.submissions.clear()
+        accepted += 1
+    assert left == accepted
+
+
+def test_the_web_cuts_left_are_todays_and_the_accounts_own(world: World) -> None:
+    world.caps = WEB_CUT_CAPS["dev"]
+    world.end(world.submit(), cost=RESERVED_MICROUSD)
+
+    assert world.service.desk(subject=STUDENT).cuts_left == 1
+    assert world.service.desk(subject=OTHER).cuts_left == 2
+    world.now += timedelta(days=1)
+    assert world.service.desk(subject=STUDENT).cuts_left == 2
+
+
+def test_a_students_recent_cut_jobs_are_their_own_newest_first_and_open_no_result(world: World) -> None:
+    done = world.finished(verified_card())
+    world.now += timedelta(hours=1)
+    failed = world.ask_again(sentence="Basalt is cheaper than granite")
+    world.end(failed, cost=0, failure=CutFailure.NO_ARTICLE_FOUND)
+    world.now += timedelta(hours=1)
+    running = world.ask_again(sentence="Slate roofs outlast all others")
+    world.submit(subject=OTHER, sentence="Somebody else's private sentence")
+    world.results.calls.clear()
+
+    desk = world.service.desk(subject=STUDENT)
+
+    assert desk.recent == (
+        DeskCut(running, "Slate roofs outlast all others", CutState.QUEUED, CREATED_AT + timedelta(hours=2)),
+        DeskCut(failed, "Basalt is cheaper than granite", CutState.FAILED, CREATED_AT + timedelta(hours=1)),
+        DeskCut(done, SENTENCE, CutState.DONE, CREATED_AT),
     )
-    asked = CutRequest(submission_token=TOKEN, sentence=SENTENCE, topic_id="ld-2027", card_type="link")
+    assert desk.running == desk.recent[0]
+    assert world.results.calls == []
+    assert "Slate" not in repr(desk)
 
-    job_id = service.submit(asked, subject=STUDENT, role=Role.STUDENT)
 
-    assert world.jobs.jobs[job_id].card_type is CardType.LINK
+def test_a_cut_job_that_expired_died_or_went_as_the_list_was_read_is_listed_as_it_stands(
+    world: World,
+) -> None:
+    world.end(world.submit(sentence="An old sentence nobody may read"), cost=1)
+    world.now += timedelta(days=7)
+    dead = world.ask_again()
+    world.now += timedelta(minutes=11)
+    listed = world.jobs.jobs_of
+    world.jobs.jobs_of = lambda account: (*listed(account), "d" * 32)
+
+    desk = world.service.desk(subject=STUDENT)
+
+    assert [(cut.job_id, cut.state) for cut in desk.recent] == [(dead, CutState.FAILED)]
+    assert desk.running is None
+
+
+def test_an_index_that_named_someone_elses_cut_job_would_still_not_show_it(world: World) -> None:
+    theirs = world.submit(subject=OTHER)
+    world.jobs.jobs_of = lambda account: (theirs,)
+
+    assert world.service.desk(subject=STUDENT).recent == ()
+
+
+def test_the_desk_says_when_the_coach_has_web_cutting_off(world: World) -> None:
+    assert world.service.desk(subject=STUDENT).is_on
+    world.jobs.on = False
+    assert not world.service.desk(subject=STUDENT).is_on
+
+
+# ------------------------------------------------------------------------------------------------
+# Deleting
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_student_deletes_their_own_cut_job_its_files_before_its_record_and_nothing_comes_back(
+    world: World,
+) -> None:
+    job_id = world.finished(verified_card())
+    spent = dict(world.jobs.tallies)
+    order: list[str] = []
+    delete_files, delete_job = world.results.delete, world.jobs.delete_job
+    world.results.delete = lambda job_id: (order.append("files"), delete_files(job_id))[1]
+    world.jobs.delete_job = lambda job_id: (order.append("record"), delete_job(job_id))[1]
+
+    assert world.service.delete(job_id, subject=STUDENT)
+
+    assert order == ["files", "record"], "the record is what finds the files"
+    assert (world.jobs.jobs, world.results.manifests, world.results.documents) == ({}, {}, {})
+    assert world.jobs.tallies == spent
+    assert world.service.view(job_id, subject=STUDENT) is None
+
+
+def test_a_cut_job_whose_files_cannot_be_deleted_keeps_its_record_to_try_again(world: World) -> None:
+    job_id = world.finished(verified_card())
+    world.results.failing = {"delete"}
+    with pytest.raises(StoreUnavailable):
+        world.service.delete(job_id, subject=STUDENT)
+    assert job_id in world.jobs.jobs
+
+    world.results.failing = set()
+    world.jobs.failing = {"delete_job"}
+    with pytest.raises(StoreUnavailable):
+        world.service.delete(job_id, subject=STUDENT)
+    world.jobs.failing = set()
+
+    assert world.service.delete(job_id, subject=STUDENT)
+    assert world.jobs.jobs == {}
+
+
+def test_someone_elses_cut_job_is_not_deleted_and_looks_like_one_that_does_not_exist(world: World) -> None:
+    job_id = world.finished(verified_card())
+    world.jobs.calls.clear()
+    world.results.calls.clear()
+
+    assert not world.service.delete(job_id, subject=OTHER)
+    assert not world.service.delete(job_id_for(OTHER, TOKEN), subject=OTHER)
+
+    assert world.jobs.calls == ["read", "read"]
+    assert world.results.calls == []
+    assert job_id in world.jobs.jobs
+
+
+def test_a_cut_job_still_running_is_not_deleted_until_it_is_over(world: World) -> None:
+    """Its worker would write a card nothing then names, and could not settle what it spent."""
+    job_id = world.submit()
+    with pytest.raises(CutStillRunning):
+        world.service.delete(job_id, subject=STUDENT)
+    world.jobs.claim(job_id, claim_id="c", now=world.now)
+    with pytest.raises(CutStillRunning):
+        world.service.delete(job_id, subject=STUDENT)
+    assert job_id in world.jobs.jobs
+
+    world.now += timedelta(minutes=16)
+
+    assert world.service.delete(job_id, subject=STUDENT), "its worker is dead"
+    assert world.ask_again() in world.jobs.jobs, "and it no longer holds the account's place"
 
 
 # ------------------------------------------------------------------------------------------------
@@ -381,7 +608,10 @@ def test_a_student_reads_their_own_cut_job_and_its_verified_card(world: World) -
     view = world.service.view(job_id, subject=STUDENT)
 
     assert view is not None
-    assert (view.state, view.card, view.failure) == (CutState.DONE, card, None)
+    assert (view.state, view.failure) == (CutState.DONE, None)
+    assert (view.sentence, view.link, view.topic_id) == (SENTENCE, None, "ld-2027")
+    assert view.card is not None
+    assert (view.card.tag, view.card.text) == (card.tag, card.evidence_text)
 
 
 def test_someone_elses_cut_job_reads_as_one_that_does_not_exist(world: World) -> None:
@@ -448,9 +678,103 @@ def test_a_cut_job_that_ended_in_failure_says_why(world: World) -> None:
 
     view = world.service.view(job_id, subject=STUDENT)
 
-    assert view == CutJobView(
-        job_id=job_id, state=CutState.FAILED, input=CutInput.SENTENCE, failure=CutFailure.TOOK_TOO_LONG
-    )
+    assert view is not None
+    assert (view.state, view.input, view.card) == (CutState.FAILED, CutInput.SENTENCE, None)
+    assert view.failure is CutFailure.TOOK_TOO_LONG
+
+
+def test_a_finished_cut_job_says_what_its_card_goes_past(world: World) -> None:
+    passage = PassageCounts((MissingCount(TextKind.HEADING, 1, 30),))
+    job_id = world.submit()
+    world.results.write(job_id, manifest=manifest_of(verified_card()), document=b"PK")
+    world.end(job_id, cost=1, passage=passage)
+
+    view = world.service.view(job_id, subject=STUDENT)
+
+    assert view is not None
+    assert view.passage == passage
+
+
+def test_a_card_that_cannot_be_opened_right_now_is_not_called_missing(world: World) -> None:
+    """The tub's role may not list the bucket, so S3 answers it a lost file as one it may not read."""
+    job_id = world.finished(verified_card())
+    world.results.failing = {"read_manifest"}
+
+    view = world.service.view(job_id, subject=STUDENT)
+
+    assert view is not None
+    assert (view.state, view.failure, view.card, view.card_unreadable) == (CutState.DONE, None, None, True)
+
+
+def test_a_cut_jobs_word_file_is_given_only_to_its_owner_and_only_with_a_verified_card(world: World) -> None:
+    job_id = world.finished(verified_card())
+    world.results.documents[job_id] = b"PK-the-file"
+
+    assert taken_away(world, "document", job_id) == b"PK-the-file"
+
+    assert taken_away(world, "document", job_id, subject=OTHER) is None
+    world.results.manifests[job_id] = manifest_of(build_card())
+    world.results.calls.clear()
+    assert taken_away(world, "document", job_id) is None
+    assert "read_document" not in world.results.calls
+
+
+@pytest.mark.parametrize(("way", "action"), TAKEN_AWAY)
+@pytest.mark.parametrize("cost", [104_000, None], ids=["known-cost", "unknown-cost"])
+def test_a_cut_copied_or_downloaded_is_recorded_with_its_job_its_outcome_and_its_cost(
+    world: World, way: str, action: str, cost: int | None
+) -> None:
+    job_id = world.submit(link=LINK)
+    world.results.write(job_id, manifest=manifest_of(verified_card()), document=b"PK")
+    world.end(job_id, cost=cost)
+    world.audit.records.clear()
+    world.now += timedelta(hours=2)
+
+    assert taken_away(world, way, job_id) is not None
+
+    assert world.audit.records == [
+        AuditRecord(
+            time=world.now,
+            action=AuditAction(action),
+            actor_role=Role.STUDENT,
+            actor_subject=STUDENT,
+            cut_job=job_id,
+            cut_input="link",
+            cut_outcome="DONE",
+            cut_cost_microusd=cost,
+            cut_cost_unknown=cost is None,
+        )
+    ]
+
+
+@pytest.mark.parametrize(("way", "action"), TAKEN_AWAY)
+def test_a_cut_whose_copy_or_download_cannot_be_recorded_is_not_given(
+    world: World, way: str, action: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    job_id = world.finished(verified_card())
+    world.audit.failing = True
+
+    with pytest.raises(AccessNotRecorded):
+        taken_away(world, way, job_id)
+
+    assert f"tub audit: a {action} record was not written, so the card was not sent" in caplog.messages
+
+
+@pytest.mark.parametrize(("way", "action"), TAKEN_AWAY)
+def test_a_cut_that_is_not_given_has_no_copy_or_download_record(world: World, way: str, action: str) -> None:
+    """The log counts what a student was given: not a stranger's try, a refused card or a lost file."""
+    job_id = world.finished(verified_card())
+    world.audit.records.clear()
+
+    assert taken_away(world, way, job_id, subject=OTHER) is None
+    world.results.failing = {"read_manifest" if way == "copy" else "read_document"}
+    with pytest.raises(StoreUnavailable):
+        taken_away(world, way, job_id)
+    world.results.failing = set()
+    world.results.manifests[job_id] = manifest_of(build_card())
+    assert taken_away(world, way, job_id) is None
+
+    assert world.audit.records == []
 
 
 def test_no_cut_job_log_line_or_audit_record_holds_what_the_student_typed(

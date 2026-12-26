@@ -1,0 +1,157 @@
+# TASK v1-e09-t59-the-right-author-is-credited - A cite credits the people who wrote the source, or the organization that did
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t59-the-right-author-is-credited
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A cite credits the people who wrote the source, or the organization that did"
+spec:
+  # Filed by the PM, 2026-12-25, from the coach's ten real cuts under v1-e09-t42's ac4. P2: one of
+  # the ten cards credited somebody who did not write the article.
+  description: >-
+    **Stop at a short proposal; the PM rules before any code.** The ten articles stay out of the
+    repository, so the session gets their links from the operator and the tests use made-up
+    pages of the same shape.
+    **1. An editor is not an author.** One card credited a journal's editor in place of the
+    article's two real authors, and the editor's credential was made of the page's own
+    boilerplate, "author at" the publisher. The card was VERIFIED, so the name most likely came
+    from the page's metadata, which the platform trusts, and not from the model, whose choices
+    are never verified. cite.choose is already told that an editor is not the author. The
+    proposal starts with the cause, from the stored page: which source named the editor, what
+    the byline and the author bios said, and what cite.choose answered. Then it gives a rule for
+    when the page itself calls a listed person its editor, or when the metadata names somebody
+    whom the byline leaves out. A real author who also edits something stays an author: "editor"
+    in a bio is a role, and only being named as this article's or journal's editor in place of a
+    byline counts. Where the page's own statements disagree, the cite takes the better-supported
+    names and they are not verified, so that no card is VERIFIED with an author its own byline
+    contradicts. "Author at" a site is never a credential.
+    **2. An organization can be the author.** An open letter with many signers names no writer.
+    Its cite had no author, and the card was UNVERIFIED. Today an organization stands in only
+    when typed page data names it as the author (v1-e06-t02), and a site's name never does. That
+    rule keeps a news site from becoming the author of an article whose byline was missed, and
+    it stays for articles. The proposal says when a page is the organization's own statement,
+    such as an open letter, a press release or a report with no named writer, what on the page
+    must show it, and whether such an author can be verified or stays for the coach to check.
+    The signers are not authors, and are never credited as such.
+    **3. A card with many authors.** Credentials go to the first three authors, and that stays:
+    the coach's own cites name up to three. On the card with 26 authors this was right, but
+    nothing said so. `cut` and its --json say how many authors there are and that only the first
+    three are given credentials, in one line. That is information and not a warning, and the
+    cite and the .docx never carry it. No card fails for its number of authors. **Two authors
+    are both named** in the short cite, "Ames and Birch 18", where today a second author already
+    turns it into "et al."; three or more stay "et al." Three of the ten cards had this.
+    **4. The other fields of the same two cards.** The article's card gave the research center
+    as its publication and not the center's journal. The open letter's was dated by its web
+    page, months after the letter itself was announced, and its title ended in the site's name.
+    The proposal says for each whether a rule can mend it without harm to the 43 cards. A date
+    changes only when the page states the statement's own date, and one that no rule can mend
+    safely is left to the coach and said so.
+    **How it is measured.** By v1-e09-t42's cite metric on its 43 cards, whose saved pages and
+    answers replay free: no card's author may get worse. The proposal counts on how many of
+    those pages, and of the 120 dev sources, each rule would change the author, and lists what
+    it would do on every one. If cite.choose needs new wording, that is a new version with its
+    own recording, whose cost the proposal gives.
+    **Not here:** credentials that are old or incomplete, which are v1-e09-t52's, and the
+    warnings of the commands that cut from a search, which are v1-e09-t57's. Students' web cards
+    take these rules from the same code; what v1-e42-t10 adds is not changed.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.application
+      - debate_core.domain
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_core/schemas
+      - packages/debate_cli/tests
+      - prompts/cite
+      - prompts/prompts.lock.json
+      - config/profiles/dev.toml
+      - scripts/run_cite_eval.py
+      - tests/evals
+      - tests/fixtures
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A site's name, publisher or signer made the author of an article whose byline was missed"
+      - "An author dropped because a bio says that they edit something"
+      - "An author field marked verified on the model's word, or where the page's own statements disagree"
+      - "A card refused or failed because of its number of authors"
+      - "The title, link, author or text of one of the ten sources in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t41-cites-come-from-the-page-that-states-them
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t42-author-credentials-are-found-far-more-often
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal names what put the editor on the card, gives the rule for an editor and
+        for an organization as author, counts what each changes on the 43 cards and the 120
+        dev sources, and is ruled on.
+    - id: ac2
+      description: >-
+        A page that names its editor in its metadata is cited to its authors, with no
+        credentials for the editor, and an author who edits something else stays, by tests
+        shown failing first.
+    - id: ac3
+      description: >-
+        An organization's own statement with no named writer is cited to the organization,
+        as ruled. An article whose byline was missed is not cited to its site, and signers
+        are never authors, by tests shown failing first.
+    - id: ac4
+      description: >-
+        For a card with more than three authors, `cut` and its --json say how many there are
+        and that the first three are given credentials, and the cite and the .docx never do.
+        A short cite names both of two authors and says "et al." from three on, by tests.
+    - id: ac5
+      description: >-
+        On v1-e09-t42's 43 cards no card's author gets worse and every integrity count stays
+        0, and the coach's two cards, cut again, name the right author (operator records;
+        counts only).
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t59-the-right-author-is-credited-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    An editor is never credited as an author, and an organization's own statement is cited to
+    the organization.
+  goalRef:
+    name: v1-e09-t59-the-right-author-is-credited
+  graph:
+    nodes:
+      - id: the-right-author-is-credited
+        kind: Task
+        name: The right author
+        description: >-
+          An editor is never credited as an author, and an organization's own statement is
+          cited to the organization.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The right author checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, tests/evals, -k, cite or citation or author]
+status:
+  phase: Pending

@@ -387,14 +387,13 @@ def test_main_exits_1_when_no_route_goes_to_a_claude_provider(
 REPOSITORY_CONFIG = Path(__file__).resolve().parents[5] / "config"
 DEV_ROUTING_FILE = REPOSITORY_CONFIG / "model_routing.dev.yaml"
 CARD_SELECT_ROW = ("card.select", "card.select's repair (model.repair)")
+CARD_MARKUP_ROW = ("card.markup", "card.markup's repair (model.repair)")
 
 
-def dev_select_route() -> dict[str, Any]:
-    """card.select's prompt route in dev's committed routing file, read as plain YAML."""
-    route: dict[str, Any] = yaml.safe_load(DEV_ROUTING_FILE.read_text(encoding="utf-8"))["prompt_routes"][
-        "card.select"
-    ]
-    return route
+def dev_prompt_routes() -> list[tuple[tuple[str, str], dict[str, Any]]]:
+    """Each row the first call shows for dev's file, with its prompt route, read as plain YAML."""
+    routes = yaml.safe_load(DEV_ROUTING_FILE.read_text(encoding="utf-8"))["prompt_routes"]
+    return [(CARD_MARKUP_ROW, routes["card.markup"]), (CARD_SELECT_ROW, routes["card.select"])]
 
 
 def dev_routing(directory: Path) -> Path:
@@ -407,9 +406,9 @@ def dev_routing(directory: Path) -> Path:
     return routing
 
 
-def test_dev_s_file_calls_card_select_s_own_route_once_and_names_its_repair(tmp_path: Path) -> None:
-    """Every class of dev's file is on Bedrock, which is never called; card.select's route is."""
-    select = dev_select_route()
+def test_dev_s_file_calls_each_prompt_s_own_route_once_and_names_its_repair(tmp_path: Path) -> None:
+    """Every class of dev's file is on Bedrock, which is never called; its two prompt routes are."""
+    rows = dev_prompt_routes()
     api = MessagesApi()
     routing = dev_routing(tmp_path / "config")
 
@@ -418,45 +417,41 @@ def test_dev_s_file_calls_card_select_s_own_route_once_and_names_its_repair(tmp_
     )
 
     assert [(finding.routes, finding.provider, finding.model_id) for finding in findings] == [
-        (CARD_SELECT_ROW, select["provider"], select["model_id"])
+        (row, route["provider"], route["model_id"]) for row, route in rows
     ]
-    assert findings[0].outcome == ACCEPTED
-    assert api.models_called() == [select["model_id"]]
-    sent = json.loads(api.requests[0].content)
-    assert sent["output_config"]["effort"] == select["effort"]
-    assert sent["max_tokens"] == first_call.PROBE_MAX_TOKENS
+    assert [finding.outcome for finding in findings] == [ACCEPTED, ACCEPTED]
+    assert api.models_called() == [route["model_id"] for _, route in rows]
+    sent = [json.loads(request.content) for request in api.requests]
+    assert [body["output_config"]["effort"] for body in sent] == [route["effort"] for _, route in rows]
+    assert [body["max_tokens"] for body in sent] == [first_call.PROBE_MAX_TOKENS] * 2
 
 
-def test_dev_s_probe_is_recorded_as_card_select_at_version_first_call_and_priced(tmp_path: Path) -> None:
-    """Under dev's budget the call is priced at card.select's own route, from the file beside the routing."""
-    select = dev_select_route()
+def test_dev_s_probes_are_recorded_as_their_prompt_at_version_first_call_and_priced(tmp_path: Path) -> None:
+    """Under dev's budget each call is priced at its prompt's own route, from the file beside the routing."""
     routing = dev_routing(tmp_path / "config")
 
     findings = run_first_call(
         settings_for(tmp_path, routing, budget_usd_daily=1.0), real_routers=routers(MessagesApi()), environ={}
     )
 
-    assert [finding.outcome for finding in findings] == [ACCEPTED]
+    assert [finding.outcome for finding in findings] == [ACCEPTED, ACCEPTED]
     assert [
         (line["prompt_id"], line["prompt_version"], line["model_id"], line["estimated_cost_usd"] is not None)
         for line in usage_lines(tmp_path)
-    ] == [("card.select", "first-call", select["model_id"], True)]
+    ] == [(row[0], "first-call", route["model_id"], True) for row, route in dev_prompt_routes()]
 
 
-def test_main_on_dev_s_file_prints_card_select_s_row_and_exits_0(
+def test_main_on_dev_s_file_prints_each_prompt_s_row_and_exits_0(
     main_routing: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    select = dev_select_route()
     stand_in_routers(monkeypatch, MessagesApi())
     routing = dev_routing(main_routing.parent / "dev")
 
     assert first_call.main(["--routing-file", str(routing)]) == 0
 
     output = capsys.readouterr().out
-    assert (
-        f"| {', '.join(CARD_SELECT_ROW)} | {select['provider']} | `{select['model_id']}` | accepted |"
-        in output
-    )
+    for row, route in dev_prompt_routes():
+        assert f"| {', '.join(row)} | {route['provider']} | `{route['model_id']}` | accepted |" in output
     assert KEY not in output
     assert SECRET_ANSWER not in output
 

@@ -205,7 +205,15 @@ async def test_a_retrieved_article_is_cut_into_a_verified_card_that_verifies_aga
 
 REFUSED_MARKUP: Final[dict[str, JsonValue]] = {
     "spans": [
-        {"paragraph": 3, "start_offset": 119, "end_offset": 199, "style": "highlight", "purpose": "impact"}
+        {
+            "paragraph": 3,
+            "first_sentence": 2,
+            "last_sentence": 2,
+            "first_word": 5,
+            "last_word": 21,
+            "style": "highlight",
+            "purpose": "impact",
+        }
     ],
     "rationale": "The highlight carries the lost funding.",
 }

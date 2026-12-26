@@ -107,6 +107,9 @@ class RecordingExtractor:
         self.name = name
         self.calls: list[FetchResult] = []
 
+    def is_outdated(self, extractor_version: str) -> bool:
+        return extractor_version.startswith(self.name)
+
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         self.calls.append(fetched)
         return content(paragraphs=(f"read by {self.name}",), extractor_name=self.name)
@@ -119,6 +122,11 @@ def test_the_dispatcher_hands_each_document_to_the_extractor_for_its_kind() -> N
     assert dispatcher.extract(fetched(PDF_BYTES, "text/html")).paragraphs == ("read by pdf",)
     assert dispatcher.extract(fetched(HTML_BYTES, "text/html")).paragraphs == ("read by html",)
     assert (len(html.calls), len(pdf.calls)) == (1, 1)
+    assert [dispatcher.is_outdated(version) for version in ("html/1", "pdf/1", "user/1")] == [
+        True,
+        True,
+        False,
+    ]
 
 
 def test_the_dispatcher_refuses_an_unsupported_type_before_calling_either() -> None:

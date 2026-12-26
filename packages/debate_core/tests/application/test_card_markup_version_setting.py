@@ -1,9 +1,9 @@
 """`models.card_markup_version`: the card.markup version dev cuts with (v1-e09-t13).
 
 The PM's ruling (2026-12-15, Q7): a dev-only setting names the card.markup version, in v1-e09-t16's pattern
-for card.select. Dev's profile names 2.0.0 by the PM's ruling of 2026-12-23 (v1-e09-t18). Prod's and test's
-leave it unset, prod refuses it, and the promotion manifest's pin and the constant pinned with it stay at
-1.1.0.
+for card.select. Dev's profile names 2.2.0 by the PM's ruling of 2026-12-25 (v1-e09-t45), with
+`models.card_markup_whole_sentences`, the step that ruling measured with it. Prod's and test's leave both
+unset and prod refuses both. The promotion manifest pins 2.0.0, with its constant (v1-e09-t55).
 """
 
 from __future__ import annotations
@@ -37,12 +37,17 @@ def settings_of(environment: str, tmp_path: Path, **models: object) -> Settings:
     return load_settings(environment=environment, overrides=overrides, env_file=tmp_path / "no.env")
 
 
-@pytest.mark.parametrize(("environment", "version"), [("dev", "2.0.0"), ("prod", None), ("test", None)])
-def test_only_dev_s_committed_profile_names_a_card_markup_version(
-    environment: str, version: str | None, tmp_path: Path
+@pytest.mark.parametrize(
+    ("environment", "version", "whole_sentences"),
+    [("dev", "2.2.0", True), ("prod", None, False), ("test", None, False)],
+)
+def test_only_dev_s_committed_profile_names_a_card_markup_version_and_whole_sentences(
+    environment: str, version: str | None, whole_sentences: bool, tmp_path: Path
 ) -> None:
-    """v1-e09-t18: dev marks up by sentence and word number; prod and test keep the promoted version."""
-    assert settings_of(environment, tmp_path).models.card_markup_version == version
+    """v1-e09-t45: dev underlines whole sentences by 2.2.0; prod and test keep the promoted version alone."""
+    models = settings_of(environment, tmp_path).models
+
+    assert (models.card_markup_version, models.card_markup_whole_sentences) == (version, whole_sentences)
 
 
 def test_dev_takes_a_card_markup_version_from_its_variable(
@@ -75,6 +80,20 @@ def test_prod_refuses_a_card_markup_version_and_names_it_both_ways(
     assert refused.value.field == "models.card_markup_version"
 
 
+def test_prod_refuses_whole_sentences_and_names_the_setting_both_ways(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e09-t45: a machine's own variable cannot change how prod underlines."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_WHOLE_SENTENCES", "true")
+
+    with pytest.raises(ConfigurationError) as refused:
+        settings_of("prod", tmp_path)
+
+    assert "DEBATE_MODELS__CARD_MARKUP_WHOLE_SENTENCES" in str(refused.value)
+    assert "config/promoted.yaml" in str(refused.value)
+    assert refused.value.field == "models.card_markup_whole_sentences"
+
+
 def test_prod_still_refuses_a_card_select_version_when_both_are_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -87,7 +106,7 @@ def test_prod_still_refuses_a_card_select_version_when_both_are_set(
     assert refused.value.field == "models.card_select_version"
 
 
-def test_the_promotion_manifest_still_pins_card_markup_at_1_1_0_with_the_cut_s_default() -> None:
+def test_the_promotion_manifest_pins_card_markup_at_2_0_0_with_the_cut_s_default() -> None:
     manifest = PromotionManifest.read(REPOSITORY_ROOT / PROMOTION_MANIFEST_PATH)
 
-    assert manifest.version_of("card.markup") == CARD_MARKUP_VERSION == "1.1.0"
+    assert manifest.version_of("card.markup") == CARD_MARKUP_VERSION == "2.0.0"

@@ -51,6 +51,15 @@ spec:
       - prompts/card
       - prompts/prompts.lock.json
       - debate_core.application
+      # The answer's schema, and the option that runs the step (the PM's ruling of 2026-12-25).
+      - debate_core.evidence
+      - scripts/run_card_span_eval.py
+      # The list of prompts released for evaluation only (the PM's ruling on the dev cuts, 2026-12-25);
+      # config/promoted.yaml and the check's test are under config and packages/debate_core/tests.
+      - config/promoted.yaml
+      - packages/debate_core/src/debate_core/integrations/models/promotion_manifest.py
+      - packages/debate_core/tests/integrations/models/test_promotion_manifest.py
+      - docs/runbooks/prompt-promotion.md
       - packages/debate_core/tests
       - tests/evals/card_spans
       - tests/evals/baselines/card_spans
@@ -89,7 +98,7 @@ spec:
         The ruled arms are recorded (operator) and read once against the rule, for longer
         and shorter cards apart, and any move of dev waits for the PM's ruling.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

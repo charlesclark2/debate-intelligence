@@ -155,3 +155,17 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **The LD risk is stated rightly.** Of the seven version 2 reports of split `all`, only the 0.596 recording falls under a floor, on LD selection alone. The runbook holds the rule: such a failure comes to the PM with its per-card scores, with no new recording and no lower floor.
 * **The changes to the five test files were needed.** The check dropped from `test_dev_routing.py` tied a past ruling to whichever report is promoted. `test_promotion_manifest.py` still holds the promoted name, so nothing is lost.
 * **Not checked:** the counts and lengths of the joined cuts and the underlined shares, which come from saved answers on the operator's Mac, and the test results. The pull request's `ci` must be green, `tests/smoke` and `bucket_mode` included.
+
+## PM record, 2026-12-25: the promotion carried it, and the task is Succeeded
+
+Added by the PM. Nothing above is changed, and this section is not a review. Dates are Chicago time.
+
+| Criterion | Was | Now | Record |
+|---|---|---|---|
+| ac3: the gate passes as a baseline-only promotion, and the report and floors are on `main` | NOT RUN | PASS | #1131 merged into `main` as `d769ba4b`, from `dev` at `41d299eb` (`v1.2.0-dev.19`). `main` names the `__golden-2` report and holds the six floors with `golden_set_version: 2` |
+
+* **The gate.** The merge step ran only with every check on the pull request green and the `coach-approved` label on
+  it. The PM ran the same comparison again after the merge, `f325570` against `41d299eb` with the label: it passes, and
+  compares no scores, because the two reports were scored on different versions of the golden set.
+* **The label** was applied by Charlie, after the coach agreed to the new floors.
+* **What changed for production's cards: nothing.** The pins, prod's routes and the repair prompt are the same as before.

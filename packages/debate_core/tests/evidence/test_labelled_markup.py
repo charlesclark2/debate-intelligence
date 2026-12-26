@@ -40,6 +40,7 @@ from debate_core.evidence.selection_contract import (
     MarkupSpan,
     MarkupSuggestion,
 )
+from debate_core.evidence.selection_guard import SnapshotWords, markup_problems
 from debate_core.evidence.sentences import SENTENCE_RULE_VERSION
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.testing.fakes.clock_and_ids import FixedClock, SequentialIdGenerator
@@ -435,10 +436,13 @@ def _mark_up(
     *,
     passages: tuple[tuple[int, int, int, int | None], ...] = FIRST_TWO,
     version: str = "2.0.0",
+    whole_sentences: bool = False,
 ) -> tuple[MarkupSuggestion, ScriptedModelRouter]:
     selected = _selected(loaded, registry, selection_of(*passages))
     router = ScriptedModelRouter(list(answers))
-    selector = CardSelector(StructuredOutputGuard(router, registry), markup_version=version)
+    selector = CardSelector(
+        StructuredOutputGuard(router, registry), markup_version=version, whole_sentences=whole_sentences
+    )
     return asyncio.run(selector.mark_up(loaded, selected, NEED)).markup, router
 
 
@@ -625,3 +629,79 @@ def test_a_version_shown_with_another_rule_than_this_build_s_is_refused_before_a
 
     with pytest.raises(ValueError, match="sentence rule 2, and this build splits by rule 1"):
         CardSelector(StructuredOutputGuard(ScriptedModelRouter(), registry), markup_version="2.0.0")
+
+
+# =============================================================================================
+# Underlining grown to whole sentences, off unless a selector is told to (v1-e09-t45)
+# =============================================================================================
+
+
+@pytest.mark.parametrize(
+    ("spans", "passages", "expected"),
+    [
+        pytest.param(
+            [span(2, (2, 2), (2, 3))], FIRST_TWO, ["Crews rowed home, cold and late."], id="a-phrase"
+        ),
+        pytest.param(
+            [span(2, (1, 2), (3, 2))],
+            FIRST_TWO,
+            ["Tides rose twice. Crews rowed home, cold and late."],
+            id="a-phrase-across-two-sentences",
+        ),
+        pytest.param(
+            [span(2, (2, 2), (1, 2)), span(2, (2, 2), (4, 4))],
+            FIRST_TWO,
+            ["Crews rowed home, cold and late."],
+            id="two-phrases-in-one-sentence",
+        ),
+        pytest.param([span(1, (2, 2))], FIRST_TWO, ["Dr. Ames blamed rust."], id="already-whole"),
+        pytest.param(
+            [span(1, (1, 1), (2, 2)), span(1, (2, 2), (3, 3))],
+            FIRST_TWO,
+            ["The ferry failed.", "Dr. Ames blamed rust."],
+            id="neighbours-stay-two",
+        ),
+        pytest.param(
+            [span(2, (2, 2), (2, 2)), span(2, (2, 2), (6, 6))],
+            GAP_IN_P2_S2,
+            ["Crews rowed", "and late."],
+            id="never-past-the-cut-s-edge",
+        ),
+        pytest.param(
+            [span(2, (2, 2), (2, 3)), span(2, (2, 2), (3, 3), "highlight")],
+            FIRST_TWO,
+            ["Crews rowed home, cold and late.", "home,"],
+            id="the-highlight-stays",
+        ),
+    ],
+)
+def test_an_underline_grows_to_the_whole_of_each_sentence_it_marks(
+    loaded: LoadedSnapshot,
+    registry: PromptRegistry,
+    spans: list[dict[str, Any]],
+    passages: tuple[tuple[int, int, int, int | None], ...],
+    expected: list[str],
+) -> None:
+    """Every slice is the snapshot's own text at the grown offsets, and the guard still accepts them."""
+    markup, _ = _mark_up(
+        loaded, registry, [answer(*spans)], passages=passages, version="2.2.0", whole_sentences=True
+    )
+
+    assert marked(markup) == expected
+    numbered = NumberedSnapshot(loaded.normalized)
+    words = SnapshotWords(loaded.normalized.text)
+    assert markup_problems(markup, selection_of(*passages), numbered, words) == ()
+
+
+def test_an_underline_is_kept_as_answered_unless_the_selector_is_told_to_grow_it(
+    loaded: LoadedSnapshot, registry: PromptRegistry
+) -> None:
+    markup, _ = _mark_up(loaded, registry, [answer(span(2, (2, 2), (2, 3)))], version="2.2.0")
+
+    assert marked(markup) == ["rowed home,"]
+    with pytest.raises(ValueError, match=r"card\.markup 1\.1\.0 names no sentence"):
+        CardSelector(
+            StructuredOutputGuard(ScriptedModelRouter([]), registry),
+            markup_version="1.1.0",
+            whole_sentences=True,
+        )

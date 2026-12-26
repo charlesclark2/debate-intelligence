@@ -7,17 +7,20 @@
   `account-reset`.
 * `disable`: sign out everywhere, then disable. `account-disabled`.
 * `enable`: enable. `account-enabled`.
-* `remove`: sign out everywhere, then delete. `account-removed`.
+* `cutting`: add to or remove from `card-cutting`, which is what lets a student cut cards on the tub
+  (ADR-0021 (3)). `card-cutting-allowed` or `card-cutting-withdrawn`. `add` can do it too.
 * `email-second-factor`: add to or remove from that group. `email-second-factor-allowed` or
   `email-second-factor-withdrawn`.
 
-Every command checks the username first, so an email-shaped name is refused before the pool is
-asked anything. Each writes exactly one audit record, after the change it records, holding the
-account's subject and no name. A temporary password is generated here, handed to the directory and
-returned once in an :class:`IssuedPassword` for the command to print; it is in no record and no
-error.
+`remove` is :mod:`debate_core.application.tub.removal`'s, since it also deletes the account's cuts.
 
-`disable` and `remove` sign the account out before they change it, so that every open session
+Every command checks the username first, so an email-shaped name is refused before the pool is
+asked anything. Each writes one audit record (`add` with cutting writes two), after the change it
+records, holding the account's subject and no name. A temporary password is generated here, handed to
+the directory and returned once in an :class:`IssuedPassword` for the command to print; it is in no
+record and no error.
+
+`disable` signs the account out before it changes it, so that every open session
 fails its next revalidation and ends within five minutes (ADR-0019 (d), Revalidation).
 """
 
@@ -27,9 +30,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from debate_core.application.ports.tub import AccountDirectory, AuditSink, DirectoryAccount
+from debate_core.application.ports.tub import AccountDirectory, AuditSink, DirectoryAccount, GroupNotFound
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.application.tub.identity import (
+    CARD_CUTTING_GROUP,
     EMAIL_SECOND_FACTOR_GROUP,
     Role,
     TemporaryPassword,
@@ -38,15 +42,17 @@ from debate_core.application.tub.identity import (
     role_from_groups,
 )
 
-__all__ = ["AccountAdministration", "AccountSummary", "IssuedPassword"]
+__all__ = ["AccountAdministration", "AccountSummary", "IssuedPassword", "account_change", "summary_of"]
 
 
 @dataclass(frozen=True, slots=True)
 class AccountSummary:
-    """One line of `tub users list`: the username and the role, and nothing else."""
+    """One line of `tub users list`: the username, the role and the grant, and nothing else."""
 
     username: str
     role: Role | None
+    cutting: bool = False
+    """Whether the coach gave the account cutting. A coach's own account needs no grant."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,15 +80,27 @@ class AccountAdministration:
         self._clock = clock
         self._new_password = new_password
 
-    def add(self, username: str, role: Role, *, email_second_factor: bool = False) -> IssuedPassword:
-        """Create the account in `role`'s group and return its temporary password, shown once."""
+    def add(
+        self, username: str, role: Role, *, email_second_factor: bool = False, cutting: bool = False
+    ) -> IssuedPassword:
+        """Create the account in `role`'s group and return its temporary password, shown once.
+
+        `cutting` in a pool with no `card-cutting` group is refused before the account is made, so that
+        none is left behind whose password was never shown.
+        """
         name = parse_username(username)
+        if cutting and not self._directory.has_group(CARD_CUTTING_GROUP):
+            raise GroupNotFound(CARD_CUTTING_GROUP)
         password = self._new_password()
         subject = self._directory.create(name, password)
         self._directory.add_to_group(name, role.value)
         if email_second_factor:
             self._directory.add_to_group(name, EMAIL_SECOND_FACTOR_GROUP)
+        if cutting:
+            self._directory.add_to_group(name, CARD_CUTTING_GROUP)
         self._record(AuditAction.ACCOUNT_ADDED, account_subject=subject)
+        if cutting:
+            self._record(AuditAction.CARD_CUTTING_ALLOWED, account_subject=subject)
         return IssuedPassword(username=name, role=role, temporary_password=password)
 
     def list(self) -> list[AccountSummary]:
@@ -90,7 +108,7 @@ class AccountAdministration:
         accounts = self._directory.list_accounts()
         self._record(AuditAction.ACCOUNTS_LISTED, count=len(accounts))
         return sorted(
-            (AccountSummary(account.username, role_from_groups(account.groups)) for account in accounts),
+            (summary_of(account) for account in accounts),
             key=lambda summary: summary.username,
         )
 
@@ -112,22 +130,26 @@ class AccountAdministration:
         self._directory.sign_out_everywhere(account.username)
         self._directory.disable(account.username)
         self._record(AuditAction.ACCOUNT_DISABLED, account_subject=account.subject)
-        return _summary(account)
+        return summary_of(account)
 
     def enable(self, username: str) -> AccountSummary:
         """Let a disabled account sign in again."""
         account = self._account(username)
         self._directory.enable(account.username)
         self._record(AuditAction.ACCOUNT_ENABLED, account_subject=account.subject)
-        return _summary(account)
+        return summary_of(account)
 
-    def remove(self, username: str) -> AccountSummary:
-        """Sign the account out everywhere, then delete it with every attribute on it."""
+    def set_cutting(self, username: str, *, allowed: bool) -> AccountSummary:
+        """Let the account cut cards on the tub, or take that back. The tub learns it within five minutes."""
         account = self._account(username)
-        self._directory.sign_out_everywhere(account.username)
-        self._directory.delete(account.username)
-        self._record(AuditAction.ACCOUNT_REMOVED, account_subject=account.subject)
-        return _summary(account)
+        if allowed:
+            self._directory.add_to_group(account.username, CARD_CUTTING_GROUP)
+            action = AuditAction.CARD_CUTTING_ALLOWED
+        else:
+            self._directory.remove_from_group(account.username, CARD_CUTTING_GROUP)
+            action = AuditAction.CARD_CUTTING_WITHDRAWN
+        self._record(action, account_subject=account.subject)
+        return summary_of(account)
 
     def set_email_second_factor(self, username: str, *, allowed: bool) -> AccountSummary:
         """Allow or withdraw a verified email as this account's only second factor."""
@@ -139,7 +161,7 @@ class AccountAdministration:
             self._directory.remove_from_group(account.username, EMAIL_SECOND_FACTOR_GROUP)
             action = AuditAction.EMAIL_SECOND_FACTOR_WITHDRAWN
         self._record(action, account_subject=account.subject)
-        return _summary(account)
+        return summary_of(account)
 
     def _account(self, username: str) -> DirectoryAccount:
         return self._directory.get(parse_username(username))
@@ -147,16 +169,19 @@ class AccountAdministration:
     def _record(
         self, action: AuditAction, *, account_subject: str | None = None, count: int | None = None
     ) -> None:
-        self._audit.record(
-            AuditRecord(
-                time=self._clock(),
-                action=action,
-                actor_role=Role.COACH,
-                account_subject=account_subject,
-                count=count,
-            )
-        )
+        self._audit.record(account_change(action, self._clock(), account_subject, count=count))
 
 
-def _summary(account: DirectoryAccount) -> AccountSummary:
-    return AccountSummary(account.username, role_from_groups(account.groups))
+def account_change(
+    action: AuditAction, time: datetime, account_subject: str | None = None, *, count: int | None = None
+) -> AuditRecord:
+    """One of the coach's commands, as its audit record."""
+    return AuditRecord(
+        time=time, action=action, actor_role=Role.COACH, account_subject=account_subject, count=count
+    )
+
+
+def summary_of(account: DirectoryAccount) -> AccountSummary:
+    return AccountSummary(
+        account.username, role_from_groups(account.groups), cutting=CARD_CUTTING_GROUP in account.groups
+    )

@@ -15,15 +15,23 @@
 # compares it with the report main's copy of this file names, under main's
 # config/eval_thresholds.yaml. docs/runbooks/prompt-promotion.md says how to make a report.
 #
-# The report named below is the same prompts and route on version 2 of the golden set
-# (tests/evals/card_spans/golden_sets/versions.json), recorded on 2026-12-25 (v1-e09-t48). The check never
-# compares two versions, so it reaches main in a promotion that changes no card pin, route or repair prompt:
-# the runbook's "Moving the baseline to a new golden set".
+# The report named below is card.markup 2.0.0 on card.select 1.1.0's own cuts, on version 2 of the golden
+# set, with an answer whose only fault is a long explanation kept and shortened, as cutting does since
+# v1-e09-t62. It reuses v1-e09-t55's recording of 2026-12-25, with three underlinings recorded on 2026-12-26.
+# It passed the comparison with v1-e09-t48's report, main's baseline on that day, and with v1-e09-t55's,
+# which measured the same pins before that rule and was named here until then (the PM's ruling of 2026-12-26).
+#
+# evaluation_only names each prompt that is released only so that an evaluation can record it. No production
+# call sends it and no class pins it. card.extend is v1-e09-t46's second look at a cut, and card.trim is
+# v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25. Promoting one is a pin, and
+# takes its name off this list.
 #
 # Classes without a golden evaluation are pinned here and gated by name only: the check names each
 # change in its summary and passes it.
 
 format: 1
+
+evaluation_only: [card.extend, card.trim]
 
 task_classes:
   complex_reasoning:
@@ -31,12 +39,12 @@ task_classes:
     max_tokens: 16384
     prompts:
       card.select: 1.1.0
-      card.markup: 1.1.0
+      card.markup: 2.0.0
       model.repair: 1.0.0
     golden_evaluation:
       harness: card_spans
       prompts: [card.select, card.markup]
-      report: tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2.json
+      report: tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2__explanations-shortened.json
 
   high_volume:
     model_id: anthropic.claude-haiku-4-5-20251001-v1:0

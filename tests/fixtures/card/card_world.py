@@ -7,7 +7,7 @@ CitationService, through `CitationWorld` (Crossref answered by respx).
 
 The selector is the production `CardSelector` behind the production structured-output guard. Its
 router is `FakeModelRouter` over `tests/fixtures/model_outputs/`, whose `card.select` and
-`card.markup` answers for the news article were written by hand, offsets only; a test may hand in
+`card.markup` answers for the news article were written by hand, numbers only; a test may hand in
 `ScriptedModelRouter` answers instead. Either is wrapped in :class:`CountingRouter`, so a test can
 say how many model calls were made, and that none were.
 
@@ -33,6 +33,7 @@ from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.card_types import CardSelecting, CutRequest
 from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.ports.passage_check import PassageChecker
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain import AccessStatus, Article, ArticleIdentifiers, ProvenanceMode
@@ -131,7 +132,13 @@ class CountingRouter:
 class CardWorld(CitationWorld):
     """The citation world, plus the selector, the counting router and the card service."""
 
-    def __init__(self, router: ModelRouter | None = None, *, selector: CardSelecting | None = None) -> None:
+    def __init__(
+        self,
+        router: ModelRouter | None = None,
+        *,
+        selector: CardSelecting | None = None,
+        passages: PassageChecker | None = None,
+    ) -> None:
         super().__init__()
         self.router = CountingRouter(router if router is not None else FakeModelRouter(MODEL_OUTPUTS))
         self.registry = PromptRegistry.load(REPOSITORY_ROOT / "prompts")
@@ -149,6 +156,7 @@ class CardWorld(CitationWorld):
             cards=self.cards,
             clock=self.clock,
             id_generator=SequentialIdGenerator("CVT"),
+            passages=passages,
         )
         self._page_article_ids = SequentialIdGenerator("PAGE")
 

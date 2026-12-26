@@ -114,6 +114,10 @@ class PdfExtractor:
         """The layout rules' version and pypdf's, which together decide the text."""
         return f"{LAYOUT_RULES_VERSION}+pypdf-{pypdf.__version__}"
 
+    def is_outdated(self, extractor_version: str) -> bool:
+        """Never: this extractor's rules have one version (`v1-e09-t44` changed the web extractor's)."""
+        return False
+
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         if document_kind(fetched) is not DocumentKind.PDF:
             raise UnsupportedContentType(fetched.content_type, sniff_content_type(fetched.body))

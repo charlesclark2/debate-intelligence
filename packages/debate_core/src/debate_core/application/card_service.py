@@ -25,6 +25,10 @@ what lies between, through the ports and services it is given (architecture prop
    that sets VERIFIED) and **save** the card once, new, at revision 1
    (:meth:`CardRepository.create <debate_core.application.ports.persistence.CardRepository.create>`:
    the port's ``save`` updates a stored card and refuses a new one).
+8. **Compare** the passage with the page's stored bytes, through the injected
+   :class:`~debate_core.application.ports.passage_check.PassageChecker` (v1-e09-t44): the verifier holds a
+   card to its snapshot, and cannot see text the extractor never put there. The answer is a warning on the
+   result. It changes nothing about the card, and a check that fails says so instead of failing the cut.
 
 ## Failures after the snapshot exists are reasons, not exceptions
 
@@ -53,6 +57,7 @@ leaves none; its failure names the prompt and version.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable
 
 from debate_core.application.card_types import (
@@ -66,6 +71,7 @@ from debate_core.application.card_types import (
 from debate_core.application.citation_service import CitationService
 from debate_core.application.evidence_verifier import EvidenceVerifier
 from debate_core.application.model_errors import ModelOutputError
+from debate_core.application.ports.passage_check import PassageChecker
 from debate_core.application.ports.persistence import ArticleRepository, CardRepository
 from debate_core.application.ports.providers import Clock, IdGenerator
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
@@ -78,8 +84,11 @@ from debate_core.evidence.numbered_snapshot import NumberedOffsetError, Numbered
 from debate_core.evidence.selection import InvalidSelection
 from debate_core.evidence.selection_contract import GeneratedCardSelection
 from debate_core.evidence.verification_types import ReasonCode, VerificationResult
+from debate_core.retrieval.passage_check import PassageCheck, Uncheckable
 
 __all__ = ["CardService", "failures_of"]
+
+logger = logging.getLogger(__name__)
 
 _SPAN_CODES = frozenset({ReasonCode.TEXT_MISMATCH, ReasonCode.SPAN_OUT_OF_RANGE})
 """The verifier's codes for evidence it could not reproduce at the card's offsets."""
@@ -99,7 +108,9 @@ class CardService:
         cards: CardRepository,
         clock: Clock,
         id_generator: IdGenerator,
+        passages: PassageChecker | None = None,
     ) -> None:
+        """`passages` compares each card with its page; without one, as in an evaluation, none is compared."""
         self._articles = articles
         self._snapshots = snapshots
         self._selector = selector
@@ -108,6 +119,7 @@ class CardService:
         self._cards = cards
         self._clock = clock
         self._ids = id_generator
+        self._passages = passages
         self._extractor = EvidenceExtractor()
 
     async def cut_card(self, request: CutRequest) -> CutResult:
@@ -141,6 +153,10 @@ class CardService:
         selected = await cut.answer(self._selector.select(loaded, request.research_need, request.card_type))
         if selected is not None:
             cut.generated.append(selected.metadata)
+            if selected.second_look is not None and selected.second_look.metadata is not None:
+                cut.generated.append(selected.second_look.metadata)
+            if selected.trim is not None and selected.trim.metadata is not None:
+                cut.generated.append(selected.trim.metadata)
             cut.card = cut.card.evolve(tag=selected.selection.tag.text)
             await self._extract_and_mark(cut, loaded, selected, request.research_need)
         resolution = await self._citations.resolve(article, loaded)
@@ -152,11 +168,36 @@ class CardService:
             verification=verification,
             metadata=saved.generated_by,
             reasons=tuple(
-                dict.fromkeys((*cut.failures, *failures_of(verification, saved, resolution.page_warning)))
+                dict.fromkeys(
+                    (
+                        *cut.failures,
+                        *failures_of(verification, saved, resolution.page_warning, resolution.author_note),
+                    )
+                )
             ),
             characters_joined=0 if selected is None else selected.characters_joined,
             authors_without_credentials=resolution.authors_without_credentials,
+            authors_past_the_credentials_limit=resolution.authors_past_the_credentials_limit,
+            passage=self._compared_with_its_page(saved, loaded),
         )
+
+    def _compared_with_its_page(self, card: Card, loaded: LoadedSnapshot) -> PassageCheck | None:
+        """What the stored page shows inside the card's passage that the card lacks, or None unchecked."""
+        start, end = card.evidence_start_offset, card.evidence_end_offset
+        if self._passages is None or start is None or end is None:
+            return None
+        try:
+            return self._passages.check(
+                loaded.raw_bytes,
+                content_type=loaded.snapshot.content_type,
+                text=loaded.normalized.text,
+                start=start,
+                end=end,
+            )
+        except Exception as problem:
+            # The card is cut and saved, and a warning never takes it away. The message could quote the page.
+            logger.error("card %s: passage not checked: %s", card.card_id, type(problem).__name__)
+            return PassageCheck(uncheckable=Uncheckable.PAGE_UNREADABLE)
 
     async def _extract_and_mark(
         self, cut: _Cut, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
@@ -209,19 +250,23 @@ class _Cut:
 
 
 def failures_of(
-    verification: VerificationResult, card: Card, page_warning: str | None = None
+    verification: VerificationResult,
+    card: Card,
+    page_warning: str | None = None,
+    author_note: str | None = None,
 ) -> tuple[CardFailure, ...]:
     """The verifier's reasons as card failures: cite fields, spans, and anything else by its code.
 
     `page_warning` says why the page that states the source's cite was not read (`v1-e09-t41`); it joins
-    the reason its unread fields give the card.
+    the reason its unread fields give the card. `author_note` says what to check about the author credited
+    (`v1-e09-t59`), and joins it the same way.
     """
     found: list[CardFailure] = []
     for reason in verification.reasons:
         if reason.code is ReasonCode.CITATION_UNVERIFIED:
             failure = CardFailure(
                 CardFailureReason.CITATION_UNVERIFIED,
-                reason.detail if page_warning is None else f"{reason.detail}; {page_warning}",
+                "; ".join(filter(None, (reason.detail, page_warning, author_note))),
                 fields=card.citation.unverified_fields,
                 verifier_code=reason.code,
             )

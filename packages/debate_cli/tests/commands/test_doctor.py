@@ -67,7 +67,9 @@ WIRED_INTEGRATIONS = [
     "debate_core.integrations.claude_platform",
     "debate_core.integrations.cloudwatch_audit",
     "debate_core.integrations.cognito",
+    "debate_core.integrations.cost_explorer",
     "debate_core.integrations.crossref_doi",
+    "debate_core.integrations.cut_jobs",
     "debate_core.integrations.discovery.crossref",
     "debate_core.integrations.discovery.crs_reports",
     "debate_core.integrations.discovery.federal_register",
@@ -108,6 +110,7 @@ WIRED_INTEGRATIONS = [
     "debate_core.integrations.models.routing_policy",
     "debate_core.integrations.models.usage",
     "debate_core.integrations.opencaselist",
+    "debate_core.integrations.page_blocks",
     "debate_core.integrations.page_metadata",
     "debate_core.integrations.pdf_extractor",
     "debate_core.integrations.s3",
@@ -236,7 +239,7 @@ def test_an_integration_that_does_not_import_fails_doctor_naming_each_one(
     assert error["exit_code"] == ExitCode.DOMAIN_FAILURE
     for module in s3_and_opencaselist_do_not_import:
         assert module in error["message"]
-    assert "5 of the 53 integrations" in error["message"]
+    assert "5 of the 56 integrations" in error["message"]
     assert error["details"]["integrations_import"] is False
     assert error["details"]["integrations_failed"] == {
         OPENCASELIST: f"ModuleNotFoundError: no module named {OPENCASELIST!r}",

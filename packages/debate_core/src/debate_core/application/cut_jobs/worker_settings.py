@@ -56,6 +56,7 @@ _DRAFT_PROMPTS: Final = (
     "card_select_version",
     "card_select_typed_version",
     "card_markup_version",
+    "card_markup_whole_sentences",
     "cite_choose_version",
 )
 
@@ -145,7 +146,7 @@ def _check_models(models: ModelSettings) -> None:
     if models.budget_usd_per_run is None:
         raise _refused("models.budget_usd_per_run", "must be set: a job has a spending limit")
     for name in _DRAFT_PROMPTS:
-        if getattr(models, name) is not None:
+        if getattr(models, name) not in (None, False):
             raise _refused(f"models.{name}", "must not be set: a web cut runs the promoted prompts")
 
 

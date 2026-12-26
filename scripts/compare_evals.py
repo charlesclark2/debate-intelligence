@@ -21,6 +21,11 @@ PyYAML and nothing of the workspace, so the job installs nothing else.
 * each event's macro on `all` at or above its floor.
 Without a baseline (a first promotion), only the absolute rules gate and the table says so.
 
+**Long explanations** (v1-e09-t62). A report names the revision of the rule that keeps an answer whose only
+fault is a too-long explanation, and counts those answers (`run.long_explanations`; none is a report made
+before the rule, whose run repaired them). When the two reports differ in it, or either is not made with this
+checkout's revision, the comparison says so and gives both counts. It is a note and fails nothing.
+
 **The golden set's versions** (v1-e09-t37, the PM's rulings of 2026-12-22). A repaired card changes every
 score taken from it, so a report names the set it was scored on (`run.golden_set`; none is version 1), and
 `tests/evals/card_spans/golden_sets/versions.json` lists each version and which is current.
@@ -42,7 +47,11 @@ and main through git, and the head's changed paths from `git diff main...head`.
   changed: it passes, saying so.
 * The head's `config/promoted.yaml` must agree with the head's prod routing file and lock.
 * A task class with no golden evaluation is "gated by name only": each change to its model or pins
-  is named in the summary and passes.
+  is named in the summary and passes. `model.repair` inside the card class is too.
+* **A further step of the card class** (v1-e09-t56): any other prompt pinned under `complex_reasoning` is a
+  step of cutting a card, and is never gated by name only. Each report the head names must record it, at its
+  pin and its locked body, whether or not the diff touches card selection. Adding, moving or taking out a
+  step is a card change. A released prompt that `evaluation_only` lists is not pinned, so it needs no report.
 * Card selection (`complex_reasoning`'s golden evaluation): when its pins, its prod route, its report
   or the repair prompt differ from main's, the report the head's manifest names must match the head's
   promoted state (:func:`match_problems`). It is then compared with the report main's manifest names,
@@ -52,7 +61,7 @@ and main through git, and the head's changed paths from `git diff main...head`.
   unless the pull request carries the `coach-approved` label, which Charlie applies.
 * Prompt routes (v1-e09-t14): a prod routing file's `prompt_routes` give a prompt a route of its own
   (v1-e09-t12), and its repair goes there too (v1-e09-t16). The summary names each, at the head and at
-  main, with its provider. One for card.select, card.markup or model.repair fails unless the head's
+  main, with its provider. One for a prompt the card class pins fails unless the head's
   manifest records it and the report the manifest names ran that prompt on the same route. A change to
   one also counts as a card change. One for any other prompt is gated by name only.
 * A hybrid (v1-e09-t30): a report whose card prompts ran on routes of their own matches when those routes
@@ -66,6 +75,14 @@ and main through git, and the head's changed paths from `git diff main...head`.
   a later one with main's typed report, and one taken out needs no evidence. A typed pin is a card change,
   so it waits until main's baseline is on the head's golden set, and a new set moves both baselines together.
 * An untyped pin on a version that reads types needs a report cut without them (`--no-card-types`).
+* A type nothing measured (v1-e09-t47): a typed pin is refused when its version guides a card type that no
+  scored golden case of its own report has (:func:`_unmeasured_types`). The types are read from the version's
+  text (:func:`guided_types`). A type with few cases passes, and the summary prints the counts.
+* The whole-sentence step (v1-e09-t47): code grows an underline to its sentence after the model has answered,
+  so no pin or route shows it. A named report is refused when its `run.whole_sentences` (none is made without
+  the step) is not what prod's profile resolves `models.card_markup_whole_sentences` to.
+* Those two are asked of every report the head names, whatever the diff holds, and never of main's baseline.
+  The `coach-approved` label clears neither.
 * The summary lists every other committed report that matches the same promoted state, with pass or fail.
   The verdict is the named report's alone.
 
@@ -75,12 +92,15 @@ Exit status: 0 passed; 1 a rule failed; 2 an input could not be read.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
+import re
 import subprocess
 import sys
+import tomllib
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -106,7 +126,8 @@ RELEVANT_PATHS: Final = (
     SPLIT_FILE,
 )
 """A change under any of these makes the gate look; anything else passes it trivially."""
-CARD_PROMPT_PATHS: Final = "prompts/card/"
+CARD_PROMPT_DIR: Final = "prompts/card"
+CARD_PROMPT_PATHS: Final = f"{CARD_PROMPT_DIR}/"
 COACH_APPROVED_LABEL: Final = "coach-approved"
 """The label that lets one diff change thresholds and a card prompt or model; Charlie applies it."""
 
@@ -118,8 +139,27 @@ CARD_TYPE_FROM_VERSION: Final = "1.4.0"
 a second time because this script imports nothing of the workspace; a test ties the two."""
 NO_CARD_TYPES: Final = "none"
 """`run.card_types` of a report whose cards were cut with no type by a version that reads one."""
+LONG_EXPLANATION_REVISION: Final = "1"
+"""The revision of the rule that keeps an answer whose only fault is a long explanation, as this checkout's
+cuts run it (v1-e09-t62): the card selector's own constant, held a second time; a test ties the two."""
 CARD_TYPES_FILE: Final = "tests/evals/card_spans/card_types.json"
+PROD_PROFILE_FILE: Final = "config/profiles/prod.toml"
+WHOLE_SENTENCES_SETTING: Final = "card_markup_whole_sentences"
+"""The key of prod's `[models]` table that turns the whole-sentence step on (v1-e09-t45)."""
+WHOLE_SENTENCES_DEFAULT: Final = False
+"""What prod runs when its profile does not name the setting: the settings' own default, held a second time;
+a test ties the two."""
 REPAIR_PROMPT: Final = "model.repair"
+
+
+def _measured_prompts(pins: Iterable[str]) -> tuple[str, ...]:
+    """The prompts a card report has to record, given the ids the card class pins (v1-e09-t56).
+
+    Any pin but `model.repair`'s is a step of cutting a card: production sends it on some card, so a report
+    that did not run it measured something else. `card.select` and `card.markup` are always among them."""
+    return (*CARD_PROMPTS, *sorted(set(pins) - {*CARD_PROMPTS, REPAIR_PROMPT}))
+
+
 REPORT_FORMAT: Final = "card-span-eval-report/1"
 ROUTE_FIELDS: Final = ("model_id", "max_tokens", "temperature", "effort")
 """The route fields a report must match; provider, profile, region, timeout and the route's name do not."""
@@ -596,6 +636,7 @@ def compare(
             f"{metric} on {split} ({kind}) fell from {_shown(before)} to {_shown(now)}, "
             f"more than {drop:.3f} below the baseline",
         )
+    notes += _long_explanation_notes(baseline, candidate)
     if baseline is None:
         notes.append(
             "There is no baseline on main, so the relative rules (the drop on "
@@ -647,6 +688,33 @@ def compare(
             )
         )
     return Comparison(rows=gated + shown, problems=problems, notes=notes)
+
+
+def _long_explanation_notes(baseline: Mapping[str, Any] | None, candidate: Mapping[str, Any]) -> list[str]:
+    """What the comparison says of the rule for long explanations, unless every report was made with this
+    checkout's revision of it (v1-e09-t62)."""
+
+    def rule(report: Mapping[str, Any]) -> str | None:
+        named = (report.get("run") or {}).get("long_explanations")
+        return None if named is None else str(named.get("rule"))
+
+    def made(report: Mapping[str, Any]) -> str:
+        named = (report.get("run") or {}).get("long_explanations")
+        if named is None:
+            return "made without the rule: such answers were repaired"
+        return f"made with revision {named.get('rule')}: {named.get('shortened')} such answers kept"
+
+    reports = {"baseline": baseline, "candidate": candidate}
+    present = {name: report for name, report in reports.items() if report is not None}
+    if all(rule(report) == LONG_EXPLANATION_REVISION for report in present.values()):
+        return []
+    differ = len({rule(report) for report in present.values()}) > 1
+    return [
+        "Answers whose only fault is a too-long explanation"
+        + (", **which these two reports treat differently**. " if differ else ". ")
+        + " ".join(f"The {name} was {made(report)}." for name, report in present.items())
+        + f" This checkout's cuts run revision {LONG_EXPLANATION_REVISION} of the rule."
+    ]
 
 
 def _shown(value: float | None) -> str:
@@ -736,10 +804,11 @@ def match_problems(
     `typed` says which cuts are measured, those with a card type or those without. A card.select version
     that reads the type sends other text for each, so its report must have been cut the same way (v1-e09-t34).
     """
+    measured = _measured_prompts(pins)
     own_routes = {
         prompt_id: prod_route
         for prompt_id, prod_route in (prompt_routes or {}).items()
-        if prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        if prompt_id in (*measured, REPAIR_PROMPT)
     }
     problems: list[str] = []
     run = report.get("run") or {}
@@ -764,25 +833,10 @@ def match_problems(
     prompts: dict[str, Mapping[str, Any]] = {}
     for prompt in report.get("prompts") or []:
         prompts[str(prompt.get("prompt_id"))] = prompt
-    for prompt_id in sorted(prompts.keys() - {*CARD_PROMPTS, REPAIR_PROMPT}):
-        problems.append(f"the report records {prompt_id}, which is not a card selection prompt")
-    for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
-        prompt = prompts.get(prompt_id)
-        if prompt is None:
-            if prompt_id != REPAIR_PROMPT:
-                problems.append(f"the report does not record {prompt_id}")
-            continue
-        wanted = pins.get(prompt_id)
-        version = prompt.get("version")
-        if version != wanted:
-            problems.append(f"{prompt_id} is {version} in the report; the head promotes {wanted}")
-            continue
-        digest = lock.get((prompt_id, str(version)))
-        if prompt.get("body_sha256") != digest:
-            problems.append(
-                f"{prompt_id} {version}'s body_sha256 in the report is {prompt.get('body_sha256')}; "
-                f"prompts.lock.json holds {digest}"
-            )
+    for prompt_id in sorted(prompts.keys() - {*measured, REPAIR_PROMPT}):
+        problems.append(f"the report records {prompt_id}, which the head does not pin for card selection")
+    for prompt_id in (*measured, REPAIR_PROMPT):
+        problems.extend(_prompt_problems(prompt_id, prompts.get(prompt_id), pins=pins, lock=lock))
     select = pins.get(SELECT_PROMPT)
     if select is not None and _reads_card_type(select):
         without_types = run.get("card_types") == NO_CARD_TYPES
@@ -799,9 +853,31 @@ def match_problems(
             problems.append(
                 f"route.{name} is {recorded.get(name)!r}; prod routes {CARD_CLASS} at {route.get(name)!r}"
             )
-    problems.extend(_prompt_route_problems(report.get("prompt_routes") or {}, own_routes))
-    problems.extend(_answered_by_problems(report, route=route, own_routes=own_routes))
+    problems.extend(_prompt_route_problems(report.get("prompt_routes") or {}, own_routes, measured))
+    problems.extend(_answered_by_problems(report, route=route, own_routes=own_routes, measured=measured))
     return problems
+
+
+def _prompt_problems(
+    prompt_id: str,
+    prompt: Mapping[str, Any] | None,
+    *,
+    pins: Mapping[str, str],
+    lock: Mapping[tuple[str, str], str],
+) -> list[str]:
+    """How `prompt`, what a report records of `prompt_id`, differs from the pin and the locked body."""
+    if prompt is None:
+        return [] if prompt_id == REPAIR_PROMPT else [f"the report does not record {prompt_id}"]
+    wanted, version = pins.get(prompt_id), prompt.get("version")
+    if version != wanted:
+        return [f"{prompt_id} is {version} in the report; the head promotes {wanted}"]
+    digest = lock.get((prompt_id, str(version)))
+    if prompt.get("body_sha256") != digest:
+        return [
+            f"{prompt_id} {version}'s body_sha256 in the report is {prompt.get('body_sha256')}; "
+            f"prompts.lock.json holds {digest}"
+        ]
+    return []
 
 
 def _reads_card_type(version: str) -> bool:
@@ -812,14 +888,16 @@ def _reads_card_type(version: str) -> bool:
 
 
 def _prompt_route_problems(
-    recorded: Mapping[str, Mapping[str, Any]], own_routes: Mapping[str, Mapping[str, Any]]
+    recorded: Mapping[str, Mapping[str, Any]],
+    own_routes: Mapping[str, Mapping[str, Any]],
+    measured: Sequence[str],
 ) -> list[str]:
     """Each prompt whose own route differs between the report and prod, whichever of them has one."""
     problems: list[str] = []
     for prompt_id in sorted(recorded.keys() | own_routes.keys()):
         in_report, in_prod = recorded.get(prompt_id), own_routes.get(prompt_id)
-        if prompt_id not in (*CARD_PROMPTS, REPAIR_PROMPT):
-            problems.append(f"the report routes {prompt_id}, which is not a card selection prompt")
+        if prompt_id not in (*measured, REPAIR_PROMPT):
+            problems.append(f"the report routes {prompt_id}, which the head does not pin for card selection")
         elif in_report is None:
             problems.append(
                 f"prompt_routes.{prompt_id} is not in the report; prod gives {prompt_id} a route of its own"
@@ -839,7 +917,11 @@ def _prompt_route_problems(
 
 
 def _answered_by_problems(
-    report: Mapping[str, Any], *, route: Mapping[str, Any], own_routes: Mapping[str, Mapping[str, Any]]
+    report: Mapping[str, Any],
+    *,
+    route: Mapping[str, Any],
+    own_routes: Mapping[str, Mapping[str, Any]],
+    measured: Sequence[str],
 ) -> list[str]:
     """Whether the models that answered are the ones the promoted routes send the report's calls to.
 
@@ -849,11 +931,11 @@ def _answered_by_problems(
     alone.
     """
     answered = report.get("answered_by")
-    models = {str(own_routes.get(prompt_id, route).get("model_id")) for prompt_id in CARD_PROMPTS}
+    models = {str(own_routes.get(prompt_id, route).get("model_id")) for prompt_id in measured}
     repaired = (report.get("run") or {}).get("repair_schemas") or {}
     allowed = set(models)
     if REPAIR_PROMPT in own_routes and any(
-        prompt_id in repaired and prompt_id not in own_routes for prompt_id in CARD_PROMPTS
+        prompt_id in repaired and prompt_id not in own_routes for prompt_id in measured
     ):
         allowed.add(str(own_routes[REPAIR_PROMPT].get("model_id")))
     if isinstance(answered, list) and any(answered == sorted(wanted) for wanted in (models, allowed)):
@@ -863,6 +945,96 @@ def _answered_by_problems(
     return [
         f"answered_by is {answered!r}; the promoted routes send the report's calls to {sorted(allowed)!r}"
     ]
+
+
+# --------------------------------------------------------------------------------------------------
+# Which card types a version guides
+# --------------------------------------------------------------------------------------------------
+
+
+class TypesUnreadable(ValueError):
+    """A template whose tests of the card's type this script cannot read."""
+
+
+_TEMPLATE_TAG: Final = re.compile(
+    r"\{#.*?#\}|\{%\s*(?P<statement>.*?)\s*%\}|\{\{\s*(?P<expression>.*?)\s*\}\}", re.DOTALL
+)
+_TYPE_TEST: Final = re.compile(r"card_type\s*(?P<operator>==|\bin\b)\s*(?P<named>[\"'(\[].*)", re.DOTALL)
+_UNNAMED_TYPE: Final = "\0"
+"""Stands for every type a template does not name: no template can name it."""
+
+
+def guided_types(text: str) -> frozenset[str]:
+    """The card types the prompt file `text` has guidance for: those it sends other text for than for no type.
+
+    The card selector's own `guided_card_types` renders the template to find them. This script imports nothing
+    that can, so it reads the template a second time, and a test ties the two. It reads `if`, `elif`, `else`
+    and `endif` on `card_type == "..."` and `card_type in (...)`, and raises :class:`TypesUnreadable` for
+    any other statement, and for a version that also sends other text for types it does not name."""
+    body = text.split("\n---\n", 1)[-1]
+    # A dash inside a tag drops the white space beside it.
+    body = re.sub(r"\s*(\{[%{#])-", r"\1", body)
+    body = re.sub(r"-([%}#]\})\s*", r"\1", body)
+    named = {
+        name
+        for tag in _TEMPLATE_TAG.finditer(body)
+        if tag["statement"] and tag["statement"].startswith(("if ", "elif "))
+        for name in _types_tested(tag["statement"].partition(" ")[2])
+    }
+    untyped = _sent(body, None)
+    if _sent(body, _UNNAMED_TYPE) != untyped:
+        raise TypesUnreadable("it also guides types its text does not name")
+    return frozenset(name for name in named if _sent(body, name) != untyped)
+
+
+def _types_tested(condition: str) -> tuple[str, ...]:
+    """The types `condition` is true of."""
+    test = _TYPE_TEST.fullmatch(condition.strip())
+    try:
+        named: Any = ast.literal_eval(test["named"]) if test else None
+    except (ValueError, SyntaxError):
+        named = None
+    if test and test["operator"] == "==" and isinstance(named, str):
+        return (named,)
+    if test and test["operator"] == "in" and isinstance(named, tuple | list):
+        return tuple(str(name) for name in named)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    raise TypesUnreadable(f"this check does not read `{condition.strip()}`")
+
+
+def _sent(body: str, card_type: str | None) -> str:
+    """What `body` sends for `card_type`, each expression that reads the type standing with its value."""
+    sent: list[str] = []
+    branches: list[tuple[bool, bool]] = []  # of each open `if`: whether this branch is taken, or any so far
+    end = 0
+
+    def text(until: int) -> None:
+        if all(taken for taken, _ in branches):
+            sent.append(body[end:until])
+
+    for tag in _TEMPLATE_TAG.finditer(body):
+        text(tag.start())
+        end = tag.end()
+        statement, expression = tag["statement"], tag["expression"]
+        if expression is not None:
+            if all(taken for taken, _ in branches):
+                value = card_type if re.search(r"\bcard_type\b", expression) else None
+                sent.append(f"\0{expression}\0{value}\0")
+            continue
+        if statement is None:
+            continue
+        word, _, condition = statement.partition(" ")
+        if word == "if":
+            taken = card_type in _types_tested(condition)
+            branches.append((taken, taken))
+        elif word in ("elif", "else", "endif") and branches:
+            _, before = branches.pop()
+            if word != "endif":
+                taken = not before and (word == "else" or card_type in _types_tested(condition))
+                branches.append((taken, before or taken))
+        else:
+            raise TypesUnreadable(f"this check does not read `{statement}`")
+    text(len(body))
+    return "".join(sent)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -894,6 +1066,10 @@ class _State:
     def pins(self, task_class: str) -> dict[str, str]:
         promoted = ((self.manifest or {}).get("task_classes") or {}).get(task_class) or {}
         return {str(key): str(value) for key, value in (promoted.get("prompts") or {}).items()}
+
+    def measured_prompts(self) -> tuple[str, ...]:
+        """The prompts this revision's card report has to record, `model.repair` apart."""
+        return _measured_prompts(self.pins(CARD_CLASS))
 
     def route(self, task_class: str) -> dict[str, Any]:
         route = self.routes.get(task_class) or {}
@@ -948,7 +1124,7 @@ def _card_changes(main: _State, head: _State) -> list[str]:
     bodies, the repair prompt's among them, and every field of its routes that a report records."""
     old, new = main.pins(CARD_CLASS), head.pins(CARD_CLASS)
     changes: list[str] = []
-    for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
+    for prompt_id in (*_measured_prompts({**old, **new}), REPAIR_PROMPT):
         before, after = old.get(prompt_id), new.get(prompt_id)
         if before != after:
             changes.append(f"{prompt_id} {before} → {after}")
@@ -1092,7 +1268,7 @@ def _prompt_route_consistency(state: _State, classes: Sequence[str]) -> list[str
             )
     problems.extend(
         f"{PROD_ROUTING_FILE} gives {prompt_id} a route of its own that {PROMOTED_FILE} does not record"
-        for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        for prompt_id in (*state.measured_prompts(), REPAIR_PROMPT)
         if prompt_id in state.prompt_routes and prompt_id not in recorded
     )
     return problems
@@ -1103,7 +1279,6 @@ def _named_changes(main: _State, head: _State) -> list[str]:
     evaluation does not measure."""
     lines: list[str] = []
     classes = sorted(set(main.routes) | set(head.routes))
-    measured = set(CARD_PROMPTS)
     for task_class in classes:
         before, after = main.route(task_class), head.route(task_class)
         if task_class != CARD_CLASS and before != after:
@@ -1112,7 +1287,7 @@ def _named_changes(main: _State, head: _State) -> list[str]:
             )
         old, new = main.pins(task_class), head.pins(task_class)
         for prompt_id in sorted(set(old) | set(new)):
-            if task_class == CARD_CLASS and prompt_id in measured:
+            if task_class == CARD_CLASS and prompt_id != REPAIR_PROMPT:
                 continue
             if main.manifest is not None and old.get(prompt_id) != new.get(prompt_id):
                 lines.append(
@@ -1125,6 +1300,7 @@ def _named_changes(main: _State, head: _State) -> list[str]:
 def _prompt_route_lines(main: _State, head: _State) -> list[str]:
     """Each prompt prod's routing file gives a route of its own, at the head and at main."""
     lines: list[str] = []
+    measured = {*head.measured_prompts(), *main.measured_prompts(), REPAIR_PROMPT}
     for prompt_id in sorted(set(head.prompt_routes) | set(main.prompt_routes)):
         at_head, at_main = head.prompt_route(prompt_id), main.prompt_route(prompt_id)
         if at_main is None:
@@ -1133,7 +1309,7 @@ def _prompt_route_lines(main: _State, head: _State) -> list[str]:
             before = "the same"
         else:
             before = _prompt_route_text(main, prompt_id, at_main)
-        named_only = prompt_id not in (*CARD_PROMPTS, REPAIR_PROMPT) and at_head != at_main
+        named_only = prompt_id not in measured and at_head != at_main
         lines.append(
             f"* `{prompt_id}`: "
             + (
@@ -1178,7 +1354,7 @@ def _routes_not_recorded(head_tree: Tree, head: _State, path: str | None) -> lis
     problems: list[str] = []
     report = (_json(head_tree, path) if path else None) or {}
     recorded_routes = report.get("prompt_routes") or {}
-    for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
+    for prompt_id in (*head.measured_prompts(), REPAIR_PROMPT):
         route = head.prompt_route(prompt_id)
         if route is None:
             continue
@@ -1196,6 +1372,150 @@ def _routes_not_recorded(head_tree: Tree, head: _State, path: str | None) -> lis
     return problems
 
 
+def _unmeasured_steps(head_tree: Tree, head: _State) -> list[str]:
+    """Each further step the head's card class pins that a named report did not run as pinned.
+
+    For a diff that leaves card selection as it is on main, where no report is matched: a step pinned with
+    no report behind it is refused there as well (v1-e09-t56)."""
+    pins = head.pins(CARD_CLASS)
+    paths = [head.report_path(), *([head.typed_report_path()] if head.typed_version() is not None else [])]
+    problems: list[str] = []
+    for path in paths:
+        report = (_json(head_tree, path) if path else None) or {}
+        recorded = {str(prompt.get("prompt_id")): prompt for prompt in report.get("prompts") or []}
+        for prompt_id in head.measured_prompts()[len(CARD_PROMPTS) :]:
+            problems += [
+                f"{PROMOTED_FILE} pins {prompt_id}, and `{path}`, the card report it names, does not measure "
+                f"it: {problem}"
+                for problem in _prompt_problems(prompt_id, recorded.get(prompt_id), pins=pins, lock=head.lock)
+            ]
+    return problems
+
+
+def _unmeasured_parts(head_tree: Tree, head: _State) -> list[str]:
+    """:func:`_unmeasured` for both pins, where no part of the summary holds either's verdict."""
+    return [
+        *_unmeasured(head_tree, head, typed=False),
+        *(f"Cuts with a type: {problem}" for problem in _unmeasured(head_tree, head, typed=True)),
+    ]
+
+
+def _unmeasured(head_tree: Tree, head: _State, *, typed: bool) -> list[str]:
+    """Why the report the head names for one pin did not measure what prod would run (v1-e09-t47).
+
+    Asked of the head's reports whatever changed, because prod's profile and the golden set's types can change
+    without them. No label clears a refusal."""
+    if not typed:
+        return _step_problems(head_tree, head.report_path())
+    if head.typed_version() is None:
+        return []
+    return _step_problems(head_tree, head.typed_report_path()) + _unmeasured_types(head_tree, head)
+
+
+def prod_whole_sentences(tree: Tree) -> bool:
+    """`models.card_markup_whole_sentences` as prod resolves it: its profile's value, or the default."""
+    text = _text(tree, PROD_PROFILE_FILE)
+    try:
+        models: Any = tomllib.loads(text or "").get("models", {})
+    except tomllib.TOMLDecodeError as error:
+        raise InputError(f"{PROD_PROFILE_FILE} is not valid TOML: {error}") from error
+    if not isinstance(models, dict):
+        raise InputError(f"{PROD_PROFILE_FILE}: models is not a table")
+    value: Any = models.get(WHOLE_SENTENCES_SETTING, WHOLE_SENTENCES_DEFAULT)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    if not isinstance(value, bool):
+        raise InputError(
+            f"{PROD_PROFILE_FILE}: models.{WHOLE_SENTENCES_SETTING} is {value!r}, not true or false"
+        )
+    return value
+
+
+def _step_problems(head_tree: Tree, path: str | None) -> list[str]:
+    """Whether the report at `path` was made with the whole-sentence step as prod runs it."""
+    in_prod = prod_whole_sentences(head_tree)
+    made = _made_with_step((_json(head_tree, path) if path else None) or {})
+    if made is in_prod:
+        return []
+    return [
+        f"`{path}` was not made as prod underlines: its run.whole_sentences is {json.dumps(made)}, and "
+        f"prod's models.{WHOLE_SENTENCES_SETTING} is {json.dumps(in_prod)} ({PROD_PROFILE_FILE}, or the "
+        f"default when it names none). Name a report made {'with' if in_prod else 'without'} the "
+        "whole-sentence step"
+    ]
+
+
+def _made_with_step(report: Mapping[str, Any]) -> Any:
+    """What a report's run says of the whole-sentence step; one that says nothing was made without it."""
+    return (report.get("run") or {}).get("whole_sentences", False)
+
+
+def _unmeasured_types(head_tree: Tree, head: _State) -> list[str]:
+    """The card types the head's typed version guides and its own report has no scored golden case of."""
+    version, path = str(head.typed_version()), head.typed_report_path()
+    if not head_tree.names(CARD_PROMPT_DIR):
+        return []  # the summary says so (_types_measured)
+    pin = f"typed {SELECT_PROMPT} {version}"
+    text = _select_text(head_tree, version)
+    if text is None:
+        return [f"{pin} has no file under `{CARD_PROMPT_DIR}`, so the card types it guides cannot be read"]
+    try:
+        guided = guided_types(text)
+    except TypesUnreadable as error:
+        return [
+            f"the card types {pin} guides cannot be listed from its text: {error}. Pin a version that names "
+            'each type it guides, in card_type == "..." or card_type in (...)'
+        ]
+    report = (_json(head_tree, path) if path else None) or {}
+    unmeasured = sorted(guided - _scored_types(head_tree, report))
+    if not unmeasured:
+        return []
+    one = len(unmeasured) == 1
+    return [
+        f"{pin} guides {', '.join(unmeasured)}, and `{path}`, its own report, has no scored golden case of "
+        f"{'that type' if one else 'those types'}. What clears this is cases of "
+        f"{'that type' if one else 'each of those types'} in the golden set and a new report, or a version "
+        f"that does not guide {'it' if one else 'them'}"
+    ]
+
+
+def _select_text(tree: Tree, version: str) -> str | None:
+    """The file of card.select at `version`, found by its front matter; None when there is none."""
+    for path in tree.names(CARD_PROMPT_DIR):
+        text = _text(tree, path) or ""
+        try:
+            front: Any = yaml.safe_load(text.removeprefix("---\n").split("\n---\n", 1)[0])
+        except yaml.YAMLError:
+            continue
+        if isinstance(front, dict):
+            named: tuple[Any, Any] = (front.get("prompt_id"), front.get("version"))  # pyright: ignore[reportUnknownMemberType]
+            if named == (SELECT_PROMPT, version):
+                return text
+    return None
+
+
+def _scored_types(head_tree: Tree, report: Mapping[str, Any]) -> set[str]:
+    """The card types of the golden cases `report` scored. A refused card was not scored, whatever zeros its
+    row holds, and a card the head's split file does not name is not of the golden set."""
+    split = head_tree.read(SPLIT_FILE)
+    if split is None:
+        raise InputError(f"{SPLIT_FILE} is missing")
+    scored = {
+        str(case_id)
+        for row in report.get("cards") or []
+        if not row.get("refused") and _value(row, "scores", "selection_f1") is not None
+        for case_id in row.get("case_ids") or []
+    }
+    types = (_json(head_tree, CARD_TYPES_FILE) or {}).get("cases") or {}
+    return {str(types[case_id].get("card_type")) for case_id in scored & _golden_cases(split) & set(types)}
+
+
+def _golden_cases(split: bytes) -> set[str]:
+    """The golden set's cases, which are the split file's."""
+    try:
+        return set(map(str, json.loads(split)["cases"]))
+    except (ValueError, KeyError, TypeError) as error:
+        raise InputError(f"{SPLIT_FILE} names no cases: {error!r}") from error
+
+
 def _route_text(route: Mapping[str, Any]) -> str:
     if route.get("model_id") is None:
         return "not routed"
@@ -1210,15 +1530,16 @@ def _route_and_effort(route: Mapping[str, Any]) -> str:
 def _card_prompts_text(state: _State) -> str:
     """The card prompts' pins and where each runs: its own route when prod gives it one, else the class's."""
     pins = state.pins(CARD_CLASS)
+    prompts = state.measured_prompts()
     parts: list[str] = []
-    for prompt_id in CARD_PROMPTS:
+    for prompt_id in prompts:
         own = state.prompt_route(prompt_id)
         parts.append(
             f"{prompt_id} {pins.get(prompt_id)}"
             + (f" on its own route ({state.provider_of(prompt_id)} {_route_and_effort(own)})" if own else "")
         )
     text = ", ".join(parts)
-    if all(state.prompt_route(prompt_id) for prompt_id in CARD_PROMPTS):
+    if all(state.prompt_route(prompt_id) for prompt_id in prompts):
         return text
     return f"{text} on {_route_text(state.route(CARD_CLASS))}"
 
@@ -1226,15 +1547,20 @@ def _card_prompts_text(state: _State) -> str:
 def run_gate(*, head: Tree, main: Tree, changed_paths: Sequence[str], labels: Collection[str]) -> GateResult:
     """The `prompt-promotion` job: the head's promoted state against main's."""
     relevant = [path for path in changed_paths if path.startswith(RELEVANT_PATHS)]
-    if not relevant:
+    try:
+        if relevant:
+            return _gate(head, main, relevant, set(labels))
+        problems = _unmeasured_parts(head, _state(head, require_manifest=False))
+        failed = (
+            "\n".join(["Failed:", *(f"* {problem}" for problem in problems)]) + "\n\n" if problems else ""
+        )
         return GateResult(
-            True,
-            "### Prompt promotion: pass\n\nNo prompt or model change: the diff from main touches none of "
+            not problems,
+            f"### Prompt promotion: {'FAIL' if problems else 'pass'}\n\n{failed}"
+            "No prompt or model change: the diff from main touches none of "
             + ", ".join(f"`{path}`" for path in RELEVANT_PATHS)
             + ".\n",
         )
-    try:
-        return _gate(head, main, relevant, set(labels))
     except InputError as error:
         return GateResult(False, f"### Prompt promotion: FAIL\n\nAn input could not be read: {error}\n")
 
@@ -1255,13 +1581,14 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
     problems.extend(_unmatched_prompt_routes(head_tree, head))
 
     head_pins, main_pins = head.pins(CARD_CLASS), main.pins(CARD_CLASS)
-    card_pins_changed = any(head_pins.get(p) != main_pins.get(p) for p in CARD_PROMPTS)
+    either = _measured_prompts({**head_pins, **main_pins})
+    card_pins_changed = any(head_pins.get(p) != main_pins.get(p) for p in either)
     typed_pin_changed = head.typed_version() != main.typed_version()
     card_prompts_changed = (
         card_pins_changed or typed_pin_changed or any(path.startswith(CARD_PROMPT_PATHS) for path in relevant)
     )
     card_model_changed = head.route(CARD_CLASS) != main.route(CARD_CLASS) or any(
-        head.prompt_route(p) != main.prompt_route(p) for p in (*CARD_PROMPTS, REPAIR_PROMPT)
+        head.prompt_route(p) != main.prompt_route(p) for p in (*either, REPAIR_PROMPT)
     )
     repair_changed = main.manifest is not None and head_pins.get(REPAIR_PROMPT) != main_pins.get(
         REPAIR_PROMPT
@@ -1315,11 +1642,14 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
     typed = _typed_part(
         head,
         main,
-        shared_changed=both_changed or head_pins.get("card.markup") != main_pins.get("card.markup"),
+        shared_changed=both_changed
+        or any(head_pins.get(p) != main_pins.get(p) for p in either if p != SELECT_PROMPT),
     )
     if not (untyped.changed or typed_pin_changed or (typed is not None and typed.changed)):
         sections.append("Card selection's promoted state is unchanged: nothing to compare.")
         sections += _baseline_version_note(main_tree, main, golden_sets)
+        problems.extend(_unmeasured_steps(head_tree, head))
+        problems.extend(_unmeasured_parts(head_tree, head))
     else:
         sections.append(
             _card_section(
@@ -1442,7 +1772,7 @@ def _baseline_only_problems(
     recorded = report.get("prompt_routes") or {}
     routes += [
         (f"prompt_routes.{prompt_id}", recorded.get(prompt_id), main.prompt_routes.get(prompt_id))
-        for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        for prompt_id in (*main.measured_prompts(), REPAIR_PROMPT)
         if prompt_id in recorded and prompt_id in main.prompt_routes
     ]
     for where, in_report, at_main in routes:
@@ -1454,10 +1784,7 @@ def _baseline_only_problems(
         ]
     if not _records_repair(report):
         problems.append(f"it does not record {REPAIR_PROMPT}")
-    try:
-        cases = set(map(str, json.loads(split)["cases"]))
-    except (ValueError, KeyError, TypeError) as error:
-        raise InputError(f"{SPLIT_FILE} names no cases: {error!r}") from error
+    cases = _golden_cases(split)
     rows = report.get("cards") or []
     scored = [str(case_id) for row in rows for case_id in row.get("case_ids") or []]
     for what, case_ids in (
@@ -1528,6 +1855,7 @@ def _card_section(
 
     taken_out = main.typed_version() if typed is None else None
     if typed is None and taken_out is None:
+        problems.extend(_unmeasured(head_tree, head, typed=False))
         return "\n".join([_both_states_text(head, main), *judge(untyped, problems)])
     lines = [_both_states_text(head, main)]
     for part in (untyped, typed):
@@ -1540,7 +1868,7 @@ def _card_section(
                 "as every other cut does, and no evidence is needed.",
             ]
             continue
-        found: list[str] = []
+        found = _unmeasured(head_tree, head, typed=part.typed)
         if part.changed or typed is not None:
             body = judge(part, found)
         else:
@@ -1568,12 +1896,19 @@ def _both_states_text(head: _State, main: _State) -> str:
 
 def _types_measured(head_tree: Tree) -> list[str]:
     """The card types the golden set's cards have: a type it has none of is guided by no measured text."""
+    lines: list[str] = []
+    if not head_tree.names(CARD_PROMPT_DIR):
+        lines += [
+            "",
+            f"`{CARD_PROMPT_DIR}` holds no prompt, so the card types the typed version guides were not "
+            "checked.",
+        ]
     document = _json(head_tree, CARD_TYPES_FILE)
     if document is None:
-        return []
+        return lines
     counts = Counter(str(case.get("card_type")) for case in (document.get("cases") or {}).values())
     named = ", ".join(f"{card_type} {counts[card_type]}" for card_type in sorted(counts))
-    return ["", f"Cases of the golden set by card type: {named}. No other type is measured."]
+    return ["", f"Cases of the golden set by card type: {named}. No other type is measured.", *lines]
 
 
 def _card_part(
@@ -1618,7 +1953,12 @@ def _card_part(
         )
         return lines
     mismatches = mismatches_of(candidate)
-    others = _other_matching_reports(head_tree, path, mismatches_of)
+    in_prod = prod_whole_sentences(head_tree)
+    others = {
+        other: report
+        for other, report in _other_matching_reports(head_tree, path, mismatches_of).items()
+        if _made_with_step(report) is in_prod
+    }
     if mismatches:
         hint = f" `{'`, `'.join(others)}` would match; name it in {PROMOTED_FILE}." if others else ""
         problems.append(
@@ -1735,7 +2075,7 @@ def _provider_notes(report: Mapping[str, Any], head: _State) -> list[str]:
     return [
         f"{prompt_id} was recorded on {recorded[prompt_id].get('provider')} and prod sends it to "
         f"{head.provider_of(prompt_id)}: shown, not compared."
-        for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        for prompt_id in (*head.measured_prompts(), REPAIR_PROMPT)
         if prompt_id in recorded
         and head.provider_of(prompt_id) not in (None, recorded[prompt_id].get("provider"))
     ]

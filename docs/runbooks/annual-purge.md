@@ -44,6 +44,7 @@ One row per row of the policy's retention table, plus the stores the spec names 
 | The pilot's access audit | After 400 days | Nothing: log retention deletes it | — |
 | A student's web cut on the tub (policy 1.25, from `v1-e42-t02`) | After 7 days, or sooner when the student deletes it or the account is removed | Nothing: the job table's and the result bucket's expiry delete it | — |
 | The article fetched for a web cut | When its job ends | Nothing: the worker deletes it | — |
+| What a web cut sends to Anthropic (policy 1.27) | Within 30 days, or later if flagged | Nothing: Anthropic deletes it. It is on none of our stores | — |
 | The weekly cloud run's and a backfile import's working copies | When the task stops | Nothing: Fargate deletes them. The container keeps nothing between runs | — |
 | A working copy restored on this Mac (`caselist restore-run-state`) | At the end of the step that restored it | Checks none is left, at the start and at the end | [1](#step-1--no-working-copy-left-on-this-mac), [9](#step-9--the-end-of-the-environment) |
 | The run-state bundle (`manifests/_run-state/`) | With the manifests it holds | Lists the caselists in its current version; its noncurrent versions are checked with every other prefix's | [3](#step-3--the-inventory-what-each-store-holds-by-season), [6](#step-6--expired-noncurrent-versions) |

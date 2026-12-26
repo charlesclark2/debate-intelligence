@@ -486,8 +486,8 @@ keys, deploy again (step 8) so a running environment picks them up.
 
 ## Step 7 — Sign in to the new permission sets
 
-The deploy script runs as `TubDeployer`, and the coach's `tub users` commands (`v1-e39-t05`) as
-`TubAccounts`. Add four profiles; the prod pair works once prod is applied in step 11.
+The deploy script runs as `TubDeployer`, and the coach's `tub users` and `tub cutting` commands
+(`v1-e39-t05`, `v1-e42-t09`) as `TubAccounts`. Add four profiles; the prod pair works once prod is applied in step 11.
 
 **Operator command** (expected runtime ~3 min)
 Where: your Mac, in `~/.aws/config`
@@ -533,6 +533,12 @@ dev was applied: check `owner.auto.tfvars` and re-apply.
 ## Step 8 — Deploy dev as TubDeployer, and check it through CloudFront
 
 This is the deploy every later change uses: no override, the deployer profile.
+
+The image also holds the committed files that *Cut a card* follows (`v1-e42-t04`): `prompts/`, the topics, the cut
+worker's settings and the routing file they name. The script refuses to build without them. So when a pinned prompt
+or the web cuts' route changes, turn cutting off, deploy [the cut worker](cut-worker.md#a-new-image-later) and the
+tub, and only then turn it on again. Between the two, the form could offer types the worker does not cut, or name the
+wrong company.
 
 **Operator command** (expected runtime ~3 min)
 Where: `$WT`
@@ -699,7 +705,9 @@ aws iam simulate-principal-policy --policy-source-arn "$ACCOUNTS" \
   --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
 ```
 Success looks like: `allowed` on the deployer's own function and the accounts set's
-`AdminCreateUser`; `implicitDeny` on everything else.
+`AdminCreateUser`; `implicitDeny` on everything else. What `TubAccounts` may do to a student's web cuts is
+limited by the item's key, and [the cut worker's runbook](cut-worker.md#the-read-back-one-read-allowed-one-refused)
+checks it with one allowed and one refused read.
 
 ## Step 10 — Sign in on dev, and record the managed login's asset hosts
 
@@ -1549,9 +1557,11 @@ real run, in a window with no leftover `DEBATE_*` override.
    caselist, so before item 7 every directory reads `not yet superseded` (prod's dry run of
    2026-11-03, on `docx-7`, with `docx-6` the newest there). These are the five versions, 20
    directories, of that dry run.
-11. **Step 12**, the request to school IT, with prod's hostnames only.
-12. **The coach creates the beta's prod accounts,** once `v1-e39-t38` has replaced prod's cookie
-    keys ([the section](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38)).
+11. **Step 12**, the request to school IT, with prod's hostnames only. **Done 2026-12-26:** the coach
+    says that school IT has already unblocked the tub, so nothing is sent unless prod's sign-in page is
+    blocked on a school Chromebook in the beta.
+12. **The coach creates the beta's prod accounts.** `v1-e39-t38` replaced prod's cookie keys on 2026-12-25,
+    which this waited for ([the section](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38)).
     The coach's own prod account was made on 2026-12-25, before that; no tester's is. The two debaters
     who used dev on 2026-10-22 get new prod accounts; dev accounts are never carried over.
 13. **Ask AWS for a higher Lambda bandwidth quota** for the prod function, as ADR-0019 (c) 7's
@@ -1607,7 +1617,8 @@ the record says what they show. Each item below is one row of the beta's table i
 **On a real school Chromebook**, on the school's network (moved here from `v1-e39-t06`, which had no
 Chromebook on 2026-10-21):
 
-5. Sign in.
+5. Sign in, on the school's network. No record says that prod's
+   addresses were opened on a school Chromebook before. If the page is blocked or has no styles, send [step 12](#step-12--the-web-filter-request-to-school-it)'s request.
 6. Search for words in a tag, an author or a card's text; filter by event, caselist and side.
 7. The result count above the results (`v1-e39-t11`).
 8. Open a card. Its provenance line is on the card page.
@@ -2619,6 +2630,9 @@ read-back with `debate-prod-tub` in both commands, expect the same two lines, an
 
 ## Replacing the cookie keys, and keeping them out of Terraform state (`v1-e39-t38`)
 
+**Done in dev and in prod on 2026-12-25** ([the record](#what-to-record)). Do not run it again: a later change of keys
+is [step 6](#step-6--put-the-cookie-keys)'s rotation. The rule below held until then.
+
 **From the merge of `v1-e39-t38` until dev's sitting below is done, nobody applies any other dev
 Terraform.** Until then every dev plan from an up-to-date checkout also holds this change, and applying
 it writes a placeholder over the live cookie keys. The same is true of prod from the promotion that
@@ -2643,8 +2657,8 @@ The old `current` key is **not** kept as `previous`. This is not
 **What comes first.**
 
 * **Dev:** the merge of `v1-e39-t38`. The cut worker's two applies are done (2026-12-24).
-* **Prod:** dev's sitting, then a promotion that carries `v1-e39-t38`, which the promotion of 2026-12-24 did
-  not. The coach sets the date. The cut worker's two applies, with
+* **Prod:** dev's sitting, then a promotion that carries `v1-e39-t38`, as #1131 did on 2026-12-25. The cut
+  worker's two applies, with
   [the function's storage](#raising-the-functions-temporary-storage-to-10240-mb-v1-e39-t37) in the first, are
   done (2026-12-25). No tester gets a prod account before prod's sitting.
 
@@ -3196,7 +3210,7 @@ loaded for a download*), and never a search (`v1-e39-t35`).
 | `search index <id> was refused: the reader refuses the file it decompresses to, or it is not the format its manifest names` | The file checks out but is not a search index this build reads | Rebuild with this build, then publish |
 | `the search index was not refreshed; index <id> still serves: <error type>` | A recheck of the pointer failed; the loaded index keeps serving and the next recheck is five minutes later | Nothing if it does not repeat; otherwise check the bucket and the role |
 | `the suppression list was not read, so no search is answered until it is: <error type>` | The list could not be read (`StoreAccessDenied` when it does not exist, see above), or holds a line this build cannot read (`ValueError`). Every search and card page answers `503`, and every request tries again | Create the list if it is missing; otherwise read the list with the operator profile and find the line, as the removal runbook's residue section does |
-| `tub audit: a card-viewed record was not written, so the card was not sent` (or `card-copied`, `cards-downloaded`) | The audit log refused a write; the card was not sent (gate item 4) | Check the audit group exists and the role may write to it (step 9) |
+| `tub audit: a card-viewed record was not written, so the card was not sent` (or `card-copied`, `cards-downloaded`, `cut-copied`, `cut-downloaded`) | The audit log refused a write; the card was not sent (gate item 4, and for a student's own cut the E42 gate's item 8) | Check the audit group exists and the role may write to it (step 9) |
 | `tub audit: a searched record was not written` | A search count was lost; the search was answered | Nothing if it does not repeat |
 | `tub audit: a landscape-viewed record was not written, so the page was not sent` | The audit log refused a write; the landscape page was not sent (gate items 4 and 11) | As for a card view |
 
@@ -3242,8 +3256,8 @@ for.
 | Landscape pages: the coach saw the hspolicy26 report and its school view; the `landscape-viewed` lines | | |
 | Temporary storage at 10,240 MB: the plan's last line, read by the PM; the apply's line and date | 2026-12-22: 0 to add, 1 to change, 0 to destroy; applied the same | 2026-12-25, in the cut worker's first apply: 17 to add, 4 to change, 0 to destroy, this setting the tub function's only change; applied the same |
 | Temporary storage at 10,240 MB: the read-back (`10240 2048 30 Successful`, `10`); on dev, a search with no season and one with `hspolicy25` returned results | `10240 2048 30 Successful`, `10`; both searches returned results | `10240`, `Successful`; the plan left the memory, timeout and concurrency unchanged |
-| Cookie keys replaced: the plan's lines, read by the PM; the sitting's date and its `OK` lines | | |
-| Cookie keys replaced: the old tab's `302`, a fresh sign-in, the state check's line, the saved plans deleted | | |
+| Cookie keys replaced: the plan's lines, read by the PM; the sitting's date and its `OK` lines | 2026-12-25: 0 to add, 1 to change, 0 to destroy, the cookie-keys parameter alone; `Finished`, the parameter at version 4 | 2026-12-25: 0 to add, 1 to change, 0 to destroy, the cookie-keys parameter alone; every line `OK`, then `Finished`, the parameter at version 4 |
+| Cookie keys replaced: the old tab's `302`, a fresh sign-in, the state check's line, the saved plans deleted | 2026-12-25: `302`; signed in from an Incognito window; no cookie key in the current state; the sitting's plan and the 14 older ones deleted | 2026-12-25: `302`; signed in from an Incognito window; no cookie key in the current state; the sitting's plan and `v1-promotion` deleted |
 
 ## Rolling back a deploy
 

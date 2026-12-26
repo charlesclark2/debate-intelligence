@@ -9,7 +9,8 @@
 #     -f packages/debate_api/Dockerfile <staging directory>
 #
 # The build context is a staging directory the script fills, not the repository: requirements.txt
-# (exported from uv.lock with hashes) and wheels/ (debate-core and debate-api, built by uv). So
+# (exported from uv.lock with hashes), wheels/ (debate-core and debate-api, built by uv) and files/
+# (the committed prompts and three config files that the Cut a card form follows, v1-e42-t04). So
 # nothing else in the checkout, and no evidence, can end up in the image (ADR-0019 (c) 4).
 #
 # --provenance=false matters: with provenance attestations buildx pushes a manifest list, and
@@ -38,6 +39,11 @@ RUN pip install --no-cache-dir --disable-pip-version-check --require-hashes --on
       -r /tmp/build/requirements.txt \
  && pip install --no-cache-dir --disable-pip-version-check --no-deps /tmp/build/wheels/*.whl \
  && rm -rf /tmp/build
+
+# Where debate_api.configuration looks unless TUB_CUT_FILES says otherwise. Lambda runs the function as a
+# user of its own, so the files are readable by every user whatever the umask they were staged under.
+COPY files/ /opt/tub/
+RUN chmod -R a+rX /opt/tub
 
 # uvicorn as the function's process. The Lambda base image's own entrypoint starts the runtime
 # interface client for a handler; here the Web Adapter talks to the Runtime API instead, and

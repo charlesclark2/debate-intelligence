@@ -1685,6 +1685,11 @@ def run_summary(
             if header.late_disclosures is not None
             else {}
         ),
+        **(
+            {"other_topic_files": cast("JsonValue", header.other_topic_files.model_dump(mode="json"))}
+            if header.other_topic_files is not None
+            else {}
+        ),
         "school_view": {
             "schools": result.schools.schools,
             "team_codes": result.schools.teams,

@@ -103,7 +103,7 @@ variable "price_class" {
   description = <<-EOT
     CloudFront price class. The default covers North America and Europe, which is where a
     Wisconsin high-school team's parents are; the cheapest class that serves them is the right
-    one for a site on a $25-a-month budget (ADR-0010).
+    one for a site inside the $50 a month kept for all of the platform's hosting (v1-e05-t27).
   EOT
   type        = string
   default     = "PriceClass_100"

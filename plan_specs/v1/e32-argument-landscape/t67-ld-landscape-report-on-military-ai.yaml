@@ -1,0 +1,207 @@
+# TASK v1-e32-t67-ld-landscape-report-on-military-ai - The LD landscape report can be made on the military AI topic, from the week of its first tournaments
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t67-ld-landscape-report-on-military-ai
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "The LD landscape report can be made on the military AI topic, from the week of its first tournaments"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's ask of that day for a landscape report on the
+  # military AI topic, whose first tournaments were on 2026-12-19 to 2026-12-21. P2 and urgent: the
+  # report is wanted before the tournament of 2027-01-02.
+  description: >-
+    config/landscape/topics.yaml keeps hsld26 on de-extinction through 2026-12-31, knows one
+    tournament that debated military AI early, and gives the topic no taxonomy, so no report on
+    it can be made. No proposal is needed.
+    **The dates** (PM ruling 2026-12-26). De-extinction's range ends 2026-12-21 and military
+    AI's starts 2026-12-29. The snapshot of 2026-12-22 is then on military AI through its
+    tournament entries only, as 2026-11-03 was through Florida Blue Key's, so it can be reported
+    on by hand without waiting for the next pull. Its disclosures from other tournaments are on
+    no topic, and the report's own count of them says so. The tests in
+    tests/config/test_landscape_topic_map.py that pin the old dates move with the ruling, and
+    every snapshot through 2026-12-21 resolves as it does today.
+    **The entries,** each for snapshots 2026-12-22 to 2026-12-28: The Blake Tournament (`blake`,
+    `johnedie`, since some schools wrote only its longer name), the College Prep LD Invitational
+    (`collegeprep`) and the Strake Jesuit tournament (`strake`). A tournament's public name may
+    be its host school's, as Blake's is; the file's comments say so and no longer say that Blake
+    is the only early one. **These entries are final.** College Prep's varsity rounds were on
+    military AI and its novice rounds on de-extinction, under one tournament name.
+    **Files on the other topic.** An entry can say, by a key of its own, that files on the
+    earlier topic are set apart. For a disclosure whose tournament text holds such an entry's
+    spelling, in the entry's snapshots or a later one, the file is on the other topic when its
+    tags and headings hold a check word of the earlier topic and none of this topic's.
+    v1-e32-t51's check already sorts files that way and decides nothing with it; here it
+    decides. Such a file is in no position, no team count and no trend. The report names the
+    group "Other topic" and gives its count in one line, with the files that hold both topics'
+    words or neither, which stay on this topic. No line names a tournament's school, a team or a
+    file. An entry without the key, Florida Blue Key's among them, behaves as today.
+    **The count comes before the report, and it is in** (2026-12-26). In the 2026-12-22 snapshot
+    6 of College Prep's 408 files are on the earlier topic, 1 holds both topics' words and 68
+    neither. The rule was that `collegeprep` stays if at most about 1 file in 10 is on the other
+    topic, so it stays, and the entries for all four spellings above are final (PM ruling
+    2026-12-26). The session writes the count and the ruling in its report and does not count
+    again. Until they and the coach's review are written there, topics.yaml gives military AI no
+    taxonomy_version, and both `landscape report` and the weekly run refuse a topic without one,
+    so nothing can be published early.
+    **The taxonomy, 1.0.0,** in config/landscape/taxonomies/, by
+    docs/guides/landscape-taxonomy.md. The PM gives the session a draft made from the first
+    weekend's rounds. An alias is a heading at least two teams used, checked against the
+    restored copy's own headings by v1-e32-t01's seeding script, or one the coach gives. The LD
+    positions generic.yaml shares are not repeated, and a kritik or framework it already names
+    keeps its place there. **The coach reviews every position before it is committed as 1.0.0.**
+    v1-e32-t52's guided review is not built and this does not wait for it or build any of it:
+    the coach reads one short list, with labels, sides and descriptions and no heading that
+    names a team. That task's design can learn from how the sitting went.
+    **The coach has reviewed the list** (2026-12-26) and accepted it with the PM's suggestions.
+    The PM's rulings on what was left, since a released id cannot be taken back: (1) **"Other
+    topic" is in code only.** The draft also has it as a position; that entry is dropped before
+    1.0.0 is committed, once the code sets the files apart, which leaves 50 of its 51. (2)
+    **Kant goes through generic.yaml.** The draft's Kant aliases join the kantian-ethics
+    position there, with the version changes the tests ask for, and the draft's own Kant
+    position is dropped, which leaves 49. If an alias collides with another position's, the
+    topic keeps its own Kant position, and the report says which alias and why. No kritikal-aff
+    or plan-text file is needed for this topic; without the first, the report has no breakdown
+    of kritikal affs. (PM ruling 2026-12-26.) The first report goes out without a line that
+    says so; v1-e32-t68 adds one.
+    **Making the report.** By hand, with docs/runbooks/landscape-report-from-the-cloud-run.md
+    for hsld26, `--model-mode none` and no spending. The setting apart is new code, so the
+    blocks run `uv run debate-research` from the checkout on dev, as that runbook's model run
+    does, and the installed build stays as it is. That build refuses a topics.yaml with a key it
+    does not know, so from this merge until a newer build is installed, a hand report on any
+    caselist runs from the checkout too, and the runbook says so. Never on a Wednesday. Before
+    Wednesday 2026-12-30 the newest snapshot is 2026-12-22; from Thursday it is 2026-12-29, and
+    that report holds both weeks. **It replaces a report:** a bundle is stored by caselist and
+    snapshot, not by topic, so publishing 2026-12-22 on military AI writes over that week's
+    de-extinction report if the run of 2026-12-23 published one. So before the first publish the
+    operator runs a read-only block that says whether that week's report is in the dev bucket
+    and, if so, saves the whole bundle first (PM ruling 2026-12-26). The copy names schools, so
+    it stays out of the repository, in a place that a removal and the annual purge reach, and
+    the runbook names that place.
+    **The first report is published** (operator record, 2026-12-26). There was no older report
+    of that week to save. The dry run resolved military AI 1.0.0 on the 2026-12-22 snapshot:
+    1,064 sources, 16,458 cards, 43 positions in the report, no model call and nothing for the
+    name scan. Of the 1,074 files it sorted, 10 were set apart as the other topic, 6 hold both
+    topics' words and stay, and 368 hold neither and stay. That is under the 15 at which the PM
+    would have ruled again on the words. The publish uploaded 8 files and refused none. The
+    taxonomy's ids are locked in config/landscape/released.yaml. **What is left** is the
+    2026-12-29 snapshot: the task stays InProgress until Thursday 2026-12-31, when that week is
+    published by hand if Wednesday's run published it as de-extinction.
+    **A new run image is optional.** The weekly run reads these files from its image. With
+    today's image, the run of 2026-12-30 counts 2026-12-29 as de-extinction, the new topic's
+    files among it, and may publish that. The PM accepts that mislabeled week (2026-12-26): the
+    fix is the hand report of the same snapshot on Thursday 2026-12-31, which writes over it and
+    needs no copy kept. Until then nobody reads that week's report as either topic's. The next
+    image carries the change. If an image is built anyway, it is applied by Tuesday 2026-12-29,
+    never on a Wednesday.
+    (PM amendment, 2026-12-26.) **The image now comes first, then the bucket's seed.** The
+    bucket was never given its landscape state, so the run of 2026-12-23 skipped every report.
+    The operator applies an image that carries this task by Tuesday 2026-12-29 and then seeds
+    the bucket, by the landscape runbook. If the image is not applied in time, the bucket is not
+    seeded, Wednesday's run skips the reports again, and the 2026-12-29 week is published by
+    hand on Thursday.
+  priority: 2
+  constraints:
+    packages:
+      - config/landscape
+      - tests/config
+      - tests/fixtures/landscape
+      - debate_core.domain
+      - debate_core.application
+      - debate_core.arguments
+      - debate_core.integrations
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "A team's disclosure, a student's name, a team code or initials in the repository, a session report, a test or a commit message"
+      - "A heading, a tag or a file's text in the session report: counts only"
+      - "taxonomy_version set for the topic before the PM's ruling on the counts and the coach's review"
+      - "A resolution or a position's meaning written from memory"
+      - "A snapshot through 2026-12-21, or a caselist other than hsld26, resolving differently"
+      - "A model call"
+      - "A publish or an apply by a session, or an operator step on a Wednesday"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t06-ld-de-extinction-taxonomy
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t51-late-disclosures-from-pre-topic-tournaments-counted
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        hsld26's snapshots resolve by the ruled dates and entries: 2026-12-22 is on military
+        AI for the entries' disclosures and on no topic for the rest, 2026-12-29 is on it by
+        its range, a late de-extinction file from then on stays on de-extinction, and every
+        snapshot through 2026-12-21 is as before, by the topic map's tests shown failing
+        first.
+    - id: ac2
+      description: >-
+        A file of a keyed entry's tournament that holds only the earlier topic's words is in
+        the "Other topic" group with its count, and in no position, team count or trend, in
+        that snapshot and a later one; one holding both or neither stays; an entry without
+        the key gives today's report, byte for byte. By synthetic tests shown failing first.
+    - id: ac3
+      description: >-
+        The per-entry counts are in the session report with the PM's ruling on
+        `collegeprep`, and the topic has no taxonomy_version until then, by the commit order
+        (operator, for the counts).
+    - id: ac4
+      description: >-
+        The taxonomy is 1.0.0 with at least twelve active positions, passes tests/config,
+        and the report records the date of the coach's review and how many drafted positions
+        were kept, changed or dropped, as counts.
+    - id: ac5
+      description: >-
+        A dry run on the newest snapshot resolves military AI, asks no model and gives its
+        other-topic count; the PM reads it. The block that looks for an older report of that
+        week has run, and any 2026-12-22 de-extinction report is saved before the publish.
+        Then the operator publishes. The 2026-12-29 week is on military AI too: published by
+        Wednesday's run, or by hand on Thursday if that run skipped it, held it, failed or
+        published it as de-extinction (operator).
+status:
+  phase: InProgress
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t67-ld-landscape-report-on-military-ai-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    The topic dates, early tournaments and first taxonomy for military AI go in, files on the
+    other topic are set apart, and the first report is published by hand.
+  goalRef:
+    name: v1-e32-t67-ld-landscape-report-on-military-ai
+  graph:
+    nodes:
+      - id: ld-landscape-report-on-military-ai
+        kind: Task
+        name: LD report on military AI
+        description: >-
+          The topic dates, early tournaments and first taxonomy for military AI go in,
+          files on the other topic are set apart, and the first report is published by
+          hand.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: LD report on military AI checks pass
+            command: uv
+            args: [run, pytest, tests/config]
+status:
+  phase: Pending

@@ -34,6 +34,17 @@ spec:
     the count so that the PM can see how thin it is. A manifest with no typed pin gets the same
     verdict and summary as today. This changes nothing in dev, where the coach may still cut
     with a typed version that is not pinned.
+    (PM amendment 2026-12-26, from v1-e09-t45's review.) **The gate also reads the
+    whole-sentence step.** v1-e09-t45's step grows each underlined phrase to its sentence, in
+    code after the model has answered, so neither the prompts nor the route show it. A report
+    made with it says `run.whole_sentences`, and the gate does not read that: it would pass a
+    report made with the step for a prod that runs without it. The gate refuses a named card
+    report whose `run.whole_sentences` differs from the setting prod's profile resolves to,
+    `models.card_markup_whole_sentences`, in either direction. A report without the field was
+    made without the step. The refusal names the report and both values, and the coach-approved
+    label does not clear it. Prod's settings refuse the step today and go on doing so, so until
+    a later task lets prod have it, every report made with the step is refused. This lands
+    before the step is proposed for prod.
   priority: 2
   constraints:
     packages:
@@ -48,10 +59,14 @@ spec:
       - "A golden card, a prompt or a committed report changed"
       - "A threshold loosened, or a label that turns the refusal off"
       - "A card type named in the check itself"
+      - "The whole-sentence step allowed in prod's settings"
       - "A live model call"
   context:
     - kind: TaskRef
       name: v1-e09-t34-a-typed-select-version-can-be-promoted
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1
@@ -62,14 +77,21 @@ spec:
         refused, with and without the coach-approved label.
     - id: ac2
       description: >-
-        With no typed pin, the gate's verdict and summary are unchanged, by the earlier gate
-        tests, which are not edited.
+        With no typed pin, and apart from ac4, the gate's verdict and summary are unchanged,
+        by the earlier gate tests, which are not edited.
     - id: ac3
       description: >-
         docs/runbooks/prompt-promotion.md and ADR-0021 (7) state the rule and what clears
         it.
+    - id: ac4
+      description: >-
+        A named card report made with the whole-sentence step is refused while prod's
+        profile has it off, one made without it is refused where the setting is on, and one
+        that matches passes, by tests shown failing first, with and without the
+        coach-approved label. A report without the field reads as made without the step, so
+        today's named reports pass as before.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

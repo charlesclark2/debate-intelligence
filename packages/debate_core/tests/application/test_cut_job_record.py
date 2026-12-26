@@ -128,6 +128,13 @@ def test_every_way_a_cut_job_fails_has_a_sentence_a_student_can_read() -> None:
         message = failure_message(failure)
         assert message.endswith(".")
         assert failure.value not in message
+        assert "$" not in message
+
+
+def test_a_request_the_ai_declined_has_a_message_of_its_own() -> None:
+    assert failure_message(CutFailure.MODEL_DECLINED) == (
+        "The AI declined this request. Try another article or sentence, or ask your coach."
+    )
 
 
 def test_a_cut_jobs_repr_leaves_out_what_the_student_typed() -> None:

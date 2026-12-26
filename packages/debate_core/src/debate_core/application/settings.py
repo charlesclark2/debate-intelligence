@@ -113,6 +113,7 @@ from datetime import timedelta
 from enum import StrEnum
 from fnmatch import fnmatchcase
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Final, cast
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -143,6 +144,9 @@ from debate_core.domain.prompt_spec import PromptVersion
 __all__ = [
     "BUILTIN_PROFILES",
     "DAILY_BUDGET_BACKSTOP_USD",
+    "HOSTING_MONTHLY_SHARE_USD",
+    "MONTHLY_MODEL_BUDGET_CEILING_USD",
+    "PLATFORM_MONTHLY_LIMIT_USD",
     "EVIDENCE_BUCKET_SUFFIX",
     "ENVIRONMENT_VARIABLE",
     "ENV_NESTED_DELIMITER",
@@ -281,29 +285,42 @@ OPENCASELIST_API_BASE_URL: Final = "https://api.opencaselist.com/v1"
 LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "::1"})
 """The host names an endpoint on this machine may be spelled with."""
 
-DAILY_BUDGET_BACKSTOP_USD: Final = 10.0
-"""The fixed backstop on one day's model spend in each profile, in USD (v1-e05-t22).
+DAILY_BUDGET_BACKSTOP_USD: Final[Mapping[str, float]] = MappingProxyType({"dev": 30.0, "prod": 10.0})
+"""The most each environment's models may cost in a day, in USD: the command line and web cuts together.
+
+Neither can see what the other spent, so each has a fixed share (ADR-0021 (2), v1-e42-t09): web cuts'
+is `WEB_CUT_CAPS`, $2 in dev and $3 in prod, and the command line's is `models.budget_usd_daily`, $28 and
+$7. `test_settings_environments.py` checks that the committed and built-in profiles make exactly this.
 
 A day may spend what its month has accrued (`models.budget_usd_monthly` x d / N, the BudgetGuard's
-month-to-date allowance), and this holds it to $10 whatever has carried forward, so a runaway
-command late in a month cannot spend the unspent balance in one day
-(`docs/process/branching-and-environments.md`, "Model spend"). `models.budget_usd_daily` is it: the
-committed and built-in dev and prod profiles set exactly this, which `test_settings_environments.py`
-checks. An operator can still set a lower value, or a higher one, through
-`DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine, and `config show` names where it came from.
-It replaced dev's fixed $2 and prod's fixed $3 a day.
+month-to-date allowance), and the daily figure is a fixed backstop on that whatever has carried
+forward (v1-e05-t22), so a runaway command late in a month cannot spend the unspent balance in one day
+(`docs/process/branching-and-environments.md`, "Model spend"). An operator can still set a lower value,
+or a higher one, through `DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine, and `config show` names
+where it came from.
 """
 
-MONTHLY_MODEL_BUDGET_CEILING_USD: Final = 100.0
-"""The coach's ceiling on model spend in each profile, in USD a calendar month (2026-12-03).
+MONTHLY_MODEL_BUDGET_CEILING_USD: Final[Mapping[str, float]] = MappingProxyType({"dev": 250.0, "prod": 100.0})
+"""Each environment's part of :data:`PLATFORM_MONTHLY_LIMIT_USD` for models, in USD a calendar month.
 
-`models.budget_usd_monthly` holds a month to it, in America/Chicago (v1-e05-t15), and a day to what
-it has accrued by then, under the $10 backstop (:data:`DAILY_BUDGET_BACKSTOP_USD`, v1-e05-t22). Both
-bundled profiles, dev and prod, set exactly this (v1-e05-t21). No committed profile sets a model
-budget above it, which `test_settings_environments.py` checks. The account's total is two profiles'
-worth, $200, and that is what the AWS Budgets alarm (v1-e05-t16) watches: what AWS bills, which no
-one machine's usage log can see.
+The command line and web cuts share it as they share the day (:data:`DAILY_BUDGET_BACKSTOP_USD`): web
+cuts have $10 of it in dev and $30 in prod, and `models.budget_usd_monthly` is the rest, $240 and $70.
+That setting holds a month to it, in America/Chicago (v1-e05-t15), and a day to what it has accrued by
+then (v1-e05-t22). The two together, $350, are what the AWS Budgets model alarm (v1-e05-t16) watches:
+what AWS bills, which no one machine's usage log can see. Claude API charges are on no AWS bill.
 """
+
+HOSTING_MONTHLY_SHARE_USD: Final = 50.0
+"""What is kept of :data:`PLATFORM_MONTHLY_LIMIT_USD` for hosting on AWS, in USD a month (v1-e05-t27).
+
+A plan, not a stop: nothing refuses hosting. `usage --month --aws` shows the month so far against it. If
+hosting turns out dearer, dev's models get less and the $400 stays.
+"""
+
+PLATFORM_MONTHLY_LIMIT_USD: Final = 400.0
+"""The coach's limit on everything together, in USD a month (decided 2026-12-25, v1-e05-t27): both
+environments' models, web cuts included, and hosting. `test_settings_environments.py` checks that they
+make exactly this."""
 
 RESERVED_SETTING_PATTERNS: Final = ("providers.*_api_key", "providers.*_token")
 """Settings names this build keeps for settings a newer build may add (`v1-e41-t01`), as dotted globs.
@@ -750,7 +767,7 @@ class ProviderSettings(SettingsGroup):
             "Claude API key, for routes on provider anthropic_api (v1-e05-t23). From the environment, "
             "the .env, or in dev ~/.debate-research/dev.env (v1-e05-t25), in that order; prod's per-user "
             "file refuses it, since prod's routes do not use anthropic_api. Never committed, never logged. "
-            "Its spend limit is set in the Claude Console to match models.budget_usd_monthly."
+            "Its spend limit is set in the Claude Console to match dev's models.budget_usd_monthly."
         ),
     )
 
@@ -1367,7 +1384,7 @@ class ModelSettings(SettingsGroup):
             "unset is no limit. Enforced by the BudgetGuard (debate_core.application.budget, "
             "v1-e05-t07) against the day's usage log, beside the month-to-date allowance that "
             "budget_usd_monthly sets: a day may spend what the month has accrued, but never more "
-            "than this (v1-e05-t22). Dev's and prod's are $10. With a limit, a model with no price "
+            "than this (v1-e05-t22). Dev's is $28 and prod's $7. With a limit, a model with no price "
             "in config/model_pricing.yaml is refused rather than treated as free."
         ),
     )
@@ -1440,6 +1457,16 @@ class ModelSettings(SettingsGroup):
             "which prod always runs (v1-e09-t13, the PM's ruling of 2026-12-15, in v1-e09-t16's pattern). "
             "It is set in config/profiles/dev.toml only when a candidate has passed the task's rule, and it "
             "must name a registered card.markup version. Prod refuses it."
+        ),
+    )
+
+    card_markup_whole_sentences: bool = Field(
+        default=False,
+        description=(
+            "Whether code grows each phrase card.markup underlines to its whole sentence before `cut` keeps "
+            "the card, in dev only (v1-e09-t45, the PM's ruling of 2026-12-25). It needs a "
+            "models.card_markup_version that names sentences, 2.0.0 or later. Highlighting does not move. "
+            "Prod refuses it."
         ),
     )
 
@@ -1748,8 +1775,8 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.dev.yaml"),
-                "budget_usd_daily": DAILY_BUDGET_BACKSTOP_USD,
-                "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
+                "budget_usd_daily": 28.0,
+                "budget_usd_monthly": 240.0,
             },
         },
         Environment.PROD: {
@@ -1760,8 +1787,8 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.prod.yaml"),
-                "budget_usd_daily": DAILY_BUDGET_BACKSTOP_USD,
-                "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
+                "budget_usd_daily": 7.0,
+                "budget_usd_monthly": 70.0,
             },
         },
         Environment.TEST: {
@@ -2057,6 +2084,7 @@ def load_settings(
     _refuse_a_card_select_version_in_prod(settings, sources)
     _refuse_a_card_select_typed_version_in_prod(settings, sources)
     _refuse_a_card_markup_version_in_prod(settings, sources)
+    _refuse_whole_sentences_in_prod(settings, sources)
     _refuse_a_cite_choose_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
     return settings
@@ -2137,6 +2165,18 @@ def _refuse_a_card_markup_version_in_prod(settings: Settings, sources: Mapping[s
             sources,
             "prod marks up with the card.markup version config/promoted.yaml pins and no other",
             "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
+        )
+
+
+def _refuse_whole_sentences_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_markup_whole_sentences` in prod (`v1-e09-t45`): prod underlines what the promoted
+    card.markup version marked, and growing it to whole sentences is dev's until a promotion moves it."""
+    if settings.environment is Environment.PROD and settings.models.card_markup_whole_sentences:
+        raise _refused_setting(
+            "models.card_markup_whole_sentences",
+            sources,
+            "prod underlines what the card.markup version config/promoted.yaml pins marked, and no more",
+            "Whole sentences were measured with dev's card.markup version; prod moves only by a promotion",
         )
 
 

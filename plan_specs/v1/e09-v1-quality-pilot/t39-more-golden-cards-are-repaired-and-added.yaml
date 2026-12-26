@@ -14,8 +14,9 @@ metadata:
   annotations:
     debate/title: "Four more weak golden cards are repaired, and the coach's own cuts are added"
 spec:
-  # Filed by the PM, 2026-12-22, from the golden card audit of that day. P3, for later: the coach
-  # has not ruled on these four repairs or on any new card.
+  # Filed by the PM, 2026-12-22, from the golden card audit of that day. P2 since
+  # 2026-12-26, when three card.select tests came to wait for its labels. The coach
+  # ruled on the repairs and the new cards on 2026-12-26.
   description: >-
     The audit also found four weak cards on the dev split: ld-003, ld-013, pf-010 and pf-022. It
     has a possible repair for each, and the coach has not approved any. It also asks for more
@@ -31,21 +32,93 @@ spec:
     saved answers are rescored where only labels changed, and the recordings still needed are
     listed with their cost. Each new card needs a public page that can be saved, a name review,
     and underlines that start and stop at whole words.
-    (PM ruling 2026-12-25.) **This task waits until v1-e09-t49 is done,** and
-    through it v1-e09-t48: main's new baseline on version 2 of the golden set and the new
-    card.select version, because scores are never compared across versions and the set must not
-    change under them. The coach's rulings on the cards can be collected before then; no
-    fixture changes. It also waits for v1-e09-t45 and v1-e09-t46, which compare their
+    (PM ruling 2026-12-25.) **This task waits until v1-e09-t49 is done,** and through it
+    v1-e09-t48: main's new baseline on version 2 of the golden set and the new card.select
+    version, because scores are never compared across versions and the set must not change under
+    them. The coach's rulings on the cards can be collected before then; no fixture changes. It
+    also waits for v1-e09-t45, v1-e09-t46, v1-e09-t55 and v1-e09-t19, which compare their
     recordings with version 2 baselines.
-    (PM amendment 2026-12-25.) **Kritik cards.** The golden set has no kritik case, and v1-e09-t47's
-    gate refuses a pin that guides a type with none. If v1-e09-t51 is done by then, the coach is asked
-    whether its cards join this version, with the split and type fixed there before any score. This
-    task does not wait for it.
-    **Extraction.** Snapshots re-derived under a newer extractor, from v1-e09-t21 or v1-e09-t53, come
-    into the golden set with this version and not before.
+    (PM amendment 2026-12-25, answered 2026-12-26.) **Three labels for the coach,** from
+    v1-e09-t46, where they differ from the coach's own answers on where a card ends. All three
+    are answered (the coach, 2026-12-26). **`ld-016` ends at 876 words,** before the paragraphs
+    on other minerals, where the label has 1,096. This spec first said about 808, which is one
+    paragraph earlier. The coach was shown both ends and chose 876. **`ld-017` takes the longer
+    end,** 2,437 words, with one more consequence of the same kind. **`ld-003`'s end** is
+    settled by its approved repair. This version changes the labels to these. v1-e09-t46's three
+    arms can then be scored again from saved answers at no cost. That says how the step does
+    under the new labels, and is not a pass.
+    (PM amendment 2026-12-26.) **A card made longer has no omission mark.**
+    `import_golden_card.py repair` puts an omission mark before text it adds, which is wrong for
+    `ld-017`, whose new end follows straight on. The approved-repairs file gains one small key
+    for an unbroken extension. The script takes it only when the added text directly follows, or
+    directly comes before, the card's own text on the saved page, with nothing between them, and
+    otherwise refuses the repair. No card gains an omission mark in this version. The key has
+    its own test, shown failing first.
+    (PM ruling 2026-12-26.) **A key removes website text that was pasted into a card.** It takes
+    the exact lines to remove, named one by one, and never finds them by a pattern. It removes
+    website text only: captions, ads, share or sign-up lines, related links, headings of other
+    stories. It never removes a sentence or paragraph of the article, whether or not it is
+    underlined. After the removal, the card must match one unbroken passage of the saved page's
+    article text exactly, and otherwise it refuses. It also refuses if any removed line is part
+    of the article's own text on the saved page. Underlining and highlighting on the words that
+    stay are unchanged. Tests come first and are shown failing, one for each refusal.
+    It is used on `ld-1dc56bb5bd` and `ld-4b1b2f9cb5`. The coach approved the exact lines of
+    both (2026-12-26), and both cards are in version 3, as `ld-022` and `ld-023`.
+    (PM amendment 2026-12-25.) **Kritik cards.** The golden set has no kritik case, and
+    v1-e09-t47's gate refuses a pin that guides a type with none. If v1-e09-t51 is done by then,
+    the coach is asked whether its cards join this version, with the split and type fixed there
+    before any score. This task does not wait for it.
+    (PM ruling 2026-12-26.) **One more short round of cards, and no more:** five or six
+    uniqueness candidates, and two or three kritik cards or answers to kritiks. Only cards the
+    coach says the coach cut or re-cut come in. A lone kritik card goes to dev. If none comes
+    in, v1-e09-t51 has it.
+    (PM amendment 2026-12-26.) **Uniqueness cards first.** Version 2 has three, one on dev
+    (`pf-027`) and two held-out, of which `ld-019`'s label is a tool's cut of its whole article.
+    v1-e09-t19 could not tell from one card whether the coach's rule on where a uniqueness card
+    starts helps. So when the coach is asked for cards to add, uniqueness cards of the coach's
+    own come first, enough for at least four on dev and two more held-out if the coach has them.
+    The report says how many were found, and the version does not wait for more.
+    **What waits for these labels.** v1-e09-t61 tests on this version, each alone, the line on
+    length without v1-e09-t19's examples, the coach's uniqueness paragraph, and the coach's rule
+    for answers cards. For the last, the coach is shown each answers card whose label runs on
+    into more examples of a point already proved, and says whether the label should stop sooner,
+    before any score on the new version is seen.
+    v1-e09-t19's and v1-e09-t56's pass rules and reports hold the earlier 808-word end for
+    `ld-016`. They stay as they were, as a record. With the new label neither rule is run again,
+    and whatever still reads that end is retired with it.
+    **v1-e09-t56 now waits for this version, and not the other way round** (PM ruling
+    2026-12-26). It missed twice on version 2, and no other card.select wording is tested on the
+    20 dev cards until these labels have changed. It pins nothing before then. So the wait for
+    it is taken out here. The recordings still needed, prod's baseline on the new version first
+    among them, are listed as above.
+    **v1-e09-t54 records on this version** (PM ruling 2026-12-26), so this task no longer waits
+    for it. The price is a new baseline of dev's cuts and underlining, which v1-e09-t54 and
+    v1-e09-t63 are then compared with. Cards that did not change are scored again from saved
+    answers at no cost. Each card added, or whose article text changed, is recorded three times,
+    at about $0.06 a sample with its cut, so about $0.18 a card. Ten new cards would be about
+    $1.80, and prod's baseline costs about the same again. The report lists the cards, the
+    expected cost and the budget guard's worst case. The PM approves the cap, and the coach then
+    records it.
+    (PM ruling 2026-12-26.) **Version 3 has 42 cases,** 27 on dev and 15 held-out. Eleven are
+    new, each confirmed as the coach's own cut and name-reviewed by the coach, with the split
+    committed before any score. One kritik card is in each split.
+    **What is recorded, three samples each.** Prod's state (card.select 1.1.0, card.markup
+    2.0.0) on all 42 cases, at most $2.00 a sample. Dev's state (card.select 1.4.0, card.markup
+    2.2.0, whole sentences) **on the dev split only,** at most $1.60 a sample: v1-e09-t63 has
+    one look at held-out for that state, and it stays unused. The six reports are committed
+    here, and the report proposes version 3's event floors for v1-e09-t67. Prod's cards that did
+    not change hold one saved answer in all three samples, so those samples are never averaged
+    together.
+    **When this merges.** Not before v1-e09-t58's six answers are recorded, since they are asked
+    on version 2. And not before a promotion has carried v1-e09-t55's pin to main, because the
+    gate cannot compare that pin once the set on dev is version 3 (v1-e09-t67). This branch also
+    changes three cards and the importer that v1-e09-t66 changed on dev, so its sync keeps dev's
+    cites and dev's wider rule for a cutter's mark.
+    **Extraction.** Snapshots re-derived under a newer extractor, from v1-e09-t21 or v1-e09-t53,
+    come into the golden set with this version and not before.
     Before the report and after any sync, run the whole affected set to the end (hard_stop.py
     600 affected_tests.py --run --slow).
-  priority: 3
+  priority: 2
   constraints:
     packages:
       - tests/fixtures/golden_cards
@@ -53,12 +126,17 @@ spec:
       - tests/evals/card_spans
       - tests/evals/baselines/card_spans
       - docs/data
+      # PM amendment, 2026-12-26: the keys for an unbroken extension and for pasted website lines.
+      - scripts
+      - tests/scripts
     forbidden:
       # PM ruling, 2026-12-25.
       - "A golden fixture changed before v1-e09-t49 is done"
       - "A live model call by a session (the operator records)"
       - "A card the coach has not confirmed the coach cut"
       - "A repair the coach has not approved"
+      - "Dev's state recorded or scored on version 3's held-out cards"
+      - "A line removed from a card that the coach did not approve, that a pattern found, or that is the article's own"
       - "A tool's selection used to grade selection without the coach's ruling on that card"
       - "Editing a committed report, or comparing scores across versions"
       - "A person's name, initials or cutter's mark, or a source page, in the repository"
@@ -72,6 +150,12 @@ spec:
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t19-few-shot-examples-for-select-and-markup
       relation: dependsOn
     # PM ruling, 2026-12-25: the set stays at version 2 until this pair is on main.
     - kind: TaskRef
@@ -89,6 +173,13 @@ spec:
     - id: ac3
       description: >-
         The rescored figures and the list of recordings still needed are in docs/data.
+    - id: ac4
+      description: >-
+        The key for pasted website lines refuses a removal that leaves the card unlike one
+        unbroken passage of the saved article, and one that names a line of the article's
+        own text, each by a test shown failing first. A test shows the underlining and
+        highlighting on the words that stay unchanged. The coach's yes or no on the exact
+        lines of each card is recorded before that card comes in (operator).
 status:
   phase: Pending
 ---

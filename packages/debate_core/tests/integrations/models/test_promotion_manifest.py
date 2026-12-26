@@ -301,6 +301,50 @@ def test_each_disagreement_with_the_lock_or_the_routing_file_is_a_problem_naming
     assert named in problems[0]
 
 
+# Prompts released for evaluation only (v1-e09-t46) ------------------------------------------------
+
+EVALUATION_ONLY = "evaluation_only: [card.look]\n"
+LOOK = {"card.look@1.0.0": LockedVersion("9" * 64, "x.Look", TaskClass.COMPLEX_REASONING)}
+
+
+def test_a_prompt_released_for_evaluation_only_needs_no_pin_and_is_not_promoted() -> None:
+    manifest = parse(INVENTED + EVALUATION_ONLY)
+
+    assert manifest.consistency_problems(lock=invented_lock(**LOOK), routing=invented_routing()) == ()
+    assert manifest.version_of("card.look") is None
+
+
+def test_the_list_excuses_only_the_prompt_it_names() -> None:
+    lock = invented_lock(
+        **LOOK, **{"search.rewrite@1.0.0": LockedVersion("f" * 64, "x.Rewrite", TaskClass.HIGH_VOLUME)}
+    )
+
+    [problem] = parse(INVENTED + EVALUATION_ONLY).consistency_problems(lock=lock, routing=invented_routing())
+
+    assert "search.rewrite" in problem
+
+
+def test_a_listed_prompt_the_lock_does_not_hold_is_a_problem() -> None:
+    """A misspelt name, or one whose prompt was never released, would otherwise excuse nothing and say so
+    nowhere."""
+    [problem] = parse(INVENTED + EVALUATION_ONLY).consistency_problems(
+        lock=invented_lock(), routing=invented_routing()
+    )
+
+    assert "card.look is listed under evaluation_only" in problem
+
+
+def test_a_prompt_both_pinned_and_listed_for_evaluation_only_is_refused() -> None:
+    """Production sends a pinned prompt, so the list would be untrue."""
+    with pytest.raises(PromptRegistryError, match=r"search\.expand is pinned under high_volume and listed"):
+        parse(INVENTED + "evaluation_only: [search.expand]\n")
+
+
+def test_the_committed_list_is_the_two_steps_an_evaluation_records(committed: PromotionManifest) -> None:
+    """Each name here is a prompt no production call may send, so adding one is a ruling."""
+    assert committed.evaluation_only == {"card.extend", "card.trim"}
+
+
 # A typed card.select version beside the untyped one (v1-e09-t34) ----------------------------------
 
 TYPED_PIN = "    typed_prompts:\n      card.select: 1.4.0\n"
@@ -552,20 +596,21 @@ def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
 
 CARD_PROMOTION_REPORT = (
     "tests/evals/baselines/card_spans/"
-    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2.json"
+    "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2"
+    "__explanations-shortened.json"
 )
-"""The replay of split all that measures card prompts 1.1.0 on Sonnet 4.6, on version 2 of the golden set
-(v1-e09-t48)."""
+"""The replay of split all that measures card.markup 2.0.0 on card.select 1.1.0's cuts, on Sonnet 4.6 and
+version 2 of the golden set, with long explanations shortened (v1-e09-t62)."""
 
 
-def test_card_select_and_card_markup_1_1_0_are_promoted_and_the_rest_of_the_card_class_is_unchanged(
+def test_card_select_1_1_0_and_card_markup_2_0_0_are_promoted_and_the_rest_of_the_card_class_is_unchanged(
     committed: PromotionManifest,
 ) -> None:
-    """v1-e09-t11: v1-e09-t09's kept versions are what production cuts with; model.repair stays at
-    1.0.0, the model and max_tokens do not move, and the golden report is 1.1.0's split-all replay."""
+    """v1-e09-t55 moves card.markup alone: card.select stays at 1.1.0 (v1-e09-t11) and model.repair at
+    1.0.0, the model and max_tokens do not move, and the golden report is the pair's split-all replay."""
     card = committed.classes[TaskClass.COMPLEX_REASONING]
 
-    assert dict(card.prompts) == {"card.select": "1.1.0", "card.markup": "1.1.0", "model.repair": "1.0.0"}
+    assert dict(card.prompts) == {"card.select": "1.1.0", "card.markup": "2.0.0", "model.repair": "1.0.0"}
     assert (card.model_id, card.max_tokens) == ("anthropic.claude-sonnet-4-6", 16384)
     assert card.golden_evaluation is not None
     assert card.golden_evaluation.report == CARD_PROMOTION_REPORT

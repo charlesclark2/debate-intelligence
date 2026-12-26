@@ -496,6 +496,7 @@ spec:
       - t17
       - t16
       - t13
+      - t46
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t19-few-shot-examples-for-select-and-markup reports phase Succeeded
@@ -924,6 +925,8 @@ spec:
       - t37
       - t45
       - t46
+      - t55
+      - t19
       - t49
       acceptanceCriteria:
       - type: command_succeeds
@@ -1088,6 +1091,7 @@ spec:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t47-the-gate-refuses-a-card-type-nothing-measured.yaml
         goalRef: v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured
       dependsOn:
+      - t45
       - t34
       acceptanceCriteria:
       - type: command_succeeds
@@ -1176,6 +1180,7 @@ spec:
         goalRef: v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from
       dependsOn:
       - t24
+      - t66
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from reports phase Succeeded
@@ -1226,5 +1231,302 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t53-footnotes-come-out-of-pdf-passages
+    - id: t54
+      kind: Task
+      name: 'The next card.markup never underlines a whole cut, and finds more of the coach''s underlining on longer cards'
+      description: >-
+        A new card.markup version that chooses what to underline on every cut and finds more
+        of the coach's underlining on longer cards, tried under a rule fixed first.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t54-the-next-card-markup-chooses-on-every-card.yaml
+        goalRef: v1-e09-t54-the-next-card-markup-chooses-on-every-card
+      dependsOn:
+      - t45
+      - t46
+      - t55
+      - t58
+      - t39
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t54-the-next-card-markup-chooses-on-every-card reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t54-the-next-card-markup-chooses-on-every-card
+    - id: t55
+      kind: Task
+      name: 'card.markup 2.0.0 is measured on the cuts prod makes today, and the coach reads the underlining before any pin'
+      description: >-
+        card.markup 2.0.0 is recorded on prod's own card.select 1.1.0 cuts, checked by the
+        gate and read by the coach before any pin.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t55-card-markup-2-0-0-measured-on-prods-own-cuts.yaml
+        goalRef: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+      dependsOn:
+      - t49
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+    - id: t56
+      kind: Task
+      name: 'A card is cut as one passage by a selection that passes the gate on prod''s model'
+      description: >-
+        A selection that cuts one passage is found and passes the promotion gate on Sonnet
+        4.6.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml
+        goalRef: v1-e09-t56-one-passage-selection-that-passes-on-prods-model
+      dependsOn:
+      - t46
+      - t49
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t56-one-passage-selection-that-passes-on-prods-model reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t56-one-passage-selection-that-passes-on-prods-model
+    - id: t57
+      kind: Task
+      name: 'search, daily and find show, for each card they cut, the warnings that cut shows'
+      description: >-
+        The batch commands show the three warnings that cut shows, per card, in the table
+        and the report.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t57-auto-cut-shows-the-warnings-cut-shows.yaml
+        goalRef: v1-e09-t57-auto-cut-shows-the-warnings-cut-shows
+      dependsOn:
+      - t42
+      - t43
+      - t44
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t57-auto-cut-shows-the-warnings-cut-shows reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t57-auto-cut-shows-the-warnings-cut-shows
+    - id: t58
+      kind: Task
+      name: 'A card that comes back with every word underlined is marked up once more by the model'
+      description: >-
+        A card with every word underlined is marked up once more by the model, and is never
+        refused, shortened or stripped of underlining.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t58-a-card-with-every-word-underlined-is-asked-again.yaml
+        goalRef: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      dependsOn:
+      - t45
+      - t55
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t58-a-card-with-every-word-underlined-is-asked-again reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+    - id: t59
+      kind: Task
+      name: 'A cite credits the people who wrote the source, or the organization that did'
+      description: >-
+        An editor is never credited as an author, and an organization's own statement is
+        cited to the organization.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml
+        goalRef: v1-e09-t59-the-right-author-is-credited
+      dependsOn:
+      - t41
+      - t42
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t59-the-right-author-is-credited reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t59-the-right-author-is-credited
+    - id: t60
+      kind: Task
+      name: 'A card''s tag claims no more than its cut says'
+      description: >-
+        A card's tag keeps the source's caution and scope, and the coach is told when a cut
+        supports only part of the need.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml
+        goalRef: v1-e09-t60-the-tag-claims-no-more-than-the-cut
+      dependsOn:
+      - t45
+      - t55
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t60-the-tag-claims-no-more-than-the-cut reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t60-the-tag-claims-no-more-than-the-cut
+    - id: t61
+      kind: Task
+      name: 'Three rules for where a card starts and stops are each tested alone in card.select'
+      description: >-
+        The coach's rule for answers cards, the line on length and the uniqueness paragraph
+        are each tested alone on the golden set's next version.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml
+        goalRef: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      dependsOn:
+      - t39
+      - t19
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+    - id: t62
+      kind: Task
+      name: 'An answer whose only fault is a too-long explanation is kept, and code shortens the explanation'
+      description: >-
+        An answer refused only for an explanation over 1,000 characters is kept, and code
+        shortens the explanation instead of asking the model again.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t62-a-too-long-explanation-keeps-its-answer.yaml
+        goalRef: v1-e09-t62-a-too-long-explanation-keeps-its-answer
+      dependsOn:
+      - t26
+      - t55
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t62-a-too-long-explanation-keeps-its-answer reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t62-a-too-long-explanation-keeps-its-answer
+    - id: t63
+      kind: Task
+      name: 'A newer model''s cuts and underlining pass the promotion gate, for students and for the coach in prod'
+      description: >-
+        A newer model's cuts and underlining are measured on the golden set's next version,
+        under a rule fixed first, against the promotion gate.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml
+        goalRef: v1-e09-t63-a-newer-models-cards-pass-for-students
+      dependsOn:
+      - t39
+      - t47
+      - t58
+      - t62
+      - t45
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t63-a-newer-models-cards-pass-for-students reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t63-a-newer-models-cards-pass-for-students
+    - id: t64
+      kind: Task
+      name: 'A site''s account name, such as admin, is never a verified author'
+      description: >-
+        A login or role name that a site puts in the author's place is never marked as a
+        verified author.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t64-an-account-name-is-not-a-verified-author.yaml
+        goalRef: v1-e09-t64-an-account-name-is-not-a-verified-author
+      dependsOn:
+      - t59
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t64-an-account-name-is-not-a-verified-author reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t64-an-account-name-is-not-a-verified-author
+    - id: t66
+      kind: Task
+      name: 'No golden card''s cite carries a cutter''s mark, and the importer knows the forms it missed'
+      description: >-
+        Take the marks out of the golden cites, and teach the importer the forms it missed.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t66-no-golden-cite-carries-a-cutters-mark.yaml
+        goalRef: v1-e09-t66-no-golden-cite-carries-a-cutters-mark
+      dependsOn:
+      - t24
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t66-no-golden-cite-carries-a-cutters-mark reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t66-no-golden-cite-carries-a-cutters-mark
+    - id: t65
+      kind: Task
+      name: 'The promotion gate refuses a report made without the rule for long explanations'
+      description: >-
+        The gate refuses a named card report made without the checkout's rule for long
+        explanations.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml
+        goalRef: v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+      dependsOn:
+      - t62
+      - t47
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+    - id: t67
+      kind: Task
+      name: 'Prod''s baseline and event floors move to version 3 of the golden set'
+      description: >-
+        Prod's baseline and floors are version 3's, so that a card change can be promoted
+        again.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml
+        goalRef: v1-e09-t67-prods-baseline-on-golden-set-version-3
+      dependsOn:
+      - t39
+      - t55
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t67-prods-baseline-on-golden-set-version-3 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t67-prods-baseline-on-golden-set-version-3
 status:
   phase: Pending

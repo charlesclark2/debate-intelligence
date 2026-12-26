@@ -89,8 +89,11 @@ __all__ = [
     "PromptVersions",
     "UnderlineShare",
     "carried_schema",
+    "cost_of",
+    "known_sum",
     "run_groups",
     "select_groups",
+    "snapshot_in_memory",
 ]
 
 CardSeam = Callable[[CardGroup, Card], Card]
@@ -109,6 +112,12 @@ class PromptVersions:
     select: str = CARD_SELECT_VERSION
     markup: str = CARD_MARKUP_VERSION
     repair: str = REPAIR_PROMPT_VERSION
+    extend: str | None = None
+    """The `card.extend` version each cut is given a second look with (v1-e09-t46); None, as production
+    is, gives none."""
+    trim: str | None = None
+    """The `card.trim` version each joined cut is asked about (v1-e09-t56); None, as production is, asks
+    nothing."""
 
 
 @dataclass(frozen=True)
@@ -250,6 +259,11 @@ class CardRun:
     """Whether the card was cut partway through a paragraph, as `CardSelector` cuts none since v1-e09-t25."""
     several_passages: bool = False
     """Whether the card was cut as several passages, as `CardSelector` cuts none since v1-e09-t43."""
+    passages_answered: int = 0
+    """How many passages the kept selection answer named, before `CardSelector` joined them (v1-e09-t49); 0
+    for a card with no selection."""
+    characters_joined: int = 0
+    """How many of the source's characters the join added between those passages (v1-e09-t49)."""
     underline_share: UnderlineShare | None = None
     """The markup answer's first and kept underline share, from `card.markup` 1.3.0 (v1-e09-t13)."""
 
@@ -326,11 +340,12 @@ def _answer(
     )
 
 
-def _known_sum(values: Sequence[int | None]) -> int | None:
-    return None if any(value is None for value in values) else sum(value or 0 for value in values)
+def known_sum[NumberT: (int, float)](values: Sequence[NumberT | None]) -> NumberT | None:
+    """The sum, or None when any value is unknown."""
+    return None if any(value is None for value in values) else sum(value or 0 for value in values)  # type: ignore[return-value]
 
 
-def _cost(calls: Sequence[CallRecord], pricing: ModelPricing | None) -> float | None:
+def cost_of(calls: Sequence[CallRecord], pricing: ModelPricing | None) -> float | None:
     total = 0.0
     for call in calls:
         price = pricing.price_for(call.model_id) if pricing is not None and call.model_id else None
@@ -349,6 +364,22 @@ def _cost(calls: Sequence[CallRecord], pricing: ModelPricing | None) -> float | 
     return total
 
 
+async def snapshot_in_memory(
+    case: GoldenCase, number: int, folder: Path, ids: SequentialIdGenerator
+) -> tuple[SourceSnapshot, InMemoryArticleRepository, SnapshotService]:
+    """The case's article and snapshot, from its local copy, in stores that write to no data directory."""
+    snapshot = _snapshot_record(case, number)
+    articles = InMemoryArticleRepository()
+    blobs = InMemorySnapshotStore()
+    await articles.save(
+        Article(article_id=snapshot.article_id, canonical_url=case.record.canonical_url, title=case.case_id)
+    )
+    await articles.save_snapshot(snapshot)
+    await blobs.put((folder / snapshots.RAW_NAME).read_bytes())
+    await blobs.put((folder / snapshots.NORMALIZED_NAME).read_bytes())
+    return snapshot, articles, SnapshotService(blobs=blobs, clock=FixedClock(_moment(case)), id_generator=ids)
+
+
 async def _cut(
     group: CardGroup,
     number: int,
@@ -361,26 +392,29 @@ async def _cut(
     card_seam: CardSeam | None,
     versions: PromptVersions,
     card_type: CardType | None = None,
+    whole_sentences: bool = False,
+    shortens_explanations: bool = True,
 ) -> CardRun:
     case = group.first
     text = load_text(case, snapshot_folder)
-    folder = snapshot_folder / case.case_id
-    snapshot = _snapshot_record(case, number)
-    articles = InMemoryArticleRepository()
-    blobs = InMemorySnapshotStore()
-    await articles.save(
-        Article(article_id=snapshot.article_id, canonical_url=case.record.canonical_url, title=case.case_id)
-    )
-    await articles.save_snapshot(snapshot)
-    await blobs.put((folder / snapshots.RAW_NAME).read_bytes())
-    await blobs.put((folder / snapshots.NORMALIZED_NAME).read_bytes())
     clock = FixedClock(_moment(case))
     ids = SequentialIdGenerator("CARD", start=number * 1000)
-    snapshot_service = SnapshotService(blobs=blobs, clock=clock, id_generator=ids)
+    snapshot, articles, snapshot_service = await snapshot_in_memory(
+        case, number, snapshot_folder / case.case_id, ids
+    )
     verifier = EvidenceVerifier(articles=articles, snapshots=snapshot_service, clock=clock)
     guard = StructuredOutputGuard(router, registry, repair_prompt_version=versions.repair)
     selector = _RecordingSelector(
-        CardSelector(guard, select_version=versions.select, markup_version=versions.markup), card_type
+        CardSelector(
+            guard,
+            select_version=versions.select,
+            markup_version=versions.markup,
+            extend_version=versions.extend,
+            whole_sentences=whole_sentences,
+            trim_version=versions.trim,
+            shortens_explanations=shortens_explanations,
+        ),
+        card_type,
     )
     first_selection = len(router.selections)
     service = CardService(
@@ -447,10 +481,14 @@ async def _cut(
         need_alignment=answer.need_alignment,
         calls=len(calls),
         repairs=sum(1 for call in calls if call.prompt_id == REPAIR_PROMPT_ID),
-        input_tokens=_known_sum([call.input_tokens for call in calls]),
-        output_tokens=_known_sum([call.output_tokens for call in calls]),
-        cost_usd=_cost(calls, pricing),
+        input_tokens=known_sum([call.input_tokens for call in calls]),
+        output_tokens=known_sum([call.output_tokens for call in calls]),
+        cost_usd=cost_of(calls, pricing),
         tool_cut=case.selection_origin == TOOL_CUT,
+        explanations_shortened=sum(
+            kept is not None and kept.rationale_shortened_from is not None
+            for kept in (selector.selected, selector.marked)
+        ),
     )
     return CardRun(
         group=group,
@@ -462,6 +500,8 @@ async def _cut(
         snap_moved_boundaries=snap_moved,
         cut_partway=cut_partway,
         several_passages=selector.selected is not None and len(selector.selected.selection.passages) > 1,
+        passages_answered=len(answered[-1].passages) if answered and selector.selected is not None else 0,
+        characters_joined=0 if selector.selected is None else selector.selected.characters_joined,
         underline_share=_underline_share(selector.outcome),
     )
 
@@ -484,13 +524,17 @@ async def run_groups(
     card_seam: CardSeam | None = None,
     versions: PromptVersions | None = None,
     card_types: Mapping[tuple[str, ...], CardType] | None = None,
+    whole_sentences: bool = False,
+    shortens_explanations: bool = True,
 ) -> tuple[list[CardRun], list[CallRecord]]:
     """Cut and score every card in `groups`, one at a time; the runs, and every call made.
 
     `versions` are the `card.select`, `card.markup` and `model.repair` versions the cut asks for: by
     default the ones `CardSelector` and the guard are pinned to, which are what `cut` runs.
     `card_types` gives each card, by its case IDs, the type its selection is given; a card it does not
-    name, or every card when it is None, is given none.
+    name, or every card when it is None, is given none. `whole_sentences` grows each accepted answer's
+    underlining to whole sentences (v1-e09-t45). `shortens_explanations`, off, repairs an answer whose
+    only fault is a long explanation, as every run before v1-e09-t62 did.
 
     Raises :class:`~tests.evals.card_spans.corpus.SetupError` for a snapshot that is missing or whose
     digests differ, and lets the router's own errors through (an unrecorded call in replay, a budget
@@ -513,6 +557,8 @@ async def run_groups(
                 card_seam=card_seam,
                 versions=versions or PromptVersions(),
                 card_type=(card_types or {}).get(group.case_ids),
+                whole_sentences=whole_sentences,
+                shortens_explanations=shortens_explanations,
             )
         )
     return runs, counting.calls

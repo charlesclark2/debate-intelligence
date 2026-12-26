@@ -28,6 +28,7 @@ from debate_core.domain import Card, VerificationStatus
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_manifest_part import embedded_manifest_bytes
 from debate_core.evidence.manifest import CardManifest
+from debate_core.retrieval.passage_check import PassageCounts
 from debate_workers.worker_logging import configure_worker_logging
 
 from .cut_worker_world import (
@@ -78,6 +79,7 @@ def test_a_cut_job_from_a_sentence_keeps_a_verified_card(cut_world: CutWorkerWor
     job = cut_world.run()
 
     assert (job.state, job.failure) == (CutState.DONE, None)
+    assert job.passage == PassageCounts(), "the card was compared with its page, and lacks nothing"
     card = the_card(cut_world)
     assert card.verification_status is VerificationStatus.VERIFIED
     assert card.owner_id == WEB_CUT_OWNER_ID
@@ -132,7 +134,7 @@ def test_a_cut_job_of_a_guided_card_type_selects_with_the_promoted_typed_version
     cut_world.queue(link=NEWS_PAGE, card_type=CardType.LINK)
 
     assert cut_world.run().state is CutState.DONE
-    assert [call.prompt for call in cut_world.bedrock.calls] == ["card.select@1.4.0", "card.markup@1.1.0"]
+    assert [call.prompt for call in cut_world.bedrock.calls] == ["card.select@1.4.0", "card.markup@2.0.0"]
 
 
 def test_a_cut_jobs_document_holds_the_card_its_manifest_names(cut_world: CutWorkerWorld) -> None:

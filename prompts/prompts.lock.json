@@ -1,6 +1,23 @@
 {
   "format": 1,
   "prompts": {
+    "card.extend": {
+      "1.0.0": {
+        "body_sha256": "5895df58537f4957c3765bf279a83786f0992af93ccc41f0a598be55083caddd",
+        "output_schema": "debate_core.evidence.selection_contract.CutExtension",
+        "task_class": "complex_reasoning"
+      },
+      "1.1.0": {
+        "body_sha256": "872e424cd23320b218dfb87ce6c9b1f9c06867184f230c7fb139586f2665e118",
+        "output_schema": "debate_core.evidence.selection_contract.CutExtension",
+        "task_class": "complex_reasoning"
+      },
+      "2.0.0": {
+        "body_sha256": "7fc091765d8a1edaa1aa71ef184339a5fe7d5f3503f25cac2485d7ebd0caba1d",
+        "output_schema": "debate_core.evidence.selection_contract.LabelledCutExtension",
+        "task_class": "complex_reasoning"
+      }
+    },
     "card.markup": {
       "1.0.0": {
         "body_sha256": "9f87420f74a69659fdbf2fad2d391252edcf0762f4aa1286fa333a7692c4b62a",
@@ -49,6 +66,11 @@
         "output_schema": "debate_core.evidence.selection_contract.CardSelection",
         "task_class": "complex_reasoning"
       },
+      "1.1.1": {
+        "body_sha256": "2283364024f5ca89ce5a9080de0dc69d006d2c845ae90b257642156ca1d912f8",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
+      },
       "1.2.0": {
         "body_sha256": "9814f75386eadb8076312d9d1f2f684779630af9d87e15675b4bab74cc52742f",
         "output_schema": "debate_core.evidence.selection_contract.CardSelection",
@@ -67,6 +89,28 @@
       "1.5.0": {
         "body_sha256": "310c7ced6ae68609075cdf5daaa9c2109db3cff96cd5b11c3a5e18fe0b519bfa",
         "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
+      },
+      "1.6.0": {
+        "body_sha256": "90ba6993854ab1fb27b046d03b363fe9dbd51bf5fc55ab867991360c211f6fa4",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
+      },
+      "1.7.0": {
+        "body_sha256": "cc1f3386a69eeff5ee2044dc2b7de7862fcc0816f9813df284b382c8cb25de6b",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
+      },
+      "1.8.0": {
+        "body_sha256": "e8a4afd99507a33ee2dda100b50cdb2325a4545cfac6935f23432ad833b64e00",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
+      }
+    },
+    "card.trim": {
+      "1.0.0": {
+        "body_sha256": "5c52d10876c3ac25778f59c65598d618603513f40c51723385fe093381c94167",
+        "output_schema": "debate_core.evidence.selection_contract.CutTrim",
         "task_class": "complex_reasoning"
       }
     },

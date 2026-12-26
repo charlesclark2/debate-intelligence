@@ -166,11 +166,12 @@ class CitationWorld:
         retrieved_url: str,
         provenance_mode: ProvenanceMode = ProvenanceMode.PUBLISHER_RETRIEVED,
         content_type: str | None = "text/html; charset=utf-8",
+        text: str = EXTRACTED_TEXT,
     ) -> LoadedSnapshot:
         snapshot = await self.snapshots.create(
             article_id=article.article_id,
             raw_bytes=raw,
-            extracted_text=EXTRACTED_TEXT,
+            extracted_text=text,
             canonical_url=retrieved_url,
             retrieved_at=RETRIEVED_AT,
             extractor_version="fixture-extractor/1",

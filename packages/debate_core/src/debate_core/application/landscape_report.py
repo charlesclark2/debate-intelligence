@@ -191,6 +191,7 @@ from debate_core.arguments.landscape.source_headings import (
 from debate_core.domain.caselist import Disclosure
 from debate_core.domain.landscape import (
     LateDisclosures,
+    OtherTopicFiles,
     Position,
     PositionKind,
     PositionSide,
@@ -376,6 +377,9 @@ class LandscapeReportInputs:
     late_disclosures: LateDisclosures | None = None
     """The snapshot's late disclosures (`v1-e32-t51`), for the line beside "Part of a week"; None when the
     snapshot's range has no earlier topic."""
+    other_topic_files: OtherTopicFiles | None = None
+    """The files set apart as the earlier topic's (`v1-e32-t67`), for the "Other topic" line: none of their
+    disclosures, cards or classifications is in these inputs; None when no entry sets files apart."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -661,6 +665,7 @@ class LandscapeReportService:
                 snapshot_age_days=staleness.age_days,
                 archives_awaiting_download=staleness.archives_awaiting_download,
                 late_disclosures=inputs.late_disclosures,
+                other_topic_files=inputs.other_topic_files,
             ),
             positions=tuple(positions),
             top_cards=tuple(top_cards),

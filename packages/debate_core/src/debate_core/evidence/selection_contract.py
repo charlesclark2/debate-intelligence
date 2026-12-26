@@ -48,6 +48,7 @@ from debate_core.domain.base import DomainModel, Ulid
 from debate_core.domain.provenance import SourcedArtifactMetadata
 
 __all__ = [
+    "CARD_EXTEND_PROMPT_ID",
     "CARD_MARKUP_PROMPT_ID",
     "CARD_SELECT_PROMPT_ID",
     "MAX_MARKUP_SPANS",
@@ -56,13 +57,22 @@ __all__ = [
     "MAX_TAG_CHARACTERS",
     "ArgumentRole",
     "CardSelection",
+    "CutExtension",
+    "CutPart",
+    "CutPartKind",
+    "CutTrim",
     "GeneratedCardMarkup",
     "GeneratedCardSelection",
+    "LabelledCutExtension",
     "MarkupSpan",
     "MarkupSuggestion",
     "NeedAlignment",
+    "PassedPart",
+    "PassedPartKind",
+    "SecondLook",
     "SelectedPassage",
     "TagSuggestion",
+    "TrimLook",
 ]
 
 CARD_SELECT_PROMPT_ID: Final = "card.select"
@@ -70,6 +80,12 @@ CARD_SELECT_PROMPT_ID: Final = "card.select"
 
 CARD_MARKUP_PROMPT_ID: Final = "card.markup"
 """The registered prompt that answers with a :class:`MarkupSuggestion`."""
+
+CARD_EXTEND_PROMPT_ID: Final = "card.extend"
+"""The registered prompt that answers with a :class:`CutExtension` (v1-e09-t46)."""
+
+CARD_TRIM_PROMPT_ID: Final = "card.trim"
+"""The prompt that answers with a :class:`CutTrim` (v1-e09-t56)."""
 
 MAX_TAG_CHARACTERS: Final = 300
 """Longest tag a model may suggest. A tag is one claim sentence; this only stops an essay."""
@@ -174,6 +190,143 @@ class CardSelection(DomainModel):
     confidence: float = Field(ge=0.0, le=1.0, description="The model's confidence in the selection, 0 to 1.")
 
 
+class CutExtension(DomainModel):
+    """The answer to `card.extend`: the first and last paragraph of the whole card. Numbers only."""
+
+    first_paragraph: ParagraphNumber
+    last_paragraph: ParagraphNumber
+
+
+class PassedPartKind(StrEnum):
+    """What a part a second look passes does for the claim, as `card.extend` 2.0.0 labels it."""
+
+    ARGUMENT = "argument"
+    """It adds a reason, evidence or a consequence the cut lacks."""
+
+    SETUP = "setup"
+    """What a listener needs to follow the argument."""
+
+    ASIDE = "aside"
+    """A short turn away, with argument or setup right after it."""
+
+    REPEATS = "repeats"
+    """It makes again a point the cut already proves. The card stops before it."""
+
+    ELSEWHERE = "elsewhere"
+    """A stretch about something the need does not ask about. The card stops before it."""
+
+
+class PassedPart(DomainModel):
+    """A run of paragraphs outside a cut and what it does, labelled before the ends are chosen."""
+
+    first_paragraph: ParagraphNumber
+    last_paragraph: ParagraphNumber
+    does: PassedPartKind
+
+
+class OverruledNumber(StrEnum):
+    """How one of a labelled answer's two numbers disagreed with its own labels, which then set that end of
+    the card (the PM's ruling of 2026-12-26, v1-e09-t56)."""
+
+    REPEATS_OR_ELSEWHERE = "repeats_or_elsewhere"
+    """It took in a part labelled as a repeat or as about something else."""
+
+    ASIDE = "aside"
+    """It ended the card on an aside."""
+
+    NO_LABEL = "no_label"
+    """It ended the card on a paragraph no part names."""
+
+    SHORT_OF_ITS_LABELS = "short_of_its_labels"
+    """It stopped before a part labelled argument or setup."""
+
+
+class LabelledCutExtension(DomainModel):
+    """The answer to `card.extend` from 2.0.0: the parts passed on each side of the cut, then the whole
+    card's first and last paragraph (v1-e09-t56). Numbers and labels only.
+
+    Where a number and the labels disagree, the labels set that end of the card
+    (:func:`~debate_core.evidence.cut_extension.read_labels`).
+    """
+
+    before: tuple[PassedPart, ...] = Field(
+        default=(), description="The parts before the cut, the nearest to it first; none when there are none."
+    )
+    after: tuple[PassedPart, ...] = Field(
+        default=(), description="The parts after the cut, the nearest to it first; none when there are none."
+    )
+    first_paragraph: ParagraphNumber
+    last_paragraph: ParagraphNumber
+
+
+class CutPartKind(StrEnum):
+    """What a part of a joined cut does for the claim, as `card.trim` labels it."""
+
+    ARGUMENT = "argument"
+    """It makes the claim, gives a reason or evidence for it, or sets out a consequence of it."""
+
+    SETUP = "setup"
+    """What a listener needs to follow the argument."""
+
+    ASIDE = "aside"
+    """A short turn away, after which the author comes back to the claim."""
+
+    ELSEWHERE = "elsewhere"
+    """A stretch about something else."""
+
+
+class CutPart(DomainModel):
+    """A run of a cut's paragraphs and what it does. A model labels them before it chooses the ends."""
+
+    first_paragraph: ParagraphNumber
+    last_paragraph: ParagraphNumber
+    does: CutPartKind
+
+
+class CutTrim(DomainModel):
+    """The answer to `card.trim`: the cut's parts, then the card's first and last paragraph. No text.
+
+    The parts are how the model works through the cut on a route with no thinking step. Nothing reads them:
+    the two numbers alone say where the card starts and ends.
+    """
+
+    parts: tuple[CutPart, ...] = Field(min_length=1, description="The cut's parts, in order.")
+    first_paragraph: ParagraphNumber
+    last_paragraph: ParagraphNumber
+
+
+class SecondLook(DomainModel):
+    """What a second look at a cut was asked about, and the call that answered (v1-e09-t46).
+
+    Kept beside the selection it may have lengthened, so the first cut is never lost. `metadata` is None
+    when the answer and its repair were both unusable, and the first cut stands.
+    """
+
+    first_paragraph: ParagraphNumber
+    """The first cut's first paragraph."""
+    last_paragraph: ParagraphNumber
+    """The first cut's last paragraph."""
+    metadata: SourcedArtifactMetadata | None = None
+    overruled: tuple[OverruledNumber, ...] = Field(default=(), exclude_if=lambda kinds: not kinds)
+    """Why the labels, and not the answer's number, set an end of the card: one for each such end, the start
+    first (v1-e09-t56)."""
+
+
+class TrimLook(DomainModel):
+    """What `card.trim` was asked about a joined cut, and the call that answered (v1-e09-t56).
+
+    Kept beside the selection it may have shortened, so the whole cut is never lost. `metadata` is None when
+    the answer and its repair were both unusable, one cut off at the token limit included, and the cut
+    stands whole.
+    """
+
+    first_paragraph: ParagraphNumber
+    """The joined cut's first paragraph."""
+    last_paragraph: ParagraphNumber
+    """The joined cut's last paragraph."""
+    metadata: SourcedArtifactMetadata | None = None
+
+
 class MarkupSpan(DomainModel):
     """Characters `[start_offset, end_offset)` of paragraph `paragraph`, underlined or highlighted.
 
@@ -226,10 +379,32 @@ class GeneratedCardSelection(DomainModel):
         ge=0,
         description="How many characters lay between the answer's passages and were taken into the cut.",
     )
+    rationale_shortened_from: int | None = Field(
+        default=None,
+        gt=MAX_RATIONALE_CHARACTERS,
+        exclude_if=lambda characters: characters is None,
+        description="How many characters the model's rationale had before code shortened it to the limit, or "
+        "None when it is kept as the model wrote it.",
+    )
+    second_look: SecondLook | None = Field(
+        default=None,
+        exclude_if=lambda look: look is None,
+        description="The second look the cut was given, or None when the selector gives none.",
+    )
+
+    trim: TrimLook | None = Field(
+        default=None,
+        exclude_if=lambda look: look is None,
+        description="The trim a joined cut was asked for, or None when none was.",
+    )
 
     @model_validator(mode="after")
     def _metadata_names_this_selection(self) -> Self:
         _require_provenance(self.metadata, CARD_SELECT_PROMPT_ID, self.snapshot_id)
+        if self.second_look is not None and self.second_look.metadata is not None:
+            _require_provenance(self.second_look.metadata, CARD_EXTEND_PROMPT_ID, self.snapshot_id)
+        if self.trim is not None and self.trim.metadata is not None:
+            _require_provenance(self.trim.metadata, CARD_TRIM_PROMPT_ID, self.snapshot_id)
         return self
 
 
@@ -240,6 +415,13 @@ class GeneratedCardMarkup(DomainModel):
     markup: MarkupSuggestion = Field(description="The model's answer, as the guard accepted it.")
     metadata: SourcedArtifactMetadata = Field(
         description="The call's provenance and the inputs it was given."
+    )
+    rationale_shortened_from: int | None = Field(
+        default=None,
+        gt=MAX_RATIONALE_CHARACTERS,
+        exclude_if=lambda characters: characters is None,
+        description="How many characters the model's rationale had before code shortened it to the limit, or "
+        "None when it is kept as the model wrote it.",
     )
 
     @model_validator(mode="after")

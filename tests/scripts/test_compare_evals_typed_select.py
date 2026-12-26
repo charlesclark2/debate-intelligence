@@ -32,6 +32,7 @@ from tests.scripts.test_compare_evals import (
 from tests.scripts.test_compare_evals_golden_versions import head_tree, main_tree, on_version_2
 
 from debate_core.application import card_selection
+from debate_core.evidence.explanations import LONG_EXPLANATION_REVISION
 
 TYPED = "1.4.0"
 TYPED_DIGEST = "7" * 64
@@ -190,6 +191,22 @@ def test_a_markup_change_needs_a_new_report_for_each_pin() -> None:
     assert "card.markup is 1.0.0 in the report; the head promotes 1.1.0" in summary_of(untyped_alone)
 
 
+def test_a_card_step_added_is_compared_for_each_pin() -> None:
+    """Both pins' cuts go through a further step (v1-e09-t56), so a typed report written over main's, with the
+    step and a worse score, is compared and not only matched."""
+    step = {"prompt_id": "card.recheck", "version": "1.0.0", "body_sha256": "2" * 64}
+    untyped, typed = invented_report(), typed_report(held_out=(0.30, 0.30))
+    for report in (untyped, typed):
+        report["prompts"].append(step)
+    promoted = typed_manifest().replace("card.markup: 1.0.0", "card.markup: 1.0.0\n      card.recheck: 1.0.0")
+    head = with_typed(**{ce.PROMOTED_FILE: promoted, CURRENT: untyped, TYPED_CURRENT: typed})
+
+    result = gate(head, with_typed(), CHANGES)
+
+    assert not result.passed
+    assert "Cuts with a type: selection_f1 on held-out" in summary_of(result)
+
+
 def test_a_typed_pin_taken_out_needs_no_evidence_and_the_summary_says_it_went() -> None:
     result = gate(tree(), with_typed(), [ce.PROMOTED_FILE])
 
@@ -308,3 +325,8 @@ def test_the_gate_refuses_a_typed_pin_without_what_it_needs(promoted: str, named
 def test_the_gate_reads_types_from_the_version_the_selector_does() -> None:
     """The script imports nothing of the workspace, so it holds the version a second time."""
     assert ce.CARD_TYPE_FROM_VERSION == card_selection.CARD_TYPE_FROM_VERSION
+
+
+def test_the_gate_names_the_long_explanation_rule_the_selector_runs() -> None:
+    """Held twice as the version above is: a report of another revision is said to be one."""
+    assert ce.LONG_EXPLANATION_REVISION == LONG_EXPLANATION_REVISION

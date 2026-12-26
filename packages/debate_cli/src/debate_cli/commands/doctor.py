@@ -78,8 +78,8 @@ would stop with (`v1-e05-t03` ac6), naming the file and the offending key. The c
 
 A file that loads also shows each prompt it gives a route of its own (`v1-e09-t14`): a `Prompt route`
 row for the prompt, naming the class route it takes the place of, and one for its repair, which goes on
-the same route (`v1-e09-t16`). On dev's file that is card.select and its repair on Sonnet 5.5, where
-card.markup stays on complex_reasoning's Sonnet 4.6. A prompt on its class's route has no row. The class a
+the same route (`v1-e09-t16`). On dev's file that is card.select on Sonnet 5.5 and card.markup on Sonnet
+5.6 (`v1-e09-t45`), each with its repair. A prompt on its class's route has no row. The class a
 prompt declares comes from the prompts the build carries; the findings are
 :func:`~debate_core.integrations.models.prompt_route_findings.prompt_route_findings`'s, under
 `routing_file.prompt_routes` in `--json`.

@@ -88,18 +88,19 @@ request_timeout_seconds = 30.0
 [models]
 # Cheaper models than prod for every text class; see the file's own header.
 routing_file = "config/model_routing.dev.yaml"
-# The day's backstop: at most $10 of model spend per local day, enforced by the E05 BudgetGuard
-# (DAILY_BUDGET_BACKSTOP_USD, v1-e05-t22). A day may spend what the month below has accrued by then,
+# The day's backstop: at most $28 of model spend per local day, enforced by the E05 BudgetGuard
+# (v1-e05-t22). It is dev's $30 a day (DAILY_BUDGET_BACKSTOP_USD) less the $2 web cuts may spend
+# (WEB_CUT_CAPS, ADR-0021 (2), v1-e42-t09). A day may spend what the month below has accrued by then,
 # budget_usd_monthly x d / N on day d of an N-day month in America/Chicago, so unused days carry
 # forward; this keeps a runaway command late in a month from spending the carried balance in one day.
-# Setting it to anything but 10.0 fails test_settings_environments.py; change the documented backstop
-# first (docs/process/branching-and-environments.md).
-budget_usd_daily = 10.0
-# The coach's ceiling: $100 of model spend a calendar month in America/Chicago, in each profile
-# (the coach's decision of 2026-12-03, v1-e05-t21). The account's total is two profiles' worth, $200,
-# which the AWS Budgets alarm (v1-e05-t16) watches. Raising it above 100.0 fails
-# test_settings_environments.py.
-budget_usd_monthly = 100.0
+# Both figures here must add up to $30 and $250 with web cuts' share, or test_settings_environments.py
+# fails; change the documented split first (docs/process/branching-and-environments.md, "Model spend").
+# For one command, DEBATE_MODELS__BUDGET_USD_DAILY in the environment sets another day's figure.
+budget_usd_daily = 28.0
+# $240 of model spend a calendar month in America/Chicago: dev's $250 (MONTHLY_MODEL_BUDGET_CEILING_USD)
+# less web cuts' $10. Dev's $250, prod's $100 and hosting's $50 are the coach's $400 a month for the whole
+# platform (2026-12-25, v1-e05-t27); `debate-research usage --month` shows the month against it.
+budget_usd_monthly = 240.0
 # The AWS profile every Bedrock call is signed with, never AWS_PROFILE (v1-e05-t08): the SSO profile
 # of DebateDevBedrockInvoker, as `terraform -chdir=infrastructure/envs/dev output bedrock_profile_name`
 # reports it, written here for the same reason as storage.s3.aws_profile. A name, not a secret.
@@ -120,13 +121,17 @@ card_select_version = "1.2.0"
 # not known keeps card_select_version, unchanged. Prod's settings refuse it.
 card_select_typed_version = "1.4.0"
 # card_markup_version: the card.markup version `cut` marks up with in dev, typed or not (v1-e09-t13's
-# setting). Set to 2.0.0, which names sentences and words by number, by the PM's ruling of 2026-12-23
-# (v1-e09-t18): against 1.1.0 on the 30 golden cards, three samples each, underline F1 rose 0.381 to 0.490
-# and all six conditions fixed before the recording held (docs/data/card-span-markup-by-number.md). Only
-# typed cuts were measured. It underlines more than the coach does, which v1-e09-t26 takes on.
-# To go back: delete the line below. Dev then marks up with 1.1.0, the version config/promoted.yaml pins,
-# as prod does. Prod's settings refuse this setting.
-card_markup_version = "2.0.0"
+# setting). Set to 2.2.0 by the PM's ruling of 2026-12-25 (v1-e09-t45), on Sonnet 5.6 at effort medium
+# (card.markup's route in model_routing.dev.yaml) and with the line after it on. Against 2.0.0 on Sonnet 4.6,
+# over the 30 golden cards, three samples each, underline precision rose 0.484 to 0.542 and all seven
+# conditions fixed before the recording held (docs/data/card-span-whole-sentences.md, which gives the limits).
+# Only typed cuts were measured. Prod's settings refuse both settings, and prod marks up with the 2.0.0 that
+# config/promoted.yaml pins (v1-e09-t55).
+# card_markup_whole_sentences: code grows each phrase card.markup underlines to its whole sentence.
+# To go back to 2.0.0 as it was: set 2.0.0 here, delete card_markup_whole_sentences, and delete
+# card.markup's route from model_routing.dev.yaml.
+card_markup_version = "2.2.0"
+card_markup_whole_sentences = true
 # cite_choose_version: the cite.choose version `cut` asks to choose a cite's author and date among those
 # harvested and write its quals (v1-e09-t20, the PM's ruling of 2026-12-15, Q8). Prod's settings refuse it.
 # Set to 1.0.0 because the operator's recordings of 2026-12-17 passed ac2's rule (Q10): on the 30 golden

@@ -33,7 +33,13 @@ from fastapi import FastAPI, Request, Response
 from debate_api.access import RouteAccess, install_gate
 from debate_api.cookies import CookieSealer
 from debate_api.errors import install_error_handlers
-from debate_api.pages import PageRenderer, load_app_script, load_app_stylesheet
+from debate_api.pages import (
+    PageRenderer,
+    load_app_script,
+    load_app_stylesheet,
+    load_cut_script,
+    load_cut_stylesheet,
+)
 from debate_api.routes import register_routes
 from debate_api.state import PilotServices, PilotState
 
@@ -52,14 +58,22 @@ def create_app(services: PilotServices) -> FastAPI:
     """Build the app over `services`: the function's, from its composition root, or a test's own."""
     app = FastAPI(title="Team evidence search", docs_url=None, redoc_url=None, openapi_url=None)
     script, stylesheet = load_app_script(), load_app_stylesheet()
+    cut_script, cut_stylesheet = load_cut_script(), load_cut_stylesheet()
     app.state.pilot = PilotState(
         services=services,
         sealer=CookieSealer(services.cookie_keys),
         renderer=PageRenderer(
-            app_script=script, app_stylesheet=stylesheet, cart_cap=services.card_download.card_cap
+            app_script=script,
+            app_stylesheet=stylesheet,
+            cut_script=cut_script,
+            cut_stylesheet=cut_stylesheet,
+            cart_cap=services.card_download.card_cap,
+            may_cut=services.cutting.may_cut if services.cutting else lambda _session: False,
         ),
         app_script=script,
         app_stylesheet=stylesheet,
+        cut_script=cut_script,
+        cut_stylesheet=cut_stylesheet,
     )
     routes = RouteAccess()
     register_routes(app, routes)

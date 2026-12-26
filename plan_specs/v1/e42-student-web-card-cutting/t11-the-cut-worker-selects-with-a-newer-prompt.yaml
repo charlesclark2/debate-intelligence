@@ -16,55 +16,105 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-25, from v1-e09-t43's review and the PM's rulings of that day: no
   # student gets web cutting, in dev or prod, and it stays off in prod, while the worker selects
-  # with card.select 1.1.0. v1-e09-t49 releases, measures and pins the newer version. This is what
-  # is left for the worker.
+  # with card.select 1.1.0. Amended the same day: v1-e09-t49's version failed the gate, and the coach
+  # chose to wait for v1-e09-t56's. This is what is left for the worker.
   description: >-
+    (PM, 2026-12-25.) **Web cutting for students waits for a better selection.** v1-e09-t49's
+    card.select 1.1.1 failed the promotion gate that day and nothing was pinned. The coach was
+    asked whether students should start with prod's 1.1.0, its passages joined and a note on
+    long cuts, or wait. The coach chose to wait. So this task waits for v1-e09-t56, which looks
+    for a selection that cuts one passage and passes the gate on Sonnet 4.6, and there is no
+    date for it. The earlier fallback, a card.select setting of the worker's own if the baseline
+    was late, is dropped: the baseline reached main on 2026-12-25, and what is missing now is a
+    version that passes.
+    (PM, 2026-12-25, the coach's second answer that day.) **Both faults must be mended first:**
+    prod's cuts that run too long because passages were joined, and its cuts that are too short
+    to use. The coach was shown that a trim of the long ones alone would leave some cards
+    too short, and chose to wait for both. (PM, 2026-12-26.) v1-e09-t56's second step for
+    the short cuts missed its rule on dev, its trim waits, and card.select 1.4.0 with card
+    types, which was to mend both at once, missed as well. (The coach, 2026-12-26.)
+    **Students' cuts may use a newer model outside Amazon,** under the data-use policy's
+    version 1.27, which the coach approved that day. So this task waits for v1-e09-t63,
+    which measures that model, for v1-e42-t14, which lets the worker reach it, and for
+    v1-e42-t13, which pins it. It no longer waits for v1-e09-t56. Passing for one fault is
+    not enough to start this
+    task.
     The worker runs prod's routes and prompts in dev and in prod (ADR-0021 (7)), which is
-    card.select 1.1.0 on Sonnet 4.6 until v1-e09-t49 moves the pins. 1.1.0 often answers with
+    card.select 1.1.0 on Sonnet 4.6 until v1-e42-t13 moves the pins. 1.1.0 often answers
+    with
     several passages, and since v1-e09-t43 the tool keeps everything between them, so a student
     could get a card far too long to use. No cap refuses a long card. The coach alone may try
     web cutting in dev before this task is done, on a build that has v1-e09-t43, as a check and
-    not for cards to use. If v1-e09-t49 pins nothing, this task waits and comes back to the PM.
-    Prod needs two promotions first, v1-e09-t48's baseline and then v1-e09-t49's pins, and
-    school resumes in the second week of January 2027. If the baseline is not on main by Monday
-    2027-01-04, the PM looks again at a faster route, a setting of the worker's own, which would
-    change ADR-0021 (7) and need the coach's yes. It is not part of this task until then.
-    **The worker refuses 1.1.0.** It does not start when the version it would select with is
-    1.1.0 or older, and says why, so an old pin or an old build cannot bring the long cards
-    back.
-    **The budget of $0.75 a cut.** v1-e09-t49's report gives the dearest card's cost with 1.1.1
-    and card.markup 2.0.0. The session shows that a cut, its search and its repairs included,
-    still stays inside the $0.75, and names any golden card that would not. If one would not,
-    the PM rules; the budget is not raised here.
+    not for cards to use. If v1-e09-t63's candidate does not pass, this task goes on waiting
+    and comes back
+    to the PM and the coach. Prod needs one promotion first, the one that carries those pins.
+    **The worker refuses anything less than what passed.** It does not start when all it
+    could select with is 1.1.0 or older, or with only a part of the state v1-e42-t13 pinned,
+    such as a card.select version without a step pinned with it, and it says why. So
+    an old pin or an old build cannot bring back the long cards, or
+    the short ones that failed the gate.
+    **The budget of $0.75 a cut.** v1-e09-t63's report gives the dearest card's cost. The
+    session shows that a cut, its search, any added step and its repairs included, stays inside
+    the $0.75, and names any golden card that would not. It works this out as the budget guard
+    does, by each call's worst case and not by what calls usually cost, since the guard refuses
+    a call that might not fit. In v1-e09-t49 `pf-014`, an article of 132,519 characters, cost
+    $0.2563 in all, but its one repair could have cost up to $0.69, so a cut of it may be
+    refused partway. If a card would not fit, the PM rules; the budget is not raised here.
     **The deploys.** Dev's worker first, then prod's after the promotion that carries the pins.
-    Each must be a build that has v1-e42-t03, v1-e09-t43, v1-e09-t49's pins and this task. The
-    runbook's check of the deployed commit says so and shows how to read the version the worker
-    selects with, and v1-e42-t04's flag on `tub cutting on` confirms that check. When both
-    environments are done, the condition in v1-e42-t04, the runbook and ADR-0021 is marked as
-    met, with the date.
-    **A typed version for the worker: a question, not a build.** The session's report says
-    whether one is worth adding, now or later, and what it would need recorded, and the PM
-    rules. On the saved 1.4.0 answers nothing needed joining, but every one was given a card
-    type, on Sonnet 5.5 or newer, through Anthropic's own API. The worker may call Bedrock
-    alone, and a student may give no type, when 1.4.0 reads as 1.2.0 does and still allows
-    several passages. A type is never guessed. The first pull request that pins a typed version
-    also rewords the two texts in settings.py that say prod selects with one version "whatever
-    the card's type", and v1-e09-t47 comes before any pin that guides kritik.
+    Each must be a build that has v1-e42-t03, v1-e09-t43, v1-e42-t13's pins and this task. The
+    runbook's check of the deployed commit says so and shows how to read what the worker selects
+    with, and v1-e42-t04's flag on `tub cutting on` confirms that check. When both environments
+    are done, the condition in v1-e42-t04, the runbook and ADR-0021 is marked as met, with the
+    date.
+    (PM amendment 2026-12-26.) **Prod's half of v1-e42-t09 is an operator step here.** That task
+    closed when dev was applied and read back. Prod still needs the same five changes, by the
+    runbook's "The coach's cutting commands, and their permissions": the plan, the PM's reading,
+    the apply and the read-back. They may be done after any promotion that carries v1-e42-t09,
+    and at the latest before prod's worker is deployed. They turn nothing on.
+    **If a typed version is what passes** (PM amendment 2026-12-26). This was a question for the
+    session's report, and v1-e09-t56's work since answers most of it. card.select 1.4.0 missed
+    there on 2026-12-26, so none is ready to pin, and this says what to build if one ever is.
+    card.select 1.4.0 would be pinned beside 1.1.0, which stays the version for a cut with no
+    type. The worker then starts with that pair, and **it refuses any job that names no type, or
+    one the pinned version does not guide,** before a model is called, so that 1.1.0 never cuts
+    a student's card. v1-e42-t04 makes the page and the job service ask for the type. A refused
+    job gives back its count and its dollars as v1-e42-t03 rules. A type is never guessed. Once
+    the pair is pinned, the coach's own check in dev follows the same rule. If what passes is an
+    untyped version, none of this is built.
+    The worker is deployed before the tub, because it refuses a type it does not offer. The
+    first pull request that pins a typed version also rewords the two texts in settings.py that
+    say prod selects with one version "whatever the card's type". v1-e09-t47 comes before any
+    pin that guides kritik, and 1.4.0 does not guide it.
+    (PM ruling 2026-12-26, on v1-e42-t04.) **The downloaded file and Copy card are the same
+    card.** The code that writes the Word file puts a mark such as "[credentials unverified]"
+    inside the cite when a field is not confirmed, and Copy card has none. No web card's file
+    carries one today, because the worker writes no credentials yet; they would start with
+    v1-e42-t10. So this goes in before that task's cards do. The worker stops writing those
+    marks into a web card's Word file. The coach's command line cards keep them, and so does
+    every other file the tool writes. A card's banner, its status and the flags in its record do
+    not change, so what is not confirmed is still known.
+    **The card's page names each cite field that is not confirmed** instead, which v1-e42-t04
+    builds. It too shows nothing until v1-e42-t10. If that task finds that it needs something
+    from the worker for this, its report says what is missing, and this task supplies it. Both
+    are in place in an environment before any student has the grant there.
   priority: 2
   constraints:
     packages:
       - debate_workers
       - packages/debate_workers/tests
       - debate_core.application
+      # PM ruling, 2026-12-26: the Word file's cite marks are written here.
+      - debate_core.evidence
       - packages/debate_core/tests
       - docs/adr
       - docs/runbooks
     forbidden:
       - "A recording, or a prompt version, pin or route changed"
       - "A cap that refuses or shortens a long card"
+      - "The cite marks removed from the command line's cards, or a cite field's unverified flag dropped or changed"
       - "The budget of $0.75 a cut raised"
       - "A card type guessed by the model"
-      - "A provider other than Bedrock called by the worker"
+      - "A call sent off Bedrock that v1-e42-t14 does not allow"
       - "A live model call, a deploy or a Terraform apply by a session"
       - "Web cutting turned on in prod, or given to a student in either environment"
   context:
@@ -75,27 +125,45 @@ spec:
       name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
       relation: dependsOn
     - kind: TaskRef
-      name: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+      name: v1-e09-t63-a-newer-models-cards-pass-for-students
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t14-the-cut-worker-reaches-the-newer-model
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t13-the-coachs-prod-card-selection-moves-provider
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The worker refuses to start with card.select 1.1.0 or older and starts with the
-        pinned newer version, by tests shown failing first.
+        The worker refuses to start when all it could select with is card.select 1.1.0 or
+        older, and with only a part of the state v1-e42-t13 pinned, and starts with all
+        of it, by tests shown failing first.
     - id: ac2
       description: >-
-        The report shows, from v1-e09-t49's costs, that a cut stays inside the worker's
-        budget of $0.75, or names what would not and stops for the PM.
+        The report shows, by the budget guard's worst case for each call and from
+        v1-e09-t63's costs, that a cut stays inside the worker's budget of $0.75, or names
+        what would not and stops for the PM.
     - id: ac3
       description: >-
-        Dev's worker is deployed from a build that has v1-e42-t03, v1-e09-t43, v1-e09-t49's
-        pins and this task, and the runbook's check shows the version it selects with; then
-        prod's worker is deployed and checked the same way, after a promotion (operator). No
-        student has web cutting before both are done.
+        Dev's worker is deployed from a build that has v1-e42-t03, v1-e09-t43, v1-e42-t13's
+        pins and this task, and the runbook's check shows what it selects with. Then, after
+        a promotion, prod has v1-e42-t09's permissions applied and read back, and prod's
+        worker is deployed and checked the same way (operator). No student has web cutting
+        before both are done.
     - id: ac4
       description: >-
-        The report answers the question of a typed version for the worker, and the PM's
-        ruling is recorded.
+        Where a typed version is pinned, a job with no type, or with one it does not guide,
+        is refused before any model call and never cut with the untyped version, by tests
+        shown failing first. If an untyped version passed instead, the report says so and
+        this is not built.
+    - id: ac5
+      description: >-
+        A web card's Word file has the same cite as Copy card, with no "[... unverified]"
+        mark, when a cite field is not confirmed, by a test shown failing first. The same
+        card from the command line keeps its marks, its file unchanged, and the stored card
+        still says which fields are not confirmed. The report says what v1-e42-t04 asked
+        the worker for, or that it asked for nothing.
 status:
   phase: Pending
 ---

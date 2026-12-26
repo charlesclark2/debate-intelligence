@@ -64,19 +64,45 @@ spec:
     (PM rulings 2026-12-25, from v1-e09-t43's review.) **No student gets web cutting, in dev or in
     prod, and it stays off in prod, while the cut worker selects with card.select 1.1.0.** With
     passages always joined, 8 of 30 saved 1.1.0 answers grew by more than 3,000 characters, the
-    worst by 9,461 words. v1-e09-t49 measures a newer version and v1-e42-t11 brings it to the
-    worker; no cap refuses a long card. Until then the coach alone may try web cutting in dev,
+    worst by 9,461 words. v1-e09-t49's newer version failed the gate, and on 2026-12-25 the coach
+    chose to wait for a better one: v1-e09-t63 measures one and v1-e42-t11 brings it to the
+    worker; no cap refuses a long card. Until then the coach alone may try web cutting in
+    dev,
     within the caps, on a worker build that has v1-e09-t43, as a check and not for cards to use;
-    nobody is in the card-cutting
-    group meanwhile. So the refusal above says what the flag confirms: in dev, that the deployed
-    worker is a build with v1-e42-t03 and v1-e09-t43; and in prod, or before any student has the
-    grant, that it also selects with a version newer than 1.1.0. ac5's deleted job is one the
+    nobody is in the card-cutting group meanwhile. So the refusal above says what the flag
+    confirms: in dev, that the deployed worker is a build with v1-e42-t03 and v1-e09-t43; and in
+    prod, or before any student has the grant, that it also selects as v1-e42-t11 requires,
+    never with 1.1.0. ac5's deleted job is one the
     coach cuts in dev this way, so this task does not wait for v1-e42-t11.
     (PM amendment 2026-12-25, from v1-e09-t34's report.) The type picker reads the types on offer
     from the prompts themselves, so the tub's image must hold prompts/ before a typed version is
     pinned. scripts/tub_deploy.sh does not ship that folder today; scripts/tub_cut_deploy.sh
     already does for the worker. This task makes tub_deploy.sh ship it, and its deploy refuses
     when the folder is missing.
+    (PM amendment 2026-12-26.) **Where types are offered, the student must choose one.**
+    card.select 1.4.0 and later cut by card type. 1.4.0 missed on prod's Sonnet 4.6 on
+    2026-12-26 (v1-e09-t56) and nothing typed is pinned there. If a typed version ever is, it
+    stands beside 1.1.0, and a cut with no type would still be 1.1.0's, which no student may
+    get. So where the environment has a typed version pinned, the type is no longer optional,
+    whatever the paragraphs above say: the form does not go without one, and the job service
+    refuses a request without one before any count or dollar is taken. The page says in a plain
+    line what each type proves, because a student may not know the words, and it never picks or
+    suggests one. Kritik is not offered until a pinned version guides it, and the page says that
+    such a card cannot be cut here yet. Where no typed version is pinned, as today, there is no
+    picker and nothing changes, so this task does not wait for v1-e09-t56 and tests cover both
+    cases.
+    (PM amendment 2026-12-26.) **The page says where the text goes.** The coach chose to let
+    students' cuts use a newer model through Anthropic's own service, and approved the data-use
+    policy's version 1.27 for it (ADR-0023, amended). Today's planned words say only that an AI
+    model chose the passage. The form also says, in plain words, which company the sentence and
+    the article are sent to and how long it may keep them. The words follow the route that is
+    pinned, so they are never wrong: while it is Bedrock, that Amazon runs the AI and keeps
+    nothing; when it is Anthropic, that Anthropic keeps them for up to 30 days, or longer if its
+    safety checks flag them. The coach reads the words before the first student has the grant.
+    The page also says how to tell the coach about a bad or upsetting card, and has a plain
+    message for a request the AI declined, which v1-e42-t14 gives its own outcome. Deleting a
+    job on the tub does not delete what Anthropic holds, and the delete button's text says so
+    where it applies.
     (PM amendment 2026-12-25, from the rulings on v1-e09-t44.) **Missing text.** After a cut,
     v1-e09-t44 compares the card's passage with the article's own page. It stores in the job
     record the kinds and counts of article text the card lacks, or that the card could not be
@@ -173,8 +199,8 @@ spec:
       description: >-
         `tub cutting on` without the confirming flag changes nothing, writes no audit record and
         says what to check and how: the worker's build has v1-e42-t03 and v1-e09-t43
-        and, in prod or before a student has the grant, it selects with a card.select version
-        newer than 1.1.0. With the flag, cutting turns on. No text says that the coach's
+        and, in prod or before a student has the grant, it selects as v1-e42-t11 requires, never
+        with card.select 1.1.0. With the flag, cutting turns on. No text says that the coach's
         credentials cannot read a cut. By tests shown failing first.
     # PM amendment, 2026-12-25 (v1-e09-t34's follow-up).
     - id: ac7
@@ -188,8 +214,20 @@ spec:
         card could not be or was not checked, and shows no warning for a card that lacks
         nothing. The copied and the downloaded card stay as they are. By tests shown failing
         first.
+    - id: ac9
+      description: >-
+        Where a typed version is pinned, a request with no type, or with one that is not
+        offered, is refused in plain words with nothing counted or charged, by the page and
+        by the job service, and each type offered has its plain line. Where none is pinned,
+        the page and the service behave as before. By tests shown failing first.
+    - id: ac10
+      description: >-
+        The form names the company the text goes to and how long it may keep it, by the
+        pinned route, and says how to report a card; a declined request has its own plain
+        message; and where the text went to Anthropic, the delete button says what it does
+        not delete. By tests for both routes shown failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

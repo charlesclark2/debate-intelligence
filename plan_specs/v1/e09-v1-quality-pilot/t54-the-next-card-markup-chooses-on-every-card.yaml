@@ -1,0 +1,177 @@
+# TASK v1-e09-t54-the-next-card-markup-chooses-on-every-card - The next card.markup never underlines a whole cut, and finds more of the coach's underlining on longer cards
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t54-the-next-card-markup-chooses-on-every-card
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The next card.markup never underlines a whole cut, and finds more of the coach's underlining on longer cards"
+spec:
+  # Filed by the PM, 2026-12-25, from the coach's reading of v1-e09-t49's dev cards and v1-e09-t46's
+  # proposal, both of that day. P2: underlining is one of the two things all card work now aims at.
+  description: >-
+    **Stop at a proposal; the PM rules before any prompt, code or recording.** Two faults in
+    what card.markup underlines, for one new version.
+    **1. The model chooses on every card.** The coach's rule is that a cut never has every word
+    underlined. (PM amendment 2026-12-25.) v1-e09-t58 settles what happens when one does, for
+    any version: the model is asked once more. So this task no longer builds that. It aims at
+    the cause, so that the second question is seldom needed. Dev's new pair left 2 of 30 cards
+    over three quarters underlined, against 5 before (v1-e09-t45), and prod's cuts with 2.0.0
+    had 5 (v1-e09-t55), where the average share was 0.502 and the coach's of the same cuts
+    0.325. The coach has read two pages of such cards and accepted the underlining both times: 3
+    of 8 as they were and 5 after light trimming, then 5 of 9 as they were, 3 after light
+    trimming and 1 not at all because of its cut. So the aim is a choice on every card and not a
+    lower share for its own sake.
+    (PM amendment 2026-12-25.) **Heavy underlining short of every word belongs here too.** The
+    review of the coach's ten real cuts, marked up by 2.0.0, found three cards with 56%, 63% and
+    87% underlined where about 32%, 45% and 43% was right. Beside the amount, one card
+    underlined a sentence that hurts its own claim, two spent underlining on text off the tag,
+    and one missed the words its tag depends on. **What v1-e09-t45's step leaves:** on the 30
+    golden cards, averaged over three samples, 10 are at 56% or more, against 12 with 2.0.0, and
+    on 10 the tool underlines at least 20 points more of the cut than the coach did, against 15.
+    So the step helps with about a third of them and the rest is this task's. The proposal gives
+    both counts for each way it compares, and its pass rule holds the second. It also counts, on
+    dev, the underlined sentences that work against the tag or are off it. The coach has
+    accepted such cards after light trimming, so this is about which sentences are chosen, and
+    never a limit.
+    **A card left with no underlining.** On one of the ten, card.markup's answer was refused
+    twice as unfinished, and the card came out bare. In v1-e09-t45's three samples 2.0.0 on
+    Sonnet 4.6 needed 11 repairs in 90 and lost one card, and the new pair needed none, so dev
+    may be rid of it while prod and students are not. The proposal says from the usage logs and
+    saved answers why the answers stopped and how often, and whether a third try or a saved part
+    of the answer is worth having on Sonnet 4.6. If it is one card in ninety, it may say no.
+    **2. Longer cards.** Inside the tool's cuts, card.markup 2.0.0 finds 66% of the coach's
+    underlining on the ten longer dev cards and 82% on the ten shorter ones (v1-e09-t46). With
+    every word the coach underlined inside the cut, underline F1 on the longer cards would still
+    be about 0.48, against 0.61 on the shorter ones today. The groups were made after the fact,
+    by the length of the coach's cut, so the proposal says how much of the gap comes from that,
+    as v1-e09-t46 did for selection. v1-e09-t46's closing report calls this the larger part of
+    what would be left on longer cards once the cut is right, so it is worth doing whatever
+    happens to selection.
+    **The two pull against each other.** A version that underlines more finds more of the
+    coach's words and chooses less. So the pass rule, proposed before any recording, holds
+    precision and the average share as well as recall, scores the longer and the shorter cards
+    apart, and asks that no recorded cut has every word underlined.
+    **The aim lives in the prompt and in the score, never in a limit.** No code refuses a card,
+    shortens it or takes underlining away from it. The proposal says how often the saved answers
+    of each version underline a whole cut, and on which cuts.
+    **The proposal, from saved answers and free.** For each longer dev card: which of the
+    coach's underlined sentences inside the cut are missed, where they stand and what they are
+    (claim, warrant, impact, setup), and whether the model tires towards the end of a long cut.
+    No held-out card is opened. Then the ways to fix it, each with its cost a card, and one or
+    two to record: new wording, worked examples, the cut marked up in parts, or a model already
+    allowed on that route. Examples were first planned for v1-e09-t19 from caselist cards, whose
+    text may not go into this repository, so they would come from dev cards or be invented, and
+    no card is shown one made from itself or its own article.
+    **What it starts from.** (PM ruling 2026-12-25.) Dev moves to card.markup 2.2.0 on Sonnet
+    5.6 at effort medium with phrases stretched to whole sentences, because v1-e09-t45 met all
+    seven conditions on the 30 cards: underline precision 0.484 to 0.542, recall 0.585 to 0.551,
+    mean share 0.477. That pair, with the step on and v1-e09-t58's second question, is the
+    baseline here, on the cuts dev makes by then. The figures for longer cards above are
+    2.0.0's, so the proposal counts them again for the new pair first. Its recall is lower, so
+    the gap may be wider. The stretching adds underlining and can fill a cut, so a new version
+    is scored after the step. v1-e09-t46 is closed with its step off, so dev's cuts are as they
+    were. Prod stays on Sonnet 4.6 and is pinned to card.markup 2.0.0 by v1-e09-t55.
+    **What it reaches.** Three samples an arm on dev, then the best arm on held-out, as in
+    v1-e09-t26. Dev moves only on the PM's ruling. The proposal says what prod and students' web
+    cuts, which run on Sonnet 4.6 on Bedrock, would need. **Highlighting is out of scope:** its
+    scores are reported and never pick, pass or fail a version. This task records on the
+    golden set's next version (PM ruling 2026-12-26). So it waits for v1-e09-t39, which
+    makes that version and dev's baseline on it. The proposal can be written before then.
+  priority: 2
+  constraints:
+    packages:
+      - prompts/card
+      - prompts/prompts.lock.json
+      - debate_core.application
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - config
+      - docs/data
+    forbidden:
+      - "A prompt, code or a recording before the PM's ruling on the proposal"
+      - "Code that refuses or shortens a card, or removes underlining, because of how much is underlined"
+      - "A released card.select or card.markup version changed"
+      - "A golden label changed, or a golden card's text or a close paraphrase of it in a prompt"
+      - "A held-out card's text or answer opened before the held-out recording"
+      - "The pass rule changed after a recording"
+      - "Work on highlighting, or a highlight score used to pick, pass or fail a version"
+      - "A live model call by a session (the operator records)"
+      - "Dev's or prod's routes, pins or settings moved without the PM's ruling"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t39-more-golden-cards-are-repaired-and-added
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives, from saved answers, each cut with every word underlined and each
+        longer dev card's missed underlining with its likely cause, how much of the gap
+        comes from how the groups were made, the ways to fix it with their cost a card, and
+        a pass rule. The PM rules before anything is built.
+    - id: ac2
+      description: >-
+        What is ruled in is a new version or a step with tests shown failing first. No
+        released version changes, and a test shows that v1-e09-t58's second question still
+        works with it.
+    - id: ac3
+      description: >-
+        The ruled arms are recorded (operator) and read once against the rule, for longer
+        and shorter cards apart, with the number of cuts that have every word underlined,
+        and any move of dev waits for the PM's ruling.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t54-the-next-card-markup-chooses-on-every-card-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A new card.markup version that chooses what to underline on every cut and finds more of the
+    coach's underlining on longer cards, tried under a rule fixed first.
+  goalRef:
+    name: v1-e09-t54-the-next-card-markup-chooses-on-every-card
+  graph:
+    nodes:
+      - id: the-next-card-markup-chooses-on-every-c
+        kind: Task
+        name: Next card.markup
+        description: >-
+          A new card.markup version that chooses what to underline on every cut and finds
+          more of the coach's underlining on longer cards, tried under a rule fixed first.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Next card.markup checks pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, -k, markup]
+status:
+  phase: Pending

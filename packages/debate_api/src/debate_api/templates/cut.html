@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Cut a card · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">
+<script src="{{ cut_js }}" defer></script>{% endblock %}
+{% block main %}
+<h1>Cut a card</h1>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+<p>Give one sentence you want a card to prove. The site finds an article, or uses the one you link. An AI model chooses the passage and writes the tag. The card's words are then checked against the article.</p>
+<p>Check the card and its cite yourself before you use them.</p>
+{% if closed %}
+<p class="notice">{{ closed }}{% if running %} <a href="{{ running }}">See how it is going</a>{% endif %}</p>
+{% else %}
+<p class="cuts-left">You have {{ cuts_left }} {{ "cut" if cuts_left == 1 else "cuts" }} left today.</p>
+<form method="post" action="/cut" class="cut-form" data-tub-cut-form>
+<input type="hidden" name="token" value="{{ token }}" autocomplete="off">
+<div class="cut-field">
+<label for="sentence">Your sentence</label>
+<textarea id="sentence" name="sentence" rows="3" maxlength="{{ sentence_limit }}" required aria-describedby="sentence-help"></textarea>
+<p id="sentence-help" class="help">Up to {{ sentence_limit }} characters. Don't type anyone's name, and don't paste another team's card.</p>
+</div>
+<div class="cut-field">
+<label for="link">Link to an article (optional)</label>
+<input id="link" name="link" type="text" inputmode="url" maxlength="{{ link_limit }}" autocomplete="off" spellcheck="false" aria-describedby="link-help">
+<p id="link-help" class="help">Leave this empty to have the site search for an article.</p>
+</div>
+<div class="cut-field">
+<label for="topic">Topic</label>
+<select id="topic" name="topic" required>
+<option value="">Choose a topic</option>
+{% for topic in topics %}<option value="{{ topic.topic_id }}">{{ topic.label }}</option>
+{% endfor %}</select>
+</div>
+{% if card_types %}<fieldset class="cut-types">
+<legend>What the card should prove</legend>
+{% for value, name, shows in card_types %}<div class="cut-type">
+<input id="type-{{ value }}" name="type" type="radio" value="{{ value }}" required aria-describedby="type-{{ value }}-help">
+<div>
+<label for="type-{{ value }}">{{ name }}</label>
+<p id="type-{{ value }}-help" class="help">{{ shows }}</p>
+</div>
+</div>
+{% endfor %}{% if types_not_offered %}<p class="help">These types can't be cut here yet: {{ types_not_offered }}.</p>
+{% endif %}</fieldset>
+{% endif %}<p>{{ where_the_text_goes }}</p>
+<button type="submit">Cut a card</button>
+<p data-tub-message role="status"></p>
+</form>
+{% endif %}
+<p>If a card looks wrong, show it to your coach on your own screen. This site shows your cuts only to you.</p>
+<h2>Your recent cuts</h2>
+{% if recent %}<p class="help">Each one is kept for 7 days.</p>
+<ul class="result-list">
+{% for cut in recent %}<li class="result">
+<p><a href="{{ cut.href }}">{{ cut.sentence }}</a></p>
+<p class="help">{{ cut.state }}. Asked for {{ cut.asked }}.</p>
+</li>
+{% endfor %}</ul>
+{% else %}<p>You have no cuts from the last 7 days.</p>
+{% endif %}
+{% endblock %}

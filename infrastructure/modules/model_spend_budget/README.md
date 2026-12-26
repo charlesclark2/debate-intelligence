@@ -1,9 +1,9 @@
 # `model_spend_budget` module
 
-The account's model spend budget, `debate-shared-bedrock-monthly`, held to the coach's ceiling. Spec:
+The account's model spend budget, `debate-shared-bedrock-monthly`, held to the coach's plan. Spec:
 [`v1-e05-t16-bedrock-budget-alarm`](../../../plan_specs/v1/e05-model-router/t16-bedrock-budget-alarm.yaml);
 its figures since
-[`v1-e05-t21`](../../../plan_specs/v1/e05-model-router/t21-the-model-budget-is-100-dollars-a-month-in-each-profile.yaml).
+[`v1-e05-t27`](../../../plan_specs/v1/e05-model-router/t27-the-platform-spends-at-most-400-dollars-a-month.yaml).
 Operator steps: [docs/runbooks/aws-account-baseline.md](../../../docs/runbooks/aws-account-baseline.md#the-model-spend-budget).
 
 Called once, from [`bootstrap/organization`](../../bootstrap/organization/budgets.tf): AWS Budgets
@@ -17,12 +17,13 @@ holds that.
 
 | | |
 |---|---|
-| Limit | 200 USD a month: two profiles' worth of the coach's ceiling, which is $100 a month in each profile, dev and prod (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-03) |
-| Notices | Actual spend above $100 (one profile's month), $160 and $200; forecast spend above $200. In dollars, by email to `notification_emails` (the coach's address, from the root's gitignored `terraform.tfvars`) |
+| Limit | 350 USD a month: dev's $250 and prod's $100, web cuts included (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-25). The rest of the $400 is $50 for hosting |
+| Notices | Actual spend above $262.50, $315 and $350 (75%, 90% and 100%); forecast spend above $350. In dollars, by email to `notification_emails` (the coach's address, from the root's gitignored `terraform.tfvars`) |
 | Filter | Service AND usage type, below |
 
 AWS Budgets notifies; it never stops spend. What refuses a call is `models.budget_usd_monthly`
-(`v1-e05-t15`), from the usage log.
+(`v1-e05-t15`), from the usage log. Claude API charges are not in this budget: they are billed to the
+Claude Console account, not to AWS.
 
 ## The filter
 

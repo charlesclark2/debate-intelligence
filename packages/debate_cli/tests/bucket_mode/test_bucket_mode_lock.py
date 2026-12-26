@@ -250,10 +250,16 @@ NEVER_WRITE_A_BUCKET: Final = {
     "tub users disable",
     "tub users enable",
     "tub users remove",
+    "tub users cutting",
+    "tub cutting on",
+    "tub cutting off",
+    "tub cutting status",
+    "tub cutting usage",
     "tub users email-second-factor",
     "usage",
 }
-"""Commands that read a bucket at most. A Secrets Manager or Cognito write is not an evidence bucket's."""
+"""Commands that write no evidence bucket. A Secrets Manager or Cognito write is not one, nor is what
+`tub users remove` deletes from the job table and from web cuts' own result bucket (`v1-e42-t09`)."""
 
 
 def registered_commands(group: Any, prefix: str = "") -> set[str]:

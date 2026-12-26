@@ -161,7 +161,7 @@ from debate_core.application.analytic_texts import AnalyticTextService
 from debate_core.application.article_fetch import ArticleFetch, Closeable
 from debate_core.application.article_service import ArticleService
 from debate_core.application.batch_cut_service import BatchCutService, SpendTally
-from debate_core.application.budget import BudgetRun, RunSpend
+from debate_core.application.budget import BudgetRun, CalendarMonth, RunSpend, UnreadableUsageLog
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.caselist.bucket_run import BucketRun
@@ -226,6 +226,7 @@ from debate_core.application.caselist_sync import (
 from debate_core.application.citation_service import CitationService
 from debate_core.application.claim_reading import ClaimReader
 from debate_core.application.crs_catalog import CrsCatalogRefreshing
+from debate_core.application.cut_jobs.coach import CuttingControl, CuttingSpend
 from debate_core.application.daily_preset_config import (
     DAILY_PRESETS_PATH,
     DailyPresetError,
@@ -244,6 +245,7 @@ from debate_core.application.digest_templates import (
     load_digest_templates,
 )
 from debate_core.application.environment_data_dirs import profile_data_dir
+from debate_core.application.errors import StoreProfileNotConfigured
 from debate_core.application.evidence_profiles import (
     MODEL_PROFILE_SETTING,
     ConfiguredProfile,
@@ -280,11 +282,18 @@ from debate_core.application.landscape_model_stage import (
 )
 from debate_core.application.landscape_run import LandscapeModelMode, LandscapeRunService
 from debate_core.application.landscape_scan import ScanAcceptanceLog
+from debate_core.application.month_spending import (
+    AwsBillReader,
+    MonthNotice,
+    MonthSpendingService,
+    month_notice,
+)
 from debate_core.application.plan_texts import PlanTextService
 from debate_core.application.ports.archive import ArchiveEntry
 from debate_core.application.ports.caller_identity import CallerIdentity
 from debate_core.application.ports.card_edit_log import CardEditEntry
 from debate_core.application.ports.classification_store import NO_MODEL
+from debate_core.application.ports.cut_jobs import CutSpendReader
 from debate_core.application.ports.evidence_store import EvidenceObjectStore, ObjectKey
 from debate_core.application.ports.model_router import ModelRouter, RoutingConfigError
 from debate_core.application.ports.notifier import Notifier, NullNotifier
@@ -301,6 +310,7 @@ from debate_core.application.search_index_publish import SearchIndexPublishServi
 from debate_core.application.search_index_refresh import SEARCH_INDEX_DIRECTORY, SearchIndexRefresh
 from debate_core.application.search_index_store_check import SearchIndexStoreCheck
 from debate_core.application.settings import (
+    EVIDENCE_BUCKET_SUFFIX,
     CaselistTokenBackend,
     ConfigurationError,
     Environment,
@@ -320,6 +330,7 @@ from debate_core.application.sync_runs import (
     SyncRunMonitor,
 )
 from debate_core.application.tub.accounts import AccountAdministration
+from debate_core.application.tub.removal import AccountRemoval
 from debate_core.application.verify_manifest import VerifyManifest
 from debate_core.domain import new_id
 from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
@@ -345,6 +356,7 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
     )
     from debate_core.application.caselist_login import ScheduledLogin, SecretText, TabroomPasswordSecret
     from debate_core.application.cite_choice import CiteChooser
+    from debate_core.application.ports.tub import AccountDirectory, AuditSink
     from debate_core.domain.model_contracts import (
         EmbeddingResponse,
         ModelParams,
@@ -352,6 +364,7 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
         ModelResponse,
         RerankResponse,
     )
+    from debate_core.integrations.cut_jobs import DynamoDbCutJobStore
     from debate_core.integrations.discovery.feed_config import FeedConfig
     from debate_core.integrations.discovery.registry import ProviderRegistry
     from debate_core.integrations.docx_parser import DebateDocxParser
@@ -408,6 +421,9 @@ SERVICE_NAMES: Final[tuple[str, ...]] = (
     "search_index_publish",
     "search_index_store_check",
     "tub_account_administration",
+    "tub_account_removal",
+    "tub_cutting_control",
+    "tub_cutting_spend",
     "verify_manifest",
 )
 """Names of the services this container can build, for `debate-research doctor` to report."""
@@ -725,6 +741,27 @@ def _card_markup_version(settings: Settings, registry: PromptRegistry) -> str:
     return configured
 
 
+def _whole_sentences(settings: Settings, markup_version: str) -> bool:
+    """Whether `cut` grows each underline to its whole sentence: dev's `models.card_markup_whole_sentences`,
+    which prod's settings refuse (`v1-e09-t45`).
+
+    With a `markup_version` that names no sentences there is nothing to grow by, which is refused here,
+    before anything is fetched or asked.
+    """
+    from debate_core.application.card_selection import markup_sentence_rule
+    from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID
+
+    whole_sentences = settings.models.card_markup_whole_sentences
+    if whole_sentences and markup_sentence_rule(markup_version) is None:
+        raise ConfigurationError(
+            "invalid configuration: models.card_markup_whole_sentences is on, and "
+            f"{CARD_MARKUP_PROMPT_ID}@{markup_version} names no sentences to grow the underlining to; set "
+            "models.card_markup_version to 2.0.0 or later, or turn it off",
+            field="models.card_markup_whole_sentences",
+        )
+    return whole_sentences
+
+
 class EvidenceStoreNotConfigured(ConfigurationError):
     """This environment names no evidence bucket, so there is nothing for `store` to talk to.
 
@@ -777,6 +814,11 @@ class SettingsNotConfigured(RuntimeError):
             "this ServiceContainer was built without a settings loader; pass "
             "settings_loader=load_settings, as debate_cli.app.root_callback does"
         )
+
+
+def _tub_accounts_profile(environment: str, profile: str | None) -> str:
+    """The coach's `TubAccounts` profile for `environment`, unless the command named another."""
+    return profile or f"debate-{environment}-tub-accounts"
 
 
 def _utc_now() -> datetime:
@@ -960,6 +1002,7 @@ class ServiceContainer:
     def __init__(self, *, settings_loader: Callable[[], Settings] | None = None) -> None:
         self._settings_loader = settings_loader
         self._instances: dict[str, object] = {}
+        self._paid_call_made = False
 
     @property
     def settings_configured(self) -> bool:
@@ -1437,20 +1480,83 @@ class ServiceContainer:
     def usage_log(self) -> UsageLog:
         """This machine's model usage log, `<data dir>/usage/` (`v1-e05-t07`): what `usage` reads, and
         what every real model call a command makes is recorded in and budgeted against. Each record's
-        cost also goes to :meth:`spend_tally`, which a batch of cuts reads per cut."""
+        cost also goes to :meth:`spend_tally`, which a batch of cuts reads per cut, and the first one is
+        why :meth:`month_notice` looks at the month when the command ends."""
         from debate_core.integrations.models.usage import UsageLog, UsageRecord
 
         tally = self.spend_tally()
+
+        container = self
 
         class _TallyingUsageLog(UsageLog):
             """The usage log, which also tells the spend tally what each call it records cost."""
 
             def append(self, record: UsageRecord) -> Path:
+                container._paid_call_made = True
                 written = super().append(record)
                 tally.record(record.estimated_cost_usd)
                 return written
 
         return _TallyingUsageLog.for_data_dir(self.settings.storage.data_dir)
+
+    def month_notice(self) -> MonthNotice | None:
+        """What a command that made a paid call warns of as it ends (`v1-e05-t27`): this environment's month
+        has reached 75% or 90% of its limit. `None` when the command paid for nothing, when no limit is set,
+        and when the log cannot be read, which the budget guard has already refused calls over."""
+        if not self._paid_call_made:
+            return None
+        try:
+            month = self.usage_log().month_usage(CalendarMonth.of(self.clock()()))
+        except UnreadableUsageLog:
+            return None
+        return month_notice(
+            self.settings.environment.value,
+            month.estimated_cost_usd,
+            self.settings.models.budget_usd_monthly,
+        )
+
+    def month_spending(self, aws_profile: str | None) -> MonthSpendingService:
+        """The month so far over both environments, for `usage --month` (`v1-e05-t27`).
+
+        Each environment's usage log is in its own data directory, by its own profile. An override in this
+        shell moves only the environment the command runs as. Cost Explorer is asked, under `aws_profile`,
+        only when one is given: it charges for each request.
+        """
+        return MonthSpendingService(
+            logs={
+                environment.value: functools.partial(self._usage_log_of, environment)
+                for environment in (Environment.DEV, Environment.PROD)
+            },
+            web_cuts={
+                name: functools.partial(self._web_cuts_of, name)
+                for name in (Environment.DEV.value, Environment.PROD.value)
+            },
+            bill=functools.partial(self.aws_bill, aws_profile) if aws_profile is not None else None,
+            clock=self.clock(),
+        )
+
+    def _web_cuts_of(self, environment: str) -> CutSpendReader:
+        profile = _tub_accounts_profile(environment, None)
+        try:
+            return self._tub_cut_jobs(environment, profile)
+        except StoreProfileNotConfigured as error:
+            # The adapter names the `--profile` of the coach's `tub cutting`, which `usage` does not have.
+            raise StoreProfileNotConfigured(
+                profile, hint="set it up as docs/runbooks/evidence-search.md shows"
+            ) from error
+
+    def _usage_log_of(self, environment: Environment) -> UsageLog:
+        from debate_core.integrations.models.usage import UsageLog
+
+        if environment is self.settings.environment:
+            return UsageLog.for_data_dir(self.settings.storage.data_dir)
+        return UsageLog.for_data_dir(profile_data_dir(environment, bundled_config_root=bundled_config_root()))
+
+    def aws_bill(self, aws_profile: str) -> AwsBillReader:
+        """The AWS bill, read under `aws_profile`. Building it asks for nothing; each reading costs $0.02."""
+        from debate_core.integrations.cost_explorer import CostExplorerBill, build_cost_explorer_client
+
+        return CostExplorerBill(build_cost_explorer_client(profile=aws_profile), profile=aws_profile)
 
     def budget_run(self) -> BudgetRun:
         """This command's one budget run (`v1-e08-t17`): every model router the container builds is given
@@ -1892,6 +1998,7 @@ class ServiceContainer:
             SqliteCardRepository,
         )
         from debate_core.integrations.models.prompt_registry import PromptRegistry
+        from debate_core.integrations.page_blocks import PageTextPassageCheck
         from debate_core.integrations.page_metadata import PageMetadata
 
         settings = self.settings
@@ -1912,14 +2019,16 @@ class ServiceContainer:
             transport=cast(Any, self._instances.get("crossref_transport")),
         )
         guard = StructuredOutputGuard(self._card_model_router(registry), registry)
+        markup_version = _card_markup_version(settings, registry)
         cards = CardService(
             articles=articles,
             snapshots=snapshots,
             selector=CardSelector(
                 guard,
                 select_version=_card_select_version(settings, registry),
-                markup_version=_card_markup_version(settings, registry),
+                markup_version=markup_version,
                 typed_select_version=_card_select_typed_version(settings, registry),
+                whole_sentences=_whole_sentences(settings, markup_version),
             ),
             citations=CitationService(
                 articles=articles,
@@ -1936,6 +2045,7 @@ class ServiceContainer:
             cards=SqliteCardRepository(self.database),
             clock=clock,
             id_generator=ids,
+            passages=PageTextPassageCheck(),
         )
         export = ExportService(articles=articles, clock=clock, render_docx=render_cards_docx)
         return CardCutting(cards=cards, export=export, profiles=profiles, connection=doi_client)
@@ -3445,32 +3555,99 @@ class ServiceContainer:
     def _build_tub_account_administration(
         self, environment: str, user_pool_id: str, profile: str | None
     ) -> AccountAdministration:
+        accounts_profile = _tub_accounts_profile(environment, profile)
+        return AccountAdministration(
+            directory=self._tub_directory(user_pool_id, accounts_profile),
+            audit=self._tub_audit(environment, accounts_profile),
+            clock=self.clock(),
+        )
+
+    def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
+        """`tub users remove`: the account, and its cuts in the job table and the bucket (`v1-e42-t09`).
+
+        Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
+        in an environment whose apply has not given `TubAccounts` the job table yet.
+        """
+
+        def build() -> AccountRemoval:
+            from debate_core.integrations.cognito import PILOT_REGION
+            from debate_core.integrations.cut_jobs import S3CutResultStore, build_result_bucket_client
+
+            accounts_profile = _tub_accounts_profile(environment, profile)
+            return AccountRemoval(
+                directory=self._tub_directory(user_pool_id, accounts_profile),
+                jobs=self._tub_cut_jobs(environment, accounts_profile),
+                results=S3CutResultStore(
+                    build_result_bucket_client(region=PILOT_REGION, profile=accounts_profile),
+                    bucket=f"debate-{environment}-tub-cuts-{EVIDENCE_BUCKET_SUFFIX}",
+                    profile=accounts_profile,
+                ),
+                audit=self._tub_audit(environment, accounts_profile),
+                clock=self.clock(),
+            )
+
+        return self.singleton("tub_account_removal", build)
+
+    def tub_cutting_control(self, environment: str, profile: str | None) -> CuttingControl:
+        """The coach's switch for web cuts in `environment` (`v1-e42-t09`), as `TubAccounts`."""
+
+        def build() -> CuttingControl:
+            accounts_profile = _tub_accounts_profile(environment, profile)
+            return CuttingControl(
+                switch=self._tub_cut_jobs(environment, accounts_profile),
+                audit=self._tub_audit(environment, accounts_profile),
+                clock=self.clock(),
+            )
+
+        return self.singleton("tub_cutting_control", build)
+
+    def tub_cutting_spend(
+        self, environment: str, names_from_pool: str | None, profile: str | None
+    ) -> CuttingSpend:
+        """What web cuts cost in `environment`, with usernames when a pool is named to look them up in."""
+
+        def build() -> CuttingSpend:
+            accounts_profile = _tub_accounts_profile(environment, profile)
+            return CuttingSpend(
+                tallies=self._tub_cut_jobs(environment, accounts_profile),
+                directory=self._tub_directory(names_from_pool, accounts_profile) if names_from_pool else None,
+            )
+
+        return self.singleton("tub_cutting_spend", build)
+
+    def _tub_directory(self, user_pool_id: str, accounts_profile: str) -> AccountDirectory:
+        from debate_core.integrations.cognito import CognitoAccountDirectory, build_cognito_admin_client
+
+        return CognitoAccountDirectory(
+            client=build_cognito_admin_client(profile=accounts_profile),
+            user_pool_id=user_pool_id,
+            profile=accounts_profile,
+        )
+
+    def _tub_audit(self, environment: str, accounts_profile: str) -> AuditSink:
         from debate_core.integrations.cloudwatch_audit import (
             ACCOUNT_CHANGES_STREAM,
             CloudWatchAuditSink,
             build_logs_client,
         )
-        from debate_core.integrations.cognito import (
-            PILOT_REGION,
-            CognitoAccountDirectory,
-            build_cognito_admin_client,
+        from debate_core.integrations.cognito import PILOT_REGION
+
+        return CloudWatchAuditSink(
+            client=build_logs_client(profile=accounts_profile, region=PILOT_REGION),
+            log_group=f"debate-{environment}-tub-audit",
+            log_stream=ACCOUNT_CHANGES_STREAM,
+            create_stream=False,
+            profile=accounts_profile,
         )
 
-        accounts_profile = profile or f"debate-{environment}-tub-accounts"
-        return AccountAdministration(
-            directory=CognitoAccountDirectory(
-                client=build_cognito_admin_client(profile=accounts_profile),
-                user_pool_id=user_pool_id,
-                profile=accounts_profile,
-            ),
-            audit=CloudWatchAuditSink(
-                client=build_logs_client(profile=accounts_profile, region=PILOT_REGION),
-                log_group=f"debate-{environment}-tub-audit",
-                log_stream=ACCOUNT_CHANGES_STREAM,
-                create_stream=False,
-                profile=accounts_profile,
-            ),
-            clock=self.clock(),
+    def _tub_cut_jobs(self, environment: str, accounts_profile: str) -> DynamoDbCutJobStore:
+        from debate_core.integrations.cognito import PILOT_REGION
+        from debate_core.integrations.cut_jobs import DynamoDbCutJobStore, build_dynamodb_client
+
+        return DynamoDbCutJobStore(
+            build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
+            table=f"debate-{environment}-tub-cut",
+            profile=accounts_profile,
         )
 
     def _aws_login_command(self) -> str:

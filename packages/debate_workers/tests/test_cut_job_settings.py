@@ -115,6 +115,11 @@ def root_with(tmp_path: Path, old: str, new: str) -> Path:
         ("[models]", '[models]\naws_profile = "debate-dev"', "models.aws_profile"),
         ("budget_usd_per_run = 0.75", "", "models.budget_usd_per_run"),
         ("[models]", '[models]\ncard_select_version = "9.9.9"', "models.card_select_version"),
+        (
+            "[models]",
+            "[models]\ncard_markup_whole_sentences = true",
+            "models.card_markup_whole_sentences",
+        ),
         ("[models]", '[storage]\ndata_dir = "/tmp"\n[models]', "storage"),
         ("strict_links = true", "strict_links = [", "settings file did not read"),
         ("budget_usd_per_run = 0.75", 'budget_usd_per_run = "S3cret-value"', "budget_usd_per_run"),

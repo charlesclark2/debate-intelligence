@@ -6,8 +6,12 @@
 # modules/cost_allocation_tags below keeps them (v1-e05-t18). Were they inactive, these budgets would
 # report zero, which is the failure mode the test alert in the runbook catches.
 #
-# The model spend budget is the exception: model charges carry no cost allocation tag, so it filters
-# on the services and usage types they are billed under instead (modules/model_spend_budget).
+# There are two exceptions. Model charges carry no cost allocation tag, so the model spend budget
+# filters on the services and usage types they are billed under instead (modules/model_spend_budget).
+# And the account budget below has no filter at all: it counts everything, other projects included.
+#
+# The coach's limit is $400 a month for the whole platform (2026-12-25, v1-e05-t27): $350 for models,
+# which the module watches, and $50 for hosting, which the two environment budgets watch.
 #
 # AWS Budgets notifies; it never stops spend. Hard model quotas arrive with E19.
 
@@ -29,6 +33,9 @@ resource "aws_budgets_budget" "environment_monthly" {
   # OR Project=debate-intelligence" - both environments at once - rather than narrowing it. The
   # legacy CostFilters API has no way to AND two tag filters and the provider exposes no
   # filter_expression, so the project scope is carried by the Environment values being ours.
+  #
+  # Untagged charges are not seen here: model calls, and the weekly run's Fargate charge, which AWS
+  # bills with no tag. `debate-research usage --month --aws` counts both.
   #
   # Failure mode if another project in this account ever adopts an Environment tag: this budget
   # over-counts and alerts early, which is the safe direction. The quarterly check in the runbook
@@ -64,6 +71,49 @@ resource "aws_budgets_budget" "environment_monthly" {
     Name        = "${var.name_prefix}-${each.key}-monthly"
     Environment = each.key
     Purpose     = "monthly-cost-budget"
+  }
+}
+
+# The whole account against the coach's $400 a month (v1-e05-t27), emailed to the coach. No filter, on
+# purpose: a charge that carries no tag of ours still counts. So it also counts the account's other
+# projects, and its notices come early, which is the safe direction. Claude API charges are not in it:
+# Anthropic bills them to the Claude Console account, not to AWS.
+locals {
+  account_budget_name = "${var.name_prefix}-shared-account-monthly"
+}
+
+resource "aws_budgets_budget" "account_monthly" {
+  name         = local.account_budget_name
+  budget_type  = "COST"
+  limit_amount = "400"
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  # 75% and 90% of the $400, in dollars.
+  dynamic "notification" {
+    for_each = [300, 360]
+
+    content {
+      comparison_operator        = "GREATER_THAN"
+      threshold                  = notification.value
+      threshold_type             = "ABSOLUTE_VALUE"
+      notification_type          = "ACTUAL"
+      subscriber_email_addresses = var.model_budget_notification_emails
+    }
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 400
+    threshold_type             = "ABSOLUTE_VALUE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = var.model_budget_notification_emails
+  }
+
+  tags = {
+    Name        = local.account_budget_name
+    Environment = "shared"
+    Purpose     = "account-cost-budget"
   }
 }
 

@@ -217,6 +217,11 @@ class InMemorySnapshotStore:
             raise NotFound("snapshot blob", key)
         self._blobs[key] = replacement
 
+    def lose(self, key: BlobKey) -> None:
+        """Drop a blob its snapshot still names, to test what a caller does without it. Test-only."""
+        if self._blobs.pop(key, None) is None:
+            raise NotFound("snapshot blob", key)
+
 
 class InMemoryCardRepository:
     """Cards in a dictionary, with the same optimistic-concurrency rules as SQLite and DynamoDB.

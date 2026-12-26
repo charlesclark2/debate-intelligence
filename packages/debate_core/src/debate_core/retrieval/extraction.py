@@ -178,6 +178,8 @@ class _Extractor(Protocol):
     @property
     def name(self) -> str: ...
 
+    def is_outdated(self, extractor_version: str) -> bool: ...
+
     def extract(self, fetched: FetchResult) -> ExtractedContent: ...
 
 
@@ -194,6 +196,10 @@ class ContentTypeDispatcher:
     @property
     def name(self) -> str:
         return "content-type-dispatcher"
+
+    def is_outdated(self, extractor_version: str) -> bool:
+        """Whether either extractor made that version under rules it has since changed."""
+        return any(extractor.is_outdated(extractor_version) for extractor in self._extractors.values())
 
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         return self._extractors[document_kind(fetched)].extract(fetched)

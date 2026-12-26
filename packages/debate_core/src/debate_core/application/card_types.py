@@ -45,6 +45,7 @@ from debate_core.domain.provenance import SourcedArtifactMetadata
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.selection_contract import GeneratedCardMarkup, GeneratedCardSelection
 from debate_core.evidence.verification_types import ReasonCode, VerificationResult
+from debate_core.retrieval.passage_check import PassageCheck
 
 __all__ = [
     "CardFailure",
@@ -137,7 +138,9 @@ class CutResult:
     card: Card
     verification: VerificationResult
     metadata: tuple[SourcedArtifactMetadata, ...]
-    """Each model call that shaped the card, in order: `card.select`, then `card.markup`."""
+    """Each model call that shaped the card, in order: `card.select`, `card.extend` when the
+    cut was given a second look (v1-e09-t46) or `card.trim` when a joined cut was asked about (v1-e09-t56),
+    then `card.markup`."""
     reasons: tuple[CardFailure, ...]
     characters_joined: int = 0
     """How many of the snapshot's characters between the passages `card.select` chose the card quotes too,
@@ -145,6 +148,13 @@ class CutResult:
     authors_without_credentials: tuple[str, ...] = ()
     """The cite's authors no page read for it states a credential for (v1-e09-t42). Said beside the card,
     never in its cite."""
+    authors_past_the_credentials_limit: int | None = None
+    """How many authors the cite has, when credentials were looked for only for the first three
+    (v1-e09-t59). Said beside the card, never in its cite."""
+    passage: PassageCheck | None = None
+    """What the page shows between the evidence's first and last words that the card lacks, or why nobody
+    could tell (v1-e09-t44); None when no card was checked. A warning, said beside the card: it changes no
+    status, no reason, no cite and nothing in the document."""
 
     def __post_init__(self) -> None:
         if self.verification.card_id != self.card.card_id:

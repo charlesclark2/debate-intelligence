@@ -1047,3 +1047,85 @@ async def test_a_topic_with_no_earlier_topic_has_no_late_disclosure_line(world: 
     assert result.report.header.late_disclosures is None
     report = (result.directory / "report.md").read_text(encoding="utf-8")
     assert "**Earlier topic:**" not in report and "**Late disclosures:**" not in report
+
+
+# ------------------------------------------------------------------------------------------------
+# Files on the earlier topic from an early tournament, set apart (`v1-e32-t67`)
+# ------------------------------------------------------------------------------------------------
+
+
+def _topics_with_an_early_tournament(*, key: bool) -> str:
+    """Lantern Classic, 09-08's only tournament, on synthetic26's topic a week before its range begins."""
+    keyed = "\n        earlier_topic_files_set_apart: true" if key else ""
+    return f"""\
+schema_version: 1
+topics:
+  - id: policy-earlier-topic
+    event: POLICY
+    label: Earlier policy
+    check_words: [states]
+    caselists:
+      - {{caselist: {CASELIST}, from: 2026-09-01, to: 2026-09-07}}
+  - id: {SYNTHETIC_RUN_TOPIC}
+    event: POLICY
+    taxonomy_version: 1.0.0
+    check_words: [single payer]
+    caselists:
+      - {{caselist: {CASELIST}, from: 2026-09-09, to: 2026-12-31}}
+    tournaments:
+      - caselist: {CASELIST}
+        name: The Lantern Classic
+        spellings: [lantern]
+        from: 2026-09-08
+        to: 2026-09-08{keyed}
+"""
+
+
+@pytest.mark.parametrize("snapshot", [date(2026, 9, 8), NEWEST])
+async def test_an_early_tournaments_other_topic_file_is_in_no_position_team_count_or_trend(
+    world: SyntheticRun, snapshot: date
+) -> None:
+    # By hand: aff-one (Single Payer) and neg-one (States CP) are the tournament's files, so neg-one, the
+    # only Brindle Valley file and the only one reading the States CP, is the other topic's.
+    (world.config_dir / "topics.yaml").write_text(
+        _topics_with_an_early_tournament(key=True), encoding="utf-8"
+    )
+
+    result = await _run(_service(world), snapshot=snapshot)
+
+    newest = snapshot == NEWEST
+    assert result.classification.counts.sources == (3 if newest else 1)
+    assert result.report.header.teams == (2 if newest else 1)
+    assert "states-cp" not in {one.position_id for one in result.report.positions}
+    assert "states-cp" not in (result.directory / "trends.csv").read_text(encoding="utf-8")
+    assert "Brindle Valley" not in (result.directory / "schools.md").read_text(encoding="utf-8")
+    report = (result.directory / "report.md").read_text(encoding="utf-8")
+    assert (
+        "**Other topic:** 1 of 2 files from this topic's early tournaments hold Earlier policy's words in "
+        "tags and headings and none of this topic's, and are in no position, team count or trend here. Files "
+        "holding both topics' words (0) or neither's (0) stay on this topic.\n"
+    ) in report
+    partial = (
+        "compared with 2026-09-02 to 2026-09-08, a partial base: only the 1 of its 2 disclosures its 1 early "
+        "tournament puts on this topic"
+        if newest
+        else "only through its 1 early tournament: this report reads 1 of the snapshot's 2 disclosures, "
+        "theirs on this topic, not the whole week."
+    )
+    assert partial in report
+    assert "Lantern" not in report
+
+
+async def test_without_the_entrys_key_its_other_topic_file_is_counted_and_no_line_is_shown(
+    world: SyntheticRun,
+) -> None:
+    (world.config_dir / "topics.yaml").write_text(
+        _topics_with_an_early_tournament(key=False), encoding="utf-8"
+    )
+
+    result = await _run(_service(world))
+
+    assert "states-cp" in {one.position_id for one in result.report.positions}
+    report = (result.directory / "report.md").read_text(encoding="utf-8")
+    assert "**Other topic:**" not in report
+    assert "its tournament entry (The Lantern Classic) puts on this topic" in report

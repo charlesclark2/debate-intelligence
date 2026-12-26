@@ -143,8 +143,17 @@ finds an account's jobs through the same index, but it runs as the coach's `TubA
 *Amended by the PM, 2026-12-23 (`v1-e42-t03`'s proposal, rulings 3 and 8).* The tub's role also gains
 `dynamodb:ConditionCheckItem` on the job table and nowhere else, because the submission's transaction checks
 the coach's switch without writing it. It gains no delete. `TubAccounts` is limited to the keys its commands
-use, so the coach's credentials can read the switch and the tallies but no sentence, and can change no tally.
-Both are `v1-e42-t09`'s Terraform.
+use, so its commands read the switch and the tallies and never a cut, and it can change no tally. Both are
+`v1-e42-t09`'s Terraform.
+
+*Corrected 2026-12-26 (`v1-e42-t04`, from the PM's review of `v1-e42-t09`).* This paragraph used to say that the
+coach's credentials can read no student's sentence. The permission set refuses every read of a job, and a delete
+that asks for the old item. But DynamoDB can also return an item when a delete's condition fails, and gives a policy
+no way to forbid that. So the commands never read a cut, but a delete written by hand could return one, sentence
+included, to someone who holds the coach's credentials. No permission changes for it.
+
+*Built 2026-12-26 (`v1-e42-t04`).* The tub's role gains the two deletes: `dynamodb:DeleteItem` on the job table and
+`s3:DeleteObject` on the result bucket's `jobs/` objects, each in a statement of its own.
 
 *Added by the PM, 2026-12-23 (ruling 7 on the same proposal).* `tub users remove` on an account whose cut is
 running signs the account out, keeps it from signing in or asking for another cut, and says plainly that the
@@ -190,6 +199,10 @@ in dev, $8 and $90. The two can then never pass $10 and $100 together, though ne
 ledger. The month-to-date allowance does not apply to the web's slice: on the first of a month it would be
 about $1, enough for one job, and the $3 day already limits a runaway.
 
+*Amended 2026-12-26 (`v1-e05-t27`, the coach's decision of 2026-12-25).* The whole platform has $400 a month.
+Dev's figure is now $250 a month and $30 a day, so its command line has $240 and $28. The web's slices, the
+caps above and all of prod's figures stay as they are.
+
 **What a student sees:**
 
 | Situation | Message |
@@ -219,6 +232,9 @@ other job, so a job that dies needs nothing to notice it. The dollars and counts
 starts and before each article. Switching off therefore stops new jobs at once, and a running job ends
 before its next article. If the switch is missing, cutting is off. `tub cutting usage` prints jobs and
 dollars per day and per account. It cannot print a sentence, because it does not read one.
+
+*Amended by the PM, 2026-12-25 (`v1-e42-t09`'s Q1).* `tub cutting on` changes nothing without `--worker-checked`, by which
+the coach says that the deployed worker's build was checked. `off` and `status` never ask.
 
 *Amended by the PM, 2026-12-23 (ruling 6 on the same proposal).* `usage` also shows each account's username,
 looked up when the command runs and stored and logged nowhere. A removed account shows its id, and if the
@@ -326,13 +342,16 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
 
 1. **The worker uses `config/model_routing.prod.yaml` and the promoted prompts in dev and in prod.** Today
    that is Bedrock only: Haiku 4.5 reads the sentence (`search.claim` 1.0.0), and Sonnet 4.6 selects
-   (`card.select` 1.1.0) and marks up (`card.markup` 1.1.0).
+   (`card.select` 1.1.0) and marks up (`card.markup` 2.0.0, since `v1-e09-t55`; 1.1.0 until then).
    **No student gets web cutting, in dev or in prod, and it stays off in prod, while the worker selects with
    `card.select` 1.1.0** (the PM's rulings of 2026-12-25). Since `v1-e09-t43` a cut keeps everything between its passages, and
    on 1.1.0 that made 8 of 30 saved cuts more than 3,000 characters longer, the worst by 9,461 words.
    [`v1-e42-t11`](../../plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml)
-   brings the worker a newer version. No cap refuses a long card. Until then the coach alone may try it in dev,
-   on a worker build that has `v1-e09-t43`, as a check and not for cards to use.
+   brings the worker a selection that cuts one passage, once
+   [`v1-e09-t56`](../../plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml)
+   has found one that passes the promotion gate. `card.select` 1.1.1 failed it on 2026-12-25 (`v1-e09-t49`), and the
+   coach chose that day to wait for a better version, with no date. No cap refuses a long card. Until then the coach
+   alone may try it in dev, on a worker build that has `v1-e09-t43`, as a check and not for cards to use.
 2. **Why dev does not use dev's routes.** Dev's `card.select` runs on Anthropic's own API, with Sonnet 5.5.
    Using it would put a second provider's key in AWS and send a sentence outside the retention setting in
    (5). It would also make the dev journey test something students will not get.
@@ -342,7 +361,8 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
    type picker. One function in `debate_core`, `offered_card_types`, says which types may be offered. The page
    asks it before it shows the picker, and the worker asks it before it cuts. It reads them from the pinned
    version's own text: for `card.select` 1.4.0 they are uniqueness, link, internal link, impact and answers.
-   Kritik joins when a version with a kritik paragraph is pinned (`v1-e09-t24`), with nothing changed here.
+   Kritik joins when a version with a kritik paragraph is pinned (`v1-e09-t24`), with nothing changed here. Point 7
+   says what has to come first.
    Until then a kritik card is cut with the untyped version.
 4. **How types reach students.** A promotion pins the typed version, with a report of its own that passes the
    gate ([the runbook](../runbooks/prompt-promotion.md#promoting-a-typed-cardselect-version)). The worker and the
@@ -354,6 +374,19 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
 5. **Added 2026-12-24 (rulings on `v1-e09-t35`): web cutting stays on Bedrock.** Before the coach's command line may move
    to another provider in prod, the web gets its own routing file and prompt pins, and the worker then reads those
    instead of prod's. [ADR-0023](0023-which-provider-runs-the-card-prompts-in-prod.md) records the decision.
+6. **Added 2026-12-26: a student's cut may leave Bedrock, under policy version 1.27,** which the coach approved that day.
+   In each environment points 2, 4 and 5 stand until that version is on its branch. After it, the two card prompts and
+   their repairs may go to Claude through Anthropic's own service, on a state that has passed the gate, and the command
+   line and the web keep one routing file. Bedrock's mode `none` in (5) then covers the reading of the sentence only.
+   [ADR-0023's amendment](0023-which-provider-runs-the-card-prompts-in-prod.md#amendment-2026-12-26-a-students-web-cut-may-leave-bedrock)
+   gives the terms, the sign-in and the limits.
+7. **Added 2026-12-26 (`v1-e09-t47`): no type reaches students on a version nobody measured for it.** The promotion gate
+   refuses a typed version that guides a card type with no scored golden case in that version's own report. The golden set
+   has no kritik case today, so no version that guides kritik can be promoted. Two things clear the refusal: cases of that
+   type in the golden set and a new report, or a version that does not guide the type. The `coach-approved` label does
+   not, and `v1-e09-t24`'s separate kritik cards do not count, because its paragraph was drafted from them. The gate also
+   refuses a card report made with the whole-sentence step while prod runs without it, or the other way round. A report
+   made as prod underlines clears that one ([the runbook](../runbooks/prompt-promotion.md#what-the-check-does), step 9).
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

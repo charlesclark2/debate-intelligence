@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml`](../../plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t69-a-report-says-what-each-position-argues` |
-| Session status | PARTIAL (ac3 is measured and inside the budget; it is over the headroom, so it waits for the PM's ruling) |
+| Session status | COMPLETE |
 
 ## Summary
 
@@ -16,9 +16,9 @@ opens the position's page. The text comes from the taxonomy the report was count
 in the bundle changes, the CSVs included. The bundle scan reads every new line, and a school named in a
 description stops the publish.
 
-**ac3 is measured and waits for the PM**, so the Goal stays `InProgress`. The newest Policy report's heaviest
-page is inside the budget, but not inside the headroom the PM asked about, and the ruling was to stop
-there. The new lines add 118 bytes to that page; it was over the headroom without them.
+**Every criterion passes**, and the Goal is `Succeeded`. On the newest Policy report the lines add 7,955 bytes
+to `report.md` and 10,978 to `schools.md`. Its heaviest page is 146,051 bytes, inside the budget of 153,600,
+and its heaviest report part is 103,098, inside the 25% headroom.
 
 **The PM should look first at three things:**
 
@@ -34,7 +34,7 @@ there. The new lines add 118 bytes to that page; it was over the headroom withou
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-report-says-what-each-position-argues` (Position lines) | Done | Its command passes: 398 passed. ac3's real figure waits for the operator |
+| `a-report-says-what-each-position-argues` (Position lines) | Done | Its command passes: 398 passed. ac3's figures are the operator's |
 
 ## Acceptance criteria
 
@@ -42,7 +42,7 @@ there. The new lines add 118 bytes to that page; it was over the headroom withou
 |---|---|---|
 | ac1: each position entry in `report.md` and each position page carries its description once, one without a description carries no line, nothing else changes, by tests shown failing first | PASS | `test_render_position_lines.py`, 3 tests. Red before the code: **3 failed**, each at its assertion (no line in `report.md`, none on a page, `report.md` unchanged). Then **3 passed**. The first test removes only the new lines from the new bundle and gets the old one, all eight files, byte for byte |
 | ac2: the scan reads the new lines, and a planted school name stops the publish, by a test shown failing first | PASS | `test_a_school_named_in_a_positions_description_stops_the_publish`, 2 cases. Red before the code: **2 failed**. Red again with the lines printed and the scan as it was: **2 failed**, the CP case with no hit at all. Then **2 passed**: refused with `SCAN_HITS_NOT_ACCEPTED`, and the bucket empty |
-| ac3: the bytes added to the newest policy report and its heaviest page, within the budget | PARTIAL | Operator, 2026-12-26: `report.md` +7,955 bytes, `schools.md` +10,978; heaviest page a position page, 146,051 bytes with the lines and 145,933 without; budget 153,600, **kept**. Left open because the page is over the headroom, which the PM ruled is a stop |
+| ac3: the bytes added to the newest policy report and its heaviest page, within the budget | PASS | Operator, 2026-12-26, on hspolicy26's stored report of 2026-12-15: `report.md` +7,955 bytes, `schools.md` +10,978; heaviest page a position page, 146,051 bytes with the lines and 145,933 without; budget 153,600, **kept**. Closed by the PM's ruling of that day |
 | Node: `pytest packages/debate_core/tests -k "landscape and (render or report or scan)"` | PASS | `hard_stop.py 115 .venv/bin/python -m pytest -n 4 -q …` → **398 passed** in 36.5 s |
 | An older stored report renders as it does now | PASS | `test_landscape_pages_golden.py` passes. No golden page or golden bundle file changed, and `pages.py` was not touched |
 
@@ -173,7 +173,8 @@ not part of ac3. The coach's wordings are a later taxonomy change, so none chang
 **The PM's second rulings of 2026-12-26, at `00576d9`.** ac3 closes on the operator's output, since its words
 are "within the page budget". The headroom is 25%, `HEADROOM = 0.25` in
 `packages/debate_api/tests/test_landscape_pages.py`; the 10% was a mistake. The heaviest report part is
-measured once more, and a part over 115,200 bytes goes to the new task and does not reopen ac3. The PM
+measured once more, and a part over 115,200 bytes goes to the new task and does not reopen ac3. It is
+103,098 bytes with the lines and 98,610 without, so it is 12,102 under that limit (32.9% free). The PM
 files a task to keep position pages inside the budget, before `v1-e32-t70`. The scan does not change.
 
 ### For the position-page task: how fast the heaviest page grows
@@ -313,6 +314,15 @@ kept`. Send the PM all four. On a line starting `STOP`, send that instead.
 ```text
 bytes added: report.md 7,955, schools.md 10,978
 heaviest page: a position page, 146,051 bytes with the lines, 145,933 without
+page budget: 153,600 bytes, kept
+```
+
+**Second result, run by the operator on 2026-12-26, with the two lines**
+
+```text
+bytes added: report.md 7,955, schools.md 10,978
+heaviest page: a position page, 146,051 bytes with the lines, 145,933 without
+heaviest report part: 103,098 bytes with the lines, 98,610 without
 page budget: 153,600 bytes, kept
 ```
 

@@ -6,11 +6,11 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t56-one-passage-selection-that-passes-on-prods-model` |
-| Session status | IN PROGRESS: the second look missed its rule on dev and stops; the trim is built and waits; the rule for `card.select` 1.4.0 on prod's model is committed, and its recording waits for the PM's go <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: the second look missed its rule on dev and stops; the trim is built and waits; the rule for `card.select` 1.4.0 on prod's model is approved, and its three dev samples have the PM's go <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**`card.select` 1.4.0 with card types is next, on prod's own Sonnet 4.6. Its pass rule is committed, nothing is recorded, and the PM's go is needed.**
+**`card.select` 1.4.0 with card types is next, on prod's own Sonnet 4.6. Its pass rule is approved as committed, and the PM has given the go for three dev samples. Nothing is recorded yet.**
 [The third arm](#the-third-arm-cardselect-140-on-prods-model) has the rule, its cost and what a pass would still need. Nothing is pinned.
 
 **The second look missed its rule on dev and stops there, by the PM's ruling.** It was recorded on 2026-12-26, three samples on Sonnet 4.6, for
@@ -290,6 +290,9 @@ The worst case is the budget guard's own pricing, run on every trim call with it
 | 2026-12-26 | PM | The trim waits, since a new selection would change the cuts it starts from |
 | 2026-12-26 | PM | Ranges written backwards: the fault is recorded and counted in the 36 looks. It is fixed, with a failing test first, only if the step is used again |
 | 2026-12-26 | PM | Next is `card.select` 1.4.0 with card types on prod's Sonnet 4.6 route: 20 dev cards, cuts only, three samples. The pass rule comes first, then a stop for the go |
+| 2026-12-26 | PM | `card.select` 1.4.0's pass rule is approved as committed in `cd4ddfd`. All nine conditions must hold. LD, PF and Policy are reported, not judged. The rule does not change once the recording starts |
+| 2026-12-26 | PM | Its cap is $2.00 a sample, below the guard's worst case of $12.39 |
+| 2026-12-26 | PM | The go for its three dev samples, once, before `v1-e09-t19` settles the answers paragraph. The 8 answers cards and the 12 others are also reported apart, for information. Then stop: no held-out, pin, web page or prompt change without a new ruling, whether it passes or misses |
 | 2026-12-26 | PM | Each recording command carries a daily limit of $30 and a monthly limit of $120 for that command only. No config changes |
 
 ## Addendum: the cuts that are too short
@@ -611,7 +614,7 @@ the same model. **All nine must hold:**
 |---|---|---|
 | Expected | About $0.50, from 1.1.0's saved answers on the same cards | About $1.50 |
 | The guard's worst case | $12.39: every answer and every repair runs to 16,384 tokens | $37.16 |
-| **The cap I recommend** | **$2.00** | **$6.00** |
+| **The cap, as approved** | **$2.00** | **$6.00** |
 
 * **The worst case is this high because `card.select` has no 2,048-token limit,** as the two second steps have. The longest saved 1.1.0 dev answer is 614 tokens. The figure is the
   guard's own pricing, from the finished command run offline on the real cards with a stand-in for the model.
@@ -635,9 +638,9 @@ the same model. **All nine must hold:**
 6. **A ruling on the answers paragraph.** 1.4.0 asks an answers card for every reason and piece of evidence. The coach ruled on 2026-12-26 that such a card stops once its claim is proved, and
    `v1-e09-t19` plans to change that paragraph. 8 of the 20 dev cards are answers cards. So a pass here would be for words already due to change.
 
-### The command, not to be run before the PM's go
+### The command
 
-**The PM has not given the go for this recording.** One block, three samples one after another, about 8 minutes in all at the second look's pace. It stops at the first failure and never records a sample that exists.
+**The PM gave the go on 2026-12-26, for one run.** One block, three samples one after another, about 8 minutes in all at the second look's pace. It stops at the first failure and never records a sample that exists.
 I ran it with stand-ins for `aws` and the recording: it stops at a failed sample, refuses an existing one, and prints its success line only after all three.
 
 ```bash
@@ -650,6 +653,8 @@ if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif en
 
 ### Questions on the third arm
 
+All three were answered on 2026-12-26 as recommended ([the rulings](#rulings)).
+
 1. **Is the pass rule approved as committed?** I recommend yes, with LD reported and not judged.
 2. **Is a cap of $2.00 a sample approved, below the guard's worst case of $12.39?** I recommend yes.
 3. **Is it recorded now, or after `v1-e09-t19` settles the answers paragraph?** I recommend now. It costs about $1.50 and shows whether Sonnet 4.6 can follow a card type at all, and
@@ -659,7 +664,7 @@ if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif en
 
 | Node | Status | Notes |
 |---|---|---|
-| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, the trim and the second look, both switched off, with their words locked and their rules committed. The second look was recorded on dev and missed. The rule for `card.select` 1.4.0 is committed. Waiting: the PM's go to record it |
+| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, the trim and the second look, both switched off, with their words locked and their rules committed. The second look was recorded on dev and missed. The rule for `card.select` 1.4.0 is committed. Waiting: its three dev samples, which have the PM's go |
 
 ## Acceptance criteria
 
@@ -667,7 +672,7 @@ if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif en
 |---|---|---|
 | ac1: the proposal, and a ruling before anything is built | PASS | [The proposal](#the-proposal), [the addendum](#addendum-the-cuts-that-are-too-short) and [the rulings](#rulings). Each step was built after its ruling |
 | ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing. `test_labelled_second_look.py`: 14 of 28 failed against one with no stop, no limit and no check of what it is asked about, and 5 of 31 against the narrower label rule the PM then widened. All pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and `card.extend` 2.0.0 and changes no entry. No pin moves |
-| ac3: recorded on Sonnet 4.6 and read once against the rule | FAIL for the second look, NOT RUN for the trim | [The result](#the-second-looks-result-on-dev): the second look misses conditions 1, 3, 4 and 6. The trim waits for the PM's word, and [`card.select` 1.4.0](#the-third-arm-cardselect-140-on-prods-model) for the PM's go |
+| ac3: recorded on Sonnet 4.6 and read once against the rule | FAIL for the second look, NOT RUN for the trim | [The result](#the-second-looks-result-on-dev): the second look misses conditions 1, 3, 4 and 6. The trim waits for the PM's word, and [`card.select` 1.4.0](#the-third-arm-cardselect-140-on-prods-model) for its recording |
 | ac5: the gate refuses a pinned card prompt its class's named report did not measure, and today's manifest gets the same verdict | PASS | The `test_compare_evals*` files, with the cases for this shown failing first. The gate's verdict against `origin/main` is unchanged, a pass |
 | ac6: the second look built as ruled, its committed rule with the one-sample limit, and each step's dev result | NOT RUN in part | Built, and its dev result is given: it missed, and held-out was not opened. The trim's dev result is still to come. The label rule misreads a range written backwards, as the result says |
 | ac4: the decision recorded, and the pins moved together if one passed | NOT RUN | Follows ac3 |
@@ -747,7 +752,7 @@ corrected after a recording.
 
 ## Deviations from the spec
 
-**The third arm is not in the spec yet.** The spec names two steps after 1.1.0's cut. The PM's ruling of 2026-12-26 puts `card.select` 1.4.0 next, and the spec needs that amendment.
+**The third arm is not in the spec yet.** The spec names two steps after 1.1.0's cut. The PM's ruling of 2026-12-26 puts `card.select` 1.4.0 next, and the PM adds it to the spec in the next batch.
 
 The spec still names the caps of $2.00, $3.40 and $18.50. The PM raised them on 2026-12-26 to $2.05, $3.45 and $18.70.
 
@@ -775,7 +780,7 @@ the script the recordings run, so I synced again to `9dc5c3f`. Three files confl
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-None now. [The next recording](#the-command-not-to-be-run-before-the-pms-go) waits for the PM's go. The three dev samples of the second look were recorded on 2026-12-26 for $0.8452 ($0.2788, $0.2834 and $0.2829), under a cap of $2.05 each. The answers are in
+[The next recording](#the-command) has the PM's go. The three dev samples of the second look were recorded on 2026-12-26 for $0.8452 ($0.2788, $0.2834 and $0.2829), under a cap of $2.05 each. The answers are in
 `~/.debate-intelligence/t56-second-look`. The coach's own 20 cuts are not recorded, because the conditions before them did not hold.
 
 ## Follow-up work

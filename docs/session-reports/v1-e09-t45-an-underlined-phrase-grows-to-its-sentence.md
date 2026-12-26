@@ -6,17 +6,17 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t45-an-underlined-phrase-grows-to-its-sentence.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t45-an-underlined-phrase-grows-to-its-sentence.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t45-an-underlined-phrase-grows-to-its-sentence` |
-| Session status | PARTIAL, waiting for the PM's go before held-out <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL, stopped for the PM: held-out samples 4 and 5 were recorded before the go <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The rule is written and committed (`507aace`), and it meets all five dev conditions, two of them with no room to spare.** Nothing on held-out has been
-recorded or opened. The step is off unless asked for, and dev and prod are unchanged.
+**The rule is written and committed (`507aace`), and it meets all five dev conditions, two of them with no room to spare.** Held-out samples 4 and 5 were
+recorded [before the PM's go](#held-out-samples-4-and-5-ran-before-the-go). The step is off unless asked for, and dev and prod are unchanged.
 
 * **On dev,** precision goes from 0.473 to 0.519, recall from 0.606 to 0.567, F1 from 0.489 to 0.493 and the average share underlined from 0.574 to 0.489.
   These are v1-e09-t26's figures for the lead, as expected: the cards and answers are the same.
 * **The coach's rule is broken once in 60 marked cards.** `ld-009`, sample 4, has every word underlined after the step and 67% before it.
-* **Waiting for the PM:** the two questions below, and the go for held-out.
+* **Waiting for the PM:** whether those two samples stand, and sample 6.
 
 ## The rule
 
@@ -105,7 +105,27 @@ The budget guard refuses a call when what the run has spent, plus the most that 
 * **How it was worked out:** the guard's own prices, the 60 saved dev answers, v1-e09-t26's five Sonnet 5.5 repairs, and the held-out cut lengths already in the
   committed 2.0.0 reports. No held-out text was opened. The longest held-out cut is 8,849 characters and the longest on dev is 3,911, so its figure is an estimate.
 
-## Questions for the PM
+## Held-out samples 4 and 5 ran before the go
+
+Charlie ran the block on 2026-12-25, from 21:24 to 21:29. The PM had not yet read the rule and the dev figures, so the go the spec asks for was missing. The session had
+put the runnable block in its message beside the warning to wait. It should have held the block back until the go.
+
+* **The rule is the committed one.** `507aace` is from 21:16, the first held-out answer from 21:24, and no code, test, prompt or config file has changed since.
+* **Recorded:** samples 4 and 5, ten cards each, `exit=0`, no repair, no refusal and no unsupported text. Sample 6 was not started: the block stopped because $3.96 was
+  left, under its $4.25.
+* **Which block:** the second version, with a daily limit of $30 and the normal monthly one. Each sample's cap was $1.25, which the PM had not ruled on.
+* **What has been seen:** the lines the block prints, which give each sample's selection F1, underline recall and read-text completeness, with and without the step. The
+  session has not opened the reports or answers, compared them with the baseline, or worked out any condition.
+* **What this closes:** the rule can no longer change (the spec's forbidden list), so question 1's option A is gone for this test.
+
+**For the PM: do the two samples stand?**
+
+* **A. They stand, and sample 6 is recorded with the same block.** Then the seven conditions are read once, on all 30 cards. Recommended: the rule was fixed before any
+  answer, and the late go changed nothing that was tested. The ruling should rest on the rule and the dev figures, not on the held-out lines already printed.
+* **B. Stop here.** Dev stays on 2.0.0 and the step is removed.
+* **Not an option:** throwing the two away and recording again. That would be a second try on held-out.
+
+## Questions for the PM, as asked at the first stop
 
 1. **A card with every word underlined.** The rule cannot change once held-out is recorded, so this needs a ruling first.
    * **A. Add one line to the rule now, and score dev again (free):** when growing would leave no word of the card bare, that card keeps the model's own
@@ -124,7 +144,7 @@ The budget guard refuses a call when what the run has spent, plus the most that 
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1: the rule is committed with tests shown failing first, before any held-out answer; its dev figures are here; with the step off every committed report still replays | Partly done | `507aace`. Red first: 6 of the 7 rule cases and the evaluation's test failed against a step that did nothing. "Already whole" passed, as it should. Dev figures above. The 12 committed reports that hold dev cards only each replayed as they did. **Not run yet:** the other 12 that replay also hold held-out cards, so they wait for the go |
-| ac2: the PM's go, three held-out samples, the seven conditions read once | NOT RUN | Waits for the go |
+| ac2: the PM's go, three held-out samples, the seven conditions read once | NOT RUN | Two of three samples are recorded, before the go. No condition has been read |
 | ac3: the ruling on dev, or the step removed | NOT RUN | Waits for ac2 |
 | Node: `pytest tests/evals/card_spans packages/debate_core/tests/evidence -k "markup or sentence"` | NOT RUN | Run at the end. Both changed test files pass, and so does all of `tests/evals/card_spans` (644) |
 
@@ -157,7 +177,7 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 ## Deviations from the spec
 
-None.
+* **Held-out samples 4 and 5 were recorded before the PM's go.** [What happened, and the choice for the PM](#held-out-samples-4-and-5-ran-before-the-go).
 
 ## Decisions and assumptions
 
@@ -168,6 +188,8 @@ None.
 ## Operator follow-ups
 
 ### Held-out, Sonnet 5.6 at medium, after the PM's go only
+
+**Samples 4 and 5 are done. Do not run this again before the PM rules.** Run after that, it reuses both and asks only for sample 6.
 
 About 10 minutes and $1.05 for all three samples, going by dev. Each sample is capped at $1.25, waiting on question 2, and starts only with $4.25 left, which keeps $3
 for the coach. **The limits:** Charlie allows up to $30 of model spend on 2026-12-25.

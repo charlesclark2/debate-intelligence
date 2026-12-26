@@ -26,10 +26,12 @@ or `TF_*` override. **No prod step runs on a Wednesday**, the cloud run's day.
      the promotion's plan holds only the promotion's changes.
    * The dev preview deployed and looked at on a phone ([deploy](team-website.md#deploy-the-dev-preview),
      [smoke check](team-website.md#smoke-check-the-dev-preview)).
-2. **The hold.** The PM holds merges into `dev` from the reading of `validate-dev` until the merge,
-   the refresh bot's pull request included. Every merge into `dev` is followed by a refresh pull
-   request, so a merge moves the head twice, and each new head waits for its own pre-release and
-   validation.
+2. **The refresh pull request, then the hold.** The hold starts with one merge still to make: the
+   open **Refresh generated files** pull request. `ci` on a pull request into `main` refuses a stale
+   `ROADMAP.md` or `docs/README.md`, which every task merge into `dev` leaves behind. So merge that
+   pull request first, wait for the new head's pre-release, and only then read `validate-dev`, on
+   that head. From there until the promotion merges, the PM holds every merge into `dev`: each one
+   moves the head, needs another refresh, and starts this step again.
 3. **The gates** on the promotion pull request:
    * `ci`, which on a pull request into `main` runs the whole selection;
    * `promotion-source` and `back-merge`;
@@ -433,3 +435,23 @@ Dates and results only: no account ids, no user names (this repository is public
 | The hand publish (`v1-e40-t16`) | | |
 | The spend names (`v1-e05-t20` step 7) | | |
 | `v1-e40-t07`'s prod probe (optional) | | |
+
+## The promotion of 2026-12-24
+
+Moved up from 2026-12-25 on the coach's word. Dates are Chicago time.
+
+| Step | Date | Result |
+|---|---|---|
+| The refresh pull request | 2026-12-24 | #1104 merged after the first read of `validate-dev`, so the checks were read again on the new head. Step 2 above now puts it first. |
+| The head | 2026-12-24 | PASS. `c026af0e`, `v1.1.0-dev.597`, validated. |
+| The merge | 2026-12-24 | #1111 merged into `main` as `f325570`, a merge commit. |
+| The next version | 2026-12-24 | #1112: `dev` builds are `v1.2.0-dev.N` from here. |
+| The release check | 2026-12-24 | PASS on all eight lines, at `f325570`. |
+| The stable tag | 2026-12-24 | PASS. `v1.1.0` on `f325570`, published by run 51716050073 ([v1-e09-t06's record](../session-reports/v1-e09-t06-packaging-release.md#pm-record-2026-12-25-v110-is-tagged-published-and-installed)). |
+| `v1-e09-t08` block 4, prod's first cut on the stable build | 2026-12-25 | PASS. `VERIFIED`, both card prompts on Sonnet 4.6, $0.0564 ([the record](../session-reports/v1-e09-t08-card-selection-routes-to-sonnet-4-6.md#pm-record-2026-12-25-prods-first-cut-passed-and-the-task-is-succeeded)). |
+| `v1-e42-t08` prod, the cut worker | 2026-12-25 | PASS. `17 added, 4 changed, 0 destroyed`, then `2 added, 0 changed, 0 destroyed`, as the plans the PM read. The read-back, the settings and 14 role checks are as expected ([the record](cut-worker.md#what-to-record)). Cutting stays off. |
+| `v1-e39-t37` prod, the tub's temporary storage | 2026-12-25 | PASS. In the cut worker's first apply; reads back `10240`, `Successful`. |
+| Prod's tub, deployed from the promoted `main` | 2026-12-25 | PASS. `f325570`, `sha256:750d5bf5492cfeaa2fd2b37d57485d53177d7e910cf3137d9834ae397b4f2b50`, `/healthz` ok. The coach signed in, searched and opened a card. Prod's function now reads index format 5, so the rule that nothing publishes prod's index before this deploy is met. |
+| Accounts in prod's tub | 2026-12-25 | The coach has one. Student accounts wait for `v1-e39-t38`. |
+| Prod's weekly run | | Its schedule stays off (`v1-e40-t02`, `v1-e40-t06`). |
+| The other prod halves | | |

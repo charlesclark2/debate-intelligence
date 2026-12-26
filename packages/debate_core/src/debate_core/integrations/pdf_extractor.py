@@ -43,6 +43,7 @@ from pypdf import PdfReader, apply_configuration
 from pypdf.errors import FileNotDecryptedError, LimitReachedError
 
 from debate_core.domain.enums import CitationFieldSource
+from debate_core.retrieval.author_names import person_key
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.extraction import (
@@ -59,6 +60,7 @@ from debate_core.retrieval.extraction import (
 )
 from debate_core.retrieval.fetch_types import FetchResult
 from debate_core.retrieval.pdf_layout import PdfPageText, PositionedLine, lay_out_pages
+from debate_core.retrieval.report_cover import ReportCover, read_cover
 
 __all__ = [
     "DEFAULT_MAX_BYTES",
@@ -217,11 +219,14 @@ class PdfMetadataReader:
     """A PDF's cite candidates, each a heuristic (v1-e09-t20): the
     :class:`~debate_core.application.ports.page_metadata.PageMetadataReader` for PDFs.
 
+    * The title and authors the first page shows (:func:`~debate_core.retrieval.report_cover.read_cover`,
+      `v1-e09-t41`), above the file's properties.
     * `/Title` and `/Author` from the document information, as written there (`raw` names the key). A
-      file's properties can name its typist rather than its author, which is why each is only a
-      candidate of last resort, never verified.
+      file's properties can name its typist rather than its author, so `/Author` is a candidate only
+      when the first page states its surname (the PM's ruling P7, `v1-e09-t41`).
     * The dates the first page states, in reading order: "February 3, 2022" a day, "February 2022" a
-      month. Later pages are not read: a revision or a reference names other dates.
+      month, in capitals too. A date someone "accessed" or "retrieved" a source is not one. Later pages
+      are not read: a revision or a reference names other dates.
     * The month of `/CreationDate`, after the first page's: a file is made in the month it is issued,
       or later, so it is never given a day.
 
@@ -249,6 +254,11 @@ class PdfMetadataReader:
                 info = reader.metadata
                 first_page = reader.pages[0].extract_text() if len(reader.pages) else ""
                 title = info.title if info is not None else None
+                cover = (
+                    read_cover(_page_lines(reader.pages[0]), file_states_title=bool(title and title.strip()))
+                    if len(reader.pages)
+                    else ReportCover()
+                )
                 author = info.author if info is not None else None
                 created = info.get("/CreationDate") if info is not None else None
                 created_at = info.creation_date if info is not None and created else None
@@ -262,9 +272,19 @@ class PdfMetadataReader:
             months.append(Harvested(month, _HEURISTIC, f"/CreationDate {created}"))
         title_text = " ".join(str(title).split()) if title else ""
         author_text = " ".join(str(author).split()) if author else ""
+        titles = [Harvested(cover.title, _HEURISTIC, f"first page: {cover.title}")] if cover.title else []
+        if title_text and title_text != cover.title:
+            titles.append(Harvested(title_text, _HEURISTIC, f"/Title {title_text}"))
+        authors = (
+            [Harvested(cover.authors, _HEURISTIC, f"first page: By {', '.join(cover.authors)}")]
+            if cover.authors
+            else []
+        )
+        if author_text and _states_surname(first_page, author_text) and (author_text,) != cover.authors:
+            authors.append(Harvested((author_text,), _HEURISTIC, f"/Author {author_text}"))
         return CitationCandidates(
-            title=(Harvested(title_text, _HEURISTIC, f"/Title {title_text}"),) if title_text else (),
-            authors=(Harvested((author_text,), _HEURISTIC, f"/Author {author_text}"),) if author_text else (),
+            title=tuple(titles),
+            authors=tuple(authors),
             published_at=_distinct(days),
             published_months=_distinct(months),
         )
@@ -276,8 +296,21 @@ _MONTH_NAMES: Final = (
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 )  # fmt: skip
-_STATED_DATE: Final = re.compile(rf"\b({'|'.join(_MONTH_NAMES)})\s+(?:(\d{{1,2}}),?\s+)?(\d{{4}})\b")
-"""A month written out, an optional day, and a year: "February 3, 2022" or "February 2022"."""
+_STATED_DATE: Final = re.compile(
+    rf"\b({'|'.join((*_MONTH_NAMES, *map(str.upper, _MONTH_NAMES)))})\s+(?:(\d{{1,2}}),?\s+)?(\d{{4}})\b"
+)
+"""A month written out, an optional day, and a year: "February 3, 2022", "February 2022" or "MARCH 2026"."""
+_WHEN_READ: Final = re.compile(
+    r"\b(?:accessed|retrieved|last visited|last viewed)(?: on)?:?\s*$", re.IGNORECASE
+)
+"""What stands before the day someone read a source, which is no date of the report's (`v1-e09-t41`)."""
+
+
+def _states_surname(page: str, author: str) -> bool:
+    """Whether `page` states the surname of a `/Author` value, as a whole word."""
+    surname, _ = person_key(author)
+    words = {person_key(word)[0] for word in re.findall(r"[^\W\d_][\w'’-]*", page)}
+    return surname in words
 
 
 def _first_page_dates(text: str, latest: date) -> tuple[list[Harvested[datetime]], list[Harvested[datetime]]]:
@@ -285,7 +318,9 @@ def _first_page_dates(text: str, latest: date) -> tuple[list[Harvested[datetime]
     days: list[Harvested[datetime]] = []
     months: list[Harvested[datetime]] = []
     for match in _STATED_DATE.finditer(text):
-        year, month = int(match[3]), _MONTH_NAMES.index(match[1]) + 1
+        if _WHEN_READ.search(text, max(0, match.start() - 20), match.start()):
+            continue
+        year, month = int(match[3]), _MONTH_NAMES.index(match[1].capitalize()) + 1
         raw = f"first page: {' '.join(match[0].split())}"
         if match[2] is None:
             if year >= _EARLIEST_YEAR and date(year, month, 1) <= latest:

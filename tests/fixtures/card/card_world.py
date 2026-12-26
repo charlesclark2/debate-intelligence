@@ -10,18 +10,25 @@ router is `FakeModelRouter` over `tests/fixtures/model_outputs/`, whose `card.se
 `card.markup` answers for the news article were written by hand, offsets only; a test may hand in
 `ScriptedModelRouter` answers instead. Either is wrapped in :class:`CountingRouter`, so a test can
 say how many model calls were made, and that none were.
+
+The committed `card.select` answer is two passages. Since v1-e09-t43 the selector joins them; a test
+about a card that leaves text out, as one cut before that task may, cuts it inside
+:func:`passages_left_apart`, whose `card.markup` answer is committed too.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Final
+from unittest import mock
 
 from pydantic import BaseModel
 from tests.fixtures.citation.citation_world import RETRIEVED_AT, CitationWorld, load_case
 
+from debate_core.application import card_selection
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.card_types import CardSelecting, CutRequest
@@ -37,6 +44,8 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
+from debate_core.evidence.numbered_snapshot import NumberedSnapshot
+from debate_core.evidence.selection_contract import CardSelection
 from debate_core.integrations.models.fake_router import FakeModelRouter
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.testing.fakes.clock_and_ids import SequentialIdGenerator
@@ -58,6 +67,17 @@ PAGES: Final = {
     "organization-report": "gov-press-release",
 }
 """Citation case → t04's extraction case, whose hand-written paragraphs are the snapshot's text."""
+
+
+@contextmanager
+def passages_left_apart() -> Iterator[None]:
+    """Cuts as a checkout from before v1-e09-t43 did: a selection's passages are not joined."""
+
+    def apart(selection: CardSelection, _: NumberedSnapshot) -> tuple[CardSelection, int]:
+        return selection, 0
+
+    with mock.patch.object(card_selection, "join_passages", apart):
+        yield
 
 
 def paragraphs_of(case: str) -> list[str]:

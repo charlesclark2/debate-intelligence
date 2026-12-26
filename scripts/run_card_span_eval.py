@@ -102,6 +102,12 @@ replays anything, and `--write-replayed` with it, naming this reason beside the 
 both. Seven committed reports that replayed until then stop for it; they replay from `c93d294`, dev before
 v1-e09-t25's merge.
 
+**The same, for a card cut as several passages** (v1-e09-t43). `CardSelector` joins a selection's passages
+into one, so nothing between a cut's first and last word is left out, and `card.markup` is asked about the
+joined cut. A report records how many of its cards were cut as several passages
+(`run.cards_cut_as_several_passages`, absent for none, as for every run since), and is refused the same
+way when it has any.
+
 **The card's type, and samples** (v1-e09-t17). A `card.select` version that reads a card's type
 (1.4.0 on) is given each card's from `--card-types` (the coach's, `tests/evals/card_spans/card_types.json`
 by default): the file must name exactly the corpus's cases, and every card the run cuts must carry a
@@ -111,6 +117,11 @@ of the same versions and route, each into its own cassette root (a cassette's ke
 samples of one card are one call): the report, the recording and the detail are `<name>__sample-<N>`, and
 the report's run records the sample, so `--as-recorded` replays it under its own name. The paired
 comparison reads each arm's samples by those names.
+
+**The same version with no type** (`--no-card-types`, v1-e09-t34). A cut whose type is not known sends such a
+version none, which is other text. This option measures that: no card is given its type, the report is named
+`<name>__no-types` before any sample's suffix, and its run says so (`run.card_types: none`). The promotion
+gate asks for one when the version is to be the untyped pin. A version that reads no type refuses the option.
 
 **Another recording's answers** (`--reuse FOLDER`, v1-e09-t18). A recording can read the cassettes roots of
 earlier recordings first: a call one of them answered is copied into `--cassettes`, and only the others are
@@ -184,6 +195,7 @@ from tests.evals.card_spans.golden_set import (  # noqa: E402
     golden_set_version,
 )
 from tests.evals.card_spans.report import (  # noqa: E402
+    NO_CARD_TYPES,
     RunInfo,
     build_report,
     exit_status,
@@ -269,6 +281,8 @@ RECORD_REPORT_NAME: Final = "record-report.json"
 LOWEST_FOLDER: Final = "lowest-f1"
 REPLAYED_SUFFIX: Final = "__replayed"
 """What a replayed report's name adds to its record's: `<record stem>__replayed.json` (v1-e09-t10)."""
+NO_CARD_TYPES_SUFFIX: Final = "__no-types"
+"""What the name of a report cut with no card type, at a version that reads one, adds (v1-e09-t34)."""
 SAMPLE_SUFFIX: Final = "__sample-"
 """What a sample's name adds: `<name>__sample-<N>` (v1-e09-t17, the PM's ruling Q4 A of 2026-12-15)."""
 
@@ -313,6 +327,12 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         type=Path,
         default=CARD_TYPES_FILE,
         help="the coach's card types: part of the golden set's digest, and given to a version that reads one",
+    )
+    parser.add_argument(
+        "--no-card-types",
+        action="store_true",
+        help="cut with no card type at a version that reads one, as a cut whose type is not known does; "
+        "names the report <name>__no-types",
     )
     parser.add_argument(
         "--sample",
@@ -386,9 +406,14 @@ class RecordedReplay:
     repair_schemas: Mapping[str, str] = field(default_factory=dict[str, str])
     """For each prompt the run repaired, the SHA-256 of the answer schema its repairs carried; none for a
     run that repaired nothing, or a report written before v1-e09-t23."""
+    no_card_types: bool = False
+    """Whether a version that reads a card's type was given none (v1-e09-t34)."""
     cards_cut_partway: int = 0
     """How many of the run's cards were cut partway through a paragraph, which this checkout cuts none
     (v1-e09-t25); 0 for a report that names no count."""
+    cards_cut_as_several_passages: int = 0
+    """How many of the run's cards were cut as several passages, which this checkout cuts none
+    (v1-e09-t43); 0 for a report that names no count."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -412,7 +437,9 @@ def recorded_replay(report: Path) -> RecordedReplay:
             },
             sample=run.get("sample"),
             repair_schemas=dict(run.get("repair_schemas") or {}),
+            no_card_types=run.get("card_types") == NO_CARD_TYPES,
             cards_cut_partway=int(run.get("cards_cut_partway_through_a_paragraph") or 0),
+            cards_cut_as_several_passages=int(run.get("cards_cut_as_several_passages") or 0),
         )
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise SetupError(f"{report} is not a card span report this harness can replay: {error!r}") from error
@@ -448,8 +475,8 @@ class ReplayState(StrEnum):
     """Cut with another markup snap and merge: replayed to the end, compared with its replayed report."""
     DOES_NOT_REPLAY = "a record that does not replay from this checkout"
     """Its repairs carried an answer schema this checkout's repairs do not, or its run cut cards partway
-    through a paragraph and asked `card.markup` about cuts this checkout does not make: its cassettes do
-    not answer this checkout's calls, and it is refused before any replay."""
+    through a paragraph or as several passages and asked `card.markup` about cuts this checkout does not
+    make: its cassettes do not answer this checkout's calls, and it is refused before any replay."""
 
 
 def checkout_repair_schema(prompt_id: str, version: str) -> str:
@@ -480,7 +507,7 @@ def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, s
 def replays_from_this_checkout(recorded: RecordedReplay) -> bool:
     """Whether this checkout's cassette keys can answer every call the report's run made (v1-e09-t23):
     its repairs carried this checkout's schemas, and no card was cut partway through a paragraph
-    (v1-e09-t25)."""
+    (v1-e09-t25) or as several passages (v1-e09-t43)."""
     return not _why_it_does_not_replay(recorded)
 
 
@@ -501,11 +528,18 @@ def _why_it_does_not_replay(recorded: RecordedReplay) -> list[tuple[str, str]]:
                 "none of this checkout's repairs.",
             )
         )
-    if recorded.cards_cut_partway:
+    cuts = [
+        f"its run cut cards {how} ({count}), and this checkout cuts none"
+        for how, count in (
+            ("partway through a paragraph", recorded.cards_cut_partway),
+            ("as several passages", recorded.cards_cut_as_several_passages),
+        )
+        if count
+    ]
+    if cuts:
         reasons.append(
             (
-                f"its run cut cards partway through a paragraph ({recorded.cards_cut_partway}), and this "
-                "checkout cuts none",
+                "; ".join(cuts),
                 "card.markup is asked about the cut, so its card.markup cassettes for those cards answer "
                 "none of this checkout's calls.",
             )
@@ -608,6 +642,9 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
         named = "no sample" if recorded.sample is None else f"sample {recorded.sample}"
         raise SetupError(f"{report} records {named}, not sample {arguments.sample}: leave --sample out")
     arguments.sample = recorded.sample
+    if arguments.no_card_types and not recorded.no_card_types:
+        raise SetupError(f"{report} was not cut with no card type: leave --no-card-types out")
+    arguments.no_card_types = recorded.no_card_types
     try:
         versions = _versions_of(recorded.prompts)
     except KeyError as error:
@@ -1081,8 +1118,13 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         policy = _policy(arguments.routing_file, arguments.route)
         route = _route(policy.route_for(TaskClass.COMPLEX_REASONING))
         prompt_routes = _prompt_routes(policy)
+    reads_type = takes_card_type(versions.select)
+    if arguments.no_card_types and not reads_type:
+        raise SetupError(f"card.select {versions.select} reads no card type: leave --no-card-types out")
     card_types = (
-        _card_types(arguments.card_types, cases, groups) if takes_card_type(versions.select) else None
+        _card_types(arguments.card_types, cases, groups)
+        if reads_type and not arguments.no_card_types
+        else None
     )
     pricing = ModelPricing.load(arguments.routing_file.parent / PRICING_FILE_NAME)
     revision = markup_snap_and_merge_revision(versions.markup)
@@ -1140,13 +1182,17 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         sample=arguments.sample,
         repair_schemas=repair_schemas,
         cards_cut_partway_through_a_paragraph=sum(run.cut_partway for run in runs),
+        cards_cut_as_several_passages=sum(run.several_passages for run in runs),
         golden_set=golden_set,
         markup_sentence_rule=markup_sentence_rule(versions.markup),
+        card_types=NO_CARD_TYPES if arguments.no_card_types else None,
     )
     report = build_report([run.result for run in runs], info)
     stem = report_stem(
         prompts, stem_model(route, prompt_routes), arguments.split, golden_set_version(golden_set)
     )
+    if arguments.no_card_types:
+        stem = f"{stem}{NO_CARD_TYPES_SUFFIX}"
     if arguments.sample is not None:
         stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
     detail = detail_root / stem

@@ -110,6 +110,16 @@ server response* and total, in a Mac's Chrome.
 | 1, 2026-12-17 06:03 UTC | the same | (ii) | 2501 | 1349345280, 500731041 | 10.94 | not in the log | 37 | 11.18, over by 3.18 | 13.68 | 8.11 s; 13.78 and 14.03 | (tab 2, not timed) |
 | 2, 2026-12-17 23:29 UTC | `sha256:1782bf3a380e08353c2b0d0c206ae4bc802ff2d7d1b832adb5b74a46eadda888`, commit `d1424f5` | (i), but a card's page, not a search (a tab left on a card) | 2270, on an earlier request | 1349345280, 500731041 | 10.82 | 78, 1006, 6806, 409, 950, 1551, 20 | none | 11.09 (the card page), over by 3.09 | | 8.02 s; 13.63 and 13.90 | waiting 206 ms, a later search on an environment already loaded |
 | 2, 2026-12-17 23:29 UTC | the same | (ii) | 2296 | 1349345280, 500731041 | 10.58 | 51, 765, 6853, 458, 937, 1515, 2 | 29 | 10.89, over by 2.89 | 13.19 | 7.84 s; 13.33 and 13.64 | (not timed) |
+| 3, 2026-12-25 01:50 UTC | not recorded; index format 4 | (i) | 2350, on an earlier request | 1458192384, 446823007 | 7.66 | 54, 1004, 4203, 336, none, 2062, 3 | 38 | 8.00, over by 0.00 | | 5.25 s; 8.93 and 9.27 | not recorded |
+| 3, 2026-12-25 01:50 UTC | the same | (ii) | 2372 | 1458192384, 446823007 | 7.45 | 78, 810, 4185, 323, none, 2049, 1 | 36 | 7.69 | 10.07, over by 2.07 | 5.11 s; 8.69 and 11.30 with the cold start | not recorded |
+
+**Round 3 is index format 4's** (`v1-e39-t33`), on the index the weekly run of 2026-12-23 published;
+it was the evening of 2026-12-24 in Chicago. **The 8 s target was missed.** With the cold start the wait is 10.07 s: 3.12 s less than round 2's, on an index 8% larger, and still over 8 s.
+`v1-e39-t33` had estimated about 8.0 s at this size; decompression took 4,185 ms, against about 3,130 ms by that
+estimate. **The gate before format 5 is passed**
+([the rule](../runbooks/evidence-search.md#moving-the-index-to-format-5)): the object came at about 60 MB/s over
+the whole load, under 108 MB/s, but *unzstd* is the largest part and *reading the object* is 11% of the load,
+under a quarter.
 
 ## The coach's beta
 

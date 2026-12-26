@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 from tests.evals.card_spans.paired_comparison import ComparisonError
-from tests.evals.cites.comparison import MAX_FIELD_DROP, ac2_verdict, compare_reports
+from tests.evals.cites.comparison import MAX_FIELD_DROP, ac2_verdict, compare_reports, credentials_verdict
 from tests.evals.cites.hand_reports import BASE, baseline, candidate, report, row
 from tests.evals.cites.report import summarize
 
@@ -79,7 +79,7 @@ def test_the_rule_fails_when_any_field_falls_by_more_than_the_allowance() -> Non
 
 
 def test_the_rule_fails_on_any_integrity_count() -> None:
-    for count in ("model_verified", "model_unnamed"):
+    for count in ("model_verified", "model_unnamed", "quals_unstated"):
         broken = candidate(
             pf_901=lambda r, count=count: row(
                 "pf-901", "dev", {**BASE, "date": 1.0, "quals": 0.5}, quals_present=True, **{count: 1}
@@ -87,6 +87,23 @@ def test_the_rule_fails_on_any_integrity_count() -> None:
         )
         verdict = ac2_verdict(baseline(), broken)
         assert verdict.failures == (f"(c) {count} is 1 on the candidate, not 0",)
+
+
+def test_the_credentials_rule_asks_the_quals_score_to_rise_and_not_the_cite_score() -> None:
+    assert credentials_verdict(baseline(), candidate()).passed
+    better = {**BASE, "date": 1.0}
+    dates_only = [
+        row(
+            card["case_ids"][0],
+            card["split"],
+            {**better, "quals": card["scores"]["quals"]},
+            quals_present=True,
+        )
+        for card in baseline()["cards"]
+    ]
+    verdict = credentials_verdict(baseline(), report("candidate", dates_only))
+    assert ac2_verdict(baseline(), report("candidate", dates_only)).passed
+    assert [failure[:21] for failure in verdict.failures] == ["(a) the quals score c"]
 
 
 def test_the_rule_fails_unless_quals_are_present_on_more_cards() -> None:

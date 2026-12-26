@@ -454,7 +454,8 @@ format version it does not write, before it uploads anything.
 ## Full-store builds
 
 Each operator-run build of the whole store, recorded for the size ADR-0019 (c) 6 estimated (280 to
-550 MB, 110 to 220 MB gzipped, with a revisit trigger at 400 MB gzipped). Counts only.
+550 MB, 110 to 220 MB gzipped, with a revisit trigger at 400 MB gzipped until the PM's note of
+2026-11-05 moved it to 800,000,000 bytes, the bandwidth quota having been raised). Counts only.
 
 | Date | Parser | Spans stored | Stores | Documents | Occurrences | SQLite file | gzip object | Bytes per document (SQLite, gzip) | Build time | Peak memory |
 |---|---|---|---|---|---|---|---|---|---|---|

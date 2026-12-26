@@ -1,0 +1,705 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "ld-101",
+  "tag": "AI is an alibi for mass killing reducing people to data, populations as expendable, and outsources moral responsibility making violence inevitable",
+  "cite": {
+    "short_cite": "Downey 2025",
+    "full_cite": "Downey 2025 [Anthony Downey (Professor of Visual Culture, Birmingham City University; on the editorial board of Digital War), \"The alibi of AI: algorithmic models of automated killing,\" Digital War 6: 9, 2025, https://doi.org/10.1057/s42984-025-00105-7.]"
+  },
+  "research_need": "AI is an alibi for mass killing reducing people to data, populations as expendable, and outsources moral responsibility making violence inevitable",
+  "segments": [
+    [
+      37790,
+      46890
+    ]
+  ],
+  "spans": [
+    {
+      "start": 37808,
+      "end": 37836,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 37837,
+      "end": 37860,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 37837,
+      "end": 37861,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 37862,
+      "end": 37919,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 37862,
+      "end": 38004,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 37964,
+      "end": 37980,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 38005,
+      "end": 38011,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 38005,
+      "end": 38015,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 38016,
+      "end": 38052,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 38016,
+      "end": 38064,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 38171,
+      "end": 38252,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 38277,
+      "end": 38358,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 38384,
+      "end": 38472,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 38557,
+      "end": 38819,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 38820,
+      "end": 38822,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 38820,
+      "end": 38834,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 38835,
+      "end": 38859,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 38835,
+      "end": 38903,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 38904,
+      "end": 38927,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 38904,
+      "end": 38927,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 39016,
+      "end": 39031,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 39016,
+      "end": 39045,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 39046,
+      "end": 39103,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 39046,
+      "end": 39199,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 39200,
+      "end": 39253,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 39200,
+      "end": 39253,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 39384,
+      "end": 39501,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 39753,
+      "end": 39950,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40082,
+      "end": 40139,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40202,
+      "end": 40337,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40345,
+      "end": 40377,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40378,
+      "end": 40391,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 40378,
+      "end": 40397,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40398,
+      "end": 40409,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 40398,
+      "end": 40539,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40563,
+      "end": 40611,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40612,
+      "end": 40647,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 40612,
+      "end": 40657,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40658,
+      "end": 40672,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 40658,
+      "end": 40711,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40712,
+      "end": 40737,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 40712,
+      "end": 40738,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40828,
+      "end": 40849,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40857,
+      "end": 40891,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 40912,
+      "end": 41013,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41091,
+      "end": 41165,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41185,
+      "end": 41304,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41305,
+      "end": 41308,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 41305,
+      "end": 41313,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41314,
+      "end": 41339,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 41314,
+      "end": 41384,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41385,
+      "end": 41388,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 41385,
+      "end": 41401,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41402,
+      "end": 41454,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 41402,
+      "end": 41454,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41484,
+      "end": 41510,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41511,
+      "end": 41516,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 41511,
+      "end": 41533,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41534,
+      "end": 41544,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 41534,
+      "end": 41622,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41661,
+      "end": 41767,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 41841,
+      "end": 42079,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 42353,
+      "end": 42403,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 42404,
+      "end": 42421,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 42404,
+      "end": 42422,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 42551,
+      "end": 42553,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 42551,
+      "end": 42553,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 42569,
+      "end": 42579,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 42569,
+      "end": 42600,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 42702,
+      "end": 42809,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 43521,
+      "end": 43612,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 43707,
+      "end": 43715,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 43716,
+      "end": 43729,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 43716,
+      "end": 43746,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 43747,
+      "end": 43755,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 43747,
+      "end": 43759,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 43771,
+      "end": 43912,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 43845,
+      "end": 43905,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 43913,
+      "end": 43915,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 43913,
+      "end": 43922,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 43923,
+      "end": 43994,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 43923,
+      "end": 43994,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 44033,
+      "end": 44035,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 44036,
+      "end": 44046,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 44036,
+      "end": 44048,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 44049,
+      "end": 44063,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 44049,
+      "end": 44235,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 44382,
+      "end": 44431,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 44524,
+      "end": 44625,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 45137,
+      "end": 45231,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 45316,
+      "end": 45414,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 45553,
+      "end": 45603,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 45636,
+      "end": 45673,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 45682,
+      "end": 45953,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 46049,
+      "end": 46113,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 46114,
+      "end": 46132,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 46114,
+      "end": 46158,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 46159,
+      "end": 46212,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 46159,
+      "end": 46249,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 46250,
+      "end": 46329,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 46250,
+      "end": 46344,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 46345,
+      "end": 46376,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 46345,
+      "end": 46377,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 46649,
+      "end": 46797,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 46815,
+      "end": 46890,
+      "style": "underline",
+      "purpose": null
+    }
+  ],
+  "breaks": [
+    {
+      "start": 38066,
+      "end": 38074,
+      "card_characters": 0
+    },
+    {
+      "start": 38545,
+      "end": 38553,
+      "card_characters": 0
+    },
+    {
+      "start": 39037,
+      "end": 39038,
+      "card_characters": 0
+    },
+    {
+      "start": 39899,
+      "end": 39907,
+      "card_characters": 0
+    },
+    {
+      "start": 40707,
+      "end": 40708,
+      "card_characters": 0
+    },
+    {
+      "start": 40738,
+      "end": 40749,
+      "card_characters": 0
+    },
+    {
+      "start": 43043,
+      "end": 43051,
+      "card_characters": 0
+    },
+    {
+      "start": 44270,
+      "end": 44278,
+      "card_characters": 0
+    },
+    {
+      "start": 45125,
+      "end": 45133,
+      "card_characters": 0
+    },
+    {
+      "start": 46037,
+      "end": 46045,
+      "card_characters": 0
+    },
+    {
+      "start": 46377,
+      "end": 46385,
+      "card_characters": 0
+    }
+  ]
+}

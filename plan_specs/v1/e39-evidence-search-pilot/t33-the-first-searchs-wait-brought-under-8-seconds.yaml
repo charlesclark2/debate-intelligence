@@ -25,6 +25,10 @@ spec:
   # PM 2026-12-21: merged as partial (PR #1070, dev 7388fb1d); ac2 stays open for dev's round after the function's
   # deploy, the run-image release and the next weekly run. The phase stays InProgress. Follow-ups filed:
   # v1-e39-t35 (P1, the next load-time step, proposal first) and v1-e39-t36 (P2, the 800 MB warning).
+  # PM ruling 2026-12-25, which closes ac2: dev's round of 2026-12-24 is recorded beside t32's figures. The wait
+  # with the cold start is 10.07 s, so the 8 s target was missed. What follows is v1-e39-t35's index format 5, which is built and
+  # merged, and not threads under this task (Q4 A of 2026-12-19); threads stay t35's next step if its own round
+  # is over 8 s. The 8 s target is t35's ac3 now, and the student pilot (v1-e39-t10) waits on it there.
   description: >-
     v1-e39-t32 measured the first search after a cold start on dev's function at 11.75 s after
     sign-in and 11.18 s (13.68 s with the cold start) as a new environment's first request, over
@@ -73,7 +77,7 @@ spec:
       description: >-
         The first search's wait on dev's function after the deploy is recorded beside t32's figures, and is under 8 s or the PM rules what follows (operator records).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

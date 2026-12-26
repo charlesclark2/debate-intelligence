@@ -243,7 +243,7 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 
 Accepted. The Goal stays `InProgress`, and this branch merges with `scripts/task pr --partial` after
 `scripts/task sync`, because its base is older than #1011. ac6 is the only open criterion, deferred
-by the PM's ruling until the Marketplace subscription works (AWS support case 179697534200131).
+by the PM's ruling until the Marketplace subscription works (AWS support case open).
 
 1. **Built as ruled.** There is one adapter for both providers, and the factory dispatches by
    provider. Embeddings and rerank stay on Bedrock. The usage log, pricing, budget guard and

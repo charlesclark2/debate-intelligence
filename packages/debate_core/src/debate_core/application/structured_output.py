@@ -253,6 +253,11 @@ class StructuredOutputGuard:
         self._prompts = prompts
         self._repair_version = repair.spec.version
 
+    @property
+    def prompts(self) -> PromptCatalog:
+        """The prompts calls are checked against."""
+        return self._prompts
+
     async def generate[OutputT: BaseModel](
         self,
         task_class: TaskClass,

@@ -249,6 +249,16 @@ def test_byline_links_name_the_authors() -> None:
     assert values(harvested(body).authors) == [(("Jane Smith", "Lee Park"), BYLINE)]
 
 
+def test_a_signed_name_loses_its_sign_and_a_link_to_more_is_no_name() -> None:
+    """A repository's byline lists a "+" to expand each name beside the link (v1-e09-t41)."""
+    body = (
+        '<div class="author"><a href="#">+ Quell, M</a> <a href="/m">More by this author</a>'
+        ' <a href="#">+ Asher, T</a> <a href="/t">View profile</a></div>'
+    )
+
+    assert values(harvested(body).authors) == [(("Quell, M", "Asher, T"), BYLINE)]
+
+
 def test_a_rel_author_link_names_an_author() -> None:
     body = '<p>Story by <a rel="author" href="/staff/jane">Jane Smith</a></p>'
 
@@ -292,6 +302,50 @@ def test_an_article_node_is_preferred_to_a_web_page_node() -> None:
     assert values(found.title) == [("The story", JSON_LD)]
     assert values(found.publication) == [("Example Weekly", JSON_LD), ("Example Media", JSON_LD)]
     assert values(found.canonical_url)[0] == ("https://site.example/story", JSON_LD)
+
+
+AUTHOR_TAG_JSON_LD = (
+    '<script type="application/ld+json">{"@type": "NewsArticle", "headline": "The story", "author": '
+    '{"@type": "Person", "name": "Dana Editor", "jobTitle": "Web editor"}}</script>'
+)
+
+
+@pytest.mark.parametrize(
+    ("tag", "names"),
+    [
+        pytest.param(
+            '<meta name="cXenseParse:author" content="Mara Quell|Tobin Asher" data-separator="|">',
+            ("Mara Quell", "Tobin Asher"),
+            id="a bar",
+        ),
+        pytest.param(
+            '<meta property="cXenseParse:author" content="Mara Quell, Tobin Asher" data-separator=",">',
+            ("Mara Quell", "Tobin Asher"),
+            id="a comma",
+        ),
+    ],
+)
+def test_the_author_tag_names_each_author_and_leads_a_json_ld_editor(
+    tag: str, names: tuple[str, ...]
+) -> None:
+    """The tag was right wherever JSON-LD was not (the PM's ruling P5, v1-e09-t41). The editor's job
+    title is not the writers' credential."""
+    found = harvested(head=AUTHOR_TAG_JSON_LD + tag)
+
+    assert values(found.leading_authors) == [(names, META_TAG)]
+    assert (names, META_TAG) in values(found.authors)
+    assert found.author_credentials == ()
+
+
+@pytest.mark.parametrize("stated", ["Example Media", "Staff"])
+def test_an_author_tag_that_names_the_site_or_one_word_does_not_lead(stated: str) -> None:
+    head = (
+        AUTHOR_TAG_JSON_LD
+        + '<meta property="og:site_name" content="Example Media">'
+        + f'<meta name="cXenseParse:author" content="{stated}">'
+    )
+
+    assert harvested(head=head).leading_authors == ()
 
 
 def test_meta_tag_names_are_read_in_any_case_and_in_their_listed_order() -> None:

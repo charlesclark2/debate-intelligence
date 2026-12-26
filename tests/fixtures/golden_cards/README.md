@@ -40,6 +40,10 @@ reproduces the card's evidence from the offsets. CI never sees a snapshot. A sou
 paywalled, private (behind a login) or disallowed by robots is dropped from the corpus, not kept
 as a case with a local snapshot.
 
+That rule holds for every case in this folder, and the scripts enforce it. The separate kritik set has
+**one written exception**, for one source the coach copies by hand; its terms are in
+`../golden_cards_kritik/README.md` (the PM's ruling of 2026-12-24, `v1-e09-t24`).
+
 ## The set has versions
 
 A score means something only beside others from the same labels. So the set has versions

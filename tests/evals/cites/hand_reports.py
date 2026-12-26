@@ -23,6 +23,7 @@ def row(
     quals_present: bool = False,
     model_verified: int = 0,
     model_unnamed: int = 0,
+    quals_unstated: int = 0,
 ) -> dict[str, Any]:
     scored = [value for value in fields.values() if value is not None]
     return {
@@ -36,7 +37,11 @@ def row(
             "quals_present": quals_present,
             "quals_words": 4 if quals_present else None,
             "cite_score": sum(scored) / len(scored),
-            "integrity": {"model_verified": model_verified, "model_unnamed": model_unnamed},
+            "integrity": {
+                "model_verified": model_verified,
+                "model_unnamed": model_unnamed,
+                "quals_unstated": quals_unstated,
+            },
         },
         "fields": {},
     }

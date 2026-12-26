@@ -153,7 +153,10 @@ Owner task: `v1-e03-t07-card-omissions`, implementing
 [`debate_core.domain.card`](../../packages/debate_core/src/debate_core/domain/card.py) and
 [`debate_core.evidence.card_mapping`](../../packages/debate_core/src/debate_core/evidence/card_mapping.py).
 
-A card quotes one passage of a snapshot's normalized text and records what it cut out of it.
+A card quotes one passage of a snapshot's normalized text and records what it cut out of it. **Since
+`v1-e09-t43` the tool cuts nothing out:** a cut's passages are joined into one, and an edit cannot open a
+gap (ADR-0018, amended 2026-12-23). The omissions below are those of cards cut before then and of cards from
+elsewhere.
 
 | Field | Coordinates | Meaning |
 |---|---|---|
@@ -211,7 +214,7 @@ with nothing, no ellipsis, no brackets. A student never sends a snapshot offset.
 
 | Kind | Operation | Outcome |
 |---|---|---|
-| `delete_range` | `DeleteRange(start, end)` | At an edge of the quotation the envelope shrinks; inside it, an omission is added, or widened if it touches one, or two are joined |
+| `delete_range` | `DeleteRange(start, end)` | At an edge of the quotation the envelope shrinks. Inside it, refused (`LEAVES_TEXT_OUT`): it would leave text out between the card's first and last words |
 | `set_markup` | `SetMarkup(spans)` | The underlines and highlights are replaced. A span across a cut becomes one span per side |
 | `add_interpolation` | `AddInterpolation(anchor, text)` | Bracketed words are added beside the quotation |
 | `remove_interpolation` | `RemoveInterpolation(anchor)` | The interpolation at that anchor is removed |
@@ -242,17 +245,16 @@ need no snapshot, so they apply to a card with no evidence yet, and to one whose
 longer matches its snapshot. That card's evidence is saved exactly as it was, neither repaired nor
 refused, and re-verification reports `TEXT_MISMATCH`.
 
-For a deletion:
+For a deletion, which starts or ends at an edge of the quotation (`v1-e09-t43`):
 
 1. The deleted evidence-text range is mapped to snapshot ranges (`snapshot_ranges_of`) and taken out
    of the card's quoted ranges. Deleting everything is refused (`DELETES_ALL_EVIDENCE`): deleting the
    card is a different operation.
 2. **Markup is carried across in snapshot offsets.** A span that lost all its text is dropped, and its
-   purpose with it. A span that lost part keeps the rest, and its purpose. A span the deletion cuts
-   through the middle becomes two spans, one per side, each with the original style and purpose.
+   purpose with it. A span that lost part keeps the rest, and its purpose.
 3. **Interpolations move with the quotation.** An anchor before the deletion stays where it is, one
-   after it moves back by the length deleted, and one at either edge lands on the seam. One strictly
-   inside the deletion, or two that would land on one place, refuse the deletion with
+   after it moves back by the length deleted, and one at the deletion's inner edge lands on the card's new
+   edge. One strictly inside the deletion, or two that would land on one place, refuse the deletion with
    `InterpolationBlocksDeletion`: remove the interpolation first.
 4. The removed text is checked for a negation (below).
 
@@ -293,8 +295,7 @@ A refused edit and an edit that loses a race leave the stored card unchanged and
 The `RevisionMismatch` used is the one the repository already raises (`debate_core.application.errors`).
 
 **What an edit-log entry holds:** the card id, the actor id, the edit kind, the revision before and
-after, the verification status before and after, the time, and the negation flag (which omission, as
-snapshot offsets). A status is not student data. No evidence text, no
+after, the verification status before and after, the time, and the negation flag. A status is not student data. No evidence text, no
 deleted text, no tag, cite or interpolation, no payload, and no student data beyond the actor id. The
 port has an in-memory fake (`debate_core.testing.fakes.card_edit_log.InMemoryCardEditLog`) and no production adapter yet:
 no V1 command edits a card. The card is saved before the entry is appended, so a failure between them
@@ -315,11 +316,9 @@ cards are domain `Card`s.
 
 ### The negation flag is a heuristic
 
-ADR-0018 notes that the envelope makes it possible to flag an omission that deletes a negation. A
-deletion whose removed text holds a negation is **accepted and flagged, never refused**. The flag is
-on the edit result and in the edit-log entry, naming the omission that now holds the removed text,
-or no omission when the deletion was at an edge (the envelope shrank, and nothing on the card records
-the cut).
+A deletion at an edge whose removed text holds a negation is **accepted and flagged, never refused**. The
+flag is on the edit result and in the edit-log entry. The envelope shrank, so nothing on the card records
+the cut.
 
 The rule ([`debate_core.evidence.negation`](../../packages/debate_core/src/debate_core/evidence/negation.py)):
 a deletion removes a negation when a word it touches is one of `not`, `no`, `never`, `without`,
@@ -399,6 +398,11 @@ A deletion in a .docx body that removes a negating word (the edit policy's list 
 not a reason either: the card stays `VERIFIED`, with the warning `NEGATION_REMOVED` and the deletion's
 ranges in `evidence_text` and in the snapshot (`v1-e06-t10`, PM note 2026-11-12).
 
+Text left out of a card's middle is not a reason either (`v1-e09-t43`): the card keeps its status, with the
+warning `TEXT_LEFT_OUT` and `characters_left_out`, how many of the source's characters are missing between
+its first and last words. They are counted from the card's own `omitted_ranges` and from words deleted
+inside the .docx body, whitespace at a gap's ends aside. A card shortened to one side of its gap has none.
+
 A bracketed interpolation in a .docx body is not a reason: the card stays `VERIFIED`, with the warning
 `INTERPOLATION_PRESENT` and the offset it is read before
 ([`debate_core.evidence.docx_verify`](../../packages/debate_core/src/debate_core/evidence/docx_verify.py)).
@@ -447,7 +451,8 @@ it before showing a card as finished. It costs one `load` per card (see the timi
   the card was not replaced with it.
 * **Citation flags are read, not re-checked.** The verifier does not look metadata up again.
 * **What an omission removed is not judged.** VERIFIED means the quotation is the envelope minus the
-  omissions, not that the cuts are fair. Cutting "not" out of a sentence verifies. A student's
+  omissions, not that the cuts are fair. A stored card with "not" cut out of a sentence verifies, with the
+  warning that text is left out (`TEXT_LEFT_OUT`) from `verify`. A student's
   deletion through `CardEditService` is flagged when it removes a negation (a word-list heuristic,
   see "The negation flag is a heuristic"), but the flag is advice to a reader, it is not part of
   verification, and a card cut some other way is not checked at all.
@@ -490,7 +495,7 @@ their keys and must stay readable, because cards were cut from them.
 | A card cut with omissions verifies; any one omission widened, narrowed, removed or added is refused at construction or is `TEXT_MISMATCH` | `test_a_card_cut_with_omissions_by_the_mapping_is_verified`, `test_no_single_omission_change_verifies_unless_it_quotes_the_same_text` (`test_verifier_omissions.py`) |
 | The inverse mapping, evidence-text range to snapshot ranges, exists once too | `test_card_mapping_arithmetic_exists_once_in_the_whole_tree` (its `quoted_ranges` running-count detector), `test_snapshot_ranges_of_maps_an_evidence_range_to_the_snapshot_pieces_it_was_cut_from` |
 | Any sequence of allowed edits leaves the card one revision further on per accepted edit, quoting exactly the snapshot characters, omissions, marks and anchors an independent oracle predicts, with the status it predicts; each refusal is the one the oracle predicts and changes nothing | hypothesis, `test_any_sequence_of_allowed_edits_leaves_the_canonical_card_and_status_the_oracle_predicts` (`tests/application/test_card_edit_service.py`) |
-| Deletions add, widen and join omissions and shrink the envelope at an edge; spans are trimmed, split or dropped with their purposes | `test_edit_policy.py`, the "Deletions" section, hand-counted |
+| A deletion at an edge shrinks the envelope and one inside is refused; spans are trimmed or dropped with their purposes | `test_edit_policy.py`, the "Deletions" section, hand-counted |
 | Insertions, substitutions and moves are refused by kind and leave the stored card and the log unchanged; their payload appears in no error | `test_an_insertion_substitution_or_move_is_refused_by_kind_whatever_its_payload`, `test_a_forbidden_edit_raises_and_leaves_the_stored_card_and_the_log_unchanged` |
 | Every accepted edit is saved with the verifier's verdict, VERIFIED or not, and the result and the entry carry the status before and after | `test_a_verified_card_that_loses_its_markup_is_saved_unverified_and_markup_brings_it_back`, `test_clearing_the_markup_is_saved_unverified_with_the_verifiers_reason`, `test_a_cite_edit_that_unverifies_a_required_field_is_saved_unverified` |
 | Tag and cite edits need no snapshot and never re-cut: a card with no evidence can have them, and one that does not match its snapshot is saved untouched and UNVERIFIED (`TEXT_MISMATCH`) | `test_a_card_that_quotes_nothing_can_have_its_tag_and_cite_edited`, `test_a_tag_edit_on_a_card_that_does_not_match_its_snapshot_is_saved_untouched_and_unverified`, `test_a_quotation_edit_on_a_card_that_quotes_nothing_is_refused` |
@@ -498,4 +503,5 @@ their keys and must stay readable, because cards were cut from them.
 | A stale or raced revision is refused with `RevisionMismatch`, before the edit's offsets are read | `test_a_stale_revision_is_refused_and_nothing_changes`, `test_a_stale_revision_is_reported_before_the_edits_offsets_are_read`, `test_an_edit_that_loses_a_race_is_refused_at_the_save_and_logs_nothing` |
 | Interpolations are stored beside the quotation, rendered in brackets, carried by a verify manifest and ignored by verification; an anchor strictly inside a deletion refuses it | `test_an_interpolation_is_saved_beside_the_quotation_and_is_not_verified`, `test_the_verify_manifest_carries_interpolations_untouched`, `test_a_deletion_with_an_interpolation_strictly_inside_it_is_refused` |
 | An edit-log entry holds the actor, kind, revisions, time and negation flag, and no evidence, tag, cite or interpolation | `test_an_accepted_edit_appends_one_entry_with_the_actor_kind_revisions_and_time`, `test_no_entry_holds_evidence_a_tag_a_cite_or_an_interpolation` |
-| A dropped negation is accepted and flagged with the omission that holds it; an ordinary deletion is not flagged | `test_a_dropped_not_is_saved_and_flagged_in_the_result_and_the_entry`, `test_an_ordinary_deletion_is_saved_unflagged`, `test_removes_negation_reads_the_words_a_cut_touches` |
+| A deletion inside the quotation is refused with the rule | `test_a_deletion_inside_the_quotation_is_refused_with_the_rule` |
+| A negation dropped from an edge is accepted and flagged; an ordinary deletion is not flagged | `test_a_dropped_not_is_saved_and_flagged_in_the_result_and_the_entry`, `test_a_deletion_is_saved_as_the_policy_cut_it`, `test_removes_negation_reads_the_words_a_cut_touches` |

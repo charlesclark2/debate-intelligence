@@ -22,6 +22,8 @@ The file has one entry for every class that `config/model_routing.prod.yaml` rou
 
 * its model and `max_tokens`, which must equal the prod routing file's;
 * each prompt version that a call site sends on it;
+* `typed_prompts`, when a second `card.select` version is pinned for the cuts whose card type is known
+  (v1-e09-t34). No entry has it today, so prod cuts every card with the one version;
 * `prompt_routes`, when prod gives one of those prompts a route of its own (v1-e09-t30). No entry has it
   today, because prod gives no prompt one.
 
@@ -57,6 +59,9 @@ that measures the promoted state.
 * **Giving a prompt a route of its own in prod** is the prod routing file's `prompt_routes` plus the
   manifest's, in one pull request. For a card prompt it also names a report recorded on that route
   ([below](#promoting-a-card-prompt-route)).
+
+* **Pinning a typed version** is `typed_prompts`, `golden_evaluation.typed_report` and the constant
+  `CARD_SELECT_TYPED_VERSION`, in one pull request ([below](#promoting-a-typed-cardselect-version)).
 
 ## Making the candidate's report
 
@@ -187,7 +192,19 @@ On every pull request into `main`, and on a dispatch of any branch:
    first-party Claude API never matches a Bedrock route. A prompt route for any other prompt is gated by name
    only here, and `test_promotion_manifest.py` holds it to the manifest.
 
+8. **A typed `card.select` version** (v1-e09-t34). When the head or main pins one, the summary's first line
+   names both pins, and card selection has two parts: **Cuts with no type** and **Cuts with a type**. Each has
+   its own report, baseline and verdict, and **both must pass**. With no typed pin on either side, nothing in the
+   check differs from steps 1 to 7.
+
 ### Promoting a card prompt route
+
+**Which provider** ([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md), 2026-12-24):
+
+| | Until a candidate passes the gate | After one passes |
+|---|---|---|
+| The coach's command line | Sonnet 4.6 on Bedrock | The Claude API. Bedrock instead, if AWS has granted the Sonnet 5.5 quota by then |
+| Web cutting | Sonnet 4.6 on Bedrock | The same. It never follows the command line to another provider |
 
 Prod has no prompt route today. Matching a hybrid report does not make it pass: on 2026-12-21 every
 committed hybrid report of split `all` failed the held-out underline rule against main's baseline. A
@@ -195,14 +212,101 @@ promotion needs all of these:
 
 1. **A report that passes under main's thresholds.** A threshold change has to reach `main` in an earlier
    promotion ([below](#changing-thresholds-the-coach-approved-label)).
-2. **A provider prod can call.** `~/.debate-research/prod.env` refuses the Claude API key
-   ([claude-api-provider.md](claude-api-provider.md#rules-the-code-enforces)). The Bedrock grant
-   (`infrastructure/modules/bedrock_access`) reads the routing files' class routes only.
-3. **One pull request into `dev`** with prod's `prompt_routes`, the manifest's pin, `prompt_routes` and
+2. **A provider prod can call.** Neither works today:
+   * **The Claude API:** `~/.debate-research/prod.env` refuses the key
+     ([claude-api-provider.md](claude-api-provider.md#rules-the-code-enforces)). A `Blocked` task allows it. The coach
+     creates prod's own key, in its own Console workspace with its own spend limit, only when a route is ready to use it.
+   * **Bedrock:** the account's Sonnet 5.5 quota is 0 in all three regions, and AWS closed the requests to raise it (read
+     2026-12-25). The Bedrock grant
+     (`infrastructure/modules/bedrock_access`) and the cut worker's role read the routing files' class routes only.
+3. **The web on its own routing file and prompt pins, merged first,** if the route leaves Bedrock. Today the cut worker
+   reads `config/model_routing.prod.yaml` and refuses to start when any route in it is not Bedrock's, so web cutting would
+   stop.
+4. **One pull request into `dev`** with prod's `prompt_routes`, the manifest's pin, `prompt_routes` and
    report, and the call site's version constant.
 
 `packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` lets a prompt and its repair leave
 the class's route only when the manifest records it, and holds every other call to its class's.
+
+### The next card promotions, in order
+
+The PM's ruling of 2026-12-24 (`v1-e09-t35`, question 6). Both run on Sonnet 4.6 on Bedrock, so they need no new
+provider, key or policy, and they reach the command line and web cutting together.
+
+1. **After v1.1.0, prod's baseline moves to version 2 of the golden set,** promoted by itself
+   ([below](#moving-the-baseline-to-a-new-golden-set)).
+2. **Then card.select 1.1.1 is measured with card.markup 2.0.0.** 1.1.1 is 1.1.0 plus the rule that a card is one
+   continuous passage. The same recordings serve the cut worker's newer card.select (`v1-e42-t11`), so they are made once.
+   The dev split is recorded and read first, then held-out once, into one cassettes root, and a replay of `all` makes the
+   one report ([above](#making-the-candidates-report)).
+
+**Read the underlining density beside that result.** card.markup 2.0.0 underlined 0.55 of a cut on average on the dev
+cards, where the coach underlined 0.35 of the same cuts and calls about half of a card usual. More underlining raises
+recall, which the gate checks, and no gate rule checks the amount. A pass alone does not show better underlining.
+
+## Promoting a typed card.select version
+
+A version of `card.select` from 1.4.0 on reads the card's type. It can be pinned beside the untyped version, and
+then cuts the cards whose type is known: `cut --type`, `search --auto-cut` for a need that names a type, and a
+web cut with a type chosen. Every other cut keeps the untyped pin. So does a cut of a type the version has no
+paragraph for, which for 1.4.0 is **kritik**.
+
+**What has to happen first.** `main`'s baseline is on version 1 of the golden set, and the set is at version 2.
+The check never compares the two, so today it refuses a typed pin. In this order:
+
+1. The baseline moves to version 2, in a baseline-only promotion
+   ([below](#moving-the-baseline-to-a-new-golden-set)). No typed pin may be on `dev` when that promotion is
+   made: a typed pin is a card change, and a baseline-only promotion carries none.
+2. Floors for version 2, with the PM's ruling, are on `main`. They can travel in the same promotion.
+3. No newer version of the golden set lands on `dev` before the typed pin has reached `main`. A new version needs
+   both baselines made again.
+
+**Then the typed report.** It is recorded on prod's routing file and at the pinned `card.markup`, and the harness
+gives each golden card its type. The recording calls the model. Nobody has recorded 1.4.0 on prod's model: expect
+about $2, which is what 1.1.0 cost there for the same 30 cards.
+
+```zsh
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 1.1.0 --model-mode record --max-cost 4 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
+```
+
+The replay makes no calls, and writes the report to commit:
+
+```zsh
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 1.1.0 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
+```
+
+**Then one pull request into `dev`** with three things: the two keys below, `CARD_SELECT_TYPED_VERSION` in
+`debate_core.application.card_selection`, and the report. A test refuses the pin or the constant alone, and the
+manifest refuses a typed pin with no report.
+
+```yaml
+  complex_reasoning:
+    typed_prompts:
+      card.select: 1.4.0
+    golden_evaluation:
+      typed_report: tests/evals/baselines/card_spans/<the typed report>.json
+```
+
+Merging it into `dev` makes the next web deploy in `dev` offer types too. Deploy the cut worker before the tub: a
+worker without the pin refuses a job that names a type.
+
+**What each report is compared with.** Both reports are always on the head's golden set, and main's thresholds
+apply to each alone.
+
+| What changed since main | Cuts with no type | Cuts with a type |
+|---|---|---|
+| A first typed pin | Matched, not compared | Compared with main's **untyped** report |
+| The typed version only | Matched, not compared | Compared with main's typed report |
+| The untyped version only | Compared with main's untyped report | Matched, not compared |
+| `card.markup`, the repair prompt or a route | New report, compared | New report, compared |
+| The typed pin is taken out | As before | No evidence needed |
+| A new version of the golden set | Both baselines move together, in a baseline-only promotion | The same |
+
+* **A type with no golden card is not measured.** The summary counts the golden set's cases by type. Kritik has none.
+* **An untyped pin on 1.4.0 or later** needs a report cut with no types, because an untyped cut sends that version
+  other text. Add `--no-card-types` to both commands; the report is named `<name>__no-types`.
+* **Prod still refuses `models.card_select_typed_version`.** That setting is dev's trial, and there it goes before
+  the pin.
 
 ## Moving the baseline to a new golden set
 
@@ -211,13 +315,19 @@ version 2 (v1-e09-t37, the PM's rulings of 2026-12-22). The check never compares
 baseline moves it refuses every change to a card prompt, its route or its repair prompt. A promotion that changes none
 of them passes as before, and the summary says the baseline is version 1's.
 
-**Nothing is recorded until a card promotion is planned.** The recording costs **about $2.04**, what the version 1
-report cost: all 30 cards, one sample, card.select and card.markup 1.1.0 on Sonnet 4.6. The saved version 1
-answers cannot be reused, because their repairs carried an answer schema that has changed since.
+**Version 2's recording is made** (`v1-e09-t48`, 2026-12-25). It cost **$1.78**: all 30 cards, one sample, card.select
+and card.markup 1.1.0 on Sonnet 4.6. `config/promoted.yaml` on `dev` names its report, so step 1 below is done and is not
+run again: a second recording would be a second sample. The saved version 1 answers could not be reused, because their
+repairs carried an answer schema that has changed since.
+
+**When** (the PM's ruling of 2026-12-24): after v1.1.0 is tagged, from a checkout that has `v1-e09-t43`. That task joins a
+cut's passages into one before card.markup sees them, so a recording made without it asks different questions from the
+ones the tool now asks.
 
 1. **The operator records what `main` runs,** on `main`'s pins and prod's routing file, into a new cassettes root,
    on any day. The commands below are for the state pinned today; check the versions against
-   `config/promoted.yaml` first.
+   `config/promoted.yaml` first. Use a checkout that has v1-e09-t43. It joins a selection's passages into one, which
+   changes what `card.markup` is asked, so a baseline recorded without it would not replay.
 
 ```zsh
 uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.1.0 --markup-version 1.1.0 --model-mode record --max-cost 3 --cassettes ~/.debate-intelligence/prod-baseline-golden-2/cassettes
@@ -237,33 +347,37 @@ uv run scripts/run_card_span_eval.py --split all --routing-file config/model_rou
    * the report is on the head's current golden set and split, and covers every card once;
    * it matches `main`'s pins, repair prompt and routes exactly, the provider, inference profile, region and effort
      included;
-   * no card is missing, refused or unsupported.
+   * no card is missing, refused or unsupported;
+   * once a typed version is pinned, all of this holds for the typed report too.
 
    The summary says the baseline moved, from which report to which.
 4. **The next promotion can change a card,** compared on version 2 on both sides.
 
 ## The thresholds: `config/eval_thresholds.yaml`
 
-These are the PM's rulings of 2026-12-03.
+These are the PM's rulings of 2026-12-03, and of 2026-12-25 for the event floors.
 
 | Rule | Split and aggregate | Value |
 |---|---|---|
 | `unsupported_text_rate`, and no unsupported card | every split | 0 |
 | Refused cards may not rise | `all` | the baseline's count |
 | Selection F1 and underline recall may drop at most | held-out, macro (mean per card) | 2 points (0.02) |
-| Event floors, selection F1 / underline recall | `all`, macro | Policy 0.32 / 0.31, LD 0.29 / 0.18, PF 0.28 / 0.25 |
+| Event floors, selection F1 / underline recall | `all`, macro | Policy 0.61 / 0.36, LD 0.66 / 0.31, PF 0.41 / 0.27 |
 
 * **Why held-out.** v1-e09-t09 tunes on dev. On `all`, dev gains can hide held-out losses: dev +5
   points and held-out −6 comes out at +1.3 on `all`.
 * **Why macro.** A pooled figure follows the longest cards. On held-out, `pf-021` held 42% of the coach's selected
   characters in version 1 of the golden set. In version 2 `pf-003` and `policy-002` hold 47% between them.
-* **The floors** are the Sonnet 4.6 baseline of 2026-12-03 less 5 points, rounded down. They stay
+* **The floors** are prod's version 2 baseline of 2026-12-25 (`v1-e09-t48`) less 5 points, rounded down. They stay
   fixed when the baseline moves.
-* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`. The file has no such key
-  today, which means version 1. Against
+* **LD's selection floor is close.** card.select 1.4.0 with card.markup 1.1.0 scored 0.707, 0.721 and 0.596 on LD in
+  its three version 2 recordings, so the third is under 0.66. A candidate that fails on LD alone goes to the PM with its
+  per-card scores. It is not recorded again in the hope of passing, and no floor is lowered to fit it.
+* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`: version 2 on `dev`. `main`
+  has version 1's, with no such key, until the baseline's promotion. Against
   a report on another version the check shows them and does not apply them. It refuses a card change until `main`'s
-  floors are the current version's. The PM rules on new ones once the version 2 baseline exists, and the file records
-  it: `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
+  floors are the current version's. The file records the PM's ruling on them:
+  `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
 * **One held-out card is a tenth of the macro mean.** So a 2-point drop is one card losing 0.20 F1.
   The gate is meant to be conservative: a false fail is acceptable, a false pass is not.
 
@@ -274,7 +388,7 @@ carries it, because the check reads main's thresholds.
 
 A promotion whose diff from `main` changes the thresholds **and** a card prompt or
 `complex_reasoning`'s model (a card prompt's own prod route included) fails unless the pull request carries the label **`coach-approved`**.
-"A card prompt" means a card pin, or any file under `prompts/card/`.
+"A card prompt" means a card pin, typed or not, or any file under `prompts/card/`.
 
 * **Only Charlie applies `coach-approved`**, after the coach has agreed to the threshold change. The
   check re-runs when the label is added or removed.

@@ -1,0 +1,104 @@
+# TASK v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured - The promotion gate refuses a typed pin that guides a card type with no golden case
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The promotion gate refuses a typed pin that guides a card type with no golden case"
+spec:
+  # Filed by the PM, 2026-12-25, from the code review of v1-e09-t34. P2: it is done before any typed
+  # version that guides kritik is pinned.
+  description: >-
+    v1-e09-t34 lets a typed card.select version be pinned beside the untyped one. The gate's
+    summary counts the golden set's cases by type and says that no other type is measured, but
+    it refuses nothing. The set has no kritik case, and v1-e09-t24's 1.5.0 guides kritik, so
+    pinning 1.5.0 could send kritik cuts to prod on a version nobody measured for them. The PM's
+    ruling is that no kritik version reaches prod on v1-e09-t24 alone.
+    The gate refuses a typed pin when its version guides a type that has no scored case in that
+    pin's own report. The types it guides are read from the version's text, by v1-e09-t34's
+    guided_card_types, and not from a list of names. The refusal names the version and each such
+    type, and says what clears it: cases of that type in the golden set and a new report, or a
+    version that does not guide the type. The coach-approved label does not clear it, since that
+    label is for thresholds.
+    Two things do not count as a case. One is a card in v1-e09-t24's separate kritik set,
+    because its paragraph was drafted from those cards. The other is a case the report lists but
+    could not score. A type with few cases passes this check, and the summary goes on printing
+    the count so that the PM can see how thin it is. A manifest with no typed pin gets the same
+    verdict and summary as today. This changes nothing in dev, where the coach may still cut
+    with a typed version that is not pinned.
+  priority: 2
+  constraints:
+    packages:
+      - scripts/compare_evals.py
+      - tests/scripts
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/runbooks
+      - docs/adr
+    forbidden:
+      - "A typed version pinned, or config/promoted.yaml changed"
+      - "A golden card, a prompt or a committed report changed"
+      - "A threshold loosened, or a label that turns the refusal off"
+      - "A card type named in the check itself"
+      - "A live model call"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t34-a-typed-select-version-can-be-promoted
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The gate refuses a typed pin that guides a type with no scored case in its report,
+        naming the version and the type, and passes one whose every guided type has a case,
+        by tests shown failing first. A made-up version that guides kritik is among the
+        refused, with and without the coach-approved label.
+    - id: ac2
+      description: >-
+        With no typed pin, the gate's verdict and summary are unchanged, by the earlier gate
+        tests, which are not edited.
+    - id: ac3
+      description: >-
+        docs/runbooks/prompt-promotion.md and ADR-0021 (7) state the rule and what clears
+        it.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The gate refuses a typed pin that guides a card type its own report never measured.
+  goalRef:
+    name: v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured
+  graph:
+    nodes:
+      - id: the-gate-refuses-a-card-type-nothing-me
+        kind: Task
+        name: Unmeasured card types
+        description: >-
+          The gate refuses a typed pin that guides a card type its own report never
+          measured.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Unmeasured card types checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, compare_evals]
+status:
+  phase: Pending

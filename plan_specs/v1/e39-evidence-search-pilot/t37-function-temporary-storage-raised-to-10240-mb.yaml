@@ -86,7 +86,7 @@ spec:
         The prod plan of the next promotion shows the same one change on prod's function, and the
         read-back after its apply is recorded (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

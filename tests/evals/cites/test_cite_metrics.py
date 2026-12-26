@@ -20,6 +20,7 @@ from tests.evals.cites.metrics import (
     integrity,
     publication_score,
     quals_score,
+    quals_unstated,
     score_card,
     surname,
     title_score,
@@ -290,6 +291,19 @@ def test_a_models_field_must_be_unverified_and_name_its_prompt() -> None:
     )
     harvested = CitationField[str](value="Harbor Times", source=CitationFieldSource.META_TAG, verified=True)
     assert integrity(Citation(publication=harvested)) == Integrity()
+
+
+def test_quals_the_named_page_does_not_state_are_counted() -> None:
+    page = "Mara Quell reported from Saltmarsh. Division of Tidal Research, Harbor Institute."
+    assert quals_unstated("former reporter at the Harbor Institute", page) == ()
+    assert quals_unstated("chief economist at Harbor Bank", page) == ("chief", "economist", "bank")
+
+    written = CitationField[str](
+        value="economist", source=CitationFieldSource.MODEL, raw="cite.choose@1.1.0: quals from region 1"
+    )
+    harvested = CitationField[str](value="economist", source=CitationFieldSource.BYLINE, raw="economist")
+    assert integrity(Citation(author_credentials=written), page) == Integrity(quals_unstated=1)
+    assert integrity(Citation(author_credentials=harvested), page) == Integrity()
 
 
 def test_the_corpus_cite_score_is_the_mean_of_the_five_field_means() -> None:

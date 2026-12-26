@@ -16,6 +16,19 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-16, from v1-e09-t17's Q12 A (session report, Follow-up work), with Q8
   # A's separate kritik set.
+  # PM rulings, 2026-12-24 (session report, "Proposal (2026-12-24)"):
+  # Q1 A: cards 4 and 5 may use text the coach copies by hand from the Lancaster PDF and stores with
+  #   `fetch --paste`, for the kritik set only, as a written exception; the main golden set's checks do
+  #   not loosen. The result is reported with and without the two cards.
+  # Q2 A: a break is at most 12 compared characters a side, with no letters except "Footnote". Every
+  #   accepted break is reported by offset and length.
+  # Q3 A: an accepted break leaves one passage.
+  # Q4 A: "Leave out only a stretch that is off the argument" leaves the kritik paragraph: a card never
+  #   leaves text out (the coach's rule of 2026-12-23; the coach's yes of 2026-12-24).
+  # Q5 A: built now, recorded only after v1-e09-t43 is merged and synced, with a cost cap in the block.
+  # Q6: the four paths marked below are added.
+  # Also: under 5 cards, stop for the PM before any recording. The set is small and in-sample, so no
+  # kritik version reaches prod from this result alone, and the report says so.
   description: >-
     v1-e09-t17 drafted a kritik paragraph for card.select's type guidance from the coach's
     Foucault 1AC, but only 2 of its cards could be labelled (cards 8 and 9), short of 5, so
@@ -45,6 +58,11 @@ spec:
       - debate_core.application
       - packages/debate_core/tests
       - docs/data
+      # Q6, 2026-12-24.
+      - scripts/golden_snapshots.py
+      - tests/golden
+      - prompts/prompts.lock.json
+      - tests/evals/baselines/card_spans_kritik
     forbidden:
       - Changing the 30-card corpus, split.json, card_types.json or any committed report
       - Changing an existing card.select or card.markup version, a route or an effort
@@ -71,7 +89,7 @@ spec:
         the kritik set (operator) and judged under t17's go rule as a type, reported as
         in-sample.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

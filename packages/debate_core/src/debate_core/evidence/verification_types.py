@@ -174,7 +174,7 @@ class ReasonCode(StrEnum):
 
 
 class WarningCode(StrEnum):
-    """Something about a VERIFIED card a reader should know. Never a reason: the status stays VERIFIED."""
+    """Something about a card a reader should know. Never a reason: it changes no status."""
 
     INTERPOLATION_PRESENT = "INTERPOLATION_PRESENT"
     """A .docx body shows a bracketed interpolation in the card's evidence: words that are the
@@ -186,6 +186,12 @@ class WarningCode(StrEnum):
     (:func:`~debate_core.evidence.negation.removes_negation`, `v1-e06-t10`). The words left are still the
     source's, so the card verifies, but a cut that removes "not" can reverse what it says. The report
     gives the deletion's range in ``evidence_text`` and in the snapshot, never the words."""
+
+    TEXT_LEFT_OUT = "TEXT_LEFT_OUT"
+    """The card leaves out text between its first and last words, by its own omissions or by text missing
+    from the middle of a .docx body (`v1-e09-t43`). NSDA and WDCA rules do not allow that, marked or not, so
+    the card cannot be read in a round as it stands, whatever its status. The report gives how many
+    characters, never the words. Cards `cut` made before that task may have one."""
 
 
 class VerificationCheck(StrEnum):

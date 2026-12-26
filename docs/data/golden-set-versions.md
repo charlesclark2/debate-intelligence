@@ -96,14 +96,14 @@ To run it again, on the Mac that holds the saved answers (about a second):
 
 ## Recordings version 2 still needs
 
-None was made for this task. Costs are what the same cards cost in the committed version 1 reports; `ld-019`'s is an
+None was made for `v1-e09-t37`. Prod's was made on 2026-12-25 (`v1-e09-t48`). The other costs are what the same cards cost in the committed version 1 reports; `ld-019`'s is an
 estimate, because it has never been recorded. A markup repair can add about $0.17 to a card.
 
 | Baseline | Cards to record | Samples | About | When |
 |---|---|---|---|---|
 | Dev's: card.select 1.2.0 on Sonnet 5.5 at high (`v1-e09-t36`'s sample 4) | `pf-003` $0.04, `pf-021` $0.07, `ld-019` $0.03 | 1 | $0.14 | When a dev change is next measured on version 2 |
 | Typed: card.select 1.4.0 (`v1-e09-t17`'s three samples) | the same three | 3 | about $0.15 a sample | In `v1-e09-t18`'s own recording |
-| Prod's: card.select and card.markup 1.1.0 on Sonnet 4.6 | all 30 | 1 | $2.04 | Before the first card promotion ([runbook](../runbooks/prompt-promotion.md#moving-the-baseline-to-a-new-golden-set)) |
+| Prod's: card.select and card.markup 1.1.0 on Sonnet 4.6 | all 30 | 1 | $1.78, its actual cost | Made 2026-12-25, before the first card promotion ([runbook](../runbooks/prompt-promotion.md#moving-the-baseline-to-a-new-golden-set)) |
 
 The first two ask only for the three cards, because `--reuse` copies every other saved answer. Prod's cannot reuse
 any: its repairs carried an answer schema that has changed since. Sonnet 5.6's arms were not chosen, so they need

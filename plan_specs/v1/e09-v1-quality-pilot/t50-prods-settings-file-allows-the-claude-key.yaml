@@ -1,0 +1,102 @@
+# TASK v1-e09-t50-prods-settings-file-allows-the-claude-key - Prod's own settings file may hold a Claude API key, and only the card prompts may use it
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t50-prods-settings-file-allows-the-claude-key
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Prod's own settings file may hold a Claude API key, and only the card prompts may use it"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t35's report, "Tasks for the PM to file", with the PM's
+  # rulings of that day.
+  description: >-
+    ADR-0023 lets the coach's command line run card.select and card.markup through the Claude
+    API in prod. ~/.debate-research/prod.env refuses the key by name
+    (DEV_ONLY_USER_CREDENTIALS). Allow it there, with the same private-file check and hiding as
+    in dev, and correct the text that says prod has no use for it. A test holds every other prod
+    call to Bedrock: in config/model_routing.prod.yaml only card.select, card.markup and their
+    repair calls may name another provider, and landscape classification, which sends disclosed
+    text, is named in the test. With no such route in prod's file, prod behaves as it does
+    today. docs/runbooks/claude-api-provider.md gains the steps for prod's key: a new Console
+    workspace, its own monthly spend limit equal to prod's models.budget_usd_monthly ($100
+    today, $70 after v1-e42-t09), and a key pasted into prod.env without being printed. The
+    runbook says the coach creates the key only when a route is ready to use it. No key is
+    created in this task. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked until a
+    card candidate on the Claude API passes the gate's comparison; cancelled if Bedrock is used
+    instead (ADR-0023, 7).
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/cli
+      - docs/runbooks
+    forbidden:
+      - "A key created, read or printed by a session"
+      - "A route, pin or threshold changed"
+      - "A provider other than Bedrock for any prod call but the two card prompts and their repair"
+  context:
+    - kind: TaskRef
+      name: v1-e05-t25-anthropic-key-from-the-per-user-settings
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        prod.env's Claude key is read, hidden wherever settings are shown, and refused from
+        a file others can read, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A prod routing file that sends any call but the two card prompts and their repair
+        off Bedrock fails a test that names the call, by a test shown failing first.
+    - id: ac3
+      description: >-
+        The runbook gives the coach the steps for prod's workspace, limit and key, and says
+        when to do them.
+status:
+  phase: Blocked
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t50-prods-settings-file-allows-the-claude-key-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Prod's settings file may hold a Claude API key, and a test holds every prod call but the
+    card prompts to Bedrock.
+  goalRef:
+    name: v1-e09-t50-prods-settings-file-allows-the-claude-key
+  graph:
+    nodes:
+      - id: prods-settings-file-allows-the-claude-k
+        kind: Task
+        name: Prod's Claude key allowed
+        description: >-
+          Prod's settings file may hold a Claude API key, and a test holds every prod call
+          but the card prompts to Bedrock.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Prod's Claude key allowed checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application/test_settings_user_credentials.py, packages/debate_core/tests/integrations/models/test_prod_routes_hold.py]
+status:
+  phase: Pending

@@ -34,9 +34,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption("--golden-fixtures", type=Path, default=None, help=argparse.SUPPRESS)
 
 
-def fixtures_dir(config: pytest.Config) -> Path:
+def fixtures_dirs(config: pytest.Config) -> tuple[Path, ...]:
     chosen = config.getoption("golden_fixtures", default=None)
-    return golden_replay.FIXTURES_DIR if chosen is None else Path(chosen)
+    if chosen is not None:
+        return (Path(chosen),)
+    return (golden_replay.FIXTURES_DIR, golden_replay.KRITIK_FIXTURES_DIR)
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -47,7 +49,11 @@ def pytest_configure(config: pytest.Config) -> None:
         raise pytest.UsageError(refusal)
     if hasattr(config, "workerinput"):
         return
-    config.stash[_REWRITES] = golden_replay.update_goldens(fixtures_dir(config), os.environ)
+    config.stash[_REWRITES] = [
+        rewrite
+        for folder in fixtures_dirs(config)
+        for rewrite in golden_replay.update_goldens(folder, os.environ)
+    ]
 
 
 def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: pytest.Config) -> None:
@@ -69,5 +75,7 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter, config: p
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "golden_case" in metafunc.fixturenames:
-        cases = golden_replay.golden_cases(fixtures_dir(metafunc.config))
+        cases = [
+            case for folder in fixtures_dirs(metafunc.config) for case in golden_replay.golden_cases(folder)
+        ]
         metafunc.parametrize("golden_case", cases, ids=[case.name for case in cases])

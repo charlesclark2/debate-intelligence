@@ -122,7 +122,7 @@ spec:
         ADR-0018 carries the rule and the date, and the cut worker's runbook names this task
         among what the deployed image must hold.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

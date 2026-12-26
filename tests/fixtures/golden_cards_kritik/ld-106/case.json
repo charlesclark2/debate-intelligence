@@ -1,0 +1,30 @@
+{
+  "case_id": "ld-106",
+  "candidate_id": "ld-dc1c0909a4",
+  "event": "LD",
+  "season": "2026-27",
+  "source_type": "unknown",
+  "length_band": "short",
+  "omission_cut": true,
+  "coach_cut_and_reviewed_for_names": true,
+  "research_need": "Refusal is a practice of freedom - questioning who counts as a \"threat\" and a \"target\" exposes the illegitimacy of a system that decides in advance who can be killed",
+  "source_link": "https://transversal.at/transversal/0806/butler/en",
+  "parser_version": "2026.11.03-docx-9",
+  "imported_on": "2026-12-24",
+  "snapshot": {
+    "url": "https://transversal.at/transversal/0806/butler/en",
+    "canonical_url": "https://transversal.at/transversal/0806/butler/en",
+    "final_url": "https://transversal.at/transversal/0806/butler/en",
+    "fetched_on": "2026-12-16",
+    "access_status": "ACCESSIBLE",
+    "provenance_mode": "PUBLISHER_RETRIEVED",
+    "raw_sha256": "572b64cd1062f23d3b72f8df1c0e0672d907202999a107da2f5d585dafbffe3a",
+    "raw_byte_size": 67591,
+    "normalized_text_sha256": "cd044bf5d8c49b2152d2dc4e9166e0ae7d874e36088816b1233ea9288917090c",
+    "normalized_document_sha256": "92fe78af283d961bc060098993de7fe877e94b00567f9be6888683b554753455",
+    "normalizer_version": "evidence-normalizer-v1",
+    "extractor_version": "trafilatura/html-1+trafilatura-2.3.1+readability-lxml-0.9+lxml-6.1.3",
+    "content_type": "text/html; charset=utf-8",
+    "paragraph_count": 60
+  }
+}

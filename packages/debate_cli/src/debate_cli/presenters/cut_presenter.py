@@ -15,6 +15,12 @@ document holds (ExportService). This module only puts those answers into words a
   references and the SHA-256 of the manifest bytes embedded in the document. Never evidence text or
   a model's words, as no `--json` payload carries them (:mod:`debate_cli.output`). The manifest itself,
   evidence included, is the one in the .docx.
+* **A long cut** (`v1-e09-t43`): a card leaves nothing out between its first and last words, so what lay
+  between the passages the model chose is in it. Past :data:`MANY_CHARACTERS_JOINED` characters of that,
+  the table and the payload (`characters_joined`) say how many, for a person to choose a shorter cut.
+* **An author with no credentials** (`v1-e09-t42`): when no page read for the cite states one, the table
+  and the payload (`authors_without_credentials`) name the author, so a person knows whom to look up.
+  Never in the cite or the document, where it could be read in a round.
 * **The failures**: a source that is not ACCESSIBLE (exit 3, the status with the canonical URL) and a
   card that is not VERIFIED (exit 4, each reason). Exit codes are :class:`~debate_cli.exit_codes.ExitCode`'s;
   a cut that could not run at all is an exception, which the root group maps (exit 1 or 3).
@@ -38,6 +44,7 @@ __all__ = [
     "ACCESS_STATUS_WORDS",
     "CARD_UNVERIFIED_CODE",
     "FAILURE_REASON_WORDS",
+    "MANY_CHARACTERS_JOINED",
     "STAGES",
     "CutProgress",
     "cut_payload",
@@ -70,6 +77,10 @@ FAILURE_REASON_WORDS: Final[dict[CardFailureReason, str]] = {
     CardFailureReason.EVIDENCE_UNVERIFIED: "the verifier did not pass the evidence against its snapshot",
 }
 """What each reason a card is UNVERIFIED means, before its own detail."""
+
+MANY_CHARACTERS_JOINED: Final = 3000
+"""More characters than this between the passages the model chose, and `cut` says how many it kept, so a
+person can choose a shorter cut (v1-e09-t43, the PM's ruling of 2026-12-23)."""
 
 _LABEL_WIDTH: Final = 8
 """Each progress line starts with its stage padded to this width, so the lines align."""
@@ -142,6 +153,8 @@ def cut_payload(
     """The cut as one JSON object: `data` on exit 0, `error.details` on exit 4. No evidence text."""
     manifest: dict[str, Any] = json.loads(manifest_bytes)
     snapshot = report.snapshot
+    joined = _many_joined(result)
+    unnamed = result.authors_without_credentials
     return {
         "card_id": result.card.card_id,
         "status": result.verification.status.value,
@@ -165,7 +178,22 @@ def cut_payload(
             "snapshots": manifest["snapshots"],
             "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         },
+        **({"characters_joined": joined} if joined else {}),
+        **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
     }
+
+
+def _no_credentials(authors: Sequence[str]) -> str:
+    """The sentence that says no credential was found, naming each author."""
+    return (
+        f"none were found for {', '.join(authors)}: no page read for this cite states one. Look them up "
+        "before you read the card."
+    )
+
+
+def _many_joined(result: CutResult) -> int:
+    """How many characters joining the passages kept in the card, or 0 when that is not worth saying."""
+    return result.characters_joined if result.characters_joined > MANY_CHARACTERS_JOINED else 0
 
 
 def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: FetchReport) -> TableSpec:
@@ -186,6 +214,17 @@ def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: Fetc
         ("Model calls", calls or "none"),
         ("Manifest", f"version {manifest['manifest_version']}, SHA-256 {manifest['sha256']}"),
     ]
+    if joined := _many_joined(result):
+        rows.append(
+            (
+                "Long cut",
+                f"{joined} characters lie between the passages the model chose, and the card quotes them: a "
+                "card may leave nothing out between its first and last words. For a shorter card, cut again "
+                "with a narrower --need, or shorten this one from its start or its end.",
+            )
+        )
+    if result.authors_without_credentials:
+        rows.append(("Credentials", _no_credentials(result.authors_without_credentials)))
     return TableSpec(
         title=f"{result.verification.status.value} card {result.card.card_id}",
         columns=("Field", "Value"),

@@ -16,7 +16,6 @@ written out (`docs/process/working-agreements.md` §6).
 from __future__ import annotations
 
 import asyncio
-import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -280,18 +279,6 @@ INSIDE_WORDS_SELECTION: Final = {
 }
 """mi|lls grind bar|ley: both ends inside a word. The cut is P1 whole at every version (v1-e09-t25)."""
 
-INNER_EDGES_SELECTION: Final = {
-    **INSIDE_WORDS_SELECTION,
-    "passages": [passage(1, 0, 8), passage(1, 21, None)],
-}
-"""Tidal mi|lls ... bar|ley near the old quay.: the two edges between the passages are inside words, and
-the outer ones are the paragraph's own, which no move changes (v1-e09-t25)."""
-
-INNER_EDGES_MARKUP: Final = {
-    "spans": [{"paragraph": 1, "start_offset": 0, "end_offset": 5, "style": "underline", "purpose": None}],
-    "rationale": "The mark keeps what drives the mill.",
-}
-
 INSIDE_WORD_MARKUP: Final = {
     "spans": [
         {"paragraph": 1, "start_offset": 8, "end_offset": 21, "style": "underline", "purpose": None},
@@ -314,7 +301,7 @@ def _cut(
     registry: PromptRegistry,
     select_version: str,
     markup_version: str,
-    answers: tuple[Any, Any] = (INNER_EDGES_SELECTION, INNER_EDGES_MARKUP),
+    answers: tuple[Any, Any],
 ) -> tuple[Any, Any, ScriptedModelRouter]:
     router = ScriptedModelRouter(list(answers))
     selector = CardSelector(
@@ -325,53 +312,22 @@ def _cut(
     return selected, marked, router
 
 
-def test_card_select_1_1_0_s_passages_are_snapped_before_the_markup_call_is_asked(
-    loaded: LoadedSnapshot, registry: PromptRegistry
-) -> None:
-    selected, _, router = _cut(loaded, registry, "1.1.0", "1.1.0")
-
-    assert passages_of(selected.selection) == [(1, 0, 1, 11), (1, 18, 1, None)]
-    markup_call = router.calls[1].prompt
-    assert (markup_call.prompt_id, markup_call.prompt_version) == ("card.markup", "1.1.0")
-    assert json.loads(str(markup_call.variables["passages"])) == [
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 0, "end_offset": 11},
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 18, "end_offset": 43},
-    ]
-
-
-def test_a_selector_built_with_no_versions_cuts_with_1_1_0_and_snaps_the_selection(
+def test_a_selector_built_with_no_versions_cuts_with_1_1_0(
     loaded: LoadedSnapshot, registry: PromptRegistry
 ) -> None:
     """v1-e09-t11: the selector `cut` builds (the container passes no versions) runs the promoted
-    1.1.0 prompts, so its passages are widened to whole words before the markup call is asked."""
-    router = ScriptedModelRouter([INNER_EDGES_SELECTION, INNER_EDGES_MARKUP])
+    1.1.0 prompts, so a mark inside a word is widened to whole words."""
+    router = ScriptedModelRouter([INSIDE_WORDS_SELECTION, INSIDE_WORD_MARKUP])
     selector = CardSelector(StructuredOutputGuard(router, registry))
 
     selected = asyncio.run(selector.select(loaded, NEED))
-    asyncio.run(selector.mark_up(loaded, selected, NEED))
+    marked = asyncio.run(selector.mark_up(loaded, selected, NEED))
 
     assert [(call.prompt.prompt_id, call.prompt.prompt_version) for call in router.calls] == [
         ("card.select", "1.1.0"),
         ("card.markup", "1.1.0"),
     ]
-    assert passages_of(selected.selection) == [(1, 0, 1, 11), (1, 18, 1, None)]
-    assert json.loads(str(router.calls[1].prompt.variables["passages"])) == [
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 0, "end_offset": 11},
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 18, "end_offset": 43},
-    ]
-
-
-def test_a_card_select_1_0_0_selection_is_not_snapped(
-    loaded: LoadedSnapshot, registry: PromptRegistry
-) -> None:
-    """The golden baselines were recorded on 1.0.0: an edge between two passages stays as answered."""
-    selected, _, router = _cut(loaded, registry, "1.0.0", "1.0.0")
-
-    assert passages_of(selected.selection) == [(1, 0, 1, 8), (1, 21, 1, None)]
-    assert json.loads(str(router.calls[1].prompt.variables["passages"])) == [
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 0, "end_offset": 8},
-        {"first_paragraph": 1, "last_paragraph": 1, "start_offset": 21, "end_offset": 43},
-    ]
+    assert [(span.start_offset, span.end_offset) for span in marked.markup.spans] == [(6, 24), (12, 17)]
 
 
 @pytest.mark.parametrize(

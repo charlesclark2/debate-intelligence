@@ -73,9 +73,9 @@ Every build's SQLite bytes and bytes per document are reported, with a warning p
 ADR-0019's lines. From format 5 each figure is the index's, both halves' bytes together (PM ruling Q7,
 2026-12-21, `v1-e39-t35`): 2,800,000,000 SQLite bytes, where a swap holding a season index would fill 78%
 of the 10,240 MB of temporary storage `v1-e39-t37` gives the function (moved from 900,000,000 by the PM's
-ruling of 2026-10-22, `v1-e39-t14`, and from 1,700,000,000 by `v1-e39-t35`), and 400,000,000 bytes of
-compressed objects, its trigger for asking for a higher bandwidth quota (PM ruling 2026-10-20,
-question 5).
+ruling of 2026-10-22, `v1-e39-t14`, and from 1,700,000,000 by `v1-e39-t35`), and 800,000,000 bytes of
+compressed objects, past which the concern is how long the first search waits (moved from 400,000,000 by
+the PM's note of 2026-11-05 on ADR-0019 (c) 8, once the bandwidth quota was raised, `v1-e39-t36`).
 
 ## What is logged and reported
 
@@ -161,9 +161,11 @@ beside them (`v1-e39-t18`), so three of this size, 8,400,000,000 bytes, are 78% 
 ephemeral storage `v1-e39-t37` gives the function (PM ruling Q7 of 2026-12-21 and its note, `v1-e39-t35`).
 It relies on `v1-e39-t37`'s apply: against the 4,096 MB before it, it would be past the storage itself."""
 
-GZIP_BYTES_WARNING: Final = 400_000_000
-"""Compressed object bytes past which a build is warned of: ADR-0019's trigger for a higher bandwidth
-quota. Named for the gzip object it was until format 4, as the run record's `gzip_bytes` is (`v1-e39-t33`)."""
+GZIP_BYTES_WARNING: Final = 800_000_000
+"""Compressed object bytes, both halves together, past which a build is warned of: ADR-0019 (c) 8's revisit
+trigger, about 5 s of download at the 1,250 Mbps the function's bandwidth quota was raised to on 2026-11-04.
+Past it the concern is the first search's wait, (c) 7 (PM note of 2026-11-05, `v1-e39-t36`). Named for the
+gzip object it was until format 4, as the run record's `gzip_bytes` is (`v1-e39-t33`)."""
 
 RESTORED_INDEX_MARKER: Final = "restored-from-bucket"
 """A file beside the manifest of an index directory a bucket-mode run restored (`v1-e40-t04`).
@@ -350,8 +352,8 @@ def size_warnings(manifest: SearchIndexManifest) -> tuple[str, ...]:
     if manifest.object_bytes > GZIP_BYTES_WARNING:
         warnings.append(
             f"the compressed index is {manifest.object_bytes:,} bytes, past "
-            f"{GZIP_BYTES_WARNING:,}: ADR-0019's revisit trigger, at which v1-e39-t04 asks for a higher "
-            "bandwidth quota"
+            f"{GZIP_BYTES_WARNING:,}: ADR-0019's revisit trigger. The function's bandwidth quota is already "
+            "raised, so past this size the concern is how long the first search waits"
         )
     return tuple(warnings)
 

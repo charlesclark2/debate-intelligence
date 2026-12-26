@@ -26,6 +26,8 @@ import golden_snapshots as snaps  # noqa: E402
 import import_golden_card as golden  # noqa: E402
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "golden_cards"
+#: v1-e09-t24's separate set, on the same terms but for the two its README writes down.
+KRITIK_FIXTURES = REPO_ROOT / "tests" / "fixtures" / snaps.KRITIK_SET_NAME
 
 GOOD_CASE: dict[str, Any] = {
     "case_id": "ld-003",
@@ -164,16 +166,18 @@ def test_overlapping_spans_of_one_style_are_named() -> None:
 # ------------------------------------------------------------------------------------------------
 
 
-def _committed() -> list[Path]:
-    return sorted(path for path in FIXTURES.iterdir() if path.is_dir())
+def _committed(*fixtures: Path) -> list[Path]:
+    return sorted(path for folder in fixtures for path in folder.iterdir() if path.is_dir())
 
 
 def test_every_committed_case_records_its_snapshot_and_attestation() -> None:
     problems = {
         case.name: snaps.case_structure_problems(
-            json.loads((case / golden.CASE_NAME).read_text(encoding="utf-8")), case.name
+            json.loads((case / golden.CASE_NAME).read_text(encoding="utf-8")),
+            case.name,
+            kritik=snaps.is_kritik_set(case.parent),
         )
-        for case in _committed()
+        for case in _committed(FIXTURES, KRITIK_FIXTURES)
     }
     assert {name: found for name, found in problems.items() if found} == {}
 
@@ -182,12 +186,14 @@ def test_every_committed_case_has_its_expected_card_and_no_evidence_text() -> No
     problems = {
         case.name: (
             snaps.expected_structure_problems(
-                json.loads((case / golden.EXPECTED_NAME).read_text(encoding="utf-8")), case.name
+                json.loads((case / golden.EXPECTED_NAME).read_text(encoding="utf-8")),
+                case.name,
+                kritik=snaps.is_kritik_set(case.parent),
             )
             if (case / golden.EXPECTED_NAME).is_file()
             else ["no expected.json"]
         )
-        for case in _committed()
+        for case in _committed(FIXTURES, KRITIK_FIXTURES)
     }
     assert {name: found for name, found in problems.items() if found} == {}
 
@@ -234,7 +240,9 @@ def test_the_count_lines_list_every_event_and_source_type_with_zeros() -> None:
 
 
 def test_the_committed_corpus_meets_the_floor_and_its_index_counts_it() -> None:
-    cases = [json.loads((case / golden.CASE_NAME).read_text(encoding="utf-8")) for case in _committed()]
+    cases = [
+        json.loads((case / golden.CASE_NAME).read_text(encoding="utf-8")) for case in _committed(FIXTURES)
+    ]
 
     assert golden.corpus_size_problems(cases) == []
     assert (FIXTURES / golden.INDEX_NAME).read_text(encoding="utf-8") == golden.render_index(FIXTURES)

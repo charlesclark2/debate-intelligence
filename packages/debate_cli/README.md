@@ -429,10 +429,16 @@ A document `debate-research cut` wrote carries its manifest, so verify needs not
 cards in the manifest are verified as above, then the body is read in the format profile the cards
 name and each card's evidence paragraph is compared with its `evidence_text` under the edit policy:
 
+* **text missing from a card's middle** gives the warning `TEXT_LEFT_OUT` beside the card's status, with how
+  many of the source's characters are missing (`characters_left_out` in `--json`). NSDA and WDCA rules do not
+  allow a card to leave out text between its first and last words, marked or not, so the card cannot be read
+  in a round as it stands. It is counted from the manifest, for a card cut before `v1-e09-t43`, and from the
+  body, for words deleted by hand. The status and the exit code do not change;
 * deleting whole words or sentences, with or without the profile's ` … ` marker, and changing
-  underlining, highlighting or sizes leave the card VERIFIED. The marker may be typed by hand as three
+  underlining, highlighting or sizes leave the card VERIFIED: the words it still quotes are the source's.
+  A deletion at the card's start or end shortens it and gives no warning. The marker may be typed by hand as three
   full stops with a space either side, ` ... `; without the spaces they are not a marker;
-* each of the card's own cuts must still show its marker. A body that takes one out, on its own or
+* each of the card's own cuts must still show its marker, while text stands on both sides of it. A body that takes one out, on its own or
   with words deleted beside it, makes the card UNVERIFIED with `HIDDEN_CUT`, the cut's `evidence_text`
   offset and the body offset where the marker belongs, and the run exits `1`;
 * a bracketed interpolation, `[like this]`, leaves it VERIFIED with the warning
@@ -550,6 +556,10 @@ evidence for the need is and what to underline, cuts that passage from the store
 manifest embedded. The command only parses options, runs the three in order and reports what came
 back; the words are `debate_cli.presenters.cut_presenter`'s.
 
+A card is one unbroken passage (`v1-e09-t43`). When the model names several, the cut runs from the first
+one's start to the last one's end. When that adds more than 3,000 characters, a `Long cut` row says how many,
+and `--json` carries `characters_joined`: read it for whether one side of the gap is enough.
+
 ```console
 $ uv run debate-research cut https://www.example.org/news/2026/10/some-story --need "revival diverts conservation money" --argument "Conservation DA" --output evidence.docx
 $ uv run debate-research --json cut https://www.example.org/report.pdf --need "habitat protection is cheaper" --output card.docx | jq '.data // .error.details | [.card_id, .status]'
@@ -566,6 +576,19 @@ cut in a `search --auto-cut` or `daily --auto-cut` report carries the same messa
 with `DEBATE_MODEL_MODE=replay`, and a router a script or an eval runner builds itself, keep the hint
 to record a cassette. For a coach, [Real model calls](../../docs/guides/daily-digests.md#real-model-calls)
 says what replay is, why it is the default, and how to set live mode for a session.
+A link to an arXiv paper, in any form and on ar5iv too, is cited from the paper's abstract page
+(`v1-e09-t41`): its authors, its title, the day it was first submitted, and `arXiv:<id>` as the
+publication. `cut` asks for that page with the same fetcher, under the same robots and pacing rules, and
+keeps it in `<data dir>/cite-pages/`, so citing the paper again asks for nothing. When the page cannot be
+read, the card is still cut with the cite its own page gives, and the `CITATION_UNVERIFIED` reason says why.
+**An author's credentials** (`v1-e09-t42`) are written only where the model step of the cite is on
+(`models.cite_choose_version`, dev only), and only from what a page says about that author. The article comes
+first: its byline, the author's bio, and its hidden data. When it gives an author no role, `cut` reads the
+author's own page if the article links to it on its own site, or a paper's full text if its abstract page links
+to one as HTML. That is at most 3 pages and 15 seconds a cut, each asked for once, under the same robots and
+address rules, and kept in `<data dir>/cite-pages/`. A page that fails or is refused never fails the cut. `cut`
+never searches for a name. When no page it read states a credential, the table's Credentials row names the
+author, and `--json` lists them in `authors_without_credentials`. The cite and the .docx say nothing about it.
 Progress is one line per stage on stderr: `fetch`, `extract`, `select`, `verify`, `export`, as event
 objects under `--json`. A person then sees a table of the card id, status, file, source, snapshot,
 model calls and the manifest's SHA-256. `--json` prints one envelope: the card id and status, the file,

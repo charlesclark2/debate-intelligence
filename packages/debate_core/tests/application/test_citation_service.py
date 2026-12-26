@@ -362,6 +362,19 @@ def test_crossref_wins_over_every_page_source(lower: CitationFieldSource) -> Non
     assert resolve(candidates, work()).title.source is CROSSREF
 
 
+def test_leading_authors_win_over_json_ld_and_lose_to_crossref() -> None:
+    """The page's author tag (the PM's ruling P5, v1-e09-t41)."""
+    tagged = Harvested(("Mara Quell",), META_TAG, "Mara Quell")
+    candidates = CitationCandidates(
+        authors=(Harvested(("Dana Editor",), JSON_LD, "Dana Editor"), tagged), leading_authors=(tagged,)
+    )
+    work = DoiWork(doi=JOURNAL_DOI, authors=(DoiAuthor(given="Rhea", family="Okonkwo"),))
+
+    from_page = resolve(candidates, None).authors
+    assert (from_page.value, from_page.source, from_page.verified) == (("Mara Quell",), META_TAG, True)
+    assert resolve(candidates, work).authors.value == ("Rhea Okonkwo",)
+
+
 def test_within_one_source_the_first_candidate_wins() -> None:
     candidates = CitationCandidates(
         published_at=(Harvested(utc(2026, 1, 2), META_TAG, "a"), Harvested(utc(2026, 1, 3), META_TAG, "b"))
@@ -573,6 +586,30 @@ def test_the_full_cite_lists_three_or_more_authors_with_commas() -> None:
         format_cite(citation, provenance_mode=PUBLISHER).full_cite
         == "One et al. ND [A One, B Two, and C Three]"
     )
+
+
+def test_names_stored_last_name_first_are_printed_turned_round() -> None:
+    """The stored value stays as its source writes it (the PM's ruling P6, v1-e09-t41)."""
+    names = ("Quell, Mara", "Asher, Tobin, Jr.", "Rafael Ortiz, Jr.")
+    citation = cite_of(authors=field(names, META_TAG, True))
+
+    cite = format_cite(citation, provenance_mode=PUBLISHER)
+
+    assert cite.full_cite == "Quell et al. ND [Mara Quell, Tobin Asher, Jr., and Rafael Ortiz, Jr.]"
+    assert citation.authors.value == names
+
+
+@pytest.mark.parametrize(
+    ("count", "listed"),
+    [(10, "A One, B One, C One, D One, E One, F One, G One, H One, I One, and J One"), (11, "A One et al.")],
+)
+def test_more_than_ten_authors_are_printed_as_the_first_and_et_al(count: int, listed: str) -> None:
+    """The coach's ruling C3 (v1-e09-t41)."""
+    names = tuple(f"{letter} One" for letter in "ABCDEFGHIJK"[:count])
+
+    cite = format_cite(cite_of(authors=field(names, JSON_LD, True)), provenance_mode=PUBLISHER)
+
+    assert cite.full_cite == f"One et al. ND [{listed}]"
 
 
 def test_every_shown_field_that_is_not_verified_is_flagged() -> None:

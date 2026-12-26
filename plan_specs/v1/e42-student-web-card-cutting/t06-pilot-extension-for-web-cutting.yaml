@@ -62,6 +62,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
       relation: dependsOn
+    # PM ruling, 2026-12-25: no student gets web cutting while the worker selects with card.select 1.1.0.
+    - kind: TaskRef
+      name: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -80,6 +84,12 @@ spec:
       description: >-
         The coach's read of a sample of the testers' cards and the decision on a content filter for
         the whole team are recorded, as tallies and themes (operator).
+    # PM ruling, 2026-12-25 (from v1-e42-t05, whose journey ran as the coach).
+    - id: ac5
+      description: >-
+        Before the first grant to a student, v1-e42-t05's journey is run again in dev by a
+        granted synthetic student, on the card.select version v1-e42-t11 gave the worker, and
+        its costs and times replace the earlier ones (operator).
 status:
   phase: Pending
 ---

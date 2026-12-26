@@ -12,6 +12,9 @@ beside it. It passes only when:
 * (b) no field's mean falls by more than :data:`MAX_FIELD_DROP`;
 * (c) every integrity count is 0 on the candidate;
 * (d) quals are present on more cards than in the baseline.
+
+**The credentials rule** (:func:`credentials_verdict`, ac3 of v1-e09-t42) is the same with (a) read on the
+quals: the quals score rises with the paired interval's lower bound above 0.
 """
 
 from __future__ import annotations
@@ -23,13 +26,20 @@ from typing import Any, Final
 from tests.evals.card_spans.paired_comparison import PairedResult, compare, pair_reports
 from tests.evals.cites.metrics import FIELDS
 
-__all__ = ["CITE_SCORE", "MAX_FIELD_DROP", "Ac2Verdict", "ac2_verdict", "compare_reports"]
+__all__ = [
+    "CITE_SCORE",
+    "MAX_FIELD_DROP",
+    "Ac2Verdict",
+    "ac2_verdict",
+    "compare_reports",
+    "credentials_verdict",
+]
 
 CITE_SCORE: Final = "cite_score"
 MAX_FIELD_DROP: Final = 0.02
 _TOLERANCE: Final = 1e-9
 """Room for floating point, so a fall of exactly the allowance is not counted as more."""
-INTEGRITY_COUNTS: Final = ("model_verified", "model_unnamed")
+INTEGRITY_COUNTS: Final = ("model_verified", "model_unnamed", "quals_unstated")
 
 
 def compare_reports(
@@ -67,12 +77,23 @@ class Ac2Verdict:
 
 def ac2_verdict(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> Ac2Verdict:
     """ac2's rule on every card both reports hold; see the module docstring."""
+    return _verdict(baseline, candidate, CITE_SCORE, "the cite score")
+
+
+def credentials_verdict(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> Ac2Verdict:
+    """The credentials rule on every card both reports hold; see the module docstring."""
+    return _verdict(baseline, candidate, "quals", "the quals score")
+
+
+def _verdict(
+    baseline: Mapping[str, Any], candidate: Mapping[str, Any], raised: str, named: str
+) -> Ac2Verdict:
     compared = compare_reports(baseline, candidate)
-    cite = compared[CITE_SCORE]
+    cite = compared[raised]
     failures = []
     if not (cite.difference > 0 and cite.low > 0):
         failures.append(
-            f"(a) the cite score changes by {cite.difference:+.3f}, interval "
+            f"(a) {named} changes by {cite.difference:+.3f}, interval "
             f"[{cite.low:+.3f}, {cite.high:+.3f}]: it must rise with the lower bound above 0"
         )
     changes = {name: compared[name].difference for name in FIELDS}
@@ -80,7 +101,7 @@ def ac2_verdict(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> Ac
         if change < -(MAX_FIELD_DROP + _TOLERANCE):
             failures.append(f"(b) {name} falls by {-change:.3f}, more than {MAX_FIELD_DROP}")
     for count in INTEGRITY_COUNTS:
-        total = candidate["summary"]["integrity"][count]
+        total = candidate["summary"]["integrity"].get(count, 0)
         if total:
             failures.append(f"(c) {count} is {total} on the candidate, not 0")
     present = (baseline["summary"]["quals_present"], candidate["summary"]["quals_present"])
@@ -88,4 +109,9 @@ def ac2_verdict(baseline: Mapping[str, Any], candidate: Mapping[str, Any]) -> Ac
         failures.append(
             f"(d) quals are present on {present[1]} cards, as against {present[0]} in the baseline"
         )
-    return Ac2Verdict(cite_score=cite, field_changes=changes, quals_present=present, failures=tuple(failures))
+    return Ac2Verdict(
+        cite_score=compared[CITE_SCORE],
+        field_changes=changes,
+        quals_present=present,
+        failures=tuple(failures),
+    )

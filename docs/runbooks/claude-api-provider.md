@@ -93,7 +93,9 @@ it used.
   in the shell wins over both files, and a `.env`'s key wins over the per-user file's.
 * Only dev's per-user file holds it. `~/.debate-research/prod.env` refuses it by name, naming the
   file and line: prod's routes (`config/model_routing.prod.yaml`) are all on Bedrock, so a prod run
-  has no use for the key. The `test` environment reads no per-user file.
+  has no use for the key. The `test` environment reads no per-user file. Prod may use a key of its own for
+  the coach's card cuts once a candidate passes the promotion gate, and not before
+  ([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md)).
 * Everywhere settings are shown (`config show`, `doctor`, error messages and logs) the key is
   hidden. `config show` and `doctor --claude` name only its source: `env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY`,
   `dotenv:<path>` or `user-env:~/.debate-research/dev.env`. The key goes out only in the request's

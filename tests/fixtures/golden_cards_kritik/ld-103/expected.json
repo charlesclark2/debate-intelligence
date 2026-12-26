@@ -1,0 +1,252 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "ld-103",
+  "tag": "Additionally, the rhetoric of precision and accuracy through algorithmic targeting is a technology of power obfuscating the politics of killing",
+  "cite": {
+    "short_cite": "Suchman 2020",
+    "full_cite": "Suchman 2020 [Lucy Suchman (Lancaster University, as printed; Professor Emerita of Anthropology of Science and Technology, Department of Sociology, Lancaster University), \"Algorithmic Warfare and the Reinvention of Accuracy,\" Critical Studies on Security 8(2): 175-187, 2020, doi:10.1080/21624887.2020.1760587. Accepted manuscript on Lancaster EPrints,  https://eprints.lancs.ac.uk/id/eprint/143765/]"
+  },
+  "research_need": "Additionally, the rhetoric of precision and accuracy through algorithmic targeting is a technology of power obfuscating the politics of killing",
+  "segments": [
+    [
+      4065,
+      6623
+    ]
+  ],
+  "spans": [
+    {
+      "start": 4260,
+      "end": 4285,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4304,
+      "end": 4403,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4435,
+      "end": 4575,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 4435,
+      "end": 4590,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4591,
+      "end": 4597,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 4591,
+      "end": 4605,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4606,
+      "end": 4653,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 4606,
+      "end": 4654,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4861,
+      "end": 5131,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5132,
+      "end": 5173,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5132,
+      "end": 5186,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5187,
+      "end": 5198,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5187,
+      "end": 5210,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5211,
+      "end": 5224,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5211,
+      "end": 5256,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5257,
+      "end": 5266,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5257,
+      "end": 5271,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5272,
+      "end": 5283,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5272,
+      "end": 5293,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5294,
+      "end": 5310,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5294,
+      "end": 5314,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5315,
+      "end": 5345,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5315,
+      "end": 5558,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5762,
+      "end": 5765,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5766,
+      "end": 5781,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5766,
+      "end": 5782,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5793,
+      "end": 5811,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5793,
+      "end": 5822,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5823,
+      "end": 5831,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5823,
+      "end": 5945,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5993,
+      "end": 6062,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 6081,
+      "end": 6246,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 6363,
+      "end": 6370,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 6371,
+      "end": 6388,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 6371,
+      "end": 6394,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 6395,
+      "end": 6440,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 6395,
+      "end": 6454,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 6457,
+      "end": 6478,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 6457,
+      "end": 6623,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

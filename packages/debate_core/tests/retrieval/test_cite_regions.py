@@ -186,7 +186,7 @@ def test_a_long_region_is_cut_at_a_word_and_empty_ones_are_left_out() -> None:
 
 
 def test_no_more_than_the_most_regions_are_kept() -> None:
-    page = PageText(bylines=tuple(f"By Author {number}" for number in range(12)), bios=(), visible="")
+    page = PageText(bylines=tuple(f"By Author {number}" for number in range(20)), bios=(), visible="")
 
     regions = cite_regions(page, [], names=[])
 
@@ -196,12 +196,26 @@ def test_no_more_than_the_most_regions_are_kept() -> None:
 
 def test_a_region_that_would_pass_the_total_is_left_out_and_a_shorter_one_after_it_kept() -> None:
     big = "x" * (MAX_REGION_CHARS - 10)
-    bylines = (f"a{big}", f"b{big}", f"c{big}", f"d{big}", f"e{big}", "By Mara Quell")
+    bylines = (*(f"{letter}{big}" for letter in "abcdefg"), "By Mara Quell")
     page = PageText(bylines=bylines, bios=(), visible="")
 
     regions = cite_regions(page, [], names=[])
 
-    assert [region.text[0] for region in regions] == ["a", "b", "c", "d", "e", "B"]
+    assert [region.text[0] for region in regions] == [*"abcdefg", "B"]
     assert sum(len(region.text) for region in regions) <= MAX_REGION_CHARACTERS
-    six_big = PageText(bylines=(*bylines[:5], f"f{big}"), bios=(), visible="")
-    assert [region.text[0] for region in cite_regions(six_big, [], names=[])] == ["a", "b", "c", "d", "e"]
+    eight_big = PageText(bylines=(*bylines[:7], f"h{big}"), bios=(), visible="")
+    assert [region.text[0] for region in cite_regions(eight_big, [], names=[])] == [*"abcdefg"]
+
+
+def test_what_the_caller_found_follows_the_bylines_and_keeps_whom_it_is_about() -> None:
+    page = PageText(bylines=("By Mara Quell",), bios=("Mara Quell is an editor.",), visible="")
+    hers = CiteRegion(RegionKind.ABOUT, "Mara Quell", about="Mara Quell", page="https://harbor.example/9")
+
+    regions = cite_regions(page, [], names=[], found=(hers,))
+
+    # A region about someone is kept though another holds its words: only it says whom they are about.
+    assert regions == (
+        CiteRegion(RegionKind.BYLINE, "By Mara Quell"),
+        hers,
+        CiteRegion(RegionKind.BIO, "Mara Quell is an editor."),
+    )

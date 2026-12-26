@@ -25,6 +25,7 @@ from tests.evals.card_spans.invented_corpus import (
     build_invented_world,
     record_versions,
 )
+from tests.fixtures.card.card_world import passages_left_apart
 
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -177,25 +178,31 @@ BOTH_DEV: Final = {"ld-901": "dev", "pf-901": "dev"}
 @pytest.fixture
 def rounds(tmp_path: Path) -> tuple[InventedWorld, Path, Path]:
     """The LD card answering inside two words and the PF card, both dev: the baseline (all) at 1.0.0,
-    and round one (dev) at 1.1.0 from its own cassette root."""
-    world = build_invented_world(
-        tmp_path, (LD_INSIDE_WORDS_CARD, PF_CARD), BOTH_DEV, versions=BASELINE_VERSIONS
-    )
-    assert (
-        harness.main(
-            world.cli_arguments("--split", "all", "--select-version", "1.0.0", "--markup-version", "1.0.0")
+    and round one (dev) at 1.1.0 from its own cassette root. Both ran before v1-e09-t43, as the committed
+    baseline and round one did: a cut's passages are left apart."""
+    with passages_left_apart():
+        world = build_invented_world(
+            tmp_path, (LD_INSIDE_WORDS_CARD, PF_CARD), BOTH_DEV, versions=BASELINE_VERSIONS
         )
-        == 0
-    )
-    root = record_versions(world, tmp_path / "golden-cassettes-card-prompts" / "round", ("1.1.0", "1.1.0"))
-    assert (
-        harness.main(
-            world.cli_arguments(
-                "--cassettes", str(root), "--select-version", "1.1.0", "--markup-version", "1.1.0"
+        assert (
+            harness.main(
+                world.cli_arguments(
+                    "--split", "all", "--select-version", "1.0.0", "--markup-version", "1.0.0"
+                )
             )
+            == 0
         )
-        == 0
-    )
+        root = record_versions(
+            world, tmp_path / "golden-cassettes-card-prompts" / "round", ("1.1.0", "1.1.0")
+        )
+        assert (
+            harness.main(
+                world.cli_arguments(
+                    "--cassettes", str(root), "--select-version", "1.1.0", "--markup-version", "1.1.0"
+                )
+            )
+            == 0
+        )
     return world, world.reports / f"{ROUND_STEM}.json", world.reports / f"{BASELINE_STEM}.json"
 
 

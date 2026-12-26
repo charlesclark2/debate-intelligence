@@ -59,6 +59,23 @@ evidence a case holds is always the snapshot's own characters at its offsets. Ev
 and other punctuation mark must be the same: a changed, added or dropped word, number or full stop
 still fails.
 
+## Breaks (`v1-e09-t24`, the PM's rulings of 2026-12-24)
+
+A page can print a footnote marker the card does not hold, or holds in other characters. In the kritik
+set only, a card that exact matching refuses is matched again through such **breaks**
+(:func:`align_through_breaks`): each at most :data:`MAXIMUM_BREAK` compared characters on either side,
+with no letters but the word "Footnote", so a dropped "not" is refused however short it is.
+`expected.json` lists every accepted break by its place in the snapshot, and
+:func:`reproduces_through_breaks` accepts those and no others. A case that lists none is held to exact
+matching.
+
+## The one hand-copied source (`v1-e09-t24`, Q1 A)
+
+:data:`HAND_COPIED_LINKS` names the one article robots.txt disallows that a golden set may use, from the
+coach's own copy (`fetch --paste`, `USER_SUPPLIED`), and only in the kritik set
+(:func:`is_kritik_set`). Every other source, and every case of the main set, is retrieved from its
+publisher.
+
 Owned by `v1-e09-t01-golden-card-fixtures`.
 """
 
@@ -101,9 +118,14 @@ __all__ = [
     "ACCESS_STATUSES_DROPPED",
     "DEFAULT_SNAPSHOT_FOLDER",
     "EXPECTED_FORMAT",
+    "HAND_COPIED_LINKS",
+    "KRITIK_SET_NAME",
+    "MAXIMUM_BREAK",
     "NORMALIZED_NAME",
     "RAW_NAME",
     "WORD_BREAKS",
+    "BreakAlignment",
+    "BreakRefused",
     "ComparisonView",
     "FetchOutcome",
     "FetchReading",
@@ -111,18 +133,23 @@ __all__ = [
     "SnapshotProblemCode",
     "SnapshotRecord",
     "StoreError",
+    "TextBreak",
+    "align_through_breaks",
     "case_structure_problems",
     "comparison_form",
     "comparison_view",
     "expected_structure_problems",
+    "is_kritik_set",
     "load_from_store",
     "load_recorded_snapshot",
     "outside_every_checkout",
     "read_fetch_report",
     "reproduced_text",
     "reproduces",
+    "reproduces_through_breaks",
     "team_comparison_text",
     "team_segments",
+    "team_stretches",
     "write_snapshot_copy",
 ]
 
@@ -149,6 +176,22 @@ ACCESS_STATUSES_DROPPED: Final = frozenset(
         AccessStatus.UNSUPPORTED_TYPE,
     }
 )
+
+#: The kritik set's folder: its cases stand apart from the main golden set (v1-e09-t17, Q8 A).
+KRITIK_SET_NAME: Final = "golden_cards_kritik"
+
+#: The PM's written exception of 2026-12-24 (v1-e09-t24, Q1 A), for the kritik set only: the page a card
+#: cites, and the manuscript's own link, which robots.txt disallows and the coach copied by hand.
+HAND_COPIED_LINKS: Final[Mapping[str, str]] = {
+    "https://eprints.lancs.ac.uk/id/eprint/143765/": (
+        "https://eprints.lancs.ac.uk/id/eprint/143765/1/Algorithmic_Warfare_preprint.pdf"
+    )
+}
+
+
+def is_kritik_set(fixtures_dir: Path) -> bool:
+    return fixtures_dir.name == KRITIK_SET_NAME
+
 
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 _ISO_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -255,6 +298,7 @@ class FetchOutcome(StrEnum):
     NO_REPORT = "no fetch report"
     ANOTHER_LINK = "the report is for another link"
     NOT_RETRIEVED = "the snapshot was not retrieved from the publisher"
+    NOT_HAND_COPIED = "the report is not the coach's pasted copy"
 
 
 @dataclass(frozen=True)
@@ -267,8 +311,11 @@ class FetchReading:
     final_url: str | None = None
 
 
-def read_fetch_report(path: Path, source_link: str) -> FetchReading:
+def read_fetch_report(path: Path, source_link: str, *, hand_copied: bool = False) -> FetchReading:
     """Read the `--json` envelope `debate-research fetch` wrote for one case's source link.
+
+    `hand_copied` is for the one source :data:`HAND_COPIED_LINKS` names, in the kritik set: its report is
+    then the one `fetch --paste` wrote, USER_SUPPLIED with the status UNKNOWN, and nothing else records.
 
     An ACCESSIBLE report is under `data`, every other status's under `error.details`. A missing or
     unreadable file, or a report with no access status, is :attr:`FetchOutcome.NO_REPORT`.
@@ -290,6 +337,11 @@ def read_fetch_report(path: Path, source_link: str) -> FetchReading:
     if status in ACCESS_STATUSES_DROPPED:
         return FetchReading(FetchOutcome.DROP, status.value)
     snapshot = report.get("snapshot")
+    if hand_copied:
+        pasted = report.get("provenance_mode") == ProvenanceMode.USER_SUPPLIED.value
+        if not (pasted and status is AccessStatus.UNKNOWN and isinstance(snapshot, dict)):
+            return FetchReading(FetchOutcome.NOT_HAND_COPIED, status.value)
+        return FetchReading(FetchOutcome.RECORD, status.value, str(snapshot.get("snapshot_id")))
     if status is not AccessStatus.ACCESSIBLE or not isinstance(snapshot, dict):
         return FetchReading(FetchOutcome.FETCH_AGAIN, status.value)
     if report.get("provenance_mode") != ProvenanceMode.PUBLISHER_RETRIEVED.value:
@@ -480,13 +532,24 @@ def comparison_form(text: str) -> str:
     return comparison_view(text).text
 
 
+def team_stretches(normalized: str, omission_markers: Iterable[str]) -> list[ComparisonView]:
+    """The normalized card split at its omission markers, each stretch in comparison form."""
+    markers = sorted({marker for marker in omission_markers if marker}, key=len, reverse=True)
+    pattern = re.compile("|".join(re.escape(marker) for marker in markers)) if markers else None
+    bounds: list[tuple[int, int]] = []
+    start = 0
+    for match in pattern.finditer(normalized) if pattern else ():
+        bounds.append((start, match.start()))
+        start = match.end()
+    bounds.append((start, len(normalized)))
+    views = [comparison_view(normalized[a:b], a) for a, b in bounds]
+    return [view for view in views if view.text]
+
+
 def team_segments(evidence_text: str, omission_markers: Iterable[str]) -> list[str]:
     """The team card's body, normalized, in comparison form, split at its omission markers."""
     normalized = normalize(evidence_text, NORMALIZER_VERSION).text
-    markers = sorted({marker for marker in omission_markers if marker}, key=len, reverse=True)
-    if markers:
-        normalized = re.sub("|".join(re.escape(marker) for marker in markers), "\0", normalized)
-    return [segment for segment in (comparison_form(part) for part in normalized.split("\0")) if segment]
+    return [view.text for view in team_stretches(normalized, omission_markers)]
 
 
 def team_comparison_text(evidence_text: str, omission_markers: Iterable[str]) -> str:
@@ -506,6 +569,179 @@ def reproduces(
     return bool(segments) and reproduced_text(snapshot_text, segments) == team_comparison_text(
         evidence_text, omission_markers
     )
+
+
+# --------------------------------------------------------------------------------------------
+# Matching through small breaks (v1-e09-t24)
+# --------------------------------------------------------------------------------------------
+
+#: The most compared characters a break may have on either side (the PM's ruling Q2 A, 2026-12-24).
+MAXIMUM_BREAK: Final = 12
+#: The only letters a break may hold, on either side: what a publisher's page prints before a number.
+_MARKER_WORD: Final = "footnote"
+#: How many compared characters must agree for the two texts to count as together again.
+_ANCHOR: Final = 16
+#: How far past a difference the texts are looked for, so that a refusal can say how long a break is.
+_BREAK_SEARCH: Final = 400
+
+
+@dataclass(frozen=True)
+class TextBreak:
+    """One place where a card and its article differ: offsets and lengths only, safe to print.
+
+    `card_offset` counts the compared characters of the card's stretch before it; `start` and `end` are
+    the snapshot's own offsets. The two lengths are in compared characters.
+    """
+
+    card_offset: int
+    card_characters: int
+    start: int
+    end: int
+    article_characters: int
+    holds_letters: bool
+
+    @property
+    def accepted(self) -> bool:
+        return not self.holds_letters and max(self.card_characters, self.article_characters) <= MAXIMUM_BREAK
+
+    def summary(self) -> str:
+        return (
+            f"{self.card_characters} characters of the card, {self.article_characters} of the article "
+            f"at {self.start}-{self.end}, after {self.card_offset} of the card's"
+        )
+
+    def to_json(self) -> dict[str, int]:
+        return {"start": self.start, "end": self.end, "card_characters": self.card_characters}
+
+
+@dataclass(frozen=True)
+class BreakAlignment:
+    """One stretch of a card found in the article: each compared character's place, and its breaks."""
+
+    to_page: tuple[int | None, ...]
+    page_end: int
+    breaks: tuple[TextBreak, ...]
+
+
+class BreakRefused(Exception):
+    """A stretch that is not in the article even through breaks; the message holds counts only."""
+
+
+def _letters_allowed(*sides: str) -> bool:
+    return all("".join(c for c in side if c.isalpha()) in ("", _MARKER_WORD) for side in sides)
+
+
+def _together_again(card: str, article: str) -> tuple[int, int] | None:
+    """The fewest characters to pass over in `card` and in `article` for the two to agree again."""
+    for total in range(1, 2 * _BREAK_SEARCH):
+        for in_card in range(max(0, total - _BREAK_SEARCH), min(total, len(card), _BREAK_SEARCH) + 1):
+            rest = card[in_card : in_card + _ANCHOR]
+            if article.startswith(rest, total - in_card) and (rest or total == in_card):
+                return in_card, total - in_card
+    return None
+
+
+def _align_from(page: ComparisonView, stretch: ComparisonView, start: int) -> BreakAlignment:
+    to_page: list[int | None] = [None] * len(stretch.text)
+    breaks: list[TextBreak] = []
+    at, found, since = 0, start, 0
+    while at < len(stretch.text):
+        if found < len(page.text) and stretch.text[at] == page.text[found]:
+            to_page[at] = found
+            at, found = at + 1, found + 1
+            continue
+        passed = _together_again(stretch.text[at:], page.text[found : found + _BREAK_SEARCH + _ANCHOR])
+        if passed is None:
+            raise BreakRefused(f"{at} of {len(stretch.text)} characters found")
+        in_card, in_page = passed
+        # The word after a marker can begin with the marker's own letters ("belief[Footnote 12] for"), so
+        # the difference is seen a few characters late. Text passed over on one side only is the same text
+        # passed over a little earlier; the earliest place that leaves an allowed break is its own.
+        back = 0
+        if (in_card == 0) != (in_page == 0):
+            card_side = in_page == 0
+            text, place, length = (stretch.text, at, in_card) if card_side else (page.text, found, in_page)
+            while (
+                not _letters_allowed(text[place - back : place - back + length])
+                and at - back > since
+                and text[place - back - 1] == text[place - back - 1 + length]
+            ):
+                back += 1
+            if not _letters_allowed(text[place - back : place - back + length]):
+                back = 0
+        card_at, page_at = at - back, found - back
+        for step in range(back):
+            to_page[card_at + in_card + step] = page_at + in_page + step
+        if in_card:
+            to_page[card_at : card_at + in_card] = [None] * in_card
+        card_side_text = stretch.text[card_at : card_at + in_card]
+        page_side_text = page.text[page_at : page_at + in_page]
+        first = page.positions[page_at] if page_at < len(page.positions) else page.positions[-1] + 1
+        last = page.positions[page_at + in_page - 1] + 1 if in_page else first
+        breaks.append(
+            TextBreak(
+                card_offset=card_at,
+                card_characters=in_card,
+                start=first,
+                end=last,
+                article_characters=in_page,
+                holds_letters=not _letters_allowed(card_side_text, page_side_text),
+            )
+        )
+        at, found = at + in_card, found + in_page
+        since = card_at + in_card
+    return BreakAlignment(tuple(to_page), found, tuple(breaks))
+
+
+def align_through_breaks(page: ComparisonView, stretch: ComparisonView, cursor: int = 0) -> BreakAlignment:
+    """`stretch` of a card in `page` from `cursor` on, with every break between them, accepted or not.
+
+    It starts wherever the stretch's first characters stand, and the first start with only accepted
+    breaks is taken, or else the one with the fewest that are not. Raises :class:`BreakRefused`.
+    """
+    opening = stretch.text[:_ANCHOR]
+    best: BreakAlignment | None = None
+    stopped: BreakRefused | None = None
+    start = page.text.find(opening, cursor)
+    while start >= 0:
+        try:
+            alignment = _align_from(page, stretch, start)
+        except BreakRefused as refused:
+            stopped = stopped or refused
+        else:
+            over = sum(not one.accepted for one in alignment.breaks)
+            if best is None or over < sum(not one.accepted for one in best.breaks):
+                best = alignment
+            if over == 0:
+                break
+        start = page.text.find(opening, start + 1)
+    if best is None:
+        raise stopped or BreakRefused(f"0 of {len(stretch.text)} characters found")
+    return best
+
+
+def reproduces_through_breaks(
+    snapshot_text: str,
+    segments: Sequence[Sequence[int]],
+    evidence_text: str,
+    omission_markers: Iterable[str],
+    listed: Sequence[Mapping[str, int]],
+) -> bool:
+    """Whether each segment gives its stretch of the card through exactly the breaks `listed`, all allowed."""
+    stretches = team_stretches(normalize(evidence_text, NORMALIZER_VERSION).text, omission_markers)
+    if not listed or len(stretches) != len(segments):
+        return False
+    found: list[TextBreak] = []
+    for (start, end), stretch in zip(segments, stretches, strict=True):
+        page = comparison_view(snapshot_text[start:end], start)
+        try:
+            alignment = align_through_breaks(page, stretch)
+        except BreakRefused:
+            return False
+        if alignment.to_page[0] != 0 or alignment.page_end != len(page.text):
+            return False
+        found += alignment.breaks
+    return all(one.accepted for one in found) and [one.to_json() for one in found] == list(listed)
 
 
 # --------------------------------------------------------------------------------------------
@@ -536,8 +772,11 @@ _CASE_KEYS: Final = frozenset(
 )
 
 
-def case_structure_problems(case: Mapping[str, Any], folder_name: str) -> list[str]:
-    """What a committed `case.json` lacks or holds that it may not. Empty when it is whole."""
+def case_structure_problems(case: Mapping[str, Any], folder_name: str, *, kritik: bool = False) -> list[str]:
+    """What a committed `case.json` lacks or holds that it may not. Empty when it is whole.
+
+    `kritik` is for the kritik set, which may hold the coach's copy of :data:`HAND_COPIED_LINKS`' source.
+    """
     problems: list[str] = []
     if case.get("case_id") != folder_name or not _CASE_ID.fullmatch(folder_name):
         problems.append("case_id is not the folder's name, or not <event>-<three digits>")
@@ -567,10 +806,13 @@ def case_structure_problems(case: Mapping[str, Any], folder_name: str) -> list[s
         problems.append("snapshot url is not the case's source link")
     if not isinstance(snapshot["fetched_on"], str) or not _ISO_DATE.fullmatch(snapshot["fetched_on"]):
         problems.append("snapshot fetched_on is not a date")
-    if snapshot["access_status"] != AccessStatus.ACCESSIBLE.value:
-        problems.append("snapshot access_status is not ACCESSIBLE")
-    if snapshot["provenance_mode"] != ProvenanceMode.PUBLISHER_RETRIEVED.value:
-        problems.append("snapshot provenance_mode is not PUBLISHER_RETRIEVED")
+    hand_copied = kritik and snapshot["url"] in HAND_COPIED_LINKS.values()
+    status = AccessStatus.UNKNOWN if hand_copied else AccessStatus.ACCESSIBLE
+    provenance = ProvenanceMode.USER_SUPPLIED if hand_copied else ProvenanceMode.PUBLISHER_RETRIEVED
+    if snapshot["access_status"] != status.value:
+        problems.append(f"snapshot access_status is not {status.value}")
+    if snapshot["provenance_mode"] != provenance.value:
+        problems.append(f"snapshot provenance_mode is not {provenance.value}")
     for name in ("raw_byte_size", "paragraph_count"):
         if type(snapshot[name]) is not int or snapshot[name] <= 0:
             problems.append(f"snapshot {name} is not a positive count")
@@ -578,6 +820,9 @@ def case_structure_problems(case: Mapping[str, Any], folder_name: str) -> list[s
 
 
 _EXPECTED_KEYS: Final = frozenset({"format", "case_id", "tag", "cite", "research_need", "segments", "spans"})
+#: Only a case labelled through breaks lists any (v1-e09-t24).
+_BREAKS_KEY: Final = "breaks"
+_BREAK_KEYS: Final = frozenset({"start", "end", "card_characters"})
 _SPAN_KEYS: Final = frozenset({"start", "end", "style", "purpose"})
 #: Words that would name evidence text in `expected.json`, which holds offsets only.
 _TEXT_KEYS: Final = frozenset({"text", "evidence", "evidence_text", "body", "quote", "quotation"})
@@ -600,6 +845,17 @@ def _segment_problems(segments: Any) -> list[str]:
         if start <= previous_end:
             return ["segments are not in order, separated by omitted text"]
         previous_end = end
+    return []
+
+
+def _break_problems(breaks: Any, segments: list[list[int]]) -> list[str]:
+    if not isinstance(breaks, list) or not breaks:
+        return ["breaks is not a non-empty list"]
+    for one in breaks:
+        if not (isinstance(one, dict) and set(one) == _BREAK_KEYS and all(map(_is_offset, one.values()))):
+            return ["a break is not {start, end, card_characters}"]
+        if not any(a <= one["start"] <= one["end"] <= b for a, b in segments):
+            return ["a break is not inside one segment"]
     return []
 
 
@@ -641,19 +897,24 @@ def _has_text_key(value: Any) -> bool:
     return False
 
 
-def expected_structure_problems(expected: Mapping[str, Any], folder_name: str) -> list[str]:
+def expected_structure_problems(
+    expected: Mapping[str, Any], folder_name: str, *, kritik: bool = False
+) -> list[str]:
     """What a committed `expected.json` lacks or holds that it may not. Empty when it is whole.
 
     It holds offsets into the recorded snapshot and the team's own tag, cite and research need,
-    never evidence text (the spec's forbidden list): any key naming text is refused.
+    never evidence text (the spec's forbidden list): any key naming text is refused. `kritik` is for the
+    kritik set, the only one whose labels run through a break and list it.
     """
     problems: list[str] = []
     if expected.get("format") != EXPECTED_FORMAT:
         problems.append(f"format is not {EXPECTED_FORMAT}")
     if expected.get("case_id") != folder_name:
         problems.append("case_id is not the folder's name")
-    if set(expected) != _EXPECTED_KEYS:
+    if set(expected) - {_BREAKS_KEY} != _EXPECTED_KEYS:
         problems.append(f"keys are not exactly {', '.join(sorted(_EXPECTED_KEYS))}")
+    if _BREAKS_KEY in expected and not kritik:
+        problems.append("breaks are the kritik set's only")
     if _has_text_key(dict(expected)):
         problems.append("a key names evidence text; expected.json holds offsets only")
     for name in ("tag", "research_need"):
@@ -664,4 +925,6 @@ def expected_structure_problems(expected: Mapping[str, Any], folder_name: str) -
     segment_problems = _segment_problems(expected.get("segments"))
     if segment_problems:
         return problems + segment_problems
+    if _BREAKS_KEY in expected:
+        problems += _break_problems(expected[_BREAKS_KEY], expected["segments"])
     return problems + _span_problems(expected.get("spans"), expected["segments"])

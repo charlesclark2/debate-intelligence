@@ -1,0 +1,126 @@
+# TASK v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from - The kritik guidance is tested on new kritik cards that it was not drafted from
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The kritik guidance is tested on new kritik cards that it was not drafted from"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t24's question and follow-up. P3: dev already cuts
+  # kritik cards on 1.4.0, the gain seen so far is small, and the test needs cards only the coach
+  # can supply.
+  description: >-
+    card.select 1.5.0 is 1.4.0 plus a kritik paragraph. v1-e09-t24 recorded both on six kritik
+    cards: mean selection F1 went from 0.812 to 0.834, and from 0.764 to 0.771 without the two
+    hand-copied cards. The paragraph was drafted from those cards, so the gain cannot be relied
+    on, and one card became less steady over its three samples. The PM's ruling of 2026-12-25 is
+    that **dev stays on 1.4.0 until 1.5.0 is tested on other cards.**
+    **The cards (the coach, first).** At least five kritik cards from at least four articles,
+    which the coach confirms the coach cut and confirms as kritik. None comes from the file the
+    paragraph was drafted from, or from an article in v1-e09-t24's set. The tool can fetch each
+    article itself, under robots.txt, with no hand copy. A card whose selection began as a
+    tool's cut is left out, because it would grade the tool on its own choice. If fewer than
+    five can be used, the task stops for the PM with the count.
+    **A set of its own,** beside v1-e09-t24's, which its committed reports pin by digest. Golden
+    set version 2 does not change either, so this task does not wait for v1-e09-t49. Each card's
+    split and type are fixed before any score on it is seen. v1-e09-t39 may then add the same
+    cards to the golden set's next version with that split and type, and nothing is decided
+    again after a score.
+    **The rule, before the recording.** The session proposes the rule that moves dev to 1.5.0,
+    with the cost, and stops; the PM rules. v1-e09-t17's rule for a type passes with no gain at
+    all, so it is not enough here: this one asks for a gain in mean selection F1, and says how
+    far a single card or its spread over samples may worsen. Both versions run on dev's own
+    configuration, three samples each, with a cost cap. v1-e09-t24's six samples cost $4.39. No
+    highlight score decides anything.
+    **What follows.** A pass moves dev's typed version to 1.5.0, checked to change nothing for
+    the other types. A miss leaves 1.4.0, and the report says what the cards show. Neither pins
+    a version for prod: that needs v1-e09-t47's gate, kritik cases in the golden set and a
+    promotion report of its own.
+    Before the report and after any sync, run the affected set once, as CLAUDE.md says.
+  priority: 3
+  constraints:
+    packages:
+      - tests/fixtures
+      - tests/golden
+      - tests/evals/card_spans
+      - tests/evals/baselines
+      - scripts
+      - config/profiles
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - docs/data
+    forbidden:
+      - "A live model call by a session (the operator records)"
+      - "A card the coach has not confirmed the coach cut, or a type the coach has not confirmed"
+      - "A card or article v1-e09-t24 used, or a card from the file the paragraph was drafted from"
+      - "A fetch that robots.txt refuses, or a hand copy of an article"
+      - "Changing golden set version 2, v1-e09-t24's set or a committed report"
+      - "Changing a released card.select version"
+      - "A typed version pinned for prod, or config/promoted.yaml changed"
+      - "A person's name, initials or cutter's mark, or a source page, in the repository"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The coach's list of cards is recorded, with who cut each, its type and its article,
+        and at least five from at least four articles are in a set of their own with their
+        splits and types fixed, or the task stopped for the PM with the count (operator).
+    - id: ac2
+      description: >-
+        The rule for moving dev and the cost cap are ruled on by the PM and committed before
+        the first recording.
+    - id: ac3
+      description: >-
+        1.4.0 and 1.5.0 are recorded three times each on dev's configuration (operator), the
+        replays reproduce the reports, and docs/data gives each card's mean and spread and
+        the verdict under the rule.
+    - id: ac4
+      description: >-
+        On a pass, dev's typed version is 1.5.0 and a cut of any other type renders as
+        before, by tests shown failing first; on a miss, dev is unchanged.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    New kritik cards the coach cut test card.select 1.5.0 against 1.4.0 under a rule fixed
+    first, and dev moves only on a gain.
+  goalRef:
+    name: v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from
+  graph:
+    nodes:
+      - id: kritik-guidance-tested-on-cards-it-was
+        kind: Task
+        name: New kritik cards
+        description: >-
+          New kritik cards the coach cut test card.select 1.5.0 against 1.4.0 under a rule
+          fixed first, and dev moves only on a gain.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: New kritik cards checks pass
+            command: uv
+            args: [run, pytest, tests/golden, tests/evals/card_spans, -k, kritik or golden]
+status:
+  phase: Pending

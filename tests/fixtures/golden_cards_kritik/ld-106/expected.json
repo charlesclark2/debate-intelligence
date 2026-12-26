@@ -1,0 +1,358 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "ld-106",
+  "tag": "Refusal is a practice of freedom - questioning who counts as a \"threat\" and a \"target\" exposes the illegitimacy of a system that decides in advance who can be killed",
+  "cite": {
+    "short_cite": "Butler 2001",
+    "full_cite": "Butler 2001 [Judith Butler (Maxine Elliot Professor of Rhetoric and Comparative Literature, UC Berkeley, at the time), \"What is Critique? An Essay on Foucault's Virtue,\" transversal (eipcp), May 2001, https://transversal.at/transversal/0806/butler/en.]"
+  },
+  "research_need": "Refusal is a practice of freedom - questioning who counts as a \"threat\" and a \"target\" exposes the illegitimacy of a system that decides in advance who can be killed",
+  "segments": [
+    [
+      24008,
+      25897
+    ],
+    [
+      25900,
+      26186
+    ],
+    [
+      26189,
+      26254
+    ],
+    [
+      26257,
+      27492
+    ],
+    [
+      27495,
+      30879
+    ]
+  ],
+  "spans": [
+    {
+      "start": 24008,
+      "end": 24132,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 24138,
+      "end": 24150,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 24192,
+      "end": 24232,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 24346,
+      "end": 24585,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 24850,
+      "end": 24948,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 24991,
+      "end": 25017,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 25024,
+      "end": 25222,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 25973,
+      "end": 26186,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26148,
+      "end": 26156,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 26189,
+      "end": 26254,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26190,
+      "end": 26246,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 26257,
+      "end": 26295,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26301,
+      "end": 26309,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 26301,
+      "end": 26323,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26324,
+      "end": 26349,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 26324,
+      "end": 26350,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26464,
+      "end": 26674,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26761,
+      "end": 26782,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26788,
+      "end": 26812,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26824,
+      "end": 26863,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26899,
+      "end": 26926,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26989,
+      "end": 27024,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 26994,
+      "end": 27007,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 27025,
+      "end": 27052,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 27025,
+      "end": 27060,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 27061,
+      "end": 27075,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 27061,
+      "end": 27086,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 27087,
+      "end": 27108,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 27087,
+      "end": 27287,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 28197,
+      "end": 28250,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 28482,
+      "end": 28506,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 28507,
+      "end": 28543,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 28507,
+      "end": 28666,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 28725,
+      "end": 28818,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 28845,
+      "end": 28869,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 28942,
+      "end": 29027,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29088,
+      "end": 29194,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29273,
+      "end": 29475,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29476,
+      "end": 29499,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 29476,
+      "end": 29503,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29504,
+      "end": 29529,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 29504,
+      "end": 29561,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29562,
+      "end": 29587,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 29562,
+      "end": 29592,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29593,
+      "end": 29604,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 29593,
+      "end": 29623,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29624,
+      "end": 29646,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 29624,
+      "end": 29650,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29651,
+      "end": 29686,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 29651,
+      "end": 29686,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 29843,
+      "end": 29949,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 30116,
+      "end": 30190,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 30204,
+      "end": 30345,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 30584,
+      "end": 30704,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

@@ -13,9 +13,11 @@
 #   non_regression          each metric may drop at most max_drop below the baseline, on the
 #                           held-out split (never tuned on), mean per card (macro).
 #   event_floors            each event's macro on "all" may not fall below its floor. The floors are
-#                           the Sonnet 4.6 baseline of 2026-12-03 less 5 points, rounded down
-#                           (selection F1 Policy 0.371, LD 0.348, PF 0.337; underline recall 0.361,
-#                           0.232, 0.300), and stay fixed when the baseline moves.
+#                           prod's baseline of 2026-12-25 on version 2 of the golden set (v1-e09-t48)
+#                           less 5 points, rounded down (selection F1 Policy 0.667, LD 0.718,
+#                           PF 0.465; underline recall 0.414, 0.364, 0.321), and stay fixed when the
+#                           baseline moves. They apply to reports on golden_set_version alone; ruled
+#                           says who ruled on them and when.
 # A first promotion, when main has no config/promoted.yaml, has no baseline: the absolute rules
 # (unsupported_text_rate and the floors) gate it, and the job summary says the relative ones did not.
 
@@ -31,9 +33,11 @@ card_spans:
       selection_f1: 0.02
       underline_recall: 0.02
   event_floors:
+    golden_set_version: 2
+    ruled: {by: the PM, date: 2026-12-25}
     split: all
     aggregate: macro
     floors:
-      Policy: {selection_f1: 0.32, underline_recall: 0.31}
-      LD: {selection_f1: 0.29, underline_recall: 0.18}
-      PF: {selection_f1: 0.28, underline_recall: 0.25}
+      Policy: {selection_f1: 0.61, underline_recall: 0.36}
+      LD: {selection_f1: 0.66, underline_recall: 0.31}
+      PF: {selection_f1: 0.41, underline_recall: 0.27}

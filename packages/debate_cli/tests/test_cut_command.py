@@ -16,7 +16,8 @@ container name:
 
 Expected values are written by hand: the tag is the committed `card.select` answer's, the cite is
 `tests/fixtures/citation/news-article.expected.json`'s with this test's clock as the accessed date,
-the evidence is v1-e06-t02's `EVIDENCE` (P2's first sentence and all of P3), and the underlined
+the evidence is P2 and P3 whole, though the committed answer names P2's first sentence and all of P3
+(v1-e09-t43: a cut leaves nothing out between its first and last word), and the underlined
 passages are the committed `card.markup` answer's offsets read off t04's paragraphs by hand.
 """
 
@@ -26,6 +27,7 @@ import gc
 import hashlib
 import io
 import json
+import re
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -36,6 +38,7 @@ from typing import Any, Final
 import docx
 import httpx
 import pytest
+import yaml
 from tests.fixtures.card.card_world import (
     MODEL_OUTPUTS,
     NEWS_ARGUMENT,
@@ -44,12 +47,20 @@ from tests.fixtures.card.card_world import (
     paragraphs_of,
 )
 from tests.fixtures.citation.citation_world import CrossrefAnswers
-from tests.fixtures.http.cassettes import ReplayTransport, cassette_names, load_cassette
+from tests.fixtures.http.cassettes import (
+    Cassette,
+    Interaction,
+    ReplayTransport,
+    cassette_names,
+    load_cassette,
+)
 from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
+from debate_cli.presenters import cut_presenter
+from debate_core.application import card_selection
 from debate_core.application.errors import (
     ModelAccessDenied,
     ModelRequestRejected,
@@ -63,11 +74,14 @@ from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
 # socket when it is first imported, which the container would otherwise do inside a test.
 from debate_core.integrations import html_extractor as html_extractor
 from debate_core.integrations.models.fake_router import FakeModelRouter
+from debate_core.integrations.models.promotion_manifest import PromotionManifest
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 from .model_mode_hints import FAKE_HINT, LIVE_MODE_HINT, RECORD_HINT
 
 runner = CliRunner()
+
+REPO_ROOT: Final = Path(__file__).resolve().parents[3]
 
 NOW: Final = datetime(2026, 10, 26, 15, 0, tzinfo=UTC)
 """The container's clock in every test: the retrieval time, so the cite's accessed date."""
@@ -87,7 +101,8 @@ FULL_CITE: Final = (
 )
 EVIDENCE: Final = (
     "The delay follows two years of failed attempts to grow edited elephant embryos to term in surrogate "
-    "animals.Conservation biologists who have criticized the project said the timeline was never "
+    "animals. The company said the setbacks were biological, not financial, and that its funding remained "
+    "secure.\n\nConservation biologists who have criticized the project said the timeline was never "
     "realistic. “Every year this slips, the money raised for it is money that did not go to elephants "
     "that are alive now,” said Priya Ramaswamy, who studies elephant populations and was not involved "
     "in the work."
@@ -167,6 +182,14 @@ def data_dir(tmp_path: Path) -> Path:
 @pytest.fixture
 def out(tmp_path: Path) -> Path:
     return tmp_path / "out.docx"
+
+
+class LeavesTheCiteAsItIs(CountingRouter):
+    """The committed answers, and for `cite.choose`, which has none, an answer that changes nothing."""
+
+    async def generate_structured(self, task_class: Any, prompt: Any, schema: Any, params: Any = None) -> Any:
+        inner = ScriptedModelRouter([{}]) if prompt.prompt_id == "cite.choose" else self.inner
+        return await inner.generate_structured(task_class, prompt, schema, params)
 
 
 def cut(*arguments: str, json_output: bool = False) -> Result:
@@ -288,8 +311,45 @@ def test_a_verified_card_exit_code_is_0_and_the_docx_holds_tag_cite_underlined_e
         EVIDENCE,
         "team-default",
     )
+    assert embedded["omitted_ranges"] == [], "the model named two passages; the card leaves nothing out"
     assert [snapshot["snapshot_id"] for snapshot in manifest["snapshots"]] == [embedded["snapshot_id"]]
     assert card["card_id"] in result.stdout
+
+
+@pytest.mark.parametrize(("most", "said"), [(101, True), (102, False)])
+def test_a_cut_says_how_many_characters_joining_its_passages_kept_when_they_are_many(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most: int, said: bool
+) -> None:
+    """P2's second sentence and the paragraph break are 102 characters between the answer's passages."""
+    assert cut_presenter.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
+    monkeypatch.setattr(cut_presenter, "MANY_CHARACTERS_JOINED", most)
+
+    person = cut_news(tmp_path / "person.docx")
+    script = envelope(cut_news(tmp_path / "script.docx", json_output=True))["data"]
+
+    shown = " ".join(re.sub(r"[│┃|]", " ", person.stdout).split())
+    assert ("102 characters lie between the passages the model chose" in shown) is said
+    assert script.get("characters_joined") == (102 if said else None)
+
+
+def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The news page says nothing of its author's work, and the model is scripted to change nothing."""
+    plain = envelope(cut_news(tmp_path / "plain.docx", json_output=True))["data"]
+    assert "authors_without_credentials" not in plain, "nothing looked, so nothing is said"
+
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
+    seams.router = LeavesTheCiteAsItIs(FakeModelRouter(MODEL_OUTPUTS))
+    person = cut_news(tmp_path / "person.docx")
+    script = cut_news(tmp_path / "script.docx", json_output=True)
+
+    shown = " ".join(re.sub(r"[│┃|]", " ", person.stdout).split())
+    assert "none were found for Dana Whitfield: no page read for this cite states one" in shown
+    assert envelope(script)["data"]["authors_without_credentials"] == ["Dana Whitfield"]
+    for name in ("person.docx", "script.docx"):
+        assert "none were found" not in "\n".join(p.text for p in read_paragraphs(tmp_path / name))
+        assert "without_credentials" not in json.dumps(embedded_manifest(tmp_path / name))
 
 
 def test_the_embedded_manifest_verifies_against_the_stored_snapshot(
@@ -362,6 +422,85 @@ def test_a_journal_pdf_is_cited_from_crossref_through_the_file_cache_and_asked_o
             ["De-extinction is not a substitute for conservation"],
         )
     assert [path.name for path in (data_dir / "crossref").iterdir()] != [], "the answer is kept on disk"
+
+
+ARXIV_LINK: Final = "https://arxiv.org/html/2403.98765"
+ARXIV_ABSTRACT: Final = "https://arxiv.org/abs/2403.98765"
+ARXIV_SENTENCE: Final = (
+    "Small models counted the tides of nine harbors as well as the gauges did, and they cost a tenth as much."
+)
+ARXIV_COPY: Final = (
+    "<!DOCTYPE html><html><head><title>Counting Tides with Small Models</title></head><body><article>"
+    + f"<h1>Counting Tides with Small Models</h1><p>{ARXIV_SENTENCE}</p>"
+    + "".join(
+        f"<p>Harbor {number} kept its own gauge for the whole of the trial, and the two counts of its tides "
+        "were compared each month by a person who had not seen either one before.</p>"
+        for number in range(1, 10)
+    )
+    + "</article></body></html>"
+)
+ARXIV_ABSTRACT_PAGE: Final = """<!DOCTYPE html><html><head><title>[2403.98765] Counting Tides</title>
+<meta name="citation_title" content="Counting Tides with Small Models" />
+<meta name="citation_author" content="Quell, Mara" /><meta name="citation_author" content="Asher, Tobin" />
+<meta name="citation_arxiv_id" content="2403.98765" /></head><body><h2>Submission history</h2>
+<strong>[v1]</strong> Mon, 4 Mar 2024 09:10:11 UTC (88 KB)</body></html>"""
+ARXIV_SELECTION: Final[dict[str, Any]] = {
+    **JOURNAL_SELECTION,
+    "passages": [{"first_paragraph": 2, "last_paragraph": 2, "start_offset": 0, "end_offset": None}],
+}
+ARXIV_MARKUP: Final[dict[str, Any]] = {
+    "spans": [
+        {"paragraph": 2, "start_offset": 0, "end_offset": 47, "style": "underline", "purpose": "claim"}
+    ],
+    "rationale": "The underline is the finding.",
+}
+"""An invented paper's copy, its abstract page, and the scripted answers that cut its first sentence."""
+
+
+def arxiv_answers(abstract_status: int) -> ReplayTransport:
+    """arXiv answering the paper's HTML copy, and its abstract page with `abstract_status`."""
+    html = (("content-type", "text/html; charset=utf-8"),)
+    pages = (
+        ("https://arxiv.org/robots.txt", 200, "User-agent: *\nAllow: /\n"),
+        (ARXIV_LINK, 200, ARXIV_COPY),
+        (ARXIV_ABSTRACT, abstract_status, ARXIV_ABSTRACT_PAGE),
+    )
+    interactions = tuple(
+        Interaction("GET", url, status, html, body.encode(), None) for url, status, body in pages
+    )
+    return ReplayTransport([Cassette("arxiv", "preprint", ARXIV_LINK, "invented", interactions)])
+
+
+def test_an_arxiv_link_is_cited_from_its_abstract_page_asked_for_once_by_the_commands_own_fetcher(
+    seams: Seams, tmp_path: Path
+) -> None:
+    seams.transport = arxiv_answers(200)
+    seams.router = ScriptedModelRouter([ARXIV_SELECTION, ARXIV_MARKUP, ARXIV_SELECTION, ARXIV_MARKUP])
+    first, again = tmp_path / "first.docx", tmp_path / "again.docx"
+
+    results = [cut(ARXIV_LINK, "--need", NEWS_NEED, "--output", str(path)) for path in (first, again)]
+
+    assert [result.exit_code for result in results] == [ExitCode.OK, ExitCode.OK], results[0].output
+    assert [read_paragraphs(path)[1].text for path in (first, again)] == [
+        'Quell et al. 24 [Mara Quell and Tobin Asher; "Counting Tides with Small Models"; arXiv:2403.98765; '
+        f"March 4, 2024; {ARXIV_LINK}; accessed October 26, 2026]"
+    ] * 2
+    assert seams.transport.requested == ["https://arxiv.org/robots.txt", ARXIV_LINK, ARXIV_ABSTRACT]
+
+
+def test_an_arxiv_link_whose_abstract_page_is_refused_is_still_cut_and_the_reason_says_so(
+    seams: Seams, out: Path
+) -> None:
+    seams.transport = arxiv_answers(403)
+    seams.router = ScriptedModelRouter([ARXIV_SELECTION, ARXIV_MARKUP])
+
+    result = cut(ARXIV_LINK, "--need", NEWS_NEED, "--output", str(out), json_output=True)
+
+    assert result.exit_code == ExitCode.CARD_UNVERIFIED, result.output
+    [reason] = envelope(result)["error"]["details"]["reasons"]
+    assert reason["reason"] == "CITATION_UNVERIFIED"
+    assert reason["detail"].endswith("; arXiv's abstract page could not be read: arxiv.org answered HTTP 403")
+    assert out.exists()
 
 
 def test_progress_names_each_stage_in_order_on_stderr(seams: Seams, out: Path) -> None:
@@ -631,7 +770,7 @@ def typed_version_set(seams: Seams, monkeypatch: pytest.MonkeyPatch) -> Seams:
     return seams
 
 
-@pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers", "kritik"])
+@pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers"])
 @pytest.mark.usefixtures("typed_version_set")
 def test_a_cut_with_type_selects_with_the_typed_version_given_that_card_type(
     seams: Seams, out: Path, card_type: str
@@ -648,17 +787,18 @@ def test_a_cut_with_type_selects_with_the_typed_version_given_that_card_type(
 
 @pytest.mark.parametrize("argument", ["cap-k", "Cap K", "capitalism-k"])
 @pytest.mark.usefixtures("typed_version_set")
-def test_a_cut_for_a_kritik_argument_is_cut_as_kritik_card_type(
+def test_a_cut_for_a_kritik_argument_selects_with_the_untyped_version(
     seams: Seams, out: Path, argument: str
 ) -> None:
+    """The typed version has no kritik paragraph yet (the PM's ruling 6 on v1-e09-t34)."""
     router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
     seams.router = router
 
     cut_for(out, argument)
 
     version, variables = select_call(router)
-    assert version == TYPED_VERSION
-    assert variables["card_type"] == "kritik"
+    assert version == "1.1.0"
+    assert "card_type" not in variables
 
 
 @pytest.mark.usefixtures("typed_version_set")
@@ -686,6 +826,30 @@ def test_a_cut_with_type_and_no_typed_version_set_sends_no_card_type(seams: Seam
     version, variables = select_call(router)
     assert version == "1.1.0"
     assert "card_type" not in variables
+
+
+@pytest.mark.parametrize(("options", "selects_with"), [(("--type", "link"), "1.4.0"), ((), "1.1.0")])
+def test_a_prod_cut_of_a_known_type_selects_with_the_manifest_s_typed_pin_and_any_other_does_not(
+    seams: Seams,
+    out: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    options: tuple[str, ...],
+    selects_with: str,
+) -> None:
+    """v1-e09-t34. A call site sends its constant, so a promotion moves the pin and the constant together."""
+    document = yaml.safe_load((REPO_ROOT / "config" / "promoted.yaml").read_text(encoding="utf-8"))
+    card = document["task_classes"]["complex_reasoning"]
+    card["typed_prompts"] = {"card.select": "1.4.0"}
+    card["golden_evaluation"]["typed_report"] = "tests/evals/baselines/card_spans/typed.json"
+    promoted = PromotionManifest.parse(yaml.safe_dump(document))
+    monkeypatch.setattr(card_selection, "CARD_SELECT_TYPED_VERSION", promoted.typed_version_of("card.select"))
+    monkeypatch.setenv("DEBATE_ENV", "prod")
+    router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP])
+    seams.router = router
+
+    cut_news(out, *options)
+
+    assert select_call(router)[0] == selects_with
 
 
 @pytest.mark.parametrize("card_type", ["uniqueness", "link", "internal-link", "impact", "answers"])
@@ -812,7 +976,7 @@ def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_mar
 ) -> None:
     """The cite is resolved after the card is marked up; an empty answer agrees with the harvested cite,
     so no field of the stored card's cite comes from the model."""
-    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.0.0")
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
     router = ScriptedModelRouter([committed_selection(), REFUSED_MARKUP, REFUSED_MARKUP, {}])
     seams.router = router
 
@@ -822,7 +986,7 @@ def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_mar
         "card.select@1.1.0",
         "card.markup@1.1.0",
         "model.repair@1.0.0",
-        "cite.choose@1.0.0",
+        "cite.choose@1.1.0",
     ]
     assert router.calls[3].prompt.variables["url"] == NEWS_URL
     (card,) = stored_cards(data_dir)

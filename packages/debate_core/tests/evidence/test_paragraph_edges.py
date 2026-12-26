@@ -1,10 +1,10 @@
-"""A cut starts at its paragraph's first word and ends at its last, at every `card.select` version
-(v1-e09-t25, the PM's rulings Q1 B and Q2 A of 2026-12-17).
+"""A cut is one unbroken passage of whole paragraphs, at every `card.select` version (v1-e09-t43, the PM's
+ruling of 2026-12-23; v1-e09-t25, the rulings Q1 B and Q2 A of 2026-12-17).
 
 The coach's rule (v1-e09-t17's C5 and CQ2): a card never includes only part of a paragraph. The first
 passage's start moves back, and the last passage's end forward, to their paragraph's edges; offsets
-only, never text. What lies between two passages stays out (the PM ruled out the one stretch), and an
-edge there is left where it was: a known limit, pinned below.
+only, never text. And NSDA and WDCA rules allow nothing left out between a card's first and last words,
+so what lies between two passages of one answer is cut too.
 
 Every offset is counted by hand from the invented paragraphs, and every expected slice is written out
 (`docs/process/working-agreements.md` §6).
@@ -29,7 +29,11 @@ from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain import AccessStatus, ProvenanceMode
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
-from debate_core.evidence.paragraph_edges import cut_partway_through_a_paragraph, widen_to_paragraph_edges
+from debate_core.evidence.paragraph_edges import (
+    cut_partway_through_a_paragraph,
+    join_passages,
+    widen_to_paragraph_edges,
+)
 from debate_core.evidence.selection_contract import CardSelection, GeneratedCardSelection
 from debate_core.evidence.selection_guard import selection_problems
 from debate_core.integrations.models.prompt_lock import PromptLock
@@ -161,8 +165,8 @@ def test_a_cut_already_at_its_paragraphs_edges_is_returned_as_it_is(answered: Se
 
 def test_only_the_first_start_and_the_last_end_of_several_passages_move() -> None:
     """Salt marshes slow [storm surge. They] feed crabs. ... [drained them.] Floods rose. ... It [is]
-    cheap: P1's start and P3's end move; the edges between, and the stretches left out, stay. An untyped
-    cut of several passages can still hold part of a paragraph there: the known limit of Q1 B."""
+    cheap: P1's start and P3's end move, and the edges between stay. A cut's passages are joined before
+    this step; a replay of a run from before v1-e09-t43 is not, and moves its edges as that run did."""
     widened = widen_to_paragraph_edges(selection((1, 18, 1, 35), (2, 6, 2, 19), (3, 21, 3, 23)), NUMBERED)
 
     assert edges_of(widened) == [(1, 0, 1, 35), (2, 6, 2, 19), (3, 21, 3, None)]
@@ -182,6 +186,34 @@ def test_the_move_changes_offsets_only() -> None:
 
     assert widened != answered
     assert widened.model_dump(exclude={"passages"}) == answered.model_dump(exclude={"passages"})
+
+
+# =============================================================================================
+# The join (v1-e09-t43): nothing between the first and the last word is left out
+# =============================================================================================
+
+
+@pytest.mark.parametrize(
+    ("answered", "joined", "characters"),
+    [
+        # P1 is 0-47 of the source, P2 49-81, P3 83-113.
+        pytest.param([(1, 0, 1, 30), (3, 11, 3, None)], (1, 0, 3, None), 94 - 30, id="over a paragraph"),
+        pytest.param([(3, 11, 3, 16), (1, 31, 1, None)], (1, 31, 3, 16), 94 - 47, id="listed out of order"),
+        pytest.param([(1, 0, 1, 17), (1, 17, 1, 46)], (1, 0, 1, 46), 0, id="touching"),
+        pytest.param(
+            [(1, 0, 1, 4), (2, 0, 2, 5), (3, 0, 3, 10)], (1, 0, 3, 10), 49 - 4 + 83 - 54, id="three passages"
+        ),
+    ],
+)
+def test_a_selection_of_several_passages_becomes_one_from_the_first_start_to_the_last_end(
+    answered: list[Edges], joined: Edges, characters: int
+) -> None:
+    chosen = selection(*answered)
+
+    one, added = join_passages(chosen, NUMBERED)
+
+    assert (edges_of(one), added) == ([joined], characters)
+    assert one.model_dump(exclude={"passages"}) == chosen.model_dump(exclude={"passages"})
 
 
 @pytest.mark.parametrize(
@@ -250,6 +282,14 @@ def test_a_moved_cut_holds_the_answered_one_and_is_still_one_the_guard_accepts(
     assert widen_to_paragraph_edges(widened, NUMBERED) is widened
     assert cut_partway_through_a_paragraph(answered, NUMBERED) is (before != after)
 
+    joined, added = join_passages(answered, NUMBERED)
+    [(start, end)] = [NUMBERED.passage_range(part) for part in joined.passages]
+    assert (start, end) == (min(before)[0], max(end for _, end in before))
+    assert added == (end - start) - sum(end - start for start, end in before)
+    assert selection_problems(joined, NUMBERED) == ()
+    if len(before) == 1:
+        assert joined is answered, "the markup call about a one-passage cut keeps its key"
+
 
 # =============================================================================================
 # CardSelector moves every cut, before card.markup is asked
@@ -292,15 +332,23 @@ def test_every_card_select_version_s_cut_starts_and_ends_at_its_paragraphs_edges
     """They feed crabs. [break] Towns drained them. becomes both whole paragraphs."""
     _, selected, router = _select(registry, [answer((1, 31, 2, 19))], select_version=version)
 
-    assert cut_text(selected.selection) == [f"{P1}\n\n{P2}"]
+    assert (cut_text(selected.selection), selected.characters_joined) == ([f"{P1}\n\n{P2}"], 0)
     assert [(c.prompt.prompt_id, c.prompt.prompt_version) for c in router.calls] == [("card.select", version)]
 
 
-def test_card_markup_is_asked_about_the_moved_cut_and_may_mark_the_words_the_move_added(
-    registry: PromptRegistry,
+@pytest.mark.parametrize(
+    "answered",
+    [
+        pytest.param([(1, 31, 1, 46)], id="moved to its edges"),
+        pytest.param([(1, 0, 1, 12), (1, 41, 1, 47)], id="joined over its hole"),
+    ],
+)
+def test_card_markup_is_asked_about_the_cut_as_moved_and_joined_and_may_mark_the_words_added(
+    registry: PromptRegistry, answered: list[Edges]
 ) -> None:
-    """The PM's ruling Q2 A: the passages and the paragraphs sent are the cut's, not the answer's."""
-    selector, selected, router = _select(registry, [answer((1, 31, 1, 46)), MARKUP])
+    """The PM's ruling Q2 A: the passages and the paragraphs sent are the cut's, not the answer's. "Salt
+    marshes" is in the words the move added, and "feed" in the hole."""
+    selector, selected, router = _select(registry, [answer(*answered), MARKUP])
     assert cut_text(selected.selection) == [P1]
 
     marked = asyncio.run(selector.mark_up(LOADED, selected, NEED))
@@ -313,17 +361,27 @@ def test_card_markup_is_asked_about_the_moved_cut_and_may_mark_the_words_the_mov
     assert [(span.start_offset, span.end_offset) for span in marked.markup.spans] == [(0, 12), (36, 46)]
 
 
-def test_a_typed_cut_is_moved_too(registry: PromptRegistry) -> None:
+def test_a_typed_cut_is_joined_and_moved_too(registry: PromptRegistry) -> None:
     _, selected, router = _select(
         registry,
-        [answer((1, 31, 1, 46))],
+        [answer((1, 31, 1, 46), (3, 0, 3, 17))],
         CardType.LINK,
         select_version="1.2.0",
         typed_select_version="1.4.0",
     )
 
     assert router.calls[0].prompt.prompt_version == "1.4.0"
-    assert cut_text(selected.selection) == [P1]
+    assert cut_text(selected.selection) == [SOURCE]
+
+
+@pytest.mark.parametrize("version", RELEASED)
+def test_every_card_select_version_s_cut_leaves_nothing_out_between_its_passages(
+    registry: PromptRegistry, version: str
+) -> None:
+    """[Floods rose]. named before marshes [slow]: P1's 17 to P2's 20, 69 in the source, is 52 characters."""
+    _, selected, _ = _select(registry, [answer((2, 20, 2, 31), (1, 5, 1, 17))], select_version=version)
+
+    assert (cut_text(selected.selection), selected.characters_joined) == ([f"{P1}\n\n{P2}"], 52)
 
 
 def test_a_repaired_answer_is_moved_too(registry: PromptRegistry) -> None:
@@ -332,21 +390,6 @@ def test_a_repaired_answer_is_moved_too(registry: PromptRegistry) -> None:
 
     assert [call.prompt.prompt_id for call in router.calls] == ["card.select", "model.repair"]
     assert cut_text(selected.selection) == [P1]
-
-
-@pytest.mark.parametrize(
-    ("version", "text"),
-    [("1.0.0", ["Salt marshes sl", "oods rose."]), ("1.1.0", ["Salt marshes slow", "Floods rose."])],
-)
-def test_the_word_snap_still_runs_on_the_edges_between_passages(
-    registry: PromptRegistry, version: str, text: list[str]
-) -> None:
-    """marshes sl|ow ... Fl|oods ros|e: from 1.1.0 the inner edges widen to their words; at 1.0.0 they
-    stay as answered. The outer edges are paragraph edges at both."""
-    answered = answer((1, 5, 1, 15), (2, 22, 2, 30))
-    _, selected, _ = _select(registry, [answered], select_version=version)
-
-    assert cut_text(selected.selection) == text
 
 
 def test_a_whole_paragraph_cut_is_asked_about_exactly_as_before(registry: PromptRegistry) -> None:

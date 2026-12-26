@@ -31,7 +31,7 @@ PAGE: Final = b"""<html><head><meta name="author" content="Dana Editor"></head><
 </body></html>"""
 GOOD: Final[dict[str, Any]] = {
     "author_candidate": 2,
-    "quals": [{"author": 1, "quals": "senior fellow at the Tidewater Institute", "regions": [2]}],
+    "quals": [{"author": 1, "quals": "senior fellow at the Tidewater Institute", "regions": [3]}],
 }
 
 
@@ -73,9 +73,11 @@ def test_the_chooser_is_shown_the_pages_candidates_and_regions_and_its_choice_is
     listed = variables["regions"]
     assert isinstance(listed, str)
     regions = listed.split("\n")
-    assert regions[:2] == [
+    # The bio's words are the third region's, so it is not listed again.
+    assert regions[:3] == [
         "[1] byline: By Mara Quell",
-        "[2] bio: Mara Quell is a senior fellow at the Tidewater Institute.",
+        "[2] about Mara Quell: Mara Quell is a senior fellow at the Tidewater Institute.",
+        regions[2],
     ]
     # The snapshot's own text closes the regions.
     assert regions[-1].startswith(f"[{len(regions)}] closing: Funders have committed large sums")

@@ -34,6 +34,9 @@ A fake/replay implementation used by tests reads recorded fixtures. Every call r
 `model_id`, `prompt_id` and version, temperature, and retrieval context IDs against the
 generated artifact so upgrades are auditable.
 
+*Note, 2026-12-24: [ADR-0023](0023-which-provider-runs-the-card-prompts-in-prod.md) names the one prod use of a second
+provider under this router, the coach's own card cuts.*
+
 ## Consequences
 
 - Model upgrades are a config change plus a golden-file evaluation, not a code change.

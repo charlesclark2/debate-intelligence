@@ -1,0 +1,144 @@
+# TASK v1-e09-t53-footnotes-come-out-of-pdf-passages - Footnotes and running lines come out of a PDF's passages, and nothing the author wrote in the body is lost
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t53-footnotes-come-out-of-pdf-passages
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Footnotes and running lines come out of a PDF's passages, and nothing the author wrote in the body is lost"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t44's proposal, question 6, and the coach's ruling of
+  # that day: a footnote is not part of the article. P2: it is common on the papers the coach cuts,
+  # and it breaks sentences that a debater reads aloud.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** v1-e09-t44 found that 7 of the 21 dev
+    cards cut from PDFs, and 2 of the 3 golden ones, have footnotes in the middle of the
+    passage. On 4 of the 7 they break into a sentence. Some also have a running header or footer
+    that the extractor did not recognize. The extractor already takes out the running lines it
+    recognizes, joins the text around them and records them. This task does the same for
+    footnotes and for the running lines it misses.
+    **What counts.** Out: a footnote's text at the foot of a page, a footnote that runs on to
+    the next page, and a running header, footer or page number. In: everything the author wrote
+    in the body, headings included. The proposal says what it does with an author's note on the
+    first page, with endnotes, with a caption at the foot of a page (the coach ruled captions
+    out), and with the small number in the sentence that points to a footnote. Anything here the
+    coach has not ruled on is put to the coach as a short list.
+    **Nothing in the body may be lost.** A card must hold every word of the article between its
+    first and last word, so a line is taken out only when the page itself shows what it is, for
+    example by its place, its size and its number. When that is not clear, the line stays and
+    the snapshot says that it may be a footnote. The proposal gives both kinds of error on the
+    stored PDFs, read by hand: body text taken out, which must be 0, and footnotes left in. A
+    sentence that a footnote broke is one sentence again.
+    **What is taken out is recorded,** by page, kind and length, as removed running lines are
+    today, and v1-e09-t44's check does not report it as missing article text. The removed text
+    can still be read by the step that finds an author's credentials, because papers often state
+    them in a first-page note (v1-e09-t42).
+    **Older cards.** The change is a new PDF extractor version. No stored snapshot changes, and
+    a card cut before it still verifies against its own. A PDF fetched recently is extracted
+    again from its stored bytes, by the rule v1-e09-t44 was given for web pages. The coach gets
+    a list of the cards already cut that hold a footnote or a running line, kept outside the
+    repository, and cuts again the ones worth it.
+    **Golden cards.** Golden set version 2 is not changed here, because v1-e09-t48 and
+    v1-e09-t49 score on it. The proposal says what the 2 golden cards and their labels would
+    become under the new extractor. The change to them goes into the set's next version
+    (v1-e09-t39), and no score is compared across versions.
+    **v1-e09-t21** changes how web pages are extracted. This task changes PDFs only, so neither
+    waits for the other; whichever is second syncs with the first where both touch shared code.
+    Before the report and after any sync, run the affected set once, as CLAUDE.md says.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.retrieval
+      - debate_core.evidence
+      - debate_core.application
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_cli.presenters
+      - packages/debate_cli/tests
+      - packages/debate_cli/README.md
+      - tests/fixtures
+      - tests/evals
+      - scripts
+      - tests/scripts
+      - docs/adr
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A word of the article's body taken out of a passage"
+      - "Text taken out without a record of it"
+      - "A stored snapshot changed in place, or a card cut from an older one that stops verifying"
+      - "Golden set version 2, or a committed report, changed"
+      - "A live request or a live model call by a session or a test"
+      - "A copyrighted page committed as a fixture; tests use made-up PDFs of the same shape"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t42-author-credentials-are-found-far-more-often
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the rule, its two kinds of error on the stored PDFs, what the
+        golden cards would become and the coach's answers on the kinds not yet ruled on, and
+        is ruled on.
+    - id: ac2
+      description: >-
+        A footnote, one that runs over two pages and an unrecognized running line come out
+        of the text, the sentence around each is whole, and an unclear line stays and is
+        named, by tests on made-up PDFs shown failing first, under a new extractor version.
+    - id: ac3
+      description: >-
+        On the stored PDFs, read by hand, no body text is taken out, and fewer cards'
+        passages hold a footnote or a running line than the 7 dev cards counted before; the
+        report gives the figure for each kind.
+    - id: ac4
+      description: >-
+        What was taken out is recorded and can be read by the credentials step, v1-e09-t44's
+        check stays silent about it, and cards from older snapshots verify, by tests; the
+        coach has the list of cards already cut that hold such text.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t53-footnotes-come-out-of-pdf-passages-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    PDF extraction takes footnotes and missed running lines out of the text, records them, and
+    never takes out body text.
+  goalRef:
+    name: v1-e09-t53-footnotes-come-out-of-pdf-passages
+  graph:
+    nodes:
+      - id: footnotes-come-out-of-pdf-passages
+        kind: Task
+        name: PDF footnotes
+        description: >-
+          PDF extraction takes footnotes and missed running lines out of the text, records
+          them, and never takes out body text.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: PDF footnotes checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, pdf]
+status:
+  phase: Pending

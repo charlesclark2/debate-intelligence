@@ -367,7 +367,7 @@
         },
         "warnings": {
           "default": [],
-          "description": "What a reader should know that changes no status, in body order. Absent when none.",
+          "description": "What a reader should know that changes no status: TEXT_LEFT_OUT first, then in body order. Absent when none.",
           "items": {
             "$ref": "#/$defs/ReportedWarning"
           },
@@ -542,7 +542,7 @@
     },
     "ReportedWarning": {
       "additionalProperties": false,
-      "description": "Something about a card a reader should know that leaves it VERIFIED (`v1-e06-t07`).",
+      "description": "Something about a card a reader should know that changes no status (`v1-e06-t07`).",
       "properties": {
         "code": {
           "$ref": "#/$defs/WarningCode"
@@ -588,6 +588,20 @@
           ],
           "default": null,
           "description": "For NEGATION_REMOVED: the same deletion in the snapshot's normalized text, from its first removed character to its last (a deletion across a cut the card already made spans that omission too). Absent otherwise."
+        },
+        "characters_left_out": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For TEXT_LEFT_OUT: how many characters of the source are left out between the card's first and last words. Absent otherwise.",
+          "title": "Characters Left Out"
         }
       },
       "required": [
@@ -673,10 +687,11 @@
       "type": "string"
     },
     "WarningCode": {
-      "description": "Something about a VERIFIED card a reader should know. Never a reason: the status stays VERIFIED.",
+      "description": "Something about a card a reader should know. Never a reason: it changes no status.",
       "enum": [
         "INTERPOLATION_PRESENT",
-        "NEGATION_REMOVED"
+        "NEGATION_REMOVED",
+        "TEXT_LEFT_OUT"
       ],
       "title": "WarningCode",
       "type": "string"

@@ -221,6 +221,11 @@ class GeneratedCardSelection(DomainModel):
     metadata: SourcedArtifactMetadata = Field(
         description="The call's provenance and the inputs it was given."
     )
+    characters_joined: int = Field(
+        default=0,
+        ge=0,
+        description="How many characters lay between the answer's passages and were taken into the cut.",
+    )
 
     @model_validator(mode="after")
     def _metadata_names_this_selection(self) -> Self:

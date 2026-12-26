@@ -8,19 +8,28 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 
 import pytest
 from tests.evals.cites.hand_reports import baseline, candidate
-from tests.evals.cites.invented_pages import REPO_ROOT, InventedWorld, build_invented_world
+from tests.evals.cites.invented_pages import (
+    FETCHED_AT,
+    LD_PAGE,
+    REPO_ROOT,
+    InventedWorld,
+    build_invented_world,
+)
 
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import run_cite_eval as harness  # noqa: E402
 
+from debate_core.application.ports.cite_pages import CitePage  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
+from debate_core.integrations.cite_pages import FileCitePages  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
 from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
 from debate_core.testing.fakes.model_router import ScriptedModelRouter  # noqa: E402
@@ -221,6 +230,34 @@ def test_a_field_the_model_changes_is_counted_and_never_verified(
     assert first["fields"]["quals"] == {"source": "model", "verified": False}
     assert report["summary"]["cite_score"] == pytest.approx(ALL_CITE_SCORE)
     assert sum(report["summary"]["integrity"].values()) == 0
+
+
+def test_an_authors_saved_page_is_read_named_and_checked_and_a_missing_one_is_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The article links its author's page, which nobody saved at first."""
+    hers = "https://courier.example/by/dana"
+    without_bio, bio, _ = LD_PAGE.html.partition('<div class="author-bio">')
+    assert bio
+    page = replace(LD_PAGE, html=f'{without_bio}<a href="{hers}">Dana Whitfield</a></body></html>')
+    world = build_invented_world(tmp_path, (page,), {"ld-901": "dev"})
+    quals = {"author": 1, "quals": "agriculture reporter", "regions": [1]}
+    record = choose(world, tmp_path / "cassettes", "--model-mode", "record", "--max-cost", "1")
+
+    scripted_recording(monkeypatch, {})
+    assert harness.main(record) == 0
+    assert report_of(world)["run"]["pages_not_saved"] == 1
+    assert hers not in json.dumps(report_of(world))
+    detail = json.loads((world.detail / "cite.choose-1.0.0__all.json").read_text(encoding="utf-8"))
+    assert detail["pages_not_saved"] == [hers]
+
+    body = b"<html><p>Dana Whitfield is an agriculture reporter.</p></html>"
+    FileCitePages(tmp_path / "author-pages").keep(CitePage(hers, "text/html", FETCHED_AT, body, hers))
+    scripted_recording(monkeypatch, {"quals": [quals]})
+    assert harness.main(record) == 0
+    report = report_of(world)
+    assert (report["run"]["pages_not_saved"], report["summary"]["integrity"]["quals_unstated"]) == (0, 0)
+    assert report["cards"][0]["scores"]["quals"] == 1.0
 
 
 def test_a_replay_with_a_call_nobody_recorded_stops_before_writing_a_report(

@@ -15,8 +15,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
+from pydantic import BaseModel, ConfigDict, ValidationError
 
-from debate_core.application.card_selection import CARD_MARKUP_VERSION, CARD_SELECT_VERSION
+from debate_core.application.card_selection import (
+    CARD_MARKUP_VERSION,
+    CARD_SELECT_TYPED_VERSION,
+    CARD_SELECT_VERSION,
+)
 from debate_core.application.claim_reading import CLAIM_PROMPT_ID, CLAIM_PROMPT_VERSION
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION
 from debate_core.application.landscape_model_stage import (
@@ -295,6 +301,78 @@ def test_each_disagreement_with_the_lock_or_the_routing_file_is_a_problem_naming
     assert named in problems[0]
 
 
+# A typed card.select version beside the untyped one (v1-e09-t34) ----------------------------------
+
+TYPED_PIN = "    typed_prompts:\n      card.select: 1.4.0\n"
+TYPED_REPORT = "      typed_report: tests/evals/baselines/card_spans/typed.json\n"
+TYPED = INVENTED.replace("    golden_evaluation:\n", TYPED_PIN + "    golden_evaluation:\n").replace(
+    "invented.json\n", "invented.json\n" + TYPED_REPORT
+)
+TYPED_LOCK = invented_lock(
+    **{
+        "card.select@1.3.0": LockedVersion("d" * 64, "x.Select", TaskClass.COMPLEX_REASONING),
+        "card.select@1.4.0": LockedVersion("e" * 64, "x.Select", TaskClass.COMPLEX_REASONING),
+    }
+)
+
+
+def test_a_typed_pin_is_read_beside_the_untyped_one_and_agrees_with_the_lock() -> None:
+    manifest = parse(TYPED)
+
+    assert manifest.typed_version_of("card.select") == "1.4.0"
+    assert manifest.version_of("card.select") == "1.0.0"
+    assert manifest.consistency_problems(lock=TYPED_LOCK, routing=invented_routing()) == ()
+    assert parse().typed_version_of("card.select") is None
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "named"),
+    [
+        (TYPED_REPORT, "", "typed_report"),
+        (TYPED_PIN, "", "typed_report"),
+        ("      card.select: 1.4.0\n", "      card.markup: 1.4.0\n", "card.markup"),
+        ("card.select: 1.4.0", "card.select: 1.3.0", "reads no card type"),
+        ("card.select: 1.4.0", "card.select: 1.5.0", "not a released version"),
+    ],
+    ids=[
+        "no-typed-report",
+        "a-typed-report-and-no-pin",
+        "a-prompt-that-reads-no-type",
+        "a-version-that-reads-no-type",
+        "an-unreleased-version",
+    ],
+)
+def test_a_typed_pin_without_what_it_needs_is_refused_naming_it(old: str, new: str, named: str) -> None:
+    assert old in TYPED
+    try:
+        problems = parse(TYPED.replace(old, new)).consistency_problems(
+            lock=TYPED_LOCK, routing=invented_routing()
+        )
+    except PromptRegistryError as refused:
+        problems = (str(refused),)
+
+    assert len(problems) == 1, problems
+    assert named in problems[0]
+
+
+def test_a_build_released_before_typed_pins_refuses_a_manifest_that_holds_one() -> None:
+    """The PM's ruling 1: format stays 1 because no released build misreads the new keys in silence. This is
+    a class as v1.1.0-dev.597 reads it; v1.0.0 has no manifest."""
+
+    class ReleasedClass(BaseModel):
+        model_config = ConfigDict(extra="forbid", frozen=True)
+
+        model_id: str
+        max_tokens: int | None = None
+        prompts: dict[str, str] = {}
+        prompt_routes: dict[str, Any] = {}
+        golden_evaluation: Any = None
+
+    ReleasedClass.model_validate(yaml.safe_load(INVENTED)["task_classes"]["complex_reasoning"])
+    with pytest.raises(ValidationError, match="typed_prompts"):
+        ReleasedClass.model_validate(yaml.safe_load(TYPED)["task_classes"]["complex_reasoning"])
+
+
 # Prompt routes: a prompt prod gives a route of its own (v1-e09-t30) ------------------------------
 
 SELECT_ROUTE: dict[str, Any] = {
@@ -451,6 +529,11 @@ def test_every_call_site_sends_the_version_the_manifest_promotes(
     )
 
 
+def test_the_typed_card_select_constant_is_the_manifest_s_typed_pin(committed: PromotionManifest) -> None:
+    """None on both sides until a typed version is promoted (v1-e09-t34)."""
+    assert committed.typed_version_of(CARD_SELECT_PROMPT_ID) == CARD_SELECT_TYPED_VERSION
+
+
 def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
     committed: PromotionManifest,
 ) -> None:
@@ -468,9 +551,11 @@ def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
 
 
 CARD_PROMOTION_REPORT = (
-    "tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6.json"
+    "tests/evals/baselines/card_spans/"
+    "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2.json"
 )
-"""The replay of split all that measures card prompts 1.1.0 on Sonnet 4.6 (v1-e09-t11)."""
+"""The replay of split all that measures card prompts 1.1.0 on Sonnet 4.6, on version 2 of the golden set
+(v1-e09-t48)."""
 
 
 def test_card_select_and_card_markup_1_1_0_are_promoted_and_the_rest_of_the_card_class_is_unchanged(

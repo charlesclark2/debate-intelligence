@@ -60,6 +60,7 @@ login domain's minimum TLS version. Each has a read-back check.
 | [8](#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront) | Deploy dev as TubDeployer; check through CloudFront; check the function URL refuses a direct call | `$WT` |
 | [9](#step-9--confirm-the-roles-are-least-privilege) | Confirm the function's role and the two permission sets are least-privilege | anywhere |
 | [10](#step-10--sign-in-on-dev-and-record-the-managed-logins-asset-hosts) | Sign in on dev and record the managed login's asset hosts | Chrome on your Mac |
+| [The cookie keys, replaced](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38) | Once each in dev and prod: the keys leave Terraform state, and both are replaced. Until it is done, nobody applies other Terraform there | `$WT`, then a `main` worktree |
 | [11](#step-11--prod) | Prod: the same sequence, the deploys from a `main` worktree | `$WT`, then a `main` worktree |
 | [12](#step-12--the-web-filter-request-to-school-it) | The web-filter request to school IT | email |
 | [Dev's smoke checks](#devs-smoke-checks-v1-e39-t10) | What validate-dev checks in dev with no account, and running it by hand | `$WT` |
@@ -447,9 +448,10 @@ it again.
 ## Step 6 — Put the cookie keys
 
 The session cookie is encrypted under keys only the function holds (ADR-0019 (d)). Terraform
-created `/debate-dev-tub/cookie-keys` with a placeholder and never reads or writes its value again,
-so the real keys are never in Terraform state. They are generated here, once, and written straight
-into the parameter.
+created `/debate-dev-tub/cookie-keys` with a placeholder, through a write-only argument, so the real
+keys never enter its state. Before `v1-e39-t38` they did, in dev and in prod, and
+[that section](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38) replaced them.
+They are generated here, once, and written straight into the parameter.
 
 The value is a JSON object with a `current` and a `previous` key, each 32 random bytes in base64.
 At first both are new; a later rotation moves `current` to `previous` and generates a new
@@ -473,7 +475,9 @@ aws ssm get-parameter --region us-east-1 --name /debate-dev-tub/cookie-keys --wi
 Success looks like: `2` (the placeholder was version 1), then `['current', 'previous'] True`. The
 check prints no key.
 
-A later `terraform apply` leaves this value alone: the parameter ignores changes to its value.
+A later `terraform apply` leaves this value alone, as long as nothing about the parameter changes but its
+tags. Raising its `value_wo_version`, changing another of its arguments, or applying from a checkout older
+than `v1-e39-t38` writes over the keys. Its description is ignored, so rewording it is safe.
 
 **The app will not start without this step.** Since `v1-e39-t05` the function reads the keys at
 start-up and refuses Terraform's placeholder, so until the real keys are in place the Lambda Web
@@ -1547,8 +1551,9 @@ real run, in a window with no leftover `DEBATE_*` override.
    directories, of that dry run.
 11. **Step 12**, the request to school IT, with prod's hostnames only.
 12. **The coach creates the beta's prod accounts,** once `v1-e39-t38` has replaced prod's cookie
-    keys. The two debaters who used dev on 2026-10-22 get new prod accounts; dev accounts are never
-    carried over.
+    keys ([the section](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38)).
+    The coach's own prod account was made on 2026-12-25, before that; no tester's is. The two debaters
+    who used dev on 2026-10-22 get new prod accounts; dev accounts are never carried over.
 13. **Ask AWS for a higher Lambda bandwidth quota** for the prod function, as ADR-0019 (c) 7's
     revisit trigger says, before the gzipped index reaches 400,000,000 bytes (about 5 s of cold
     start at the 625 Mbps cap). On 2026-10-22 it was 314,054,035 bytes and growing about 11.6% a
@@ -1558,7 +1563,10 @@ real run, in a window with no leftover `DEBATE_*` override.
     execution environment", 625 → 1,250 Mbps, one request for the one account that holds dev and
     prod; AWS opened a support case for it. The gzip object was 318,115,067 bytes that day. Check
     it with `aws service-quotas get-requested-service-quota-change --request-id <id>`, the id in
-    `v1-e39-t10`'s report, and tick this item when it reads `APPROVED`.
+    `v1-e39-t10`'s report, and tick this item when it reads `APPROVED`. **Granted 2026-11-04**, so
+    400,000,000 bytes is no longer the trigger: at 1,250 Mbps the same 5 s is about 800,000,000 bytes,
+    where the weekly run now warns, and the concern past it is how long the first search waits
+    (ADR-0019 (c) 7 and 8, `v1-e39-t36`).
 14. *(PM note 2026-11-13.)* This item may follow the start of the coach's beta: the beta searches an
     index published once by hand (items 7 and 8), and the weekly run's move is the largest single
     piece of the promotion. It is done before Wednesday 2026-11-25's run, never on a Wednesday, and
@@ -2609,6 +2617,555 @@ tasks' changes; for `module.evidence_search.aws_lambda_function.pilot` it should
 dev's showed. The PM reads it before the apply, which is not on a Wednesday. Afterwards, run the
 read-back with `debate-prod-tub` in both commands, expect the same two lines, and record them.
 
+## Replacing the cookie keys, and keeping them out of Terraform state (`v1-e39-t38`)
+
+**From the merge of `v1-e39-t38` until dev's sitting below is done, nobody applies any other dev
+Terraform.** Until then every dev plan from an up-to-date checkout also holds this change, and applying
+it writes a placeholder over the live cookie keys. The same is true of prod from the promotion that
+carries `v1-e39-t38` until prod's sitting.
+
+**This signs everyone out of the tub.** No step here deploys newer code: never run
+`scripts/tub_deploy.sh` as part of it.
+
+Until `v1-e39-t38`, Terraform's state held the cookie keys, and whoever reads the state could forge a
+sign-in. The parameter's new form keeps them out. Moving to it overwrites the keys, so the move and two
+new keys are one sitting:
+
+1. **The plan.** It changes nothing, and the PM reads it.
+2. **The sitting**, one block with no stop between its steps. It applies the plan, stores two new keys,
+   replaces every running environment of the function, and checks the result.
+3. **The browser check**, then **the state check**.
+4. **The old saved plans** are deleted, each one confirmed.
+
+The old `current` key is **not** kept as `previous`. This is not
+[step 6](#step-6--put-the-cookie-keys)'s later rotation.
+
+**What comes first.**
+
+* **Dev:** the merge of `v1-e39-t38`. The cut worker's two applies are done (2026-12-24).
+* **Prod:** dev's sitting, then a promotion that carries `v1-e39-t38`, which the promotion of 2026-12-24 did
+  not. The coach sets the date. The cut worker's two applies, with
+  [the function's storage](#raising-the-functions-temporary-storage-to-10240-mb-v1-e39-t37) in the first, are
+  done (2026-12-25). No tester gets a prod account before prod's sitting.
+
+**If this section's plan has anything `to destroy`, it is never applied, in dev or in prod.** It means
+`owner.auto.tfvars` lacks a digest line, and the plan would delete what that line names. The plan block ends
+in `STOP` on it, and keeps no saved plan.
+
+| The line | Needed in | Without it, the plan deletes |
+|---|---|---|
+| `tub_cut_image_digest` | dev and prod | The cut worker's function |
+| `caselist_image_digest` | dev | The weekly run's and the login's tasks and schedules, with their roles |
+
+Copy the line from the checkout that last applied that environment, and plan again. **`dev-preview` is not used
+to apply dev:** its owner file has neither line.
+
+**What a student sees.** Between the apply and the new keys, which is seconds, open pages keep working, but
+a request that needs a new environment gets an error page. While the environments are replaced, a request
+may be sent to sign-in. Afterwards everyone is signed out. Somebody who signed in within the last hour may
+be signed in again without a password: Cognito keeps a session of its own for an hour.
+
+**Never apply dev or prod from a checkout older than `v1-e39-t38` again.** Its plan reads
+`value_wo_version = 1 -> null`, and its apply sends an empty value over the keys. We have not confirmed that
+AWS refuses an empty value. The blocks here refuse such a checkout; other runbooks' blocks do not, so bring
+every checkout that applies up to date before its next apply: `dev-deploy` and `caselist-credentials-dev` for
+dev, `prod-deploy` for prod. The two dev ones are on a detached commit, so `git pull` fails there; the plan
+block under [Dev](#dev) has the commands that work.
+
+**Never restore keys from the parameter's history.** Those are the exposed ones. If something fails, store
+new ones with [the resume block](#if-the-sitting-stops).
+
+### The functions the blocks use
+
+Paste this once in each new terminal. It prints nothing and does nothing. Every function refuses a
+Wednesday, a leftover override and an older checkout.
+
+**Operator command** (expected runtime seconds)
+Where: your Mac, the terminal every block below uses
+```bash
+tub_keys_setup() {
+  set +x
+  set -o pipefail
+  umask 077
+  TUB_ENV="$1"
+  case "$TUB_ENV" in
+    dev) TUB_ORIGIN=https://tub.dev.wfbdebate.com ;;
+    prod) TUB_ORIGIN=https://tub.wfbdebate.com ;;
+    *) echo "STOP: say dev or prod"; return 1 ;;
+  esac
+  TUB_NAME="debate-${TUB_ENV}-tub"
+  TUB_ROOT="infrastructure/envs/${TUB_ENV}"
+  TUB_PLAN=cookie-keys.tfplan
+  TUB_PARAMETER="/${TUB_NAME}/cookie-keys"
+  TUB_MIGRATION="update module.evidence_search.aws_ssm_parameter.cookie_keys: value_wo_version null to 1"
+  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; do this tomorrow"; return 1; fi
+  if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; return 1; fi
+  if ! grep -qE '^  value_wo_version = 1$' infrastructure/modules/evidence_search/parameters.tf; then echo "STOP: this checkout is older than v1-e39-t38, and an apply from it would write over the keys"; return 1; fi
+  if [ "$TUB_ENV" = prod ] && [ "$(git branch --show-current)" != main ]; then echo "STOP: prod is done from a main worktree"; return 1; fi
+}
+
+tub_keys_admin() { aws "$@" --profile debate-admin --region us-east-1 --no-cli-pager; }
+tub_keys_deployer() { aws "$@" --profile "${TUB_NAME}-deployer" --region us-east-1 --no-cli-pager; }
+tub_keys_terraform() { AWS_PROFILE=debate-admin terraform "-chdir=${TUB_ROOT}" "$@"; }
+
+tub_keys_plan_holds() {
+  tub_keys_terraform show -json "$TUB_PLAN" | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.]) | if . == "value_wo_version" then "\(.) \(($c.before // {})[.]) to \($c.after[.])" else . end] | join(", "))"'
+}
+
+tub_keys_interrupted() {
+  exec >&2
+  trap '' INT TERM HUP
+  if [ -n "$TUB_RUN_NOW" ]; then echo "STOP: interrupted, and the keys may be gone. Run now: ${TUB_RUN_NOW}"; else echo "STOP: interrupted. Nothing has changed."; fi
+  exit 130
+}
+
+tub_keys_plan_ends() {
+  trap '' INT TERM HUP
+  [ "$TUB_PLAN_IS_OK" = yes ] && return 0
+  rm -f "${TUB_ROOT}/${TUB_PLAN}"
+  echo "No saved plan is kept." >&2
+}
+
+tub_keys_plan() (
+  tub_keys_setup "$1" || exit 1
+  TUB_RUN_NOW=""
+  TUB_PLAN_IS_OK=no
+  trap tub_keys_plan_ends EXIT
+  trap tub_keys_interrupted INT TERM HUP
+  if [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' "${TUB_ROOT}/owner.auto.tfvars")" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; exit 1; fi
+  rm -f "${TUB_ROOT}/${TUB_PLAN}"
+  tub_keys_terraform init -input=false > /dev/null || exit 1
+  if ! tub_keys_terraform plan -input=false -no-color "-out=${TUB_PLAN}" > "/tmp/cookie-keys-${TUB_ENV}-plan.txt"; then echo "STOP: the plan failed"; exit 1; fi
+  grep -E '^(Plan:|No changes)' "/tmp/cookie-keys-${TUB_ENV}-plan.txt"
+  held=$(tub_keys_plan_holds) || held="the saved plan could not be read"
+  echo "$held"
+  if [ "$held" = "$TUB_MIGRATION" ]; then trap '' INT TERM HUP; TUB_PLAN_IS_OK=yes; echo "OK: the plan moves the cookie keys' parameter and does nothing else. Send the PM these lines."; exit 0; fi
+  if [ -z "$held" ]; then echo "STOP: nothing to change. The parameter has moved already."; else echo "STOP: the plan is not the migration alone. Send the PM these lines."; fi
+  exit 1
+)
+
+tub_keys_can_replace() {
+  if ! tub_keys_admin sts get-caller-identity > /dev/null || ! tub_keys_deployer sts get-caller-identity > /dev/null; then echo "STOP: sign in first: aws sso login --sso-session debate"; return 1; fi
+  TUB_IMAGE=$(tub_keys_deployer lambda get-function --function-name "$TUB_NAME" --query Code.ResolvedImageUri --output text) || return 1
+  case "$TUB_IMAGE" in
+    *"/${TUB_NAME}@sha256:"*) ;;
+    *) echo "STOP: could not read the image the function runs"; return 1 ;;
+  esac
+  [ "$1" = description ] && return 0
+  tub_keys_admin ecr describe-images --repository-name "$TUB_NAME" --image-ids "imageDigest=${TUB_IMAGE##*@}" > /dev/null || { echo "STOP: the image the function runs is no longer in its repository"; return 1; }
+}
+
+tub_keys_try_cookie() {
+  page=$(curl -sS --max-time 30 -b "${TUB_KEPT}/cookies" "${TUB_ORIGIN}/auth/callback?error=probe")
+  case "$page" in
+    *"did not check out"*) TUB_COOKIE=opens ;;
+    *"took too long"*) TUB_COOKIE=refused ;;
+    *) TUB_COOKIE=unknown ;;
+  esac
+}
+
+tub_keys_take_cookie() {
+  TUB_TAKEN_AT=$(date +%s)
+  curl -sS --max-time 30 -o /dev/null -c "${TUB_KEPT}/cookies" "${TUB_ORIGIN}/"
+  tub_keys_try_cookie
+  [ "$TUB_COOKIE" = opens ]
+}
+
+tub_keys_write() {
+  python3 -c 'import base64, json, os; print(json.dumps({name: base64.b64encode(os.urandom(32)).decode() for name in ("current", "previous")}), end="")' > "${TUB_KEPT}/keys" || return 1
+  tub_keys_admin ssm put-parameter --name "$TUB_PARAMETER" --type SecureString --overwrite --value "file://${TUB_KEPT}/keys" --query Version --output text > "${TUB_KEPT}/version"
+  stored=$?
+  rm -f "${TUB_KEPT}/keys"
+  [ "$stored" = 0 ] && echo "Two new keys are stored, as version $(cat "${TUB_KEPT}/version") of the parameter."
+}
+
+tub_keys_replace_by_image() {
+  found=$(tub_keys_deployer lambda get-function --function-name "$TUB_NAME" --query '[Code.ResolvedImageUri, Configuration.RevisionId]' --output text) || return 1
+  [ "$(printf '%s' "$found" | cut -f1)" = "$TUB_IMAGE" ] || { echo "Somebody deployed the function just now."; return 1; }
+  TUB_ASKED_AT=$(date +%s)
+  tub_keys_deployer lambda update-function-code --function-name "$TUB_NAME" --image-uri "$TUB_IMAGE" --revision-id "$(printf '%s' "$found" | cut -f2)" --query LastUpdateStatus --output text > /dev/null || return 1
+  tub_keys_deployer lambda wait function-updated --function-name "$TUB_NAME"
+}
+
+tub_keys_describe() { tub_keys_admin lambda update-function-configuration --function-name "$TUB_NAME" --description "$1" > /dev/null; }
+
+tub_keys_description_back() {
+  exec >&2
+  trap '' INT TERM HUP
+  for attempt in 1 2 3 4 5; do
+    tub_keys_admin lambda wait function-updated --function-name "$TUB_NAME"
+    if tub_keys_describe "$TUB_WAS" && [ "$(tub_keys_admin lambda get-function-configuration --function-name "$TUB_NAME" --query Description --output text)" = "$TUB_WAS" ]; then echo "The function's description is back as it was."; return 0; fi
+    sleep 5
+  done
+  echo "STOP: the function's description could not be put back, and may still end '(new cookie keys)'."
+  return 1
+}
+
+tub_keys_replace_by_description() {
+  TUB_WAS=$(tub_keys_admin lambda get-function-configuration --function-name "$TUB_NAME" --query Description --output text) || return 1
+  TUB_WAS="${TUB_WAS% (new cookie keys)}"
+  TUB_ASKED_AT=$(date +%s)
+  (
+    trap 'tub_keys_description_back || exit 3' EXIT
+    trap 'exit 130' INT TERM HUP
+    tub_keys_describe "${TUB_WAS} (new cookie keys)" && tub_keys_admin lambda wait function-updated --function-name "$TUB_NAME"
+    exit $?
+  )
+  case $? in
+    0) ;;
+    3) TUB_DESCRIPTION_IS_BACK=no ;;
+    *) return 1 ;;
+  esac
+  tub_keys_admin lambda wait function-updated --function-name "$TUB_NAME"
+}
+
+tub_keys_old_cookie_is_refused() {
+  tub_keys_try_cookie
+  age=$(($(date +%s) - TUB_TAKEN_AT))
+  if [ "$TUB_TAKEN_AT" != 0 ] && [ "$TUB_COOKIE" = opens ]; then echo "STOP: a cookie from before still opens"; return 1; fi
+  if [ "$TUB_TAKEN_AT" != 0 ] && [ "$TUB_COOKIE" = refused ] && [ "$age" -lt 290 ]; then echo "OK: a cookie from before is refused, ${age} s after it was made."; return 0; fi
+  echo "NOT PROVEN: whether a cookie from before is refused. The check ran late, or had no cookie. The browser check decides."
+}
+
+tub_keys_environments_are_new() {
+  curl -sS --parallel --parallel-immediate --parallel-max 5 --max-time 30 "${TUB_ORIGIN}/healthz" "${TUB_ORIGIN}/healthz" "${TUB_ORIGIN}/healthz" "${TUB_ORIGIN}/healthz" "${TUB_ORIGIN}/healthz" > /dev/null
+  streams=""
+  for attempt in 1 2 3 4 5 6; do
+    sleep 15
+    streams=$(tub_keys_admin logs filter-log-events --log-group-name "${TUB_NAME}-app" --start-time "${TUB_UPDATED_AT}000" --filter-pattern '"START RequestId"' --query 'events[].logStreamName' --output text | tr '\t' '\n' | grep -vE '^(None)?$' | sort -u)
+    [ -n "$streams" ] && break
+  done
+  if [ -z "$streams" ]; then echo "STOP: the app log does not show yet which environments answered"; return 1; fi
+  older=0
+  answered=0
+  while IFS= read -r stream; do
+    started=$(tub_keys_admin logs describe-log-streams --log-group-name "${TUB_NAME}-app" --log-stream-name-prefix "$stream" --query 'logStreams[0].creationTime' --output text)
+    answered=$((answered + 1))
+    case "$started" in
+      "" | *[^0-9]*) older=$((older + 1)) ;;
+      *) [ "${started%???}" -ge "$TUB_ASKED_AT" ] || older=$((older + 1)) ;;
+    esac
+  done <<< "$streams"
+  if [ "$older" != 0 ]; then echo "STOP: ${older} of the ${answered} environments that answered started before the new keys. Run: tub_keys_resume ${TUB_ENV} description"; return 1; fi
+  echo "OK: every environment that answered (${answered}) started after the new keys were stored."
+}
+
+tub_keys_are_new() {
+  tub_keys_admin ssm get-parameter-history --name "$TUB_PARAMETER" --with-decryption --output json | python3 -c '
+import base64, json, sys
+versions = sorted(json.load(sys.stdin)["Parameters"], key=lambda one: one["Version"])
+def keys(one):
+    try:
+        held = json.loads(one["Value"])
+        return [held[name] for name in ("current", "previous")]
+    except (ValueError, KeyError, TypeError):
+        return []
+newest = keys(versions[-1])
+earlier = {key for one in versions[:-1] for key in keys(one)}
+new = len(set(newest)) == 2 and all(len(base64.b64decode(key)) == 32 for key in newest) and not earlier & set(newest)
+print("OK: both keys are 32 bytes, and neither is in an earlier version." if new else "STOP: the newest version does not hold two new keys")
+sys.exit(0 if new else 1)
+'
+}
+
+tub_keys_finish() {
+  tub_keys_write || { echo "STOP: the new keys were not stored. Run now: tub_keys_resume ${TUB_ENV}"; return 1; }
+  TUB_DESCRIPTION_IS_BACK=yes
+  "tub_keys_replace_by_$1" || { echo "STOP: the environments were not replaced. Run now: tub_keys_resume ${TUB_ENV}"; return 1; }
+  now=$(tub_keys_deployer lambda get-function --function-name "$TUB_NAME" --query '[Configuration.LastUpdateStatus, Code.ResolvedImageUri]' --output text)
+  [ "$now" = "$(printf 'Successful\t%s' "$TUB_IMAGE")" ] || { echo "STOP: the function's update is not Successful, or its image is not the one it ran. Tell the PM."; return 1; }
+  echo "OK: the function's update is Successful, on the image it already ran."
+  TUB_UPDATED_AT=$(date +%s)
+  health=$(curl --fail -sS --retry 5 --retry-delay 3 --retry-all-errors --max-time 30 "${TUB_ORIGIN}/healthz")
+  case "$health" in
+    *'"status":"ok"'*) echo "OK: ${TUB_ORIGIN}/healthz answers." ;;
+    *) echo "STOP: ${TUB_ORIGIN}/healthz does not answer. Run now: tub_keys_resume ${TUB_ENV}"; return 1 ;;
+  esac
+  wrong=0
+  tub_keys_old_cookie_is_refused || wrong=1
+  tub_keys_environments_are_new || wrong=1
+  tub_keys_are_new || wrong=1
+  [ "$TUB_DESCRIPTION_IS_BACK" = yes ] || wrong=1
+  if [ "$wrong" = 0 ]; then echo "Finished: go on to the browser check."; else echo "STOP: read the STOP lines above, and tell the PM."; return 1; fi
+}
+
+tub_keys_sitting_ends() {
+  trap '' INT TERM HUP
+  rm -rf "$TUB_KEPT" "${TUB_ROOT}/${TUB_PLAN}"
+  echo "The saved plan is deleted." >&2
+}
+
+tub_keys_sitting() (
+  tub_keys_setup "$1" || exit 1
+  TUB_RUN_NOW=""
+  if ! test -f "${TUB_ROOT}/${TUB_PLAN}"; then echo "STOP: there is no saved plan. Plan first, and have the PM read it."; exit 1; fi
+  TUB_KEPT=$(mktemp -d) || exit 1
+  trap tub_keys_sitting_ends EXIT
+  trap tub_keys_interrupted INT TERM HUP
+  echo "This signs everyone out of ${TUB_ORIGIN}."
+  if [ "$(tub_keys_plan_holds)" != "$TUB_MIGRATION" ]; then echo "STOP: the saved plan is not the migration alone. Nothing has changed."; exit 1; fi
+  tub_keys_can_replace image || { echo "Nothing has changed."; exit 1; }
+  tub_keys_take_cookie || { echo "STOP: the tub did not answer the old-cookie check. Nothing has changed."; exit 1; }
+  TUB_RUN_NOW="tub_keys_resume ${TUB_ENV}"
+  if ! tub_keys_terraform apply -input=false "$TUB_PLAN"; then
+    case "$(tub_keys_admin ssm get-parameter --name "$TUB_PARAMETER" --with-decryption --query "contains(Parameter.Value, 'placeholder')" --output text)" in
+      False) echo "STOP: the apply failed, and the old keys are still in place. Nobody is signed out. Plan again." ;;
+      *) echo "STOP: the apply failed, and the keys may be gone. Run now: tub_keys_resume ${TUB_ENV}" ;;
+    esac
+    exit 1
+  fi
+  tub_keys_finish image
+)
+
+tub_keys_resume() (
+  tub_keys_setup "$1" || exit 1
+  method="${2:-image}"
+  case "$method" in
+    image | description) ;;
+    *) echo "STOP: say nothing more, or description"; exit 1 ;;
+  esac
+  TUB_KEPT=$(mktemp -d) || exit 1
+  TUB_RUN_NOW="tub_keys_resume ${TUB_ENV}${2:+ $2}"
+  trap 'rm -rf "$TUB_KEPT"' EXIT
+  trap tub_keys_interrupted INT TERM HUP
+  echo "This writes two more new keys, and signs everyone out of ${TUB_ORIGIN}."
+  tub_keys_can_replace "$method" || exit 1
+  tub_keys_take_cookie || TUB_TAKEN_AT=0
+  tub_keys_finish "$method"
+)
+
+tub_keys_state() (
+  tub_keys_setup "$1" || exit 1
+  tub_keys_terraform init -input=false > /dev/null || exit 1
+  tub_keys_terraform state pull | python3 -c '
+import json, sys
+try:
+    history = json.load(open(sys.argv[1]))["Parameters"]
+    text = sys.stdin.read()
+    state = json.loads(text)
+except (ValueError, KeyError):
+    sys.exit("STOP: the state or the parameter could not be read")
+keys = set()
+for one in history:
+    try:
+        held = json.loads(one["Value"])
+        keys |= {held[name] for name in ("current", "previous")}
+    except (ValueError, KeyError, TypeError):
+        pass
+moved = [
+    instance["attributes"].get("value_wo_version")
+    for resource in state["resources"]
+    if (resource["type"], resource["name"]) == ("aws_ssm_parameter", "cookie_keys")
+    for instance in resource["instances"]
+]
+held = sum(key in text for key in keys)
+if not keys or moved != [1] or held:
+    sys.exit("STOP: the state holds %d of the %d keys the parameter has ever held; value_wo_version is %s" % (held, len(keys), moved))
+print("OK: the current state holds none of the %d keys the parameter has ever held." % len(keys))
+' <(tub_keys_admin ssm get-parameter-history --name "$TUB_PARAMETER" --with-decryption --output json)
+)
+
+tub_keys_saved_plans() (
+  tub_keys_setup "$1" || exit 1
+  set --
+  while IFS= read -r tree; do
+    test -d "${tree}/${TUB_ROOT}" && set -- "$@" "${tree}/${TUB_ROOT}"
+  done <<< "$(git worktree list --porcelain | sed -n 's/^worktree //p')"
+  find "$@" /tmp/ -maxdepth 1 \( -name '*.tfplan' -o -name '*plan*.json' \) -exec "${TUB_KEYS_EACH:-ls}" "${TUB_KEYS_HOW:--l}" {} +
+)
+
+tub_keys_delete_saved_plans() { TUB_KEYS_EACH=rm TUB_KEYS_HOW=-i tub_keys_saved_plans "$1"; }
+```
+
+### Dev
+
+`WT` is the `dev-deploy` worktree, which dev is applied from. Its `owner.auto.tfvars` has both digest lines.
+
+**The plan.**
+
+**Operator command** (expected runtime ~2 min; changes nothing)
+Where: `$WT`
+```bash
+cd "$WT"
+git fetch origin
+git switch --detach origin/dev
+aws sso login --sso-session debate
+tub_keys_plan dev
+```
+Success looks like exactly this:
+
+```text
+Plan: 0 to add, 1 to change, 0 to destroy.
+update module.evidence_search.aws_ssm_parameter.cookie_keys: value_wo_version null to 1
+OK: the plan moves the cookie keys' parameter and does nothing else. Send the PM these lines.
+```
+**Send the PM those lines, and wait for the PM's word.** Any other plan ends in `STOP`, and the block
+deletes it. `to destroy` in it means [a digest line is missing](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38).
+
+This saved plan still holds the old keys, although no plan made after the sitting holds any. Only your user can
+read it, and the sitting deletes it when it ends, however it ends. A plan block that ends without its `OK`
+line, Ctrl-C included, keeps no saved plan. If the sitting is put off to another day, delete it with
+`rm "$WT/infrastructure/envs/dev/cookie-keys.tfplan"` and plan again.
+
+**The sitting.** Before it, sign in on `https://tub.dev.wfbdebate.com/` in a normal window and leave that
+tab open for the browser check. Tell the PM that dev is about to be signed out.
+
+**Operator command** (expected runtime ~4 min; signs everyone out)
+Where: `$WT`, after the PM's word, not on a Wednesday
+```bash
+cd "$WT"
+tub_keys_sitting dev
+```
+Success looks like these lines, after Terraform's `Resources: 0 added, 1 changed, 0 destroyed.`:
+
+```text
+Two new keys are stored, as version 4 of the parameter.
+OK: the function's update is Successful, on the image it already ran.
+OK: https://tub.dev.wfbdebate.com/healthz answers.
+OK: a cookie from before is refused, 74 s after it was made.
+OK: every environment that answered (3) started after the new keys were stored.
+OK: both keys are 32 bytes, and neither is in an earlier version.
+Finished: go on to the browser check.
+The saved plan is deleted.
+```
+The version, the seconds and the count will differ. On a `STOP`, go to
+[If the sitting stops](#if-the-sitting-stops). `NOT PROVEN` on the old cookie means that check ran more than
+about five minutes after the cookie was made: the browser check decides instead.
+
+**The browser check.**
+
+1. In the tab you left signed in, open DevTools (⌥⌘I), the **Network** tab, and tick **Preserve log**. Then
+   reload the page. The first request, to `tub.dev.wfbdebate.com`, must have the status **302**: your old
+   session was refused. A `200` there is a stop. Do not judge by where you end up, because Cognito may sign
+   you in again without asking.
+2. In a new **Incognito** window (⌘⇧N), open `https://tub.dev.wfbdebate.com/` and sign in with your password
+   and an authenticator code. The search page opens, and it still opens after a reload.
+
+**The state check.** It reads the state and the parameter, and prints counts only.
+
+**Operator command** (expected runtime ~1 min; read-only)
+Where: `$WT`
+```bash
+cd "$WT"
+tub_keys_state dev
+```
+Success looks like `OK: the current state holds none of the 4 keys the parameter has ever held.` The count
+grows by two each time keys are stored. A `STOP` right after an apply that failed or was interrupted means
+Terraform did not save its new state: tell the PM, and do the plan and the sitting again.
+
+**The old saved plans.** Older state versions and saved plans hold the keys that are now dead. **No state
+version is deleted**: the state bucket keeps superseded versions for 90 days, and then removes them itself.
+Saved plans are deleted here, `terraform show -json` output in `/tmp` among them, which other runbooks'
+checks leave behind.
+
+**Operator command** (expected runtime seconds; lists, and deletes nothing)
+Where: `$WT`
+```bash
+cd "$WT"
+tub_keys_saved_plans dev
+```
+Success looks like one line for each file, with its date and path. **Send the list to the PM, and mark any
+plan that is still waiting to be applied.** After the PM's word, this asks about each file in turn. Answer
+`y` to delete it and `n` to keep one that is waiting.
+
+**Operator command** (expected runtime ~1 min; deletes what you confirm)
+Where: `$WT`, after the PM's word
+```bash
+cd "$WT"
+tub_keys_delete_saved_plans dev
+```
+Then list them again: only the ones you kept are left. Record dev in [What to record](#what-to-record).
+
+### If the sitting stops
+
+The last `STOP` line says which of these it is.
+
+| What stopped | Where things are | What to do |
+|---|---|---|
+| Before the apply (`Nothing has changed.`), Ctrl-C included | The old keys work, nobody is signed out | Fix what it names, then plan again |
+| The apply, `the old keys are still in place` | The same | Plan again |
+| The apply, `the keys may be gone`, or anything until `healthz` answers | New environments may not start | The resume block, now |
+| `interrupted, and the keys may be gone`: Ctrl-C once the apply had started | The placeholder may be live, or the new keys may be stored and not in use everywhere | The command the line names, now |
+| The terminal closed during the sitting, so there is no last line | The same | In a new terminal, paste [the functions](#the-functions-the-blocks-use) again, then the resume block, now |
+| `environments ... started before the new keys` | The new keys are stored, but an old environment still holds the old ones | The fallback |
+| Any other check | The new keys are stored and in use | Send the PM the lines |
+
+**The resume block.** It needs no saved plan and is safe to repeat. It stores two more new keys, replaces the
+environments and runs every check again. If the tub is down when it starts, its old-cookie line says
+`NOT PROVEN`.
+
+**Operator command** (expected runtime ~3 min; signs everyone out)
+Where: `$WT`
+```bash
+cd "$WT"
+tub_keys_resume dev
+```
+Success looks like the sitting's lines from `Two new keys are stored` on. Then go on to the browser check.
+
+**The fallback.** AWS does not document that pointing a function at the image it already runs replaces its
+environments, which is why the sitting reads the app log. If an older environment still answers, this does
+the same as the resume block, but replaces them by changing the function's description and changing it back.
+The description goes back even if a later step fails, and Ctrl-C does not stop that part. If it could not be
+put back, the run says so, still makes every check, and ends in `STOP`.
+
+**Operator command** (expected runtime ~4 min; signs everyone out)
+Where: `$WT`
+```bash
+cd "$WT"
+tub_keys_resume dev description
+```
+Success looks like the resume block's lines, with `The function's description is back as it was.` among them.
+If an older environment answers again, stop and tell the PM.
+
+### Prod
+
+The same steps from `prod-deploy`, the `main` worktree, after [what comes first](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38).
+Paste [the functions](#the-functions-the-blocks-use) again in a new terminal. Read each result as dev's, with
+prod's names.
+
+**Operator command** (expected runtime ~2 min; changes nothing)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+git pull --ff-only
+aws sso login --sso-session debate
+tub_keys_plan prod
+```
+Success looks like dev's three lines. Any other plan ends in `STOP`, and `to destroy` in it means the same as in
+dev: a digest line is missing. **Send the PM the lines, and wait for the PM's word.**
+
+**The sitting.** It signs the coach out of prod. Before it, sign in on `https://tub.wfbdebate.com/` with the
+coach's own account in a normal window, and leave that tab open for the browser check.
+
+**Operator command** (expected runtime ~4 min; signs everyone out)
+Where: `$MAIN_WT`, after the PM's word, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+tub_keys_sitting prod
+```
+If it stops: `tub_keys_resume prod`, or `tub_keys_resume prod description`, by
+[the same table](#if-the-sitting-stops).
+
+**The browser check** is dev's, on `https://tub.wfbdebate.com/`, with the coach's own account (made on
+2026-12-25): the first request after a reload of the old tab must have the status **302**, then a fresh sign-in
+in an Incognito window opens the search page. Testers' accounts come after it.
+
+**Operator command** (expected runtime ~1 min; read-only)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+tub_keys_state prod
+tub_keys_saved_plans prod
+```
+Success looks like dev's `OK`, then the list, which goes to the PM as dev's did. After the PM's word:
+
+**Operator command** (expected runtime ~1 min; deletes what you confirm)
+Where: `$MAIN_WT`, after the PM's word
+```bash
+cd "$MAIN_WT"
+tub_keys_delete_saved_plans prod
+```
+
 ## What a refusal looks like in the app log
 
 The function logs to `debate-<env>-tub-app` (30 days), one line a record, `<LEVEL> <logger>: <message>`: every `WARNING`, and the index holder's `INFO` lines alone (`v1-e39-t10`). It never logs a query, a card id, a card's
@@ -2683,8 +3240,10 @@ for.
 | 12: IT request sent; confirmed and date | n/a | |
 | Landscape pages: the read grant's apply (`0 added, 1 changed`); deploy digest | | |
 | Landscape pages: the coach saw the hspolicy26 report and its school view; the `landscape-viewed` lines | | |
-| Temporary storage at 10,240 MB: the plan's last line, read by the PM; the apply's line and date | | |
-| Temporary storage at 10,240 MB: the read-back (`10240 2048 30 Successful`, `10`); on dev, a search with no season and one with `hspolicy25` returned results | | |
+| Temporary storage at 10,240 MB: the plan's last line, read by the PM; the apply's line and date | 2026-12-22: 0 to add, 1 to change, 0 to destroy; applied the same | 2026-12-25, in the cut worker's first apply: 17 to add, 4 to change, 0 to destroy, this setting the tub function's only change; applied the same |
+| Temporary storage at 10,240 MB: the read-back (`10240 2048 30 Successful`, `10`); on dev, a search with no season and one with `hspolicy25` returned results | `10240 2048 30 Successful`, `10`; both searches returned results | `10240`, `Successful`; the plan left the memory, timeout and concurrency unchanged |
+| Cookie keys replaced: the plan's lines, read by the PM; the sitting's date and its `OK` lines | | |
+| Cookie keys replaced: the old tab's `302`, a fresh sign-in, the state check's line, the saved plans deleted | | |
 
 ## Rolling back a deploy
 

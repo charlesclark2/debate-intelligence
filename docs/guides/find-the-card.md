@@ -1,4 +1,4 @@
-<!-- docs-index: For the coach: `debate-research find`, one sentence saying what a card should prove, searched and its best cards cut; what it prints, writes and costs -->
+<!-- docs-index: For the coach: `debate-research find`, one sentence saying what a card should prove, searched and its best cards cut; what it prints, writes and costs; and how to check your card files for text left out -->
 # Find the card from one sentence
 
 `debate-research find` takes one sentence saying what a card should prove and the topic it is for,
@@ -40,6 +40,8 @@ three cards are VERIFIED (`--cards N` for another number). **Every card is cut f
 model is asked for evidence that proves exactly what you wrote, never for the argument or need it
 guessed. A card that does not verify is still saved, but only in the bundle's separate "UNVERIFIED —
 not finished cards" section, and never counts toward the number you asked for.
+
+Each card is one unbroken passage: nothing between its first and last word is left out.
 
 ## The files
 
@@ -83,3 +85,43 @@ $ export DEBATE_MODEL_MODE=live
 | `2` | Something on the command line was wrong, such as a topic the tool does not know (the known ones are listed). Nothing is asked. |
 | `8` | Every result was tried and fewer cards than you asked for are VERIFIED. |
 | `9` | The budget stopped it short. The cards already cut are written. |
+
+## Check the cards you already have for text left out
+
+NSDA and WDCA rules do not allow a card to leave out text between its first and last words, even with a mark
+such as "…". Cards the tool cut before `v1-e09-t43` (December 2026) can have such a gap. Every .docx the tool
+writes carries its own record of what was cut, so `verify` can find them.
+
+To check a whole folder, and the folders inside it, go to the folder and paste the rest:
+
+```bash
+cd ~/Documents/cards
+for f in **/*.docx(N); do
+  n=$(debate-research --json verify "$f" 2>/dev/null | grep -o '"code": *"TEXT_LEFT_OUT"' | wc -l | tr -d ' ')
+  if [ "$n" -gt 0 ]; then echo "$n card(s) leave text out: $f"; fi
+done
+```
+
+It takes about a second for each file, prints a line for each one with a gap, and changes nothing. No lines
+means it found none. To see which cards in a file, and how many characters each leaves out:
+
+```console
+$ debate-research verify "Block files/old cut.docx"
+```
+
+A card with a gap says `TEXT_LEFT_OUT` under its status. The status itself does not change: `VERIFIED` still
+means that the words the card does quote are the source's. **It cannot be read in a round as it stands.** Do
+one of these:
+
+* **Cut it again.** That costs about $0.07, and the new card is one passage.
+* **Shorten it by hand in Word** to one side of the gap: delete everything before the gap, or everything after
+  it. Run `verify` on the file again, and the warning is gone.
+
+The tool never changes a file you may have edited, so nothing is fixed until you do one of them.
+
+**What this check cannot find:**
+
+* **A file the tool did not write,** such as a team file cut by hand. It has no record to check against, and
+  the loop above passes over it without a word.
+* **Text the tool never had,** because it was lost when the web page or PDF was read. The card then matches the
+  tool's copy exactly. Compare the card with the original page if a sentence reads oddly.

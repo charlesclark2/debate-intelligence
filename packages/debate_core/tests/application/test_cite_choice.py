@@ -8,6 +8,7 @@ variables, problems and warnings are written by hand (working agreement 6).
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -267,6 +268,29 @@ def kinds(**fields: Any) -> list[tuple[tuple[str | int, ...], str]]:
     return [(tuple(problem.loc), problem.type) for problem in choice_problems(answer(**fields), OFFER)]
 
 
+def test_a_region_about_one_author_counts_for_nobody_else() -> None:
+    about = (
+        CiteRegion(RegionKind.ABOUT, "Affiliation: Harbor Institute", about="Quell, Mara"),
+        CiteRegion(
+            RegionKind.UNDER_TITLE, "Silt Rises / By Tobin Asher, tides editor / Ines Reed is a diver"
+        ),
+    )
+    _, two = two_authors()
+    offer = replace(two, regions=about)
+
+    def refused(author: int, quals: str, region: int) -> bool:
+        found = choice_problems(
+            answer(quals=[{"author": author, "quals": quals, "regions": [region]}]), offer
+        )
+        return [problem.type for problem in found] == ["not_said_of_the_author"]
+
+    assert not refused(1, "Harbor Institute", 1)
+    assert refused(2, "Harbor Institute", 1)
+    assert not refused(2, "tides editor", 2)
+    assert refused(1, "tides editor", 2)
+    assert refused(2, "diver", 2)
+
+
 def test_a_good_answer_has_no_problems() -> None:
     assert (
         kinds(
@@ -283,7 +307,11 @@ def test_a_good_answer_has_no_problems() -> None:
         == []
     )
     assert kinds(author_names=[{"region": 1, "name": "MARA QUELL"}]) == []
-    assert kinds(quals=[{"author": 1, "quals": " ".join(["fellow"] * 30), "regions": [2]}]) == []
+    thirty = {"author": 1, "quals": " ".join(["fellow"] * 30), "regions": [2]}
+    assert kinds(author_candidate=2, quals=[thirty]) == []
+
+
+NOT_SAID: Final = [(("quals", 0, "quals"), "not_said_of_the_author")]
 
 
 @pytest.mark.parametrize(
@@ -317,6 +345,11 @@ def test_a_good_answer_has_no_problems() -> None:
             id="a surname alone",
         ),
         pytest.param(
+            {"author_names": [{"region": 1, "name": "Mara Quell and Tobin Asher"}]},
+            [(("author_names", 0, "name"), "not_a_name")],
+            id="two people as one name",
+        ),
+        pytest.param(
             {"author_names": [{"region": 4, "name": "percent in 2023"}]},
             [(("author_names", 0, "name"), "not_a_name")],
             id="a number",
@@ -334,9 +367,10 @@ def test_a_good_answer_has_no_problems() -> None:
         pytest.param(
             {
                 "quals": [
-                    {"author": 1, "quals": "managing editor", "regions": [1]},
-                    {"author": 1, "quals": "editor", "regions": [1]},
-                ]
+                    {"author": 1, "quals": "senior fellow", "regions": [2]},
+                    {"author": 1, "quals": "fellow", "regions": [2]},
+                ],
+                "author_candidate": 2,
             },
             [(("quals", 1, "author"), "repeated_author")],
             id="one author twice",
@@ -347,19 +381,34 @@ def test_a_good_answer_has_no_problems() -> None:
             id="31 words",
         ),
         pytest.param(
-            {"quals": [{"author": 1, "quals": "senior fellow at the Brookings Institution", "regions": [2]}]},
-            [(("quals", 0, "quals"), "not_in_regions")],
+            {
+                "author_candidate": 2,
+                "quals": [
+                    {"author": 1, "quals": "senior fellow at the Brookings Institution", "regions": [2]}
+                ],
+            },
+            NOT_SAID,
             id="an institution no region states",
         ),
         pytest.param(
-            {"quals": [{"author": 1, "quals": "fellow since 2019", "regions": [2]}]},
-            [(("quals", 0, "quals"), "not_in_regions")],
+            {"author_candidate": 2, "quals": [{"author": 1, "quals": "fellow since 2019", "regions": [2]}]},
+            NOT_SAID,
             id="a number no region states",
         ),
         pytest.param(
-            {"quals": [{"author": 1, "quals": "teaches at Saltmarsh University", "regions": [2]}]},
-            [(("quals", 0, "quals"), "not_in_regions")],
-            id="an institution only a region not cited states",
+            {"author_candidate": 2, "quals": [{"author": 1, "quals": "researcher", "regions": [2]}]},
+            NOT_SAID,
+            id="a role in lower case no region states",
+        ),
+        pytest.param(
+            {"author_candidate": 2, "quals": [{"author": 1, "quals": "teaches hydrology", "regions": [2]}]},
+            NOT_SAID,
+            id="a role only a region not cited states",
+        ),
+        pytest.param(
+            {"author_candidate": 2, "quals": [{"author": 1, "quals": "teaches hydrology", "regions": [3]}]},
+            NOT_SAID,
+            id="a role a region gives to someone else",
         ),
     ],
 )
@@ -367,6 +416,78 @@ def test_an_answer_that_breaks_a_rule_is_refused(
     fields: dict[str, Any], expected: list[tuple[tuple[str | int, ...], str]]
 ) -> None:
     assert kinds(**fields) == expected
+
+
+def two_authors(*others: tuple[str, ...]) -> tuple[Citation, CiteOffer]:
+    """A cite with two verified authors, stated last name first, and the candidates in `others`."""
+    candidates = CitationCandidates(
+        authors=(
+            Harvested(("Quell, Mara", "Asher, Tobin"), META, "citation_author"),
+            *(Harvested(names, BYLINE, ", ".join(names)) for names in others),
+        ),
+        author_credentials=(Harvested("Mara Quell, director", BYLINE, "Mara Quell, director"),),
+    )
+    cite = derived(candidates)
+    return cite, cite_offer(cite, candidates, REGIONS)
+
+
+@pytest.mark.parametrize(
+    "chosen",
+    [
+        pytest.param(("Tobin Asher", "Mara Quell"), id="another order"),
+        pytest.param(("M. Quell", "Tobin R. Asher"), id="another spelling"),
+    ],
+)
+def test_the_same_people_leave_verified_authors_as_they_were(chosen: tuple[str, ...]) -> None:
+    """v1-e09-t41: choosing them again would drop the verified mark and correct nothing."""
+    cite, offer = two_authors(chosen)
+
+    assert apply_choice(cite, answer(author_candidate=2), offer, prompt_version="1.0.0") == (cite, ())
+
+
+def test_quals_written_for_a_reordered_list_stay_with_their_person() -> None:
+    cite, offer = two_authors(("Tobin Asher", "Mara Quell"))
+    quals = [{"author": 1, "quals": "teaches hydrology at Saltmarsh University", "regions": [3]}]
+
+    after, fields = apply_choice(cite, answer(author_candidate=2, quals=quals), offer, prompt_version="1.0.0")
+
+    assert after.authors == cite.authors
+    assert after.author_credentials.value == "Tobin Asher, teaches hydrology at Saltmarsh University"
+    assert fields == ("author_credentials",)
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        pytest.param(("+ Quell, Mara", "+ Reed, Ines"), id="a name with a sign"),
+        pytest.param(("Mara Quell", "More by this author"), id="link text"),
+        pytest.param(("Mara Quell", "InesReed"), id="a new one-word handle"),
+        pytest.param(("Mara Quell and Ines Reed",), id="two people in one name"),
+    ],
+)
+def test_a_listed_candidate_that_is_not_names_is_refused(names: tuple[str, ...]) -> None:
+    _, offer = two_authors(names)
+
+    assert [(tuple(p.loc), p.type) for p in choice_problems(answer(author_candidate=2), offer)] == [
+        (("author_candidate",), "not_a_name")
+    ]
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        pytest.param(("Ines Reed",), id="a wrong author corrected"),
+        pytest.param(("Mara Quell", "Tobin Asher", "Ines Reed"), id="a missing author added"),
+        pytest.param(("Mara Quell",), id="an author dropped"),
+    ],
+)
+def test_other_people_are_still_taken_unverified(names: tuple[str, ...]) -> None:
+    cite, offer = two_authors(names)
+
+    assert choice_problems(answer(author_candidate=2), offer) == []
+    after, fields = apply_choice(cite, answer(author_candidate=2), offer, prompt_version="1.0.0")
+    assert (after.authors.value, after.authors.source, after.authors.verified) == (names, MODEL, False)
+    assert fields == ("authors", "author_credentials")
 
 
 def test_an_organization_takes_no_quals_and_neither_does_a_cite_with_no_author() -> None:
@@ -496,7 +617,7 @@ def test_the_models_choice_is_applied(prompts: PromptRegistry) -> None:
     assert outcome.citation.published_at.value == datetime(2024, 6, 3, tzinfo=UTC)
     assert (outcome.warning, outcome.code) == (None, None)
     assert outcome.model is not None
-    assert (outcome.model.prompt_id, outcome.model.prompt_version) == (CITE_CHOOSE_PROMPT_ID, "1.0.0")
+    assert (outcome.model.prompt_id, outcome.model.prompt_version) == (CITE_CHOOSE_PROMPT_ID, "1.1.0")
 
 
 def test_a_repaired_answer_is_applied(prompts: PromptRegistry) -> None:
@@ -520,10 +641,6 @@ REFUSED: Final = (
     [
         pytest.param({"author_candidate": 7}, id="out of range"),
         pytest.param({"author_names": [{"region": 1, "name": "Brookings Fellow"}]}, id="an invented name"),
-        pytest.param(
-            {"quals": [{"author": 1, "quals": "former Ambassador to Norway", "regions": [2]}]},
-            id="invented quals",
-        ),
         pytest.param({"title": "Harbor Dredging Costs"}, id="a field it may not answer"),
         pytest.param({"evidence": "An invented sentence standing in for quoted text."}, id="evidence"),
     ],
@@ -537,6 +654,24 @@ def test_an_answer_refused_twice_keeps_the_harvested_cite(
 
     assert len(router.calls) == 2
     assert outcome == ChoiceOutcome(citation=CITE, warning=REFUSED, code="INVALID_MODEL_OUTPUT")
+
+
+def test_quals_still_unstated_after_the_repair_are_left_out_and_the_rest_is_used(
+    prompts: PromptRegistry,
+) -> None:
+    invented = {"author": 1, "quals": "former Ambassador to Norway", "regions": [2]}
+    stated = {"author": 2, "quals": "teaches hydrology", "regions": [3]}
+    names = [{"region": 1, "name": "Mara Quell"}, {"region": 1, "name": "Tobin Asher"}]
+    both = {"author_names": names, "date_candidate": 2, "quals": [invented, stated]}
+    choosing, router = chooser(prompts, both, both)
+
+    outcome = choose(choosing)
+
+    assert [call.prompt.prompt_id for call in router.calls] == [CITE_CHOOSE_PROMPT_ID, "model.repair"]
+    assert outcome.citation.authors.value == ("Mara Quell", "Tobin Asher")
+    assert outcome.citation.author_credentials.value == "Tobin Asher, teaches hydrology"
+    assert outcome.fields == ("authors", "author_credentials", "published_at")
+    assert (outcome.warning, outcome.code) == (None, None)
 
 
 @pytest.mark.parametrize(

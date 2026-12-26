@@ -22,29 +22,28 @@ exactly as a new card is: :class:`~debate_core.evidence.extractor.EvidenceExtrac
 :class:`~debate_core.evidence.markup.CardMarkup` checks the markup against the slices, and
 :func:`~debate_core.evidence.card_mapping.place_evidence_on_card` sets the envelope, the omissions, the
 text and the spans. An edit therefore cannot produce text the snapshot does not hold at those offsets,
-and the omissions come out canonical without anything here making them so: a deletion at an edge of
-the quotation is a smaller envelope, one inside it is an omission, and one touching an omission joins
-it.
+and the omissions of a card that has some come out canonical without anything here making them so.
 
 ## Deletions, step by step
 
-1. The deleted evidence-text range is mapped to the snapshot ranges it was cut from
+1. **A deletion inside the quotation is refused** (v1-e09-t43, the PM's ruling of 2026-12-23): NSDA and
+   WDCA rules allow nothing left out between a card's first and last words, marked or not. What is left
+   is a deletion from the start or the end, which makes a shorter card. On a card cut before that rule
+   it may reach over an omission, and takes it out of the card.
+2. The deleted evidence-text range is mapped to the snapshot ranges it was cut from
    (:func:`~debate_core.evidence.card_mapping.snapshot_ranges_of`, the one place that arithmetic
    lives), and those ranges are taken out of the card's quoted ranges.
-2. **Markup is carried across in snapshot offsets.** Each span is mapped to the snapshot characters it
+3. **Markup is carried across in snapshot offsets.** Each span is mapped to the snapshot characters it
    marks, and the deleted ones are taken out. A span that lost all its text is dropped, and its
-   purpose with it. A span that lost part keeps the rest and its purpose. A span the deletion cut
-   through the middle becomes two spans, one per side, each with the span's style and purpose,
-   because a card span never marks across a cut.
-3. **Interpolations move with the quotation.** An anchor before the deletion stays. One after it moves
+   purpose with it. A span that lost part keeps the rest and its purpose.
+4. **Interpolations move with the quotation.** An anchor before the deletion stays. One after it moves
    back by the length deleted. One at either edge of the deletion lands on the seam. One strictly
    inside the deletion would have nowhere to go, and two at opposite edges would land on one place, so
    either refuses the deletion with :class:`~debate_core.evidence.edits.InterpolationBlocksDeletion`:
    remove the interpolation first.
-4. **The text the deletion removed is checked for a negation**
-   (:func:`~debate_core.evidence.negation.removes_negation`). A hit is a :class:`NegationFlag` on the
-   outcome naming the omission that now holds it, or none when the deletion shrank the envelope. It
-   never refuses the edit.
+5. **The text the deletion removed is checked for a negation**
+   (:func:`~debate_core.evidence.negation.removes_negation`). A hit sets
+   :attr:`EditedCard.negation_flag`. It never refuses the edit.
 
 ## Every quotation edit does what it says and nothing else
 
@@ -75,7 +74,6 @@ from pydantic import ValidationError
 
 from debate_core.domain import (
     Card,
-    CardOmission,
     CardSpan,
     Citation,
     Interpolation,
@@ -113,23 +111,11 @@ from debate_core.evidence.negation import removes_negation
 from debate_core.evidence.selection import EvidenceSelection
 from debate_core.evidence.snapshot_text import SnapshotText
 
-__all__ = ["EditedCard", "NegationFlag", "allowed_edit", "apply_quotation_edit", "apply_tag_or_cite_edit"]
+__all__ = ["EditedCard", "allowed_edit", "apply_quotation_edit", "apply_tag_or_cite_edit"]
 
 type _Ranges = tuple[tuple[int, int], ...]
 
 _EXTRACTOR = EvidenceExtractor()
-
-
-@dataclass(frozen=True, slots=True)
-class NegationFlag:
-    """A deletion took out a word that negates (:mod:`debate_core.evidence.negation`).
-
-    ``omission`` is the card's omission that now holds the removed text, in snapshot offsets. It is
-    ``None`` when the deletion was at an edge of the quotation, which shrinks the envelope and leaves no
-    omission to point at. Holds no text: whoever shows the flag reads the omission from the snapshot.
-    """
-
-    omission: CardOmission | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,7 +124,9 @@ class EditedCard:
 
     card: Card
     kind: EditKind
-    negation_flag: NegationFlag | None = None
+    negation_flag: bool = False
+    """Whether the edit is a deletion that took out a word that negates
+    (:mod:`debate_core.evidence.negation`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,6 +217,13 @@ def _delete(
 ) -> EditedCard:
     kind = edit.kind
     _check_within_text(kind, card, edit.end, f"deletion [{edit.start}, {edit.end})")
+    if edit.start > 0 and edit.end < len(card.evidence_text):
+        raise InvalidEvidenceEdit(
+            kind,
+            EditProblem.LEAVES_TEXT_OUT,
+            "NSDA and WDCA rules do not allow a card to leave out text between its first and last words, "
+            "marked or not; shorten the card from its start or its end instead",
+        )
     removed = snapshot_ranges_of(card, edit.start, edit.end)
     kept = _without(card.quoted_ranges, removed)
     if not kept:
@@ -244,8 +239,7 @@ def _delete(
     )
     edited = _recut(kind, card, snapshot, snapshot_text, kept, marks, interpolations)
     _check_quotation(kind, edited, card.evidence_text[: edit.start] + card.evidence_text[edit.end :])
-    flag = _negation_flag(edited, removed, snapshot_text)
-    return EditedCard(edited, kind, flag)
+    return EditedCard(edited, kind, removes_negation(snapshot_text, removed))
 
 
 def _marks_of(card: Card, spans: tuple[CardSpan, ...]) -> tuple[_Mark, ...]:
@@ -401,15 +395,3 @@ def _with_cleared_fields(before: Citation, after: Citation) -> Citation:
         and (getattr(before, name).is_present or name in before.cleared_by_student)
     )
     return after.evolve(cleared_by_student=cleared)
-
-
-def _negation_flag(edited: Card, removed: _Ranges, snapshot_text: SnapshotText) -> NegationFlag | None:
-    if not removes_negation(snapshot_text, removed):
-        return None
-    first, last = removed[0][0], removed[-1][1]
-    holding = [
-        omission
-        for omission in edited.omitted_ranges
-        if omission.start_offset <= first and last <= omission.end_offset
-    ]
-    return NegationFlag(holding[0] if holding else None)

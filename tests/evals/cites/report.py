@@ -17,7 +17,7 @@ from dataclasses import asdict
 from statistics import fmean
 from typing import Any, Final
 
-from tests.evals.cites.metrics import FIELDS, corpus_cite_score
+from tests.evals.cites.metrics import FIELDS, Integrity, corpus_cite_score
 from tests.evals.cites.runner import CiteRun
 
 from debate_core.application.citation_service import stated_day
@@ -26,6 +26,7 @@ from debate_core.domain import Citation
 __all__ = ["REPORT_FORMAT", "build_report", "card_row", "detail_row", "summarize"]
 
 REPORT_FORMAT: Final = "cite-eval/1"
+INTEGRITY_COUNTS: Final = tuple(Integrity().as_json())
 _CITATION_FIELD: Final = {
     "author": "authors",
     "date": "published_at",
@@ -98,8 +99,7 @@ def summarize(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "quals_scored": sum(1 for card in scores if card["quals"] is not None),
         "quals_present": sum(1 for card in scores if card["quals_present"]),
         "integrity": {
-            count: sum(card["integrity"][count] for card in scores)
-            for count in ("model_verified", "model_unnamed")
+            count: sum(card["integrity"].get(count, 0) for card in scores) for count in INTEGRITY_COUNTS
         },
     }
 

@@ -10,13 +10,16 @@ bytes.
 The texts below are written by hand from the fixture page (t04's paragraphs) and t02's committed
 answers, never read back from the code under test: :data:`EVIDENCE` is the first sentence of the
 page's second paragraph and the whole third paragraph, joined with nothing; the renderer draws the
-cut between them at evidence offset 108 as the profile's marker.
+cut between them at evidence offset 108 as the profile's marker. The card is cut as before v1-e09-t43
+(:func:`~tests.fixtures.card.card_world.passages_left_apart`): the tool makes no such card now, and must
+still read the ones there are. Its omission is snapshot [320, 422), 102 characters.
 """
 
 from __future__ import annotations
 
 import io
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,7 +28,7 @@ from typing import Final
 import docx
 from docx.document import Document
 from docx.text.paragraph import Paragraph
-from tests.fixtures.card.card_world import CardWorld, news_request
+from tests.fixtures.card.card_world import CardWorld, news_request, passages_left_apart
 from tests.fixtures.verification.verification_world import run
 
 from debate_core.application.export_service import ExportService
@@ -77,6 +80,13 @@ LAST_PART: Final = (
 EVIDENCE: Final = FIRST_SENTENCE + CRITICS_SENTENCE + LAST_PART
 MARKER: Final = " … "
 """The committed profiles' omission marker."""
+COMPANY_SENTENCE: Final = (
+    " The company said the setbacks were biological, not financial, and that its funding remained secure."
+)
+"""What the page's second paragraph says after :data:`FIRST_SENTENCE`, 100 characters: the card as cut
+since v1-e09-t43 quotes it, and the one cut before leaves it out."""
+JOINED_EVIDENCE: Final = f"{FIRST_SENTENCE}{COMPANY_SENTENCE}\n\n{CRITICS_SENTENCE}{LAST_PART}"
+"""The card's evidence as it is cut since v1-e09-t43."""
 RENDERED_EVIDENCE: Final = FIRST_SENTENCE + MARKER + CRITICS_SENTENCE + LAST_PART
 """The evidence paragraph of an untouched export, as Word shows it."""
 
@@ -93,18 +103,24 @@ class NewsExport:
 
 
 def news_export(
-    *, profile: ResolvedFormatProfile = TEAM_DEFAULT, change_card: Callable[[Card], Card] | None = None
+    *,
+    profile: ResolvedFormatProfile = TEAM_DEFAULT,
+    change_card: Callable[[Card], Card] | None = None,
+    leaves_text_out: bool = True,
 ) -> NewsExport:
     """The news card cut, verified and exported to a .docx in ``profile`` by ExportService.
 
     ``change_card`` is applied to the cut card before export, for a variant whose markup differs; it
-    must leave the quotation alone, or the card no longer verifies.
+    must leave the quotation alone, or the card no longer verifies. With ``leaves_text_out`` false the
+    card is the one the tool cuts now (:data:`JOINED_EVIDENCE`).
     """
     world = CardWorld()
     snapshot = run(world.add_page())
-    card = run(world.card_service.cut_card(news_request(snapshot.snapshot.snapshot_id))).card
+    with passages_left_apart() if leaves_text_out else nullcontext():
+        card = run(world.card_service.cut_card(news_request(snapshot.snapshot.snapshot_id))).card
     assert (card.card_id, card.verification_status) == (NEWS_CARD_ID, VerificationStatus.VERIFIED)
-    assert card.evidence_text == EVIDENCE, "the hand-written evidence is the cut card's"
+    evidence = EVIDENCE if leaves_text_out else JOINED_EVIDENCE
+    assert card.evidence_text == evidence, "the hand-written evidence is the cut card's"
     if change_card is not None:
         card = change_card(card)
     export = ExportService(

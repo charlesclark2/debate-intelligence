@@ -353,6 +353,9 @@ This record covers release v1.7 and its two environments. It decides the pilot o
    2026-11-05), so the same 5 s is now about 800 MB of gzip, and the trigger moves there. The gzipped
    index was 350,958,220 bytes on 2026-11-05, 32,843,153 bytes (9.4%) above the week before; each
    weekly run's `search_index` record carries `gzip_bytes`.
+   *(Note 2026-12-25, `v1-e39-t36`.)* The weekly run's warning now follows that note: it is given past
+   **800,000,000 compressed bytes, both halves together**, no longer 400,000,000. The quota is already
+   raised, so past that size the concern is how long the first search waits (7).
 
 *(PM note 2026-11-12, `v1-e39-t18`.)* The backfile seasons are not in this index. Each earlier
 season has an index of its own, published to its own pointer

@@ -598,5 +598,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e05-t25-anthropic-key-from-the-per-user-settings
+    - id: t26
+      kind: Task
+      name: 'The card calls can use the providers'' prompt cache, and every cached token is counted at its price'
+      description: >-
+        Eval samples can read a repeated prompt from the provider's cache, and cached tokens
+        are counted at their price everywhere.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t26-card-calls-can-use-the-prompt-cache.yaml
+        goalRef: v1-e05-t26-card-calls-can-use-the-prompt-cache
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t26-card-calls-can-use-the-prompt-cache reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t26-card-calls-can-use-the-prompt-cache
 status:
   phase: Pending

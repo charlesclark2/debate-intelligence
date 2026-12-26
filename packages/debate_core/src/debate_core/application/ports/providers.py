@@ -186,6 +186,15 @@ class ArticleFetcher(Protocol):
 
 
 @runtime_checkable
+class OneTryArticleFetcher(ArticleFetcher, Protocol):
+    """An :class:`ArticleFetcher` that can also be told not to try again, for a page nothing depends on."""
+
+    async def fetch_once(self, url: HttpUrlStr) -> FetchResult:
+        """:meth:`fetch`, under every one of its rules, with a failed or busy answer taken as final."""
+        ...
+
+
+@runtime_checkable
 class ContentExtractor(Protocol):
     """Turns fetched bytes into readable paragraphs.
 

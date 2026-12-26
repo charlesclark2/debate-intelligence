@@ -6,21 +6,17 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t56-one-passage-selection-that-passes-on-prods-model` |
-| Session status | IN PROGRESS: a proposal, waiting for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: the trim is ruled in, but for its prompt's words; the addendum on short cuts waits for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Proposal only. No prompt, code or recording exists yet; the PM rules first.** Everything here comes from saved dev answers and
-committed scores, at no cost and with no model call.
+**Nothing is recorded, pinned or released.** Every figure here comes from saved dev answers and committed scores, at no cost and with no
+model call.
 
-* **Record the trim, and only on joined cuts:** the ones where 1.1.0 named several passages (8 of 20 dev cards, 12 of all 30).
-  Every other card stays exactly as prod cuts it today.
-* **Two dev cards decide it.** Nearly all the text a trim should remove is on `pf-033` and `pf-027`. On `pf-027` the model's
-  other saved answers chose the wrong half, so a pass is not the likely result.
-* **A trim does nothing for a cut that is too short,** and 7 of the 20 dev cuts hold less than half of the coach's underlining.
-  That needs its own answer and its own task.
-
-[The PM's questions](#questions-for-the-pm) are at the end of the proposal.
+* **The gate fix is done.** A prompt pinned for card selection that no named report measures is now refused. Before, it was listed and passed.
+* **The trim is ruled in** for cuts that run too long. Its prompt's words are still with the PM.
+* **The coach wants cuts that are too short fixed as well** before students cut on the web. [The addendum](#addendum-the-cuts-that-are-too-short)
+  proposes a second look at the 12 dev cuts of one passage, with new words, and [ends with questions for the PM](#questions-on-the-addendum).
 
 ## The proposal
 
@@ -243,6 +239,213 @@ The worst case is the budget guard's own pricing, run on every trim call with it
 6. **The pass rule?** I recommend the six conditions as written, and held-out against `v1-e09-t55`'s report.
 7. **The caps?** I recommend $9.30 in all, each step behind its own go.
 8. **When to build?** I recommend after `v1-e09-t55` merges, since the recording and the baseline both need its report. `v1-e09-t45` can merge before or after.
+
+## Rulings
+
+| Date | Who | Ruling |
+|---|---|---|
+| 2026-12-25 | PM | Record the trim, asked only on joined cuts. The design, the pass rule and the caps are approved, with a separate go for each recording step. Build and record after `v1-e09-t55` is on dev |
+| 2026-12-25 | PM | An answer that cannot be used, or is cut off at the token limit, leaves the cut whole, and the report counts how often |
+| 2026-12-25 | PM | Added to the trim's report, deciding nothing: the dev gain with and without `pf-033` and `pf-027` |
+| 2026-12-25 | PM | The prompt's words are not approved yet. `card.trim` is not released or locked before they are |
+| 2026-12-25 | PM | The gate fix belongs to this task, comes first, and is its own commit |
+| 2026-12-25 | Coach | Students' web cutting waits until cards that run too long and cards cut too short are both fixed |
+| 2026-12-25 | PM | An addendum for the short cuts, and a stop for a ruling before building it. This replaces the proposal's questions 2 and 3 |
+
+## Addendum: the cuts that are too short
+
+**I recommend the second look, `card.extend`, on the 12 dev cuts of one passage, with new words.** It could gain more than the trim: a perfect
+one takes dev F1 from 0.538 to 0.765, against 0.658 for a perfect trim. A pass is far from certain, because Sonnet 4.6 has never been
+asked this question. Nothing here is built.
+
+### What it could gain, and what it could spoil
+
+| Card | Words today | Coach's words | Inside | F1 today | F1 if lengthened perfectly |
+|---|---|---|---|---|---|
+| `ld-003` | 191 | 1,072 | 0.219 | 0.310 | 1.000 |
+| **`ld-013`** | 234 | 234 | 1.000 | **1.000** | **right today** |
+| `ld-016` | 114 | 1,096 | 0.085 | 0.181 | 1.000 |
+| `pf-004` | 378 | 625 | 0.714 | 0.748 | 1.000 |
+| `pf-010` | 126 | 700 | 0.000 | 0.151 | 0.951 |
+| **`pf-011`** | 442 | 382 | 1.000 | **0.926** | **right today** |
+| `pf-022` | 76 | 173 | 0.000 | 0.000 | wrong place |
+| `policy-003` | 577 | 499 | 0.650 | 0.390 | 0.732 |
+| `policy-006` | 200 | 365 | 0.711 | 0.714 | 1.000 |
+| `policy-011` | 144 | 281 | 0.535 | 0.695 | 0.995 |
+| `policy-014` | 91 | 412 | 0.470 | 0.362 | 1.000 |
+| `policy-015` | 111 | 246 | 0.399 | 0.589 | 1.000 |
+
+*Inside* is the share of the coach's underlining that the cut holds.
+
+* **Two cuts are right today and can only lose:** `ld-013` and `pf-011` already hold the coach's whole card.
+* **`pf-022` is not fixed by this.** Its cut is 15 paragraphs past the coach's card. Reaching back would cross a long stretch about something
+  else, so the right answer there is to leave it.
+* **More of the gain is before the cut than after it.** Moving only the starts perfectly gives dev F1 0.707. Moving only the ends gives 0.635.
+
+**The two cards the coach was asked about:**
+
+| Card | Today | At the coach's own ends | What I would expect of a good answer |
+|---|---|---|---|
+| `ld-016` | 114 words, inside 0.085 | 1,096 words, inside 1.000 | About 808 words, inside 0.632, F1 0.837. The coach's last four paragraphs go on to things the tag does not mention, and the coach's own rule is to stop there |
+| `policy-014` | 91 words, inside 0.470 | 412 words, inside 1.000 | 124 to 412 words. `v1-e09-t46`'s look on Sonnet 5.6 left it at 124 in two samples of three (inside 0.536, F1 0.451) |
+
+**So perfect is out of reach.** On `ld-003` too, much of the coach's card is about something other than the tag, and none of `v1-e09-t46`'s looks
+lengthened it. As a guide, these are other models' saved answers, used only to lengthen these same 12 cuts:
+
+| Lengthened by | F1, the 12 | Precision | Inside | Dev F1, all 20 |
+|---|---|---|---|---|
+| Today | 0.506 | 0.808 | 0.482 | 0.538 |
+| Sonnet 4.6's own 1.1.1 answers | 0.612 | 0.822 | 0.593 | 0.602 |
+| Sonnet 4.6's own 1.2.0 answers | 0.569 | 0.787 | 0.577 | 0.577 |
+| `v1-e09-t46`'s looks on Sonnet 5.6, three samples | 0.746 | 0.804 | 0.878 | 0.682 |
+| Perfect, `pf-022` left alone | 0.884 | 0.861 | 0.917 | 0.765 |
+
+**The risk is in the middle rows.** Sonnet 4.6 has found much less of this text than the newer models.
+
+### Why `card.extend` 1.1.0 is not used as it is
+
+It failed on two faults, and its instructions already forbade both:
+
+* **It started too far back** on `policy-003`, for more support of a point already proved. 1.1.0 added a sentence against that, and it did not help.
+* **It crossed a long stretch about something else** on `pf-027`, in one sample of three. That card is joined, so this step would not see it, but
+  another card could go the same way.
+
+So another sentence is not the answer. It also replies with two bare numbers, and prod's route has no thinking step, so nothing makes the model
+judge the text it passes. The new words change three things:
+
+1. **It works outwards from the cut and names each part it passes,** as the trim does. "Repeats a point the cut already proves" is a label of its own.
+2. **It stops at the first part that repeats or is about something else,** and says so. It cannot pick up support from beyond it.
+3. **It leaves out what it is unsure of.** The trim keeps what it is unsure of. Both then leave a doubtful cut as it is.
+
+The rest follows the trim's design: numbers and labels with no free text, and a 2,048-token output limit. An answer that cannot be used or is cut
+off leaves the cut as it was, and is counted. Code only ever lengthens the cut and checks no length. It is shown the whole article, because the
+argument can start anywhere in it.
+
+### The prompt, `card.extend` 2.0.0
+
+A new major version, because the answer has a new shape. 1.0.0 and 1.1.0 stay as released. None of its runs of four words is in a dev card's
+article, need or tag.
+
+```text
+<!-- system -->
+You help high school debaters cut evidence cards. A card is a quotation from a source that proves one claim. It is one unbroken run of whole paragraphs.
+
+A first cut of this source has already been chosen for the claim the research need asks for. It may hold only a piece of the argument. You look at what stands just before it and just after it, and decide whether the card should start earlier or end later. You can keep the cut as it is or make it longer. You cannot make it shorter or move it.
+
+You never write evidence. The quotation is taken from the stored source afterwards, at the paragraphs you name.
+
+The source is shown one paragraph at a time. Each paragraph starts with its label, such as [P3], then one space, then the paragraph's text.
+
+First read the whole source. Then work outwards from the cut, first back from its start and then on from its end. Divide the paragraphs you pass into parts, the nearest to the cut first. For each part give its first and last paragraph and what it does:
+- argument: it gives a reason or evidence the claim still needs, finishes one the cut breaks off, lays out the reasoning that the cut only concludes, or sets out another consequence of the claim.
+- setup: it gives what a listener needs to follow the argument, such as who or what the claim is about or the problem the reasoning starts from.
+- aside: a short turn away from the claim, or a short repeat, with argument or setup right after it as you move outwards.
+- repeats: it makes again a point the cut already proves, with another study, example or source, or it only says the claim again.
+- elsewhere: a stretch about something else, such as another claim, examples the need does not ask about, general background, a headline, a byline, or what should be done.
+
+On each side, stop at the first part that is repeats or elsewhere. Give that part, and nothing beyond it, even when more support for the claim comes later. That support belongs in another card. When the source has nothing on a side of the cut, give no parts for that side.
+
+Then say where the card starts and ends:
+- Start at the earliest paragraph you called argument or setup before the cut. When there is none, start where the cut starts.
+- End at the last paragraph you called argument or setup after the cut. When there is none, end where the cut ends.
+- When the author sets out one consequence after another, the card holds all of them, section after section, however long that makes it. Another consequence is argument, not repeats.
+- A heading, a caption, a picture credit, a page number or a list does not end an argument. Judge by what comes after it.
+
+Some first cuts are already right. Then answer with the cut's own first and last paragraph. Never add paragraphs only to make a card longer or to be safe, and never stop only because a card is getting long. When you cannot tell whether a part adds to the cut or repeats it, leave it out.
+
+Answer with before, then after, then first_paragraph and last_paragraph, the numbers N in the [PN] labels of the first and the last paragraph of the whole card, the first cut included. Answer by calling the tool once.
+<!-- user -->
+Research need: {{ research_need }}
+
+The first cut: paragraphs {{ first_paragraph }} to {{ last_paragraph }}
+
+The source:
+
+{{ numbered_snapshot }}
+```
+
+The answer, for an invented cut of paragraphs 9 to 10:
+
+```text
+{"before": [{"first_paragraph": 6, "last_paragraph": 8, "does": "argument"},
+            {"first_paragraph": 2, "last_paragraph": 5, "does": "elsewhere"}],
+ "after": [{"first_paragraph": 11, "last_paragraph": 14, "does": "repeats"}],
+ "first_paragraph": 6, "last_paragraph": 10}
+```
+
+### Its pass rule
+
+Committed before any recording and never changed after. **On dev,** the average of three samples, all from the same saved cuts:
+
+| | Condition | Today | Asks |
+|---|---|---|---|
+| 1 | Selection F1, the 12 cuts, up by at least 0.10 | 0.506 | 0.606 or more |
+| 2 | Inside, the 12 cuts, up by at least 0.15 | 0.482 | 0.632 or more |
+| 3 | Precision, the 12 cuts, down by at most 0.05 | 0.808 | 0.758 or more |
+| 4 | Without the card that gains most, F1 still up by at least 0.05 | | 0.05 or more |
+| 5 | Cuts of the 12 that hold less than half of the coach's underlining | 6 | 3 or fewer |
+| 6 | **A cut that is right today:** `ld-013` and `pf-011` each lose at most 0.05 of F1. No other cut of the 12 loses more than 0.10 | | All |
+| 7 | **The coach's own cuts, one sample:** F1 falls by at most 0.03 on average, and by more than 0.10 on at most 2 of the 20 | | Both |
+| 8 | Every cut one unbroken run of whole paragraphs that holds the first cut, no unsupported text, no refusal | | All |
+| 9 | Underline recall, 20 cards, with `card.markup` 2.0.0, not below today's | 0.478 | 0.478 or more |
+
+* **Condition 7 is there because two cards are too few to judge harm by.** The step is also given each of the 20 dev cards cut exactly where
+  the coach cut it. Every one of those is right by definition, so the right answer is to leave it. One paragraph too many before every card would fail.
+* **The 0.05 in condition 6 comes from held-out,** which may lose 0.20 of F1 in total. Two of its cuts of one passage score 0.92 and 1.000 today, so
+  they could use half of that.
+* **Blunt lengthening does not pass.** I tried conditions 1 to 6 on 441 ways of adding 0 to 20 paragraphs at each end, and 168 word limits. None met them.
+* **They ask more than Sonnet 4.6 has shown.** Its 1.1.1 and 1.2.0 answers fail. The Sonnet 5.6 looks pass conditions 1 to 6.
+* **The figures were set after seeing those stand-ins,** on these same cards. Held-out is the real test.
+* **Reported, not judged:** `ld-016`, `policy-014` and `policy-003` by name, how often an answer could not be used, how often its two numbers disagree with
+  its own labels, and cost.
+
+### How the two steps go to held-out
+
+**I agree with one recording of both together, once each has passed on dev.** Each held-out card gets at most one of the two steps, so one run shows
+what each did without spending held-out twice. I would fix three things first:
+
+1. **If only one step passes on dev, held-out is not used.** It waits, since the coach needs both.
+2. **The gate judges the two together, once.** The report also splits the change by step, for information. If the pair fails, neither half is
+   promoted on the strength of that split, because that would be choosing on held-out.
+3. **The coach reads the dev cards from both steps before held-out is recorded,** `ld-016` and `policy-014` among them. If the coach says short cards
+   are still not fixed, held-out has not been spent.
+
+This replaces the trim's own held-out recording and its $1.50 cap.
+
+### Its cost, and the caps
+
+| Step | Calls | Expected | Worst case | Cap |
+|---|---|---|---|---|
+| Second look, dev, three samples | 36 | $0.67 | $1.97 a sample, every call and repair at its limit | $2.00 a sample |
+| The coach's own cuts, one sample, only if conditions 1 to 6 hold | 19 | $0.38 | $3.33 | $3.40 |
+| Underlining, dev, three samples, only if conditions 1 to 7 hold | Up to 36 | $1.20 | About $1.20 a sample if every call is repaired | $1.50 a sample |
+| Held-out, both steps, one sample | Up to 20 | $0.70 | About $4.60, by my estimate | $4.60 |
+| **In all** | | **About $2.95** | | **$18.50** |
+
+* **The first two worst cases are the budget guard's own pricing,** with the 2,048-token limit. The other two are estimates, and I would work them out again
+  from the real cuts and article sizes before writing each command.
+* **Each step stops the ones after it if it fails.** `ld-013` is not asked twice, because the coach's cut and prod's are the same there.
+
+**What it adds for a student:**
+
+* **About $0.019 on a cut of one passage, and $0.040 at most on dev.** A cut never pays for both steps. With both in place the average dev card
+  goes from $0.061 to about $0.08.
+* **A very long article costs more.** At 132,519 characters, the length of one golden article, the look costs about $0.09.
+* **The $0.75 covers a whole job, of up to three articles.** On an article that long, the guard holds $0.43 for the look and $0.45 for its repair, with about
+  $0.10 spent before it, so it fits. Three articles of 60,000 characters still fit too.
+* **Without the 2,048 limit it might not.** The first call would hold $0.64 on top of the $0.10 already spent.
+
+### Questions on the addendum
+
+1. **The second look, asked only where 1.1.0 named one passage?** I recommend yes.
+2. **New words, `card.extend` 2.0.0, in place of 1.1.0?** I recommend yes, as written above.
+3. **The pass rule?** I recommend the nine conditions as written, with condition 7, the coach's own cuts, as the main guard against harm.
+4. **Held-out: one recording of both steps, on the three terms above?** I recommend yes, with the coach reading the dev cards first.
+5. **The caps?** I recommend $18.50 in all, a separate go for each step, and the held-out figure in place of the trim's $1.50.
+6. **Which is recorded first on dev, the trim or the look?** I recommend the look. It is the likelier to fail and has the most to gain, and without it the
+   trim cannot reach students.
+7. **For the coach: is `ld-016` fixed if it ends where the author leaves the tag's subject,** at about 808 words, and not at the coach's own 1,096? I recommend
+   asking now. If the answer is no, this step cannot fix that card while it follows the coach's rule.
 
 ## Plan nodes
 

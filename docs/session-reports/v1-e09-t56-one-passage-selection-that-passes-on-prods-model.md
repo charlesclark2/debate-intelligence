@@ -6,12 +6,12 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t56-one-passage-selection-that-passes-on-prods-model` |
-| Session status | PARTIAL: the second look and `card.select` 1.4.0 both missed their rules on dev, the trim is built and not recorded, and nothing has passed on prod's model <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: closed as a recorded miss by the PM's ruling of 2026-12-26 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**This session closes as a PARTIAL, by the PM's ruling, and the task stays `InProgress`: nothing has passed on prod's model.** Nothing is pinned, held-out is unopened, and
-[everything built here is off by default](#what-is-off-by-default). What students' cuts do next is the coach's decision. No more wording is tested on these 20 cards until `v1-e09-t39` changes the labels.
+**The outcome is a recorded miss: no selection cuts a card as one passage and passes on prod's model.** Nothing is pinned, held-out is unopened, and
+[everything built here is off by default](#what-is-off-by-default). On 2026-12-26 the coach chose to let students' web cuts use a newer model outside Amazon once one passes the gate, and `v1-e09-t63` takes the goal over.
 
 **`card.select` 1.4.0 with card types missed its rule on dev.** It was recorded on 2026-12-26,
 three samples on prod's own Sonnet 4.6, for $2.32. It improves 6 of the 12 short cuts, but 3 of the 8 joined cuts now land in the wrong part of the article, or are cut far too short, in at least one sample.
@@ -302,6 +302,9 @@ The worst case is the budget guard's own pricing, run on every trim call with it
 | 2026-12-26 | PM | No prompt change for the 1,000-character limit. A separate task, filed since as `v1-e09-t62`, will have code shorten the explanation and keep the cut. It is not built here, and this report gives what it needs from the saved answers |
 | 2026-12-26 | PM | The trim keeps waiting |
 | 2026-12-26 | PM | This session closes as a PARTIAL, and the task stays `InProgress` |
+| 2026-12-26 | Coach | Students' web cuts may use a newer model outside Amazon, once such a model passes the gate. The coach approved the data-use policy's version 1.27 the same day |
+| 2026-12-26 | PM | This task closes as a recorded miss, reviewed and accepted. This replaces the two rulings above that it closes as a PARTIAL and that the trim keeps waiting. Nothing more is recorded here, the trim is not built further, no pin moves, and `v1-e09-t63` takes the goal over |
+| 2026-12-26 | PM | One run of `card.select`'s cuts alone is kept, `v1-e09-t19`'s. This task's own is removed, and no rule or committed report changes |
 | 2026-12-26 | PM | Each recording command carries a daily limit of $30 and a monthly limit of $120 for that command only. No config changes |
 
 ## Addendum: the cuts that are too short
@@ -580,7 +583,7 @@ reports that name both 1.4.0 and Sonnet 4.6 used Sonnet 4.6 for the underlining 
 
 ### Its pass rule
 
-It is `tests/evals/card_spans/typed_selection_rule.py`, committed in `cd4ddfd` before any recording. The last sync made that commit `754dad4`, with the same content. Each figure is the average of three samples against 1.1.0's saved cuts on
+It is `tests/evals/card_spans/typed_selection_rule.py`, committed in `cd4ddfd` before any recording. The last sync made that commit `a601a0b`, and the rule file is the same. Each figure is the average of three samples against 1.1.0's saved cuts on
 the same model. **All nine must hold:**
 
 | | Asks | Today | So it needs | Where the limit comes from |
@@ -774,7 +777,7 @@ All three were answered on 2026-12-26 as recommended ([the rulings](#rulings)).
 
 ## What is off by default
 
-**No profile, routing file, default or pin uses the trim, `card.extend` or `card.select` 1.4.0 differently from dev at `c9234c2`.** Against dev, this branch changes no file under `config/` but
+**No profile, routing file, default or pin uses the trim, `card.extend` or `card.select` 1.4.0 differently from dev at `ddb69bf`.** Against dev, this branch changes no file under `config/` but
 `promoted.yaml`, where `card.trim` joins `card.extend` on the list of prompts no production call may send. Both containers build their cutter without either step.
 
 | What it shows | Test |
@@ -796,7 +799,7 @@ At five words, held-out still has none. Dev has two, and both are runs of digits
 
 | Node | Status | Notes |
 |---|---|---|
-| `one-passage-selection-that-passes-on-pr` | Partial | Built: the gate fix, the trim and the second look, both switched off, with their words locked and their rules committed. The second look was recorded on dev and missed. The rule for `card.select` 1.4.0 is committed. It was recorded and missed. Nothing has passed on prod's model, so the task stays open |
+| `one-passage-selection-that-passes-on-pr` | Done, as a recorded miss | The gate fix is built. The trim and the second look are built, off, with their words locked and their rules committed. The second look and `card.select` 1.4.0 were each recorded on dev against a rule committed first, and both missed. The trim was not recorded, by the PM's ruling |
 
 ## Acceptance criteria
 
@@ -807,7 +810,7 @@ At five words, held-out still has none. Dev has two, and both are runs of digits
 | ac3: the ruled arms recorded on Sonnet 4.6 and read once against a rule committed first, with both misses recorded as read | PASS | [The second look](#the-second-looks-result-on-dev) misses conditions 1, 3, 4 and 6. [`card.select` 1.4.0](#the-third-arms-result-on-dev) misses 1, 3, 5, 6 and the one-sample part of 7. Each worst case was worked out before its cap. The trim is not recorded, by the PM's ruling |
 | ac5: the gate refuses a pinned card prompt its class's named report did not measure, and today's manifest gets the same verdict | PASS | The `test_compare_evals*` files, with the cases for this shown failing first. The gate's verdict against `origin/main` is unchanged, a pass |
 | ac6: the second look off, with its result and its backwards ranges counted; the joined and the short cards apart for 1.4.0; why held-out was not opened | PASS | [The second look's result](#the-second-looks-result-on-dev) has 2 of 36 looks with a backwards range, unfixed. [1.4.0's result](#the-third-arms-result-on-dev) reads the 12 short and the 8 joined cards apart. **For `v1-e42-t11`: neither fault is mended.** Held-out was not opened, because it is used only after a pass on dev |
-| ac4: the PM's and the coach's decision, dated, and the pins moved together if a selection passed | NOT RUN in part | The PM's rulings are [recorded with their dates](#rulings). The coach's decision on what students' cuts do next is still to come. Nothing passed, so no pin moves |
+| ac4: the PM's and the coach's decision, dated, and the pins moved together if a selection passed | PASS | [The rulings](#rulings). On 2026-12-26 the coach chose to let students' web cuts use a newer model outside Amazon once one passes the gate, and approved the data-use policy's version 1.27. The PM closed this task as a recorded miss the same day. No selection passed, so no pin moves, and `v1-e09-t63` takes the goal over |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | The whole folder was run, 818 passed, and again in the closing affected set |
 
 **Checks run on 2026-12-25:**
@@ -862,12 +865,24 @@ At five words, held-out still has none. Dev has two, and both are runs of digits
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | Pass |
 | `compare_evals.py gate` against `origin/main` | Pass |
 
+**After joining the two runs, 2026-12-26, on dev at `ddb69bf`:**
+
+| Check | Result |
+|---|---|
+| The affected set, once, with `--slow`: 392 of 933 test files | 12,710 passed and 2 failed as expected, in 4 min 10 s; the slow tests, 12 passed in 23 s |
+| `pyright`, whole project | 0 errors |
+| `ruff check`, `ruff format --check`, `lint-imports` (24 contracts), `check_thin_handlers.py`, `lock_prompts.py --check`, `check_links.py`, `check_command_blocks.py` | Pass |
+| `validate_specs.py` | OK: 818 files, 753 tasks |
+| `compare_evals.py gate` against `origin/main` | Pass |
+| `typed_selection_rule.py` on the three committed reports | The same table as before the sync |
+
 **Left to the pull request's CI:** `tests/smoke` and the command line's `bucket_mode` tests. This task changed no file in either.
 
 **Planted breaks:** 11 in the gate, 12 in the trim and 8 in its evaluation, 31 in all. The tests caught 29 at first. The two they missed (a typed pin's
 report beside a new step, and a broken cut left uncounted) each have a test now, and both are caught. The second look, its evaluation and its rule had 19 more.
 The tests caught 18 of them at first. The miss was a coach's passage that runs past `ld-016`'s new end, and it has a test now.
 The widened label rule and its counts had 9 more, all caught. The cuts-only run of a selection and its rule had 10 more, all caught.
+Joining that run with `v1-e09-t19`'s had 5 more, all caught.
 
 ## Files changed
 
@@ -879,7 +894,7 @@ The widened label rule and its counts had 9 more, all caught. The cuts-only run 
   and its lock entry.
 * **Its evaluation:** `scripts/run_card_span_eval.py` (`--from-coachs-cuts`), `second_look.py`, `second_look_rule.py` (one name), `short_cut_rule.py` (new) and
   `cuts_reports.py` (new, the report reading both rules share, moved out of `trim_rule.py`) in `tests/evals/card_spans`.
-* **The third arm:** `scripts/run_card_span_eval.py` (`--cuts-only` with no second step), `second_look.py`, and `typed_selection_rule.py` (new) in `tests/evals/card_spans`, with the three samples' reports in `baselines/card_spans/typed_selection`.
+* **The third arm:** `typed_selection_rule.py` (new) in `tests/evals/card_spans`, with the three samples' reports in `baselines/card_spans/typed_selection`. Its cuts are now made by `v1-e09-t19`'s `select_cuts.py`.
 * **The trim's evaluation:** `scripts/run_card_span_eval.py` (`--trim-version`), and `runner.py`, `report.py`, `second_look.py` and `trim_rule.py` (new)
   in `tests/evals/card_spans`.
 
@@ -887,7 +902,7 @@ The widened label rule and its counts had 9 more, all caught. The cuts-only run 
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 68 (8 for the gate, 11 for the trim, 13 for its evaluation and rule, 12 for the second look, 17 for its evaluation and rule, 7 for the third arm and its rule) | 0, and 1 case: `--cuts-only` with no second step is no longer refused | About 8 |
+| 68 (8 for the gate, 11 for the trim, 13 for its evaluation and rule, 12 for the second look, 17 for its evaluation and rule, 7 for the third arm: 6 for its rule and 1 in `test_select_cuts_recording.py`) | 0, and 1 case: `--cuts-only` with no second step is no longer refused | About 8 |
 
 More than 25, because the gate decides what production may send, the two steps decide what evidence text a card quotes, and a pass rule cannot be
 corrected after a recording.
@@ -896,7 +911,16 @@ corrected after a recording.
 
 None left open. The PM's batch `2026-12-26f` added the third arm to the spec and ended the caps of the first two steps. The acceptance criteria are read as that batch words them.
 
-**Synced four times on 2026-12-26.** The third, to `81c202c`, and the last, to `c9234c2`, had no conflict and changed no code of this task. The last brought specs only. The first sync, to `42d6e46`, was the one the PM asked for. Dev then gained the PM's update of this spec and `v1-e09-t45`, which changes
+**The third arm's three reports can no longer be written again in their own format.** `v1-e09-t19` made `--cuts-only` work with no second step at the same time, in its own report format, and
+the PM kept that one alone. The saved answers still replay in it: I replayed all three samples, and every count of every cut and every cost is the same as in the committed reports. Such a replay needs a new
+`--detail` folder, because against the recording's own it is refused as another report. The new format does not say how many passages an answer named. `typed_selection_rule.py` still reads the three committed
+reports and prints the same table.
+
+**How the two were joined.** "A selection alone" now means neither `--extend-version` nor `--trim-version`. A trim or a look with `--cuts-only` keeps this task's path, and `--only-card` is refused with
+either. Git merged two lines without a conflict that would have been wrong: a trim's cuts would have gone to `v1-e09-t19`'s run, and that run would have been given an option it does not take. Both are
+fixed, and a test fails for each. Two checks moved to `test_select_cuts_recording.py`: that each card's type is sent, and that an answer of two passages is counted as one run.
+
+**Synced five times on 2026-12-26.** The third and fourth, to `81c202c` and `c9234c2`, had no conflict. The fifth, to `ddb69bf`, brought `v1-e09-t19` and is the one described above. The first sync, to `42d6e46`, was the one the PM asked for. Dev then gained the PM's update of this spec and `v1-e09-t45`, which changes
 the script the recordings run, so I synced again to `9dc5c3f`. Three files conflicted, each because both tasks added an option in the same place, and both options are kept.
 
 ## Decisions and assumptions
@@ -911,8 +935,7 @@ the script the recordings run, so I synced again to `9dc5c3f`. Three files confl
   together.
 * **Beside a typed `card.select` pin, both named reports must record a pinned step.** Production has no typed pin today. If `v1-e09-t45` brings one,
   its cuts are not trimmed, so the gate would refuse the pair until someone rules on it. I chose the refusal over letting an unmeasured step pass.
-* **The two steps still cannot run together.** A cutter given both is refused, because nothing has measured the two together. I build that for the one
-  held-out recording, once both have passed on dev.
+* **The two steps cannot run together.** A cutter given both is refused, because nothing has measured the two together.
 * **The answers about the coach's own cuts reuse sample 1's folder,** so `ld-013`, where the two cuts are the same, is not paid for twice.
 
 ## Operator follow-ups
@@ -932,7 +955,7 @@ The PM decides whether they become spec changes or new tasks. -->
   [What it needs](#if-a-long-explanation-had-not-cost-the-cut) is above: 19 of the 24 are faulty in length alone.
 * **The second look misreads a range written backwards, and this is not fixed.** 2 of its 36 looks have one, both on `pf-011`, with three such ranges: two labelled "setup" and one "argument".
   It is fixed, with a failing test first, only if the step is used again.
-* **Left open here:** the trim's dev samples, the held-out run and any pin. They wait for the coach's decision and `v1-e09-t39`'s labels.
+* **`v1-e09-t63` takes the goal over,** with a newer model. The trim's dev samples were not recorded, and nothing here waits for them.
 
 ## PM review
 

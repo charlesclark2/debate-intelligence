@@ -139,8 +139,10 @@ def test_the_samples_are_averaged_and_the_gain_is_shown_without_the_two_cards_th
         both, cut, coach = (row[f"selection_{name}"] for name in ("both", "model", "coach"))
         return 2 * both / (both + coach) - 2 * both / (cut + coach)
 
+    unusable["one_passage"] = False
     figures, text = cut_figures(SAVED, cuts), "\n".join(reported(cuts))
 
+    assert figures.broken_cuts == 1
     assert figures.f1.change == pytest.approx((gain("pf-027") + gain("pf-033") + gain("pf-024") / 3) / 20)
     [without] = [line for line in text.splitlines() if line.startswith("| Without pf-027 and pf-033 |")]
     assert without.endswith(f": {gain('pf-024') / 3 / 18:+.3f} |")

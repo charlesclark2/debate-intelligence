@@ -64,6 +64,8 @@ DIGESTS = {
     ("model.repair", "1.0.0"): "e" * 64,
     ("model.repair", "1.1.0"): "f" * 64,
     ("search.expand", "1.0.0"): "1" * 64,
+    ("card.recheck", "1.0.0"): "2" * 64,
+    ("card.recheck", "1.1.0"): "3" * 64,
 }
 REPORTS = "tests/evals/baselines/card_spans"
 CURRENT = f"{REPORTS}/current.json"
@@ -765,6 +767,134 @@ def test_a_class_with_no_golden_evaluation_is_gated_by_name_only() -> None:
     assert "high_volume" in result.summary
     assert "gated by name only" in result.summary
     assert "invented.model-tiny" in result.summary
+
+
+# A further step of the card class (v1-e09-t56) -----------------------------------------------------
+
+STEP = "card.recheck"
+
+
+def with_step(version: str | None = "1.0.0", **fields: str) -> str:
+    """The manifest, with a third card prompt pinned beside the two; None leaves it out."""
+    document = yaml.safe_load(manifest(**fields))
+    if version is not None:
+        document["task_classes"]["complex_reasoning"]["prompts"][STEP] = version
+    return yaml.safe_dump(document)
+
+
+def step_report(version: str = "1.0.0", *, digest: str | None = None, **fields: Any) -> dict[str, Any]:
+    """A report whose run asked the step too."""
+    report = invented_report(**fields)
+    body = digest or DIGESTS[(STEP, version)]
+    report["prompts"].append({"prompt_id": STEP, "version": version, "body_sha256": body})
+    return report
+
+
+@pytest.mark.parametrize(
+    ("report", "named"),
+    [
+        (invented_report(), f"does not record {STEP}"),
+        (step_report("1.1.0"), f"{STEP} is 1.1.0 in the report; the head promotes 1.0.0"),
+        (step_report(digest="8" * 64), f"{STEP} 1.0.0's body_sha256"),
+    ],
+    ids=["not-recorded", "another-version", "another-body"],
+)
+@pytest.mark.parametrize("already_on_main", [False, True], ids=["newly-pinned", "nothing-changed"])
+def test_a_card_step_pinned_that_the_named_report_does_not_measure_is_refused(
+    already_on_main: bool, report: dict[str, Any], named: str
+) -> None:
+    """It was only listed as gated by name, so prod could have sent a step no report had measured."""
+    head = tree_files(**{ce.PROMOTED_FILE: with_step(), CURRENT: report})
+    main = head if already_on_main else tree_files()
+
+    result = gate(head, main, [ce.PROMOTED_FILE])
+
+    assert not result.passed
+    assert named in summary_of(result)
+    assert f"`{STEP}` (complex_reasoning)" not in result.summary
+
+
+def test_a_card_step_its_report_measures_is_compared_with_main_s_baseline() -> None:
+    def promote(held_out: tuple[float, float]) -> Any:
+        report = step_report(held_out=held_out)
+        head = tree_files(**{ce.PROMOTED_FILE: with_step(report=CANDIDATE), CANDIDATE: report})
+        return gate(head, tree_files(), [ce.PROMOTED_FILE, CANDIDATE])
+
+    holds, falls = promote((0.41, 0.31)), promote((0.30, 0.31))
+
+    assert holds.passed, holds.summary
+    assert f"{STEP} 1.0.0" in summary_of(holds)
+    assert not falls.passed
+    assert "selection_f1 on held-out" in falls.summary
+
+
+def test_a_card_step_taken_out_or_moved_needs_a_report_of_what_is_left() -> None:
+    main = tree_files(**{ce.PROMOTED_FILE: with_step(), CURRENT: step_report()})
+    out = tree_files(**{ce.PROMOTED_FILE: with_step(None), CURRENT: step_report()})
+    moved = tree_files(**{ce.PROMOTED_FILE: with_step("1.1.0"), CURRENT: step_report()})
+
+    assert f"the report records {STEP}, which the head does not pin" in summary_of(
+        gate(out, main, [ce.PROMOTED_FILE])
+    )
+    assert f"{STEP} is 1.0.0 in the report; the head promotes 1.1.0" in summary_of(
+        gate(moved, main, [ce.PROMOTED_FILE])
+    )
+
+
+def test_a_card_step_is_a_card_change_for_the_thresholds_label() -> None:
+    loosened = THRESHOLDS.replace("selection_f1: 0.02", "selection_f1: 0.20")
+    files = {ce.PROMOTED_FILE: with_step(report=CANDIDATE), CANDIDATE: step_report()}
+    head = tree_files(**files, **{ce.THRESHOLDS_FILE: loosened})
+
+    result = gate(head, tree_files(), [ce.PROMOTED_FILE, CANDIDATE, ce.THRESHOLDS_FILE])
+
+    assert not result.passed
+    assert ce.COACH_APPROVED_LABEL in result.summary
+
+
+def test_a_card_step_s_own_route_must_be_the_one_its_report_ran_on() -> None:
+    routes = {STEP: SELECT_ROUTE}
+    promoted = with_manifest_routes(with_step(report=CANDIDATE), routes, under="complex_reasoning")
+
+    def promote(report: dict[str, Any], promoted: str = promoted) -> Any:
+        head = tree_files(
+            **{
+                ce.PROD_ROUTING_FILE: with_prompt_routes(routes),
+                ce.PROMOTED_FILE: promoted,
+                CANDIDATE: report,
+            }
+        )
+        return gate(head, tree_files(), [ce.PROD_ROUTING_FILE, ce.PROMOTED_FILE, CANDIDATE])
+
+    same = step_report(answered_by=sorted([MODEL, SELECT_MODEL]))
+    same["prompt_routes"] = {STEP: recorded(SELECT_ROUTE)}
+
+    assert promote(same).passed, promote(same).summary
+    assert "gated by name only" not in promote(same).summary
+    assert f"prompt_routes.{STEP} is not in the report" in promote(step_report()).summary
+    assert f"gives {STEP} a route of its own that" in promote(same, with_step(report=CANDIDATE)).summary
+
+
+def test_a_released_prompt_listed_for_evaluation_only_still_passes_unpinned() -> None:
+    promoted = f"evaluation_only: [{STEP}]\n" + manifest()
+    head = tree_files(**{ce.PROMOTED_FILE: promoted})
+
+    result = gate(head, tree_files(), [ce.PROMOTED_FILE, "prompts/card/recheck@1.0.0.md", ce.LOCK_FILE])
+
+    assert result.passed, result.summary
+
+
+def test_a_new_golden_baseline_with_a_card_step_added_is_a_card_change() -> None:
+    """A step slipped in beside a moved baseline would otherwise be compared with nothing."""
+    promoted = with_step(report=CANDIDATE)
+    changes = ce._card_changes(  # pyright: ignore[reportPrivateUsage]
+        ce._state(ce.FilesInMemory(tree_files()), require_manifest=True),  # pyright: ignore[reportPrivateUsage]
+        ce._state(  # pyright: ignore[reportPrivateUsage]
+            ce.FilesInMemory(tree_files(**{ce.PROMOTED_FILE: promoted})), require_manifest=True
+        ),
+    )
+
+    assert changes == [f"{STEP} None → 1.0.0"]
 
 
 def test_loosened_thresholds_with_a_card_change_and_no_label_fail_naming_the_label() -> None:

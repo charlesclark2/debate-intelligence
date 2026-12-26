@@ -153,6 +153,8 @@ class CardService:
         selected = await cut.answer(self._selector.select(loaded, request.research_need, request.card_type))
         if selected is not None:
             cut.generated.append(selected.metadata)
+            if selected.second_look is not None and selected.second_look.metadata is not None:
+                cut.generated.append(selected.second_look.metadata)
             cut.card = cut.card.evolve(tag=selected.selection.tag.text)
             await self._extract_and_mark(cut, loaded, selected, request.research_need)
         resolution = await self._citations.resolve(article, loaded)

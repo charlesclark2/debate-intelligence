@@ -1,6 +1,8 @@
 """Asking a model where a card's evidence is and what to mark in it: `card.select` and `card.markup`.
 
-:class:`CardSelector` is the one place either prompt is called from. Every call goes through the
+:class:`CardSelector` is the one place either prompt is called from, and `card.extend`, the second
+look a cut is given when a selector is built to give one (v1-e09-t46; none is, outside the
+evaluation). Every call goes through the
 :class:`~debate_core.application.structured_output.StructuredOutputGuard` with
 :data:`SELECTION_POLICY`, which is fail-closed: an evidence-integrity action never gets a default,
 partial or coerced answer (v1-e05-t06-card-selection-contract). Each call also passes the guard a
@@ -35,17 +37,21 @@ from debate_core.application.structured_output import PromptCatalog, StructuredO
 from debate_core.domain.model_contracts import ModelPrompt, RenderedPrompt, TaskClass
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.card_types import CardType
+from debate_core.evidence.cut_extension import extension_problems, lengthened
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup
 from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.paragraph_edges import join_passages, widen_to_paragraph_edges
 from debate_core.evidence.selection_contract import (
+    CARD_EXTEND_PROMPT_ID,
     CARD_MARKUP_PROMPT_ID,
     CARD_SELECT_PROMPT_ID,
     CardSelection,
+    CutExtension,
     GeneratedCardMarkup,
     GeneratedCardSelection,
     MarkupSuggestion,
+    SecondLook,
 )
 from debate_core.evidence.selection_guard import (
     GuardProblem,
@@ -197,12 +203,17 @@ class CardSelector:
         select_version: str = CARD_SELECT_VERSION,
         markup_version: str = CARD_MARKUP_VERSION,
         typed_select_version: str | None = None,
+        extend_version: str | None = None,
     ) -> None:
         """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one of
         a type it guides (`v1-e09-t17`, the PM's ruling Q18 A, and `v1-e09-t34`): :func:`guided_card_types`
         says which those are. It must read the type: a version before
         :data:`CARD_TYPE_FROM_VERSION` raises `ValueError` here, before any call. So does a labelled
-        `markup_version` bound to no sentence rule, or to one this build does not split by."""
+        `markup_version` bound to no sentence rule, or to one this build does not split by.
+
+        `extend_version`, when set, gives every cut a second look with that version of `card.extend`
+        (v1-e09-t46), which may lengthen it. None, the default, asks nothing and changes nothing: no
+        composition root sets it, since moving dev or prod is the PM's to rule."""
         if typed_select_version is not None and not takes_card_type(typed_select_version):
             raise ValueError(_reads_no_card_type(typed_select_version))
         rule = markup_sentence_rule(markup_version)
@@ -215,6 +226,7 @@ class CardSelector:
         self._select_version = select_version
         self._markup_version = markup_version
         self._typed_select_version = typed_select_version
+        self._extend_version = extend_version
         self._guided = (
             frozenset[CardType]()
             if typed_select_version is None
@@ -245,6 +257,8 @@ class CardSelector:
         select version does, as before. The version selecting is sent the type when it reads one
         (:data:`CARD_TYPE_FROM_VERSION` on), null when None; a version that reads none is sent nothing,
         so with no typed version set a type is sent nowhere (Q18 A: unset sends no type).
+
+        With an extend version set, the cut is then given a second look (:meth:`_look_again`).
         """
         numbered = NumberedSnapshot(loaded.normalized)
         words = SnapshotWords(loaded.normalized.text)
@@ -268,6 +282,11 @@ class CardSelector:
             selection = snap_selection(selection, numbered)
         selection, joined = join_passages(selection, numbered)
         selection = widen_to_paragraph_edges(selection, numbered)
+        second_look = None
+        if self._extend_version is not None:
+            selection, second_look = await self._look_again(
+                self._extend_version, loaded, selection, research_need, card_type
+            )
         return GeneratedCardSelection(
             snapshot_id=loaded.snapshot.snapshot_id,
             selection=selection,
@@ -275,7 +294,51 @@ class CardSelector:
             metadata=result.metadata.with_inputs(
                 snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=()
             ),
+            second_look=second_look,
         )
+
+    async def _look_again(
+        self,
+        version: str,
+        loaded: LoadedSnapshot,
+        selection: CardSelection,
+        research_need: str,
+        card_type: CardType | None,
+    ) -> tuple[CardSelection, SecondLook]:
+        """`selection`, lengthened when `card.extend` finds its argument starts earlier or goes on.
+
+        The model is shown the whole snapshot, the need, the card's type when it is known and the cut's
+        first and last paragraph, and answers with two paragraph numbers. The cut only ever grows
+        (:func:`~debate_core.evidence.cut_extension.lengthened`). When the answer and its repair are both
+        unusable the cut stands as it was: a card is never refused for its second look. Any other error is
+        raised as from the first call.
+        """
+        numbered = NumberedSnapshot(loaded.normalized)
+        [cut] = selection.passages
+        prompt = ModelPrompt(
+            prompt_id=CARD_EXTEND_PROMPT_ID,
+            prompt_version=version,
+            variables={
+                "research_need": _need(research_need),
+                "card_type": None if card_type is None else card_type.value,
+                "first_paragraph": cut.first_paragraph,
+                "last_paragraph": cut.last_paragraph,
+                "numbered_snapshot": numbered.render(),
+            },
+        )
+        look = SecondLook(first_paragraph=cut.first_paragraph, last_paragraph=cut.last_paragraph)
+        try:
+            result = await self._guard.generate(
+                SELECTION_TASK_CLASS,
+                prompt,
+                CutExtension,
+                policy=SELECTION_POLICY,
+                check=lambda answer: _as_output_problems(extension_problems(answer, selection, numbered)),
+            )
+        except ModelOutputError:
+            return selection, look
+        metadata = result.metadata.with_inputs(snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=())
+        return lengthened(selection, result.output), look.model_copy(update={"metadata": metadata})
 
     def _version_for(self, card_type: CardType | None) -> str:
         """The card.select version that selects a card of `card_type`: the typed one for a type it guides,

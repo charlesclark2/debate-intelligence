@@ -48,6 +48,7 @@ from debate_core.domain.base import DomainModel, Ulid
 from debate_core.domain.provenance import SourcedArtifactMetadata
 
 __all__ = [
+    "CARD_EXTEND_PROMPT_ID",
     "CARD_MARKUP_PROMPT_ID",
     "CARD_SELECT_PROMPT_ID",
     "MAX_MARKUP_SPANS",
@@ -56,11 +57,13 @@ __all__ = [
     "MAX_TAG_CHARACTERS",
     "ArgumentRole",
     "CardSelection",
+    "CutExtension",
     "GeneratedCardMarkup",
     "GeneratedCardSelection",
     "MarkupSpan",
     "MarkupSuggestion",
     "NeedAlignment",
+    "SecondLook",
     "SelectedPassage",
     "TagSuggestion",
 ]
@@ -70,6 +73,9 @@ CARD_SELECT_PROMPT_ID: Final = "card.select"
 
 CARD_MARKUP_PROMPT_ID: Final = "card.markup"
 """The registered prompt that answers with a :class:`MarkupSuggestion`."""
+
+CARD_EXTEND_PROMPT_ID: Final = "card.extend"
+"""The registered prompt that answers with a :class:`CutExtension` (v1-e09-t46)."""
 
 MAX_TAG_CHARACTERS: Final = 300
 """Longest tag a model may suggest. A tag is one claim sentence; this only stops an essay."""
@@ -174,6 +180,27 @@ class CardSelection(DomainModel):
     confidence: float = Field(ge=0.0, le=1.0, description="The model's confidence in the selection, 0 to 1.")
 
 
+class CutExtension(DomainModel):
+    """The answer to `card.extend`: the first and last paragraph of the whole card. Numbers only."""
+
+    first_paragraph: ParagraphNumber
+    last_paragraph: ParagraphNumber
+
+
+class SecondLook(DomainModel):
+    """What a second look at a cut was asked about, and the call that answered (v1-e09-t46).
+
+    Kept beside the selection it may have lengthened, so the first cut is never lost. `metadata` is None
+    when the answer and its repair were both unusable, and the first cut stands.
+    """
+
+    first_paragraph: ParagraphNumber
+    """The first cut's first paragraph."""
+    last_paragraph: ParagraphNumber
+    """The first cut's last paragraph."""
+    metadata: SourcedArtifactMetadata | None = None
+
+
 class MarkupSpan(DomainModel):
     """Characters `[start_offset, end_offset)` of paragraph `paragraph`, underlined or highlighted.
 
@@ -226,10 +253,17 @@ class GeneratedCardSelection(DomainModel):
         ge=0,
         description="How many characters lay between the answer's passages and were taken into the cut.",
     )
+    second_look: SecondLook | None = Field(
+        default=None,
+        exclude_if=lambda look: look is None,
+        description="The second look the cut was given, or None when the selector gives none.",
+    )
 
     @model_validator(mode="after")
     def _metadata_names_this_selection(self) -> Self:
         _require_provenance(self.metadata, CARD_SELECT_PROMPT_ID, self.snapshot_id)
+        if self.second_look is not None and self.second_look.metadata is not None:
+            _require_provenance(self.second_look.metadata, CARD_EXTEND_PROMPT_ID, self.snapshot_id)
         return self
 
 

@@ -690,7 +690,8 @@ def test_a_version_this_checkout_does_not_have_is_refused_by_name(
 
 def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path) -> None:
     """1.1.0 widens LD's edges between its passages, Th|e and pr|ogram, to whole words. The passages are
-    then joined (v1-e09-t43), so the cut is the whole paragraph, 63."""
+    then joined (v1-e09-t43), so the cut is the whole paragraph, 63. The detail alone still says the card was
+    answered with two, and that the join added the 9 characters of " subsidy " between them (v1-e09-t49)."""
     world = _round_one_world(tmp_path)
     assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
 
@@ -699,6 +700,10 @@ def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path)
     detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
     moved = {row["case_ids"][0]: row["snap_moved_boundaries"] for row in detail["cards"]}
     assert moved == {"ld-901": 2, "pf-901": 0}
+    answered = {
+        row["case_ids"][0]: (row["passages_answered"], row["characters_joined"]) for row in detail["cards"]
+    }
+    assert answered == {"ld-901": (2, 9), "pf-901": (1, 0)}
 
 
 SHARE_CHECK: Final = ("1.1.0", "1.3.0")
@@ -1100,6 +1105,14 @@ DOES_NOT_REPLAY: Final = harness.ReplayState.DOES_NOT_REPLAY
 
 ROUND_ONE_SONNET_4_6: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6"
 """The stem of v1-e09-t09's first round on Sonnet 4.6, and of the version 1 report v1-e09-t11 promoted."""
+ONE_PASSAGE_PAIR_DEV: Final = (
+    "card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-2.json"
+)
+"""card.select 1.1.1 with card.markup 2.0.0 on prod's route, the 20 dev cards (v1-e09-t49)."""
+ONE_PASSAGE_PAIR_ALL: Final = (
+    "card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2.json"
+)
+"""The same pair on all 30 cards, dev and held-out, from the same cassettes (v1-e09-t49)."""
 PRODS_BASELINE_ON_GOLDEN_2: Final = f"{ROUND_ONE_SONNET_4_6}__golden-2.json"
 """config/promoted.yaml's report: the same prompts and route on version 2 (v1-e09-t48, 2026-12-25)."""
 ROUND_TWO_SONNET_4_6: Final = "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6"
@@ -1187,13 +1200,16 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     **dict.fromkeys((*MARKUP_BY_OFFSET, *MARKUP_BY_NUMBER), REPRODUCES),
     **dict.fromkeys((*RIGHT_SENTENCES_REPAIRED, *RIGHT_SENTENCES_NOT_REPAIRED), REPRODUCES),
     PRODS_BASELINE_ON_GOLDEN_2: REPRODUCES,
+    ONE_PASSAGE_PAIR_DEV: REPRODUCES,
+    ONE_PASSAGE_PAIR_ALL: REPRODUCES,
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure: 22. All but one are on card.select 1.4.0 given
+* **Reproduces:** replayed and compared figure for figure: 24. All but three are on card.select 1.4.0 given
   the coach's type, whose prompt asks for one stretch of whole paragraphs: the three samples of
-  v1-e09-t17's guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six and v1-e09-t26's nine. The other
-  is prod's 1.1.0 on version 2 of the golden set (v1-e09-t48), recorded after v1-e09-t43 joined its cuts.
+  v1-e09-t17's guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six and v1-e09-t26's nine. The others
+  are prod's 1.1.0 on version 2 of the golden set (v1-e09-t48), recorded after v1-e09-t43 joined its cuts, and
+  1.1.1 on the dev cards and on all 30 (v1-e09-t49).
 * **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
   rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
   `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
@@ -1314,6 +1330,8 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     **dict.fromkeys((*MARKUP_BY_NUMBER, *RIGHT_SENTENCES_REPAIRED), {"card.markup": LABELLED_MARKUP_SCHEMA}),
     **dict.fromkeys(RIGHT_SENTENCES_NOT_REPAIRED, {}),
     PRODS_BASELINE_ON_GOLDEN_2: {"card.markup": MARKUP_SCHEMA_SINCE_T13, "card.select": SELECTION_SCHEMA},
+    ONE_PASSAGE_PAIR_DEV: {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA},
+    ONE_PASSAGE_PAIR_ALL: {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA},
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
 the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their
@@ -1366,7 +1384,7 @@ def test_each_committed_report_records_how_many_cards_it_cut_as_this_checkout_cu
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
     """13 for their markup repairs' schema, 7 for a cut partway through a paragraph, 5 for joined cuts
-    alone; the other 22 reproduce."""
+    alone; the other 24 reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY

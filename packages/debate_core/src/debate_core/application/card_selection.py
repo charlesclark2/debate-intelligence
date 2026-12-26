@@ -204,6 +204,7 @@ class CardSelector:
         markup_version: str = CARD_MARKUP_VERSION,
         typed_select_version: str | None = None,
         extend_version: str | None = None,
+        whole_sentences: bool = False,
     ) -> None:
         """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one of
         a type it guides (`v1-e09-t17`, the PM's ruling Q18 A, and `v1-e09-t34`): :func:`guided_card_types`
@@ -213,7 +214,12 @@ class CardSelector:
 
         `extend_version`, when set, gives every cut a second look with that version of `card.extend`
         (v1-e09-t46), which may lengthen it. None, the default, asks nothing and changes nothing: no
-        composition root sets it, since moving dev or prod is the PM's to rule."""
+        composition root sets it, since moving dev or prod is the PM's to rule.
+
+        `whole_sentences` grows each underline of an accepted markup answer to its whole sentence
+        (:meth:`~debate_core.evidence.labelled_passages.LabelledPassages.grown_to_sentences`, v1-e09-t45).
+        Off, the default, changes nothing: no composition root turns it on. It needs a labelled
+        `markup_version`, whose sentence rule it grows by; any other raises `ValueError` here."""
         if typed_select_version is not None and not takes_card_type(typed_select_version):
             raise ValueError(_reads_no_card_type(typed_select_version))
         rule = markup_sentence_rule(markup_version)
@@ -227,6 +233,12 @@ class CardSelector:
         self._markup_version = markup_version
         self._typed_select_version = typed_select_version
         self._extend_version = extend_version
+        if whole_sentences and rule is None:
+            raise ValueError(
+                f"{CARD_MARKUP_PROMPT_ID} {markup_version} names no sentence, so its underlining cannot be "
+                "grown to whole ones"
+            )
+        self._whole_sentences = whole_sentences
         self._guided = (
             frozenset[CardType]()
             if typed_select_version is None
@@ -496,10 +508,12 @@ class CardSelector:
                 prompt_id=CARD_MARKUP_PROMPT_ID, prompt_version=self._markup_version, variables=asked
             )
             markup, metadata = await answered(prompt)
-            kept = tidied(markup)
+            kept = tidied(markup) or markup
+            if labelled is not None and self._whole_sentences:
+                kept = labelled.grown_to_sentences(kept)
             return GeneratedCardMarkup(
                 snapshot_id=snapshot_id,
-                markup=markup if kept is None else kept,
+                markup=kept,
                 metadata=metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
             )
 

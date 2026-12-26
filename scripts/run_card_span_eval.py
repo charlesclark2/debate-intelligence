@@ -139,6 +139,11 @@ with its repairs. A call before that step which no folder answers stops the run,
 not be the baseline's. A `card.extend` version still a draft is not recorded: the PM reads it first.
 `python -m tests.evals.card_spans.second_look_rule` judges the reports.
 
+**Underlining grown to whole sentences** (`--whole-sentences`, v1-e09-t45). Code then grows each phrase a
+labelled `card.markup` version underlines to its whole sentence, after the answer is accepted. The calls are
+the same, so one recording's answers are scored either way. The report is named `<name>__whole-sentences`
+before any sample's suffix, and its run says so (`run.whole_sentences`), which `--as-recorded` reads.
+
 **The golden set, and its versions** (v1-e09-t37). Each report's run names the set it was scored on
 (`run.golden_set`, defined in `tests/evals/card_spans/golden_set.py`), card types included, and the
 comparison refuses reports of two sets. `golden_sets/versions.json` lists the versions. A run is scored on
@@ -296,6 +301,8 @@ RECORD_REPORT_NAME: Final = "record-report.json"
 LOWEST_FOLDER: Final = "lowest-f1"
 REPLAYED_SUFFIX: Final = "__replayed"
 """What a replayed report's name adds to its record's: `<record stem>__replayed.json` (v1-e09-t10)."""
+WHOLE_SENTENCES_SUFFIX: Final = "__whole-sentences"
+"""What the name of a report whose underlining code grew to whole sentences adds (v1-e09-t45)."""
 NO_CARD_TYPES_SUFFIX: Final = "__no-types"
 """What the name of a report cut with no card type, at a version that reads one, adds (v1-e09-t34)."""
 CUTS_SUFFIX: Final = "__cuts"
@@ -361,6 +368,12 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         action="store_true",
         help="cut with no card type at a version that reads one, as a cut whose type is not known does; "
         "names the report <name>__no-types",
+    )
+    parser.add_argument(
+        "--whole-sentences",
+        action="store_true",
+        help="grow each underlined phrase to its whole sentence in code, at a card.markup version that names "
+        "sentences; names the report <name>__whole-sentences",
     )
     parser.add_argument(
         "--sample",
@@ -442,6 +455,8 @@ class RecordedReplay:
     cards_cut_as_several_passages: int = 0
     """How many of the run's cards were cut as several passages, which this checkout cuts none
     (v1-e09-t43); 0 for a report that names no count."""
+    whole_sentences: bool = False
+    """Whether the run's underlining was grown to whole sentences (v1-e09-t45)."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -468,6 +483,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
             no_card_types=run.get("card_types") == NO_CARD_TYPES,
             cards_cut_partway=int(run.get("cards_cut_partway_through_a_paragraph") or 0),
             cards_cut_as_several_passages=int(run.get("cards_cut_as_several_passages") or 0),
+            whole_sentences=run.get("whole_sentences") is True,
         )
         cuts = document.get("format") == CUTS_FORMAT
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -679,6 +695,9 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
     if arguments.no_card_types and not recorded.no_card_types:
         raise SetupError(f"{report} was not cut with no card type: leave --no-card-types out")
     arguments.no_card_types = recorded.no_card_types
+    if arguments.whole_sentences and not recorded.whole_sentences:
+        raise SetupError(f"{report} was not grown to whole sentences: leave --whole-sentences out")
+    arguments.whole_sentences = recorded.whole_sentences
     try:
         versions = _versions_of(recorded.prompts)
     except KeyError as error:
@@ -1210,6 +1229,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     reads_type = takes_card_type(versions.select)
     if arguments.no_card_types and not reads_type:
         raise SetupError(f"card.select {versions.select} reads no card type: leave --no-card-types out")
+    if arguments.whole_sentences and markup_sentence_rule(versions.markup) is None:
+        raise SetupError(f"card.markup {versions.markup} names no sentence: leave --whole-sentences out")
     card_types = (
         _card_types(arguments.card_types, cases, groups)
         if reads_type and not arguments.no_card_types
@@ -1290,6 +1311,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             card_seam=card_seam,
             versions=versions,
             card_types=card_types,
+            whole_sentences=arguments.whole_sentences,
         )
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
@@ -1316,6 +1338,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         golden_set=golden_set,
         markup_sentence_rule=markup_sentence_rule(versions.markup),
         card_types=NO_CARD_TYPES if arguments.no_card_types else None,
+        whole_sentences=arguments.whole_sentences,
     )
     report = build_report([run.result for run in runs], info)
     stem = _stem(arguments, prompts, stem_model(route, prompt_routes, prompt_ids), golden_set)
@@ -1427,6 +1450,8 @@ def _stem(
     stem = report_stem(prompts, model, arguments.split, golden_set_version(golden_set))
     if arguments.no_card_types:
         stem = f"{stem}{NO_CARD_TYPES_SUFFIX}"
+    if arguments.whole_sentences:
+        stem = f"{stem}{WHOLE_SENTENCES_SUFFIX}"
     if arguments.sample is not None:
         stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
     return stem

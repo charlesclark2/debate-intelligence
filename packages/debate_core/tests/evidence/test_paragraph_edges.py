@@ -315,7 +315,7 @@ def _select(
     registry: PromptRegistry,
     answers: Sequence[Any],
     card_type: CardType | None = None,
-    **versions: str,
+    **versions: Any,
 ) -> tuple[CardSelector, GeneratedCardSelection, ScriptedModelRouter]:
     router = ScriptedModelRouter(list(answers))
     selector = CardSelector(StructuredOutputGuard(router, registry), **versions)

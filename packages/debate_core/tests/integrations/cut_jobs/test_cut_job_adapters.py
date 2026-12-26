@@ -30,6 +30,8 @@ from botocore.exceptions import (
 )
 from moto import mock_aws
 
+from debate_core.application.cut_jobs.choices import CutChoices
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutJobEnd
 from debate_core.application.cut_jobs.service import CutJobService, CutRefused, CutRequest
 from debate_core.application.cut_jobs.spending import LONGEST_JOB, WEB_CUT_CAPS, CutRefusal
@@ -247,6 +249,7 @@ def test_two_web_cut_submissions_at_once_reserve_what_is_left_once(
         audit=_Audit(),
         clock=lambda: CREATED_AT,
         caps=WEB_CUT_CAPS["dev"],
+        choices=lambda: CutChoices(topics=(), card_types=(), sent_to=ModelCompany.AMAZON),
     )
 
     def press_cut(number: int) -> str | CutRefusal:
@@ -294,11 +297,12 @@ def test_a_cut_result_is_kept_as_two_files_under_its_job(moto_account: None) -> 
     client = build_result_bucket_client(region=REGION)
     cast(Any, client).create_bucket(Bucket=BUCKET)
     results = S3CutResultStore(client, bucket=BUCKET)
-    assert results.read_manifest(JOB_ID) is None
+    assert (results.read_manifest(JOB_ID), results.read_document(JOB_ID)) == (None, None)
 
     results.write(JOB_ID, manifest=b'{"cards": []}', document=b"PK-docx")
 
     assert results.read_manifest(JOB_ID) == b'{"cards": []}'
+    assert results.read_document(JOB_ID) == b"PK-docx"
     listed = cast(Any, client).list_objects_v2(Bucket=BUCKET)["Contents"]
     assert sorted(entry["Key"] for entry in listed) == [
         f"jobs/{JOB_ID}/card.docx",

@@ -8,19 +8,24 @@ month (:mod:`~debate_core.application.cut_jobs.spending`). Then the `cut-request
 the worker, with the job's id alone. A cut that cannot be audited is not started, as a card that cannot
 be is not sent.
 
-**Reading.** :meth:`CutJobService.view` is the only way a job is read for a person. Someone else's job,
-an expired one and an id nobody has all come back as None, so the route cannot tell them apart and
-neither can the reader. A card is given only when its manifest holds one card, and that card is VERIFIED.
+**Reading and deleting** (`v1-e42-t04`). :meth:`CutJobService.view`, :meth:`~CutJobService.document`,
+:meth:`~CutJobService.delete` and each line of :meth:`~CutJobService.desk` go through one check of whose
+job it is. Someone else's job, an expired one and an id nobody has all come back alike, so the route
+cannot tell them apart and neither can the reader. A card or its Word file is given only when the job's
+manifest holds one card, and that card is VERIFIED.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Never
 
+from debate_core.application.cut_jobs.choices import CutChoices
+from debate_core.application.cut_jobs.finished_card import FinishedCard
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     NO_COST,
     UNKNOWN_COST,
@@ -39,23 +44,32 @@ from debate_core.application.cut_jobs.record import (
     job_id_for,
     standing,
 )
-from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, refusal_message
+from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, job_day, refusal_message
 from debate_core.application.errors import DomainError, StoreError
 from debate_core.application.ports.cut_jobs import (
-    CutJobStore,
-    CutResultStore,
     CutWorkerNotStarted,
     CutWorkerStarter,
+    StudentCutJobs,
+    StudentCutResults,
 )
 from debate_core.application.ports.tub import AuditSink
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.application.tub.identity import Role
 from debate_core.domain import VerificationStatus
-from debate_core.domain.card import Card
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.manifest import CardManifest
+from debate_core.retrieval.passage_check import PassageCounts
 
-__all__ = ["CutJobService", "CutJobView", "CutNotStarted", "CutRefused", "CutRequest"]
+__all__ = [
+    "CutDesk",
+    "CutJobService",
+    "CutJobView",
+    "CutNotStarted",
+    "CutRefused",
+    "CutRequest",
+    "CutStillRunning",
+    "DeskCut",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +93,13 @@ class CutRefused(DomainError):
         super().__init__(f"no cut was started: {refusal.value}")
 
 
+class CutStillRunning(DomainError):
+    """A job its owner asked to delete while a worker may still be running it. Nothing was deleted."""
+
+    def __init__(self) -> None:
+        super().__init__("the cut is still running, so it was not deleted")
+
+
 @dataclass(frozen=True, slots=True)
 class CutRequest:
     """What the student sent. Its `repr` leaves out what they typed."""
@@ -97,10 +118,45 @@ class CutJobView:
     job_id: str
     state: CutState
     input: CutInput
+    sentence: str = field(repr=False)
+    topic_id: str
+    created_at: datetime
+    link: str | None = field(default=None, repr=False)
+    card_type: CardType | None = None
+    sent_to: ModelCompany | None = None
     stage: CutStage | None = None
     failure: CutFailure | None = None
-    card: Card | None = field(default=None, repr=False)
+    passage: PassageCounts | None = None
+    """What a DONE job's card goes past in its article; None when nobody checked."""
+    card: FinishedCard | None = None
     """The verified card, of a DONE job."""
+    card_unreadable: bool = False
+    """Of a DONE job, that its card could not be opened just now. It may well be there."""
+
+
+@dataclass(frozen=True, slots=True)
+class DeskCut:
+    """One job as its owner's list shows it."""
+
+    job_id: str
+    sentence: str = field(repr=False)
+    state: CutState
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class CutDesk:
+    """What the Cut a card page starts from: whether cutting is on, what is left today, and what was asked."""
+
+    is_on: bool
+    cuts_left: int
+    recent: tuple[DeskCut, ...]
+    """The student's own jobs of the last seven days, newest first."""
+
+    @property
+    def running(self) -> DeskCut | None:
+        """The one that has not ended. An account has at most one."""
+        return next((cut for cut in self.recent if not cut.state.is_final), None)
 
 
 class CutJobService:
@@ -109,22 +165,23 @@ class CutJobService:
     def __init__(
         self,
         *,
-        jobs: CutJobStore,
-        results: CutResultStore,
+        jobs: StudentCutJobs,
+        results: StudentCutResults,
         worker: CutWorkerStarter,
         audit: AuditSink,
         clock: Callable[[], datetime],
         caps: CutCaps,
-        card_types: Collection[CardType] = (),
+        choices: Callable[[], CutChoices],
     ) -> None:
-        """`card_types` are the types a cut may name: none until prod has a typed prompt (ADR-0021 (7) 3)."""
+        """`choices` gives what a cut may be asked for. It is asked at each submission, and may read files
+        the first time, so it raises a :class:`StoreError` when they do not read."""
         self._jobs = jobs
         self._results = results
         self._worker = worker
         self._audit = audit
         self._clock = clock
         self._caps = caps
-        self._card_types = frozenset(card_types)
+        self._choices = choices
 
     def submit(self, request: CutRequest, *, subject: str, role: Role) -> str:
         """Start the job `request` asks for, and return its id.
@@ -141,7 +198,8 @@ class CutJobService:
         # A mistake in the form alone is not one of the hour's submissions; from the link on, it is.
         sentence = checked_sentence(request.sentence)
         topic = _checked_topic(request.topic_id)
-        card_type = self._card_type(request.card_type)
+        choices = self._choices()
+        card_type = _card_type(request.card_type, choices.card_types)
         if not self._jobs.count_submission(subject, now):
             raise CutRefused(CutRefusal.TOO_MANY_THIS_HOUR, now)
         job = CutJob(
@@ -153,6 +211,7 @@ class CutJobService:
             topic_id=topic,
             card_type=card_type,
             created_at=now,
+            sent_to=choices.sent_to,
         )
         if self._reserved(job):
             self._start(job)
@@ -160,23 +219,64 @@ class CutJobService:
 
     def view(self, job_id: str, *, subject: str) -> CutJobView | None:
         """The job as it stands now, if it is `subject`'s; None for every other id."""
+        job = self._owned(job_id, subject)
+        if job is None:
+            return None
+        view = _view_of(job)
+        if job.state is not CutState.DONE:
+            return view
+        try:
+            card = self._verified_card(job.job_id)
+        except StoreError as problem:
+            logger.warning("the card of cut job %s could not be opened: %s", job_id, type(problem).__name__)
+            return replace(view, card_unreadable=True)
+        if card is None:
+            return replace(view, state=CutState.FAILED, failure=CutFailure.RESULT_MISSING)
+        return replace(view, card=card)
+
+    def desk(self, *, subject: str) -> CutDesk:
+        """What `subject` can do now, and the jobs they asked for that are still kept. Opens no result."""
+        now = self._clock()
+        jobs = [self._owned(job_id, subject) for job_id in self._jobs.jobs_of(subject)]
+        recent = [DeskCut(job.job_id, job.sentence, job.state, job.created_at) for job in jobs if job]
+        return CutDesk(
+            is_on=self._jobs.is_on(),
+            cuts_left=self._caps.cuts_left(self._jobs.account_day(subject, job_day(now))),
+            recent=tuple(sorted(recent, key=lambda cut: cut.created_at, reverse=True)),
+        )
+
+    def document(self, job_id: str, *, subject: str) -> bytes | None:
+        """The Word file of `subject`'s own finished job, and only while its card is the verified one."""
+        job = self._owned(job_id, subject)
+        if job is None or job.state is not CutState.DONE or self._verified_card(job.job_id) is None:
+            return None
+        return self._results.read_document(job.job_id)
+
+    def delete(self, job_id: str, *, subject: str) -> bool:
+        """Erase `subject`'s own job now; False for every other id.
+
+        The files go first: the record is what finds them, so a failure half way leaves a job that can be
+        deleted again. What the job spent stays counted, and its audit records stay. A job that has not
+        ended raises :class:`CutStillRunning`, because its worker would write a card after the delete.
+        """
+        job = self._owned(job_id, subject)
+        if job is None:
+            return False
+        if not job.state.is_final:
+            raise CutStillRunning
+        self._results.delete(job.job_id)
+        self._jobs.delete_job(job.job_id)
+        logger.info("cut job %s was deleted by its owner", job.job_id)
+        return True
+
+    def _owned(self, job_id: str, subject: str) -> CutJob | None:
+        """The job as it stands, when `subject` asked for it."""
         if not is_job_id(job_id):
             return None
         written = self._jobs.read(job_id)
         if written is None or written.owner != subject:
             return None
-        job = standing(written, self._clock())
-        if job is None:
-            return None
-        view = CutJobView(
-            job_id=job.job_id, state=job.state, input=job.input, stage=job.stage, failure=job.failure
-        )
-        if job.state is not CutState.DONE:
-            return view
-        card = self._verified_card(job.job_id)
-        if card is None:
-            return replace(view, state=CutState.FAILED, failure=CutFailure.RESULT_MISSING)
-        return replace(view, card=card)
+        return standing(written, self._clock())
 
     def _reserved(self, job: CutJob) -> bool:
         """Write the job with its reservation; False when the same click has written it already."""
@@ -237,14 +337,6 @@ class CutJobService:
             return False
         return True
 
-    def _card_type(self, named: str | None) -> CardType | None:
-        if not named:
-            return None
-        for offered in self._card_types:
-            if offered.value == named:
-                return offered
-        raise InvalidCutRequest(failure_message(CutFailure.CARD_TYPE_NOT_OFFERED))
-
     def _end_unstarted(self, job: CutJob, why: StoreError, *, cost: CutCost) -> Never:
         logger.warning("cut job %s was not started: %s", job.job_id, type(why).__name__)
         end = CutJobEnd(at=self._clock(), cost=cost, failure=CutFailure.COULD_NOT_START)
@@ -255,21 +347,52 @@ class CutJobService:
             logger.warning("cut job %s was left queued: %s", job.job_id, type(problem).__name__)
         raise CutNotStarted from why
 
-    def _verified_card(self, job_id: str) -> Card | None:
+    def _verified_card(self, job_id: str) -> FinishedCard | None:
         content = self._results.read_manifest(job_id)
         if content is None:
             logger.warning("cut job %s is done and has no result", job_id)
             return None
         try:
-            cards = CardManifest.model_validate_json(content).cards
+            manifest = CardManifest.model_validate_json(content)
         except ValueError:
             # The library's message quotes the card, so only the fact is logged.
             logger.error("cut job %s has a result that does not read", job_id)
             return None
-        if len(cards) != 1 or cards[0].verification_status is not VerificationStatus.VERIFIED:
+        cards, articles = manifest.cards, manifest.snapshots
+        if (len(cards), len(articles)) != (1, 1) or (
+            cards[0].verification_status is not VerificationStatus.VERIFIED
+        ):
             logger.error("cut job %s has a result that is not one verified card", job_id)
             return None
-        return cards[0]
+        return FinishedCard.of(cards[0], articles[0])
+
+
+def _view_of(job: CutJob) -> CutJobView:
+    return CutJobView(
+        job_id=job.job_id,
+        state=job.state,
+        input=job.input,
+        sentence=job.sentence,
+        topic_id=job.topic_id,
+        created_at=job.created_at,
+        link=job.link,
+        card_type=job.card_type,
+        sent_to=job.sent_to,
+        stage=job.stage,
+        failure=job.failure,
+        passage=job.passage,
+    )
+
+
+def _card_type(named: str | None, offered: Sequence[CardType]) -> CardType | None:
+    if not named:
+        if offered:
+            raise InvalidCutRequest("Choose a card type.")
+        return None
+    for card_type in offered:
+        if card_type.value == named:
+            return card_type
+    raise InvalidCutRequest(failure_message(CutFailure.CARD_TYPE_NOT_OFFERED))
 
 
 def _checked_topic(topic_id: str) -> str:

@@ -29,6 +29,7 @@ from enum import StrEnum
 from typing import Final
 from urllib.parse import urlsplit
 
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.errors import DomainError
 from debate_core.application.tub.identity import Role
 from debate_core.domain.refused_link_hosts import is_refused_link_host
@@ -126,6 +127,8 @@ class CutFailure(StrEnum):
     LINK_NOT_ALLOWED = "LINK_NOT_ALLOWED"
     ARTICLE_NOT_READABLE = "ARTICLE_NOT_READABLE"
     MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
+    MODEL_DECLINED = "MODEL_DECLINED"
+    """The AI's own safety checks refused the request. `v1-e42-t14` has the worker end a job with it."""
     NO_VERIFIED_CARD = "NO_VERIFIED_CARD"
     LIMIT_REACHED = "LIMIT_REACHED"
     TOOK_TOO_LONG = "TOOK_TOO_LONG"
@@ -141,7 +144,9 @@ _MESSAGES: Final = {
         "Something went wrong on our side. Try again, and tell your coach if it repeats."
     ),
     CutFailure.UNKNOWN_TOPIC: "That topic is not one we can search. Pick another.",
-    CutFailure.CARD_TYPE_NOT_OFFERED: "Card types are not offered yet. Leave the type empty.",
+    CutFailure.CARD_TYPE_NOT_OFFERED: (
+        "That type of card can't be cut here yet. Reload the page and try again."
+    ),
     CutFailure.SEARCH_UNAVAILABLE: "The article search did not answer. Try again in a few minutes.",
     CutFailure.NO_ARTICLE_FOUND: "No article was found for that sentence. Try saying it another way.",
     CutFailure.LINK_NOT_ALLOWED: "That link cannot be used here. Give the address of a public article.",
@@ -149,6 +154,9 @@ _MESSAGES: Final = {
         "The article could not be read. It may be behind a paywall, or its site may refuse us. Try another."
     ),
     CutFailure.MODEL_UNAVAILABLE: "The model that cuts cards did not answer. Try again in a few minutes.",
+    CutFailure.MODEL_DECLINED: (
+        "The AI declined this request. Try another article or sentence, or ask your coach."
+    ),
     CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
     CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
     CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",
@@ -232,6 +240,9 @@ class CutJob:
     passage: PassageCounts | None = None
     """Kinds and counts of page text the card lacks between its first and last words. None on a job that
     made no card, and on one recorded before the check existed: neither says the card is whole."""
+    sent_to: ModelCompany | None = None
+    """Which company its sentence and article go to, by the route the tub knew when it was asked for. None on
+    a job from before `v1-e42-t04`, when a cut could only go to Amazon."""
 
     @property
     def expires_at(self) -> datetime:

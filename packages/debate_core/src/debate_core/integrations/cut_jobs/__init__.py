@@ -43,6 +43,7 @@ from botocore.exceptions import (
     UnauthorizedSSOTokenError,
 )
 
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     QUEUED_LIMIT,
     CutCost,
@@ -121,6 +122,10 @@ _NEVER_SENT: Final = (EndpointConnectionError, ConnectTimeoutError, NoCredential
 
 _MAX_MANIFEST_BYTES: Final = 4 * 1024 * 1024
 """A manifest of one card is some tens of kilobytes; one past this is not one."""
+
+_MAX_DOCUMENT_BYTES: Final = 4 * 1024 * 1024
+"""Far past any card's .docx, which is text and one compressed manifest. The tub's function answers with
+at most 6 MB, and a file is a third larger inside its answer."""
 
 _EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -687,6 +692,8 @@ def _item_of(job: CutJob) -> dict[str, Any]:
         item["link"] = {"S": job.link}
     if job.card_type is not None:
         item["card_type"] = {"S": job.card_type.value}
+    if job.sent_to is not None:
+        item["sent_to"] = {"S": job.sent_to.value}
     return item
 
 
@@ -748,6 +755,7 @@ def _job_of(item: _Item) -> CutJob:
     if created_at is None:
         raise KeyError("created_at")
     card_type, stage, failure = text("card_type"), text("stage"), text("failure_code")
+    sent_to = text("sent_to")
     cost = None
     if "cost_unknown" in item:
         cost = CutCost(None if item["cost_unknown"]["BOOL"] else int(item["cost_microusd"]["N"]))
@@ -768,6 +776,7 @@ def _job_of(item: _Item) -> CutJob:
         failure=CutFailure(failure) if failure is not None else None,
         cost=cost,
         passage=_passage_of(item),
+        sent_to=ModelCompany(sent_to) if sent_to is not None else None,
     )
 
 
@@ -777,7 +786,7 @@ def _job_of(item: _Item) -> CutJob:
 
 
 class S3CutResultStore:
-    """:class:`~debate_core.application.ports.cut_jobs.CutResultStore` on one private bucket."""
+    """:class:`~debate_core.application.ports.cut_jobs.StudentCutResults` on one private bucket."""
 
     def __init__(self, client: ResultBucketClient, *, bucket: str, profile: str | None = None) -> None:
         self._client = client
@@ -795,23 +804,27 @@ class S3CutResultStore:
                 )
 
     def read_manifest(self, job_id: str) -> bytes | None:
-        """The manifest, or None when there is none.
+        return self._read(job_id, "card.json", most=_MAX_MANIFEST_BYTES)
+
+    def read_document(self, job_id: str) -> bytes | None:
+        return self._read(job_id, "card.docx", most=_MAX_DOCUMENT_BYTES)
+
+    def _read(self, job_id: str, name: str, *, most: int) -> bytes | None:
+        """One of a job's two files, or None when there is none.
 
         S3 answers "no such key" only to a role that may list the bucket. The tub's may not, so to it a
         missing result is an access refusal, raised as a store error.
         """
         with _translated("GetObject", self._bucket, self._profile):
             try:
-                answer = self._client.get_object(
-                    Bucket=self._bucket, Key=f"{RESULT_PREFIX}{job_id}/card.json"
-                )
+                answer = self._client.get_object(Bucket=self._bucket, Key=f"{RESULT_PREFIX}{job_id}/{name}")
             except ClientError as refused:
                 if _code(refused) in {"NoSuchKey", "404"}:
                     return None
                 raise
             with answer["Body"] as body:
-                content = bytes(body.read(_MAX_MANIFEST_BYTES + 1))
-        if len(content) > _MAX_MANIFEST_BYTES:
+                content = bytes(body.read(most + 1))
+        if len(content) > most:
             raise StoreUnavailable("GetObject", self._bucket, "a result longer than one card")
         return content
 

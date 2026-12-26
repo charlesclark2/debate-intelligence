@@ -206,6 +206,10 @@ class InMemoryCutResultStore(_MayFail):
         self._called("read_manifest")
         return self.manifests.get(job_id)
 
+    def read_document(self, job_id: str) -> bytes | None:
+        self._called("read_document")
+        return self.documents.get(job_id)
+
     def delete(self, job_id: str) -> None:
         self._called("delete")
         self.manifests.pop(job_id, None)

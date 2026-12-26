@@ -1180,6 +1180,7 @@ spec:
         goalRef: v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from
       dependsOn:
       - t24
+      - t66
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from reports phase Succeeded
@@ -1485,5 +1486,47 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t66-no-golden-cite-carries-a-cutters-mark
+    - id: t65
+      kind: Task
+      name: 'The promotion gate refuses a report made without the rule for long explanations'
+      description: >-
+        The gate refuses a named card report made without the checkout's rule for long
+        explanations.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml
+        goalRef: v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+      dependsOn:
+      - t62
+      - t47
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+    - id: t67
+      kind: Task
+      name: 'Prod''s baseline and event floors move to version 3 of the golden set'
+      description: >-
+        Prod's baseline and floors are version 3's, so that a card change can be promoted
+        again.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml
+        goalRef: v1-e09-t67-prods-baseline-on-golden-set-version-3
+      dependsOn:
+      - t39
+      - t55
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t67-prods-baseline-on-golden-set-version-3 reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t67-prods-baseline-on-golden-set-version-3
 status:
   phase: Pending

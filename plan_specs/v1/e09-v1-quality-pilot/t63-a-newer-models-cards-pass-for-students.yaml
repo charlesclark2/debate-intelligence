@@ -30,11 +30,11 @@ spec:
     line would prove nothing. **So the next try waits for v1-e09-t39,** which corrects labels
     the coach has ruled on and adds cards of the coach's own, held-out ones among them. main's
     baseline is recorded on that version first, and the gate compares with it.
-    **The candidate is one whole state, named before any score on the new version is seen.** The
-    lead is what dev runs: card.select 1.4.0 with card types, and card.markup 2.2.0 on Sonnet
-    5.6 at effort medium with phrases stretched to whole sentences. The proposal says from saved
-    dev answers, at no cost, whether selection stays on Sonnet 5.5 or moves to 5.6, and picks
-    one. No child-safety prompt from Anthropic is added: its support told the coach on
+    **The candidate is one whole state, named before any held-out score on the new version is
+    seen.** The lead is what dev runs: card.select 1.4.0 with card types, and card.markup 2.2.0
+    on Sonnet 5.6 at effort medium with phrases stretched to whole sentences. The proposal says
+    from saved dev answers, at no cost, whether selection stays on Sonnet 5.5 or moves to 5.6,
+    and picks one. No child-safety prompt from Anthropic is added: its support told the coach on
     2026-12-26 that none is available to API customers. So the prompts are measured as they are.
     **The pass rule is committed first.** On dev, three samples: the gate's own figures, and the
     coach's two faults read apart, cuts that run too long and cuts that are too short to use, as
@@ -43,6 +43,17 @@ spec:
     that are new in this version apart from the ten whose scores are known, for information. **A
     miss on held-out ends this try.** It comes to the PM and the coach with its figures, and the
     same state is not recorded there again.
+    (PM ruling 2026-12-26.) **Dev's figures come from v1-e09-t39, and held-out is untouched.**
+    That task records dev's state on version 3's 27 dev cards, three samples, and not on its 15
+    held-out ones. So this task's one look at held-out is unused, and nothing else records or
+    scores a newer model there. The dev figures will be known when this proposal is written, and
+    the proposal says so. The rule's limits therefore come from the gate and from v1-e09-t56's
+    nine conditions, and not from those figures. If the candidate is exactly the state recorded
+    there, its three samples are read against the committed rule and dev is not paid for again.
+    If anything in it differs, such as Sonnet 5.6 for selection or v1-e09-t58's second question,
+    what differs is recorded on dev first.
+    **Held-out waits for v1-e09-t67,** which puts prod's baseline and floors on version 3 on
+    main. The gate compares nothing before that.
     **What the recording must match.** Prod may reach Claude by a Claude API key or by Claude
     Platform on AWS (ADR-0023, amended 2026-12-26). The proposal says whether the gate would
     accept a report made through one for a route on the other, since the model and its name are
@@ -66,6 +77,7 @@ spec:
     forbidden:
       - "Code or a recording before the PM's ruling on the proposal"
       - "A recording on golden set version 2's held-out cards"
+      - "A held-out recording before v1-e09-t67's baseline and floors are on main"
       - "The pass rule or the candidate changed after a recording, or a second arm tried on held-out"
       - "A held-out card's text or answer opened, or a wording written from a held-out result"
       - "A threshold, or a released prompt version, changed"
@@ -94,8 +106,9 @@ spec:
         goes through and the worst-case cost, and the PM rules before anything is recorded.
     - id: ac2
       description: >-
-        Dev is recorded (operator) and read once against the rule committed before it, with
-        the cuts that are too long and too short read apart.
+        Dev is read once against the committed rule, from v1-e09-t39's samples or, where the
+        candidate differs from them, from new ones (operator), with the cuts that are too long
+        and too short read apart. The report says which figures were known before the rule.
     - id: ac3
       description: >-
         If dev passes, held-out is recorded once on the PM's go, and the promotion gate's

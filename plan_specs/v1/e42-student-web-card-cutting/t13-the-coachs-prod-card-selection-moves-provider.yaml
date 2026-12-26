@@ -36,6 +36,15 @@ spec:
     condition changed by the PM, 2026-12-26.) Blocked until v1-e09-t63's candidate passes
     the gate. If AWS has granted the Sonnet
     5.5 quota by then, this task is ruled on again for Bedrock.
+    (PM amendment 2026-12-26, from v1-e09-t47.) **If the state that passed underlines whole
+    sentences, the setting and the reports move in the same promotion.** The gate refuses a
+    named card report made with the whole-sentence step while prod runs without it, and the
+    other way round, and no label clears it. So the pull request that turns
+    `card_markup_whole_sentences` on for prod also names reports made with the step, the untyped
+    one and the typed one. Prod's settings refuse that setting today (v1-e09-t45), so this task
+    lifts that refusal, with its test. It sets the value in config/profiles/prod.toml. If the
+    settings' default moves instead, `WHOLE_SENTENCES_DEFAULT` in scripts/compare_evals.py moves
+    with it.
   priority: 2
   constraints:
     packages:
@@ -44,6 +53,8 @@ spec:
       - packages/debate_core/tests
       - tests/evals/baselines/card_spans
       - docs/runbooks
+      # PM amendment, 2026-12-26: only for WHOLE_SENTENCES_DEFAULT, if the settings' default moves.
+      - scripts/compare_evals.py
     forbidden:
       - "A live model call by a session"
       - "A key created, read or printed by a session"
@@ -61,6 +72,10 @@ spec:
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t63-a-newer-models-cards-pass-for-students
+      relation: dependsOn
+    # PM ruling, 2026-12-26: the gate compares nothing until main is on version 3.
+    - kind: TaskRef
+      name: v1-e09-t67-prods-baseline-on-golden-set-version-3
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

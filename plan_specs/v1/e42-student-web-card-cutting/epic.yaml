@@ -474,6 +474,14 @@ spec:
       inputs:
         goalRef: v1-e09-t63-a-newer-models-cards-pass-for-students
         specRef: plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml
+    - id: ext-v1-e09-t67-prods-baseline-on-golden-set-version-3
+      kind: External
+      name: 'Prerequisite from E09: Prod''s baseline and event floors move to version 3 of the golden set'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t67-prods-baseline-on-golden-set-version-3
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml
     - id: t13
       kind: Task
       name: 'Prod''s command line and cut worker select cards on the candidate that passed'
@@ -483,6 +491,7 @@ spec:
         specRef: plan_specs/v1/e42-student-web-card-cutting/t13-the-coachs-prod-card-selection-moves-provider.yaml
         goalRef: v1-e42-t13-the-coachs-prod-card-selection-moves-provider
       dependsOn:
+      - ext-v1-e09-t67-prods-baseline-on-golden-set-version-3
       - ext-v1-e09-t50-prods-settings-file-allows-the-claude-key
       - ext-v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
       - t14

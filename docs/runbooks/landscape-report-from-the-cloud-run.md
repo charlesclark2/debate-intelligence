@@ -403,7 +403,19 @@ opens a follow-up task for ruling 2 (b), which saves the text caches with the st
 The bucket holds no landscape state until this seed copies your dev data directory's up: until then
 the weekly stage skips every caselist, naming this command. Run it once, with a dev release carrying
 `v1-e40-t19`, after the last hand publish and before the first weekly run whose image carries the
-stage, on a day that is not a Wednesday. First its dry run, which writes nothing:
+stage, on a day that is not a Wednesday.
+
+**Not yet run on 2026-12-26.** The run of 2026-12-23 was the first whose image carries the stage, and it
+skipped hsld26, hspolicy26 and hspf26, because the bucket had never been seeded. The rest of that run
+completed. So hspolicy26 has no report of 2026-12-22, and its next one counts the same disclosures.
+
+**The run's image first, then the seed.** The stage reads `topics.yaml` and the taxonomies its image
+carries, not this checkout's. The image applied on 2026-12-25, `v1.2.0-dev.7`, still has hsld26 on de-extinction through
+2026-12-31, so with a seeded bucket it could publish the week of 2026-12-29 as de-extinction. An image from
+`v1.2.0-dev.35` on has the military AI topic. After any change to a topic's dates or a taxonomy,
+[a new image](caselist-cloud-run.md#a-new-image-later) is applied before the first Wednesday it matters for.
+
+First the seed's dry run, which writes nothing:
 
 **Operator command** (expected runtime a few seconds)
 Where: your Mac, in a new terminal window

@@ -1,0 +1,118 @@
+# TASK v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule - The promotion gate refuses a report made without the rule for long explanations
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The promotion gate refuses a report made without the rule for long explanations"
+spec:
+  # Filed by the PM, 2026-12-26, from the review of v1-e09-t62. P3 and small, with no proposal: the
+  # named report of that day was made with the rule, so the next promotion is measured rightly.
+  description: >-
+    Since v1-e09-t62, an answer whose only fault is a too-long explanation is kept, and code
+    shortens the explanation. A report names the revision of that rule in
+    `run.long_explanations`; a report without the field was made before the rule.
+    compare_evals.py only prints a note when the revisions differ, so a report such as
+    v1-e09-t55's, made without the rule, could be named for a prod that runs with it, and the
+    gate would pass it.
+    The gate refuses a candidate, that is a card report config/promoted.yaml names on the head,
+    whose revision is not the checkout's own. A missing field is no revision, and is refused.
+    The refusal names the report, its revision and the checkout's, and says what clears it: a
+    report made with this checkout's rule. The coach-approved label does not clear it, since
+    that label is for thresholds.
+    **main's baseline may still lack the rule,** or have another revision of it. That stays a
+    note, because the first promotion with the rule compares with a report made before it. A
+    later change of the rule's revision needs a new named report in the same pull request; the
+    runbook says so. This edits the same script as v1-e09-t47, so the two are never open at the
+    same time, and v1-e09-t47 goes first.
+    **A repository with no card prompt files is refused too** (PM ruling, 2026-12-26, on
+    v1-e09-t47's report). With a typed pin and no file at all under prompts/card, v1-e09-t47's
+    check cannot read which types the version guides, and it passes with a line that says so. It
+    does that only because the invented repository of the earlier typed tests has no such files.
+    Now the gate refuses it, as it refuses a pinned version whose own file is missing, and the
+    coach-approved label does not clear it. The fixture of those tests gains the version's text
+    and its report's scored cards, so the tests that expect a pass still pass. **This is a
+    stated exception** to the rule that earlier gate tests are not edited: the fixture only, and
+    no test's expected verdict.
+  priority: 3
+  constraints:
+    packages:
+      - scripts/compare_evals.py
+      - tests/scripts
+      - docs/runbooks
+    forbidden:
+      - "A baseline refused for lacking the rule"
+      - "The rule for long explanations, or its revision, changed"
+      - "A committed report, a pin or config/promoted.yaml changed"
+      - "A threshold changed, or a label that turns the refusal off"
+      - "A live model call"
+      - "An earlier gate test's expected verdict changed; only the typed tests' fixture gains files and cards"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t62-a-too-long-explanation-keeps-its-answer
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A named card report with no revision, or with another one than the checkout's, is
+        refused with and without the coach-approved label, and one with the checkout's
+        passes, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A baseline with no revision or another one still gives the note and no refusal, and
+        today's config/promoted.yaml passes against main, by test and by a run of the gate
+        in the report.
+    - id: ac3
+      description: >-
+        A typed pin with no file under prompts/card is refused with and without the
+        coach-approved label, by a test shown failing first. The earlier typed tests pass
+        with the version's text and scored cards in their fixture, and no expected verdict
+        in them is changed.
+    - id: ac4
+      description: >-
+        docs/runbooks/prompt-promotion.md states both refusals and what clears each.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The gate refuses a named card report made without the checkout's rule for long explanations.
+  goalRef:
+    name: v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+  graph:
+    nodes:
+      - id: the-gate-refuses-a-report-made-without
+        kind: Task
+        name: Explanation rule in the gate
+        description: >-
+          The gate refuses a named card report made without the checkout's rule for long
+          explanations.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Explanation rule in the gate checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, compare_evals]
+status:
+  phase: Pending

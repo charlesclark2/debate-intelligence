@@ -101,6 +101,12 @@ spec:
     needs no copy kept. Until then nobody reads that week's report as either topic's. The next
     image carries the change. If an image is built anyway, it is applied by Tuesday 2026-12-29,
     never on a Wednesday.
+    (PM amendment, 2026-12-26.) **The image now comes first, then the bucket's seed.** The
+    bucket was never given its landscape state, so the run of 2026-12-23 skipped every report.
+    The operator applies an image that carries this task by Tuesday 2026-12-29 and then seeds
+    the bucket, by the landscape runbook. If the image is not applied in time, the bucket is not
+    seeded, Wednesday's run skips the reports again, and the 2026-12-29 week is published by
+    hand on Thursday.
   priority: 2
   constraints:
     packages:
@@ -160,8 +166,9 @@ spec:
         A dry run on the newest snapshot resolves military AI, asks no model and gives its
         other-topic count; the PM reads it. The block that looks for an older report of that
         week has run, and any 2026-12-22 de-extinction report is saved before the publish.
-        Then the operator publishes, and if Wednesday's run published 2026-12-29 as
-        de-extinction, that week is published again by hand (operator).
+        Then the operator publishes. The 2026-12-29 week is on military AI too: published by
+        Wednesday's run, or by hand on Thursday if that run skipped it, held it, failed or
+        published it as de-extinction (operator).
 status:
   phase: InProgress
 ---

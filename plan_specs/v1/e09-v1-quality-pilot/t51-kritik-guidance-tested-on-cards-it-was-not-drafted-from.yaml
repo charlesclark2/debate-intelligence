@@ -44,6 +44,9 @@ spec:
     the other types. A miss leaves 1.4.0, and the report says what the cards show. Neither pins
     a version for prod: that needs v1-e09-t47's gate, kritik cases in the golden set and a
     promotion report of its own.
+    (PM amendment 2026-12-26.) Those kritik cases are never v1-e09-t24's six, which the
+    paragraph was drafted from: the gate counts only cards of the golden set that the pin's own
+    report scored. They are this task's cards, or others the coach cut that v1-e09-t39 finds.
     Before the report and after any sync, run the affected set once, as CLAUDE.md says.
   priority: 3
   constraints:
@@ -69,6 +72,10 @@ spec:
   context:
     - kind: TaskRef
       name: v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in
+      relation: dependsOn
+    # PM ruling, 2026-12-26: before any more golden cards are imported.
+    - kind: TaskRef
+      name: v1-e09-t66-no-golden-cite-carries-a-cutters-mark
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

@@ -458,7 +458,7 @@ Success looks like six listings and no `INCOMPLETE` line. A model charge is a ro
 `Amazon Bedrock` or ends in `(Amazon Bedrock Edition)`. Record names only, never amounts, and never a
 model name that is not in the output.
 
-### Applying a change to the budgets
+### Applying a change to the budget
 
 From a worktree of its own at `origin/dev`, never in the main checkout. This root is account-wide and
 its state is in the prod state bucket; it also holds the permission sets, so the plan check below
@@ -757,7 +757,7 @@ and in a new account they would fail the whole root's plan until AWS had listed 
 
 Any later plan of the organization root is checked the same way. From a worktree of its own at
 `origin/dev`, never in the main checkout, and never on a Wednesday, like
-[the model spend budget](#applying-a-change-to-the-budgets). This root also holds the permission sets
+[the model spend budget](#applying-a-change-to-the-budget). This root also holds the permission sets
 and the budgets, so the plan check below refuses any change but the two tags. The order: the
 worktree, the sign-in, the tfvars, the plan, the check, **the PM's read**.
 

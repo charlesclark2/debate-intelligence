@@ -312,12 +312,20 @@ def _cut(
     return selected, marked, router
 
 
-def test_a_selector_built_with_no_versions_cuts_with_1_1_0(
+def test_a_selector_built_with_no_versions_cuts_with_the_promoted_ones(
     loaded: LoadedSnapshot, registry: PromptRegistry
 ) -> None:
-    """v1-e09-t11: the selector `cut` builds (the container passes no versions) runs the promoted
-    1.1.0 prompts, so a mark inside a word is widened to whole words."""
-    router = ScriptedModelRouter([INSIDE_WORDS_SELECTION, INSIDE_WORD_MARKUP])
+    """The selector `cut` builds (the container passes no versions) runs card.select 1.1.0 (v1-e09-t11) and
+    card.markup 2.0.0 (v1-e09-t55), whose answer names words 2 to 4, "mills grind barley", and 3."""
+    named = [
+        {"paragraph": 1, "first_sentence": 1, "last_sentence": 1, "first_word": 2, "last_word": 4},
+        {"paragraph": 1, "first_sentence": 1, "last_sentence": 1, "first_word": 3, "last_word": 3},
+    ]
+    by_number = {
+        "spans": [{**named[0], "style": "underline"}, {**named[1], "style": "highlight"}],
+        "rationale": INSIDE_WORD_MARKUP["rationale"],
+    }
+    router = ScriptedModelRouter([INSIDE_WORDS_SELECTION, by_number])
     selector = CardSelector(StructuredOutputGuard(router, registry))
 
     selected = asyncio.run(selector.select(loaded, NEED))
@@ -325,7 +333,7 @@ def test_a_selector_built_with_no_versions_cuts_with_1_1_0(
 
     assert [(call.prompt.prompt_id, call.prompt.prompt_version) for call in router.calls] == [
         ("card.select", "1.1.0"),
-        ("card.markup", "1.1.0"),
+        ("card.markup", "2.0.0"),
     ]
     assert [(span.start_offset, span.end_offset) for span in marked.markup.spans] == [(6, 24), (12, 17)]
 

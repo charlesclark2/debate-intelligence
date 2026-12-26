@@ -15,8 +15,7 @@ Through the CLI's own entry point, over the recordings `e2e_harness.py` names:
 
 Each card is checked in the DOCX as §11 names it: its tag, its cite (the short cite of v1-e06-t01's
 hand-written `tests/fixtures/citation/<case>.expected.json`), its verbatim evidence and its underlining
-(EveryPageRouter's answer underlines the evidence's first 20 characters, and from card.markup 1.1.0
-on, v1-e09-t10's markup snap widens that end forward to the end of its word); the government PDF's
+(EveryPageRouter's answer underlines the evidence's first four words, by number); the government PDF's
 card carries its UNVERIFIED banner instead of a cite to trust.
 
 Exit codes and codes are the CLI's documented ones (`debate_cli.exit_codes`, the CLI README); each
@@ -61,9 +60,8 @@ class Source:
     short_cite: str | None
     """`tests/fixtures/citation/<case>.expected.json`'s short cite; None where the cite is unverified."""
     underlined_end: int
-    """Where the card's one underline ends in its evidence, counted by hand: EveryPageRouter's end, 20,
-    widened by the markup snap to the end of the word it falls in (20 itself where character 20 is a
-    space)."""
+    """Where the card's one underline ends in its evidence, counted by hand: the end of its fourth
+    word, where EveryPageRouter's answer stops."""
 
 
 SOURCES: Final = (
@@ -95,7 +93,7 @@ SOURCES: Final = (
         "UNVERIFIED",
         ("CITATION_UNVERIFIED",),
         None,
-        21,
+        25,
     ),
     Source(
         "open-access journal",

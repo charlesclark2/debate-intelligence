@@ -326,7 +326,7 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
 
 1. **The worker uses `config/model_routing.prod.yaml` and the promoted prompts in dev and in prod.** Today
    that is Bedrock only: Haiku 4.5 reads the sentence (`search.claim` 1.0.0), and Sonnet 4.6 selects
-   (`card.select` 1.1.0) and marks up (`card.markup` 1.1.0).
+   (`card.select` 1.1.0) and marks up (`card.markup` 2.0.0, since `v1-e09-t55`; 1.1.0 until then).
    **No student gets web cutting, in dev or in prod, and it stays off in prod, while the worker selects with
    `card.select` 1.1.0** (the PM's rulings of 2026-12-25). Since `v1-e09-t43` a cut keeps everything between its passages, and
    on 1.1.0 that made 8 of 30 saved cuts more than 3,000 characters longer, the worst by 9,461 words.

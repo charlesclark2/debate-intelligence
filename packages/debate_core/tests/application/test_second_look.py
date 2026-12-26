@@ -104,7 +104,15 @@ def _whole(first: int, last: int) -> dict[str, JsonValue]:
 
 MARKUP: Final[dict[str, JsonValue]] = {
     "spans": [
-        {"paragraph": 3, "start_offset": 0, "end_offset": 11, "style": "underline", "purpose": None},
+        {
+            "paragraph": 3,
+            "first_sentence": 1,
+            "last_sentence": 1,
+            "first_word": 1,
+            "last_word": 2,
+            "style": "underline",
+            "purpose": None,
+        },
     ],
     "rationale": "The marks keep the service itself.",
 }
@@ -253,7 +261,8 @@ async def test_a_cut_left_as_it_was_is_marked_up_by_the_same_request_as_without_
         await selector.mark_up(loaded, await selector.select(loaded, NEED), NEED)
 
     assert second.calls[-1].prompt == plain.calls[-1].prompt
-    assert PARAGRAPHS[4] in str(third.calls[-1].prompt.variables["numbered_passages"])
+    assert "[P5.S1]" in str(third.calls[-1].prompt.variables["numbered_passages"])
+    assert "[P5.S1]" not in str(second.calls[-1].prompt.variables["numbered_passages"])
 
 
 def test_the_answer_has_no_field_that_could_hold_text() -> None:

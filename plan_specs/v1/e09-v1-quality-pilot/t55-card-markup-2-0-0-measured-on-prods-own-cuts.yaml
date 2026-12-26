@@ -95,7 +95,7 @@ spec:
         The coach's reading and the PM's ruling are recorded with their dates, and
         card.markup's pin, constant and named report have moved together or not at all.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

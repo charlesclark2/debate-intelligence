@@ -48,6 +48,7 @@ BOTH_DEV: Final = {"ld-901": "dev", "pf-901": "dev"}
 OFFSETS_STEM: Final = "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__dev"
 LABELS_STEM: Final = "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev"
 LABELS: Final = ("--markup-version", "2.0.0")
+OFFSETS: Final = ("--markup-version", "1.1.0")
 
 
 def _span(paragraph: int, first: int, last: int, style: str = "underline") -> dict[str, Any]:
@@ -74,7 +75,15 @@ PF_LABELS: Final = {
 
 @pytest.fixture
 def world(tmp_path: Path) -> InventedWorld:
-    return build_invented_world(tmp_path / "offsets", (LD_CARD, PF_CARD), BOTH_DEV)
+    return build_invented_world(tmp_path / "invented", (LD_CARD, PF_CARD), BOTH_DEV)
+
+
+@pytest.fixture
+def offsets_world(tmp_path: Path) -> InventedWorld:
+    """The same cards marked up by card.markup 1.1.0: the first arm of a comparison with 2.0.0."""
+    return build_invented_world(
+        tmp_path / "offsets", (LD_CARD, PF_CARD), BOTH_DEV, versions=("1.1.0", "1.1.0")
+    )
 
 
 def _record(
@@ -105,42 +114,56 @@ def _passages(world: InventedWorld, stem: str) -> dict[str, Any]:
 
 
 def test_a_second_arm_marks_up_the_first_arm_s_own_cuts(
-    world: InventedWorld,
+    offsets_world: InventedWorld,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Only card.markup is asked; both arms mark the same passages; and the new root replays alone."""
-    assert harness.main(world.cli_arguments()) == 0
+    assert harness.main(offsets_world.cli_arguments(*OFFSETS)) == 0
     into = tmp_path / "labels"
 
     code, model = _record(
-        world, monkeypatch, [LD_LABELS, PF_LABELS], into, *LABELS, "--reuse", str(world.cassettes)
+        offsets_world,
+        monkeypatch,
+        [LD_LABELS, PF_LABELS],
+        into,
+        *LABELS,
+        "--reuse",
+        str(offsets_world.cassettes),
     )
 
     assert code == 0
     assert _asked(model) == ["card.markup", "card.markup"]
     printed = capsys.readouterr().out
     assert "answers reused: 2 (card.select 2); asked of the model: 2 (card.markup 2)" in printed
-    assert _passages(world, LABELS_STEM) == _passages(world, OFFSETS_STEM)
+    assert _passages(offsets_world, LABELS_STEM) == _passages(offsets_world, OFFSETS_STEM)
 
-    shutil.rmtree(world.cassettes)
-    assert harness.main(world.cli_arguments("--cassettes", str(into), *LABELS)) == 0
+    shutil.rmtree(offsets_world.cassettes)
+    assert harness.main(offsets_world.cli_arguments("--cassettes", str(into), *LABELS)) == 0
     assert "this replay reproduces the recording" in capsys.readouterr().out
 
 
 def test_the_same_marks_named_by_number_score_as_they_did_by_offset(
-    world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    offsets_world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The invented answers name the same words in both formats. A numbered word holds its punctuation, so
     "offshore." has the stop that the offsets left out: 55 underlined characters against 54."""
-    assert harness.main(world.cli_arguments()) == 0
+    assert harness.main(offsets_world.cli_arguments(*OFFSETS)) == 0
     into = tmp_path / "labels"
-    _record(world, monkeypatch, [LD_LABELS, PF_LABELS], into, *LABELS, "--reuse", str(world.cassettes))
-    assert harness.main(world.cli_arguments("--cassettes", str(into), *LABELS)) == 0
+    _record(
+        offsets_world,
+        monkeypatch,
+        [LD_LABELS, PF_LABELS],
+        into,
+        *LABELS,
+        "--reuse",
+        str(offsets_world.cassettes),
+    )
+    assert harness.main(offsets_world.cli_arguments("--cassettes", str(into), *LABELS)) == 0
 
     def underlined(stem: str) -> dict[str, tuple[int, int, int]]:
-        report = json.loads((world.reports / f"{stem}.json").read_text(encoding="utf-8"))
+        report = json.loads((offsets_world.reports / f"{stem}.json").read_text(encoding="utf-8"))
         return {
             row["case_ids"][0]: tuple(row["counts"][f"underline_{who}"] for who in ("both", "model", "coach"))
             for row in report["cards"]
@@ -227,18 +250,28 @@ def test_a_replay_takes_no_folder_to_reuse(world: InventedWorld, capsys: pytest.
 
 
 def test_a_report_names_its_golden_set_and_a_labelled_run_its_sentence_rule(
-    world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    offsets_world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert harness.main(world.cli_arguments()) == 0
+    assert harness.main(offsets_world.cli_arguments(*OFFSETS)) == 0
     into = tmp_path / "labels"
-    _record(world, monkeypatch, [LD_LABELS, PF_LABELS], into, *LABELS, "--reuse", str(world.cassettes))
-    assert harness.main(world.cli_arguments("--cassettes", str(into), *LABELS)) == 0
+    _record(
+        offsets_world,
+        monkeypatch,
+        [LD_LABELS, PF_LABELS],
+        into,
+        *LABELS,
+        "--reuse",
+        str(offsets_world.cassettes),
+    )
+    assert harness.main(offsets_world.cli_arguments("--cassettes", str(into), *LABELS)) == 0
 
     def run(stem: str) -> dict[str, Any]:
-        return json.loads((world.reports / f"{stem}.json").read_text(encoding="utf-8"))["run"]
+        return json.loads((offsets_world.reports / f"{stem}.json").read_text(encoding="utf-8"))["run"]
 
-    assert world.card_types_file is not None
-    digest = golden_set_digest(read_corpus(world.fixtures), read_card_types(world.card_types_file))
+    assert offsets_world.card_types_file is not None
+    digest = golden_set_digest(
+        read_corpus(offsets_world.fixtures), read_card_types(offsets_world.card_types_file)
+    )
     assert (run(OFFSETS_STEM)["golden_set"], run(LABELS_STEM)["golden_set"]) == (digest, digest)
     assert run(LABELS_STEM)["markup_sentence_rule"] == "1"
     assert "markup_sentence_rule" not in run(OFFSETS_STEM)

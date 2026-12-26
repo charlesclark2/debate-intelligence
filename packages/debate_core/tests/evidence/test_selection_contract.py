@@ -246,7 +246,9 @@ def kinds(problems: tuple[GuardProblem, ...]) -> list[tuple[tuple[str | int, ...
 def selector(
     router: ScriptedModelRouter | FakeModelRouter | RecordReplayModelRouter, registry: PromptRegistry
 ) -> CardSelector:
-    return CardSelector(StructuredOutputGuard(router, registry))
+    """A selector at card.markup 1.1.0, whose offsets this file holds to the contract; the numbers of 2.0.0
+    are `test_labelled_markup.py`'s."""
+    return CardSelector(StructuredOutputGuard(router, registry), markup_version="1.1.0")
 
 
 # =============================================================================================
@@ -954,8 +956,8 @@ ROUTERS: dict[str, RouterFactory] = {
 }
 
 ANSWERED_AT: dict[str, str] = {"fake-router-fixture": "1.1.0", "replayed-cassette": "1.0.0"}
-"""The card prompt version each router's committed answers are for. The fixtures follow what `cut`
-runs (1.1.0 since v1-e09-t11); the cassettes stay the recording they are, at 1.0.0."""
+"""The card prompt version each router's committed answers are for. The fixtures are the
+last versions that answer by offset, 1.1.0; the cassettes stay the recording they are, at 1.0.0."""
 
 
 def round_trip_selector(router_name: str, registry: PromptRegistry) -> CardSelector:

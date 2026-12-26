@@ -303,6 +303,7 @@ MARKUP: Final = {
     ],
     "rationale": "The marks keep what the wetland does.",
 }
+"""An answer by offset: the last version that gives one, 1.1.0, is named where this is used."""
 
 
 @pytest.fixture(scope="module")
@@ -348,7 +349,7 @@ def test_card_markup_is_asked_about_the_cut_as_moved_and_joined_and_may_mark_the
 ) -> None:
     """The PM's ruling Q2 A: the passages and the paragraphs sent are the cut's, not the answer's. "Salt
     marshes" is in the words the move added, and "feed" in the hole."""
-    selector, selected, router = _select(registry, [answer(*answered), MARKUP])
+    selector, selected, router = _select(registry, [answer(*answered), MARKUP], markup_version="1.1.0")
     assert cut_text(selected.selection) == [P1]
 
     marked = asyncio.run(selector.mark_up(LOADED, selected, NEED))
@@ -394,7 +395,7 @@ def test_a_repaired_answer_is_moved_too(registry: PromptRegistry) -> None:
 
 def test_a_whole_paragraph_cut_is_asked_about_exactly_as_before(registry: PromptRegistry) -> None:
     """The recorded markup call of an unmoved cut keeps its cassette key."""
-    selector, selected, router = _select(registry, [answer((1, 0, 1, None)), MARKUP])
+    selector, selected, router = _select(registry, [answer((1, 0, 1, None)), MARKUP], markup_version="1.1.0")
     asyncio.run(selector.mark_up(LOADED, selected, NEED))
 
     assert edges_of(selected.selection) == [(1, 0, 1, None)]

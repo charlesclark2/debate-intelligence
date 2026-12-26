@@ -35,6 +35,7 @@ import golden_snapshots as snapshots  # noqa: E402
 from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
     CARD_SELECT_VERSION,
+    MARKUP_SENTENCE_RULES,
     CardSelector,
     takes_card_type,
 )
@@ -43,6 +44,7 @@ from debate_core.application.snapshot_service import SnapshotService  # noqa: E4
 from debate_core.application.structured_output import StructuredOutputGuard  # noqa: E402
 from debate_core.domain import AccessStatus, ProvenanceMode  # noqa: E402
 from debate_core.evidence.card_types import CardType  # noqa: E402
+from debate_core.evidence.sentences import split_sentences, split_words  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
 from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
 from debate_core.integrations.models.record_replay import RecordReplayModelRouter  # noqa: E402
@@ -60,7 +62,7 @@ HAIKU_4_5: Final = "anthropic.claude-haiku-4-5-20251001-v1:0"
 """The model card selection was routed to until 2026-12-03, for a world recorded before the move."""
 PINNED_VERSIONS: Final = (CARD_SELECT_VERSION, CARD_MARKUP_VERSION)
 """The `card.select` and `card.markup` versions `cut` runs, which a world is recorded at by default:
-1.1.0 since v1-e09-t11, so a run naming no version finds its answers."""
+so a run naming no version finds its answers."""
 BASELINE_VERSIONS: Final = ("1.0.0", "1.0.0")
 """The versions the committed baselines were recorded at (v1-e09-t03), no longer the pinned ones."""
 
@@ -146,17 +148,46 @@ class InventedCard:
         ]
         return answer
 
-    def markup_answer(self) -> dict[str, Any]:
-        return self._markup(self.model_underline, self.model_highlight)
+    def markup_answer(self, version: str = CARD_MARKUP_VERSION) -> dict[str, Any]:
+        """The markup as `card.markup` `version` answers it: by character offsets, or by number."""
+        offsets = self._markup(self.model_underline, self.model_highlight)
+        return self._by_number(offsets) if version in MARKUP_SENTENCE_RULES else offsets
 
-    def refused_markup_answer(self) -> dict[str, Any]:
+    def refused_markup_answer(self, version: str = CARD_MARKUP_VERSION) -> dict[str, Any]:
         """A markup answer the guard refuses: its one span lies in a paragraph the page does not have."""
+        where = (
+            {"first_sentence": 1, "last_sentence": 1, "first_word": 1, "last_word": 1}
+            if version in MARKUP_SENTENCE_RULES
+            else {"start_offset": 0, "end_offset": 4}
+        )
         return {
-            "spans": [
-                {"paragraph": 9, "start_offset": 0, "end_offset": 4, "style": "underline", "purpose": None}
-            ],
+            "spans": [{"paragraph": 9, **where, "style": "underline", "purpose": None}],
             "rationale": self.markup_rationale,
         }
+
+    def _by_number(self, answer: dict[str, Any]) -> dict[str, Any]:
+        """`answer`'s spans by word number, the words they touch whole: every paragraph is one sentence."""
+        spans = []
+        for span in answer["spans"]:
+            text = self.paragraphs[span["paragraph"] - 1]
+            [(first, last)] = split_sentences(text)
+            touched = [
+                number
+                for number, (start, end) in enumerate(split_words(text, first, last), start=1)
+                if start < span["end_offset"] and span["start_offset"] < end
+            ]
+            spans.append(
+                {
+                    "paragraph": span["paragraph"],
+                    "first_sentence": 1,
+                    "last_sentence": 1,
+                    "first_word": touched[0],
+                    "last_word": touched[-1],
+                    "style": span["style"],
+                    "purpose": span["purpose"],
+                }
+            )
+        return {"spans": spans, "rationale": answer["rationale"]}
 
     def reprompt_answer(self) -> dict[str, Any] | None:
         """The answer to `card.markup` 1.3.0's corrective call, when the card has one (v1-e09-t13)."""
@@ -414,8 +445,8 @@ def _record(
         answers = [
             *([card.refused_select_answer()] if card.repair_selection else []),
             card.select_answer(),
-            *([card.refused_markup_answer()] if card.repair_markup else []),
-            card.markup_answer(),
+            *([card.refused_markup_answer(versions[1])] if card.repair_markup else []),
+            card.markup_answer(versions[1]),
         ]
         reprompt = card.reprompt_answer()
         if reprompt is not None:

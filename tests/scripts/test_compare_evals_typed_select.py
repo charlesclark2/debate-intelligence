@@ -13,23 +13,26 @@ file's, with `card.select` 1.4.0 released.
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 from typing import Any
 
 import pytest
+from tests.scripts import test_compare_evals as untyped_gate
+from tests.scripts import test_compare_evals_golden_versions as golden_versions
 from tests.scripts.test_compare_evals import (
     CANDIDATE,
     CURRENT,
+    GOLDEN_VERSIONS,
     REPORTS,
     ce,
     gate,
-    invented_report,
     lock,
     manifest,
     summary_of,
     tree_files,
 )
-from tests.scripts.test_compare_evals_golden_versions import head_tree, main_tree, on_version_2
 
 from debate_core.application import card_selection
 from debate_core.evidence.explanations import LONG_EXPLANATION_REVISION
@@ -41,6 +44,62 @@ TYPED_CANDIDATE = f"{REPORTS}/typed-candidate.json"
 CHANGES = [ce.PROMOTED_FILE, CANDIDATE, TYPED_CANDIDATE]
 NO_TYPE, A_TYPE = "#### Cuts with no type", "#### Cuts with a type"
 UNCHANGED = "Unchanged from main"
+
+
+SPLIT = json.dumps({"cases": {"ld-901": "dev", "pf-901": "held-out"}}).encode()
+SPLIT_DIGEST = hashlib.sha256(SPLIT).hexdigest()
+"""Version 1's split here. The gate reads which golden cases are held-out from it (v1-e09-t65)."""
+
+
+def with_split(versions: dict[str, Any]) -> str:
+    """The versions file, version 1 having `SPLIT`."""
+    document = copy.deepcopy(versions)
+    document["versions"]["1"]["split_digest"] = SPLIT_DIGEST
+    return json.dumps(document)
+
+
+def select_text(version: str) -> str:
+    """A `card.select` file that guides link and no other type."""
+    return (
+        f"---\nprompt_id: card.select\nversion: {version}\n---\n"
+        '{% if card_type == "link" %}Card type: link.{% endif %}\n'
+    )
+
+
+TYPED_FILES: dict[str, Any] = {
+    **{f"prompts/card/select@{version}.md": select_text(version) for version in (TYPED, "1.5.0")},
+    ce.CARD_TYPES_FILE: {"cases": {"ld-901": {"card_type": "link"}, "pf-901": {"card_type": "link"}}},
+}
+"""The typed versions' text, and the types of the golden cases their reports score."""
+
+
+def scored(report: dict[str, Any], *cards: tuple[str, ...]) -> dict[str, Any]:
+    """`report` with a scored row for each of `cards`."""
+    report["cards"] = [
+        {"case_ids": list(card), "refused": [], "unsupported": [], "scores": {"selection_f1": 0.5}}
+        for card in cards
+    ]
+    return report
+
+
+def invented_report(**figures: Any) -> dict[str, Any]:
+    report = untyped_gate.invented_report(**{"split_digest": SPLIT_DIGEST, **figures})
+    return scored(report, ("ld-901",), ("pf-901",))
+
+
+def on_version_2(**figures: Any) -> dict[str, Any]:
+    report = golden_versions.on_version_2(**figures)
+    return scored(report, ("ld-901",), ("pf-901",), ("policy-901", "policy-902"))
+
+
+def main_tree(**files: Any) -> dict[str, Any]:
+    split = {ce.SPLIT_FILE: SPLIT, ce.GOLDEN_SETS_FILE: with_split(GOLDEN_VERSIONS)}
+    return golden_versions.main_tree(**TYPED_FILES | split | {CURRENT: invented_report()} | files)
+
+
+def head_tree(**files: Any) -> dict[str, Any]:
+    versions = {ce.GOLDEN_SETS_FILE: with_split(golden_versions.VERSIONS)}
+    return golden_versions.head_tree(**TYPED_FILES | versions | {CURRENT: invented_report()} | files)
 
 
 def typed_lock() -> str:
@@ -69,7 +128,10 @@ def typed_report(version: str = TYPED, **figures: Any) -> dict[str, Any]:
 
 
 def tree(**files: Any) -> dict[str, Any]:
-    return tree_files(**{ce.LOCK_FILE: typed_lock(), **files})
+    split = {ce.SPLIT_FILE: SPLIT, ce.GOLDEN_SETS_FILE: with_split(GOLDEN_VERSIONS)}
+    return tree_files(
+        **TYPED_FILES | split | {ce.LOCK_FILE: typed_lock(), CURRENT: invented_report()} | files
+    )
 
 
 def with_typed(**files: Any) -> dict[str, Any]:

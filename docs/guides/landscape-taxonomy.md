@@ -752,9 +752,14 @@ weekly run's image holds `v1-e32-t69`. A report already published is not made ag
 **Writing one.** Write for a debater who has never seen this file: say what the argument claims, not what
 the position is for or how cards are filed under it. **The name check reads every one of these lines**, in
 the report and in the school view, and no line is exempt. If a sentence holds a word that is also a
-school's name, a team code or a tournament of the caselist, that week's report is held, and the
-answer is to reword the sentence. A new wording is yours to approve, and is a taxonomy change like any
-other ([a patch bump](#bump-taxonomy_version)).
+school's name, a team code or a tournament of the caselist, that week's report is held. Follow the
+runbook's [held-week steps](../runbooks/landscape-report-from-the-cloud-run.md): read each hit in your
+terminal, and accept it only if it names no team. If it does name one, reword the sentence. A new wording
+is yours to approve, and is a taxonomy change like any other ([a patch bump](#bump-taxonomy_version)).
+
+**Expect the first Policy report with these lines to be held.** On 2026-12-26 a count over the newest reports
+found 4 of hspolicy26's new lines holding such a word, and none of hsld26's. Once accepted, the same lines do
+not hold a later week.
 
 ## Who reads each position: the school view
 

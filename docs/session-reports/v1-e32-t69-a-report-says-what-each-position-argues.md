@@ -25,9 +25,9 @@ there. The new lines add 118 bytes to that page; it was over the headroom withou
 1. **The scan had a gap, now closed.** It reads `schools.md` for file paths only, because that file names
    schools on purpose. A CP, topicality or theory position can have its line in `schools.md` alone, so a
    school named there would have been published. That line is now read for every name.
-2. **hspolicy26's first weekly report with these lines will probably be held.** A word in a description that
-   is also a team code, school or tournament is a hit, and every line is new, so no acceptance covers it.
-   The operator's count of 2026-12-26 found 4 such lines on hspolicy26 and none on hsld26.
+2. **The first hspolicy26 report from an image with these lines is likely to be held, for 4 lines. hsld26 has
+   none.** A word in a description that is also a team code, school or tournament is a hit, and every line is
+   new, so no acceptance covers it. By the PM's ruling the held-week steps handle it, with no code change.
 3. **20 descriptions read badly to a debater**, listed below for the coach. None was changed.
 
 ## Plan nodes
@@ -170,25 +170,32 @@ position deprecated.
 every name stays. The likely scan hits are counted before an image is built, as an operator follow-up and
 not part of ac3. The coach's wordings are a later taxonomy change, so none changed here.
 
-**The headroom.** The ruling also asks whether the heaviest page keeps the 10% headroom of
-`packages/debate_api/tests/test_landscape_pages.py`. It does not, and that file's figure is 25%, not 10%:
-`HEADROOM = 0.25`, from the PM's review of 2026-10-26, asked of the report's parts only.
+**The PM's second rulings of 2026-12-26, at `00576d9`.** ac3 closes on the operator's output, since its words
+are "within the page budget". The headroom is 25%, `HEADROOM = 0.25` in
+`packages/debate_api/tests/test_landscape_pages.py`; the 10% was a mistake. The heaviest report part is
+measured once more, and a part over 115,200 bytes goes to the new task and does not reopen ac3. The PM
+files a task to keep position pages inside the budget, before `v1-e32-t70`. The scan does not change.
 
-| Limit | Bytes | Heaviest page, 146,051 bytes |
-|---|---|---|
-| The budget | 153,600 | 7,549 under (4.9% free) |
-| 10% free | 138,240 | 7,811 over |
-| 25% free | 115,200 | 30,851 over |
+### For the position-page task: how fast the heaviest page grows
 
-- **The new lines are not the cause.** Without them the page is 145,933 bytes, over both limits already.
-- **The page is a position page**, which no headroom test covers. The output does not give the heaviest report
-  part, only that no part is over 146,051 bytes.
-- **The page is growing.** On the 2026-11-10 snapshot the largest page of any kind was 117,097 bytes
-  (`v1-e32-t57`, ac4). That is at least 28,836 bytes in five weeks, about 5,800 a week, against 7,549 left.
-  At that pace it passes the budget in one or two more weekly reports. This is an estimate from two
-  reports, and a quiet week adds less.
+hspolicy26's heaviest page, in bytes, with the 28,672 allowed for the frame:
+
+| Snapshot | Heaviest page | Left under 153,600 | Source |
+|---|---|---|---|
+| 2026-11-10 | 117,097, the largest of any kind | 36,503 | `v1-e32-t57`, ac4 |
+| 2026-12-15, as published | 145,933, a position page | 7,667 (5.0%) | The operator's block, 2026-12-26 |
+| 2026-12-15, with these lines | 146,051, the same kind of page | 7,549 (4.9%) | The same block |
+
+- **At least 28,836 bytes in five weeks, about 5,800 a week.** The November page's kind is not on record, so
+  the largest position page was then 117,097 bytes or less, and position pages grew by at least that much.
+- **At that pace the page passes the budget in one or two more weekly reports.** This is an estimate from two
+  reports. A quiet week adds less, and a change to the page's layout between them is not taken out.
+- **These lines are not the cause.** They add 118 bytes to that page.
 - **A page over the budget is named, not stopped** (the PM's ruling of 2026-11-07, `v1-e32-t57`), so the
   report still publishes.
+- `v1-e32-t70` would add a written summary to the same pages.
+
+### Other decisions
 
 - The line's opening words, `What it argues: `, are the same in both files. The scan knows the line in
   `schools.md` by them, and no other line of that file opens with them.
@@ -203,10 +210,11 @@ made again.
 
 ### ac3: the bytes added and the heaviest page
 
-Approved by the PM on 2026-12-26. The block reads the two stored files of hspolicy26,
+Approved by the PM on 2026-12-26, and again that day with two lines added, which print the heaviest report
+part. The block reads the two stored files of hspolicy26,
 2026-12-15, from the dev bucket into memory, adds the lines there, and measures the pages with the
-website's own code. It prints three lines: the bytes added, the heaviest page by kind (never its name) and
-the budget. It writes nothing to the bucket or the disk. It stops on a Wednesday, on a failed sign-in or
+website's own code. It prints four lines: the bytes added, the heaviest page by kind (never its name), the
+heaviest report part and the budget. It writes nothing to the bucket or the disk. It stops on a Wednesday, on a failed sign-in or
 read, and if the stored report was counted with another taxonomy version than this checkout's. Run here
 against a stand-in for `aws` and the made-up Policy bundle, it took 8 seconds and printed the figures
 above, and its added lines equalled the renderer's byte for byte.
@@ -288,6 +296,8 @@ def measure(report, schools):
     before, after = pages(report, schools), pages(new_report, new_schools)
     print(f"bytes added: report.md {added[0]:,}, schools.md {added[1]:,}")
     print(f"heaviest page: a {after[0]} page, {after[1]:,} bytes with the lines, {before[1]:,} without")
+    part = lambda text: max(len(one.body_html.encode()) + PAGE_FRAME_ALLOWANCE for one in render_report(text, "hspolicy26").parts)
+    print(f"heaviest report part: {part(new_report):,} bytes with the lines, {part(report):,} without")
     print(f"page budget: {PAGE_BUDGET:,} bytes, {'kept' if after[1] < PAGE_BUDGET else 'OVER THE BUDGET'}")
 
 
@@ -295,10 +305,10 @@ measure(stored("report.md"), stored("schools.md"))
 PY
 fi
 ```
-Success looks like three lines, `bytes added`, `heaviest page` and `page budget … kept`. Send the PM all
-three. On a line starting `STOP`, send that instead.
+Success looks like four lines, `bytes added`, `heaviest page`, `heaviest report part` and `page budget …
+kept`. Send the PM all four. On a line starting `STOP`, send that instead.
 
-**Result, run by the operator on 2026-12-26**
+**First result, run by the operator on 2026-12-26, before the two lines were added**
 
 ```text
 bytes added: report.md 7,955, schools.md 10,978
@@ -507,9 +517,12 @@ hit in the terminal, and accept only if none names a team.
 1. **The coach's wordings above** would be one taxonomy change, later, by the PM's ruling. The descriptions
    are also in the model stage's prompt, so that task should check what a new wording does to its recorded
    answers.
-2. **Position pages need a limit of their own.** The heaviest is 4.9% under the budget and growing.
-   `v1-e32-t57` left a split of position pages to a task of its own, and `v1-e32-t70` would add a written
-   summary to the same pages. I recommend settling the split before `v1-e32-t70` ships.
+2. **Position pages inside the budget** are a task the PM files, before `v1-e32-t70`. Its figures are under
+   "For the position-page task" above.
+3. **One sentence in the code's own notes is narrower than the ruling.** `landscape_scan.py`'s docstring says a
+   hit in one of these lines is answered by rewording the description. The held-week steps also allow
+   accepting it when it names no team. It changes nothing the scan does, and no code changed after the PM's
+   ruling, so it is left for the next task that edits the file.
 
 ## PM review
 

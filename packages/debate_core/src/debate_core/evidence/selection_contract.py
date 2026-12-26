@@ -425,7 +425,7 @@ class SecondAnswer(StrEnum):
     UNUSABLE = "unusable"
     """It and its one repair were both refused by the guard, so the first answer stands."""
     NOT_GIVEN = "not_given"
-    """The budget or the provider refused the call, so the first answer stands."""
+    """The budget or the provider refused the call, or a job's time ran out, so the first answer stands."""
 
 
 class MarkedAgain(DomainModel):

@@ -38,7 +38,7 @@ from typing import Final
 from pydantic import JsonValue
 
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError, UnreadableUsageLog
-from debate_core.application.errors import OutputProblem, ProviderError
+from debate_core.application.errors import OutOfTimeError, OutputProblem, ProviderError
 from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.application.structured_output import (
@@ -616,10 +616,11 @@ class CardSelector:
         `card.mark_again`: this call's own request, unchanged, and a note that every word was underlined.
         The accepted answer may be a repair's, or one whose long explanation was shortened, and the second
         is accepted by the same rules. It is kept when it leaves a word without underlining. When it does
-        not, when it and its repair are unusable, and when the budget or the provider refuses the call, the
-        first is kept whole. A version that checks its share has asked its second question already, so it is
-        asked no other. Whole sentences are judged last, on the answer kept: when growing them would
-        underline every word, the model's own underlining stands.
+        not, when it and its repair are unusable, when the budget or the provider refuses the call, and when
+        the caller's time runs out (:class:`~debate_core.application.errors.OutOfTimeError`), the first is
+        kept whole. A version that checks its share has asked its second question already, so it is asked no
+        other. Whole sentences are judged last, on the answer kept: when growing them would underline every
+        word, the model's own underlining stands.
         """
         snapshot_id = loaded.snapshot.snapshot_id
         if selected.snapshot_id != snapshot_id:
@@ -754,7 +755,13 @@ class CardSelector:
                 second = await accepted(again, full.prompt)
             except ModelOutputError:
                 return None, SecondAnswer.UNUSABLE
-            except (BudgetExceededError, UnpricedModelError, UnreadableUsageLog, ProviderError):
+            except (
+                BudgetExceededError,
+                UnpricedModelError,
+                UnreadableUsageLog,
+                ProviderError,
+                OutOfTimeError,
+            ):
                 return None, SecondAnswer.NOT_GIVEN
             if every_word(second.markup):
                 return None, SecondAnswer.EVERY_WORD_AGAIN

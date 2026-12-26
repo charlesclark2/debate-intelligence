@@ -12,7 +12,9 @@ The pipeline is the CLI's, unchanged. What a web job adds sits on two of its por
   outermost router, so a repair call follows the same rule as a first one.
 
 Each refusal is a :class:`~debate_core.application.errors.DomainError`, which `BatchCutService` records
-against its article and walks on from; every later article is then refused as well, so the walk ends.
+against its article and walks on from; every later article is then refused as well, so the walk ends. One
+exception: :class:`CutTookTooLong` during `card.mark_again` or its repair leaves the card already marked up,
+and the job delivers it (v1-e09-t58).
 
 **Unknown cost.** The usage log records a call when its answer arrives. A call that was cut off, that
 timed out or that failed in a way nobody expected leaves nothing there and may still be billed, and an
@@ -39,6 +41,7 @@ from debate_core.application.errors import (
     InvalidModelOutput,
     ModelAccessDenied,
     ModelRequestRejected,
+    OutOfTimeError,
     ProviderError,
     ProviderRateLimited,
 )
@@ -95,7 +98,7 @@ _NOT_BILLED: Final = (
 """A call refused before a model ran it. Anything else that ends a call without an answer may be billed."""
 
 
-class CutTookTooLong(DomainError):
+class CutTookTooLong(OutOfTimeError):
     """The job ran out of time: an article or a model call was not started, or a call was cut off."""
 
     def __init__(self) -> None:

@@ -12,7 +12,7 @@
 
 **Version 3 of the golden set is listed: 42 cases, 27 on dev and 15 on held-out.** Eight cards are repaired and eleven are
 added, each on the coach's word. Dev has four uniqueness cards, up from one, and held-out has four, up from two. The
-split was committed before any score on the new cards. No model was called and nothing was recorded.
+split was committed before any score on the new cards. This session called no model.
 
 **Version 3's baselines are recorded and committed:** dev's state on the dev split and prod's on both, three samples each, for $3.51. Every replay reproduces,
 no card was refused, and no text was unsupported. [The results](#version-3s-results), [the proposed floors](#the-floors-proposed-for-version-3) and
@@ -39,7 +39,7 @@ is why this branch waits.
 | ac2: the repairs and cards are in the next version, and the tests pass | PASS | `import_golden_card.py check --snapshots` → snapshots verified 42 of 42, evidence reproduced 42 of 42, clean. `label_golden_card.py --render-expected --check` → 42 compared, differ 0. The split and type of each new card are in `split.json` and `card_types.json`; all eleven grade selection and underlining. Tests: the last row and the affected set |
 | ac3: the rescored figures and the recordings needed are in `docs/data` | PASS | [`docs/data/golden-set-versions.md`](../data/golden-set-versions.md#version-3), with the recordings now made and [what is still needed](../data/golden-set-versions.md#what-version-3-still-needs) |
 | ac4: the key for pasted website lines refuses, by tests shown failing first, and the coach approved the lines | PASS | `test_a_website_line_is_not_removed` holds both refusals, and failed first against a version that refused nothing. `test_the_named_website_lines_come_out_and_the_marks_on_what_stays_do_not_move` compares the underlining and highlighting. The coach's yes to each card's exact lines was recorded in the commit "Record the coach's second-round answers", before the one that imported them |
-| Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | PASS | `@NODE@` |
+| Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | PASS | `659 passed in 17.56s` |
 
 ## Files changed
 
@@ -95,14 +95,14 @@ they were in it.
 
 | Check | Result |
 |---|---|
-| The affected set, `affected_tests.py --run --slow` | @AFF@ |
-| Left to the pull request's CI | @CI@ |
-| `tests/golden` and `tests/evals/card_spans`, whole | @GOLD@ |
+| The affected set, `affected_tests.py --run --slow` | 193 test files, 6,909 passed and 2 expected failures in 249 s; 13 slow tests passed |
+| Left to the pull request's CI | 6 files, 29 tests: `tests/smoke` and the CLI's `bucket_mode` |
+| `tests/golden` and `tests/evals/card_spans`, whole | 1,364 passed: 461, 323 and 580, in three parts run together |
 | `import_golden_card.py check --snapshots` | verified 42 of 42, reproduced 42 of 42, clean |
 | `label_golden_card.py --render-expected --check` | 42 compared, differ 0 |
 | Every report that should replay, from its saved answers | 41 of 41 reproduce |
-| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | @LINT@ |
-| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py` | @DOCS@ |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | clean; 0 errors; 24 contracts kept |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py` | OK |
 
 ## Deviations from the spec
 

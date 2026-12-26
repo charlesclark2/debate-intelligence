@@ -17,8 +17,8 @@ holds that.
 
 | | |
 |---|---|
-| Limit | 200 USD a month: two profiles' worth of the coach's ceiling, which is $100 a month in each profile, dev and prod (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-03) |
-| Notices | Actual spend above $100 (one profile's month), $160 and $200; forecast spend above $200. In dollars, by email to `notification_emails` (the coach's address, from the root's gitignored `terraform.tfvars`) |
+| Limit | 200 USD a month: two profiles' worth of the coach's ceiling, which is $100 a month in each environment, dev and prod, web cuts included (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-03) |
+| Notices | Actual spend above $100 (one environment's month), $160 and $200; forecast spend above $200. In dollars, by email to `notification_emails` (the coach's address, from the root's gitignored `terraform.tfvars`) |
 | Filter | Service AND usage type, below |
 
 AWS Budgets notifies; it never stops spend. What refuses a call is `models.budget_usd_monthly`

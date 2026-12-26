@@ -226,6 +226,7 @@ from debate_core.application.caselist_sync import (
 from debate_core.application.citation_service import CitationService
 from debate_core.application.claim_reading import ClaimReader
 from debate_core.application.crs_catalog import CrsCatalogRefreshing
+from debate_core.application.cut_jobs.coach import CuttingControl, CuttingSpend
 from debate_core.application.daily_preset_config import (
     DAILY_PRESETS_PATH,
     DailyPresetError,
@@ -301,6 +302,7 @@ from debate_core.application.search_index_publish import SearchIndexPublishServi
 from debate_core.application.search_index_refresh import SEARCH_INDEX_DIRECTORY, SearchIndexRefresh
 from debate_core.application.search_index_store_check import SearchIndexStoreCheck
 from debate_core.application.settings import (
+    EVIDENCE_BUCKET_SUFFIX,
     CaselistTokenBackend,
     ConfigurationError,
     Environment,
@@ -320,6 +322,7 @@ from debate_core.application.sync_runs import (
     SyncRunMonitor,
 )
 from debate_core.application.tub.accounts import AccountAdministration
+from debate_core.application.tub.removal import AccountRemoval
 from debate_core.application.verify_manifest import VerifyManifest
 from debate_core.domain import new_id
 from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
@@ -345,6 +348,7 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
     )
     from debate_core.application.caselist_login import ScheduledLogin, SecretText, TabroomPasswordSecret
     from debate_core.application.cite_choice import CiteChooser
+    from debate_core.application.ports.tub import AccountDirectory, AuditSink
     from debate_core.domain.model_contracts import (
         EmbeddingResponse,
         ModelParams,
@@ -352,6 +356,7 @@ if TYPE_CHECKING:  # pragma: no cover - imported for the type checker only; see 
         ModelResponse,
         RerankResponse,
     )
+    from debate_core.integrations.cut_jobs import DynamoDbCutJobStore
     from debate_core.integrations.discovery.feed_config import FeedConfig
     from debate_core.integrations.discovery.registry import ProviderRegistry
     from debate_core.integrations.docx_parser import DebateDocxParser
@@ -408,6 +413,9 @@ SERVICE_NAMES: Final[tuple[str, ...]] = (
     "search_index_publish",
     "search_index_store_check",
     "tub_account_administration",
+    "tub_account_removal",
+    "tub_cutting_control",
+    "tub_cutting_spend",
     "verify_manifest",
 )
 """Names of the services this container can build, for `debate-research doctor` to report."""
@@ -777,6 +785,11 @@ class SettingsNotConfigured(RuntimeError):
             "this ServiceContainer was built without a settings loader; pass "
             "settings_loader=load_settings, as debate_cli.app.root_callback does"
         )
+
+
+def _tub_accounts_profile(environment: str, profile: str | None) -> str:
+    """The coach's `TubAccounts` profile for `environment`, unless the command named another."""
+    return profile or f"debate-{environment}-tub-accounts"
 
 
 def _utc_now() -> datetime:
@@ -3447,32 +3460,99 @@ class ServiceContainer:
     def _build_tub_account_administration(
         self, environment: str, user_pool_id: str, profile: str | None
     ) -> AccountAdministration:
+        accounts_profile = _tub_accounts_profile(environment, profile)
+        return AccountAdministration(
+            directory=self._tub_directory(user_pool_id, accounts_profile),
+            audit=self._tub_audit(environment, accounts_profile),
+            clock=self.clock(),
+        )
+
+    def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
+        """`tub users remove`: the account, and its cuts in the job table and the bucket (`v1-e42-t09`).
+
+        Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
+        in an environment whose apply has not given `TubAccounts` the job table yet.
+        """
+
+        def build() -> AccountRemoval:
+            from debate_core.integrations.cognito import PILOT_REGION
+            from debate_core.integrations.cut_jobs import S3CutResultStore, build_result_bucket_client
+
+            accounts_profile = _tub_accounts_profile(environment, profile)
+            return AccountRemoval(
+                directory=self._tub_directory(user_pool_id, accounts_profile),
+                jobs=self._tub_cut_jobs(environment, accounts_profile),
+                results=S3CutResultStore(
+                    build_result_bucket_client(region=PILOT_REGION, profile=accounts_profile),
+                    bucket=f"debate-{environment}-tub-cuts-{EVIDENCE_BUCKET_SUFFIX}",
+                    profile=accounts_profile,
+                ),
+                audit=self._tub_audit(environment, accounts_profile),
+                clock=self.clock(),
+            )
+
+        return self.singleton("tub_account_removal", build)
+
+    def tub_cutting_control(self, environment: str, profile: str | None) -> CuttingControl:
+        """The coach's switch for web cuts in `environment` (`v1-e42-t09`), as `TubAccounts`."""
+
+        def build() -> CuttingControl:
+            accounts_profile = _tub_accounts_profile(environment, profile)
+            return CuttingControl(
+                switch=self._tub_cut_jobs(environment, accounts_profile),
+                audit=self._tub_audit(environment, accounts_profile),
+                clock=self.clock(),
+            )
+
+        return self.singleton("tub_cutting_control", build)
+
+    def tub_cutting_spend(
+        self, environment: str, names_from_pool: str | None, profile: str | None
+    ) -> CuttingSpend:
+        """What web cuts cost in `environment`, with usernames when a pool is named to look them up in."""
+
+        def build() -> CuttingSpend:
+            accounts_profile = _tub_accounts_profile(environment, profile)
+            return CuttingSpend(
+                tallies=self._tub_cut_jobs(environment, accounts_profile),
+                directory=self._tub_directory(names_from_pool, accounts_profile) if names_from_pool else None,
+            )
+
+        return self.singleton("tub_cutting_spend", build)
+
+    def _tub_directory(self, user_pool_id: str, accounts_profile: str) -> AccountDirectory:
+        from debate_core.integrations.cognito import CognitoAccountDirectory, build_cognito_admin_client
+
+        return CognitoAccountDirectory(
+            client=build_cognito_admin_client(profile=accounts_profile),
+            user_pool_id=user_pool_id,
+            profile=accounts_profile,
+        )
+
+    def _tub_audit(self, environment: str, accounts_profile: str) -> AuditSink:
         from debate_core.integrations.cloudwatch_audit import (
             ACCOUNT_CHANGES_STREAM,
             CloudWatchAuditSink,
             build_logs_client,
         )
-        from debate_core.integrations.cognito import (
-            PILOT_REGION,
-            CognitoAccountDirectory,
-            build_cognito_admin_client,
+        from debate_core.integrations.cognito import PILOT_REGION
+
+        return CloudWatchAuditSink(
+            client=build_logs_client(profile=accounts_profile, region=PILOT_REGION),
+            log_group=f"debate-{environment}-tub-audit",
+            log_stream=ACCOUNT_CHANGES_STREAM,
+            create_stream=False,
+            profile=accounts_profile,
         )
 
-        accounts_profile = profile or f"debate-{environment}-tub-accounts"
-        return AccountAdministration(
-            directory=CognitoAccountDirectory(
-                client=build_cognito_admin_client(profile=accounts_profile),
-                user_pool_id=user_pool_id,
-                profile=accounts_profile,
-            ),
-            audit=CloudWatchAuditSink(
-                client=build_logs_client(profile=accounts_profile, region=PILOT_REGION),
-                log_group=f"debate-{environment}-tub-audit",
-                log_stream=ACCOUNT_CHANGES_STREAM,
-                create_stream=False,
-                profile=accounts_profile,
-            ),
-            clock=self.clock(),
+    def _tub_cut_jobs(self, environment: str, accounts_profile: str) -> DynamoDbCutJobStore:
+        from debate_core.integrations.cognito import PILOT_REGION
+        from debate_core.integrations.cut_jobs import DynamoDbCutJobStore, build_dynamodb_client
+
+        return DynamoDbCutJobStore(
+            build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
+            table=f"debate-{environment}-tub-cut",
+            profile=accounts_profile,
         )
 
     def _aws_login_command(self) -> str:

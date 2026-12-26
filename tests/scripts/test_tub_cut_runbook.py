@@ -73,10 +73,10 @@ def test_no_block_deploys_or_updates_the_tubs_own_function() -> None:
 def test_no_block_applies_without_a_plan_somebody_has_read() -> None:
     applies = [block for block in blocks() if re.search(r"terraform\b.* apply\b", block)]
 
-    assert len(applies) == 4
+    assert len(applies) == 5
     for block in applies:
-        assert re.search(r"apply -input=false cut-worker(-function)?\.tfplan", block)
-        assert " plan " not in block
+        assert re.search(r"apply -input=false (cut-worker(-function)?|cutting-access)\.tfplan", block)
+        assert " plan -" not in block
 
 
 @pytest.fixture
@@ -135,8 +135,16 @@ class Pasted:
 
 
 def changing_blocks() -> list[str]:
-    """The blocks that apply, or point the function at another image, without the deploy script's refusal."""
-    return [block for block in blocks() if re.search(r"terraform\b.* apply\b|update-function-code", block)]
+    """The blocks that apply, or point the function at another image, without the deploy script's refusal.
+
+    `cutting_access_apply`, which only defines a function, is `tests/docs/test_cutting_access_runbook.py`'s.
+    """
+    return [
+        block
+        for block in blocks()
+        if re.search(r"terraform\b.* apply\b|update-function-code", block)
+        and not block.startswith("cutting_access_apply() (")
+    ]
 
 
 def test_the_runbooks_changing_blocks_are_the_four_applies_and_the_rollback() -> None:

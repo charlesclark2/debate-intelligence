@@ -13,8 +13,9 @@ and one of them is the student's sentence, so every call runs under
 :func:`~debate_core.integrations.secrets_manager.quiet_wire_log`. An error names the operation, the
 service and AWS's code, never a value.
 
-**Where requests go.** Only to AWS: the clients are built with `ignore_configured_endpoint_urls`, and
-with no profile, since both functions sign with their role.
+**Where requests go.** Only to AWS: the clients are built with `ignore_configured_endpoint_urls`. Both
+functions sign with their role and name no profile. The coach's commands (`v1-e42-t09`) sign with
+`debate-<env>-tub-accounts`, and an expired login says how to sign in again.
 """
 
 from __future__ import annotations
@@ -32,8 +33,14 @@ from botocore.exceptions import (
     BotoCoreError,
     ClientError,
     ConnectTimeoutError,
+    CredentialRetrievalError,
     EndpointConnectionError,
     NoCredentialsError,
+    PartialCredentialsError,
+    ProfileNotFound,
+    SSOTokenLoadError,
+    TokenRetrievalError,
+    UnauthorizedSSOTokenError,
 )
 
 from debate_core.application.cut_jobs.record import (
@@ -61,7 +68,12 @@ from debate_core.application.cut_jobs.spending import (
     submission_hour,
     team_refusal,
 )
-from debate_core.application.errors import StoreAccessDenied, StoreCredentialsExpired, StoreUnavailable
+from debate_core.application.errors import (
+    StoreAccessDenied,
+    StoreCredentialsExpired,
+    StoreProfileNotConfigured,
+    StoreUnavailable,
+)
 from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
@@ -69,6 +81,7 @@ from debate_core.integrations.secrets_manager import quiet_wire_log
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
 
 __all__ = [
+    "OWNER_INDEX",
     "RESULT_PREFIX",
     "DynamoDbClient",
     "DynamoDbCutJobStore",
@@ -92,6 +105,14 @@ _CONFIG: Final = {
     "retries": {"total_max_attempts": 3, "mode": "standard"},
 }
 
+OWNER_INDEX: Final = "owner-created-at"
+"""The table's one index: each job's keys by its owner and when it was made (`modules/tub_cut`)."""
+
+_JOB_PARTITION: Final = "JOB#"
+
+_PLACE_TRIES: Final = 5
+"""How often an account's place is read again when a cut of its own changed it. It has one at a time."""
+
 _COLLISION_WAITS: Final = (0.05, 0.1, 0.2, 0.4)
 """Seconds before a transaction that met another on the same item is sent again."""
 
@@ -100,6 +121,8 @@ _NEVER_SENT: Final = (EndpointConnectionError, ConnectTimeoutError, NoCredential
 
 _MAX_MANIFEST_BYTES: Final = 4 * 1024 * 1024
 """A manifest of one card is some tens of kilobytes; one past this is not one."""
+
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 
 _DOCX_TYPE: Final = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -112,7 +135,7 @@ type _Item = Mapping[str, Mapping[str, Any]]
 
 
 class DynamoDbClient(Protocol):
-    """The three DynamoDB calls a cut job makes."""
+    """The DynamoDB calls a cut job makes, and the two more that removing an account does."""
 
     def get_item(self, **arguments: Any) -> Mapping[str, Any]: ...
 
@@ -120,13 +143,19 @@ class DynamoDbClient(Protocol):
 
     def transact_write_items(self, **arguments: Any) -> Mapping[str, Any]: ...
 
+    def query(self, **arguments: Any) -> Mapping[str, Any]: ...
+
+    def delete_item(self, **arguments: Any) -> Mapping[str, Any]: ...
+
 
 class ResultBucketClient(Protocol):
-    """The two S3 calls a cut's result needs."""
+    """The S3 calls a cut's result needs."""
 
     def get_object(self, **arguments: Any) -> Mapping[str, Any]: ...
 
     def put_object(self, **arguments: Any) -> Mapping[str, Any]: ...
+
+    def delete_object(self, **arguments: Any) -> Mapping[str, Any]: ...
 
 
 class LambdaClient(Protocol):
@@ -135,14 +164,14 @@ class LambdaClient(Protocol):
     def invoke(self, **arguments: Any) -> Mapping[str, Any]: ...
 
 
-def build_dynamodb_client(*, region: str) -> DynamoDbClient:
-    """A DynamoDB client signed with the function's role."""
-    return cast(DynamoDbClient, _client("dynamodb", region))
+def build_dynamodb_client(*, region: str, profile: str | None = None) -> DynamoDbClient:
+    """A DynamoDB client signed with the function's role, or on the coach's Mac with `profile`."""
+    return cast(DynamoDbClient, _client("dynamodb", region, profile=profile))
 
 
-def build_result_bucket_client(*, region: str) -> ResultBucketClient:
-    """An S3 client signed with the function's role."""
-    return cast(ResultBucketClient, _client("s3", region))
+def build_result_bucket_client(*, region: str, profile: str | None = None) -> ResultBucketClient:
+    """An S3 client signed with the function's role, or on the coach's Mac with `profile`."""
+    return cast(ResultBucketClient, _client("s3", region, profile=profile))
 
 
 def build_lambda_client(*, region: str) -> LambdaClient:
@@ -154,11 +183,14 @@ def build_lambda_client(*, region: str) -> LambdaClient:
     return cast(LambdaClient, _client("lambda", region, retries={"total_max_attempts": 1}))
 
 
-def _client(service: str, region: str, **changes: Any) -> object:
+def _client(service: str, region: str, *, profile: str | None = None, **changes: Any) -> object:
     # The botocore-stubs installed here do not list ignore_configured_endpoint_urls (as in
     # debate_core.integrations.sns), and no boto3-stubs package covers these services.
     config = Config(ignore_configured_endpoint_urls=True, **{**_CONFIG, **changes})  # pyright: ignore[reportCallIssue, reportArgumentType]
-    session: Any = boto3.session.Session(region_name=region)
+    try:
+        session: Any = boto3.session.Session(profile_name=profile, region_name=region)
+    except ProfileNotFound:
+        raise StoreProfileNotConfigured(profile, setting="--profile") from None
     return session.client(service, config=config)
 
 
@@ -182,10 +214,16 @@ class DynamoDbCutJobStore:
     """
 
     def __init__(
-        self, client: DynamoDbClient, *, table: str, sleep: Callable[[float], None] = time.sleep
+        self,
+        client: DynamoDbClient,
+        *,
+        table: str,
+        profile: str | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._client = client
         self._table = table
+        self._profile = profile
         self._sleep = sleep
 
     # The switch and the tallies ---------------------------------------------------------------------
@@ -418,6 +456,71 @@ class DynamoDbCutJobStore:
             job, end, condition="#state = :before", values={":before": {"S": CutState.QUEUED.value}}
         )
 
+    # What removing an account does --------------------------------------------------------------------
+
+    def jobs_of(self, account: str) -> tuple[str, ...]:
+        """Read from the owner index, whose items hold a job's keys and nothing a student typed."""
+        found: list[str] = []
+        page: dict[str, Any] = {}
+        while True:
+            with self._translated("Query"):
+                answer = self._client.query(
+                    TableName=self._table,
+                    IndexName=OWNER_INDEX,
+                    KeyConditionExpression="#owner = :account",
+                    ExpressionAttributeNames={"#owner": "owner"},
+                    ExpressionAttributeValues={":account": {"S": account}},
+                    **page,
+                )
+            found.extend(str(item["pk"]["S"]).removeprefix(_JOB_PARTITION) for item in answer["Items"])
+            if not answer.get("LastEvaluatedKey"):
+                return tuple(found)
+            page = {"ExclusiveStartKey": answer["LastEvaluatedKey"]}
+
+    def keep_from_cutting(self, account: str, *, now: datetime, until: datetime) -> datetime | None:
+        """Take the account's one place for no job, so that `create` finds it held.
+
+        What was read is what is replaced: a job made in between changes the place, and then it is read
+        again. The place keeps until when its last job may run, for a removal that is run a second time.
+        """
+        for _ in range(_PLACE_TRIES):
+            place = self._item(_place_key(account)) or {}
+            held_by, was_running = place.get("held_by"), place.get("may_run_until")
+            may_run_until = place.get("busy_until") if held_by else was_running
+            values = {":until": _moment(until), ":expires": _expiry(until + timedelta(days=1))}
+            sets = "SET busy_until = :until, expires_at = :expires"
+            if may_run_until is not None:
+                sets += ", may_run_until = :running"
+                values[":running"] = dict(may_run_until)
+            if held_by is not None:
+                sets += " REMOVE held_by"
+                unchanged = "held_by = :held AND busy_until = :running"
+                values[":held"] = dict(held_by)
+            elif was_running is not None:
+                unchanged = "attribute_not_exists(held_by) AND may_run_until = :running"
+            else:
+                unchanged = "attribute_not_exists(held_by) AND attribute_not_exists(may_run_until)"
+            with self._translated("UpdateItem"):
+                try:
+                    self._client.update_item(
+                        TableName=self._table,
+                        Key=_place_key(account),
+                        UpdateExpression=sets,
+                        ConditionExpression=unchanged,
+                        ExpressionAttributeValues=values,
+                    )
+                except ClientError as refused:
+                    if _code(refused) != "ConditionalCheckFailedException":
+                        raise
+                    continue
+            over = _moment_of(may_run_until) if may_run_until is not None else None
+            return over if over is not None and over > now else None
+        raise StoreUnavailable("UpdateItem", self._table, "the account's cuts kept changing")
+
+    def delete_job(self, job_id: str) -> None:
+        with self._translated("DeleteItem"):
+            self._client.delete_item(TableName=self._table, Key=_key(job_id))
+
     def _end(self, job: CutJob, end: CutJobEnd, *, condition: str, values: Mapping[str, Any]) -> bool:
         written = _end_attributes(end)
         ended = {
@@ -504,7 +607,7 @@ class DynamoDbCutJobStore:
 
     @contextmanager
     def _translated(self, operation: str) -> Generator[None]:
-        with _translated(operation, self._table):
+        with _translated(operation, self._table, self._profile):
             yield
 
 
@@ -516,7 +619,7 @@ _SWITCH: Final = _composed("SWITCH", "CUTTING")
 
 
 def _key(job_id: str) -> dict[str, Any]:
-    return _composed(f"JOB#{job_id}", "JOB")
+    return _composed(f"{_JOB_PARTITION}{job_id}", "JOB")
 
 
 def _place_key(account: str) -> dict[str, Any]:
@@ -550,15 +653,21 @@ def _tally_of(item: _Item) -> Tally:
         committed_microusd=number("committed"),
         held_microusd=number("held"),
         at_full_price=number("at_full_price"),
-        held_until=(
-            datetime.fromtimestamp(number("held_until") / 1000, UTC) if "held_until" in item else None
-        ),
+        held_until=(_moment_of(item["held_until"]) if "held_until" in item else None),
     )
 
 
 def _moment(at: datetime) -> dict[str, str]:
-    """An instant, in whole milliseconds since 1970."""
-    return {"N": str(round(at.timestamp() * 1000))}
+    """An instant, in whole milliseconds since 1970, cut short and never rounded up.
+
+    A job reserves in the day it was made and settles in the day it reads back, so a moment before
+    midnight must not come back as midnight. Integers throughout: a float would round it again.
+    """
+    return {"N": str((at - _EPOCH) // timedelta(milliseconds=1))}
+
+
+def _moment_of(number: Mapping[str, Any]) -> datetime:
+    return datetime.fromtimestamp(int(number["N"]) / 1000, UTC)
 
 
 def _item_of(job: CutJob) -> dict[str, Any]:
@@ -633,7 +742,7 @@ def _job_of(item: _Item) -> CutJob:
         return str(item[name]["S"]) if name in item else None
 
     def moment(name: str) -> datetime | None:
-        return datetime.fromtimestamp(int(item[name]["N"]) / 1000, UTC) if name in item else None
+        return _moment_of(item[name]) if name in item else None
 
     created_at = moment("created_at")
     if created_at is None:
@@ -670,12 +779,13 @@ def _job_of(item: _Item) -> CutJob:
 class S3CutResultStore:
     """:class:`~debate_core.application.ports.cut_jobs.CutResultStore` on one private bucket."""
 
-    def __init__(self, client: ResultBucketClient, *, bucket: str) -> None:
+    def __init__(self, client: ResultBucketClient, *, bucket: str, profile: str | None = None) -> None:
         self._client = client
         self._bucket = bucket
+        self._profile = profile
 
     def write(self, job_id: str, *, manifest: bytes, document: bytes) -> None:
-        with _translated("PutObject", self._bucket):
+        with _translated("PutObject", self._bucket, self._profile):
             for name, body, kind in (
                 ("card.docx", document, _DOCX_TYPE),
                 ("card.json", manifest, "application/json"),
@@ -690,7 +800,7 @@ class S3CutResultStore:
         S3 answers "no such key" only to a role that may list the bucket. The tub's may not, so to it a
         missing result is an access refusal, raised as a store error.
         """
-        with _translated("GetObject", self._bucket):
+        with _translated("GetObject", self._bucket, self._profile):
             try:
                 answer = self._client.get_object(
                     Bucket=self._bucket, Key=f"{RESULT_PREFIX}{job_id}/card.json"
@@ -704,6 +814,12 @@ class S3CutResultStore:
         if len(content) > _MAX_MANIFEST_BYTES:
             raise StoreUnavailable("GetObject", self._bucket, "a result longer than one card")
         return content
+
+    def delete(self, job_id: str) -> None:
+        """Delete both files. S3 answers a file that is not there as one it deleted."""
+        with _translated("DeleteObject", self._bucket, self._profile):
+            for name in ("card.docx", "card.json"):
+                self._client.delete_object(Bucket=self._bucket, Key=f"{RESULT_PREFIX}{job_id}/{name}")
 
 
 class LambdaCutWorkerStarter:
@@ -753,8 +869,18 @@ def _code(error: ClientError) -> str:
     return str(error.response.get("Error", {}).get("Code", ""))
 
 
+_NO_LOGIN: Final = (
+    CredentialRetrievalError,
+    NoCredentialsError,
+    PartialCredentialsError,
+    SSOTokenLoadError,
+    TokenRetrievalError,
+    UnauthorizedSSOTokenError,
+)
+
+
 @contextmanager
-def _translated(operation: str, resource: str) -> Generator[None]:
+def _translated(operation: str, resource: str, profile: str | None = None) -> Generator[None]:
     """Run one AWS call: nothing of it in botocore's logs, and its failure as a `StoreError`."""
     try:
         with quiet_wire_log():
@@ -762,9 +888,24 @@ def _translated(operation: str, resource: str) -> Generator[None]:
     except ClientError as error:
         code = _code(error)
         if code in _DENIED:
-            raise StoreAccessDenied(operation, resource) from error
+            raise StoreAccessDenied(operation, resource, hint=_no_grant_hint(profile)) from error
         if code in _NOT_SIGNED_IN:
-            raise StoreCredentialsExpired(hint=None) from error
+            raise StoreCredentialsExpired(hint=_login_hint(profile)) from error
         raise StoreUnavailable(operation, resource, code or "an unknown response") from error
+    except _NO_LOGIN as error:
+        raise StoreCredentialsExpired(hint=_login_hint(profile)) from error
     except BotoCoreError as error:
         raise StoreUnavailable(operation, resource, type(error).__name__) from error
+
+
+def _login_hint(profile: str | None) -> str | None:
+    return f"aws sso login --profile {profile}" if profile else None
+
+
+def _no_grant_hint(profile: str | None) -> str | None:
+    if profile is None:
+        return None
+    return (
+        f"the profile {profile} is signed in but may not do this yet. Its permission comes with "
+        "v1-e42-t09's apply in this environment (docs/runbooks/cut-worker.md)"
+    )

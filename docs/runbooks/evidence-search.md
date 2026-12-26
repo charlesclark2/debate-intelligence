@@ -486,8 +486,8 @@ keys, deploy again (step 8) so a running environment picks them up.
 
 ## Step 7 — Sign in to the new permission sets
 
-The deploy script runs as `TubDeployer`, and the coach's `tub users` commands (`v1-e39-t05`) as
-`TubAccounts`. Add four profiles; the prod pair works once prod is applied in step 11.
+The deploy script runs as `TubDeployer`, and the coach's `tub users` and `tub cutting` commands
+(`v1-e39-t05`, `v1-e42-t09`) as `TubAccounts`. Add four profiles; the prod pair works once prod is applied in step 11.
 
 **Operator command** (expected runtime ~3 min)
 Where: your Mac, in `~/.aws/config`
@@ -699,7 +699,9 @@ aws iam simulate-principal-policy --policy-source-arn "$ACCOUNTS" \
   --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
 ```
 Success looks like: `allowed` on the deployer's own function and the accounts set's
-`AdminCreateUser`; `implicitDeny` on everything else.
+`AdminCreateUser`; `implicitDeny` on everything else. What `TubAccounts` may do to a student's web cuts is
+limited by the item's key, and [the cut worker's runbook](cut-worker.md#the-read-back-one-read-allowed-one-refused)
+checks it with one allowed and one refused read.
 
 ## Step 10 — Sign in on dev, and record the managed login's asset hosts
 

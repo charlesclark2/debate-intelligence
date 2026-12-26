@@ -282,27 +282,28 @@ LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "::1"})
 """The host names an endpoint on this machine may be spelled with."""
 
 DAILY_BUDGET_BACKSTOP_USD: Final = 10.0
-"""The fixed backstop on one day's model spend in each profile, in USD (v1-e05-t22).
+"""The most one environment's models may cost in a day, in USD: the command line and web cuts together.
+
+Neither can see what the other spent, so each has a fixed share (ADR-0021 (2), v1-e42-t09): web cuts'
+is `WEB_CUT_CAPS`, $2 in dev and $3 in prod, and the command line's is `models.budget_usd_daily`, $8 and
+$7. `test_settings_environments.py` checks that the committed and built-in profiles make exactly this.
 
 A day may spend what its month has accrued (`models.budget_usd_monthly` x d / N, the BudgetGuard's
-month-to-date allowance), and this holds it to $10 whatever has carried forward, so a runaway
-command late in a month cannot spend the unspent balance in one day
-(`docs/process/branching-and-environments.md`, "Model spend"). `models.budget_usd_daily` is it: the
-committed and built-in dev and prod profiles set exactly this, which `test_settings_environments.py`
-checks. An operator can still set a lower value, or a higher one, through
-`DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine, and `config show` names where it came from.
-It replaced dev's fixed $2 and prod's fixed $3 a day.
+month-to-date allowance), and the daily figure is a fixed backstop on that whatever has carried
+forward (v1-e05-t22), so a runaway command late in a month cannot spend the unspent balance in one day
+(`docs/process/branching-and-environments.md`, "Model spend"). An operator can still set a lower value,
+or a higher one, through `DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine, and `config show` names
+where it came from.
 """
 
 MONTHLY_MODEL_BUDGET_CEILING_USD: Final = 100.0
-"""The coach's ceiling on model spend in each profile, in USD a calendar month (2026-12-03).
+"""The coach's ceiling on model spend in each environment, in USD a calendar month (2026-12-03).
 
-`models.budget_usd_monthly` holds a month to it, in America/Chicago (v1-e05-t15), and a day to what
-it has accrued by then, under the $10 backstop (:data:`DAILY_BUDGET_BACKSTOP_USD`, v1-e05-t22). Both
-bundled profiles, dev and prod, set exactly this (v1-e05-t21). No committed profile sets a model
-budget above it, which `test_settings_environments.py` checks. The account's total is two profiles'
-worth, $200, and that is what the AWS Budgets alarm (v1-e05-t16) watches: what AWS bills, which no
-one machine's usage log can see.
+The command line and web cuts share it as they share the day (:data:`DAILY_BUDGET_BACKSTOP_USD`): web
+cuts have $10 of it in dev and $30 in prod, and `models.budget_usd_monthly` is the rest, $90 and $70.
+That setting holds a month to it, in America/Chicago (v1-e05-t15), and a day to what it has accrued by
+then (v1-e05-t22). The account's total is two environments' worth, $200, and that is what the AWS
+Budgets alarm (v1-e05-t16) watches: what AWS bills, which no one machine's usage log can see.
 """
 
 RESERVED_SETTING_PATTERNS: Final = ("providers.*_api_key", "providers.*_token")
@@ -750,7 +751,7 @@ class ProviderSettings(SettingsGroup):
             "Claude API key, for routes on provider anthropic_api (v1-e05-t23). From the environment, "
             "the .env, or in dev ~/.debate-research/dev.env (v1-e05-t25), in that order; prod's per-user "
             "file refuses it, since prod's routes do not use anthropic_api. Never committed, never logged. "
-            "Its spend limit is set in the Claude Console to match models.budget_usd_monthly."
+            "Its spend limit is set in the Claude Console to match dev's models.budget_usd_monthly."
         ),
     )
 
@@ -1367,7 +1368,7 @@ class ModelSettings(SettingsGroup):
             "unset is no limit. Enforced by the BudgetGuard (debate_core.application.budget, "
             "v1-e05-t07) against the day's usage log, beside the month-to-date allowance that "
             "budget_usd_monthly sets: a day may spend what the month has accrued, but never more "
-            "than this (v1-e05-t22). Dev's and prod's are $10. With a limit, a model with no price "
+            "than this (v1-e05-t22). Dev's is $8 and prod's $7. With a limit, a model with no price "
             "in config/model_pricing.yaml is refused rather than treated as free."
         ),
     )
@@ -1748,8 +1749,8 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.dev.yaml"),
-                "budget_usd_daily": DAILY_BUDGET_BACKSTOP_USD,
-                "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
+                "budget_usd_daily": 8.0,
+                "budget_usd_monthly": 90.0,
             },
         },
         Environment.PROD: {
@@ -1760,8 +1761,8 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.prod.yaml"),
-                "budget_usd_daily": DAILY_BUDGET_BACKSTOP_USD,
-                "budget_usd_monthly": MONTHLY_MODEL_BUDGET_CEILING_USD,
+                "budget_usd_daily": 7.0,
+                "budget_usd_monthly": 70.0,
             },
         },
         Environment.TEST: {

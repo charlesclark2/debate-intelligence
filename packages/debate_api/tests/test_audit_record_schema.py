@@ -25,6 +25,7 @@ from typing import Any, Final
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
+from debate_core.application.cut_jobs.coach import CuttingControl
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
 from debate_core.application.cut_jobs.service import CutJobService, CutRequest
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
@@ -38,6 +39,7 @@ from debate_core.application.tub.audit import (
     AuditRecord,
 )
 from debate_core.application.tub.identity import Role, TemporaryPassword
+from debate_core.application.tub.removal import AccountRemoval
 from debate_core.application.tub.sessions import Session
 from debate_core.domain.landscape_pages import LandscapePage
 from debate_core.testing.fakes.cut_jobs import (
@@ -62,6 +64,10 @@ ACTIONS: Final = (
     "account-removed",
     "email-second-factor-allowed",
     "email-second-factor-withdrawn",
+    "card-cutting-allowed",
+    "card-cutting-withdrawn",
+    "cutting-turned-on",
+    "cutting-turned-off",
     "backup-email-added",
     "backup-email-removed",
     "authenticator-registered",
@@ -196,6 +202,9 @@ class Directory:
     def create(self, username: str, temporary_password: TemporaryPassword) -> str:
         return SUBJECT
 
+    def has_group(self, group: str) -> bool:
+        return True
+
     def add_to_group(self, username: str, group: str) -> None: ...
 
     def remove_from_group(self, username: str, group: str) -> None: ...
@@ -242,7 +251,7 @@ def session() -> Session:
 
 
 def every_action() -> dict[str, AuditRecord]:
-    """One record per action. The coach's eight and the four access records come from the code that
+    """One record per action. The coach's twelve and the four access records come from the code that
     writes them; the student's four account records are built as `account_page.py` and `sign_in.py`
     build theirs (the actor's own subject, as actor and account), since driving those flows here
     would only repeat `v1-e39-t05`'s tests, whose records `FakeAuditSink` already validates."""
@@ -258,9 +267,20 @@ def every_action() -> dict[str, AuditRecord]:
     accounts.reset(USERNAME)
     accounts.disable(USERNAME)
     accounts.enable(USERNAME)
-    accounts.remove(USERNAME)
+    AccountRemoval(
+        directory=Directory(),
+        jobs=InMemoryCutJobStore(),
+        results=InMemoryCutResultStore(),
+        audit=sink,
+        clock=lambda: NOW,
+    ).remove(USERNAME)
     accounts.set_email_second_factor(USERNAME, allowed=True)
     accounts.set_email_second_factor(USERNAME, allowed=False)
+    accounts.set_cutting(USERNAME, allowed=True)
+    accounts.set_cutting(USERNAME, allowed=False)
+    switch = CuttingControl(switch=InMemoryCutJobStore(), audit=sink, clock=lambda: NOW)
+    switch.turn(on=True)
+    switch.turn(on=False)
     access = AccessAuditService(audit=sink, clock=lambda: NOW)
     access.searched(session(), 7)
     access.card_viewed(session(), "hsld26", f"{1:064x}")

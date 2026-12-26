@@ -57,6 +57,9 @@ locals {
   function_role_name           = "${var.name_prefix}-function"
   function_role_policy_name    = "${var.name_prefix}-function"
   evidence_bucket_name         = split(":::", var.evidence_bucket_arn)[1]
+  cut_table_name               = split(":table/", var.cut_worker.job_table_arn)[1]
+  cut_result_bucket_name       = split("/", split(":::", var.cut_worker.job_objects_arn)[1])[0]
+  cut_worker_function_name     = split(":function:", var.cut_worker.function_arn)[1]
   repository_images_kept       = 5
   lambda_web_adapter_port      = 8080
   lambda_web_adapter_readiness = "/healthz"
@@ -245,10 +248,17 @@ locals {
       },
       # ADR-0021's additions for a student's cut (v1-e42-t08), whole. No model permission: the worker
       # calls the models. No delete: that is v1-e42-t04's, with the code that uses it.
+      # ConditionCheckItem reads nothing back: a submission's transaction checks the coach's switch
+      # without writing it (v1-e42-t09).
       {
-        Sid      = "CreateReadAndUpdateCutJobs"
-        Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
+        Sid    = "CreateReadAndUpdateCutJobs"
+        Effect = "Allow"
+        Action = [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:ConditionCheckItem",
+        ]
         Resource = var.cut_worker.job_table_arn
       },
       {
@@ -337,6 +347,8 @@ resource "aws_lambda_function" "pilot" {
   # read from Parameter Store by name at cold start.
   # TUB_EARLIER_SEASONS (v1-e39-t18) is set only when earlier_seasons names a season, so a module
   # that offers none plans the same function as before it existed.
+  # The three TUB_CUT_ names (v1-e42-t09) let the app serve web cutting; without all three it answers
+  # every cut page "not found". They open nothing: the coach's switch and the card-cutting group do.
   environment {
     variables = merge({
       TUB_ENVIRONMENT              = var.environment
@@ -348,6 +360,9 @@ resource "aws_lambda_function" "pilot" {
       TUB_COOKIE_KEYS_PARAMETER    = aws_ssm_parameter.cookie_keys.name
       TUB_EVIDENCE_BUCKET          = local.evidence_bucket_name
       TUB_AUDIT_LOG_GROUP          = aws_cloudwatch_log_group.audit.name
+      TUB_CUT_TABLE                = local.cut_table_name
+      TUB_CUT_RESULT_BUCKET        = local.cut_result_bucket_name
+      TUB_CUT_WORKER_FUNCTION      = local.cut_worker_function_name
       AWS_LWA_PORT                 = tostring(local.lambda_web_adapter_port)
       AWS_LWA_READINESS_CHECK_PATH = local.lambda_web_adapter_readiness
       }, length(var.earlier_seasons) > 0 ? {

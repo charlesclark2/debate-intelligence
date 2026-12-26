@@ -109,6 +109,7 @@ from debate_core.application.errors import (
 from debate_core.application.federated_search_types import SearchOutcome
 from debate_core.application.landscape_model_stage import ModelStageInterrupted
 from debate_core.application.query_expansion import UnknownExpansionChoice
+from debate_core.application.tub.removal import AccountRemovalNotFinished
 from debate_core.domain import SearchStatus
 from debate_core.domain.discovery import ProviderOutcome
 
@@ -169,15 +170,20 @@ A landscape run whose model stage one of these stopped
 that :data:`RETRYABLE_PROVIDER_FAILURES` stopped is a `3` (`v1-e32-t32`).
 """
 
-STOPPED_BY_A_STORE: tuple[type[DomainError], ...] = (TakedownPreflightFailed, RemovalIncomplete)
+STOPPED_BY_A_STORE: tuple[type[DomainError], ...] = (
+    TakedownPreflightFailed,
+    RemovalIncomplete,
+    AccountRemovalNotFinished,
+)
 """Errors a service raises *from* a store failure, whose own advice is to run the command again.
 
-`caselist remove` and `unsuppress` wrap what stopped them, so the store's failure arrives as the
-wrapper's `__cause__`. When that cause is on :data:`RETRYABLE_STORE_FAILURES`, the run ends with
-`RETRIEVAL_FAILURE` like the bare failure would; any other cause keeps it a `DOMAIN_FAILURE`.
+`caselist remove`, `unsuppress` and `tub users remove` wrap what stopped them, so the store's failure
+arrives as the wrapper's `__cause__`. When that cause is on :data:`RETRYABLE_STORE_FAILURES`, the run
+ends with `RETRIEVAL_FAILURE` like the bare failure would; any other cause keeps it a `DOMAIN_FAILURE`.
 :class:`~debate_core.application.caselist.removal_service.RemovalCompletedUnlogged` is deliberately
 not here: the removal finished, and running it again would log zero counts, so it is an outcome a
-person deals with, not something to retry.
+person deals with, not something to retry. So is `tub users remove` waiting for a cut to be over: no
+store failed, and it is a `DOMAIN_FAILURE` until that time.
 """
 
 

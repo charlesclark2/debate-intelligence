@@ -23,6 +23,9 @@
 # v1-e42-t08's ac2 and ac6 as well: what ADR-0021 adds to the function's role and to TubDeployer for the
 # cut worker, entry by entry. The worker's own role is in ../../tub_cut/tests.
 #
+# v1-e42-t09's ac7: what TubAccounts gains for the coach's cutting commands, statement by statement, and
+# that the tub function's role still deletes nothing.
+#
 # No real student name, username or email appears here (task spec: forbidden). The account id,
 # user names and addresses below are invented.
 
@@ -242,6 +245,8 @@ variables {
     "dynamodb:UpdateItem"   = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
     "dynamodb:Query"        = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"]
     "lambda:InvokeFunction" = ["arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"]
+    # The check of the coach's switch inside a submission's transaction: v1-e42-t09.
+    "dynamodb:ConditionCheckItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
     "s3:ListBucket" = [
       "arn:aws:s3:::debate-dev-evidence-a7508de8",
     ]
@@ -427,8 +432,20 @@ run "function_role_starts_the_cut_worker_and_calls_no_model" {
     condition = toset(flatten([
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
       [for action in flatten([statement.Action]) : action if startswith(action, "dynamodb:")]
-    ])) == toset(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"])
-    error_message = "The function may read, create and update a job and query the owner index. It may not scan, and it deletes nothing until v1-e42-t04."
+    ])) == toset(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem", "dynamodb:Query"])
+    error_message = "The function may read, create and update a job, check the coach's switch and query the owner index. It may not scan, and it deletes nothing until v1-e42-t04."
+  }
+}
+
+run "function_role_deletes_nothing" {
+  # v1-e42-t09 ac7. The coach's removal deletes as TubAccounts, never as the function on the internet.
+  assert {
+    condition = [
+      for action in flatten([
+        for statement in jsondecode(aws_iam_role_policy.function.policy).Statement : flatten([statement.Action])
+      ]) : action if strcontains(lower(action), "delete") || strcontains(lower(action), "batchwrite") || strcontains(lower(action), "partiql")
+    ] == []
+    error_message = "The function's role holds no delete of any kind: not a job, not a result, not a log and not an account."
   }
 }
 
@@ -724,6 +741,11 @@ run "user_pool_admits_only_coach_created_accounts_with_totp" {
     condition     = aws_cognito_user_group.email_second_factor.name == "email-second-factor" && aws_cognito_user_group.email_second_factor.user_pool_id == aws_cognito_user_pool.pilot.id
     error_message = "The pool has the email-second-factor group the app and tub users read (PM ruling, 2026-10-19)."
   }
+
+  assert {
+    condition     = aws_cognito_user_group.card_cutting.name == "card-cutting" && aws_cognito_user_group.card_cutting.user_pool_id == aws_cognito_user_pool.pilot.id
+    error_message = "The pool has the card-cutting group the app and tub users read (ADR-0021, v1-e42-t09)."
+  }
 }
 
 run "user_pool_has_no_sms_and_nothing_beyond_a_username_and_an_optional_email" {
@@ -952,6 +974,18 @@ run "function_has_the_settings_adr_0019_gives_it" {
       aws_lambda_function.pilot.environment[0].variables["AWS_LWA_PORT"] == "8080"
     )
     error_message = "The app takes its origin and the login host from configuration, and the Web Adapter checks /healthz on 8080."
+  }
+
+  assert {
+    # v1-e42-t09: names, not ARNs. The app keeps cutting closed unless it has all three.
+    condition = {
+      for name, value in aws_lambda_function.pilot.environment[0].variables : name => value if startswith(name, "TUB_CUT_")
+      } == {
+      TUB_CUT_TABLE           = "debate-dev-tub-cut"
+      TUB_CUT_RESULT_BUCKET   = "debate-dev-tub-cuts-a7508de8"
+      TUB_CUT_WORKER_FUNCTION = "debate-dev-tub-cut"
+    }
+    error_message = "The function is told the job table, the result bucket and the cut worker by name, and nothing else about cutting."
   }
 
   assert {
@@ -1219,10 +1253,16 @@ run "deployer_can_push_and_update_its_own_function_and_nothing_else" {
       for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
       alltrue([
         for resource in flatten([statement.Resource]) :
-        resource == aws_cognito_user_pool.pilot.arn || resource == aws_cloudwatch_log_stream.account_changes.arn
+        contains([
+          aws_cognito_user_pool.pilot.arn,
+          aws_cloudwatch_log_stream.account_changes.arn,
+          var.cut_worker.job_table_arn,
+          var.cut_worker.owner_index_arn,
+          var.cut_worker.job_objects_arn,
+        ], resource)
       ])
     ])
-    error_message = "TubAccounts acts on its own pool and its own audit stream only."
+    error_message = "TubAccounts acts on its own pool, its own audit stream, and its own environment's job table, owner index and cut results only."
   }
 
   assert {
@@ -1268,6 +1308,130 @@ run "deployer_can_push_and_update_its_own_function_and_nothing_else" {
   assert {
     condition     = length(aws_ssoadmin_account_assignment.deployers) == 1 && length(aws_ssoadmin_account_assignment.accounts) == 1
     error_message = "The named maintainer is assigned both sets."
+  }
+}
+
+run "accounts_reaches_the_cut_jobs_by_the_keys_its_commands_use" {
+  # v1-e42-t09 ac7, against the table in v1-e42-t03's report (section 5), statement by statement.
+  # The coach's credentials must not read a student's sentence (a JOB# item) or change a counter (a
+  # SPEND# item).
+  variables {
+    identity_center_instance_arn = "arn:aws:sso:::instance/ssoins-mock"
+    identity_store_id            = "d-mock000000"
+    accounts_user_names          = ["maintainer"]
+  }
+
+  assert {
+    condition = [
+      for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
+      statement.Sid
+      ] == [
+      "ManageAccountsInItsOwnPool",
+      "RecordAccountChangesInTheAuditLog",
+      "ReadTheCuttingSwitchCountersAndPlaces",
+      "SetTheCuttingSwitchAndKeepAnAccountFromCutting",
+      "FindAnAccountsCutJobsByTheOwnerIndex",
+      "DeleteARemovedAccountsCutJobs",
+      "DeleteARemovedAccountsCutResults",
+    ]
+    error_message = "TubAccounts holds its two statements and the five for cutting, and no other."
+  }
+
+  assert {
+    condition = jsonencode([
+      for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
+      statement if statement.Sid == "ReadTheCuttingSwitchCountersAndPlaces"
+      ]) == jsonencode([{
+        Sid      = "ReadTheCuttingSwitchCountersAndPlaces"
+        Effect   = "Allow"
+        Action   = "dynamodb:GetItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["SWITCH", "SPEND#*", "HOLD#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+        }
+    }])
+    error_message = "TubAccounts reads the switch, the counters and the places, and never a job, which holds a student's sentence."
+  }
+
+  assert {
+    condition = jsonencode([
+      for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
+      statement if statement.Sid == "SetTheCuttingSwitchAndKeepAnAccountFromCutting"
+      ]) == jsonencode([{
+        Sid      = "SetTheCuttingSwitchAndKeepAnAccountFromCutting"
+        Effect   = "Allow"
+        Action   = "dynamodb:UpdateItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["SWITCH", "HOLD#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+        }
+    }])
+    error_message = "TubAccounts sets the switch and an account's place, and never a counter or a job."
+  }
+
+  assert {
+    # Query on the index's own ARN, alone, and in no other statement.
+    condition = jsonencode([
+      for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
+      statement
+      if anytrue([for action in flatten([statement.Action]) : contains(["dynamodb:Query", "dynamodb:Scan"], action)])
+      ]) == jsonencode([{
+        Sid      = "FindAnAccountsCutJobsByTheOwnerIndex"
+        Effect   = "Allow"
+        Action   = "dynamodb:Query"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"
+    }])
+    error_message = "TubAccounts queries the owner index, which holds keys only, and never the table; and it scans nothing."
+  }
+
+  assert {
+    # Every delete outside the pool: a job's record, answering with none of it, and a job's files.
+    condition = jsonencode([
+      for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
+      statement
+      if anytrue([for action in flatten([statement.Action]) : strcontains(action, "Delete") && !startswith(action, "cognito-idp:")])
+      ]) == jsonencode([
+      {
+        Sid      = "DeleteARemovedAccountsCutJobs"
+        Effect   = "Allow"
+        Action   = "dynamodb:DeleteItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"
+        Condition = {
+          "ForAllValues:StringLike" = { "dynamodb:LeadingKeys" = ["JOB#*"] }
+          Null                      = { "dynamodb:LeadingKeys" = "false" }
+          StringEqualsIfExists      = { "dynamodb:ReturnValues" = "NONE" }
+        }
+      },
+      {
+        Sid      = "DeleteARemovedAccountsCutResults"
+        Effect   = "Allow"
+        Action   = "s3:DeleteObject"
+        Resource = "arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*"
+      },
+    ])
+    error_message = "TubAccounts deletes a job's record, never a counter or the switch, and objects under the cut bucket's jobs/ alone."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
+      [for action in flatten([statement.Action]) : action if !startswith(action, "cognito-idp:")]
+      ])) == toset([
+      "logs:PutLogEvents",
+      "dynamodb:GetItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:Query",
+      "dynamodb:DeleteItem",
+      "s3:DeleteObject",
+    ])
+    error_message = "TubAccounts reads no result, writes no job, lists no bucket and starts no worker."
+  }
+
+  assert {
+    condition     = length(aws_ssoadmin_permission_set.accounts[0].description) <= 700 && strcontains(aws_ssoadmin_permission_set.accounts[0].description, "ADR-0021")
+    error_message = "The set's description says what it does for cutting, within Identity Center's 700 characters."
   }
 }
 

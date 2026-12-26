@@ -202,6 +202,7 @@ def arguments(tmp_path: Path) -> dict[str, tuple[object, ...]]:
         "backend: CaselistTokenBackend": tuple(CaselistTokenBackend),
         "environment: str": ("test",),
         "user_pool_id: str": ("us-east-1_planted",),
+        "names_from_pool: str | None": (None, "us-east-1_planted"),
         "season: str": ("hsxx25",),
         "profile: str | None": (None,),
         "model_expansion: bool": (False, True),

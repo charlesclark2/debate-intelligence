@@ -1257,21 +1257,23 @@ def profile_settings(environment: str, tmp_path: Path, monkeypatch: pytest.Monke
 
 
 @pytest.mark.parametrize(
-    ("environment", "model_id", "smallest_ceiling", "largest_ceiling", "to_spare"),
+    ("environment", "model_id", "smallest_ceiling", "largest_ceiling", "daily_limit", "to_spare"),
     [
         (
             "dev",
             "claude-sonnet-5-5",
             SONNET_5_5_OUTPUT_CEILING + 0.000126,
             LARGEST_GOLDEN_CARD_CEILING_ON_5_5,
-            9.542816,
+            8.0,
+            7.542816,
         ),
         (
             "prod",
             "anthropic.claude-sonnet-4-6",
             SONNET_4_6_OUTPUT_CEILING + 0.000189,
             LARGEST_GOLDEN_CARD_CEILING,
-            9.314224,
+            7.0,
+            6.314224,
         ),
     ],
 )
@@ -1280,6 +1282,7 @@ async def test_the_largest_card_call_on_each_profile_s_route_fits_its_daily_limi
     model_id: str,
     smallest_ceiling: float,
     largest_ceiling: float,
+    daily_limit: float,
     to_spare: float,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1290,7 +1293,6 @@ async def test_the_largest_card_call_on_each_profile_s_route_fits_its_daily_limi
     cent more than that, so the figure is the guard's own and not only arithmetic. Prod's card.select
     goes on complex_reasoning's Sonnet 4.6; dev's on a route of its own, Sonnet 5.5 (v1-e09-t12).
     """
-    daily_limit = 10.0
     settings = profile_settings(environment, tmp_path, monkeypatch)
     prompt = card_call_of(LARGEST_GOLDEN_CARD_CALL_BYTES)
     committed_pricing = ModelPricing.load(REPOSITORY_ROOT / "config" / "model_pricing.yaml")
@@ -1331,7 +1333,9 @@ async def test_the_largest_card_call_on_each_profile_s_route_fits_its_daily_limi
 # ---------------------------------------------------------------------------------------------
 
 PROFILE_LIMITS = BudgetLimits(per_day_usd=10.0, per_month_usd=100.0)
-"""Each committed profile's limits: a $10 backstop on the day and $100 a month (v1-e05-t22)."""
+"""A whole environment's $10 a day and $100 a month (v1-e05-t22), which the worked figures below use.
+
+A committed profile sets less, since web cuts have a share of both (v1-e42-t09)."""
 
 OCTOBER_FIRST_MORNING = datetime(2026, 10, 1, 15, 0, tzinfo=UTC)
 """10:00 CDT on 2026-10-01: day 1 of a 31-day month."""

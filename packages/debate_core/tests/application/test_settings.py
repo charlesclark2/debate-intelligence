@@ -577,10 +577,9 @@ def test_the_committed_profiles_give_dev_and_prod_their_own_data_dir_routing_fil
 
     assert development.storage.data_dir != production.storage.data_dir
     assert development.models.routing_file != production.models.routing_file
-    # Both: $100 a month in each profile (v1-e05-t21), and a $10 backstop on the day under what the
-    # month has accrued (v1-e05-t22).
-    assert (development.models.budget_usd_daily, production.models.budget_usd_daily) == (10.0, 10.0)
-    assert (development.models.budget_usd_monthly, production.models.budget_usd_monthly) == (100.0, 100.0)
+    # Their figures, and that they leave web cuts their share, are test_settings_environments.py's.
+    assert development.models.budget_usd_daily != production.models.budget_usd_daily
+    assert development.models.budget_usd_monthly != production.models.budget_usd_monthly
 
 
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")

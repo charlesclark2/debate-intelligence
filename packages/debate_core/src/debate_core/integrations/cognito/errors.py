@@ -5,6 +5,7 @@ Every call the Cognito adapters make runs inside :func:`mapped_cognito_errors`, 
 
 * `UserNotFoundException`: `NotFound("account", <username>)`, or `TokenRefused` from a
   token-authorized call.
+* `ResourceNotFoundException` where the caller says which `group` it asked about: `GroupNotFound`.
 * `UsernameExistsException`: `AlreadyExists("account", <username>)`.
 * `CodeMismatchException`, `ExpiredCodeException`, `EnableSoftwareTokenMFAException`:
   `CodeRefused`.
@@ -50,7 +51,7 @@ from debate_core.application.errors import (
     StoreProfileNotConfigured,
     StoreUnavailable,
 )
-from debate_core.application.ports.tub import CodeRefused, TokenRefused
+from debate_core.application.ports.tub import CodeRefused, GroupNotFound, TokenRefused
 
 __all__ = ["GRANTS_ARE_LISTED_IN", "THE_USER_POOL", "mapped_cognito_errors", "translate_cognito_error"]
 
@@ -69,6 +70,7 @@ def mapped_cognito_errors(
     *,
     profile: str | None = None,
     username: str | None = None,
+    group: str | None = None,
     token_authorized: bool = False,
     code_kind: str = "authenticator",
 ) -> Generator[None, None, None]:
@@ -81,6 +83,7 @@ def mapped_cognito_errors(
             operation,
             profile=profile,
             username=username,
+            group=group,
             token_authorized=token_authorized,
             code_kind=code_kind,
         ) from error
@@ -92,6 +95,7 @@ def translate_cognito_error(
     *,
     profile: str | None = None,
     username: str | None = None,
+    group: str | None = None,
     token_authorized: bool = False,
     code_kind: str = "authenticator",
 ) -> DomainError:
@@ -103,6 +107,7 @@ def translate_cognito_error(
             operation,
             profile=profile,
             username=username,
+            group=group,
             token_authorized=token_authorized,
             code_kind=code_kind,
         )
@@ -129,6 +134,7 @@ def _translate_code(
     *,
     profile: str | None,
     username: str | None,
+    group: str | None,
     token_authorized: bool,
     code_kind: str,
 ) -> DomainError:
@@ -136,6 +142,8 @@ def _translate_code(
         return CodeRefused(code_kind)
     if token_authorized and code in {"NotAuthorizedException", "UserNotFoundException"}:
         return TokenRefused("the access token is no longer accepted")
+    if code == "ResourceNotFoundException" and group is not None:
+        return GroupNotFound(group)
     if code == "UserNotFoundException":
         return NotFound("account", username or "?")
     if code == "UsernameExistsException":

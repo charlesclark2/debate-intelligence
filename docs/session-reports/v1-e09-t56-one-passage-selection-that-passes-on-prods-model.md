@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t56-one-passage-selection-that-passes-on-prods-model` |
-| Session status | IN PROGRESS: both steps are built, switched off, with their words locked and their rules committed; the second look's recording waits for the PM's go <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: both steps are built, switched off, with their words locked and their rules committed; the PM has given the go for the second look's three dev samples, and the operator records them next <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -17,13 +17,12 @@ model call.
 * **Both steps are built and switched off,** with their pass rules committed and their words released, locked and listed as `evaluation_only`:
   the trim, `card.trim` 1.0.0, for cuts that run too long, and the second look, `card.extend` 2.0.0, for cuts that are too short.
   The coach wants both fixed before students cut on the web.
-* **The second look is recorded first,** once the PM says go. [Its two commands](#operator-follow-ups) are written and not ready to run.
-  If it misses its rule, I stop and report.
+* **The second look is recorded first.** The PM gave the go for three dev samples on 2026-12-26, and [the block](#operator-follow-ups) is ready for the
+  operator. If any condition misses, I stop and report.
 * **Either step may miss on dev.** Sonnet 4.6 has never been asked the second look's question. Most of what the trim can gain is on two cards, and
   Sonnet 4.6 has chosen the wrong half of one of them both times ([the main risk](#the-main-risk)).
 * **Every dev score here that includes `ld-016` uses its committed label,** 1,096 words. The coach now ends that card at about 808, so a right cut of it
   scores lower than it should until `v1-e09-t39` changes the label. No score is adjusted.
-* **One question is open,** and it needs an answer before anything is recorded: [when a label overrules the model's numbers](#one-question-before-the-first-recording).
 
 ## The proposal
 
@@ -282,6 +281,9 @@ The worst case is the budget guard's own pricing, run on every trim call with it
 | 2026-12-26 | PM | The second look is recorded first. If it misses, stop and report: no other wording without a ruling, and no trim recording until the PM says so |
 | 2026-12-26 | Coach | `ld-016` ends before the paragraphs on other minerals, at about 808 words |
 | 2026-12-26 | PM | The rule is scored by the committed label, 1,096 words. `ld-016` is also reported against the 808-word end, for information only |
+| 2026-12-26 | PM | Whenever the numbers and the labels disagree, code ends the card at the last part labelled argument or setup on that side, never inside the first cut. The report counts it by kind. This replaces the narrower ruling on "repeats" and "elsewhere" above |
+| 2026-12-26 | PM | The caps become $2.05 for each dev sample and $3.45 for the coach's own cuts, $18.70 in all |
+| 2026-12-26 | PM | The go for the second look's three dev samples, in one block. If conditions 1 to 6 and 8 hold, also for the coach's own 20 cuts, once. Then stop: no markup, trim or held-out recording without a new go |
 | 2026-12-26 | PM | Each recording command carries a daily limit of $30 and a monthly limit of $120 for that command only. No config changes |
 
 ## Addendum: the cuts that are too short
@@ -414,9 +416,12 @@ The answer, for an invented cut of paragraphs 9 to 10:
 
 **What the code does with the answer:**
 
-* **It takes the two numbers,** unless they take in a part the model itself labelled "repeats" or "elsewhere". Then the card stops at the last part labelled
-  argument or setup before that stop, and never inside the first cut. The report counts how often.
-* **Any other disagreement between the numbers and the labels is only counted.** The numbers stand.
+* **The card ends where the labels put it,** at the last part labelled argument or setup on each side, before any "repeats" or "elsewhere", and never inside the
+  first cut. That is where the prompt tells the model to put its two numbers.
+* **Where a number says something else, the labels still decide.** The report counts each such end by kind: the number took in a "repeats" or "elsewhere" part, ended
+  on an "aside", ended on a paragraph with no label, or stopped short of a part labelled argument or setup.
+* **The fourth kind makes a card longer than the model's number,** never shorter. The PM's ruling covers any disagreement, so the labels win there too. Its count is
+  given apart, so its effect can be seen.
 * **It is asked only where `card.select` 1.1.0 named one passage,** and refuses to run beside another version.
 
 ### Its pass rule
@@ -444,22 +449,7 @@ from the same saved cuts:
 * **They ask more than Sonnet 4.6 has shown.** Its 1.1.1 and 1.2.0 answers fail. The Sonnet 5.6 looks pass conditions 1 to 6.
 * **The figures were set after seeing those stand-ins,** on these same cards. Held-out is the real test.
 * **Reported, not judged:** `ld-016`, `policy-014` and `policy-003` by name, `ld-016` against the coach's 808-word end, how often an answer could not be
-  used, how often a label stopped the card short of the model's own numbers, how often the two disagree at all, and cost.
-
-### One question before the first recording
-
-**The PM's ruling and the amended spec differ on when a label overrules the model's two numbers.**
-
-| | Code stops at the last argument or setup part when |
-|---|---|
-| The ruling on the addendum, which is what is built | The numbers take in a part labelled "repeats" or "elsewhere" |
-| The spec, as amended on dev the same day, and its new ac6 | The numbers and the labels disagree |
-
-The two differ on answers that take in an "aside" at the end, or paragraphs with no label at all. As built, those numbers stand and the answer is counted. Under the
-spec, the card would end at the last part labelled argument or setup, and an answer that lengthened the cut and labelled nothing would leave it as it was.
-
-**I recommend the spec's reading.** The prompt already tells the model to end the card there, so nothing is added that it did not call argument or setup. It is a small
-change with its tests. It has to be settled first, because changing it after a recording would be choosing on the result.
+  used, how often the labels and not the model's number set an end, by kind, and cost.
 
 ### How the two steps go to held-out
 
@@ -478,16 +468,15 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 
 | Step | Calls | Expected | Worst case | Cap |
 |---|---|---|---|---|
-| Second look, dev, three samples | 36 | $0.67 | $2.02 a sample, every call and repair at its limit | $2.00 a sample |
-| The coach's own cuts, one sample, only if conditions 1 to 6 hold | 19 | $0.38 | $3.40 | $3.40 |
+| Second look, dev, three samples | 36 | $0.67 | $2.02 a sample, every call and repair at its limit | $2.05 a sample |
+| The coach's own cuts, one sample, only if conditions 1 to 6 hold | 19 | $0.38 | $3.40 | $3.45 |
 | Underlining, dev, three samples, only if conditions 1 to 7 hold | Up to 36 | $1.20 | About $1.20 a sample if every call is repaired | $1.50 a sample |
 | Held-out, both steps, one sample | Up to 20 | $0.70 | About $4.60, by my estimate | $4.60 |
-| **In all** | | **About $2.95** | | **$18.50** |
+| **In all** | | **About $2.95** | | **$18.70** |
 
 * **The first two worst cases are the budget guard's own pricing,** with the 2,048-token limit. I ran the finished commands offline on the saved cuts, with a
   stand-in for the model. They assume that every answer fails, that every repair lists ten of the longest error messages, and that each call costs its limit.
-* **Both are a little over their caps,** by $0.018 a sample, where I had estimated $1.97, and by $0.0005 for the coach's cuts. With the errors a bad answer really
-  gives, they are $1.96 and $3.31. I would keep both caps. At the very worst the guard refuses a last call and the run stops, and what it has paid for is reused.
+* **The PM raised both caps to cover this,** from $2.00 and $3.40. With the errors a bad answer really gives, the figures are $1.96 and $3.31.
 * **The other two are estimates.** I work them out again from the real cuts and article sizes before writing each command.
 * **Each step stops the ones after it if it fails.** `ld-013` is not asked twice, because the coach's cut and prod's are the same there.
 
@@ -525,10 +514,10 @@ All seven were answered on 2026-12-26 ([the rulings](#rulings)).
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal, and a ruling before anything is built | PASS | [The proposal](#the-proposal), [the addendum](#addendum-the-cuts-that-are-too-short) and [the rulings](#rulings). Each step was built after its ruling |
-| ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing. `test_labelled_second_look.py`: 14 of 28 failed against one with no stop, no limit and no check of what it is asked about. All pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and `card.extend` 2.0.0 and changes no entry. No pin moves |
+| ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing. `test_labelled_second_look.py`: 14 of 28 failed against one with no stop, no limit and no check of what it is asked about, and 5 of 31 against the narrower label rule the PM then widened. All pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and `card.extend` 2.0.0 and changes no entry. No pin moves |
 | ac3: recorded on Sonnet 4.6 and read once against the rule | NOT RUN | Needs the PM's go. Both rules are committed: `short_cut_rule.py` and `trim_rule.py` in `tests/evals/card_spans` |
 | ac5: the gate refuses a pinned card prompt its class's named report did not measure, and today's manifest gets the same verdict | PASS | The `test_compare_evals*` files, with the cases for this shown failing first. The gate's verdict against `origin/main` is unchanged, a pass |
-| ac6: the second look built as ruled, its committed rule with the one-sample limit, and each step's dev result | NOT RUN | Built, with tests shown failing first, and the one-sample limit is in the rule. Open: [which disagreements a label settles](#one-question-before-the-first-recording), and every result |
+| ac6: the second look built as ruled, its committed rule with the one-sample limit, and each step's dev result | NOT RUN | Built as ruled, with tests shown failing first, and the one-sample limit is in the rule. The results wait for the recordings |
 | ac4: the decision recorded, and the pins moved together if one passed | NOT RUN | Follows ac3 |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS so far | The whole folder was run: 724 passed in 20 s |
 
@@ -555,7 +544,7 @@ All seven were answered on 2026-12-26 ([the rulings](#rulings)).
 
 | Check | Result |
 |---|---|
-| `tests/evals/card_spans`, the three `test_compare_evals*` files, and `debate_core`'s card, selection, cut and model tests | 2,499 passed in 27 s |
+| `tests/evals/card_spans`, the three `test_compare_evals*` files, and `debate_core`'s card, selection, cut and model tests | 2,502 passed in 45 s, on a busy machine |
 | `ruff check`, `ruff format --check`, `lint-imports` (24 contracts), `check_thin_handlers.py`, `lock_prompts.py --check` | Pass |
 | `pyright`, whole project | 0 errors |
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | Pass; 813 files, 748 tasks |
@@ -566,7 +555,8 @@ All seven were answered on 2026-12-26 ([the rulings](#rulings)).
 
 **Planted breaks:** 11 in the gate, 12 in the trim and 8 in its evaluation, 31 in all. The tests caught 29 at first. The two they missed (a typed pin's
 report beside a new step, and a broken cut left uncounted) each have a test now, and both are caught. The second look, its evaluation and its rule had 19 more.
-The tests caught 18 at first. The miss was a coach's passage that runs past `ld-016`'s new end, and it has a test now.
+The tests caught 18 of them at first. The miss was a coach's passage that runs past `ld-016`'s new end, and it has a test now.
+The widened label rule and its counts had 9 more, all caught.
 
 ## Files changed
 
@@ -592,7 +582,7 @@ corrected after a recording.
 
 ## Deviations from the spec
 
-None in what is built. [One question](#one-question-before-the-first-recording) is open, where the spec and the PM's ruling differ.
+None in what is built. The spec still names the caps of $2.00, $3.40 and $18.50. The PM raised them on 2026-12-26 to $2.05, $3.45 and $18.70.
 
 **Synced twice on 2026-12-26.** The first sync, to `42d6e46`, was the one the PM asked for. Dev then gained the PM's update of this spec and `v1-e09-t45`, which changes
 the script the recordings run, so I synced again to `9dc5c3f`. Three files conflicted, each because both tasks added an option in the same place, and both options are kept.
@@ -611,8 +601,6 @@ the script the recordings run, so I synced again to `9dc5c3f`. Three files confl
   its cuts are not trimmed, so the gate would refuse the pair until someone rules on it. I chose the refusal over letting an unmeasured step pass.
 * **The two steps still cannot run together.** A cutter given both is refused, because nothing has measured the two together. I build that for the one
   held-out recording, once both have passed on dev.
-* **A label decides only where the PM ruled that it does,** at a "repeats" or "elsewhere" part the numbers take in. A disagreement of any other kind is counted
-  and changes nothing.
 * **The answers about the coach's own cuts reuse sample 1's folder,** so `ld-013`, where the two cuts are the same, is not paid for twice.
 
 ## Operator follow-ups
@@ -620,33 +608,20 @@ the script the recordings run, so I synced again to `9dc5c3f`. Three files confl
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-**Neither command is ready to run.** Each waits for its own go from the PM.
+**Ready to run, by the PM's go of 2026-12-26: the second look on dev, three samples.** One block runs them one after another. It asks 36 questions in all, with at
+most 36 repairs, stops at the first failure, and runs nothing if any sample already exists.
 
-**1. The second look on dev, three samples, one command each.** This is sample 1. Samples 2 and 3 are the same with `N=2` and `N=3`. Each asks 12 questions, with
-at most 12 repairs, and pays for nothing else.
-
-* **Cap:** $2.00 a sample. **Worst case:** $2.02. **Expected:** about $0.22.
-* **Success:** the last line is `record exit=0`. I then read the answers back and apply conditions 1 to 6, and 8 as far as the cuts show it.
+* **Cap:** $2.05 a sample. **Worst case:** $2.02 a sample. **Expected:** about $0.67 in all.
+* **Success:** the last line is `SUCCESS: all three samples of the second look are recorded`.
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t56-one-passage-selection-that-passes-on-prods-model
-N=1; T=${HOME}/.debate-intelligence/t56-second-look; B=${HOME}/.debate-intelligence/prod-baseline-golden-2/cassettes
-if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${B} ]; then echo "STOP: the saved prod answers are not at ${B}"; elif [ -e ${T}/dev-sample-${N} ]; then echo "STOP: ${T}/dev-sample-${N} exists; a sample needs a fresh folder"; else env DEBATE_MODELS__BUDGET_USD_DAILY=30 DEBATE_MODELS__BUDGET_USD_MONTHLY=120 uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 2 --split dev --sample ${N} --select-version 1.1.0 --extend-version 2.0.0 --cuts-only --routing-file config/model_routing.prod.yaml --reuse ${B} --cassettes ${T}/dev-sample-${N}/cassettes --detail ${T}/detail; echo "record exit=$?"; fi
+T=${HOME}/.debate-intelligence/t56-second-look; B=${HOME}/.debate-intelligence/prod-baseline-golden-2/cassettes
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif [ ! -d ${B} ]; then echo "STOP: the saved prod answers are not at ${B}"; elif [ -e ${T}/dev-sample-1 ] || [ -e ${T}/dev-sample-2 ] || [ -e ${T}/dev-sample-3 ]; then echo "STOP: a sample is already recorded, in part or whole, in ${T}; nothing was run"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else DONE=0; for N in 1 2 3; do echo "== sample ${N} of 3"; if env DEBATE_MODELS__BUDGET_USD_DAILY=30 DEBATE_MODELS__BUDGET_USD_MONTHLY=120 uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 2.05 --split dev --sample ${N} --select-version 1.1.0 --extend-version 2.0.0 --cuts-only --routing-file config/model_routing.prod.yaml --reuse ${B} --cassettes ${T}/dev-sample-${N}/cassettes --detail ${T}/detail; then DONE=${N}; else echo "STOP: sample ${N} failed; no later sample was run. Paste everything above"; break; fi; done; if [ ${DONE} = 3 ]; then echo "SUCCESS: all three samples of the second look are recorded"; fi; fi
 ```
 
-**2. The coach's own 20 cuts, one sample,** only if those conditions hold. It asks 19 questions, because `ld-013`'s answer is reused from sample 1.
-
-* **Cap:** $3.40. **Worst case:** $3.40. **Expected:** about $0.38.
-* **Success:** the last line is `record exit=0`. I then apply condition 7.
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t56-one-passage-selection-that-passes-on-prods-model
-T=${HOME}/.debate-intelligence/t56-second-look; S=${T}/dev-sample-1/cassettes
-if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${S} ] || [ ! -d ${T}/dev-sample-3 ]; then echo "STOP: the three dev samples are not all recorded"; elif [ -e ${T}/coachs-cuts ]; then echo "STOP: ${T}/coachs-cuts exists; the recording needs a fresh folder"; else env DEBATE_MODELS__BUDGET_USD_DAILY=30 DEBATE_MODELS__BUDGET_USD_MONTHLY=120 uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 3.40 --split dev --sample 1 --select-version 1.1.0 --extend-version 2.0.0 --cuts-only --from-coachs-cuts --routing-file config/model_routing.prod.yaml --reuse ${S} --cassettes ${T}/coachs-cuts/cassettes --detail ${T}/detail; echo "record exit=$?"; fi
-```
-
-**Dev's own limits would refuse both today.** By its local log dev has spent $77.70 this month, and $90 a month allows $75.48 by the 26th. With the two settings on the
-command, $22.94 is open today and $42.30 to the end of the month.
+**The coach's own 20 cuts, once, are not ready to run.** I write that block only if conditions 1 to 6 and 8 hold on the three samples. Its cap is $3.45, against a worst
+case of $3.40.
 
 ## Follow-up work
 

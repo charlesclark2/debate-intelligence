@@ -139,7 +139,8 @@ class CutResult:
     verification: VerificationResult
     metadata: tuple[SourcedArtifactMetadata, ...]
     """Each model call that shaped the card, in order: `card.select`, `card.extend` when the
-    cut was given a second look (v1-e09-t46), then `card.markup`."""
+    cut was given a second look (v1-e09-t46) or `card.trim` when a joined cut was asked about (v1-e09-t56),
+    then `card.markup`."""
     reasons: tuple[CardFailure, ...]
     characters_joined: int = 0
     """How many of the snapshot's characters between the passages `card.select` chose the card quotes too,

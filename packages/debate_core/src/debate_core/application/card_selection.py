@@ -1,7 +1,8 @@
 """Asking a model where a card's evidence is and what to mark in it: `card.select` and `card.markup`.
 
 :class:`CardSelector` is the one place either prompt is called from, and `card.extend`, the second
-look a cut is given when a selector is built to give one (v1-e09-t46; none is, outside the
+look a cut is given when a selector is built to give one, and `card.trim`, asked where a joined
+cut's argument starts and ends (v1-e09-t46 and t56; no selector does either, outside the
 evaluation). Every call goes through the
 :class:`~debate_core.application.structured_output.StructuredOutputGuard` with
 :data:`SELECTION_POLICY`, which is fail-closed: an evidence-integrity action never gets a default,
@@ -34,10 +35,11 @@ from debate_core.application.errors import OutputProblem
 from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.application.structured_output import PromptCatalog, StructuredOutputGuard
-from debate_core.domain.model_contracts import ModelPrompt, RenderedPrompt, TaskClass
+from debate_core.domain.model_contracts import ModelParams, ModelPrompt, RenderedPrompt, TaskClass
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.cut_extension import extension_problems, lengthened
+from debate_core.evidence.cut_trim import trim_problems, trimmed
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup
 from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
@@ -46,12 +48,15 @@ from debate_core.evidence.selection_contract import (
     CARD_EXTEND_PROMPT_ID,
     CARD_MARKUP_PROMPT_ID,
     CARD_SELECT_PROMPT_ID,
+    CARD_TRIM_PROMPT_ID,
     CardSelection,
     CutExtension,
+    CutTrim,
     GeneratedCardMarkup,
     GeneratedCardSelection,
     MarkupSuggestion,
     SecondLook,
+    TrimLook,
 )
 from debate_core.evidence.selection_guard import (
     GuardProblem,
@@ -70,6 +75,8 @@ __all__ = [
     "CARD_MARKUP_VERSION",
     "CARD_SELECT_TYPED_VERSION",
     "CARD_SELECT_VERSION",
+    "CARD_TRIM_MAX_TOKENS",
+    "CARD_TRIM_SELECT_VERSION",
     "CARD_TYPE_FROM_VERSION",
     "MARKUP_LABELS_FROM_VERSION",
     "MARKUP_SENTENCE_RULES",
@@ -164,6 +171,18 @@ template renders the coach-approved paragraph for a tested type and nothing othe
 version is sent exactly what it was before, and a type given for it is refused.
 """
 
+CARD_TRIM_SELECT_VERSION: Final = "1.1.0"
+"""The one `card.select` version whose joined cuts `card.trim` is asked about (v1-e09-t56).
+
+It is measured on that version's cuts, which prod makes, and on no other's. A cut another version made,
+a typed one included, is never trimmed."""
+
+CARD_TRIM_MAX_TOKENS: Final = 2048
+"""The output limit of a `card.trim` call and of its repair (the PM's ruling of 2026-12-25).
+
+An answer is a few labels and numbers. The route's own limit is eight times this, and the budget guard holds
+the whole of it against a cut's allowance before each call."""
+
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
 """Selection and markup are evidence-integrity actions: they fail closed, always."""
 
@@ -205,6 +224,7 @@ class CardSelector:
         typed_select_version: str | None = None,
         extend_version: str | None = None,
         whole_sentences: bool = False,
+        trim_version: str | None = None,
     ) -> None:
         """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one of
         a type it guides (`v1-e09-t17`, the PM's ruling Q18 A, and `v1-e09-t34`): :func:`guided_card_types`
@@ -220,7 +240,19 @@ class CardSelector:
         (:meth:`~debate_core.evidence.labelled_passages.LabelledPassages.grown_to_sentences`, v1-e09-t45).
         Off, the default, changes nothing: `debate_cli` turns it on for dev's
         `models.card_markup_whole_sentences`, and prod's settings refuse that. It needs a labelled
-        `markup_version`, whose sentence rule it grows by; any other raises `ValueError` here."""
+        `markup_version`, whose sentence rule it grows by; any other raises `ValueError` here.
+
+        `trim_version`, when set, asks that version of `card.trim` where the argument starts and ends in a
+        cut that joined several passages (v1-e09-t56), and may shorten it. None, the default, is off in
+        the same way. It is measured with `card.select` :data:`CARD_TRIM_SELECT_VERSION` alone and not
+        beside a second look, so `ValueError` is raised here for another `select_version` or for both."""
+        if trim_version is not None and select_version != CARD_TRIM_SELECT_VERSION:
+            raise ValueError(
+                f"{CARD_TRIM_PROMPT_ID} is asked about cuts of {CARD_SELECT_PROMPT_ID} "
+                f"{CARD_TRIM_SELECT_VERSION}, not {select_version}"
+            )
+        if trim_version is not None and extend_version is not None:
+            raise ValueError(f"a cut is given {CARD_EXTEND_PROMPT_ID} or {CARD_TRIM_PROMPT_ID}, not both")
         if typed_select_version is not None and not takes_card_type(typed_select_version):
             raise ValueError(_reads_no_card_type(typed_select_version))
         rule = markup_sentence_rule(markup_version)
@@ -240,6 +272,7 @@ class CardSelector:
                 "grown to whole ones"
             )
         self._whole_sentences = whole_sentences
+        self._trim_version = trim_version
         self._guided = (
             frozenset[CardType]()
             if typed_select_version is None
@@ -271,7 +304,8 @@ class CardSelector:
         (:data:`CARD_TYPE_FROM_VERSION` on), null when None; a version that reads none is sent nothing,
         so with no typed version set a type is sent nowhere (Q18 A: unset sends no type).
 
-        With an extend version set, the cut is then given a second look (:meth:`_look_again`).
+        With an extend version set, the cut is then given a second look (:meth:`_look_again`). With a trim
+        version set, a cut whose answer named several passages is then trimmed at its ends (:meth:`_trim`).
         """
         numbered = NumberedSnapshot(loaded.normalized)
         words = SnapshotWords(loaded.normalized.text)
@@ -300,6 +334,13 @@ class CardSelector:
             selection, second_look = await self._look_again(
                 self._extend_version, loaded, selection, research_need, card_type
             )
+        trim = None
+        if (
+            self._trim_version is not None
+            and version == CARD_TRIM_SELECT_VERSION
+            and len(result.output.passages) > 1
+        ):
+            selection, trim = await self._trim(self._trim_version, loaded, selection, research_need)
         return GeneratedCardSelection(
             snapshot_id=loaded.snapshot.snapshot_id,
             selection=selection,
@@ -308,6 +349,7 @@ class CardSelector:
                 snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=()
             ),
             second_look=second_look,
+            trim=trim,
         )
 
     async def _look_again(
@@ -352,6 +394,44 @@ class CardSelector:
             return selection, look
         metadata = result.metadata.with_inputs(snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=())
         return lengthened(selection, result.output), look.model_copy(update={"metadata": metadata})
+
+    async def _trim(
+        self, version: str, loaded: LoadedSnapshot, selection: CardSelection, research_need: str
+    ) -> tuple[CardSelection, TrimLook]:
+        """`selection`, a joined cut, from where `card.trim` finds its argument starts to where it ends.
+
+        The model is shown the need and the cut's own paragraphs, not the rest of the article, which a trim
+        cannot use, and not which passages were named first. Code keeps one run of whole paragraphs inside
+        the cut (:func:`~debate_core.evidence.cut_trim.trimmed`) and looks at no length. When the answer and
+        its repair are both unusable, one cut off at :data:`CARD_TRIM_MAX_TOKENS` included, the cut stands
+        whole: a card is never refused for its trim. Any other error is raised as from the first call.
+        """
+        numbered = NumberedSnapshot(loaded.normalized)
+        [cut] = selection.passages
+        prompt = ModelPrompt(
+            prompt_id=CARD_TRIM_PROMPT_ID,
+            prompt_version=version,
+            variables={
+                "research_need": _need(research_need),
+                "first_paragraph": cut.first_paragraph,
+                "last_paragraph": cut.last_paragraph,
+                "numbered_passages": numbered.render(range(cut.first_paragraph, cut.last_paragraph + 1)),
+            },
+        )
+        look = TrimLook(first_paragraph=cut.first_paragraph, last_paragraph=cut.last_paragraph)
+        try:
+            result = await self._guard.generate(
+                SELECTION_TASK_CLASS,
+                prompt,
+                CutTrim,
+                ModelParams(max_tokens=CARD_TRIM_MAX_TOKENS),
+                policy=SELECTION_POLICY,
+                check=lambda answer: _as_output_problems(trim_problems(answer, selection)),
+            )
+        except ModelOutputError:
+            return selection, look
+        metadata = result.metadata.with_inputs(snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=())
+        return trimmed(selection, result.output), look.model_copy(update={"metadata": metadata})
 
     def _version_for(self, card_type: CardType | None) -> str:
         """The card.select version that selects a card of `card_type`: the typed one for a type it guides,

@@ -23,14 +23,18 @@ from debate_core.retrieval.passage_check import (
 
 from .test_html_extractor_set_off_text import (
     CLOSING,
+    COPIED,
+    DOUBLES,
     DRAWN_BOX,
     LEFT_OUT,
     NAMED_ONLY,
     OPENING,
     STORY,
+    TABLE_ROWS,
+    TABLES,
     answers,
     article_with,
-    paragraphs_of,
+    pages_with_two,
 )
 
 KEPT_TEXT: Final = "\n\n".join((*OPENING, *CLOSING))
@@ -93,10 +97,36 @@ def test_a_stretch_too_long_to_compare_is_not_put_in_and_its_passage_is_not_chec
     assert named(checked(page, passage="\n\n".join(OPENING), text=text)) == []
 
 
-def test_a_heading_not_put_in_beside_its_like_is_named() -> None:
-    page = article_with(f"<aside><h3>Costs</h3>{paragraphs_of(*STORY)}</aside><h2>Costs</h2>")
-    text = "\n\n".join((*OPENING, *STORY, "Costs", *CLOSING))
-    assert named(checked(page, passage=text, text=text)) == [(TextKind.HEADING, len("Costs"))]
+@pytest.mark.parametrize("between", DOUBLES)
+def test_a_heading_not_put_in_beside_its_like_is_named(between: str) -> None:
+    block, put_in = DOUBLES[between]
+    text = "\n\n".join((*OPENING, *put_in, "Costs", *CLOSING))
+    assert named(checked(article_with(block), passage=text, text=text)) == [(TextKind.HEADING, len("Costs"))]
+
+
+@pytest.mark.parametrize("kind", COPIED)
+def test_the_second_copy_of_a_box_is_not_named(kind: str) -> None:
+    pieces = COPIED[kind][1]
+    for page in pages_with_two(kind):
+        text = "\n\n".join((*OPENING, *pieces, *CLOSING))
+        assert named(checked(page, passage=text, text=text)) == []
+        # With neither copy in the text it is missing once.
+        assert [characters for _, characters in named(checked(page))] == [len(piece) for piece in pieces]
+
+
+def test_a_row_two_tables_share_is_named_where_the_text_has_the_first_table_only() -> None:
+    text = "\n\n".join((*OPENING, *TABLE_ROWS[0], *CLOSING))
+    assert named(checked(article_with("".join(TABLES)), passage=text, text=text)) == [
+        (TextKind.TABLE, len(row)) for row in TABLE_ROWS[1]
+    ]
+
+
+def test_a_second_copy_is_named_when_the_passage_goes_past_it_alone() -> None:
+    _, apart = pages_with_two("a sidebar")
+    pieces = COPIED["a sidebar"][1]
+    assert [size for _, size in named(checked(apart, passage="\n\n".join(CLOSING)))] == [
+        len(p) for p in pieces
+    ]
 
 
 def test_a_box_that_opens_as_the_next_paragraph_does_takes_no_word_from_it() -> None:

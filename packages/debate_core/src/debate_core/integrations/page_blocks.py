@@ -29,6 +29,9 @@ around the whole article says nothing about it. The coach's answers of 2026-12-2
   reader to do something, states a licence, or is about the page's author. It is never put in, and the
   check always names it: a person decides.
 
+A page may hold one box twice, for phones and for wide screens. One copy is put in, or
+named (:class:`_Copies`).
+
 A stretch of the page too long to compare (:class:`~debate_core.retrieval.passage_check.Alignment`) is judged
 not at all: nothing in it is put in, and a passage that touches it cannot be checked.
 """
@@ -80,6 +83,8 @@ _SPAN_PARAGRAPHS: Final = frozenset({"ltx_p", "ltx_para"})
 _DIVISIONS: Final = frozenset({"section", "ul", "ol", "dl", "li", "dd", "blockquote", "p", "span"})
 """What an article is divided into, and a strip of links to other articles is not."""
 _HEADINGS: Final = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
+
+_PARTS_OF_A_BOX: Final = _HEADINGS | {"p", "header", "hgroup", "li", "dt", "dd"}
 
 _SENTENCE_WORDS: Final = 12
 _REPEAT_WORDS: Final = 6
@@ -135,13 +140,19 @@ _QUOTE_NAME: Final = _names(r"pull-?quotes?", "blockquote", "epigraph")
 
 _LABEL: Final = re.compile(
     r"(?:advertisement|sponsored|sponsor message|share( this)?( article| story)?|subscribe|related|"
-    r"read more|see more|story continues.*|copy link|print|email|facebook|twitter|x|linkedin|download.*|"
-    r"back to top|listen.*|follow.*|\d+ ?min(ute)? read|loading.*|image|photo|link copied.*|skip .*|"
-    r"toggle.*|expand.*|close|full size image|show (more|less)|"
-    r"this page (is |was )?(intentionally )?left blank)?",
+    r"read more|see more|copy link|print|email|facebook|twitter|x|linkedin|back to top|\d+ ?min(ute)? read|"
+    r"loading( \w+){0,2}|image|photo|close|full size image|show (more|less)|"
+    r"(story continues|downloads?|listen|follow|link copied|skip|toggle|expand)\b.*)",
     re.IGNORECASE,
 )
-"""Held against a run without the signs around its words: two `\\W*` over one row of dots take its square."""
+"""What a button says. A sentence may open the same way, and is not left out for it.
+
+Held against a run without the signs around its words: two `\\W*` over one row of dots take its square."""
+_NOTICE: Final = re.compile(
+    r"this page (?:is |was )?(?:intentionally )?left blank|you need (?:to enable )?javascript\b.*",
+    re.IGNORECASE,
+)
+"""Said by the page about itself, in a sentence or not."""
 _AD_LABEL: Final = re.compile(
     r"advertisement|advertising|sponsored( content)?|sponsor message|paid (post|content)",
     re.IGNORECASE,
@@ -152,7 +163,7 @@ _POINTER: Final = re.compile(
     r"(?:recommended|related|popular) (?:stories|articles|reading|posts|content|research)|more (?:on|from)\b|"
     r"about the authors?\b|further reading|most (?:popular|read)|how to cite|cite (?:as|this)\b|"
     r"(?:received|accepted|published|updated|revised|last updated|first published)\b[^.]{0,40}\d{4}\W*$|"
-    r"you need (?:to enable )?javascript|(?:apa|mla|bluebook|chicago|harvard|bibtex)\W*$)",
+    r"(?:apa|mla|bluebook|chicago|harvard|bibtex)\W*$)",
     re.IGNORECASE,
 )
 _CAPTION_START: Final = re.compile(
@@ -188,34 +199,48 @@ _ASKS_THE_READER: Final = re.compile(
     r"\b(?:readers|people|listeners|viewers|supporters|members|donors) like you\b|"
     r"\byour (?:support|donations?|gifts?|contributions?|subscription) "
     r"(?:are|fund|help|is|keep|make|power|will)|"
-    r"\bmake an? (?:[\w-]+ ){0,2}(?:donation|gift|contribution)\b|\btax.deductible\b|"
+    r"\bmake an? (?:[\w-]+ ){0,2}(?:donation|gift|contribution)\b|"
+    r"\btax.deductible (?:contribution|donation|gift)|"
+    r"\b(?:contributions?|donations?|gifts?)\b[^.!?]{0,60}\btax.deductible\b|"
     r"\bour (?:reporting|journalism|newsroom) (?:is|depends|relies|needs|costs)\b|"
-    r"\bterms (?:and conditions )?apply\b|"
+    r"\bterms (?:and conditions )?apply(?=\W*$|[.!;*])|"
     r"\w@\w[\w-]*\.\w",
     re.IGNORECASE,
 )
 """A box that asks its reader to do something for the page or a seller: open, give, join, write to us."""
 _LICENCE: Final = re.compile(
     r"\bcreative commons\b|\bcc[ -]by\b|"
-    r"\b(?:available|distributed|licen[sc]ed|published|released|shared) under\b|"
+    r"\blicen[sc]ed under\b|\b(?:available|distributed|published|released|shared) under\b[^.!?]{0,60}"
+    r"\b(?:attribution|licen[sc]e)\b|"
     r"\ball rights reserved\b|\u00a9|\(c\) ?\d{4}|\bcopyright (?:\(c\)|\d{4}|by|of)\b|"
-    r"\brepublish|\breprinted (?:with|by|from|courtesy)\b|\b(?:with|by) permission (?:of|from)\b|"
-    r"\bmay (?:not |only )?be (?:copied|reproduced|reprinted|reused|shared)\b|"
-    r"\b(?:article|essay|piece|post|report|story|version) (?:(?:was|is|has been|first|originally) ){0,3}"
-    r"(?:appeared|published)\b|(?:^|[.!?]\s+)(?:first|originally) (?:appeared|published)\b",
+    r"\brepublish|\breprinted (?:with|by|from|courtesy)\b|"
+    r"(?:^\W*|\b(?:adapted|appears|excerpted|photo|printed|published|reproduced|used)\b[^.!?]{0,40}\s)"
+    r"(?:with|by) permission\b|"
+    r"\b(?:no part of (?:it|this)|(?:our|this) (?:article|content|essay|material|page|piece|post|report|"
+    r"story|text|work))\b[^.!?]{0,60}\bmay (?:not |only )?be (?:copied|reproduced|reprinted|reused|shared)\b|"
+    r"\b(?:this (?:article|essay|excerpt|piece|post|report|story|version)|"
+    r"(?:an?|the) (?:[\w-]+ ){0,2}version(?: of this (?:article|essay|piece|post|report|story))?) "
+    r"(?:(?:was|is|has been|first|originally) ){0,3}(?:appeared|published)\b|"
+    r"\b(?:article|essay|piece|post|report|story) (?:(?:was|is) )?(?:first|originally) "
+    r"(?:appeared|published)\b|"
+    r"(?:^|[.!?]\s+)(?:first|originally) (?:appeared|published)\b",
     re.IGNORECASE,
 )
+"""What a page says of its own rights: a licence's name, or what may be done with "this article"."""
 _NAME: Final = r"[A-Z][\w.\u2019'-]*(?: [A-Z][\w.\u2019'-]*){1,3}"
 _ON_THE_STAFF: Final = re.compile(
-    rf"^\W*(?:By )?{_NAME},? (?:covers|edits|writes (?:about|for|on)|reports (?:for|on)|"
-    r"is (?:an?|the|our) (?:[\w\u2019'-]+,? ){0,8}(?:author|columnist|correspondent|editor|fellow|journalist|"
-    r"lecturer|producer|professor|reporter|researcher|writer)\b)|"
+    rf"^\W*(?:By )?{_NAME},? (?:is (?:an?|the|our) (?:[\w\u2019'-]+,? ){{0,8}}(?:author|columnist|"
+    r"correspondent|editor|fellow|journalist|lecturer|producer|professor|reporter|researcher|writer)\b|"
+    r"(?:covers|edits|reports (?:for|on)|writes (?:about|for|on)) "
+    r"(?!(?:[\w-]+ ){0,3}(?:\d|(?:all|dozens?|each|every|half|hundreds?|many|millions?|most|quarter|share|"
+    r"thousands?|third|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|\w+ty)\b)))|"
     r"\bjoined (?:the|our) (?:[\w-]+ ){0,3}"
     r"(?:bureau|desk|magazine|newspaper|newsroom|paper|publication|site|staff|"
     r"station)\b|\b(?:his|her|their) (?:reporting|work|writing) has appeared\b|\bcan be reached at\b|"
     r"\b[Ff]ollow (?:him|her|them) (?:on|at)\b"
 )
-"""What a page says of its own author, whatever name it gives them."""
+"""What a page says of its own author, whatever name it gives them. An author's beat is not a number: an
+agency "reports on forty strikes", and a plan "covers a third of those patients"."""
 _LONGEST_FURNITURE: Final = 150
 """Words in the largest box read as one piece of furniture: a longer one is judged a part at a time."""
 _LONGEST_AUTHOR_NAME: Final = 5
@@ -255,6 +280,8 @@ class Judgement:
     kind: TextKind
     boxed: bool = True
     """False for words set straight into an element the kept text partly holds."""
+    repeated: bool = False
+    """The kept text says it already, which is why it is not the article's."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -627,9 +654,9 @@ class _Judge:
         # What is asked of an element is asked once, however many runs are in it: a page can be one long
         # box, and an element's name or its table can be longer than the page's text.
         self._announced = _once(self._opens_as_furniture)
+        self._pointed = _once(self._opens_with_a_pointer)
         self._offers = _once(self._makes_an_offer)
         self._prose = _once(self._holds_prose)
-        self._repeated_whole = _once(self._long_runs_all_repeat)
         self._links = _once(self._is_mostly_links)
         self._is_small = _once(self._holds_few_words)
         self._doubtful = _once(self._asks_or_licenses_or_introduces)
@@ -670,6 +697,8 @@ class _Judge:
         kind = self._kind(run, box)
         if self._is_not_the_article(run, box, kind):
             return Judgement(Standing.NOT_ARTICLE, kind)
+        if self._is_repeated(run):
+            return Judgement(Standing.NOT_ARTICLE, kind, repeated=True)
         if kind is TextKind.HEADING:
             return Judgement(self._heading_standing(index, box), kind)
         if self._may_be_furniture(run, box):
@@ -732,7 +761,8 @@ class _Judge:
             self._is_called(_MAYBE_FURNITURE_NAME, box)
             or any(_tag(element) == "article" for element in box)  # another article, inside this one's page
             or _BIOGRAPHY.search(run.text) is not None
-            or _POINTER.match(run.text) is not None
+            or _opens_like_a_button_or_a_pointer(run)
+            or any(map(self._pointed, box))
             or (self._offers(box[-1]) if box else _OFFER.search(run.text) is not None)
         )
 
@@ -750,8 +780,9 @@ class _Judge:
             or self._is_called(_CAPTION_NAME, box)
             or self._is_called(_KEYWORDS_NAME, (*box, run.element))
             or self._is_called(_FOOTNOTE_NAME, box)
-            or _LABEL.fullmatch(bare) is not None
-            or (_POINTER.match(run.text) is not None and run.row is None and not _reads_as_prose(run))
+            or not bare
+            or _NOTICE.fullmatch(bare) is not None
+            or (_opens_like_a_button_or_a_pointer(run) and not _reads_as_sentence(run))
             or ("figure" in tags and _CAPTION_START.match(run.text) is not None)
             or _tag(run.element) == "text"  # a label inside a drawing
             or (
@@ -761,7 +792,6 @@ class _Judge:
             or self._is_a_note(run)
             or any(map(self._announced, box))
             or self._is_a_list_of_links(run, box, kind)
-            or self._repeats_the_article(run, box)
         )
 
     def _runs_in(self, element: HtmlElement) -> Iterator[Run]:
@@ -770,20 +800,20 @@ class _Judge:
     def _opens_as_furniture(self, element: HtmlElement) -> bool:
         """An element that opens with an advertisement's label or "Related stories", or takes an address."""
         first = self._runs[self._inside[element][0]]
-        announced = _AD_LABEL.fullmatch(_without_signs_around(first.text)) or _POINTER.match(first.text)
-        return (len(self._inside[element]) > 1 and announced is not None) or (
-            element.find(".//input") is not None
+        announced = _AD_LABEL.fullmatch(_without_signs_around(first.text)) is not None or (
+            _POINTER.match(first.text) is not None and not _reads_as_sentence(first)
         )
+        return (len(self._inside[element]) > 1 and announced) or element.find(".//input") is not None
+
+    def _opens_with_a_pointer(self, element: HtmlElement) -> bool:
+        """An element whose first words are a pointer's, in a sentence: "More from the same files shows"."""
+        return _POINTER.match(self._runs[self._inside[element][0]].text) is not None
 
     def _makes_an_offer(self, element: HtmlElement) -> bool:
         return any(_OFFER.search(run.text) for run in self._runs_in(element))
 
     def _holds_prose(self, element: HtmlElement) -> bool:
         return any(map(_reads_as_prose, self._runs_in(element)))
-
-    def _long_runs_all_repeat(self, element: HtmlElement) -> bool:
-        long = [run for run in self._runs_in(element) if len(run.words) >= _REPEAT_WORDS]
-        return bool(long) and all(map(self._is_repeated, long))
 
     def _is_mostly_links(self, element: HtmlElement) -> bool:
         runs = list(self._runs_in(element))
@@ -805,19 +835,10 @@ class _Judge:
         """The page's title, which the extractor reports as a hint and leaves out of the text."""
         return self._title is not None and run.words == self._title
 
-    def _repeats_the_article(self, run: Run, box: Sequence[HtmlElement]) -> bool:
-        if len(run.words) >= _REPEAT_WORDS:
-            return self._is_repeated(run)
-        # A quote's speaker goes with the quote it signs.
-        quoted = next((e for e in box if _tag(e) in {"blockquote", "aside", "figure"}), None)
-        if quoted is None:
-            return False
-        return self._repeated_whole(box[-1])
-
     def _is_repeated(self, run: Run) -> bool:
         """Said already in the kept text: word for word, or a set-off quote with a word or two changed."""
-        if len(run.words) < _REPEAT_WORDS:
-            return False
+        if len(run.words) < _REPEAT_WORDS or run.row is not None:
+            return False  # two tables may share a row; one that is on the page twice is a copy (`_Copies`)
         if self._is_said_word_for_word(run.words):
             return True
         set_off = any(_tag(element) in {"blockquote", "aside", "figure"} for element in self._around(run))
@@ -899,6 +920,12 @@ def _reads_as_sentence(run: Run) -> bool:
     return len(run.words) >= least and _SENTENCE_END.search(run.text) is not None
 
 
+def _opens_like_a_button_or_a_pointer(run: Run) -> bool:
+    return run.row is None and (
+        _POINTER.match(run.text) is not None or _LABEL.fullmatch(_without_signs_around(run.text)) is not None
+    )
+
+
 def _is_a_link(run: Run) -> bool:
     return 10 * run.linked_away > 7 * len(run.text)
 
@@ -940,6 +967,117 @@ def _with_ancestors(element: HtmlElement) -> Iterator[HtmlElement]:
 
 
 # --------------------------------------------------------------------------------------------
+# A box the page holds twice
+# --------------------------------------------------------------------------------------------
+
+
+class _Copies:
+    """Which runs say again what a copy of their box has said: a page holds one for phones, one for desks.
+
+    Two elements are copies when their runs say the same, apart from what is not the article's. A row, an
+    item or a line of verse is no box: an equal one stays, in the same table, list or quotation or another.
+    """
+
+    def __init__(self, reading: PageReading) -> None:
+        self._runs = reading.runs
+        counted = [
+            index
+            for index in range(len(reading.runs))
+            if (judged := reading.judged.get(index)) is None
+            or judged.standing is not Standing.NOT_ARTICLE
+            or judged.repeated
+        ]
+        self._judged = reading.judged
+        spans: dict[HtmlElement, tuple[int, int]] = {}
+        for at, index in enumerate(counted):
+            for element in _with_ancestors(reading.runs[index].element):
+                spans[element] = (spans[element][0] if element in spans else at, at + 1)
+        self._long: dict[HtmlElement, tuple[int, int]] = {}
+        """The part of `_long_runs` in each element."""
+        self._long_runs = [index for index in counted if len(reading.runs[index].words) >= _REPEAT_WORDS]
+        long_before = [0]
+        words_before = [0]
+        for index in counted:
+            words = len(reading.runs[index].words)
+            long_before.append(long_before[-1] + (words >= _REPEAT_WORDS))
+            words_before.append(words_before[-1] + words)
+        for element, (start, stop) in spans.items():
+            self._long[element] = (long_before[start], long_before[stop])
+        tables = {
+            next(above for above in run.row.iterancestors() if _tag(above) == "table")
+            for run in reading.runs
+            if run.row is not None
+        }
+        whole = {
+            span
+            for element, span in spans.items()
+            if (
+                _tag(element) in {"aside", "figure", "table"}
+                or words_before[span[1]] - words_before[span[0]] >= _REPEAT_WORDS
+            )
+            and _tag(element) not in _HEADINGS
+            and not any(
+                above in tables or _tag(above) in {"ul", "ol", "dl", "blockquote"}
+                for above in element.iterancestors()
+            )
+        }
+        said = [tuple(reading.runs[index].words) or (reading.runs[index].text,) for index in counted]
+        same: dict[tuple[tuple[str, ...], ...], list[int]] = {}
+        for start, stop in whole:
+            same.setdefault(tuple(said[start:stop]), []).append(start)
+        self._places: dict[int, list[tuple[int, int]]] = {}
+        """Of each run in a box with a copy: which box, and which of its runs."""
+        for box, (runs, starts) in enumerate(same.items()):
+            for start in starts if len(starts) > 1 else ():
+                for step in range(len(runs)):
+                    self._places.setdefault(counted[start + step], []).append((box, step))
+        self._said_by: dict[tuple[int, int], int] = {}
+        self._said_up_to: dict[HtmlElement, int] = {}
+        """How far into an element's long runs each was said by a copy: it only grows."""
+        for index in reading.kept:
+            self.say(index)
+
+    def say(self, index: int) -> None:
+        """A run is in the text, or was named."""
+        for place in self._places.get(index, ()):
+            self._said_by.setdefault(place, index)
+
+    def is_said(self, index: int) -> bool:
+        if self._is_said_by_a_copy(index):
+            return True
+        judgement = self._judged[index]
+        short = len(self._runs[index].words) < _REPEAT_WORDS
+        if judgement.kind in {TextKind.TABLE, TextKind.LIST} or not (
+            short or judgement.kind is TextKind.HEADING
+        ):
+            return False
+        return self._its_box_is_said(index)
+
+    def _its_box_is_said(self, index: int) -> bool:
+        """A heading or a short line goes with the text beside it, in a copy with a line more or less."""
+        for element in _with_ancestors(self._runs[index].element):
+            start, stop = self._long.get(element, (0, 0))
+            if stop - start > (index in self._long_runs[start : start + 1]):
+                at = self._said_up_to.get(element, start)
+                while at < stop and self._is_said_by_a_copy(self._long_runs[at]):
+                    at += 1
+                self._said_up_to[element] = at
+                return all(long == index for long in self._long_runs[at : min(stop, at + 1)]) and (
+                    self._rest_is_said(at + 1, stop)
+                )
+        return False
+
+    def _rest_is_said(self, start: int, stop: int) -> bool:
+        return all(map(self._is_said_by_a_copy, self._long_runs[start:stop]))
+
+    def _is_said_by_a_copy(self, index: int) -> bool:
+        """Or by the kept text, wherever it stands."""
+        return (index in self._judged and self._judged[index].repeated) or any(
+            self._said_by.get(place, index) != index for place in self._places.get(index, ())
+        )
+
+
+# --------------------------------------------------------------------------------------------
 # The check
 # --------------------------------------------------------------------------------------------
 
@@ -968,6 +1106,7 @@ class PageTextPassageCheck:
 
 
 def _missing(reading: PageReading, passage: range) -> Iterator[MissingText]:
+    copies = _Copies(reading)
     for index, run in enumerate(reading.runs):
         if index in reading.kept:
             for words in _unmatched_stretches(reading, run, passage):
@@ -976,7 +1115,9 @@ def _missing(reading: PageReading, passage: range) -> Iterator[MissingText]:
             run.first_word in passage
             and index in reading.judged
             and reading.judged[index].standing is not Standing.NOT_ARTICLE
+            and not copies.is_said(index)
         ):
+            copies.say(index)
             yield MissingText(reading.judged[index].kind, len(run.text), run.text[:_LONGEST_OPENING])
 
 
@@ -1002,8 +1143,8 @@ def put_back(tree: HtmlElement, paragraphs: Sequence[str]) -> tuple[str, ...]:
 
     A run goes in only when it is judged `ARTICLE`, the article's kept prose stands before and after it in
     the same part of the page (:func:`_is_among`), and the kept runs on each side are two different
-    paragraphs: nothing is put inside a paragraph. Nor is a run that says what the paragraph before or
-    after its place says: whatever lined the page up wrong, no kept paragraph is doubled.
+    paragraphs: nothing is put inside a paragraph. Of a box the page holds twice one copy goes in
+    (:class:`_Copies`), and nothing goes in beside a paragraph that says the same (:func:`_without_doubles`).
     """
     reading = read_page(tree, "\n\n".join(paragraphs))
     paragraph_of = [index for index, text in enumerate(paragraphs) for _ in words_of(text)]
@@ -1012,7 +1153,8 @@ def put_back(tree: HtmlElement, paragraphs: Sequence[str]) -> tuple[str, ...]:
         if _reads_as_prose(reading.runs[index]):
             for element in _with_ancestors(reading.runs[index].element):
                 prose.setdefault(element, []).append(index)
-    after: dict[int, list[str]] = {}
+    after: dict[int, list[Run]] = {}
+    copies = _Copies(reading)
     on_page = sorted(reading.matched)
     for index, judgement in sorted(reading.judged.items()):
         if judgement.standing is not Standing.ARTICLE or not _is_among(
@@ -1022,14 +1164,49 @@ def put_back(tree: HtmlElement, paragraphs: Sequence[str]) -> tuple[str, ...]:
         # The kept words on each side. `_is_among` found prose on both, so there are some.
         place = bisect.bisect_left(on_page, reading.runs[index].first_word)
         before, following = (paragraph_of[reading.matched[at]] for at in on_page[place - 1 : place + 1])
-        text = reading.runs[index].text
-        if before < following and not any(_says_the_same(text, paragraphs[at]) for at in (before, following)):
-            after.setdefault(before, []).append(text)
+        if before < following and not copies.is_said(index):
+            copies.say(index)
+            after.setdefault(before, []).append(reading.runs[index])
     filled: list[str] = []
     for index, text in enumerate(paragraphs):
         filled.append(text)
-        filled.extend(after.get(index, ()))
+        if index in after:
+            put_in = _without_doubles(after[index], before=text, following=paragraphs[index + 1])
+            filled.extend(run.text for run in put_in)
     return tuple(filled)
+
+
+def _without_doubles(runs: Sequence[Run], *, before: str, following: str) -> Sequence[Run]:
+    """The runs that go in between two paragraphs, without one that would stand beside its double.
+
+    A sidebar's heading may be the next section's too. It goes in when text of its own box goes in between
+    the two; text of another box there leaves a heading over nothing, and then the same heading again.
+    """
+    left = len(runs) + 1
+    while len(runs) < left:
+        left = len(runs)
+        runs = _apart_from(runs, before)
+        runs = _apart_from(runs[::-1], following)[::-1]
+    return runs
+
+
+def _apart_from(runs: Sequence[Run], paragraph: str) -> Sequence[Run]:
+    """`runs`, the nearest to `paragraph` first, without one that says the same and has nothing between."""
+    between: set[HtmlElement] = set()
+    apart: list[Run] = []
+    for run in runs:
+        if not _says_the_same(run.text, paragraph) or _own_box(run) in between:
+            apart.append(run)
+            between.update(_with_ancestors(run.element))
+    return apart
+
+
+def _own_box(run: Run) -> HtmlElement:
+    """What sets a run off, or else the nearest element around it that is no part of a box."""
+    around = list(_with_ancestors(run.element))
+    set_off = [element for element in around if _tag(element) in {"aside", "blockquote", "figure", "table"}]
+    others = [e for e in around if (tag := _tag(e)) and _is_block(e, tag) and tag not in _PARTS_OF_A_BOX]
+    return (set_off or others or around)[0]
 
 
 def _says_the_same(text: str, other: str) -> bool:

@@ -76,6 +76,7 @@ spec:
       - debate_workers
       - packages/debate_workers/tests
       - debate_cli.presenters
+      - packages/debate_cli/src/debate_cli/container.py
       - packages/debate_cli/tests
       - packages/debate_cli/README.md
       - tests/fixtures

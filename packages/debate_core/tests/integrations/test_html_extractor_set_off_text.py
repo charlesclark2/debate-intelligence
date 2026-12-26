@@ -92,11 +92,31 @@ KEPT: Final = {
         ),
         ("The night of the flood", *STORY),
     ),
-    # The one "Costs" the library kept is the section's. The sidebar's own would stand next before it with
-    # the same words, so it is not put in: `test_passage_check_extract.py` has it named.
+    # The one "Costs" the library kept is the section's. The sidebar's own story stands between the two.
     "a sidebar with the next section's heading": (
         article_with(f"<aside><h3>Costs</h3>{paragraphs_of(*STORY)}</aside><h2>Costs</h2>"),
-        (*STORY, "Costs"),
+        ("Costs", *STORY, "Costs"),
+    ),
+    "a table with the next section's heading": (
+        article_with(
+            "<table><tr><th>Costs</th></tr><tr><td>North</td><td>$4.2 million</td></tr>"
+            "<tr><td>South</td><td>$9.6 million</td></tr><tr><td>Follow-up</td><td>2 years</td></tr></table>"
+            "<h2>Costs</h2>"
+        ),
+        ("Costs", "North $4.2 million", "South $9.6 million", "Follow-up 2 years", "Costs"),
+    ),
+    "sentences that open like a button": (
+        article_with(
+            "<aside><p>Expanded coverage would save forty-five thousand lives a year, according to the "
+            "study.</p></aside><blockquote class='pullquote'>Following the strike, the ministry admitted "
+            "that no person had looked at the target list.</blockquote><table><tr><td>Loading docks on the "
+            "river were hit first, and the grain in them burned for nine days.</td></tr></table>"
+        ),
+        (
+            "Expanded coverage would save forty-five thousand lives a year, according to the study.",
+            "Following the strike, the ministry admitted that no person had looked at the target list.",
+            "Loading docks on the river were hit first, and the grain in them burned for nine days.",
+        ),
     ),
     "an epigraph": (
         article_with(
@@ -238,6 +258,13 @@ NAMED_ONLY: Final = {
             ),
         ),
     ),
+    "a box that opens like a pointer to other stories": (
+        article_with(
+            f"<aside><p>More from the same files shows how the list was made.</p><p>{STORY[0]}</p></aside>"
+        ),
+        TextKind.UNCLEAR,
+        (len("More from the same files shows how the list was made."), len(STORY[0])),
+    ),
     **{
         kind: (
             article_with(f"<aside>{paragraphs_of(*texts)}</aside>"),
@@ -264,6 +291,113 @@ def test_extract_leaves_out_what_is_not_the_article(kind: str) -> None:
 @pytest.mark.parametrize("kind", NAMED_ONLY)
 def test_extract_does_not_put_in_a_block_that_may_not_be_the_article(kind: str) -> None:
     assert extracted(NAMED_ONLY[kind][0]) == (*OPENING, *CLOSING)
+
+
+REPORTING: Final = (
+    "A report published in March found that the systems misread one target in every five.",
+    "The rules were published under the last administration and have not been changed since then.",
+    "Relief is available under the statute only when the injury can be traced to the agency.",
+    "The strikes were carried out with permission from the host government, the lawyers said.",
+    "Medicare Advantage covers a third of those patients, but it denies one claim in every eight.",
+    "Human Rights Watch reports on forty strikes that hit homes, schools or markets in a single year.",
+    "Premiums are tax-deductible for employers but not for the workers who buy a plan by themselves.",
+    "The same terms apply to any state that joins the treaty after it has entered into force.",
+)
+FURNITURE: Final = (
+    "Harbor Bank has served river towns for ninety years. Open an account today and get two hundred dollars.",
+    "Our reporting is free because readers like you pay for it. Please give today.",
+    "Do you have a tip about the council? Write to our reporters.",
+    "This story may be republished under the terms of a Creative Commons licence, with credit to the paper.",
+    "Support independent river journalism. Your gift keeps this paper free for everyone who needs it.",
+    "Join ten thousand readers who get the river news first. Join now and read every story for a dollar.",
+    "Mill Lane Hardware has everything you need for a flood. Visit us today for ten percent off sandbags.",
+    "We want to hear from you. Tell us how the flood changed your street, and we may print your answer.",
+    "Copyright 2026 The River Paper. All rights reserved, and no part of this may be copied without consent.",
+    "Have you been affected by the flood? Get in touch with our reporters and share your story with them.",
+    "This article was first published in the autumn issue of the river quarterly and is printed here.",
+    "Become a member and help us keep the lights on at the only newsroom on this side of the river.",
+    "Dana Reyes is a reporter who covers water and money for the paper and lives beside the south levee.",
+    "Gifts to the paper are tax-deductible, and every one of them pays for a reporter on the river.",
+    "Reprinted with permission from the river quarterly, where a longer version of it ran in the autumn.",
+    "Every loan is made by Harbor Bank of Mill Lane, and not all who ask will be given one. Terms apply.",
+)
+
+
+def in_boxes(texts: tuple[str, ...]) -> str:
+    return article_with("".join(f"<aside><p>{text}</p></aside>" for text in texts))
+
+
+def test_extract_tells_reporting_from_a_licence_a_request_and_an_author() -> None:
+    assert extracted(in_boxes(REPORTING)) == (*OPENING, *REPORTING, *CLOSING)
+    assert extracted(in_boxes(FURNITURE)) == (*OPENING, *CLOSING)
+
+
+_SIDEBAR: Final = f"<aside><h3>The night of the flood</h3>{paragraphs_of(*STORY)}</aside>"
+_TABLE: Final = (
+    "<aside><h4>By levee</h4><table><tr><th>Levee</th><th>Built</th></tr><tr><td>North</td><td>1931</td></tr>"
+    "<tr><td>North</td><td>1931</td></tr></table></aside>"
+)
+_QUOTE: Final = "You give a river room or it takes it, and today nobody here will say so out loud."
+COPIED: Final = {
+    "a sidebar": (_SIDEBAR, ("The night of the flood", *STORY)),
+    "a table with two equal rows": (_TABLE, ("By levee", "Levee Built", "North 1931", "North 1931")),
+    "a table of a few words": (
+        "<table><tr><th>Levee</th><th>Built</th></tr><tr><td>North</td><td>1931</td></tr></table>",
+        ("Levee Built", "North 1931"),
+    ),
+    "a pull quote": (f"<aside><blockquote>{_QUOTE}</blockquote></aside>", (_QUOTE,)),
+    "a sidebar with a line more in one copy": (
+        _SIDEBAR.replace("</aside>", "<p>Nobody asked twice.</p></aside>"),
+        ("The night of the flood", *STORY, "Nobody asked twice."),
+    ),
+}
+
+
+def pages_with_two(kind: str) -> tuple[str, str]:
+    """The box twice, for phones and for wide screens: side by side, and with a paragraph between."""
+    first, _ = COPIED[kind]
+    second = first.replace("<p>Nobody asked twice.</p>", "")
+    return (
+        article_with(f'<div><div class="small">{first}</div><div class="wide">{second}</div></div>'),
+        f"<main><article><h1>Levees</h1>{paragraphs_of(*OPENING)}{first}{paragraphs_of(CLOSING[0])}{second}"
+        f"{paragraphs_of(CLOSING[1])}</article></main>",
+    )
+
+
+@pytest.mark.parametrize("kind", COPIED)
+def test_extract_puts_in_one_copy_of_a_box_the_page_holds_twice(kind: str) -> None:
+    for page in pages_with_two(kind):
+        assert extracted(page) == (*OPENING, *COPIED[kind][1], *CLOSING)
+
+
+TABLES: Final = tuple(
+    "<table><tr><th>Levee and its bank</th><th>Year it was built</th></tr>"
+    f"<tr><td>{side}</td><td>1931</td></tr></table>"
+    for side in ("North", "South")
+)
+TABLE_ROWS: Final = tuple(
+    ("Levee and its bank Year it was built", f"{side} 1931") for side in ("North", "South")
+)
+
+
+def test_extract_keeps_a_row_two_tables_share() -> None:
+    assert extracted(article_with("".join(TABLES))) == (*OPENING, *TABLE_ROWS[0], *TABLE_ROWS[1], *CLOSING)
+
+
+NOTICE: Final = "The pumping station will be closed to visitors until the end of the winter."
+DOUBLES: Final = {
+    "nothing between": ("<aside><h3>Costs</h3></aside><h2>Costs</h2>", ()),
+    "another box between": (
+        f"<div><aside><h3>Costs</h3></aside><aside><p>{NOTICE}</p></aside></div><h2>Costs</h2>",
+        (NOTICE,),
+    ),
+}
+
+
+@pytest.mark.parametrize("between", DOUBLES)
+def test_extract_does_not_double_a_heading_with_no_text_of_its_box_between(between: str) -> None:
+    block, put_in = DOUBLES[between]
+    assert extracted(article_with(block)) == (*OPENING, *put_in, "Costs", *CLOSING)
 
 
 def answers(count: int) -> tuple[str, ...]:

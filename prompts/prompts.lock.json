@@ -6,6 +6,11 @@
         "body_sha256": "5895df58537f4957c3765bf279a83786f0992af93ccc41f0a598be55083caddd",
         "output_schema": "debate_core.evidence.selection_contract.CutExtension",
         "task_class": "complex_reasoning"
+      },
+      "1.1.0": {
+        "body_sha256": "872e424cd23320b218dfb87ce6c9b1f9c06867184f230c7fb139586f2665e118",
+        "output_schema": "debate_core.evidence.selection_contract.CutExtension",
+        "task_class": "complex_reasoning"
       }
     },
     "card.markup": {

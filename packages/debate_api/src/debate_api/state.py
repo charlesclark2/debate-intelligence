@@ -83,11 +83,13 @@ class PilotState:
     renderer: PageRenderer
     app_script: StaticAsset
     app_stylesheet: StaticAsset
+    cut_script: StaticAsset
+    cut_stylesheet: StaticAsset
 
     @property
     def static_assets(self) -> tuple[StaticAsset, ...]:
-        """Every file under `/static/`: the one script and the one stylesheet."""
-        return (self.app_script, self.app_stylesheet)
+        """Every file under `/static/`: every page's script and stylesheet, and the cut pages' own."""
+        return (self.app_script, self.app_stylesheet, self.cut_script, self.cut_stylesheet)
 
     @property
     def public_origin(self) -> str:

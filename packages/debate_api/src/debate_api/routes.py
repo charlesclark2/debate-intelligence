@@ -180,7 +180,7 @@ async def healthz() -> JSONResponse:
 
 
 async def static_asset(digest: str, name: str, request: Request) -> Response:
-    """The pilot's script or stylesheet, at its content-hashed path; any other path is not found."""
+    """One of the pilot's scripts or stylesheets, at its content-hashed path; any other path is not found."""
     for asset in pilot_state(request).static_assets:
         if (asset.name, asset.digest) == (name, digest):
             return Response(asset.content, media_type=asset.media_type, headers={"Cache-Control": IMMUTABLE})

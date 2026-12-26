@@ -1,7 +1,7 @@
 """The Cut a card pages: the form, a job's own page, its card's copy and file (`v1-e42-t04`, ADR-0021 (6)).
 
 `GET /cut` is the form with the student's recent cuts. `GET /cut/{job_id}` is one job: its progress while it
-runs, why it failed, or its card with the article it came from. `app.js` asks for the job's status every
+runs, why it failed, or its card with the article it came from. `cut.js` asks for the job's status every
 three seconds and loads the page again when the job is over, so the card is written in one place.
 
 A web card's page is not a disclosed card's. It never says "Disclosed evidence": it says that an AI model

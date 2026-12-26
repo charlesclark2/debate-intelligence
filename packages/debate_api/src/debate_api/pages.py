@@ -32,6 +32,8 @@ __all__ = [
     "StaticAsset",
     "load_app_script",
     "load_app_stylesheet",
+    "load_cut_script",
+    "load_cut_stylesheet",
     "qr_code_svg",
 ]
 
@@ -57,14 +59,35 @@ class StaticAsset:
 
 def load_app_script() -> StaticAsset:
     """The pilot's script, read from this package once."""
-    content = files("debate_api").joinpath("static", "app.js").read_bytes()
-    return StaticAsset(name="app.js", content=content, media_type="text/javascript; charset=utf-8")
+    return _script("app.js")
 
 
 def load_app_stylesheet() -> StaticAsset:
     """The pilot's stylesheet, read from this package once."""
-    content = files("debate_api").joinpath("static", "app.css").read_bytes()
-    return StaticAsset(name="app.css", content=content, media_type="text/css; charset=utf-8")
+    return _stylesheet("app.css")
+
+
+def load_cut_script() -> StaticAsset:
+    """The Cut a card pages' own script (`v1-e42-t04`), which no other page loads: every page's weight
+    counts against ADR-0019 (b) 1's budget, and a landscape page's against a smaller allowance."""
+    return _script("cut.js")
+
+
+def load_cut_stylesheet() -> StaticAsset:
+    """The Cut a card pages' own styles, for the same reason."""
+    return _stylesheet("cut.css")
+
+
+def _script(name: str) -> StaticAsset:
+    return StaticAsset(name, _packaged(name), media_type="text/javascript; charset=utf-8")
+
+
+def _stylesheet(name: str) -> StaticAsset:
+    return StaticAsset(name, _packaged(name), media_type="text/css; charset=utf-8")
+
+
+def _packaged(name: str) -> bytes:
+    return files("debate_api").joinpath("static", name).read_bytes()
 
 
 def qr_code_svg(uri: str) -> str:
@@ -82,6 +105,8 @@ class PageRenderer:
         *,
         app_script: StaticAsset,
         app_stylesheet: StaticAsset,
+        cut_script: StaticAsset,
+        cut_stylesheet: StaticAsset,
         cart_cap: int,
         may_cut: Callable[[Session], bool],
     ) -> None:
@@ -92,6 +117,8 @@ class PageRenderer:
         )
         self._app_script = app_script
         self._app_stylesheet = app_stylesheet
+        self._cut_script = cut_script
+        self._cut_stylesheet = cut_stylesheet
         self._cart_cap = cart_cap
         self._may_cut = may_cut
 
@@ -106,6 +133,8 @@ class PageRenderer:
         page = self._environment.get_template(template).render(
             app_js=self._app_script.path,
             app_css=self._app_stylesheet.path,
+            cut_js=self._cut_script.path,
+            cut_css=self._cut_stylesheet.path,
             csrf_token=holder.csrf_token if holder is not None else None,
             username=holder.username if holder is not None else None,
             role=holder.role.value if holder is not None else None,

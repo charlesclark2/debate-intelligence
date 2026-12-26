@@ -1,7 +1,7 @@
 """The cut job's routes that change or follow a job, and who may use them (`v1-e42-t02`, `v1-e42-t04`).
 
 `POST /cut` starts a job and answers `202` with its page. `GET /cut/{job_id}/status` answers with what it is
-doing, for `app.js`. `POST /cut/{job_id}/delete` erases a finished one. Each is for the student who asked
+doing, for `cut.js`. `POST /cut/{job_id}/delete` erases a finished one. Each is for the student who asked
 for the job and nobody else. The pages, the card's copy and its file are :mod:`debate_api.cut_pages`'s.
 
 **Who, and when.** `PilotServices.cutting` is None on a function that was not given web cutting's table,
@@ -102,7 +102,7 @@ async def start_cut(request: Request) -> JSONResponse:
 
 
 def cut_status(request: Request, job_id: str) -> JSONResponse:
-    """What the job is doing, for `app.js`, and whether it is over. Its page has the rest.
+    """What the job is doing, for `cut.js`, and whether it is over. Its page has the rest.
 
     Someone else's job, an expired one and an id nobody has answer alike.
     """

@@ -228,6 +228,30 @@ def test_the_cut_page_that_cannot_be_built_says_to_try_again(cutting: OpenCuttin
 # ------------------------------------------------------------------------------------------------
 
 
+def test_the_cut_pages_alone_load_their_own_script_and_styles_and_nothing_inline(
+    cutting: OpenCutting,
+) -> None:
+    """A landscape page's allowance has no room for them (`v1-e32-t57`), so no other page carries them."""
+    path = finished(cutting)
+    state = cutting.world.app.state.pilot
+    cut_assets = {state.cut_script.path, state.cut_stylesheet.path}
+
+    for page in (markup(cutting, "/cut"), markup(cutting, path)):
+        scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", page, re.DOTALL)
+        assert re.findall(r'<script src="([^"]+)" defer>', page) == [
+            state.app_script.path,
+            state.cut_script.path,
+        ]
+        assert scripts == ["", ""] and "<style" not in page and " style=" not in page
+        assert f'<link rel="stylesheet" href="{state.cut_stylesheet.path}">' in page
+    account = markup(cutting, "/account")
+    assert 'href="/cut"' in account and not [asset for asset in cut_assets if asset in account]
+    code = state.cut_script.content.decode()
+    assert re.findall(r"fetch\(([^,]+),", code) == ["path"]
+    assert 'if (!path.startsWith("/") || path.startsWith("//"))' in code
+    assert "://" not in code and "innerHTML" not in code
+
+
 def test_a_running_jobs_cut_page_shows_its_progress_and_where_the_script_asks_again(
     cutting: OpenCutting,
 ) -> None:

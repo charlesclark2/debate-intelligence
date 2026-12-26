@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{% if card %}Your card{% elif progress %}Your cut is running{% else %}Your cut{% endif %} · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">
+<script src="{{ cut_js }}" defer></script>{% endblock %}
 {% block main %}
 <nav class="back-link" aria-label="Back"><a href="/cut">Back to Cut a card</a></nav>
 {% if card %}<article class="card" aria-labelledby="card-tag">

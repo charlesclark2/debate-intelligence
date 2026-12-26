@@ -6,18 +6,21 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument` |
-| Session status | PARTIAL: the dev cuts are recorded and read. Neither arm meets the pass rule, and the PM rules on what follows <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: neither arm of card.extend 1.0.0 meets the pass rule. The last wording, 1.1.0, is locked and waits for the operator to record it <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Neither arm meets the pass rule on dev, so nothing is marked up.** Sonnet 5.6 fails one condition, longer cards' precision, by 0.005. Sonnet 5.5 fails that
+**One recording is left to run: `card.extend` 1.1.0 on Sonnet 5.6,** one sentence changed, by the PM's ruling. [The block](#operator-follow-ups) is ready. It is the last wording this
+task records.
+
+**Neither arm of 1.0.0 meets the pass rule on dev, so nothing is marked up.** Sonnet 5.6 fails one condition, longer cards' precision, by 0.005. Sonnet 5.5 fails that
 one and the shorter cards' condition. Both put far more of the coach's underlining inside the longer cuts, 0.83 and 0.84 against 0.64.
-[The figures and what I recommend](#the-dev-cuts-recorded-and-read-on-2026-12-25).
+[The figures](#the-dev-cuts-recorded-and-read-on-2026-12-25).
 
 The step is a second question after the cut is chosen: does the argument start earlier, or go on past the cut? It may only lengthen the cut, and it is switched off.
 
 * **Where to look:** [the prompt](#the-prompt), [how a request looks](#how-a-request-looks) and
-  [the recording commands](#operator-follow-ups).
+  [the recording command](#operator-follow-ups).
 * **The session made no live model call.** The operator recorded both arms for $1.74 of the $10.
 * **No pin, route or default moved.** With the step off, the three baseline samples still replay figure for figure.
 
@@ -45,7 +48,10 @@ GO on all four questions below, on the proposal as of `6f0d309`. The recordings 
 3. Held-out, only for the winning arm, and only after the PM has read the dev result.
 
 **The second ruling, the same day,** on `40297f6`: `card.extend` 1.0.0 is approved word for word, the deviations are accepted, and the two recording
-blocks stand if [their caps](#the-caps-against-the-guards-worst-case) leave room for a normal run. The prompt was then released and locked in `aa1e103`, its body unchanged.
+blocks stand if their caps leave room for a normal run, which they did. The prompt was then released and locked in `aa1e103`, its body unchanged.
+
+**The third ruling, the same day,** on `36833b8`: condition 2 is not waived, and [one more wording](#the-last-wording-cardextend-110) is recorded, on Sonnet 5.6 only. If it misses any of
+conditions 1 to 5 or the passage part of 6, the task closes with the step off. [Deviation 5](#deviations-from-the-spec) is settled by a list of prompts released for evaluation only.
 
 The first ruling's questions as they were asked:
 
@@ -204,7 +210,7 @@ wording. If only one is wanted, record 5.6: the saved answers show it can find t
 
 ### The pass rule
 
-Fixed before any recording and never changed after. Selection is scored on the cut alone, and refused cuts are counted apart. **On dev an arm must
+Fixed before any recording and never changed after. `card.extend` 1.1.0 is read against the same rule. Selection is scored on the cut alone, and refused cuts are counted apart. **On dev an arm must
 meet all seven,** on the average of three samples:
 
 | | Condition | Baseline | Asks |
@@ -443,7 +449,7 @@ The longer cards' precision fell by 0.0548 on 5.6 and 0.0547 on 5.5. By card:
 * **Leaving out either card's fall would put 5.6 inside the limit.** That is a look after the fact, not a pass.
 * **The change is not settled by ten cards.** On 5.6 the 95% interval for precision is -0.120 to -0.003, and for F1 -0.002 to +0.303.
 
-### What I recommend
+### What I recommended
 
 **One more wording, `card.extend` 1.1.0, on Sonnet 5.6 only.** It would apply the "already proved" line to the start of the cut as well as the end, and change nothing else.
 
@@ -453,19 +459,34 @@ The longer cards' precision fell by 0.0548 on 5.6 and 0.0547 on 5.5. By card:
 * **Not Sonnet 5.5:** it fails two conditions, and on `pf-022` it overran in all three samples.
 * **Not a waiver of condition 2.** A miss of 0.005 is a miss under a rule fixed first.
 
+## The last wording, card.extend 1.1.0
+
+**One sentence differs from 1.0.0,** approved word for word. 1.0.0's file, body and lock entry are unchanged.
+
+| | On when not to start earlier |
+|---|---|
+| 1.0.0 | Do not start earlier for a headline, a byline, general background, or an argument for a different claim. |
+| 1.1.0 | Do not start earlier for a headline, a byline, general background, an argument for a different claim, or further studies or examples that make a point the cut already proves. |
+
+* **A dev pass would be weaker evidence than a first-try pass.** The sentence was drafted after seeing how 1.0.0 did on these same 20 cards, and it answers a fault found on one of them.
+  Held-out is the test that has not seen the cards.
+* **The same test:** the rule in `482e9d4`, the same baseline, samples 4 to 6, the 20 dev cards, cuts only.
+* **Nothing from 1.0.0 is reused or overwritten.** The block writes to its own folder, reuses only the baseline's first cuts, and gives its reports names with 1.1.0 in them.
+* **Golden words:** none of its runs of four words is in a golden card's article, tag or need, dev or held-out. The held-out check was a program's count, 0.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `longer-cards-hold-the-coachs-whole-argu` | In progress | Proposal, rulings, build, lock and the dev cuts are done. Neither arm passes, and the PM rules on what follows |
+| `longer-cards-hold-the-coachs-whole-argu` | In progress | Proposal, rulings, build and 1.0.0's dev cuts are done, and neither arm passes. 1.1.0's dev cuts are still to be recorded |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal, then the PM's ruling | PASS | The proposal is above, and the PM ruled GO on 2026-12-25, before anything was built |
-| ac2: a new version or step with tests failing first, no released version changed | PASS | Second look: 18 of 21 tests failed against a skeleton for lack of the step. Script: the first 17 of 20 all failed against bare options. Of the three added later, one failed first on a real bug, and planted breaks cover what the other two check. `git diff origin/dev -- prompts` shows one new file and no other change |
-| ac3: the ruled arms are recorded and read once | NOT RUN | In part: both arms' dev cuts are recorded and read once, and neither passes. The PM rules whether the task ends here or another wording is recorded |
+| ac2: a new version or step with tests failing first, no released version changed | PASS | Second look: 18 of 21 tests failed against a skeleton for lack of the step. Script: the first 17 of 20 all failed against bare options. Of the three added later, one failed first on a real bug, and planted breaks cover what the other two check. `prompts/` gains two files, `card.extend` 1.0.0 and 1.1.0, and their lock entries. No other prompt changes |
+| ac3: the ruled arms are recorded and read once | NOT RUN | In part: both arms of 1.0.0 are recorded and read once, and neither passes. 1.1.0 waits for the operator |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | `218 passed in 6.79s` |
 
 **How the figures were checked**
@@ -482,20 +503,22 @@ The longer cards' precision fell by 0.0548 on 5.6 and 0.0547 on 5.5. By card:
 |---|---|
 | `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `8920 passed in 313.49s` over 273 of 912 test files, then the slow ones, `12 passed in 25.10s` |
 | `--as-recorded` replays of samples 4, 5 and 6 with the step off | Each reproduces its committed report |
-| After the lock: every test file that loads the prompts or their lock | `1 failed, 2529 passed in 54.58s`. The one is [deviation 5](#deviations-from-the-spec) |
-| Planted breaks | 42 of 42 caught: 9 in the step, 15 in the pass rule, 18 in the script |
+| After 1.0.0's lock: every test file that loads the prompts or their lock | `1 failed, 2529 passed in 54.58s`. The one was [deviation 5](#deviations-from-the-spec) |
+| After 1.1.0's lock and the evaluation-only list: the same, with the manifest's, the rule's and the promotion check's files | `2820 passed in 50.48s`, that one among them |
+| The affected set again, on this state | `11886 passed, 2 xfailed in 264.23s` over 368 of 912 test files, then the slow ones, `12 passed in 24.85s` |
+| Planted breaks | 46 of 46 caught: 9 in the step, 15 in the pass rule, 18 in the script, 4 in the evaluation-only list |
 | `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` (24 contracts), `check_thin_handlers.py`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | Clean |
 | Left to the pull request's CI | `tests/smoke` and the command line's `bucket_mode` tests. No file in either changed |
 
 ## Files changed
 
-The files under [What was built](#what-was-built), their tests, the evaluation's `runner.py`, `report.py` and `reused_answers.py`, the spec's package list and this report.
+The files under [What was built](#what-was-built), their tests, `prompts/card/extend@1.1.0.md`, the evaluation-only list (`config/promoted.yaml`, `promotion_manifest.py`, its test and the promotion runbook), the evaluation's `runner.py`, `report.py` and `reused_answers.py`, the spec's package list and this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 71: 21 for the step, 30 for the pass rule, 20 for the script | 0 | About 6 |
+| 76: 21 for the step, 30 for the pass rule, 20 for the script, 5 for the evaluation-only list | 0 | About 6 |
 
 Nothing was removed, because no behaviour was replaced.
 
@@ -512,12 +535,19 @@ The first two were raised with the proposal. The rest are from the build.
    off because no caller passes `extend_version`. If dev moves, that is when it needs a setting.
 4. **The prompt is committed as a draft, not released.** A released prompt can never be edited, and the PM may want to change a word.
    **Ruled:** accepted, with deviation 3. It was released after the PM's yes, with the body unchanged.
-5. **Releasing the prompt fails one test, and the fix needs the PM.**
-   `test_the_committed_manifest_agrees_with_the_committed_lock_and_prod_routing_file` requires every prompt in the lock to be pinned in
-   `config/promoted.yaml`, which lists what production sends. `card.extend` is in the lock and production does not send it. Pinning it would break the ruling
-   that no pin changes, so I changed neither the pin nor the check. The recordings do not read that file. The pull request's CI stays red until it is settled.
-   **I recommend** a list in `config/promoted.yaml` of prompts released for evaluation only, which the check accepts by name and refuses for a prompt that is
-   pinned as well. It touches `promotion_manifest.py`, outside the spec's packages.
+5. **Releasing the prompt failed one test. Ruled and fixed.** Every prompt in the lock had to be pinned in `config/promoted.yaml`, which lists what production sends, and production does
+   not send `card.extend`. By the third ruling that file now has a list, `evaluation_only`, holding `card.extend` alone. No pin, route or default moved.
+   * **The check** accepts a listed prompt by name, refuses one that is also pinned, and refuses a name the lock does not hold. Of the five new tests, all failed first.
+   * **`scripts/compare_evals.py` and the `prompt-promotion` workflow need no change.** The workflow only runs that script, and the script reads the file key by key and passes over ones it does not
+     know. I ran its gate on real commits:
+
+     | `main`'s copy | The branch's copy | Result |
+     |---|---|---|
+     | No list, as `origin/main` is today | The list | Passes: "promoted state is unchanged" |
+     | The list | The list, and another change to the file | Passes, the same |
+     | The list | No list | Passes, the same |
+     | The list | The list, and `card.select`'s pin moved | Refused, as it should be, for want of a report |
+   * **So the gate does not enforce the list.** `test_promotion_manifest.py` does, in the pull request's CI.
 6. **One test, on its first failing run, reached for the real recording router.** The test suite's network block stopped it. No call left the machine and
    nothing was logged. These tests now fail at once if that router is built.
 
@@ -533,81 +563,18 @@ The first two were raised with the proposal. The rest are from the build.
 
 ## Operator follow-ups
 
-**Both blocks were run on 2026-12-25,** every sample `exit=0`. Sonnet 5.5 cost $0.73 and Sonnet 5.6 $1.00. They are kept here as the record.
+### Dev cuts, card.extend 1.1.0 on Sonnet 5.6 at effort high
 
-| | Expected cost | Cap |
-|---|---|---|
-| Sonnet 5.5 | $0.45 a sample, $1.35 in all | $0.90 a sample, $2.70 in all |
-| Sonnet 5.6 | $0.60 a sample, $1.80 in all | $1.10 a sample, $3.30 in all |
-| **Both** | **$3.15** | **$6.00** |
-
-* **They need the Claude API key** that dev cuts already use, and no AWS session.
-* **Time:** about 3 minutes a sample, 10 a block, estimated from the first cuts' saved answers (6 seconds a call).
-* **Success:** three lines ending `exit=0`, and for each sample "asked of the model: 20 (card.extend 20)", or a few more with repairs, and "this replay reproduces the recording".
+* **Expected cost** $0.34 a sample, $1.00 in all, from 1.0.0's recording. **Cap** $1.10 a sample, $3.30 in all. With the $1.74 already spent, the most this task can reach here is $5.04 of its $10.
+* **It needs** the Claude API key that dev cuts already use, and no AWS session.
+* **Time:** about 2 minutes a sample and 5 to 7 in all. 1.0.0's looks took 76 to 86 seconds a sample.
+* **Success,** for each sample: "asked of the model: 20 (card.extend 20)", or a few more with repairs, then "this replay reproduces the recording", then `exit=0`.
 * **If a sample stops,** paste its output here before running it again. A rerun asks only what is missing, but it starts with a fresh cap.
 
-### The caps, against the guard's worst case
-
-The guard refuses a call when what the run has spent, plus the most that call could cost, is over the cap. I ran its own pricing on each dev card's real request
-and on its repair, in run order. Input and output sizes are the same cards' saved card.select answers on each model.
-
-| | Sonnet 5.5, cap $0.90 | Sonnet 5.6, cap $1.10 |
-|---|---|---|
-| The most one look at the longest article could cost | $0.261 | $0.261 |
-| The most its repair could cost | $0.268 | $0.268 |
-| Cap needed: usual answers, no repair | $0.64 | $0.79 |
-| Cap needed: usual answers, the longest article repaired | $0.69 | $0.85 |
-| Cap needed: usual answers, the five longest repaired | $0.84 | $1.03 |
-| Cap needed: every answer as long as the longest seen, the longest article repaired | $0.78 | $1.06 |
-
-**So neither cap is raised.** A run is refused only if every answer is about twice the longest seen, or if long answers and several repairs come together. It then
-stops with its answers kept, and a rerun goes on from there.
-
-**Rehearsed after the lock,** with the real script, lock, budget guard and usage log and no network: each block reaches the first `card.extend` call on the Claude API
-and stops there.
-
-### 1. Dev cuts, Sonnet 5.5 at effort high
-
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
 W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
-T=${HOME}/.debate-intelligence/t46-second-look
-Q=${HOME}/.debate-intelligence/t18-spans-by-id
-F=${T}/routing-sonnet-5-5/routing.yaml
-if env | grep '^DEBATE_' | grep -qvx 'DEBATE_MODELS__BUDGET_USD_DAILY=20'; then
-  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vx 'DEBATE_MODELS__BUDGET_USD_DAILY=20' | grep -oE '^DEBATE_[A-Z_]*'
-else
-  mkdir -p ${F:h}
-  cp ${W}/config/model_pricing.yaml ${F:h}/model_pricing.yaml
-  cp ${W}/config/model_routing.dev.yaml ${F}
-  printf '  card.extend:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-5\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: high\n' >> ${F}
-  for N in 4 5 6; do
-    S=${T}/sonnet-5-5-dev-sample-${N}
-    O=${S}/cassettes
-    if [ "$(grep -A5 '^  card.extend:' ${F} | grep -cxE '    model_id: claude-sonnet-5-5|    effort: high')" != 2 ]; then
-      echo "STOP before sample ${N}: ${F} does not send card.extend to claude-sonnet-5-5 at effort high"; break
-    fi
-    B=$(DEBATE_ENV=dev DEBATE_MODELS__BUDGET_USD_DAILY=20 uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=0.90 else "short", f"{m:.2f}")')
-    if [ "${B%% *}" != ok ]; then
-      echo "STOP before sample ${N}: dev has under 0.90 USD left today or in the month to date [${B}]"; break
-    fi
-    echo "sonnet-5-5 sample ${N}: dev budget left ${B#* } USD"
-    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
-    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --extend-version 1.0.0 --cuts-only --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
-    DEBATE_MODELS__BUDGET_USD_DAILY=20 "${R[@]}" --model-mode record --max-cost 0.90 "${P[@]}" --reuse ${Q}/labels-sample-${N}/cassettes && "${R[@]}" --reports ${T}/reports-sonnet-5-5
-    X=$?
-    echo "sonnet-5-5 sample ${N} exit=${X}"
-    [ ${X} = 0 ] || break
-  done
-fi
-```
-
-### 2. Dev cuts, Sonnet 5.6 at effort high
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
-W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
-T=${HOME}/.debate-intelligence/t46-second-look
+T=${HOME}/.debate-intelligence/t46-second-look-1.1.0
 Q=${HOME}/.debate-intelligence/t18-spans-by-id
 F=${T}/routing-sonnet-5-6/routing.yaml
 if env | grep '^DEBATE_' | grep -qvx 'DEBATE_MODELS__BUDGET_USD_DAILY=20'; then
@@ -629,7 +596,7 @@ else
     fi
     echo "sonnet-5-6 sample ${N}: dev budget left ${B#* } USD"
     P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
-    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --extend-version 1.0.0 --cuts-only --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --extend-version 1.1.0 --cuts-only --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
     DEBATE_MODELS__BUDGET_USD_DAILY=20 "${R[@]}" --model-mode record --max-cost 1.10 "${P[@]}" --reuse ${Q}/labels-sample-${N}/cassettes && "${R[@]}" --reports ${T}/reports-sonnet-5-6
     X=$?
     echo "sonnet-5-6 sample ${N} exit=${X}"
@@ -638,19 +605,39 @@ else
 fi
 ```
 
-### 3. After that
+### The cap, against the guard's worst case
 
-Neither arm goes on, so no later command is written. These steps stand for an arm that passes:
+The guard refuses a call when what the run has spent, plus the most that call could cost, is over the cap. I ran its own pricing on 1.1.0's requests and repairs for the 20 dev cards, in run order, with
+the sizes of 1.0.0's 60 recorded answers. The new sentence adds 70 characters, and moves no figure by a cent.
 
-| Step | When | Expected cost |
-|---|---|---|
-| Markup of the cuts that changed | Only for an arm that meets conditions 1 to 5 and the passage part of 6 | Up to $0.60 a sample |
-| Held-out, second look and then markup | Only the winning arm, after the PM has read the dev result | Under $2.50 |
+| Cap needed, of $1.10 | |
+|---|---|
+| Answers as recorded, no repair | $0.55 |
+| Answers as recorded, the longest article repaired | $0.59 |
+| Answers as recorded, every card repaired | $0.94 |
+| Every answer as long as the longest seen, the five longest articles repaired | $0.91 |
+| Every answer as long as the longest seen, every card repaired | $1.25, refused |
+
+**So a normal run fits,** and 1.0.0 needed no repair in 120 looks. A refused run keeps its answers, and a rerun goes on from there.
+
+**Rehearsed offline:** the real script, lock, budget guard and usage log reach the first `card.extend` 1.1.0 call on the Claude API and stop there. With a stand-in for the model, the block runs through all
+three samples, and leaves every file of 1.0.0's and the baseline's as it was.
+
+### Already run
+
+1.0.0's two blocks ran on 2026-12-25, every sample `exit=0`: $0.73 on Sonnet 5.5 and $1.00 on Sonnet 5.6. Their text is in this report as of `c61f57a`.
+
+### After that
+
+| 1.1.0 on dev | What follows |
+|---|---|
+| Misses any of conditions 1 to 5 or the passage part of 6 | Nothing more is recorded. The task closes with the step off, and the final report is written |
+| Meets them all | The figures and a markup command with its worst-case cap go to the PM. Held-out waits until the PM has read the full dev result |
 
 ## Follow-up work
 
 * **Three labels to ask Charlie about,** for `v1-e09-t39`, because they differ from the answers above. `ld-016` and `ld-003` run on into text the tag
-  does not claim, and `ld-017` stops before one more consequence. No label changes here, by the PM's ruling.
+  does not claim, and `ld-017` stops before one more consequence. No label changes here. The PM will raise all three with Charlie.
 * **card.markup on longer cards,** for the PM: it is the larger part of what is left there once the cut is right.
 
 ## PM review

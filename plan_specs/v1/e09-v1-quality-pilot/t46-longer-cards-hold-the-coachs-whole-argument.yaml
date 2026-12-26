@@ -54,7 +54,7 @@ spec:
       # The answer's schema, and the option that runs the step (the PM's ruling of 2026-12-25).
       - debate_core.evidence
       - scripts/run_card_span_eval.py
-      # The list of prompts released for evaluation only (the PM's second ruling of 2026-12-25);
+      # The list of prompts released for evaluation only (the PM's ruling on the dev cuts, 2026-12-25);
       # config/promoted.yaml and the check's test are under config and packages/debate_core/tests.
       - config/promoted.yaml
       - packages/debate_core/src/debate_core/integrations/models/promotion_manifest.py

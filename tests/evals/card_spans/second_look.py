@@ -16,8 +16,8 @@ report has every card too: one whose cut was one passage is not `asked`, and kee
 off an end are counted below zero, and :func:`one_run_inside` is the check.
 
 **A look that labels what it passes** (`card.extend` 2.0.0 on, v1-e09-t56) is given only to a cut of one
-passage, so its report says which cards were `asked`, whether a label stopped the cut (`stopped_at_a_label`)
-and whether the answer's numbers were not its labels' (`differs_from_its_labels`). A card in :data:`NEW_ENDS`
+passage, so its report says which cards were `asked`, and why its labels and not its numbers set an end of
+the card, one kind for each such end (`overruled`, by `OverruledNumber`'s names). A card in :data:`NEW_ENDS`
 is also counted against the coach's later ruling on where it ends, which no score reads.
 
 **The coach's own cuts.** Such a look can be given each card cut exactly where the coach cut it, in place of
@@ -200,8 +200,7 @@ async def _look(
     said: dict[str, Any] = {"asked": look is not None} if trims or labelled else {}
     if labelled:
         read = look if isinstance(look, SecondLook) else None
-        said["stopped_at_a_label"] = read is not None and read.stopped_at_a_label
-        said["differs_from_its_labels"] = read is not None and read.differs_from_its_labels
+        said["overruled"] = [] if read is None else [kind.value for kind in read.overruled]
     if new_end is not None:
         coach = _ending_at(case.coach, numbered.paragraph(new_end).end)
         said["at_the_coachs_new_end"] = {

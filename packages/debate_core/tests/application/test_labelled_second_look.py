@@ -1,9 +1,9 @@
-"""A second look that labels what it passes: only at a cut of one passage, and never into a labelled stop.
+"""A second look that labels what it passes: only at a cut of one passage, and its labels end the card.
 
 v1-e09-t56, the PM's ruling of 2026-12-26. `card.extend` 2.0.0 works outwards from a cut `card.select` 1.1.0
 named as one passage, labels each part it passes, then answers with the whole card's first and last paragraph.
-When those numbers take in a part it labelled `repeats` or `elsewhere`, the card stops at the last part
-labelled `argument` or `setup`, and never inside the first cut.
+When those numbers and its labels disagree, the card ends at the last part labelled `argument` or `setup` on
+that side, and never inside the first cut.
 
 The paragraphs are invented, and every expected slice is written out from them by number.
 """
@@ -28,6 +28,7 @@ from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import (
     GeneratedCardSelection,
     LabelledCutExtension,
+    OverruledNumber,
     SecondLook,
 )
 from debate_core.integrations.models.prompt_registry import PromptRegistry
@@ -104,6 +105,11 @@ ONE: Final = _selected(FIRST_CUT)
 
 type Part = tuple[int, int, str]
 
+STOP: Final = OverruledNumber.REPEATS_OR_ELSEWHERE
+ASIDE: Final = OverruledNumber.ASIDE
+NO_LABEL: Final = OverruledNumber.NO_LABEL
+SHORT: Final = OverruledNumber.SHORT_OF_ITS_LABELS
+
 
 def _card(first: int, last: int, before: list[Part], after: list[Part]) -> dict[str, JsonValue]:
     def parts(side: list[Part]) -> list[JsonValue]:
@@ -156,6 +162,7 @@ def _text(first: int, last: int) -> str:
             id="goes-through-an-aside",
         ),
         pytest.param(UNCHANGED, FIRST_CUT, id="already-right"),
+        pytest.param(_card(3, 6, [(3, 4, "argument")], []), (3, 6), id="leaves-the-other-end"),
         pytest.param(
             _card(6, 5, [], []) | {"first_paragraph": 6, "last_paragraph": 6}, FIRST_CUT, id="never-shorter"
         ),
@@ -173,42 +180,85 @@ async def test_numbers_that_agree_with_their_labels_are_the_card_s_ends(
     look = selected.second_look
     assert look is not None
     assert (look.first_paragraph, look.last_paragraph) == FIRST_CUT
-    assert (look.stopped_at_a_label, look.differs_from_its_labels) == (False, False)
+    assert look.overruled == ()
 
 
 @pytest.mark.parametrize(
-    ("answer", "card"),
+    ("answer", "card", "overruled"),
     [
         pytest.param(
             _card(1, 6, [(3, 4, "argument"), (2, 2, "elsewhere"), (1, 1, "setup")], []),
             (3, 6),
+            [STOP],
             id="support-beyond-the-stop-is-another-card",
         ),
-        pytest.param(_card(5, 9, [], [(7, 7, "setup"), (8, 9, "repeats")]), (5, 7), id="a-repeat-after"),
-        pytest.param(_card(4, 6, [(4, 4, "elsewhere")], []), FIRST_CUT, id="next-to-the-cut"),
+        pytest.param(
+            _card(5, 9, [], [(7, 7, "setup"), (8, 9, "repeats")]), (5, 7), [STOP], id="a-repeat-after"
+        ),
+        pytest.param(_card(4, 6, [(4, 4, "elsewhere")], []), FIRST_CUT, [STOP], id="next-to-the-cut"),
         pytest.param(
             _card(1, 9, [(3, 4, "aside"), (1, 2, "elsewhere")], [(7, 8, "repeats"), (9, 9, "argument")]),
             FIRST_CUT,
+            [STOP, STOP],
             id="both-ends-with-nothing-to-keep",
         ),
         pytest.param(
             _card(1, 6, [(1, 1, "setup"), (2, 2, "repeats"), (3, 4, "argument")], []),
             (3, 6),
+            [STOP],
             id="parts-listed-in-reading-order",
         ),
         pytest.param(
-            _card(2, 6, [(1, 4, "argument"), (2, 2, "elsewhere")], []), (3, 6), id="labels-that-overlap"
+            _card(2, 6, [(1, 4, "argument"), (2, 2, "elsewhere")], []),
+            (3, 6),
+            [STOP],
+            id="labels-that-overlap",
         ),
         pytest.param(
-            _card(5, 8, [], [(5, 8, "repeats"), (7, 7, "argument")]), FIRST_CUT, id="a-stop-over-the-cut"
+            _card(5, 8, [], [(5, 8, "repeats"), (7, 7, "argument")]),
+            FIRST_CUT,
+            [STOP],
+            id="a-stop-over-the-cut",
+        ),
+        pytest.param(
+            _card(3, 6, [(4, 4, "argument"), (3, 3, "aside")], []), (4, 6), [ASIDE], id="ends-on-an-aside"
+        ),
+        pytest.param(
+            _card(5, 9, [], [(7, 7, "aside"), (8, 8, "elsewhere")]),
+            FIRST_CUT,
+            [STOP],
+            id="a-stop-after-an-aside",
+        ),
+        pytest.param(_card(3, 9, [], []), FIRST_CUT, [NO_LABEL, NO_LABEL], id="labels-nothing-it-takes-in"),
+        pytest.param(
+            _card(5, 9, [], [(7, 7, "argument"), (8, 8, "aside")]),
+            (5, 7),
+            [NO_LABEL],
+            id="ends-past-its-labels",
+        ),
+        pytest.param(
+            _card(3, 6, [(2, 4, "setup"), (1, 1, "elsewhere")], []),
+            (2, 6),
+            [SHORT],
+            id="stops-short-of-its-label",
+        ),
+        pytest.param(
+            _card(5, 9, [(4, 4, "argument")], [(7, 9, "aside")]),
+            (4, 6),
+            [SHORT, ASIDE],
+            id="each-end-on-its-own",
         ),
     ],
 )
-async def test_numbers_that_take_in_a_labelled_stop_end_at_the_last_part_worth_keeping(
-    registry: PromptRegistry, loaded: LoadedSnapshot, answer: dict[str, JsonValue], card: tuple[int, int]
+async def test_where_a_number_and_the_labels_disagree_the_labels_set_that_end(
+    registry: PromptRegistry,
+    loaded: LoadedSnapshot,
+    answer: dict[str, JsonValue],
+    card: tuple[int, int],
+    overruled: list[OverruledNumber],
 ) -> None:
-    """The coach's rule is that a card never runs through a long stretch about something else, and the model
-    has said that this is one. The first cut is never entered."""
+    """The PM's ruling of 2026-12-26: the card ends at the last part labelled argument or setup on that side,
+    short of any stop, and never inside the first cut. Each kind is counted apart."""
     selector, _ = _selector(registry, [ONE, answer])
 
     selected = await selector.select(loaded, NEED)
@@ -216,33 +266,7 @@ async def test_numbers_that_take_in_a_labelled_stop_end_at_the_last_part_worth_k
     assert _cut(loaded, selected) == _text(*card)
     look = selected.second_look
     assert look is not None
-    assert (look.stopped_at_a_label, look.differs_from_its_labels) == (True, True)
-
-
-@pytest.mark.parametrize(
-    ("answer", "agrees"),
-    [
-        pytest.param(_card(3, 6, [], []), False, id="labels-nothing-it-takes-in"),
-        pytest.param(_card(5, 6, [(3, 4, "argument")], []) | {"first_paragraph": 3}, True, id="agrees"),
-        pytest.param(_card(3, 6, [(4, 4, "argument"), (3, 3, "aside")], []), False, id="ends-in-an-aside"),
-        pytest.param(_card(3, 6, [(2, 4, "setup")], []), False, id="stops-short-of-its-own-label"),
-    ],
-)
-async def test_numbers_that_cross_no_stop_stand_and_a_disagreement_is_only_recorded(
-    registry: PromptRegistry,
-    loaded: LoadedSnapshot,
-    answer: dict[str, JsonValue],
-    agrees: bool,
-) -> None:
-    """Only a labelled stop is ruled to overrule the model's numbers."""
-    selector, _ = _selector(registry, [ONE, answer])
-
-    selected = await selector.select(loaded, NEED)
-
-    assert _cut(loaded, selected) == _text(3, 6)
-    look = selected.second_look
-    assert look is not None
-    assert (look.stopped_at_a_label, look.differs_from_its_labels) == (False, not agrees)
+    assert list(look.overruled) == overruled
 
 
 async def test_a_label_far_outside_the_article_is_read_as_far_as_the_article_goes(
@@ -255,7 +279,7 @@ async def test_a_label_far_outside_the_article_is_read_as_far_as_the_article_goe
 
     assert _cut(loaded, selected) == _text(5, 9)
     assert selected.second_look is not None
-    assert not selected.second_look.differs_from_its_labels
+    assert selected.second_look.overruled == ()
 
 
 NOT_THE_SCHEMA: dict[str, JsonValue] = {"before": [], "after": []}

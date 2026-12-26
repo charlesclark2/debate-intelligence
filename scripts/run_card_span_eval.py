@@ -1590,10 +1590,12 @@ def _write_cuts(
     changed = sum(1 for card in cards if card["paragraphs_before"] or card["paragraphs_after"])
     if trims:
         change = f"{changed} of {asked} joined cuts shortened"
-    elif any("stopped_at_a_label" in card for card in cards):
+    elif any("overruled" in card for card in cards):
         looked = "cuts by the coach" if "first_cuts" in report["run"] else "cuts of one passage"
-        stopped = sum(1 for card in cards if card["stopped_at_a_label"])
-        change = f"{changed} of {asked} {looked} lengthened, {stopped} stopped at a label"
+        overruled = sum(1 for card in cards if card["overruled"])
+        change = (
+            f"{changed} of {asked} {looked} lengthened, {overruled} ended by the labels and not the numbers"
+        )
     else:
         change = f"{changed} lengthened"
     cost = "unknown" if totals["cost_usd"] is None else f"${totals['cost_usd']:.4f}"

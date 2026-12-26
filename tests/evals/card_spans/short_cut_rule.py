@@ -26,8 +26,7 @@ the rest of 8.
 
 **Reported, and deciding nothing:** `ld-016`, `policy-014` and `policy-003` by name; `ld-016` against the end
 the coach has since given it, 808 words, while the rule reads its committed label; how often an answer could
-not be used, how often a label stopped the cut short of its numbers, and how often numbers and labels
-disagreed; and the cost.
+not be used; how often the labels and not the model's numbers set an end of the card, by kind; and the cost.
 
 **On held-out** the promotion gate judges (`scripts/compare_evals.py`), once, with the trim, and not this.
 
@@ -71,6 +70,8 @@ from tests.evals.card_spans.golden_set import golden_set_of
 from tests.evals.card_spans.metrics import ratio
 from tests.evals.card_spans.second_look_rule import CUTS_FORMAT, THE_COACHS, Condition, Figure
 
+from debate_core.evidence.selection_contract import OverruledNumber
+
 __all__ = [
     "ONE_PASSAGE",
     "RIGHT_TODAY",
@@ -110,6 +111,12 @@ INSIDE_RISE: Final = 0.15
 PRECISION_FALL: Final = 0.05
 RISE_WITHOUT_THE_BEST_CARD: Final = 0.05
 HALF: Final = 0.5
+KINDS: Final[Mapping[OverruledNumber, str]] = {
+    OverruledNumber.REPEATS_OR_ELSEWHERE: "repeats or elsewhere",
+    OverruledNumber.ASIDE: "aside",
+    OverruledNumber.NO_LABEL: "no label",
+    OverruledNumber.SHORT_OF_ITS_LABELS: "short of its own labels",
+}
 CUTS_UNDER_HALF: Final = 3
 RIGHT_CUT_FALL: Final = 0.05
 RIGHT_CUT_FALL_IN_ONE_SAMPLE: Final = 0.10
@@ -354,16 +361,14 @@ def reported(cuts: Mapping[str, Report], looks: Report | None = None) -> list[st
 
 
 def _answers(what: str, asked: Sequence[Row], reports: Iterable[Report]) -> str:
-    def counted(key: str) -> int:
-        return sum(1 for row in asked if row[key])
-
+    kinds = [kind for row in asked for kind in row["overruled"]]
     totals = [report["totals"]["cost_usd"] for report in reports]
     cost = "an unknown amount" if None in totals else f"${sum(totals):.4f}"
     return (
         f"{len(asked)} looks at {what}: {sum(1 for row in asked if not row['usable'])} left the cut as it "
         "was because the answer could not be used or was cut off at the token limit; "
-        f"{counted('stopped_at_a_label')} were stopped by a label short of their own numbers; "
-        f"{counted('differs_from_its_labels')} gave numbers that were not their labels'; "
+        f"in {sum(1 for row in asked if row['overruled'])} the labels set an end and not the model's number, "
+        f"by kind of end: {', '.join(f'{said} {kinds.count(kind.value)}' for kind, said in KINDS.items())}; "
         f"{sum(row['repairs'] for row in asked)} answers were repaired. They cost {cost}."
     )
 

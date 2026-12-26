@@ -124,13 +124,13 @@ def test_only_the_cut_of_one_passage_is_looked_at_and_a_stop_is_counted(
 
     assert (code, [call.prompt.prompt_id for call in model.calls]) == (0, ["card.extend"])
     printed = capsys.readouterr().out
-    assert "1 of 1 cuts of one passage lengthened, 1 stopped at a label, 0 looks unusable" in printed
+    assert "1 of 1 cuts of one passage lengthened, 1 ended by the labels" in printed
     assert "this replay reproduces the recording" in printed
     short, joined = (_rows(report)[card.case_id] for card in CARDS)
     assert (_selected(short["first_cut"]), _selected(short["cut"])) == ((63, 63, 105), (105, 105, 105))
-    asked = ("asked", "stopped_at_a_label", "differs_from_its_labels", "usable", "one_passage")
-    assert [short[name] for name in asked] == [True, True, True, True, True]
-    assert [joined[name] for name in asked] == [False, False, False, True, True]
+    asked = ("asked", "overruled", "usable", "one_passage")
+    assert [short[name] for name in asked] == [True, ["repeats_or_elsewhere"], True, True]
+    assert [joined[name] for name in asked] == [False, [], True, True]
     assert joined["cut"] == joined["first_cut"]
 
 
@@ -174,7 +174,7 @@ def test_the_coachs_own_cuts_are_looked_at_with_no_selection_and_told_apart(
     shown = [call.prompt.variables for call in model.calls]
     assert [(one["first_paragraph"], one["last_paragraph"]) for one in shown] == [(2, 3), (2, 2)]
     assert all(card.tag not in str(shown) for card in CARDS)
-    assert "1 of 2 cuts by the coach lengthened, 0 stopped at a label" in capsys.readouterr().out
+    assert "1 of 2 cuts by the coach lengthened, 0 ended by the labels" in capsys.readouterr().out
     assert report["run"]["first_cuts"] == THE_COACHS
     assert [prompt["prompt_id"] for prompt in report["prompts"]] == ["card.extend", "model.repair"]
     short, joined = (_rows(report)[card.case_id] for card in CARDS)

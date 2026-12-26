@@ -434,8 +434,8 @@ class CardSelector:
 
         The model is shown the need, the whole snapshot and the cut's first and last paragraph. It labels each
         part it passes on the way out from the cut, then gives the whole card's two ends. The cut only ever
-        grows, and never into a part labelled as a repeat or as about something else, whatever the two numbers
-        say (:func:`~debate_core.evidence.cut_extension.read_labels`). When the answer and its repair are both
+        grows, and where a number and the labels disagree the labels set that end
+        (:func:`~debate_core.evidence.cut_extension.read_labels`). When the answer and its repair are both
         unusable, one cut off at :data:`SECOND_STEP_MAX_TOKENS` included, the cut stands as it was. Any other
         error is raised as from the first call.
 
@@ -470,8 +470,7 @@ class CardSelector:
         return lengthened(selection, read.ends), look.model_copy(
             update={
                 "metadata": metadata,
-                "stopped_at_a_label": read.stopped,
-                "differs_from_its_labels": read.differs,
+                "overruled": read.overruled,
             }
         )
 

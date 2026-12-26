@@ -224,12 +224,29 @@ class PassedPart(DomainModel):
     does: PassedPartKind
 
 
+class OverruledNumber(StrEnum):
+    """How one of a labelled answer's two numbers disagreed with its own labels, which then set that end of
+    the card (the PM's ruling of 2026-12-26, v1-e09-t56)."""
+
+    REPEATS_OR_ELSEWHERE = "repeats_or_elsewhere"
+    """It took in a part labelled as a repeat or as about something else."""
+
+    ASIDE = "aside"
+    """It ended the card on an aside."""
+
+    NO_LABEL = "no_label"
+    """It ended the card on a paragraph no part names."""
+
+    SHORT_OF_ITS_LABELS = "short_of_its_labels"
+    """It stopped before a part labelled argument or setup."""
+
+
 class LabelledCutExtension(DomainModel):
     """The answer to `card.extend` from 2.0.0: the parts passed on each side of the cut, then the whole
     card's first and last paragraph (v1-e09-t56). Numbers and labels only.
 
-    The card never takes in a part labelled as a repeat or as about something else, whatever the two numbers
-    say (:func:`~debate_core.evidence.cut_extension.read_labels`).
+    Where a number and the labels disagree, the labels set that end of the card
+    (:func:`~debate_core.evidence.cut_extension.read_labels`).
     """
 
     before: tuple[PassedPart, ...] = Field(
@@ -290,11 +307,9 @@ class SecondLook(DomainModel):
     last_paragraph: ParagraphNumber
     """The first cut's last paragraph."""
     metadata: SourcedArtifactMetadata | None = None
-    stopped_at_a_label: bool = Field(default=False, exclude_if=lambda stopped: not stopped)
-    """Whether the answer's numbers took in a part it had labelled as a repeat or as about something else, so
-    the cut was held short of them (v1-e09-t56)."""
-    differs_from_its_labels: bool = Field(default=False, exclude_if=lambda differs: not differs)
-    """Whether the answer's numbers were not where its own labels put the card's ends."""
+    overruled: tuple[OverruledNumber, ...] = Field(default=(), exclude_if=lambda kinds: not kinds)
+    """Why the labels, and not the answer's number, set an end of the card: one for each such end, the start
+    first (v1-e09-t56)."""
 
 
 class TrimLook(DomainModel):

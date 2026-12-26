@@ -107,8 +107,7 @@ def _cuts(sample: int, looks: dict[str, dict[str, int]] | None = None) -> dict[s
                 "first_cut": first,
                 "cut": first | (looks or {}).get(card, {}),
                 "asked": asked,
-                "stopped_at_a_label": False,
-                "differs_from_its_labels": False,
+                "overruled": [],
                 "usable": True,
                 "one_passage": True,
                 "repairs": 0,
@@ -252,19 +251,22 @@ def test_the_coachs_cuts_are_read_card_by_card_and_only_from_their_own_report() 
 def test_what_the_pm_asked_to_see_is_reported_and_decides_nothing() -> None:
     first = _cuts(1, {"ld-016": _the_whole_card("ld-016")})
     ld_016 = next(row for row in first["cards"] if row["case_ids"] == ["ld-016"])
-    ld_016 |= {"stopped_at_a_label": True, "differs_from_its_labels": True, "repairs": 1}
+    ld_016 |= {"overruled": ["repeats_or_elsewhere", "no_label"], "repairs": 1}
     short = {name: ld_016["cut"][name] // 2 for name in CUT_COUNTS}
     ld_016["at_the_coachs_new_end"] = {"first_cut": short, "cut": short}
     other = next(row for row in first["cards"] if row["case_ids"] == ["pf-004"])
-    other |= {"usable": False, "differs_from_its_labels": True}
+    other |= {"usable": False}
+
+    third = next(row for row in first["cards"] if row["case_ids"] == ["ld-003"])
+    third |= {"overruled": ["aside"]}
 
     text = "\n".join(reported(_three(first, _cuts(2), _cuts(3)), _coachs()))
 
     assert text.index("**`ld-016`**") < text.index("**`policy-003`**") < text.index("| `ld-003`")
     assert f"`ld-016` against the coach's new end, {short['selection_coach']} scored characters" in text
     assert "36 looks at the 12 cuts: 1 left the cut as it was" in text
-    assert "1 were stopped by a label" in text
-    assert "2 gave numbers that were not their labels'" in text
+    assert "in 2 the labels set an end and not the model's number, by kind of end: " in text
+    assert "repeats or elsewhere 1, aside 1, no label 1, short of its own labels 0;" in text
     assert "They cost $0.6600." in text
     assert "20 looks at the coach's own cuts" in text
 

@@ -299,9 +299,20 @@ check itself, 5 the setting, 4 routes and prices, and 4 the command. The one rem
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, partial, at `dd6823a`. ac1 to ac3 pass. **Only ac4 is open**: prod's report and pin, which wait for `v1-e09-t67`.
+
+* **The result holds.** The rule was committed before the recording, and nothing it depends on changed after the prompt was released. Run again by the reviewer on the six reports, it passes with this report's figures. It passes at its limit, five of six, and the kept answers are the same within each card, so it is two results and not five.
+* **At most one second question.** The first request is sent unchanged with the note after it. The answer and its one repair are never followed by another question, and code takes no underline away. The first card is delivered whole when the second answer is no better, unusable or refused.
+* **The time limit works both ways.** The reviewer ran a web job whose second question was not started, and one whose question was cut off part-way. Both end as done with the first card, and the second records its cost as unknown. Taking the new code out fails three tests.
+* **The setting is on in dev's profile only.** Prod refuses it, and the web worker reads its own file and refuses it too. Dev's own pair, card.markup 2.2.0 on Sonnet 5.6, has not been asked yet.
+* **Tests:** the reviewer ran the whole affected set to its end, slow tests included: 27,660 and 41 passed. 86 tests failed in the first part with 4 errors, and 3 of the slow ones. All are in files this branch does not change, and they fail the same way on dev in the reviewer's container. So the pull request's CI must be green on them: the install, deploy and browser tests above all.
+* **The replays from saved answers** are the session's word: those answers are on the operator's Mac.
+
+**The PM's rulings of 2026-12-26 on the two questions:** the web's warning that every word is underlined is a task of its own, finished before prod's pin. Prod's report may reuse `policy-015`'s saved answer 1.
+
+**It merges before `v1-e09-t39`,** whose sync keeps both lists of reports and counts again.

@@ -24,9 +24,9 @@ block's three lines did not reach this session, so no figure is recorded for it.
 1. **The scan had a gap, now closed.** It reads `schools.md` for file paths only, because that file names
    schools on purpose. A CP, topicality or theory position can have its line in `schools.md` alone, so a
    school named there would have been published. That line is now read for every name.
-2. **The first weekly run with these lines may be held.** Every line is new to the scan, so an ordinary
-   word or acronym in a description that is also a caselist's team code, school or tournament is a hit no
-   acceptance covers. The second operator block below counts them, by the PM's ruling.
+2. **hspolicy26's first weekly report with these lines will probably be held.** A word in a description that
+   is also a team code, school or tournament is a hit, and every line is new, so no acceptance covers it.
+   The operator's count of 2026-12-26 found 4 such lines on hspolicy26 and none on hsld26.
 3. **20 descriptions read badly to a debater**, listed below for the coach. None was changed.
 
 ## Plan nodes
@@ -463,6 +463,21 @@ fi
 
 Success looks like one line per caselist and then `DONE`. Send the PM every line. Without `DONE` the count
 is not complete; send the line starting `STOP`.
+
+**Result, run by the operator on 2026-12-26**
+
+| Caselist | New lines that hold a team code, school or tournament | Of those, not accepted |
+|---|---|---|
+| hsld26 | 0 | 0 |
+| hspolicy26 | 4 | 4 |
+
+It ended with `DONE`, and neither line noted another taxonomy version, so both reports were counted with
+this checkout's descriptions. No other caselist has a report. The 4 are lines, not positions: one position
+can have a line in each file. The block does not say which lines they are or whether a word is an ordinary
+one, by design. Until they are accepted or reworded, a weekly hspolicy26 report that still has those
+positions is held by the scan. The way through is the held-week steps of
+[`landscape-report-from-the-cloud-run.md`](../runbooks/landscape-report-from-the-cloud-run.md): read each
+hit in the terminal, and accept only if none names a team.
 
 ## Follow-up work
 

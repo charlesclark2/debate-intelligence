@@ -28,6 +28,25 @@
 |---|---|---|
 | | | |
 
+## The per-entry counts, and the PM's ruling on `collegeprep`
+
+Written and committed before `topics.yaml` gives military AI a `taxonomy_version`. The PM counted these
+on 2026-12-26 from the operator's Mac, over hsld26's 2026-12-22 snapshot, and gave them to this session,
+which did not count again. Each file is sorted by the topic words its tags and headings hold:
+
+| Entry spelling | Files | Military AI only | Both topics | De-extinction only | Neither |
+|---|---|---|---|---|---|
+| `blake` | 229 | 171 | 5 | 0 | 53 |
+| `johnedie` | 250 | 184 | 1 | 0 | 65 |
+| `collegeprep` | 408 | 333 | 1 | 6 | 68 |
+| `strake` | 188 | 104 | 2 | 1 | 81 |
+
+`blake` and `johnedie` can count the same file, so the rows are not added up. The PM gave no separate
+"not parsed" figure.
+
+**The PM's ruling of 2026-12-26: `collegeprep` stays.** 6 of its 408 files (1.5%) are on the other topic,
+far under the 1 in 10 the spec sets.
+
 ## Files changed
 
 <!-- Group by package or directory; one line on why each group changed. -->

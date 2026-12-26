@@ -668,6 +668,9 @@ class LandscapeReportService:
                 other_topic_files=inputs.other_topic_files,
             ),
             positions=tuple(positions),
+            position_descriptions={
+                one.id: one.description for one in taxonomy.active_positions if one.description.strip()
+            },
             top_cards=tuple(top_cards),
             impact_cards=tuple(impact_cards),
             impact_coverage=tuple(

@@ -220,7 +220,14 @@ class Position(DomainModel):
     tag_keywords: tuple[NonEmptyText, ...] = Field(
         default=(), description="Words its card tags tend to carry, for the matcher's second look."
     )
-    description: str = Field(default="", description="A sentence for the coach; never card text.")
+    description: str = Field(
+        default="",
+        description=(
+            "One sentence saying what the argument claims, which debaters read in every landscape report "
+            "(`v1-e32-t69`). The platform's own words, approved by the coach: of the kind of argument, never "
+            "one team's version, and never card text or a school's, team's or tournament's name."
+        ),
+    )
     events: tuple[Event, ...] = Field(
         default=(),
         description="generic.yaml only: the events it applies to. A topic's own positions omit it.",

@@ -716,6 +716,12 @@ class LandscapeReport(DomainModel):
 
     header: ReportHeader
     positions: tuple[PositionStats, ...] = Field(description="Every position read, in report order.")
+    position_descriptions: dict[PositionId, NonEmptyText] = Field(
+        default_factory=dict[PositionId, NonEmptyText],
+        description="What each position argues, by id, from the taxonomy the report was counted with "
+        "(`v1-e32-t69`). By id and not on a row, since a CP's text or an aff's mechanism can give a position "
+        "a heading with no row in `positions`. A position with no description is not in it.",
+    )
     top_cards: tuple[TopCard, ...] = Field(description="Each position's most-read cards, in report order.")
     impact_cards: tuple[ImpactCard, ...] = Field(
         description="Each DA's and advantage's impact cards, in report order."

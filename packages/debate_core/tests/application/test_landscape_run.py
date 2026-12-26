@@ -612,6 +612,30 @@ async def test_publish_with_a_hit_nobody_accepted_is_refused_and_writes_locally(
     assert not (world.data_dir / "landscape" / "scan-acceptances").exists()
 
 
+@pytest.mark.parametrize(("kind", "files"), [("da", ["report.md", "schools.md"]), ("cp", ["schools.md"])])
+async def test_a_school_named_in_a_positions_description_stops_the_publish(
+    tmp_path: Path, kind: str, files: list[str]
+) -> None:
+    """`v1-e32-t69`: the CP has only a table row in report.md, so its line is in the school view alone,
+    where the names around it are no hits."""
+    world = plant_synthetic_run(tmp_path)
+    taxonomy = world.config_dir / "taxonomies" / f"{SYNTHETIC_RUN_TOPIC}.yaml"
+    planted = f"kind: {kind}, description: The case Quillmere Academy reads,"
+    taxonomy.write_text(
+        taxonomy.read_text(encoding="utf-8").replace(f"kind: {kind},", planted), encoding="utf-8"
+    )
+    bucket = FsEvidenceObjectStore(tmp_path / "bucket")
+    result = await _run(_service(world, bucket=bucket), publish=True)
+
+    assert [(hit.file, hit.kind, hit.term, hit.line) for hit in result.scan.hits] == [
+        (file, ScanKind.SCHOOL, "Quillmere Academy", "What it argues: The case Quillmere Academy reads")
+        for file in files
+    ]
+    assert result.publish is not None
+    assert result.publish.refused is PublishRefusal.SCAN_HITS_NOT_ACCEPTED
+    assert await bucket.list_objects("") == ()
+
+
 async def test_publish_with_the_digest_of_the_hits_goes_ahead_and_records_them(tmp_path: Path) -> None:
     world = plant_synthetic_run(tmp_path, planted_tags=PLANTED_TOURNAMENT)
     bucket = FsEvidenceObjectStore(tmp_path / "bucket")

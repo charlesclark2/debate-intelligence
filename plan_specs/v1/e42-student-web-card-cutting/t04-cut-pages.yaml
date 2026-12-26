@@ -64,13 +64,14 @@ spec:
     (PM rulings 2026-12-25, from v1-e09-t43's review.) **No student gets web cutting, in dev or in
     prod, and it stays off in prod, while the cut worker selects with card.select 1.1.0.** With
     passages always joined, 8 of 30 saved 1.1.0 answers grew by more than 3,000 characters, the
-    worst by 9,461 words. v1-e09-t49 measures a newer version and v1-e42-t11 brings it to the
+    worst by 9,461 words. v1-e09-t49's newer version failed the gate, and on 2026-12-25 the coach
+    chose to wait for a better one: v1-e09-t56 looks for it and v1-e42-t11 brings it to the
     worker; no cap refuses a long card. Until then the coach alone may try web cutting in dev,
     within the caps, on a worker build that has v1-e09-t43, as a check and not for cards to use;
-    nobody is in the card-cutting
-    group meanwhile. So the refusal above says what the flag confirms: in dev, that the deployed
-    worker is a build with v1-e42-t03 and v1-e09-t43; and in prod, or before any student has the
-    grant, that it also selects with a version newer than 1.1.0. ac5's deleted job is one the
+    nobody is in the card-cutting group meanwhile. So the refusal above says what the flag
+    confirms: in dev, that the deployed worker is a build with v1-e42-t03 and v1-e09-t43; and in
+    prod, or before any student has the grant, that it also selects as v1-e42-t11 requires,
+    never with 1.1.0. ac5's deleted job is one the
     coach cuts in dev this way, so this task does not wait for v1-e42-t11.
     (PM amendment 2026-12-25, from v1-e09-t34's report.) The type picker reads the types on offer
     from the prompts themselves, so the tub's image must hold prompts/ before a typed version is
@@ -173,8 +174,8 @@ spec:
       description: >-
         `tub cutting on` without the confirming flag changes nothing, writes no audit record and
         says what to check and how: the worker's build has v1-e42-t03 and v1-e09-t43
-        and, in prod or before a student has the grant, it selects with a card.select version
-        newer than 1.1.0. With the flag, cutting turns on. No text says that the coach's
+        and, in prod or before a student has the grant, it selects as v1-e42-t11 requires, never
+        with card.select 1.1.0. With the flag, cutting turns on. No text says that the coach's
         credentials cannot read a cut. By tests shown failing first.
     # PM amendment, 2026-12-25 (v1-e09-t34's follow-up).
     - id: ac7

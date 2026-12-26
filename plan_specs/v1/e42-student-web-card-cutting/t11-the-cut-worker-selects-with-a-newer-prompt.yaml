@@ -16,32 +16,41 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-25, from v1-e09-t43's review and the PM's rulings of that day: no
   # student gets web cutting, in dev or prod, and it stays off in prod, while the worker selects
-  # with card.select 1.1.0. v1-e09-t49 releases, measures and pins the newer version. This is what
-  # is left for the worker.
+  # with card.select 1.1.0. Amended the same day: v1-e09-t49's version failed the gate, and the coach
+  # chose to wait for v1-e09-t56's. This is what is left for the worker.
   description: >-
+    (PM, 2026-12-25.) **Web cutting for students waits for a better selection.** v1-e09-t49's
+    card.select 1.1.1 failed the promotion gate that day and nothing was pinned. The coach was
+    asked whether students should start with prod's 1.1.0, its passages joined and a note on
+    long cuts, or wait. The coach chose to wait. So this task waits for v1-e09-t56, which looks
+    for a selection that cuts one passage and passes the gate on Sonnet 4.6, and there is no
+    date for it. The earlier fallback, a card.select setting of the worker's own if the baseline
+    was late, is dropped: the baseline reached main on 2026-12-25, and what is missing now is a
+    version that passes.
     The worker runs prod's routes and prompts in dev and in prod (ADR-0021 (7)), which is
-    card.select 1.1.0 on Sonnet 4.6 until v1-e09-t49 moves the pins. 1.1.0 often answers with
+    card.select 1.1.0 on Sonnet 4.6 until v1-e09-t56 moves the pins. 1.1.0 often answers with
     several passages, and since v1-e09-t43 the tool keeps everything between them, so a student
     could get a card far too long to use. No cap refuses a long card. The coach alone may try
     web cutting in dev before this task is done, on a build that has v1-e09-t43, as a check and
-    not for cards to use. If v1-e09-t49 pins nothing, this task waits and comes back to the PM.
-    Prod needs two promotions first, v1-e09-t48's baseline and then v1-e09-t49's pins, and
-    school resumes in the second week of January 2027. If the baseline is not on main by Monday
-    2027-01-04, the PM looks again at a faster route, a setting of the worker's own, which would
-    change ADR-0021 (7) and need the coach's yes. It is not part of this task until then.
-    **The worker refuses 1.1.0.** It does not start when the version it would select with is
-    1.1.0 or older, and says why, so an old pin or an old build cannot bring the long cards
-    back.
-    **The budget of $0.75 a cut.** v1-e09-t49's report gives the dearest card's cost with 1.1.1
-    and card.markup 2.0.0. The session shows that a cut, its search and its repairs included,
-    still stays inside the $0.75, and names any golden card that would not. If one would not,
-    the PM rules; the budget is not raised here.
+    not for cards to use. If v1-e09-t56 pins nothing, this task goes on waiting and comes back
+    to the PM and the coach. Prod needs one promotion first, the one that carries those pins.
+    **The worker refuses anything less than what passed.** It does not start when it would
+    select with 1.1.0 or older, or with only a part of the selection v1-e09-t56 pinned, such as
+    card.select 1.1.1 without its second look, and it says why. So an old pin or an old build
+    cannot bring back the long cards, or the short ones that failed the gate.
+    **The budget of $0.75 a cut.** v1-e09-t56's report gives the dearest card's cost. The
+    session shows that a cut, its search, any second look and its repairs included, stays inside
+    the $0.75, and names any golden card that would not. It works this out as the budget guard
+    does, by each call's worst case and not by what calls usually cost, since the guard refuses
+    a call that might not fit. In v1-e09-t49 `pf-014`, an article of 132,519 characters, cost
+    $0.2563 in all, but its one repair could have cost up to $0.69, so a cut of it may be
+    refused partway. If a card would not fit, the PM rules; the budget is not raised here.
     **The deploys.** Dev's worker first, then prod's after the promotion that carries the pins.
-    Each must be a build that has v1-e42-t03, v1-e09-t43, v1-e09-t49's pins and this task. The
-    runbook's check of the deployed commit says so and shows how to read the version the worker
-    selects with, and v1-e42-t04's flag on `tub cutting on` confirms that check. When both
-    environments are done, the condition in v1-e42-t04, the runbook and ADR-0021 is marked as
-    met, with the date.
+    Each must be a build that has v1-e42-t03, v1-e09-t43, v1-e09-t56's pins and this task. The
+    runbook's check of the deployed commit says so and shows how to read what the worker selects
+    with, and v1-e42-t04's flag on `tub cutting on` confirms that check. When both environments
+    are done, the condition in v1-e42-t04, the runbook and ADR-0021 is marked as met, with the
+    date.
     **A typed version for the worker: a question, not a build.** The session's report says
     whether one is worth adding, now or later, and what it would need recorded, and the PM
     rules. On the saved 1.4.0 answers nothing needed joining, but every one was given a card
@@ -75,22 +84,24 @@ spec:
       name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
       relation: dependsOn
     - kind: TaskRef
-      name: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+      name: v1-e09-t56-one-passage-selection-that-passes-on-prods-model
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The worker refuses to start with card.select 1.1.0 or older and starts with the
-        pinned newer version, by tests shown failing first.
+        The worker refuses to start with card.select 1.1.0 or older, and with only a part of
+        the selection v1-e09-t56 pinned, and starts with all of it, by tests shown failing
+        first.
     - id: ac2
       description: >-
-        The report shows, from v1-e09-t49's costs, that a cut stays inside the worker's
-        budget of $0.75, or names what would not and stops for the PM.
+        The report shows, by the budget guard's worst case for each call and from
+        v1-e09-t56's costs, that a cut stays inside the worker's budget of $0.75, or names
+        what would not and stops for the PM.
     - id: ac3
       description: >-
-        Dev's worker is deployed from a build that has v1-e42-t03, v1-e09-t43, v1-e09-t49's
-        pins and this task, and the runbook's check shows the version it selects with; then
-        prod's worker is deployed and checked the same way, after a promotion (operator). No
+        Dev's worker is deployed from a build that has v1-e42-t03, v1-e09-t43, v1-e09-t56's
+        pins and this task, and the runbook's check shows what it selects with; then prod's
+        worker is deployed and checked the same way, after a promotion (operator). No
         student has web cutting before both are done.
     - id: ac4
       description: >-

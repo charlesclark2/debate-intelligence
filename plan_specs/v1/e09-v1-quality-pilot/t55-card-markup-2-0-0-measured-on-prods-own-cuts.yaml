@@ -1,0 +1,125 @@
+# TASK v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts - card.markup 2.0.0 is measured on the cuts prod makes today, and the coach reads the underlining before any pin
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "card.markup 2.0.0 is measured on the cuts prod makes today, and the coach reads the underlining before any pin"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t49's result and the PM's ruling A of that day. P2: it
+  # is the shortest way to better underlining in prod.
+  description: >-
+    v1-e09-t49 measured card.select 1.1.1 with card.markup 2.0.0 on prod's model, and the pair
+    failed the promotion gate on the cut alone. The underlining passed everywhere: on held-out,
+    underline recall went from 0.425 to 0.580. This task keeps prod's own cuts and changes only
+    the underlining: card.markup 2.0.0 on card.select 1.1.0's cuts, Sonnet 4.6 on Bedrock
+    (config/model_routing.prod.yaml), all 30 cards of golden set version 2, one sample.
+    **Nothing already answered is asked again.** card.select's 30 answers are v1-e09-t48's,
+    reused (--reuse), so the cuts and every selection score are the baseline's. Where v1-e09-t49
+    marked up the very same cut with 2.0.0, that saved answer is used too, since asking again
+    would be a second sample. The report says how many of the 30 were reused. The rest is about
+    $1.
+    **The rule, committed before the first recording.** The gate's own comparison against
+    `main`'s baseline passes on all 30 cards. That is not enough for a pin: no gate rule checks
+    how much is underlined, and 2.0.0 underlined 0.583 of a cut in v1-e09-t49 where the coach
+    underlined 0.323 of the same cuts. So the coach then reads the underlining on a page made
+    from the saved dev answers, kept outside the repository, which includes the longest cuts,
+    since joined 1.1.0 cuts are longer than the ones the coach has read. Every card with every
+    word underlined, dev or held-out, is named to the coach, because the coach's rule is that
+    this should never happen. A held-out card is named by its id, and its text is not opened.
+    **The cap comes from the worst case.** The budget guard admits a call only when that call's
+    worst case fits under what is left. v1-e09-t49 set its cap from the expected cost and
+    stopped partway on `pf-014`. Before the operator's command is written, the session runs the
+    guard's own pricing over every call still to be made, repairs included, from sizes alone,
+    and sets a cap that no normal run can meet. The report gives that figure beside the expected
+    cost.
+    **If it passes and the coach agrees,** one pull request into dev moves card.markup's pin in
+    config/promoted.yaml, its constant and the named report together; card.select stays at
+    1.1.0. It reaches the coach's command line in prod with the next promotion and build. It
+    changes nothing for students, whose web cutting waits for v1-e09-t56. If it fails, or the
+    coach says no, nothing moves.
+  priority: 2
+  constraints:
+    packages:
+      - config
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A recording before the rule is committed and the worst-case cost is in the report"
+      - "The rule changed after a recording"
+      - "A question asked again that has a saved answer, or a second sample"
+      - "A released prompt version, a route, card.select's pin or a threshold changed"
+      - "A pin before the coach has read the underlining and the PM has ruled"
+      - "A held-out card's text opened, or a wording tuned on one"
+      - "Code that refuses or shortens a card for its length or its underlining"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The rule is committed, and the guard's worst case for every call is in the report,
+        before the first recording.
+    - id: ac2
+      description: >-
+        One report of all 30 cards is committed and replays with no call. Its cuts and
+        selection scores equal v1-e09-t48's, by a test, and the report says which answers
+        were reused.
+    - id: ac3
+      description: >-
+        The gate's result is recorded, with underline recall and precision, the share of a
+        cut underlined beside the coach's, each card with every word underlined, and the
+        average and dearest cost of a card.
+    - id: ac4
+      description: >-
+        The coach's reading and the PM's ruling are recorded with their dates, and
+        card.markup's pin, constant and named report have moved together or not at all.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    card.markup 2.0.0 is recorded on prod's own card.select 1.1.0 cuts, checked by the gate and
+    read by the coach before any pin.
+  goalRef:
+    name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+  graph:
+    nodes:
+      - id: card-markup-2-0-0-measured-on-prods-own
+        kind: Task
+        name: card.markup on prod's cuts
+        description: >-
+          card.markup 2.0.0 is recorded on prod's own card.select 1.1.0 cuts, checked by
+          the gate and read by the coach before any pin.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: card.markup on prod's cuts checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/models/test_promotion_manifest.py, tests/evals/card_spans, -k, promot or committed]
+status:
+  phase: Pending

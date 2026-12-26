@@ -1,0 +1,106 @@
+# TASK v1-e09-t57-auto-cut-shows-the-warnings-cut-shows - search, daily and find show, for each card they cut, the warnings that cut shows
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t57-auto-cut-shows-the-warnings-cut-shows
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "search, daily and find show, for each card they cut, the warnings that cut shows"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t44's follow-up work. P2 and small: a card cut from a
+  # search can lack part of its article, and nobody is told.
+  description: >-
+    `debate-research cut` warns the coach in three cases: the article's own page holds text the
+    card leaves out, or could not be compared (v1-e09-t44); no page states a credential for an
+    author (v1-e09-t42); and the cut is long because text between the chosen passages was kept
+    (v1-e09-t43). `search --auto-cut`, `daily --auto-cut` and `find` cut through the same
+    service and hold the same results, but their table has no place for any of it.
+    **Show all three, per card.** The batch table's row for a card says that there is something
+    to check, and below the table each such card is named by its rank and title with its
+    warnings, in `cut`'s own words, from the same function, so the two cannot drift apart. A
+    card with nothing to say adds no line. An UNVERIFIED card shows its warnings too.
+    **In the JSON output and the saved report,** each entry carries the same fields as `cut
+    --json`: counts and names, never the missing words or any other article text. A report
+    written by an older build still reads.
+    **They stay warnings.** No card's status, exit code or place in the ranking changes, no card
+    is refused, shortened or cut again, and nothing is added to the .docx or its manifest. The
+    README's sentences that say these commands do not show the warning go.
+  priority: 2
+  constraints:
+    packages:
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/guides
+    forbidden:
+      - "A warning that changes a card's status, an exit code or which results are cut"
+      - "A warning, or an article's missing words, in the .docx, its manifest or the JSON"
+      - "A second wording of a warning that `cut` already has"
+      - "A live model call or fetch in a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t42-author-credentials-are-found-far-more-often
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        For each of `search --auto-cut`, `daily --auto-cut` and `find`, a card with each of
+        the three warnings shows it under the card's rank and title, and a card with none
+        adds nothing, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The JSON output and the saved report carry the same fields as `cut --json` for each
+        entry, with no article text, by a test.
+    - id: ac3
+      description: >-
+        Exit codes, card statuses, the .docx and the manifest are the same with and without
+        warnings, by a test, and the README says that these commands show them.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t57-auto-cut-shows-the-warnings-cut-shows-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The batch commands show the three warnings that cut shows, per card, in the table and the
+    report.
+  goalRef:
+    name: v1-e09-t57-auto-cut-shows-the-warnings-cut-shows
+  graph:
+    nodes:
+      - id: auto-cut-shows-the-warnings-cut-shows
+        kind: Task
+        name: Auto-cut warnings
+        description: >-
+          The batch commands show the three warnings that cut shows, per card, in the
+          table and the report.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Auto-cut warnings checks pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, auto_cut or batch_report or daily]
+status:
+  phase: Pending

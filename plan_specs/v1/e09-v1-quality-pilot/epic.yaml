@@ -925,6 +925,8 @@ spec:
       - t45
       - t46
       - t54
+      - t55
+      - t56
       - t49
       acceptanceCriteria:
       - type: command_succeeds
@@ -1239,7 +1241,7 @@ spec:
       dependsOn:
       - t45
       - t46
-      - t49
+      - t55
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t54-the-next-card-markup-chooses-on-every-card reports phase Succeeded
@@ -1249,5 +1251,68 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t54-the-next-card-markup-chooses-on-every-card
+    - id: t55
+      kind: Task
+      name: 'card.markup 2.0.0 is measured on the cuts prod makes today, and the coach reads the underlining before any pin'
+      description: >-
+        card.markup 2.0.0 is recorded on prod's own card.select 1.1.0 cuts, checked by the
+        gate and read by the coach before any pin.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t55-card-markup-2-0-0-measured-on-prods-own-cuts.yaml
+        goalRef: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+      dependsOn:
+      - t49
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+    - id: t56
+      kind: Task
+      name: 'A card is cut as one passage by a selection that passes the gate on prod''s model'
+      description: >-
+        A selection that cuts one passage is found and passes the promotion gate on Sonnet
+        4.6, the second look of v1-e09-t46 first.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml
+        goalRef: v1-e09-t56-one-passage-selection-that-passes-on-prods-model
+      dependsOn:
+      - t46
+      - t49
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t56-one-passage-selection-that-passes-on-prods-model reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t56-one-passage-selection-that-passes-on-prods-model
+    - id: t57
+      kind: Task
+      name: 'search, daily and find show, for each card they cut, the warnings that cut shows'
+      description: >-
+        The batch commands show the three warnings that cut shows, per card, in the table
+        and the report.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t57-auto-cut-shows-the-warnings-cut-shows.yaml
+        goalRef: v1-e09-t57-auto-cut-shows-the-warnings-cut-shows
+      dependsOn:
+      - t42
+      - t43
+      - t44
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t57-auto-cut-shows-the-warnings-cut-shows reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t57-auto-cut-shows-the-warnings-cut-shows
 status:
   phase: Pending

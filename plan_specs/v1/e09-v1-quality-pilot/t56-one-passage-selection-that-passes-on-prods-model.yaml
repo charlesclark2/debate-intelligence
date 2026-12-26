@@ -1,0 +1,147 @@
+# TASK v1-e09-t56-one-passage-selection-that-passes-on-prods-model - A card is cut as one passage by a selection that passes the gate on prod's model
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t56-one-passage-selection-that-passes-on-prods-model
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A card is cut as one passage by a selection that passes the gate on prod's model"
+spec:
+  # Filed by the PM, 2026-12-25, from v1-e09-t49's failure and the coach's answer of that day:
+  # students' web cutting waits for a better selection than prod's. P2: v1-e42-t11 waits for it, and
+  # through it the first student.
+  description: >-
+    **Stop at a proposal; the PM rules before any prompt, code or recording.** Prod's
+    card.select 1.1.0 named several passages on 12 of the 30 golden cards. Since v1-e09-t43 the
+    tool keeps everything between them, so some cuts come out very long. card.select 1.1.1 adds
+    the rule that a card is one passage. It named several on only 2, and it failed the gate:
+    held-out selection F1 fell from 0.688 to 0.600, where 0.668 is needed, and LD came to 0.653,
+    under its floor of 0.66. This task finds a selection that cuts one passage and passes, on
+    Sonnet 4.6 on Bedrock, the only model students' cuts may use today.
+    **The lead: a second look.** v1-e09-t46 builds card.extend, which asks after the cut whether
+    the argument starts earlier or goes on past it, and can only lengthen the cut. Try it after
+    card.select 1.1.1. That task records it on Sonnet 5.5 and 5.6 on other cuts, so its dev
+    result says whether the idea works and not whether Sonnet 4.6 can do it. The proposal waits
+    for that result.
+    **What a second look can and can't repair.** By v1-e09-t49's scores, `ld-017` kept only the
+    first of seven passages, which more reading on could mend, and LD would then clear its
+    floor. On held-out, `pf-001` and `pf-014` lost text a longer cut could regain, but
+    `policy-005` lost by running one paragraph too long, which nothing that only adds can mend.
+    With `pf-001` and `pf-014` back at the baseline's scores and nothing else changed, held-out
+    would be about 0.660, still short of 0.668. So the second look must also gain somewhere
+    else, and the proposal says from the dev cards how likely that is.
+    **What else could work,** compared from saved answers at no cost, each with its cost a card:
+    a repair that keeps the passage the first answer chose, since both of 1.1.1's held-out
+    answers with several passages came from a repair; the line on several passages that 1.1.1
+    kept from 1.1.0, taken out; and new wording that says where an argument ends. If the second
+    look fails on v1-e09-t46's dev cards, the proposal leads with one of these. Shortening a
+    joined cut in code is not one of them: no card is cut down by a rule.
+    **The pass rule is fixed before any recording.** On dev: selection F1 for all cards and for
+    LD, how many answers name several passages, how long the cuts get, no unsupported text and
+    no more refusals. On held-out: the gate's own comparison against `main`'s baseline. The
+    recordings start from 1.1.1's saved dev cuts where the arm allows it. They use the
+    card.markup that prod pins by then, 2.0.0 if v1-e09-t55 has passed, because the gate
+    compares the whole state. The cap is worked out from the budget guard's worst case first, as
+    in v1-e09-t55.
+    **The held-out cards.** Their scores are known from two recordings, and the paragraphs above
+    use them. Their text is not opened, and no wording is written from what happened on them,
+    `pf-001` and `policy-005` above all. Each try spends some of what the ten cards can tell, so
+    one arm goes to held-out, once.
+    **What passing brings.** The proposal says what the gate, config/promoted.yaml and the cut
+    worker need to hold a second card step, if that is the winner, and what the step adds to a
+    student's $0.75 a cut. The pins move in one pull request into dev after the PM's and the
+    coach's yes, and v1-e42-t11 then brings the result to the worker. There is no date: nothing
+    that students don't use waits for this.
+  priority: 2
+  constraints:
+    packages:
+      - prompts/card
+      - prompts/prompts.lock.json
+      - config
+      - debate_core.application
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - scripts
+      - tests/scripts
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A prompt, code or a recording before the PM's ruling on the proposal"
+      - "A held-out card's text or answer opened, or a wording written from a held-out card's result"
+      - "The pass rule changed after a recording, or a second arm tried on held-out"
+      - "A limit or a rule in code that refuses or shortens a card"
+      - "A released prompt version or a threshold changed"
+      - "A golden card's text or a close paraphrase of it in a prompt"
+      - "A pin before the PM and the coach have agreed"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives v1-e09-t46's dev result, what the second look would have to gain
+        on Sonnet 4.6, the other ways with their cost a card, and a pass rule for dev and
+        held-out. The PM rules before anything is built.
+    - id: ac2
+      description: >-
+        What is ruled in is a new version or step with tests shown failing first. No
+        released version changes, and a cut is never shortened or refused for its length, by
+        a test.
+    - id: ac3
+      description: >-
+        The ruled arms are recorded on Sonnet 4.6 (operator) and read once against the rule,
+        with the worst-case cost worked out before the cap.
+    - id: ac4
+      description: >-
+        The PM's and the coach's decision is recorded with its date. If a selection passed,
+        its pins, constants and named report have moved together, and the report tells
+        v1-e42-t11 what the worker must hold and the dearest card's cost.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t56-one-passage-selection-that-passes-on-prods-model-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A selection that cuts one passage is found and passes the promotion gate on Sonnet 4.6, the
+    second look of v1-e09-t46 first.
+  goalRef:
+    name: v1-e09-t56-one-passage-selection-that-passes-on-prods-model
+  graph:
+    nodes:
+      - id: one-passage-selection-that-passes-on-pr
+        kind: Task
+        name: One-passage selection
+        description: >-
+          A selection that cuts one passage is found and passes the promotion gate on
+          Sonnet 4.6, the second look of v1-e09-t46 first.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: One-passage selection checks pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, -k, select or selection]
+status:
+  phase: Pending

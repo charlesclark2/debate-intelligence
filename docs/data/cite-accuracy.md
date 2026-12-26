@@ -525,5 +525,6 @@ What each rule changes, counted before the model step or, for an organization, w
 | The site's name in a title | 0 | 7 |
 | Two authors in the short cite | 2: cases 10 and 11 | 12 |
 
-`cite.choose` stays at 1.1.0. The three cards' requests changed, so their answers are recorded again by the operator before the
-scores are.
+`cite.choose` stays at 1.1.0. The three cards' requests changed, so the operator recorded their answers again on 2026-12-26. **Every field of all 30
+golden cards scores as it did for `v1-e09-t42`:** 0.856, author 0.956, integrity 0. The second set stays at 0.931. The report is
+`tests/evals/baselines/cites/cite.choose-1.1.0-the-right-author__all.json`.

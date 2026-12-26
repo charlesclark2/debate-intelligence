@@ -18,6 +18,7 @@ from tests.fixtures.card.card_world import CardWorld, news_request, paragraphs_o
 
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_selection import SELECTION_POLICY, SELECTION_TASK_CLASS, CardSelector
+from debate_core.application.cut_jobs.limits import CutTookTooLong
 from debate_core.application.errors import ModelUnavailableError
 from debate_core.application.model_errors import PromptMismatchError
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
@@ -289,6 +290,13 @@ async def test_a_version_that_already_asks_about_its_share_is_not_asked_a_third_
             SecondAnswer.NOT_GIVEN,
             id="no-provider",
         ),
+        pytest.param([CutTookTooLong()], [], SecondAnswer.NOT_GIVEN, id="the-jobs-time-ran-out"),
+        pytest.param(
+            [NOT_SHOWN, CutTookTooLong()],
+            ["model.repair"],
+            SecondAnswer.NOT_GIVEN,
+            id="the-jobs-time-ran-out-in-its-repair",
+        ),
     ],
 )
 async def test_the_first_answer_is_delivered_whole_when_the_second_gives_nothing_better(
@@ -303,9 +311,10 @@ async def test_the_first_answer_is_delivered_whole_when_the_second_gives_nothing
     assert kept.marked_again.metadata is None
 
 
-async def test_the_first_call_still_fails_as_it_did(mark_up: MarkUp) -> None:
-    with pytest.raises(BudgetExceededError):
-        await mark_up(_over_budget())
+@pytest.mark.parametrize("refusal", [_over_budget(), CutTookTooLong()], ids=["budget", "time"])
+async def test_the_first_call_still_fails_as_it_did(mark_up: MarkUp, refusal: Exception) -> None:
+    with pytest.raises(type(refusal)):
+        await mark_up(refusal)
 
 
 # --------------------------------------------------------------------------------------------

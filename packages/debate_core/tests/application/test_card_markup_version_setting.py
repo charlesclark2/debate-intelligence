@@ -3,8 +3,8 @@
 The PM's ruling (2026-12-15, Q7): a dev-only setting names the card.markup version, in v1-e09-t16's pattern
 for card.select. Dev's profile names 2.2.0 by the PM's ruling of 2026-12-25 (v1-e09-t45), with
 `models.card_markup_whole_sentences`, the step that ruling measured with it. Prod's and test's leave both
-unset and prod refuses both. `models.card_mark_again_version` (v1-e09-t58) is set nowhere until the PM rules
-on dev, and prod refuses it. The promotion manifest pins 2.0.0, with its constant (v1-e09-t55).
+unset and prod refuses both. `models.card_mark_again_version` (v1-e09-t58) is dev's alone too, by the PM's
+ruling of 2026-12-26, and prod refuses it. The promotion manifest pins 2.0.0, with its constant (v1-e09-t55).
 """
 
 from __future__ import annotations
@@ -95,9 +95,11 @@ def test_prod_refuses_whole_sentences_and_names_the_setting_both_ways(
     assert refused.value.field == "models.card_markup_whole_sentences"
 
 
-@pytest.mark.parametrize("environment", ["dev", "prod", "test"])
-def test_no_committed_profile_asks_about_a_card_again(environment: str, tmp_path: Path) -> None:
-    assert settings_of(environment, tmp_path).models.card_mark_again_version is None
+@pytest.mark.parametrize(("environment", "version"), [("dev", "1.0.0"), ("prod", None), ("test", None)])
+def test_only_dev_s_committed_profile_asks_about_a_card_again(
+    environment: str, version: str | None, tmp_path: Path
+) -> None:
+    assert settings_of(environment, tmp_path).models.card_mark_again_version == version
 
 
 def test_prod_refuses_a_card_mark_again_version_and_names_the_setting_both_ways(

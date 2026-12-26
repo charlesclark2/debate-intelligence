@@ -1468,11 +1468,12 @@ def _unmeasured_types(head_tree: Tree, head: _State) -> list[str]:
     unmeasured = sorted(guided - _scored_types(head_tree, report))
     if not unmeasured:
         return []
-    that, it = ("that type", "it") if len(unmeasured) == 1 else ("each of those types", "them")
+    one = len(unmeasured) == 1
     return [
         f"{pin} guides {', '.join(unmeasured)}, and `{path}`, its own report, has no scored golden case of "
-        f"{that}. What clears this is cases of {that} in the golden set and a new report, or a version that "
-        f"does not guide {it}"
+        f"{'that type' if one else 'those types'}. What clears this is cases of "
+        f"{'that type' if one else 'each of those types'} in the golden set and a new report, or a version "
+        f"that does not guide {'it' if one else 'them'}"
     ]
 
 

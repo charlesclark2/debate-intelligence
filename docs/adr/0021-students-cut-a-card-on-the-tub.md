@@ -349,7 +349,8 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
    type picker. One function in `debate_core`, `offered_card_types`, says which types may be offered. The page
    asks it before it shows the picker, and the worker asks it before it cuts. It reads them from the pinned
    version's own text: for `card.select` 1.4.0 they are uniqueness, link, internal link, impact and answers.
-   Kritik joins when a version with a kritik paragraph is pinned (`v1-e09-t24`), with nothing changed here.
+   Kritik joins when a version with a kritik paragraph is pinned (`v1-e09-t24`), with nothing changed here. Point 7
+   says what has to come first.
    Until then a kritik card is cut with the untyped version.
 4. **How types reach students.** A promotion pins the typed version, with a report of its own that passes the
    gate ([the runbook](../runbooks/prompt-promotion.md#promoting-a-typed-cardselect-version)). The worker and the
@@ -367,6 +368,13 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
    line and the web keep one routing file. Bedrock's mode `none` in (5) then covers the reading of the sentence only.
    [ADR-0023's amendment](0023-which-provider-runs-the-card-prompts-in-prod.md#amendment-2026-12-26-a-students-web-cut-may-leave-bedrock)
    gives the terms, the sign-in and the limits.
+7. **Added 2026-12-26 (`v1-e09-t47`): no type reaches students on a version nobody measured for it.** The promotion gate
+   refuses a typed version that guides a card type with no scored golden case in that version's own report. The golden set
+   has no kritik case today, so no version that guides kritik can be promoted. Two things clear the refusal: cases of that
+   type in the golden set and a new report, or a version that does not guide the type. The `coach-approved` label does
+   not, and `v1-e09-t24`'s separate kritik cards do not count, because its paragraph was drafted from them. The gate also
+   refuses a card report made with the whole-sentence step while prod runs without it, or the other way round. A report
+   made as prod underlines clears that one ([the runbook](../runbooks/prompt-promotion.md#what-the-check-does), step 9).
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

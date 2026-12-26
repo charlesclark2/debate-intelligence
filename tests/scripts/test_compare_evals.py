@@ -774,7 +774,7 @@ def test_a_class_with_no_golden_evaluation_is_gated_by_name_only() -> None:
 STEP = "card.recheck"
 
 
-def with_step(version: str | None = "1.0.0", **fields: str) -> str:
+def with_step(version: str | None = "1.0.0", **fields: Any) -> str:
     """The manifest, with a third card prompt pinned beside the two; None leaves it out."""
     document = yaml.safe_load(manifest(**fields))
     if version is not None:

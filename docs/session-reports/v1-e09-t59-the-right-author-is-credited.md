@@ -400,9 +400,31 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
 **Notes:**
+
+**ACCEPTED (complete), at `ebc54d8`.** The first reading, at `40a8ec7`, found two faults; both are fixed.
+
+* **An organization's byline is no longer read as a person.** Every example from the first reading keeps its earlier author,
+  verified. A real person on the line still wins over a typed organization.
+* **A site is no longer credited for somebody else's statement,** for every title in the first reading.
+* **Ruling on the letter rule: keep the exception.** Words before "open letter" may be its topic when nothing follows in that part
+  of the title and they name no people or body. The author is never verified and the cite asks the coach to check it.
+  Its known limit: a person's or a body's bare name reads as a topic too ("Mara Quell Open Letter"), because
+  code cannot tell it from "Tidal Power". A possessive, a signature or a byline still keeps the site out.
+* **The five readings are accepted,** with the limits recorded above. "Position" and "our position" count only before "on",
+  "regarding", "concerning" or nothing.
+* **The committed cite report** scores 0.856 with no card's score changed and integrity 0. "ac2's rule fails" in `--compare` is
+  `v1-e09-t20`'s rule, and no check uses it.
+* **The changed expected values** are only what the rulings call for: two authors in a short cite, a title without its site's
+  name, and the ids made from them.
+* **Checked by the PM:** 3,987 related tests pass with this branch merged into dev at `57a7aa0`. The counts on the stored
+  pages and the check for the coach's titles are the session's, since those pages are not in the repository.
+* **What it reaches:** dev at the next build; web cuts at the worker's next deploy and prod at the next promotion get the
+  author line, the shorter titles and "A and B 26". Some authors that were verified become unverified. The organization
+  rule and the line about three authors need `cite.choose`, so they stay in dev.
+* **Before the merge:** the pull request's CI must be green, `tests/smoke` and `bucket_mode` included.

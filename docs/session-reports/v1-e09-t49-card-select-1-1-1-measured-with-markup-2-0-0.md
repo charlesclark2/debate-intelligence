@@ -76,7 +76,26 @@ outside the repository. It shows 8 dev cards and no held-out card:
 * **A tie in LD.** `ld-006` and `ld-009` are equally near LD's median. `ld-009` was taken because more of it is underlined.
 * **On `pf-022` and `pf-026`** the model and the coach cut different passages, with no text in common.
 
-**The coach's answers:** not given yet.
+### The coach's answers, as given (2026-12-25)
+
+**"Is this underlining acceptable for students' cuts, yes or no?" Yes.**
+
+"Would you read this underlining in a round as it is, after light trimming, or not at all?"
+
+| Card | Answer | Note |
+|---|---|---|
+| `policy-006` | After light trimming | "I would absolutely trim it, but also our own highlighting of it after the trim would work too." |
+| `policy-015` | As it is | "The underlining from the model is good. And we would highlight it down a bit more rather than trimming." |
+| `ld-017` | After light trimming | |
+| `ld-009` | After light trimming | |
+| `pf-022` | After light trimming | "The model underlined every word which shouldn't be the case ever." |
+| `pf-004` | After light trimming | |
+| `pf-024` | As it is | |
+| `pf-026` | As it is | "I would just highlight the card down a bit." |
+
+"Is the model's passage a usable card for this need?" `ld-017`: Yes. `pf-024`: Yes.
+
+So 3 cards as they are, 5 after light trimming and none refused. The held-out cards wait for the PM's go.
 
 ## Plan nodes
 

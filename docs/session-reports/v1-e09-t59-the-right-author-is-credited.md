@@ -141,10 +141,11 @@ says nothing after "open letter" in that part, and the words name no people and 
 | Every stored cite and request against `40a8ec7` | Identical |
 | Golden set, second set, replayed | 0.856 and 0.931, integrity 0, no answer missing |
 
-**Tests:** 50 more cases, 3 of them new functions. On the reviewed code 37 failed, each on its own assertion. The other 13 guard what must not change.
-@@MUT@@
+**Tests:** 50 more cases, 3 of them new functions. On the reviewed code 39 of the file's 112 cases failed, each on its own assertion.
+The new cases that passed there guard what must not change. Switching off each limit in turn, 58 of 58 were caught by a failing assertion.
 
-@@AFF@@
+**The affected set, run once after the fixes:** 311 test files, 9,980 passed and 2 expected failures, 329 s; the slow tests, 12 passed, 24 s. Left to the
+pull request's CI: 61 test files with 585 tests, `tests/smoke` and the CLI's `bucket_mode`. ruff and pyright are clean.
 
 ## The proposal
 
@@ -385,7 +386,7 @@ None.
 
 ## Checks
 
-* **The affected set, run once:** 264 test files, 8,058 passed and 1 failed, 268 s; the slow tests, 12 passed, 22 s. The one failure was the pinned
+* **The affected set, run once before the review:** 264 test files, 8,058 passed and 1 failed, 268 s; the slow tests, 12 passed, 22 s. The one failure was the pinned
   bundle hash above. After the update that file passes, 25 of 25. I did not run the whole set again.
 * **Left to the pull request's CI:** 61 test files with 585 tests, `tests/smoke` and the CLI's `bucket_mode`.
 * **ruff, and pyright over the whole project:** clean.

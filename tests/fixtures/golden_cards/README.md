@@ -49,18 +49,18 @@ That rule holds for every case in this folder, and the scripts enforce it. The s
 A score means something only beside others from the same labels. So the set has versions
 (`v1-e09-t37`, the PM's rulings of 2026-12-22), listed in `tests/evals/card_spans/golden_sets/versions.json`
 with each one's two digests: the golden set's (tags, articles, selections, underlining and card types) and
-the split's. This folder is the current version, **version 2**. No score on one version is ever compared with
+the split's. This folder is the current version, **version 3**. No score on one version is ever compared with
 a score on another; every tool refuses.
 
 * **Version 1 is frozen** in `tests/evals/card_spans/golden_sets/version-1/`: the offsets, needs and snapshot
   digests that scoring reads, with no evidence text and no cite. Its files are never edited, and a test holds
   them byte for byte. The reports scored on version 1 replay against it. `ld-011`'s saved article stays in
   the local snapshots folder for that reason.
-* **Version 2 is frozen too,** in `golden_sets/version-2/` (`v1-e09-t39`, 2026-12-26), before any card is
-  changed for version 3. It stays the current version until version 3 is listed.
+* **Version 2 is frozen too,** in `golden_sets/version-2/` (`v1-e09-t39`, 2026-12-26), as it was before any
+  card changed for version 3.
 * **Changing any label, tag, article or type here makes a new version.** The harness stops on a set that
-  `versions.json` does not list. To make version 3: freeze version 2 as version 1 is frozen, change the
-  cards, list the new digests and set `current`. New reports then take `__golden-3` in their names.
+  `versions.json` does not list. To make version 4: freeze version 3 as version 2 is frozen, change the
+  cards, list the new digests and set `current`. New reports then take `__golden-4` in their names.
 * **The cite set stays on version 1** (`tests/evals/cites/cite_gold.json` says so). `ld-011` was retired for
   its card, not for its page.
 
@@ -72,9 +72,23 @@ a score on another; every tool refuses.
 | `pf-021` | a new cut of two paragraphs, underlined anew; new tag |
 | `ld-011` → `ld-019` | retired, and replaced on the held-out split |
 
+| Version 3's change (`v1-e09-t39`, 2026-12-26) | What it was |
+|---|---|
+| `ld-003`, `ld-013`, `pf-022` | new tags; `ld-003` and `pf-022` are also shorter |
+| `ld-016` | ends at 876 words, before the paragraphs on other minerals |
+| `ld-017` | runs one section further, to 2,437 words |
+| `pf-010` | shorter, with the figure that proves its tag underlined |
+| `pf-001`, `pf-026` | shorter: they stop once the claim is proved |
+| `ld-020` to `ld-025`, `policy-018` to `policy-022` | eleven cards added, seven on dev and four held-out |
+
+No case moved between splits. Each added card is the coach's own cut or re-cut, confirmed one by one, so it
+grades selection as well as underlining. `ld-019` is still the only card whose selection is a tool's.
+
 **A coach's repair is applied by a command, never by hand:** `import_golden_card.py repair` reads the
 approved text from a file kept outside the repository and changes `team-card.docx`. It writes nothing
-unless every quoted stretch is found exactly once. The labels and the render are then made again as for
+unless every quoted stretch is found exactly once. Two kinds of repair have keys of their own: `extend` runs a
+card on into the words that follow it on the page, and `website_lines` takes out exact lines the website put
+in a pasted card, and refuses if what is left is not the page's own unbroken text. The labels and the render are then made again as for
 any card.
 
 ## What each case holds

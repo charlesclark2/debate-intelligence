@@ -68,9 +68,10 @@ __all__ = [
     "run_second_looks",
 ]
 
-NEW_ENDS: Final[Mapping[str, int]] = {"ld-016": 16}
-"""The last paragraph of a card the coach has since ruled ends sooner than its committed label does, until
-v1-e09-t39 changes the label: `ld-016`, 808 words and not 1,096 (the coach's answer of 2026-12-26)."""
+NEW_ENDS: Final[Mapping[str, int]] = {}
+"""The last paragraph of a card the coach has since ruled ends sooner than its committed label does. None
+today: `ld-016`'s was retired when version 3 of the golden set took its new label (v1-e09-t39). The reports
+on version 2 hold their own counts at it."""
 
 CUT_COUNTS: Final = (
     "selection_both",

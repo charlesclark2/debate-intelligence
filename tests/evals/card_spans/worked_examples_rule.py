@@ -18,8 +18,8 @@ the line on a card's usual length. Each is read on the average of three samples 
    at most 0.20 in any one sample.
 
 **`ld-016`, on both ends.** The coach ruled on 2026-12-26 that it ends at paragraph 16 (:data:`RULED_ENDS`).
-Its committed label runs to 20 until v1-e09-t39 changes it. So conditions 1, 3 and 5 must hold on the
-committed label, and again with this card counted against the ruled end. Condition 8 reads it at the ruled end
+Its label ran to 20 on version 2, the version this rule was read on. So conditions 1, 3 and 5 had to hold on
+that label, and again with this card counted against the ruled end. Condition 8 reads it at the ruled end
 alone, where today's cut is right.
 
 **In what order.** Conditions 1 to 5 and 8, and the passages and refusals of 6, are read from *cuts reports*
@@ -83,8 +83,10 @@ __all__ = [
 
 SELECT_CUTS_FORMAT: Final = "card-span-select-cuts-report/1"
 
-RULED_ENDS: Final[Mapping[str, int]] = {"ld-016": 16}
-"""The last paragraph of a card the coach has since ruled ends sooner than its committed label does."""
+RULED_ENDS: Final[Mapping[str, int]] = {}
+"""The last paragraph of a card the coach has since ruled ends sooner than its committed label does. None
+today: `ld-016`'s, paragraph 16, was retired when version 3 of the golden set took its new label
+(v1-e09-t39). The reports this rule judged are on version 2 and hold their own counts at it."""
 RIGHT_TODAY: Final = ("ld-013", "ld-016", "pf-004", "pf-011", "policy-006", "policy-011")
 """The dev cards 1.4.0 cuts right, `ld-016` at its ruled end: each cut is made afresh and can be lost."""
 

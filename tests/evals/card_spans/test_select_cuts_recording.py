@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from tests.evals.card_spans import select_cuts
 from tests.evals.card_spans.invented_corpus import (
     LD_CARD,
     MODEL_ID,
@@ -58,7 +59,8 @@ CUTS: Final = ("--cuts-only", "--sample", "1")
 
 
 @pytest.fixture
-def world(tmp_path: Path) -> InventedWorld:
+def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> InventedWorld:
+    monkeypatch.setattr(select_cuts, "RULED_ENDS", {"ld-016": 16})
     return build_invented_world(
         tmp_path / "world", (RULED_CARD, SHORT_CARD), {"ld-016": "dev", "pf-027": "dev"}
     )

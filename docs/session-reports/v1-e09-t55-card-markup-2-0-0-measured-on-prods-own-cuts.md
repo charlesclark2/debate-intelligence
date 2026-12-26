@@ -11,8 +11,8 @@
 ## Summary
 
 **Nothing is recorded yet.** The rule is committed, the saved answers that can be reused are counted, and the cap is set
-from the budget guard's own worst case. The PM gave the go on 2026-12-25; the operator records on
-2026-12-26 or later.
+from the budget guard's own worst case. The PM gave the go on 2026-12-25, and the
+operator records.
 
 ## The rule, before any recording
 
@@ -49,9 +49,12 @@ are reused: the 36 `card.select` answers and the 2 `card.markup` ones.
 
 ## The worst case, and the cap
 
-**The PM approved the $4.50 cap on 2026-12-25,** for one sample: 28 first calls and their repairs. The recording runs on
-2026-12-26 or later, and its command stops before the first call unless the day and the month to date each have $4.50 left. If
+**The PM approved the $4.50 cap on 2026-12-25,** for one sample: 28 first calls and their repairs. Its command
+stops before the first call unless the day and the month to date each have $4.50 left. If
 it stops partway, the operator pastes the output before anything runs again, and the saved answers are kept.
+
+**The operator raised dev's $10 daily limit to $20 for this one command** (2026-12-25), so it may run that day. The PM had set
+2026-12-26 or later because the month-to-date allowance is tight. That allowance is unchanged, and the command still checks it.
 
 **The cap is $4.50. The expected cost is $0.80 to $1.00.** The guard admits a call only when what is spent plus that call's
 worst case fits under the cap. Its worst case is the route's full 16,384 output tokens plus the call's size. "Needs" is the
@@ -158,7 +161,8 @@ None.
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+* **Dev's $10 daily limit.** The operator wants development to always override it (2026-12-25). It is pinned at $10 in
+  `config/profiles/dev.toml`, by a test and in `docs/process/branching-and-environments.md`, so changing it is a task of its own.
 
 ## PM review
 

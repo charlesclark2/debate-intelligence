@@ -93,7 +93,7 @@ SOURCES: Final = (
         "UNVERIFIED",
         ("CITATION_UNVERIFIED",),
         None,
-        21,
+        25,
     ),
     Source(
         "open-access journal",

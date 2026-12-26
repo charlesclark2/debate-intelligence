@@ -6,13 +6,26 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t55-card-markup-2-0-0-measured-on-prods-own-cuts.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t55-card-markup-2-0-0-measured-on-prods-own-cuts.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The gate passes on all 30 cards. Nothing is pinned.** `card.markup` 2.0.0 on prod's own cuts raises held-out underline recall
-from 0.425 to 0.579, and the cuts are the baseline's. The model underlined every word of one card, `policy-015`, a dev card. The
-coach read nine dev cards and accepts the underlining for the cuts prod makes today. The PM's ruling is next.
+**`card.markup` 2.0.0 is pinned on `card.select` 1.1.0's cuts.** On prod's own cuts it passed the gate on all 30 cards and raised
+held-out underline recall from 0.425 to 0.579. The coach read nine dev cards and accepted the underlining, and the PM ruled for the
+pin, all on 2026-12-25. The pin, its constant and the named report moved together. `card.select` stays at 1.1.0, and no route,
+threshold or released prompt changed.
+
+* **Look at this first:** `policy-015`, a dev card, is the one card of 30 with every word underlined. The coach's rule is that this
+  should never happen, so it is [a follow-up](#follow-up-work) for the next `card.markup` version.
+* **It costs a little more:** $0.068 a card on average against $0.059, and $0.167 for the dearest against $0.134.
+
+## What the pin reaches
+
+* **The coach's command line in prod,** at the next promotion to `main` and the build made from it. Until then prod underlines
+  with 1.1.0.
+* **The web cut worker,** at its next deploy, in dev or in prod. It reads the same constant.
+* **No student.** Nobody has web cutting yet; it waits for `v1-e42-t11`.
+* **Dev's command line does not change.** It has used 2.0.0 since `v1-e09-t18`.
 
 ## The result (2026-12-25)
 
@@ -86,14 +99,27 @@ It holds article text, so it stays on the operator's Mac. The committed rule cho
 
 So 5 cards as they are, 3 after light trimming and 1 not at all.
 
-* **`ld-016`'s note is about the cut,** which `card.select` 1.1.0 makes and this task does not change: 537 scored characters, where the
-  coach cut 5,411. Prod makes the same cut today.
+* **`ld-016`'s "not at all" is about the cut, not the underlining.** `card.select` 1.1.0 cut 537 characters where the coach cut
+  5,411. Prod makes the same cut today and this task does not change it. It is a case for `v1-e09-t56`.
 * **`policy-015`,** the card with every word underlined, was named at the top of the page. The coach would trim it lightly.
+
+## The PM's ruling, and the pin (2026-12-25)
+
+**A: pin `card.markup` 2.0.0,** because the gate passed on all 30 cards and the coach said yes.
+
+* **On dev's current code.** The branch was synced onto `57e2496`, which holds `v1-e09-t46`. Its `evaluation_only` entry for
+  `card.extend` is kept.
+* **The named report still replays with no call,** after the sync and again after the pin: 30 cards, 68 answers read, none missing.
+* **Its cuts are still `v1-e09-t48`'s.** Selection F1, precision and recall, and the three counts behind them, are equal on every
+  one of the 30 cards.
+* **None of the three can move alone.** Putting back only the pin fails 3 tests, only the constant 1, and only the report 2.
+* **The real gate passes.** `compare_evals.py gate` against `origin/main` (`d769ba4`) exits 0, with the named report matched and
+  compared with `main`'s baseline.
 
 ## The rule, before any recording
 
 It is [`tests/evals/card_spans/prods_cuts_rule.py`](../../tests/evals/card_spans/prods_cuts_rule.py), first committed in
-`64361f3`. A pin needs all three, in this order:
+`4d4d953` (`64361f3` before the sync). A pin needs all three, in this order:
 
 1. **The gate.** `compare_evals.py compare` against the report `main` promotes (`v1-e09-t48`'s), under `main`'s thresholds,
    passes on all 30 cards. If it fails, nothing moves and the coach is not asked.
@@ -194,7 +220,7 @@ scores equalled the baseline's on all 30 cards.
 
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `card-markup-2-0-0-measured-on-prods-own` | Done | Recorded, gated, read by the coach, ruled on by the PM, and pinned |
 
 ## Acceptance criteria
 
@@ -202,11 +228,36 @@ scores equalled the baseline's on all 30 cards.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1 the rule and the worst case come first | PASS | Rule in `4d4d953`, worst case and cap in `0430c9e`, both before the recording. The rule file has not changed since the recording |
+| ac2 one report of 30 cards, replayed with no call, on `v1-e09-t48`'s cuts | PASS | `run_card_span_eval.py --as-recorded` → "this replay reproduces", exit 0. `test_the_committed_report_is_on_the_cuts_of_prods_baseline` passes. [What was reused](#what-is-reused-and-what-is-left-to-ask) |
+| ac3 the gate's result and the figures | PASS | [The result](#the-result-2026-12-25) |
+| ac4 the reading and the ruling are dated, and the three moved together | PASS | [The answers](#the-coachs-answers-as-given-2026-12-25), [the ruling](#the-pms-ruling-and-the-pin-2026-12-25) and the pin's commit, `28ded98` |
+| Node: the promotion manifest and card span tests, `-k "promot or committed"` | PASS | 265 passed |
+
+**Other checks**
+
+| Check | Result |
+|---|---|
+| Affected set, `--run --slow` | 356 files: `11401 passed, 2 xfailed in 468.34s`. Then its 12 slow tests: 11 passed and 1 failed, on a hand count of mine left at 1.1.0's value (`test_e2e_failures.py`, government PDF, 21 for 25). Corrected, and the 12 slow tests run again: `12 passed`, exit 0. The 356 files were not run again |
+| `tests/smoke/test_cut_smoke.py`, by name, on this checkout | 12 passed |
+| `pyright`, whole project | 0 errors |
+| `ruff check`, `ruff format --check` | clean |
+| `lint-imports`, `check_thin_handlers.py` | 24 kept, 0 broken; 81 handlers within the limit |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | OK |
+
+**Left to CI:** the rest of `tests/smoke`, the cut smoke test on an installed build, and the CLI's `bucket_mode` tests.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **The pin:** `config/promoted.yaml` and `card_selection.py`'s `CARD_MARKUP_VERSION`.
+* **The measurement:** the rule and its tests, the committed report (`.json`, `.md`), and the runner's list of committed reports.
+* **Test answers, now by word number:** the two saved fake answers for the news article, the shared `every_page_router.py` and
+  `invented_corpus.py`, and the tests that script their own. The offset format keeps its tests, which now name 1.1.0.
+* **`tests/smoke/test_cut_smoke.py`:** its own 2.0.0 answer is gone, since the saved one is 2.0.0.
+* **Seven DOCX digests,** in `test_export_docx.py` and `test_export_service.py`, measured again
+  ([why that is safe](#decisions-and-assumptions)).
+* **Text that had become false:** `config/profiles/dev.toml`'s comment, the promotion runbook, two `docs/data` pages and one line of
+  ADR-0021.
 
 ## Tests added and removed
 
@@ -215,16 +266,29 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| | | |
+| 5 cases in `test_prods_cuts_rule.py`: a card with every word underlined is named and a held-out one never reaches the page; a failed gate moves nothing; the committed report is on prod's cuts; a report on other cuts is refused (2 cases) | 0 | About 0.2 |
+
+Four tests that named the old version were renamed. The new report also joins the existing checks of every committed report.
 
 ## Deviations from the spec
 
 * **"The very same cut" is read as the very same request** (the PM's ruling, 2026-12-25). The spec reuses `v1-e09-t49`'s answer
   wherever it marked up the same cut. On 11 cards the cut is the same and the tag sent with it is not, so they are asked again.
 
+* **Files outside `constraints.packages`.** The pin made 1.1.0's scripted answers wrong wherever a test cuts a card with the default
+  version. So the change reaches `packages/debate_cli/tests`, `packages/debate_workers/tests`, `tests/fixtures`, `tests/integration`
+  and `tests/smoke`, and one line of `docs/adr/0021`. `v1-e09-t11` needed the same and the PM amended its spec. This spec is not
+  amended.
+
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The DOCX digests were measured again only after a check.** The same renderer, given cards cut at 1.1.0, still wrote all seven old
+  digests. For 2.0.0 the documents' text is identical. What differs is where underlining and highlighting stop, since a numbered word brings its
+  punctuation with it, and the versions, offsets and item id recorded in the file.
+* **Dev's `card_markup_version = "2.0.0"` stays.** It now names the pinned version, so it changes nothing. Deleting it no longer
+  goes back to 1.1.0, and its comment and the data page now say so.
+* **A harness run that names no version now marks up with 2.0.0.** A comparison with an older recording has to name
+  `--markup-version 1.1.0`.
 
 ## Operator follow-ups
 
@@ -238,6 +302,9 @@ None.
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
+* **No card with every word underlined,** for the next `card.markup` version. On `policy-015` 2.0.0 underlined all of a 111-word
+  cut, where the coach underlined 55%. Four more dev cards are over three quarters underlined.
+* **`ld-016`'s cut,** for `v1-e09-t56`: 537 characters against the coach's 5,411.
 * **Dev's $10 daily limit.** The operator wants development to always override it (2026-12-25). It is pinned at $10 in
   `config/profiles/dev.toml`, by a test and in `docs/process/branching-and-environments.md`, so changing it is a task of its own.
 

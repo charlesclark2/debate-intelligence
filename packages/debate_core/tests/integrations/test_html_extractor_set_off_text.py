@@ -386,18 +386,23 @@ def test_extract_keeps_a_row_two_tables_share() -> None:
 
 NOTICE: Final = "The pumping station will be closed to visitors until the end of the winter."
 DOUBLES: Final = {
-    "nothing between": ("<aside><h3>Costs</h3></aside><h2>Costs</h2>", ()),
+    "nothing between": ("<aside><h3>Costs</h3></aside><h2>Costs</h2>", ("Costs",)),
     "another box between": (
         f"<div><aside><h3>Costs</h3></aside><aside><p>{NOTICE}</p></aside></div><h2>Costs</h2>",
-        (NOTICE,),
+        (NOTICE, "Costs"),
+    ),
+    # Here the kept heading is the first box's, and the one left over stands in no box.
+    "another box between, and nothing around the two": (
+        f"<aside><h2>Costs</h2></aside><aside>{paragraphs_of(*STORY)}</aside><h2>Costs</h2>",
+        ("Costs", *STORY),
     ),
 }
 
 
 @pytest.mark.parametrize("between", DOUBLES)
 def test_extract_does_not_double_a_heading_with_no_text_of_its_box_between(between: str) -> None:
-    block, put_in = DOUBLES[between]
-    assert extracted(article_with(block)) == (*OPENING, *put_in, "Costs", *CLOSING)
+    block, there = DOUBLES[between]
+    assert extracted(article_with(block)) == (*OPENING, *there, *CLOSING)
 
 
 def answers(count: int) -> tuple[str, ...]:

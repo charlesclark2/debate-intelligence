@@ -297,7 +297,8 @@ The Goal is `Succeeded`.
 
 ## Tests added and removed
 
-**102 added, none removed, about 10 seconds** in one process: 50 in the first build, 25 after the PM's first reading and 27 after the sync. About 3 of them are the job record's three new cases against
+**104 added, none removed, about 10 seconds** in one process: 50 in the first build, 25 after the PM's first reading, 27 after the sync and 2 for
+the heading [put right last](#d-the-guard-reads-the-finished-text). About 3 of them are the job record's three new cases against
 the DynamoDB stand-in.
 
 | Shown failing first | Result |
@@ -316,7 +317,8 @@ which passed at first can fail.
 
 | Command | Result |
 |---|---|
-| `scripts/affected_tests.py --run --slow`, on the final code | Run once, on `9afd3a2`: 585 files, 18,511 passed and **4 failed** in 520 s; then 6 slow files, 42 passed in 50 s. The 4 were in `test_doctor.py` and `test_installation.py`, which pin the integrations the CLI's container wires. The new one, `page_blocks`, was missing from both lists, and their count was 53, now 54. Both files now pass (70), and only they were rerun |
+| `scripts/affected_tests.py --run --slow` | Run once, on `9afd3a2`: 585 files, 18,511 passed and **4 failed** in 520 s; then 6 slow files, 42 passed in 50 s. The 4 were in `test_doctor.py` and `test_installation.py`, which pin the integrations the CLI's container wires. The new one, `page_blocks`, was missing from both lists, and their count was 53, now 54. Both files now pass (70), and only they were rerun |
+| After the last change to the guard: the two files of set-off text and `test_html_extractor.py` | 134 passed. The affected set was not run again, as the PM asked |
 | `pyright`, whole project | 0 errors |
 | `ruff check` and `ruff format --check` | Clean |
 | `lint-imports` | 24 kept, 0 broken |
@@ -356,7 +358,7 @@ which passed at first can fail.
 run again at any time: it reads the store and changes nothing. Do not paste the list itself anywhere: it has the cards' tags.
 
 ```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+cd "$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named"
 .venv/bin/python scripts/list_cards_missing_text.py --store ~/.debate-research/dev
 ```
 
@@ -518,7 +520,12 @@ go in when text from its own box really goes in between the two. Text from anoth
 
 * It is built so. The sidebar's "Costs" stands above its story again, and the three table headers above their rows.
 * "Its own box" is the nearest `aside`, `table`, `figure` or quotation around the run, or else the nearest element that is more than a
-  heading or a paragraph. Two boxes inside one plain wrapper are two boxes.
+  heading or a paragraph. **An element that holds kept text is never a run's own box.** Two boxes inside one plain wrapper are two boxes.
+* **Put right after the PM read `c10f58e`:** a heading whose copy stands in a box of its own came back as a double, with another box's story
+  between the two. The library had kept the box's copy, so the piece left over was the section's own heading. Nothing sets that one off, so
+  the whole article counted as its box. It is now refused, and named.
+* **Left as it is:** when the text between the two headings is a quotation the library itself keeps, the first box's heading still goes in. The
+  kept paragraph beside it is the quotation, not its double, so the ruling does not reach it.
 
 ### Measured again, on both library versions
 
@@ -533,9 +540,11 @@ go in when text from its own box really goes in between the two. Text from anoth
 | Cards still lacking text, all named | 1 | 1 |
 | Golden pages that change | 0 of 32 | 0 of 32 |
 
+* **The same after the last change to the guard,** on both versions: 0 blocks went out, 0 came in, and no table header or sidebar heading was lost.
 * **I read the 7 new blocks:** one section heading and six rows of one table. Three of the rows are the headers of point d. The other three
   had been left out because the text says the same words elsewhere. None is an advertisement, a related link or navigation.
-* **The 147 stored cards** get the same verdicts, and the list is the same 11 cards.
+* **The 147 stored cards** get the same verdicts, and the list is the same 11 cards, also after the last change. The store has 3 newer
+  cards by then, 150 in all, and those 3 lack nothing.
 * **Long pages:** every shape of the first reading takes under 0.7 seconds, and nine new shapes of copied boxes under 3.
 
 ### The part that waited
@@ -559,7 +568,8 @@ go in when text from its own box really goes in between the two. Text from anoth
 
 ### Tests
 
-* **27 cases added:** 21 for the rules and 6 for the part that waited. No other task's test was removed or loosened.
+* **29 cases added:** 21 for the rules, 6 for the part that waited, and 2 for the heading put right last. Of those 2, the extractor's
+  failed first. The check's passed from the start, because the check already named that heading. No other task's test was removed or loosened.
 * **Shown failing first:** 13 cases against the old rules, and 6 tests of the part that waited against code that accepted the check and did
   nothing. One of the 13 is an older case whose expected text the ruling in point d changed.
 * **Not shown failing first:** one CLI case, for the "leaves out" wording, which I wrote after the code. Two cases for a table of a few words and

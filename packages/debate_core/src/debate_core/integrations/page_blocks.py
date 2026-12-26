@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Final, cast
@@ -1171,31 +1171,39 @@ def put_back(tree: HtmlElement, paragraphs: Sequence[str]) -> tuple[str, ...]:
     for index, text in enumerate(paragraphs):
         filled.append(text)
         if index in after:
-            put_in = _without_doubles(after[index], before=text, following=paragraphs[index + 1])
+            put_in = _without_doubles(
+                after[index], before=text, following=paragraphs[index + 1], holds_kept=reading.holds_kept
+            )
             filled.extend(run.text for run in put_in)
     return tuple(filled)
 
 
-def _without_doubles(runs: Sequence[Run], *, before: str, following: str) -> Sequence[Run]:
+def _without_doubles(
+    runs: Sequence[Run], *, before: str, following: str, holds_kept: Collection[HtmlElement]
+) -> Sequence[Run]:
     """The runs that go in between two paragraphs, without one that would stand beside its double.
 
     A sidebar's heading may be the next section's too. It goes in when text of its own box goes in between
-    the two; text of another box there leaves a heading over nothing, and then the same heading again.
+    the two; text of another box there leaves a heading over nothing, and then the same heading again. What
+    holds kept text is no box of a run's own: a section's own heading has the whole article around it, and
+    so has any box beside it.
     """
     left = len(runs) + 1
     while len(runs) < left:
         left = len(runs)
-        runs = _apart_from(runs, before)
-        runs = _apart_from(runs[::-1], following)[::-1]
+        runs = _apart_from(runs, before, holds_kept)
+        runs = _apart_from(runs[::-1], following, holds_kept)[::-1]
     return runs
 
 
-def _apart_from(runs: Sequence[Run], paragraph: str) -> Sequence[Run]:
+def _apart_from(runs: Sequence[Run], paragraph: str, holds_kept: Collection[HtmlElement]) -> Sequence[Run]:
     """`runs`, the nearest to `paragraph` first, without one that says the same and has nothing between."""
     between: set[HtmlElement] = set()
     apart: list[Run] = []
     for run in runs:
-        if not _says_the_same(run.text, paragraph) or _own_box(run) in between:
+        if not _says_the_same(run.text, paragraph) or (
+            (box := _own_box(run)) in between and box not in holds_kept
+        ):
             apart.append(run)
             between.update(_with_ancestors(run.element))
     return apart

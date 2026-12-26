@@ -99,8 +99,8 @@ def test_a_stretch_too_long_to_compare_is_not_put_in_and_its_passage_is_not_chec
 
 @pytest.mark.parametrize("between", DOUBLES)
 def test_a_heading_not_put_in_beside_its_like_is_named(between: str) -> None:
-    block, put_in = DOUBLES[between]
-    text = "\n\n".join((*OPENING, *put_in, "Costs", *CLOSING))
+    block, there = DOUBLES[between]
+    text = "\n\n".join((*OPENING, *there, *CLOSING))
     assert named(checked(article_with(block), passage=text, text=text)) == [(TextKind.HEADING, len("Costs"))]
 
 

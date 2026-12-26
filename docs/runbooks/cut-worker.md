@@ -1059,7 +1059,9 @@ scripts/tub_cut_deploy.sh dev
 Success looks like `Deployed <commit> to dev's cut worker.` and the digest the function runs. For prod, give
 `prod`, from `$MAIN_WT`.
 
-A change to `config/cut_worker.toml`, the routing file or a prompt reaches the worker only this way. A
+A change to `config/cut_worker.toml`, the routing file or a prompt reaches the worker only this way. The tub's
+*Cut a card* page follows the same files from its own image, so turn cutting off, deploy both, and check
+[which commit the worker is from](#which-commit-the-deployed-worker-is-from) before it goes on again. A
 routing file that names another model changes the worker's role too, so plan and apply before you deploy.
 
 ## Rolling back

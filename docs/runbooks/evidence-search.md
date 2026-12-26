@@ -534,6 +534,12 @@ dev was applied: check `owner.auto.tfvars` and re-apply.
 
 This is the deploy every later change uses: no override, the deployer profile.
 
+The image also holds the committed files that *Cut a card* follows (`v1-e42-t04`): `prompts/`, the topics, the cut
+worker's settings and the routing file they name. The script refuses to build without them. So when a pinned prompt
+or the web cuts' route changes, turn cutting off, deploy [the cut worker](cut-worker.md#a-new-image-later) and the
+tub, and only then turn it on again. Between the two, the form could offer types the worker does not cut, or name the
+wrong company.
+
 **Operator command** (expected runtime ~3 min)
 Where: `$WT`
 ```bash

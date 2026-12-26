@@ -16,6 +16,9 @@ job that says so has its card. That write settles the job's reservation too. A f
 anything unexpected is `INTERNAL_ERROR`. Its log line names the exception's type and where it was raised,
 never its message, which can quote the article or the sentence. The `cut-finished` audit record follows,
 with the cost or the fact that it is unknown; one that cannot be written changes nothing already settled.
+
+**What the card goes past.** A job that made a card also keeps what the passage check found on its page
+(`v1-e09-t44`), as kinds and counts and never the page's words. A job that failed keeps nothing.
 """
 
 from __future__ import annotations
@@ -69,6 +72,7 @@ from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.domain import SearchStatus, Ulid
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.format_profile import ResolvedFormatProfile
+from debate_core.retrieval.passage_check import PassageCounts
 
 __all__ = [
     "WEB_CUT_OWNER_ID",
@@ -127,6 +131,7 @@ class OpenCutPipeline(Protocol):
 class _Files:
     manifest: bytes
     document: bytes
+    passage: PassageCounts | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,6 +219,7 @@ class _Attempt:
 
     async def ended(self) -> CutJobEnd:
         failure: CutFailure | None
+        passage: PassageCounts | None = None
         if not await self._cutting_is_on():
             return CutJobEnd(at=self._ports.clock(), cost=NO_COST, failure=CutFailure.CUTTING_OFF)
         try:
@@ -230,13 +236,13 @@ class _Attempt:
                         manifest=outcome.manifest,
                         document=outcome.document,
                     )
-                    failure = None
+                    failure, passage = None, outcome.passage
                 else:
                     failure = outcome
         except Exception as problem:
             logger.error("cut job %s failed: %s", self._job.job_id, describe_failure(problem))
             failure = CutFailure.INTERNAL_ERROR
-        return CutJobEnd(at=self._ports.clock(), cost=self._cost, failure=failure)
+        return CutJobEnd(at=self._ports.clock(), cost=self._cost, failure=failure, passage=passage)
 
     # The pipeline, in find's order -------------------------------------------------------------
 
@@ -291,6 +297,7 @@ class _Attempt:
             document=await pipeline.export.export_docx(
                 [result.card], profile=pipeline.profile, failures={result.card.card_id: result.reasons}
             ),
+            passage=result.passage.counted() if result.passage is not None else None,
         )
 
     def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:

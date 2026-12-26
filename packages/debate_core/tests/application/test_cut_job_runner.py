@@ -38,6 +38,7 @@ from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search import SearchTopics
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
 from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.ports.passage_check import PassageChecker
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.domain import AccessStatus, SearchStatus, VerificationStatus
 from debate_core.evidence.card_types import CardType
@@ -45,6 +46,13 @@ from debate_core.evidence.docx_renderer import render_cards_docx
 from debate_core.evidence.format_profile import load_format_profiles
 from debate_core.evidence.manifest import CardManifest
 from debate_core.retrieval.access import AccessEvidence
+from debate_core.retrieval.passage_check import (
+    MissingCount,
+    MissingText,
+    PassageCheck,
+    PassageCounts,
+    TextKind,
+)
 from debate_core.testing.builders import build_candidate_result, build_search
 from debate_core.testing.contracts.cut_job_store import CREATED_AT, DAY, JOB_ID, a_cut_job, reserve
 from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
@@ -97,6 +105,7 @@ class Stage:
     fetched: list[str] = field(default_factory=list[str])
     records: list[AuditRecord] = field(default_factory=list[AuditRecord])
     audit_failing: bool = False
+    passages: PassageChecker | None = None
     off_after: int | None = None
     """How many articles are fetched before the coach turns cutting off."""
 
@@ -130,7 +139,7 @@ class Stage:
         self.opened += 1
         if self.open_error is not None:
             raise self.open_error
-        self.world = CardWorld(watch(self.router))
+        self.world = CardWorld(watch(self.router), passages=self.passages)
         try:
             yield CutPipeline(
                 topics=SearchTopics(known=(TOPIC,)),
@@ -259,14 +268,30 @@ async def test_a_cut_job_goes_on_to_the_next_article_until_one_card_verifies() -
     assert stage.fetched == [url("wall"), url("release"), url("news")]
 
 
+class TwoBoxesAreMissing:
+    def check(self, raw: bytes, *, content_type: str | None, text: str, start: int, end: int) -> PassageCheck:
+        box = MissingText(TextKind.BOX, 104, "the page's own words")
+        return PassageCheck(missing=(box, box))
+
+
+async def test_a_cut_jobs_record_says_how_much_its_card_goes_past_and_none_of_the_words() -> None:
+    stage = Stage(passages=TwoBoxesAreMissing())
+
+    job = await stage.run()
+
+    assert job.state is CutState.DONE
+    assert job.passage == PassageCounts(missing=(MissingCount(TextKind.BOX, 2, 208),))
+
+
 async def test_a_cut_jobs_files_are_kept_before_the_job_says_it_is_done() -> None:
-    stage = Stage()
+    stage = Stage(passages=TwoBoxesAreMissing())
     stage.results.failing = {"write"}
 
     job = await stage.run()
 
     assert (job.state, job.failure) == (CutState.FAILED, CutFailure.INTERNAL_ERROR)
     assert job.cost == CutCost(250_000), "what was spent is still recorded"
+    assert job.passage is None, "a job that failed has no card to say anything about"
 
 
 # ------------------------------------------------------------------------------------------------

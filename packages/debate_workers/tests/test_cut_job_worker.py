@@ -28,6 +28,7 @@ from debate_core.domain import Card, VerificationStatus
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_manifest_part import embedded_manifest_bytes
 from debate_core.evidence.manifest import CardManifest
+from debate_core.retrieval.passage_check import PassageCounts
 from debate_workers.worker_logging import configure_worker_logging
 
 from .cut_worker_world import (
@@ -78,6 +79,7 @@ def test_a_cut_job_from_a_sentence_keeps_a_verified_card(cut_world: CutWorkerWor
     job = cut_world.run()
 
     assert (job.state, job.failure) == (CutState.DONE, None)
+    assert job.passage == PassageCounts(), "the card was compared with its page, and lacks nothing"
     card = the_card(cut_world)
     assert card.verification_status is VerificationStatus.VERIFIED
     assert card.owner_id == WEB_CUT_OWNER_ID

@@ -21,6 +21,10 @@ document holds (ExportService). This module only puts those answers into words a
 * **An author with no credentials** (`v1-e09-t42`): when no page read for the cite states one, the table
   and the payload (`authors_without_credentials`) name the author, so a person knows whom to look up.
   Never in the cite or the document, where it could be read in a round.
+* **Text the card leaves out** (`v1-e09-t44`): when the article's page shows text between the card's first and
+  last words that the card lacks, or nobody could tell, the table says so, and that the card must not be read
+  in a round until someone has looked. The table shows the first few words, so a person can find the place;
+  the payload (`passage_check`) has kinds and counts only. Never in the document. Nothing missing, no row.
 * **The failures**: a source that is not ACCESSIBLE (exit 3, the status with the canonical URL) and a
   card that is not VERIFIED (exit 4, each reason). Exit codes are :class:`~debate_cli.exit_codes.ExitCode`'s;
   a cut that could not run at all is an exception, which the root group maps (exit 1 or 3).
@@ -34,11 +38,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Final
 
+from rich.markup import escape
+
 from debate_cli.exit_codes import ExitCode
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, TableSpec
 from debate_core.application.article_fetch import SOURCE_NOT_ACCESSIBLE_CODE, FetchReport, SnapshotSummary
 from debate_core.application.card_types import CardFailure, CardFailureReason, CutResult
 from debate_core.domain import AccessStatus, ProvenanceMode
+from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
 
 __all__ = [
     "ACCESS_STATUS_WORDS",
@@ -81,6 +88,10 @@ FAILURE_REASON_WORDS: Final[dict[CardFailureReason, str]] = {
 MANY_CHARACTERS_JOINED: Final = 3000
 """More characters than this between the passages the model chose, and `cut` says how many it kept, so a
 person can choose a shorter cut (v1-e09-t43, the PM's ruling of 2026-12-23)."""
+
+_NOT_IN_A_ROUND: Final = "Do not read this card in a round until you have checked it against the article."
+_OPENING_WORDS: Final = 8
+"""How many of a missing text's words the table shows, for a person to find its place on the page."""
 
 _LABEL_WIDTH: Final = 8
 """Each progress line starts with its stage padded to this width, so the lines align."""
@@ -180,7 +191,55 @@ def cut_payload(
         },
         **({"characters_joined": joined} if joined else {}),
         **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
+        **({"passage_check": _counts(warning)} if (warning := _passage_warning(result)) else {}),
     }
+
+
+def _passage_warning(result: CutResult) -> PassageCheck | None:
+    """The passage check when it has something to say: text is missing, or it could not be told."""
+    check = result.passage
+    return check if check is not None and (check.missing or check.uncheckable is not None) else None
+
+
+def _counts(check: PassageCheck) -> dict[str, JsonValue]:
+    counts = check.counted()
+    return {
+        "missing": [
+            {"kind": count.kind.value, "pieces": count.pieces, "characters": count.characters}
+            for count in counts.missing
+        ],
+        "uncheckable": counts.uncheckable.value if counts.uncheckable is not None else None,
+    }
+
+
+def _passage_row(check: PassageCheck) -> tuple[str, str]:
+    """What the card leaves out, or that nobody could tell, in words a coach reads."""
+    if check.uncheckable is not None:
+        return (
+            "Not checked",
+            f"This card could not be compared with its article: {check.uncheckable.in_words}. It may leave "
+            f"out part of the article between its first and last words. {_NOT_IN_A_ROUND}",
+        )
+    counts = check.counted()
+    pieces = sum(count.pieces for count in counts.missing)
+    kinds = ", ".join(f"{count.kind.in_words}: {count.characters}" for count in counts.missing)
+    unsure = all(count.kind is TextKind.UNCLEAR for count in counts.missing)
+    return (
+        "Left out",
+        f"This card {'may leave' if unsure else 'leaves'} out part of the article between its first and last "
+        f"words. The page has {pieces} {'piece' if pieces == 1 else 'pieces'} of text there that the card "
+        f"lacks, {counts.characters} characters ({kinds}). The first starts "
+        f"\u201c{escape(_first_words(check.missing[0]))}\u201d. {_NOT_IN_A_ROUND}",
+    )
+
+
+def _first_words(missing: MissingText) -> str:
+    """A page's words, for :func:`rich.markup.escape`: a table reads "[on loan]" as a style."""
+    words = "".join(sign if sign.isprintable() else " " for sign in missing.opening).split()
+    whole = missing.characters <= len(missing.opening)
+    # An opening shorter than its text may end inside a word.
+    kept = words[:_OPENING_WORDS] if whole or len(words) == 1 else words[:-1][:_OPENING_WORDS]
+    return " ".join(kept) + ("" if whole and len(kept) == len(words) else "\u2026")
 
 
 def _no_credentials(authors: Sequence[str]) -> str:
@@ -225,6 +284,8 @@ def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: Fetc
         )
     if result.authors_without_credentials:
         rows.append(("Credentials", _no_credentials(result.authors_without_credentials)))
+    if warning := _passage_warning(result):
+        rows.append(_passage_row(warning))
     return TableSpec(
         title=f"{result.verification.status.value} card {result.card.card_id}",
         columns=("Field", "Value"),

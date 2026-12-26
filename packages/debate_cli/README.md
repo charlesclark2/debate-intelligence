@@ -500,7 +500,9 @@ a panel with the status, reason, status code, marker and rules version. `--json`
 published as `packages/debate_core/schemas/fetch_result.v1.json`. Neither ever holds page text.
 
 `--refresh` asks the publisher again even when a snapshot younger than `articles.refetch_after_hours`
-is stored. `--paste FILE` (or `-` for stdin) with `--source-url` stores text the user lawfully has,
+is stored. Without it, that stored snapshot answers, unless an older version of the text extractor made it:
+then the stored copy of the page is extracted again, the publisher is asked for nothing, and the text is kept
+as a new snapshot beside the old one, which the cards cut from it still use (`v1-e09-t44`). `--paste FILE` (or `-` for stdin) with `--source-url` stores text the user lawfully has,
 such as a subscriber's copy, as USER_SUPPLIED, and fetches nothing. It is stored only after the user
 attests lawful access, at a prompt in a terminal or with `--i-have-lawful-access` where no prompt can
 be shown (`--json`, text on stdin, no terminal).
@@ -559,6 +561,15 @@ back; the words are `debate_cli.presenters.cut_presenter`'s.
 A card is one unbroken passage (`v1-e09-t43`). When the model names several, the cut runs from the first
 one's start to the last one's end. When that adds more than 3,000 characters, a `Long cut` row says how many,
 and `--json` carries `characters_joined`: read it for whether one side of the gap is enough.
+
+**When a card leaves out part of its article** (`v1-e09-t44`). After the cut, the card is compared with the
+stored copy of its page. When the page shows text between the card's first and last words that the card
+lacks, a `Left out` row says how much, of what kind, and its first few words. Do not read that card in a
+round until you have checked it against the article. A `Not checked` row says that nobody could compare the
+two, and why: a card cut from a PDF or from pasted text always has one. Captions, footnotes, advertisements
+and a pull quote that repeats the article are never counted. The row changes neither the card's status nor
+the .docx. `--json` carries `passage_check`, with kinds and counts and none of the text, and has no such key
+when nothing is missing. `search --auto-cut` and `daily --auto-cut` do not show this row.
 
 ```console
 $ uv run debate-research cut https://www.example.org/news/2026/10/some-story --need "revival diverts conservation money" --argument "Conservation DA" --output evidence.docx

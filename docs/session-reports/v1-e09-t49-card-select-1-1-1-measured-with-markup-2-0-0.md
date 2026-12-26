@@ -53,6 +53,31 @@ Selection F1 rose on 7 cards, fell on 5 and did not move on 8. Its mean rests on
 **LD may fail the gate's floor.** The floor is 0.66 on selection F1 over all 9 LD cards. The 6 dev ones average 0.615
 (0.713 in `v1-e09-t48`), so the 3 held-out ones must average 0.751 or more. In `v1-e09-t48` they averaged 0.730.
 
+## The coach reads the underlining first (the PM's ruling B, 2026-12-25)
+
+The five conditions stand as committed. The 10 held-out cards stay unrecorded until the coach has answered and the PM says
+go. If the coach's last answer is no, nothing more is recorded or pinned, and the PM rules on what follows. The answers do
+not change the pass rule or its result.
+
+The page was made from the saved dev answers, with no model call. It holds article text, so it stays on the operator's Mac,
+outside the repository. It shows 8 dev cards and no held-out card:
+
+| Card | Why it is in | Model's share of the cut | Coach's share of the same cut | Coach's share of the coach's own cut |
+|---|---|---|---|---|
+| `policy-006` | Policy's highest share | 95% | 58% | 45% |
+| `policy-015` | Policy's median | 79% | 57% | 57% |
+| `ld-017` | LD's highest share, and the largest fall in selection F1 | 83% | 33% | 23% |
+| `ld-009` | Nearest LD's median | 58% | 42% | 42% |
+| `pf-022` | PF's highest share | 100% | 0% | 54% |
+| `pf-004` | PF's median | 58% | 39% | 41% |
+| `pf-024` | The second largest fall | 55% | 51% | 47% |
+| `pf-026` | The next largest fall, since `ld-017` was already in | 71% | 0% | 72% |
+
+* **A tie in LD.** `ld-006` and `ld-009` are equally near LD's median. `ld-009` was taken because more of it is underlined.
+* **On `pf-022` and `pf-026`** the model and the coach cut different passages, with no text in common.
+
+**The coach's answers:** not given yet.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->

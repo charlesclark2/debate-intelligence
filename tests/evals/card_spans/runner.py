@@ -115,6 +115,9 @@ class PromptVersions:
     extend: str | None = None
     """The `card.extend` version each cut is given a second look with (v1-e09-t46); None, as production
     is, gives none."""
+    trim: str | None = None
+    """The `card.trim` version each joined cut is asked about (v1-e09-t56); None, as production is, asks
+    nothing."""
 
 
 @dataclass(frozen=True)
@@ -407,6 +410,7 @@ async def _cut(
             markup_version=versions.markup,
             extend_version=versions.extend,
             whole_sentences=whole_sentences,
+            trim_version=versions.trim,
         ),
         card_type,
     )

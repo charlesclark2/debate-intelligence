@@ -71,7 +71,7 @@ A prompt has to be released and locked before it is recorded, and every locked p
 production does not send yet has no pin to give, so it is named in `evaluation_only` (v1-e09-t46):
 
 ```yaml
-evaluation_only: [card.extend]
+evaluation_only: [card.extend, card.trim]
 ```
 
 * **A name on the list needs no pin,** in any of its versions. A locked prompt that is neither pinned nor listed still fails
@@ -167,13 +167,20 @@ On every pull request into `main`, and on a dispatch of any branch:
 3. **Classes with no golden evaluation** are `high_volume`, `deep_audit`, `embeddings`, `rerank`, and
    `model.repair` inside `complex_reasoning`. These are **gated by name only**: the summary lists each
    change to their models or pins, and the check passes them.
+
+   **No other prompt pinned under `complex_reasoning` is** (v1-e09-t56). It is a further step of cutting a card,
+   so step 4 holds it to what it holds `card.select` and `card.markup` to: every report the manifest names
+   must record it, at its pin and its locked body. This is checked even when the pull request leaves card
+   selection as `main` has it. Adding, moving or taking out such a step is a card change. A prompt on
+   `evaluation_only` has no pin, so it needs no report.
 4. **Card selection.** When the card prompts' pins, `complex_reasoning`'s prod route, a card prompt's
    or `model.repair`'s own prod route (step 7), the repair prompt or the named report differ from main's, the report the head names must **match** the head's
    promoted state:
    * it is a replay of split `all`;
    * it was scored on the head's **current golden set and split**, by both digests in `versions.json`
      (v1-e09-t37). A missing file, a version it does not know or a digest it does not list fails;
-   * `card.select` and `card.markup` are at the head's pins, with the lock's body digests;
+   * `card.select`, `card.markup` and any further step the head pins are at the head's pins, with the lock's
+     body digests, and the report records no prompt the head does not pin;
    * `model.repair`, when the report records it, is at its pin with its digest. A report without it is
      matched on the two card prompts, and the summary says `model.repair` is unchecked. When
      `model.repair` itself changed, a report that does not record it fails;
@@ -205,7 +212,7 @@ On every pull request into `main`, and on a dispatch of any branch:
    and its repair goes there too ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
    The summary lists each under **Prompt routes in `config/model_routing.prod.yaml`**, with the class route
    it takes the place of, main's route for the same prompt (`none`, `the same`, or main's) and the
-   provider. For `card.select`, `card.markup` or `model.repair` the check fails unless:
+   provider. For any prompt `complex_reasoning` pins the check fails unless:
    * the head's `config/promoted.yaml` records that route;
    * the report it names records the prompt on the same route (step 4).
 

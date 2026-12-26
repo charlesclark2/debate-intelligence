@@ -144,6 +144,37 @@ def test_a_refused_cut_is_a_row_that_scores_nothing_and_the_next_card_is_still_c
     assert not short["refused"]
 
 
+def test_each_card_s_type_is_sent_and_an_answer_of_two_passages_is_counted_as_one_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A typed version cut with no type is another prompt, and its report would not say so."""
+    typed = build_invented_world(
+        tmp_path / "typed",
+        (RULED_CARD, SHORT_CARD),
+        {"ld-016": "dev", "pf-027": "dev"},
+        card_types={"ld-016": "link", "pf-027": "impact"},
+    )
+    apart = RULED_CARD.select_answer()
+    apart["passages"] = [{"first_paragraph": at, "last_paragraph": at} for at in (1, 3)]
+    model = ScriptedModelRouter([apart, SHORT_CARD.select_answer()], model_id=MODEL_ID)
+    monkeypatch.setattr(
+        harness,
+        "_recording_router",
+        lambda _, __, cassettes: RecordReplayModelRouter(
+            model, mode=ModelMode.RECORD, cassette_dir=cassettes, environ={}
+        ),
+    )
+    options = ("--select-version", "1.4.0", *CUTS, "--cassettes", str(tmp_path / "typed-cuts"))
+
+    assert harness.main(typed.cli_arguments("--model-mode", "record", "--max-cost", "1", *options)) == 0
+    assert harness.main(typed.cli_arguments(*options)) == 0
+
+    assert [call.prompt.variables["card_type"] for call in model.calls] == ["link", "impact"]
+    [written] = typed.reports.glob("card.select-1.4.0__*__cuts.json")
+    joined = json.loads(written.read_text(encoding="utf-8"))["cards"][0]
+    assert (joined["cut"]["selection_model"], joined["one_passage"]) == (3 * 14, True)
+
+
 def test_one_card_alone_is_recorded_in_a_report_named_for_it(
     world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -165,9 +196,13 @@ def test_one_card_alone_is_recorded_in_a_report_named_for_it(
             ("--only-card", "pf-027", "--cuts-only", "--extend-version", "1.0.0"),
             "--only-card is for --cuts-only without --extend-version",
         ),
+        (
+            ("--only-card", "pf-027", "--cuts-only", "--trim-version", "1.0.0"),
+            "--only-card is for --cuts-only without --extend-version or --trim-version",
+        ),
         (("--only-card", "pf-999", "--cuts-only"), "names a card the dev split does not hold"),
     ],
-    ids=["an-ordinary-run", "a-second-look", "no-such-card"],
+    ids=["an-ordinary-run", "a-second-look", "a-trim", "no-such-card"],
 )
 def test_only_card_is_refused_where_the_report_would_not_say_so(
     options: tuple[str, ...], refusal: str, world: InventedWorld, capsys: pytest.CaptureFixture[str]

@@ -340,9 +340,9 @@ def test_a_prompt_both_pinned_and_listed_for_evaluation_only_is_refused() -> Non
         parse(INVENTED + "evaluation_only: [search.expand]\n")
 
 
-def test_the_committed_list_is_card_extend_alone(committed: PromotionManifest) -> None:
+def test_the_committed_list_is_the_two_steps_an_evaluation_records(committed: PromotionManifest) -> None:
     """Each name here is a prompt no production call may send, so adding one is a ruling."""
-    assert committed.evaluation_only == {"card.extend"}
+    assert committed.evaluation_only == {"card.extend", "card.trim"}
 
 
 # A typed card.select version beside the untyped one (v1-e09-t34) ----------------------------------

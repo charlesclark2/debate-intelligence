@@ -42,7 +42,11 @@ and main through git, and the head's changed paths from `git diff main...head`.
   changed: it passes, saying so.
 * The head's `config/promoted.yaml` must agree with the head's prod routing file and lock.
 * A task class with no golden evaluation is "gated by name only": each change to its model or pins
-  is named in the summary and passes.
+  is named in the summary and passes. `model.repair` inside the card class is too.
+* **A further step of the card class** (v1-e09-t56): any other prompt pinned under `complex_reasoning` is a
+  step of cutting a card, and is never gated by name only. Each report the head names must record it, at its
+  pin and its locked body, whether or not the diff touches card selection. Adding, moving or taking out a
+  step is a card change. A released prompt that `evaluation_only` lists is not pinned, so it needs no report.
 * Card selection (`complex_reasoning`'s golden evaluation): when its pins, its prod route, its report
   or the repair prompt differ from main's, the report the head's manifest names must match the head's
   promoted state (:func:`match_problems`). It is then compared with the report main's manifest names,
@@ -52,7 +56,7 @@ and main through git, and the head's changed paths from `git diff main...head`.
   unless the pull request carries the `coach-approved` label, which Charlie applies.
 * Prompt routes (v1-e09-t14): a prod routing file's `prompt_routes` give a prompt a route of its own
   (v1-e09-t12), and its repair goes there too (v1-e09-t16). The summary names each, at the head and at
-  main, with its provider. One for card.select, card.markup or model.repair fails unless the head's
+  main, with its provider. One for a prompt the card class pins fails unless the head's
   manifest records it and the report the manifest names ran that prompt on the same route. A change to
   one also counts as a card change. One for any other prompt is gated by name only.
 * A hybrid (v1-e09-t30): a report whose card prompts ran on routes of their own matches when those routes
@@ -80,7 +84,7 @@ import json
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -120,6 +124,16 @@ NO_CARD_TYPES: Final = "none"
 """`run.card_types` of a report whose cards were cut with no type by a version that reads one."""
 CARD_TYPES_FILE: Final = "tests/evals/card_spans/card_types.json"
 REPAIR_PROMPT: Final = "model.repair"
+
+
+def _measured_prompts(pins: Iterable[str]) -> tuple[str, ...]:
+    """The prompts a card report has to record, given the ids the card class pins (v1-e09-t56).
+
+    Any pin but `model.repair`'s is a step of cutting a card: production sends it on some card, so a report
+    that did not run it measured something else. `card.select` and `card.markup` are always among them."""
+    return (*CARD_PROMPTS, *sorted(set(pins) - {*CARD_PROMPTS, REPAIR_PROMPT}))
+
+
 REPORT_FORMAT: Final = "card-span-eval-report/1"
 ROUTE_FIELDS: Final = ("model_id", "max_tokens", "temperature", "effort")
 """The route fields a report must match; provider, profile, region, timeout and the route's name do not."""
@@ -736,10 +750,11 @@ def match_problems(
     `typed` says which cuts are measured, those with a card type or those without. A card.select version
     that reads the type sends other text for each, so its report must have been cut the same way (v1-e09-t34).
     """
+    measured = _measured_prompts(pins)
     own_routes = {
         prompt_id: prod_route
         for prompt_id, prod_route in (prompt_routes or {}).items()
-        if prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        if prompt_id in (*measured, REPAIR_PROMPT)
     }
     problems: list[str] = []
     run = report.get("run") or {}
@@ -764,25 +779,10 @@ def match_problems(
     prompts: dict[str, Mapping[str, Any]] = {}
     for prompt in report.get("prompts") or []:
         prompts[str(prompt.get("prompt_id"))] = prompt
-    for prompt_id in sorted(prompts.keys() - {*CARD_PROMPTS, REPAIR_PROMPT}):
-        problems.append(f"the report records {prompt_id}, which is not a card selection prompt")
-    for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
-        prompt = prompts.get(prompt_id)
-        if prompt is None:
-            if prompt_id != REPAIR_PROMPT:
-                problems.append(f"the report does not record {prompt_id}")
-            continue
-        wanted = pins.get(prompt_id)
-        version = prompt.get("version")
-        if version != wanted:
-            problems.append(f"{prompt_id} is {version} in the report; the head promotes {wanted}")
-            continue
-        digest = lock.get((prompt_id, str(version)))
-        if prompt.get("body_sha256") != digest:
-            problems.append(
-                f"{prompt_id} {version}'s body_sha256 in the report is {prompt.get('body_sha256')}; "
-                f"prompts.lock.json holds {digest}"
-            )
+    for prompt_id in sorted(prompts.keys() - {*measured, REPAIR_PROMPT}):
+        problems.append(f"the report records {prompt_id}, which the head does not pin for card selection")
+    for prompt_id in (*measured, REPAIR_PROMPT):
+        problems.extend(_prompt_problems(prompt_id, prompts.get(prompt_id), pins=pins, lock=lock))
     select = pins.get(SELECT_PROMPT)
     if select is not None and _reads_card_type(select):
         without_types = run.get("card_types") == NO_CARD_TYPES
@@ -799,9 +799,31 @@ def match_problems(
             problems.append(
                 f"route.{name} is {recorded.get(name)!r}; prod routes {CARD_CLASS} at {route.get(name)!r}"
             )
-    problems.extend(_prompt_route_problems(report.get("prompt_routes") or {}, own_routes))
-    problems.extend(_answered_by_problems(report, route=route, own_routes=own_routes))
+    problems.extend(_prompt_route_problems(report.get("prompt_routes") or {}, own_routes, measured))
+    problems.extend(_answered_by_problems(report, route=route, own_routes=own_routes, measured=measured))
     return problems
+
+
+def _prompt_problems(
+    prompt_id: str,
+    prompt: Mapping[str, Any] | None,
+    *,
+    pins: Mapping[str, str],
+    lock: Mapping[tuple[str, str], str],
+) -> list[str]:
+    """How `prompt`, what a report records of `prompt_id`, differs from the pin and the locked body."""
+    if prompt is None:
+        return [] if prompt_id == REPAIR_PROMPT else [f"the report does not record {prompt_id}"]
+    wanted, version = pins.get(prompt_id), prompt.get("version")
+    if version != wanted:
+        return [f"{prompt_id} is {version} in the report; the head promotes {wanted}"]
+    digest = lock.get((prompt_id, str(version)))
+    if prompt.get("body_sha256") != digest:
+        return [
+            f"{prompt_id} {version}'s body_sha256 in the report is {prompt.get('body_sha256')}; "
+            f"prompts.lock.json holds {digest}"
+        ]
+    return []
 
 
 def _reads_card_type(version: str) -> bool:
@@ -812,14 +834,16 @@ def _reads_card_type(version: str) -> bool:
 
 
 def _prompt_route_problems(
-    recorded: Mapping[str, Mapping[str, Any]], own_routes: Mapping[str, Mapping[str, Any]]
+    recorded: Mapping[str, Mapping[str, Any]],
+    own_routes: Mapping[str, Mapping[str, Any]],
+    measured: Sequence[str],
 ) -> list[str]:
     """Each prompt whose own route differs between the report and prod, whichever of them has one."""
     problems: list[str] = []
     for prompt_id in sorted(recorded.keys() | own_routes.keys()):
         in_report, in_prod = recorded.get(prompt_id), own_routes.get(prompt_id)
-        if prompt_id not in (*CARD_PROMPTS, REPAIR_PROMPT):
-            problems.append(f"the report routes {prompt_id}, which is not a card selection prompt")
+        if prompt_id not in (*measured, REPAIR_PROMPT):
+            problems.append(f"the report routes {prompt_id}, which the head does not pin for card selection")
         elif in_report is None:
             problems.append(
                 f"prompt_routes.{prompt_id} is not in the report; prod gives {prompt_id} a route of its own"
@@ -839,7 +863,11 @@ def _prompt_route_problems(
 
 
 def _answered_by_problems(
-    report: Mapping[str, Any], *, route: Mapping[str, Any], own_routes: Mapping[str, Mapping[str, Any]]
+    report: Mapping[str, Any],
+    *,
+    route: Mapping[str, Any],
+    own_routes: Mapping[str, Mapping[str, Any]],
+    measured: Sequence[str],
 ) -> list[str]:
     """Whether the models that answered are the ones the promoted routes send the report's calls to.
 
@@ -849,11 +877,11 @@ def _answered_by_problems(
     alone.
     """
     answered = report.get("answered_by")
-    models = {str(own_routes.get(prompt_id, route).get("model_id")) for prompt_id in CARD_PROMPTS}
+    models = {str(own_routes.get(prompt_id, route).get("model_id")) for prompt_id in measured}
     repaired = (report.get("run") or {}).get("repair_schemas") or {}
     allowed = set(models)
     if REPAIR_PROMPT in own_routes and any(
-        prompt_id in repaired and prompt_id not in own_routes for prompt_id in CARD_PROMPTS
+        prompt_id in repaired and prompt_id not in own_routes for prompt_id in measured
     ):
         allowed.add(str(own_routes[REPAIR_PROMPT].get("model_id")))
     if isinstance(answered, list) and any(answered == sorted(wanted) for wanted in (models, allowed)):
@@ -894,6 +922,10 @@ class _State:
     def pins(self, task_class: str) -> dict[str, str]:
         promoted = ((self.manifest or {}).get("task_classes") or {}).get(task_class) or {}
         return {str(key): str(value) for key, value in (promoted.get("prompts") or {}).items()}
+
+    def measured_prompts(self) -> tuple[str, ...]:
+        """The prompts this revision's card report has to record, `model.repair` apart."""
+        return _measured_prompts(self.pins(CARD_CLASS))
 
     def route(self, task_class: str) -> dict[str, Any]:
         route = self.routes.get(task_class) or {}
@@ -948,7 +980,7 @@ def _card_changes(main: _State, head: _State) -> list[str]:
     bodies, the repair prompt's among them, and every field of its routes that a report records."""
     old, new = main.pins(CARD_CLASS), head.pins(CARD_CLASS)
     changes: list[str] = []
-    for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
+    for prompt_id in (*_measured_prompts({**old, **new}), REPAIR_PROMPT):
         before, after = old.get(prompt_id), new.get(prompt_id)
         if before != after:
             changes.append(f"{prompt_id} {before} → {after}")
@@ -1092,7 +1124,7 @@ def _prompt_route_consistency(state: _State, classes: Sequence[str]) -> list[str
             )
     problems.extend(
         f"{PROD_ROUTING_FILE} gives {prompt_id} a route of its own that {PROMOTED_FILE} does not record"
-        for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        for prompt_id in (*state.measured_prompts(), REPAIR_PROMPT)
         if prompt_id in state.prompt_routes and prompt_id not in recorded
     )
     return problems
@@ -1103,7 +1135,6 @@ def _named_changes(main: _State, head: _State) -> list[str]:
     evaluation does not measure."""
     lines: list[str] = []
     classes = sorted(set(main.routes) | set(head.routes))
-    measured = set(CARD_PROMPTS)
     for task_class in classes:
         before, after = main.route(task_class), head.route(task_class)
         if task_class != CARD_CLASS and before != after:
@@ -1112,7 +1143,7 @@ def _named_changes(main: _State, head: _State) -> list[str]:
             )
         old, new = main.pins(task_class), head.pins(task_class)
         for prompt_id in sorted(set(old) | set(new)):
-            if task_class == CARD_CLASS and prompt_id in measured:
+            if task_class == CARD_CLASS and prompt_id != REPAIR_PROMPT:
                 continue
             if main.manifest is not None and old.get(prompt_id) != new.get(prompt_id):
                 lines.append(
@@ -1125,6 +1156,7 @@ def _named_changes(main: _State, head: _State) -> list[str]:
 def _prompt_route_lines(main: _State, head: _State) -> list[str]:
     """Each prompt prod's routing file gives a route of its own, at the head and at main."""
     lines: list[str] = []
+    measured = {*head.measured_prompts(), *main.measured_prompts(), REPAIR_PROMPT}
     for prompt_id in sorted(set(head.prompt_routes) | set(main.prompt_routes)):
         at_head, at_main = head.prompt_route(prompt_id), main.prompt_route(prompt_id)
         if at_main is None:
@@ -1133,7 +1165,7 @@ def _prompt_route_lines(main: _State, head: _State) -> list[str]:
             before = "the same"
         else:
             before = _prompt_route_text(main, prompt_id, at_main)
-        named_only = prompt_id not in (*CARD_PROMPTS, REPAIR_PROMPT) and at_head != at_main
+        named_only = prompt_id not in measured and at_head != at_main
         lines.append(
             f"* `{prompt_id}`: "
             + (
@@ -1178,7 +1210,7 @@ def _routes_not_recorded(head_tree: Tree, head: _State, path: str | None) -> lis
     problems: list[str] = []
     report = (_json(head_tree, path) if path else None) or {}
     recorded_routes = report.get("prompt_routes") or {}
-    for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT):
+    for prompt_id in (*head.measured_prompts(), REPAIR_PROMPT):
         route = head.prompt_route(prompt_id)
         if route is None:
             continue
@@ -1196,6 +1228,26 @@ def _routes_not_recorded(head_tree: Tree, head: _State, path: str | None) -> lis
     return problems
 
 
+def _unmeasured_steps(head_tree: Tree, head: _State) -> list[str]:
+    """Each further step the head's card class pins that a named report did not run as pinned.
+
+    For a diff that leaves card selection as it is on main, where no report is matched: a step pinned with
+    no report behind it is refused there as well (v1-e09-t56)."""
+    pins = head.pins(CARD_CLASS)
+    paths = [head.report_path(), *([head.typed_report_path()] if head.typed_version() is not None else [])]
+    problems: list[str] = []
+    for path in paths:
+        report = (_json(head_tree, path) if path else None) or {}
+        recorded = {str(prompt.get("prompt_id")): prompt for prompt in report.get("prompts") or []}
+        for prompt_id in head.measured_prompts()[len(CARD_PROMPTS) :]:
+            problems += [
+                f"{PROMOTED_FILE} pins {prompt_id}, and `{path}`, the card report it names, does not measure "
+                f"it: {problem}"
+                for problem in _prompt_problems(prompt_id, recorded.get(prompt_id), pins=pins, lock=head.lock)
+            ]
+    return problems
+
+
 def _route_text(route: Mapping[str, Any]) -> str:
     if route.get("model_id") is None:
         return "not routed"
@@ -1210,15 +1262,16 @@ def _route_and_effort(route: Mapping[str, Any]) -> str:
 def _card_prompts_text(state: _State) -> str:
     """The card prompts' pins and where each runs: its own route when prod gives it one, else the class's."""
     pins = state.pins(CARD_CLASS)
+    prompts = state.measured_prompts()
     parts: list[str] = []
-    for prompt_id in CARD_PROMPTS:
+    for prompt_id in prompts:
         own = state.prompt_route(prompt_id)
         parts.append(
             f"{prompt_id} {pins.get(prompt_id)}"
             + (f" on its own route ({state.provider_of(prompt_id)} {_route_and_effort(own)})" if own else "")
         )
     text = ", ".join(parts)
-    if all(state.prompt_route(prompt_id) for prompt_id in CARD_PROMPTS):
+    if all(state.prompt_route(prompt_id) for prompt_id in prompts):
         return text
     return f"{text} on {_route_text(state.route(CARD_CLASS))}"
 
@@ -1255,13 +1308,14 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
     problems.extend(_unmatched_prompt_routes(head_tree, head))
 
     head_pins, main_pins = head.pins(CARD_CLASS), main.pins(CARD_CLASS)
-    card_pins_changed = any(head_pins.get(p) != main_pins.get(p) for p in CARD_PROMPTS)
+    either = _measured_prompts({**head_pins, **main_pins})
+    card_pins_changed = any(head_pins.get(p) != main_pins.get(p) for p in either)
     typed_pin_changed = head.typed_version() != main.typed_version()
     card_prompts_changed = (
         card_pins_changed or typed_pin_changed or any(path.startswith(CARD_PROMPT_PATHS) for path in relevant)
     )
     card_model_changed = head.route(CARD_CLASS) != main.route(CARD_CLASS) or any(
-        head.prompt_route(p) != main.prompt_route(p) for p in (*CARD_PROMPTS, REPAIR_PROMPT)
+        head.prompt_route(p) != main.prompt_route(p) for p in (*either, REPAIR_PROMPT)
     )
     repair_changed = main.manifest is not None and head_pins.get(REPAIR_PROMPT) != main_pins.get(
         REPAIR_PROMPT
@@ -1315,11 +1369,13 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
     typed = _typed_part(
         head,
         main,
-        shared_changed=both_changed or head_pins.get("card.markup") != main_pins.get("card.markup"),
+        shared_changed=both_changed
+        or any(head_pins.get(p) != main_pins.get(p) for p in either if p != SELECT_PROMPT),
     )
     if not (untyped.changed or typed_pin_changed or (typed is not None and typed.changed)):
         sections.append("Card selection's promoted state is unchanged: nothing to compare.")
         sections += _baseline_version_note(main_tree, main, golden_sets)
+        problems.extend(_unmeasured_steps(head_tree, head))
     else:
         sections.append(
             _card_section(
@@ -1442,7 +1498,7 @@ def _baseline_only_problems(
     recorded = report.get("prompt_routes") or {}
     routes += [
         (f"prompt_routes.{prompt_id}", recorded.get(prompt_id), main.prompt_routes.get(prompt_id))
-        for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        for prompt_id in (*main.measured_prompts(), REPAIR_PROMPT)
         if prompt_id in recorded and prompt_id in main.prompt_routes
     ]
     for where, in_report, at_main in routes:
@@ -1735,7 +1791,7 @@ def _provider_notes(report: Mapping[str, Any], head: _State) -> list[str]:
     return [
         f"{prompt_id} was recorded on {recorded[prompt_id].get('provider')} and prod sends it to "
         f"{head.provider_of(prompt_id)}: shown, not compared."
-        for prompt_id in (*CARD_PROMPTS, REPAIR_PROMPT)
+        for prompt_id in (*head.measured_prompts(), REPAIR_PROMPT)
         if prompt_id in recorded
         and head.provider_of(prompt_id) not in (None, recorded[prompt_id].get("provider"))
     ]

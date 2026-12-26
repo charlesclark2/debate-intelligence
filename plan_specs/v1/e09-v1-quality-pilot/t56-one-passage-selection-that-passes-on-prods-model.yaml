@@ -238,7 +238,7 @@ spec:
         cards apart, each against the rule, and says why held-out was not opened, so that
         v1-e42-t11 can see that neither fault is mended.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

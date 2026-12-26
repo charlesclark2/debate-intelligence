@@ -18,22 +18,24 @@ which the tub's image now ships, and the typed form and the Anthropic wording ar
 The tub's role gains its two deletes in Terraform. `tub cutting on` now refuses without `--worker-checked`. No text claims any more
 that the coach's credentials cannot read a cut. Nothing was deployed, applied or turned on, and no model was called.
 
-**Look at first:** [the question on audit records](#questions-for-the-pm). The policy's E42 gate needs a record of each copy and
-download, and this task cannot write one without a file outside its packages. Then [the student's sentences](#every-sentence-the-student-reads),
-for the coach, and [the operator's steps](#operator-follow-ups).
+The PM's three rulings of 2026-12-26 are built: a student's copy and download are each recorded before the card is given, the card's page
+names each part of the cite that is not confirmed, and step 5 no longer waits for an answer on format 5.
+
+**Look at first:** [what the rulings changed](#the-pms-rulings-2026-12-26), with one correction to what I asked in question 2. Then
+[the student's sentences](#every-sentence-the-student-reads), for the coach, and [the operator's steps](#operator-follow-ups).
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `cut-pages` | Done, but for ac5 | `uv run pytest packages/debate_api/tests -k cut_page` → 33 passed. ac5 stays with the operator, so the Goal stays InProgress |
+| `cut-pages` | Done, but for ac5 | `uv run pytest packages/debate_api/tests -k cut_page` → 36 passed. ac5 stays with the operator, so the Goal stays InProgress |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1, the page takes a sentence or a link and a type, shows progress and failure, and gives the card with Copy card and download | PASS | `test_cut_page.py`, and `browser/test_cut_page_in_chromium.py` at two Chromebook sizes and a phone's. Red first: with no pages, 34 tests failed and 4 errored |
-| ac2, no provenance line in a copy or a download, and no page without the grant | PASS | The copy holds the tag, the cite and the text and nothing else, and the file is the worker's, byte for byte (its cite can hold the worker's own marks: [question 2](#questions-for-the-pm)). Without the grant every `/cut` path answers as a page that does not exist. Letting everyone in made 8 tests fail |
+| ac2, no provenance line in a copy or a download, and no page without the grant | PASS | The copy holds the tag, the cite and the text and nothing else, and the file is the worker's, byte for byte. The cite's marks are [ruling 2](#the-pms-rulings-2026-12-26). Without the grant every `/cut` path answers as a page that does not exist. Letting everyone in made 8 tests fail |
 | ac3, the AI is named, the article is shown, no picker without a typed prompt, and a student can delete a job | PASS | `test_cut_page.py`, `test_cut_job_service.py`, `test_cut_job_choices.py` |
 | ac4, the role gains the two deletes and nothing else; no student deletes another's job | PASS | `scripts/terraform_checks.sh` → `All Terraform checks passed.` in 51 s. Red first: 4 of 29 module runs failed, on 5 assertions. Serving any owner's job made 8 tests fail |
 | ac5, dev's plan, its apply, and a deleted job gone from the table and the bucket | **NOT RUN** | It needs the operator's AWS credentials, after the merge. [The steps](#operator-follow-ups) |
@@ -47,23 +49,26 @@ for the coach, and [the operator's steps](#operator-follow-ups).
 
 | Command | Result |
 |---|---|
-| `scripts/affected_tests.py --run --slow`, under `hard_stop.py 600`, once | **5 failed**, 12,465 passed in 421 s; the slow tests, 45 passed in 37 s. All five were the landscape pages' size allowance, and the last code commit fixes them |
-| The 61 files outside `tests/smoke` and `bucket_mode` that the fix reaches | 2,624 passed in 113 s; the slow browser tests, 33 passed in 42 s |
-| `uv run pytest packages/debate_api/tests -k cut_page` | 33 passed in 4.6 s |
+| `scripts/affected_tests.py --run --slow`, under `hard_stop.py 600`, once after the rulings | 12,658 passed in 407 s, and the slow tests, 45 passed in 34 s. After it only the import lines of two test files changed, for `pyright`; those files: 46 passed |
+| The same, before the rulings | 5 failed, 12,465 passed. All five were the landscape pages' size allowance, fixed then, and they pass now |
+| `uv run pytest packages/debate_api/tests -k cut_page` | 36 passed in 4.5 s |
 | `ruff check .` and `ruff format --check .` | All checks passed; 2,677 files already formatted |
 | `pyright`, the whole project | 0 errors |
 | `lint-imports` | 24 kept, 0 broken |
 | `scripts/check_thin_handlers.py` | OK, 91 handlers within 25 statements |
-| `scripts/terraform_checks.sh` | All Terraform checks passed. Only a README in `infrastructure/` changed after it |
+| `scripts/terraform_checks.sh` | All Terraform checks passed, before the rulings, which change nothing in `infrastructure/` |
 | `scripts/check_links.py`, `scripts/check_command_blocks.py`, `scripts/docs_index.py --check-descriptions` | OK |
 | `uv run scripts/validate_specs.py` | OK: 820 files, 755 tasks |
 
 **Left to the pull request's CI,** which must be green before the merge: 61 files, 585 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. This task changed none of those files. The tub's image was not built here: `tub_deploy.sh`'s tests stub Docker, and the first real build is the operator's step 5.
 
-**Planted breaks.** Twelve, one at a time, each undone afterwards: another owner's job served; an unverified result shown; its file
+**Planted breaks.** Twelve before the rulings, one at a time, each undone afterwards: another owner's job served; an unverified result shown; its file
 served; the record deleted before the files; a running job deleted; a missing type accepted; the cuts left counted without the
 dollars; an unchecked card not said to be; Anthropic's copy not mentioned; everyone let in; the company taken from one of the two article
 prompts; the warning left off the page. All 12 were caught.
+Ten more for the rulings: a card given though its record failed; a copy not recorded; a download recorded as a copy; a download recorded before
+its file is read; a refused card recorded; an unknown cost recorded as 0; the copy's route not catching a failed record; a missing author not named; credentials a model
+wrote not named; the page's line left off. All 10 were caught.
 
 ## Every sentence the student reads
 
@@ -127,6 +132,8 @@ both. No sentence has a dollar figure.
 ### The card's page
 
 * An AI model chose this passage and wrote the tag. The card's words were checked against the article. Check the cite yourself before you use this card. Its author and date were read from the article's page and may be wrong.
+* *Under the cite, only when a part of it is not confirmed:* Check the author's credentials. This site could not confirm them.
+  * *The other parts it can name:* the author, the title, the publication, the date, the link, the accessed date. *With one of these:* Check the author. This site could not confirm it. *With two or more:* Check the author and the date. This site could not confirm them.
 * *Heading:* The article it came from. *Then* Title, Publication, Author, Date, Fetched on *and* Link. *For one that is absent:* Not found on the article's page
 * *The warning, only when there is something to say, above the two buttons:*
   * This card is missing 1 section heading and 2 pieces of lists from the article.
@@ -140,7 +147,7 @@ both. No sentence has a dollar figure.
 * *Link:* Download .docx
 * *Heading:* What you asked for. *Then the sentence, and* From the link you gave: …
 * If something here looks wrong or upsets you, show this page to your coach on your own screen. This site shows it only to you.
-* Your card can't be opened right now. Try again in a minute.
+* Your card can't be opened right now. Try again in a minute. *(also what Copy card and the download say when the record of it cannot be written)*
 
 ### When no card was cut
 
@@ -185,7 +192,7 @@ header, with its new *Cut a card* link, stays on one line, 51 pixels high. Each 
 * **The form, Anthropic and typed:** the same, with a framed list of radio buttons under the topic, none chosen, each with its plain line, and
   the types not offered named under them. The button is about 980 pixels down, so the student scrolls to it.
 * **Running:** the heading, one line in a grey box that changes as the cut goes on, and what was asked for.
-* **The card:** the AI paragraph, the tag, the cite, the article's facts, a cream warning box when text is missing, Copy card and the download
+* **The card:** the AI paragraph, the tag, the cite, a cream line naming any part of the cite to check, the article's facts, a cream warning box when text is missing, Copy card and the download
   in a grey box, then the card. Text that is read is large, underlined and highlighted in the team's blue; the rest is small.
 * **No card:** the heading *No card was cut*, and the reason in a red box.
 
@@ -197,6 +204,8 @@ header, with its new *Cut a card* link, stays on one line, 51 pixels high. Each 
 * **`debate_api`:** the two pages, the copy, the download and the delete, the pages' own script and styles, and the image's `/opt/tub`.
 * **`infrastructure/modules/evidence_search`:** the two deletes, and the corrected description.
 * **`debate_cli`:** `tub cutting on --worker-checked`.
+* **The audit record,** by the PM's ruling: `docs/data/tub-audit-record.schema.json`, `debate_core.application.tub.audit` and the schema's test gain
+  `cut-copied` and `cut-downloaded`, and nothing else.
 * **`scripts/tub_deploy.sh`:** ships the files the form follows, and refuses without them.
 * **`docs`:** [the cut worker's runbook](../runbooks/cut-worker.md) (the student's delete, a trial cut in dev, and a commit check that asks for
   `v1-e09-t43` too), the tub's runbook, the accounts guide, and dated notes in ADR-0021.
@@ -205,17 +214,15 @@ header, with its new *Cut a card* link, stays on one line, 51 pixels high. Each 
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 77 (128 cases in the ordinary run, 3 in the browser) | 4: two status tests whose card moved to the page, the reminder after `tub cutting on`, and a card type test that a stricter one replaces | 6.9 s in one process, and 42 s for the three browser cases, in the slow tier |
+| 85 (148 cases in the ordinary run, 3 in the browser). Eight of them are for the rulings, and the audit schema's tests cover both new names | 4: two status tests whose card moved to the page, the reminder after `tub cutting on`, and a card type test that a stricter one replaces | 6.1 s in one process, and 42 s for the three browser cases, in the slow tier |
 
 More than 25, because this is the first page where a student gets a card. Ownership, VERIFIED only, the delete and the caps are access
 control, evidence and spending, which keep their thorough tests.
 
 ## Deviations from the spec
 
-1. **A copy and a download leave no audit record.** ADR-0021 and the policy's E42 gate ask for one. It needs a file outside this task's packages.
-   [Question 1](#questions-for-the-pm).
-2. **A downloaded card's cite can carry a mark such as `[author unverified]`,** which the worker writes. The tub gives the worker's file as it is.
-   [Question 2](#questions-for-the-pm).
+1. **One file outside the spec's packages:** `docs/data/tub-audit-record.schema.json`, which the PM allowed on 2026-12-26 for the two records.
+2. **The Word file is given as the worker writes it.** The marks in a cite are `v1-e42-t11`'s ([ruling 2](#the-pms-rulings-2026-12-26)).
 3. **The tub's image also holds three config files.** The spec names `prompts/` alone. The form also needs the topics
    (`config/argument_taxonomy.yaml`), the worker's settings (`config/cut_worker.toml`) and the routing file they name, to list the topics and to name
    the company by the route.
@@ -239,35 +246,34 @@ control, evidence and spending, which keep their thorough tests.
 * **Deploy the tub before the worker that reports a declined request** (`v1-e42-t14`). An older tub cannot read a failure it does not know.
 * **The form names the AI company alone.** The article search also sends its providers short queries made from the sentence, or the sentence itself when that step
   fails, as ADR-0021 (5) and the policy allow.
-* **The delete text does not mention the audit record,** which holds no sentence and stays 400 days.
+* **The delete text does not mention the audit records,** which hold no sentence and stay 400 days.
 * **Prod's one later apply carries this task's two deletes** with `v1-e42-t09`'s changes, because both environments share the module. The plan's lines are the same.
 
-## Questions for the PM
+## The PM's rulings, 2026-12-26
 
-```text
-Question from v1-e42-t04, before its merge
+**1. A copy and a download are recorded (A).** `CutJobService.copy` and `document` open the card or the file, write `cut-copied` or
+`cut-downloaded`, and only then give it.
 
-1. The audit record of a copy and of a download. ADR-0021 (4), your Q12 A on v1-e42-t02 and item 8 of the data-use policy's E42 gate
-   ask for cut-copied and cut-downloaded. Each needs its name in docs/data/tub-audit-record.schema.json, which is not in this
-   task's packages, so copy and download are built and leave no record.
-   A. Allow that one file in this task. I add the two actions, write the record before the card or the file is given, and answer
-      "try again" when it cannot be written. Tests first, no new permission: the tub's role already appends to the log.
-   B. Merge without them, and give them to their own small task, before any student has the grant.
-   I recommend A. The gate must hold before a student can cut, the change is small, and the routes are fresh here.
+* Each record holds the time, the account's subject, its role, the job's id, sentence or link, the outcome and the cost, or that the cost is unknown.
+* When the record cannot be written nothing is given: `503`, with *Your card can't be opened right now. Try again in a minute.* The log line has the
+  form the runbook's row already names, and the row now names both records.
+* A stranger's try, a card that is not VERIFIED and a file that cannot be read leave no record.
+* Red first, against a skeleton that gave the card and wrote no record: 13 tests failed. They cover both records, a failed write for each, and that no word of the card, the
+  sentence, the link or the title is in either.
 
-2. Marks in the Word file's cite. The worker's Word file can write "[author unverified]" or a like mark inside the cite of a
-   VERIFIED card. You asked for no warning text in a downloaded card. Copy card has no such mark, and the card's page already
-   says that the author and date may be wrong. The worker is not in this task's packages.
-   A. v1-e42-t11, which changes the worker next, stops writing the marks for web cards.
-   B. Keep the marks in the file, so a student who opens it later still sees them.
-   I recommend A, because the copy and the file should be the same card. Either way it does not hold up this merge.
+**2. The page names each part of the cite that is not confirmed (A).** It needed nothing from the worker: the result it reads holds the whole
+cite, with whether each field is confirmed. The rule is the one the Word file's marks follow, and a test holds the two together. The copy does not carry it. Red first:
+9 tests failed.
 
-3. Dev's tub and format 5. The operator's step 5 deploys the tub from dev, which carries v1-e39-t35 (format 5). The runbook holds
-   such a deploy until you clear it. I cannot see what dev runs, so the step prints it first.
-   A. If dev's tub already runs a build with v1-e39-t35, nothing more is needed.
-   B. If it does not, the format 5 move comes first, by its own section.
-   Please say which it is when you give the word for the apply.
-```
+*A correction to my question.* I wrote that a VERIFIED card's file can say `[author unverified]`. It cannot. The verifier refuses VERIFIED to a card whose author, title,
+publication, date or link is not confirmed. That leaves credentials and the accessed date. The web worker confirms the accessed date itself, and it does not run
+`cite.choose`, the step that writes credentials nobody confirmed. **So today no web card's file has a mark, and its page has no such line.** Both start with `v1-e42-t10`,
+when a model writes the credentials.
+
+**3. No format 5 move first (A).** Dev's tub has run `7d419977` since 2026-12-25, and that commit holds `v1-e39-t35`. Step 5 still prints what it runs, and
+stops if that is a build without it.
+
+No question is open.
 
 ## Operator follow-ups
 
@@ -403,9 +409,9 @@ Where: `$WT`
 cd "$WT"
 IMAGE=$(aws lambda get-function --profile debate-admin --region us-east-1 --no-cli-pager --function-name debate-dev-tub --query Code.ResolvedImageUri --output text)
 TUB_RUNS=$(aws ecr describe-images --profile debate-admin --region us-east-1 --no-cli-pager --repository-name debate-dev-tub --image-ids "imageDigest=${IMAGE##*@}" --query 'imageDetails[0].imageTags[0]' --output text)
-if git merge-base --is-ancestor 0876b95 "${TUB_RUNS%%-uncommitted-*}"; then echo "OK: dev's tub runs ${TUB_RUNS}, which holds format 5"; else echo "STOP: dev's tub runs ${TUB_RUNS}. Ask the PM about format 5 first"; fi
+if git merge-base --is-ancestor 0876b95 "${TUB_RUNS%%-uncommitted-*}"; then echo "OK: dev's tub runs ${TUB_RUNS}, which holds format 5"; else echo "STOP: dev's tub runs ${TUB_RUNS}. That is a build without v1-e39-t35: stop, and tell the PM"; fi
 ```
-Success looks like `OK: dev's tub runs <commit>, which holds format 5`. At `STOP:`, wait for the PM's answer to question 3. Then the deploy:
+Success looks like `OK: dev's tub runs <commit>, which holds format 5`. It should name `7d419977`, deployed on 2026-12-25, or a later commit. At `STOP:`, stop and tell the PM. Otherwise the deploy:
 ```bash
 cd "$WT"
 uv sync --all-packages
@@ -466,8 +472,10 @@ Send the PM every block's output. Then ac5 passes, and the results go in the run
 
 ## Follow-up work
 
-* **The marks in the Word file's cite,** in the worker, if the PM chooses A on question 2.
-* **Audit records of a copy and a download,** in a task of their own, if the PM chooses B on question 1.
+* **`v1-e42-t11` needs one more package.** The marks are written by `debate_core.evidence.docx_renderer`, which the coach's own cards use too, and that spec allows
+  `debate_core.application` and `debate_workers`. It needs `debate_core.evidence` for a way to leave them out of a web card. The page needs nothing from it.
+* **`v1-e42-t10` has half of its page.** Credentials a model wrote are already named as not confirmed. A card with no credentials at all says nothing of it yet, and
+  that spec asks for a plain line.
 
 ## PM review
 

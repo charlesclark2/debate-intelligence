@@ -23,12 +23,12 @@ from debate_core.evidence.card_rendering import CITE_FIELD_LABELS, cite_marks
 from debate_core.evidence.format_profile import load_format_profiles
 from debate_core.evidence.manifest import SnapshotReference
 from debate_core.testing.builders import (
-    FAKE_EPOCH,
     build_card,
     build_card_span,
     build_citation,
     build_source_snapshot,
 )
+from debate_core.testing.fakes.clock_and_ids import FAKE_EPOCH
 
 SNAPSHOT = SnapshotReference.of(build_source_snapshot())
 

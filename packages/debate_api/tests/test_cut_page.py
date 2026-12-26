@@ -21,7 +21,8 @@ from debate_core.domain import Card, CitationField, CitationFieldSource, Verific
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.manifest import SnapshotReference
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
-from debate_core.testing.builders import FAKE_EPOCH, build_card, build_citation, build_source_snapshot
+from debate_core.testing.builders import build_card, build_citation, build_source_snapshot
+from debate_core.testing.fakes.clock_and_ids import FAKE_EPOCH
 
 from .test_cut_job_routes import SENTENCE, TOPICS, UNTYPED, WORD_FILE, OpenCutting, as_answered
 

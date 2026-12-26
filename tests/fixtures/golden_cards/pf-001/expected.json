@@ -14,7 +14,7 @@
     ],
     [
       4705,
-      7601
+      6197
     ]
   ],
   "spans": [
@@ -39,42 +39,6 @@
     {
       "start": 5787,
       "end": 5910,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 6208,
-      "end": 6290,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 6592,
-      "end": 6610,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 6611,
-      "end": 6619,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 6620,
-      "end": 6685,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 6686,
-      "end": 6691,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 6692,
-      "end": 6705,
       "style": "underline",
       "purpose": null
     }

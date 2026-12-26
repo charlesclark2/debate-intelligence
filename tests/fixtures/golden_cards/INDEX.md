@@ -14,13 +14,13 @@ edit it by hand. The research need is the card's tag, which says what the card i
 
 | Case | Event | Season | Source type | Length | Omission cut | Research need |
 |---|---|---|---|---|---|---|
-| `ld-003` | LD | 2024-25 | think tank | multi-paragraph | yes | Expanding the EITC is a disaster for the already cash strapped IRS---turns case---harker in yellow |
+| `ld-003` | LD | 2024-25 | think tank | short | no | The EITC’s error rate is already 22 to 26 percent---overpayments continue while the rules stay complicated and the IRS stays underfunded |
 | `ld-006` | LD | 2024-25 | news | short | no | Independently, deep sea mining obliterates tuna populations |
 | `ld-007` | LD | 2026-27 | think tank | short | yes | Colonization risks causing suffering for extraterrestrial sentient life. |
 | `ld-009` | LD | 2024-25 | government | multi-paragraph | yes | ‘Living wage’ applies to everyone. The aff doesn’t. |
-| `ld-013` | LD | 2026-27 | unknown | short | no | Helium 3 provides key REEs and renewable energy back on earth. |
+| `ld-013` | LD | 2026-27 | unknown | short | no | Helium-3 from the Moon could give Earth safer fusion energy that costs less than fossil fuels |
 | `ld-015` | LD | 2025-26 | news | short | yes | Single payer lowers pharma prices |
-| `ld-016` | LD | 2024-25 | news | multi-paragraph | yes | Rapidly increases coal production. |
+| `ld-016` | LD | 2024-25 | news | multi-paragraph | no | Rapidly increases coal production. |
 | `ld-017` | LD | 2024-25 | think tank | multi-paragraph | yes | Successful invasion causes extinction from a litany of crises. |
 | `ld-019` | LD | 2026-27 | news | multi-paragraph | no | Ethnic cleansing is happening in Sudan now---satellite imagery shows mass killings in el-Fasher |
 | `pf-001` | PF | 2024-25 | news | short | yes | 3. T: Without commitments to Taiwan, the US can strengthen allied commitments |

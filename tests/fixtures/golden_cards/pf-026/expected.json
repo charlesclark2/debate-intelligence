@@ -4,13 +4,13 @@
   "tag": "4. Cartels aren’t dependent on the US",
   "cite": {
     "short_cite": "Pachico ’12",
-    "full_cite": "Pachico ’12 [Elyssa Pachico; Media Engagement Specialist at the America Immigration Council, Human rights advocate; 9-19-2012, \"Mexico Cartels Operate in 16 Countries: Report,\" InSight Crime, https://insightcrime.org/news/analysis/mexico-cartels-connections-abroad/, accessed: 10-21-2025]"
+    "full_cite": "Pachico ’12 [Elyssa Pachico; Media Engagement Specialist at the America Immigration Council, Human rights advocate; 9-19-2012, \"Mexico Cartels Operate in 16 Countries: Report,\" InSight Crime, https://insightcrime.org/news/analysis/mexico-cartels-connections-abroad/, accessed: 10-21-2025] william"
   },
   "research_need": "4. Cartels aren’t dependent on the US",
   "segments": [
     [
       0,
-      760
+      662
     ]
   ],
   "spans": [
@@ -287,72 +287,6 @@
     {
       "start": 470,
       "end": 518,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 664,
-      "end": 667,
-      "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 664,
-      "end": 667,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 668,
-      "end": 673,
-      "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 668,
-      "end": 673,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 674,
-      "end": 699,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 700,
-      "end": 711,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 712,
-      "end": 722,
-      "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 712,
-      "end": 722,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 723,
-      "end": 727,
-      "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 723,
-      "end": 727,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 728,
-      "end": 760,
       "style": "underline",
       "purpose": null
     }

@@ -5,7 +5,7 @@
   "season": "2024-25",
   "source_type": "news",
   "length_band": "multi-paragraph",
-  "omission_cut": true,
+  "omission_cut": false,
   "coach_cut_and_reviewed_for_names": true,
   "research_need": "Rapidly increases coal production.",
   "source_link": "https://cardinalnews.org/2022/09/16/demand-for-renewable-energy-leads-to-more-coal-mining/",

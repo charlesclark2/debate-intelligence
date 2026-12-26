@@ -690,7 +690,8 @@ def test_a_version_this_checkout_does_not_have_is_refused_by_name(
 
 def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path) -> None:
     """1.1.0 widens LD's edges between its passages, Th|e and pr|ogram, to whole words. The passages are
-    then joined (v1-e09-t43), so the cut is the whole paragraph, 63."""
+    then joined (v1-e09-t43), so the cut is the whole paragraph, 63. The detail alone still says the card was
+    answered with two, and that the join added the 9 characters of " subsidy " between them (v1-e09-t49)."""
     world = _round_one_world(tmp_path)
     assert harness.main(world.cli_arguments(*ROUND_ONE_OPTIONS)) == 0
 
@@ -699,6 +700,10 @@ def test_the_detail_counts_the_boundaries_each_card_s_snap_moved(tmp_path: Path)
     detail = json.loads((world.detail / ROUND_ONE_STEM / "detail.json").read_text(encoding="utf-8"))
     moved = {row["case_ids"][0]: row["snap_moved_boundaries"] for row in detail["cards"]}
     assert moved == {"ld-901": 2, "pf-901": 0}
+    answered = {
+        row["case_ids"][0]: (row["passages_answered"], row["characters_joined"]) for row in detail["cards"]
+    }
+    assert answered == {"ld-901": (2, 9), "pf-901": (1, 0)}
 
 
 SHARE_CHECK: Final = ("1.1.0", "1.3.0")

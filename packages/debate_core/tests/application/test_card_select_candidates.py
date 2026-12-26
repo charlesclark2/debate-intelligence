@@ -5,9 +5,11 @@
   json_schema path the Claude router takes has no tool.
 * `1.2.0`, as released in v1-e09-t09: its wording re-tested on 5.5, unchanged.
 
-Both are measured against the 1.1.0 hybrid by v1-e09-t15's paired comparison. The figures 1.3.0 states
-are the dev split's coach cards (median 397 words, quartiles about 250 and 750; nearly every card starts
-at a paragraph's start), never held-out's.
+* `1.1.1`, v1-e09-t49's, for prod's Sonnet 4.6: 1.1.0 with 1.4.0's one-passage rule added, and nothing else.
+
+The first two are measured against the 1.1.0 hybrid by v1-e09-t15's paired comparison. The figures 1.3.0
+states are the dev split's coach cards (median 397 words, quartiles about 250 and 750; nearly every card
+starts at a paragraph's start), never held-out's.
 """
 
 from __future__ import annotations
@@ -121,3 +123,18 @@ def test_select_1_3_0_keeps_1_1_0_s_rules_for_offsets_tags_and_quoting(registry:
     assert len(kept) == 6
     for line in kept:
         assert line in new.splitlines(), line
+
+
+def _body(version: str) -> str:
+    return (PROMPTS / "card" / f"select@{version}.md").read_text(encoding="utf-8").split("---\n", 2)[2]
+
+
+def test_select_1_1_1_is_1_1_0_with_1_4_0_s_one_passage_rule_and_nothing_else() -> None:
+    """Protects the measurement: any other change would be scored as the rule's. 1.4.0 opens the rule with
+    "Whatever the type", and 1.1.1 is sent no type, so those words alone are left out."""
+    (rule,) = (line for line in _body("1.4.0").splitlines() if "cut the card as one continuous" in line)
+    added = "Cut" + rule.removeprefix("Whatever the type, cut")
+
+    before, after = _body("1.1.1").split(added + "\n\n")
+    assert before + after == _body("1.1.0")
+    assert before.endswith("Research need: {{ research_need }}\n\n")

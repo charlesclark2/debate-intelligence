@@ -250,6 +250,11 @@ class CardRun:
     """Whether the card was cut partway through a paragraph, as `CardSelector` cuts none since v1-e09-t25."""
     several_passages: bool = False
     """Whether the card was cut as several passages, as `CardSelector` cuts none since v1-e09-t43."""
+    passages_answered: int = 0
+    """How many passages the kept selection answer named, before `CardSelector` joined them (v1-e09-t49); 0
+    for a card with no selection."""
+    characters_joined: int = 0
+    """How many of the source's characters the join added between those passages (v1-e09-t49)."""
     underline_share: UnderlineShare | None = None
     """The markup answer's first and kept underline share, from `card.markup` 1.3.0 (v1-e09-t13)."""
 
@@ -462,6 +467,8 @@ async def _cut(
         snap_moved_boundaries=snap_moved,
         cut_partway=cut_partway,
         several_passages=selector.selected is not None and len(selector.selected.selection.passages) > 1,
+        passages_answered=len(answered[-1].passages) if answered and selector.selected is not None else 0,
+        characters_joined=0 if selector.selected is None else selector.selected.characters_joined,
         underline_share=_underline_share(selector.outcome),
     )
 

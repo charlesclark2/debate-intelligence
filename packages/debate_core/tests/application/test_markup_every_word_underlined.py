@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
+from tests.fixtures.card.card_world import CardWorld, news_request, paragraphs_of
 
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_selection import SELECTION_POLICY, SELECTION_TASK_CLASS, CardSelector
@@ -241,8 +242,8 @@ async def test_the_second_question_is_the_first_request_unchanged_and_then_the_n
     asked, again = registry.render(first.prompt), registry.render(second.prompt)
     assert again.system == asked.system
     assert again.user == f"{asked.user}\n\n{NOTE}"
-    assert (second.schema_name, second.task_class, second.params) == (
-        first.schema_name,
+    assert (second.output_schema, second.task_class, second.params) == (
+        first.output_schema,
         first.task_class,
         first.params,
     )
@@ -283,7 +284,10 @@ async def test_a_version_that_already_asks_about_its_share_is_not_asked_a_third_
             id="its-repair-over-the-budget",
         ),
         pytest.param(
-            [ModelUnavailableError("fake-model", "timed out")], [], SecondAnswer.NOT_GIVEN, id="no-provider"
+            [ModelUnavailableError("fake", "fake-model", "timed out")],
+            [],
+            SecondAnswer.NOT_GIVEN,
+            id="no-provider",
         ),
     ],
 )
@@ -371,6 +375,44 @@ async def test_a_full_answer_is_asked_about_before_the_step_is_judged_on_the_ans
     assert _asked(router) == ["card.markup", "card.mark_again"]
     assert (_spans(left_off), left_off.whole_sentences_left_off) == (A_PHRASE_IN_EACH_SPANS, True)
     assert (_spans(taken), taken.whole_sentences_left_off) == ([(2, 0, 33)], False)
+
+
+# --------------------------------------------------------------------------------------------
+# What the card's own record says
+# --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("second", "recorded", "every_word"),
+    [
+        pytest.param((3, 0, 20), ["card.select", "card.markup", "card.mark_again"], False, id="kept"),
+        pytest.param((3, 0, None), ["card.select", "card.markup"], True, id="every-word-again"),
+    ],
+)
+async def test_a_card_records_the_call_that_marked_it_and_says_when_every_word_is_underlined(
+    registry: PromptRegistry, second: tuple[int, int, int | None], recorded: list[str], every_word: bool
+) -> None:
+    """A card marked up by the second answer whose record named only the first would misstate its call."""
+    whole = len(paragraphs_of("news-article")[2])
+    selection = {
+        **SELECTION,
+        "passages": [{"first_paragraph": 3, "last_paragraph": 3, "start_offset": 0, "end_offset": None}],
+    }
+    paragraph, start, end = second
+    router = ScriptedModelRouter(
+        [selection, _offsets((3, 0, whole)), _offsets((paragraph, start, whole if end is None else end))]
+    )
+    selector = CardSelector(
+        StructuredOutputGuard(router, registry), markup_version="1.1.0", mark_again_version=AGAIN
+    )
+    world = CardWorld(selector=selector)
+    source = await world.add_page("news-article")
+
+    result = await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))
+
+    assert [made.prompt_id for made in result.metadata] == recorded
+    assert result.every_word_underlined is every_word
+    assert result.is_verified
 
 
 # --------------------------------------------------------------------------------------------

@@ -461,8 +461,8 @@ class GeneratedCardMarkup(DomainModel):
     marked_again: MarkedAgain | None = Field(
         default=None,
         exclude_if=lambda asked: asked is None,
-        description="The second question the cut was asked because the first answer underlined every word, or "
-        "None when it was not asked. `metadata` stays the first call's, whose request the second carried.",
+        description="The second question asked about the cut because the first answer underlined every word, "
+        "or None when it was not asked. `metadata` stays the first call's, whose request the second carried.",
     )
     every_word_underlined: bool = Field(
         default=False,

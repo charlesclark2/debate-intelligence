@@ -178,6 +178,7 @@ class CardService:
             characters_joined=0 if selected is None else selected.characters_joined,
             authors_without_credentials=resolution.authors_without_credentials,
             authors_past_the_credentials_limit=resolution.authors_past_the_credentials_limit,
+            every_word_underlined=cut.every_word_underlined,
             passage=self._compared_with_its_page(saved, loaded),
         )
 
@@ -215,6 +216,9 @@ class CardService:
         marked = await cut.answer(self._selector.mark_up(loaded, selected, research_need))
         if marked is not None:
             cut.generated.append(marked.metadata)
+            if marked.marked_again is not None and marked.marked_again.metadata is not None:
+                cut.generated.append(marked.marked_again.metadata)
+            cut.every_word_underlined = marked.every_word_underlined
             try:
                 markup = CardMarkup(evidence, numbered.markup_spans(marked.markup))
             except (NumberedOffsetError, InvalidMarkup) as unfit:
@@ -229,6 +233,7 @@ class _Cut:
         self.card = card
         self.generated: list[SourcedArtifactMetadata] = []
         self.failures: list[CardFailure] = []
+        self.every_word_underlined = False
 
     def fail(self, reason: CardFailureReason, detail: str) -> None:
         self.failures.append(CardFailure(reason, detail))

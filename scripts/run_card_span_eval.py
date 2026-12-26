@@ -177,6 +177,15 @@ and a report with any is named `<name>__explanations-shortened`, before a sample
 no revision was made without the rule: `--as-recorded` replays it without, so it still reproduces, and no
 replay writes over it. `--repair-long-explanations` replays any other saved answers as before the rule.
 
+**A card with every word underlined** (`--mark-again-version V`, v1-e09-t58). An accepted `card.markup`
+answer that underlines every word of its cut is then asked about once more by `card.mark_again`, on
+`card.markup`'s route, and whole sentences are left off a card they would fill. Each card's row says what
+became of its second question, and the run counts them (`run.every_word_underlined`); a run with no such
+option has neither. A recording with `--reuse` may ask the model the second question alone. One the budget or
+the provider refused stops the run. `--only-card` works for a run that marks up too: the report is
+`<name>__<card>`, and `--as-recorded` reads the card from it. No recording is made with a draft.
+`python -m tests.evals.card_spans.every_word_rule` judges the six second answers.
+
 The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
 replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
 five cards with the lowest selection F1 rendered as DOCX beside the case's `expected.docx`: how the
@@ -274,6 +283,7 @@ from debate_core.application.card_selection import (  # noqa: E402
 from debate_core.application.errors import DomainError  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
 from debate_core.application.structured_output import (  # noqa: E402
+    ASKS_AGAIN,
     REPAIR_PROMPT_ID,
     REPAIR_PROMPT_VERSION,
     RenderedPrompt,
@@ -287,7 +297,11 @@ from debate_core.evidence.docx_renderer import render_cards_docx  # noqa: E402
 from debate_core.evidence.explanations import LONG_EXPLANATION_REVISION  # noqa: E402
 from debate_core.evidence.format_profile import load_format_profile  # noqa: E402
 from debate_core.evidence.manifest import MANIFEST_VERSION, CardManifest, SnapshotReference  # noqa: E402
-from debate_core.evidence.selection_contract import CARD_EXTEND_PROMPT_ID, CARD_TRIM_PROMPT_ID  # noqa: E402
+from debate_core.evidence.selection_contract import (  # noqa: E402
+    CARD_EXTEND_PROMPT_ID,
+    CARD_MARK_AGAIN_PROMPT_ID,
+    CARD_TRIM_PROMPT_ID,
+)
 from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
 from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
@@ -397,8 +411,8 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         action="append",
         default=[],
         metavar="CASE-ID",
-        help="with --cuts-only and neither --extend-version nor --trim-version: cut this card alone, and "
-        "name it in the report (v1-e09-t19); may be given more than once",
+        help="without --extend-version or --trim-version: cut this card alone, and name it in the report "
+        "(v1-e09-t19); may be given more than once; with --as-recorded, the report's",
     )
     parser.add_argument(
         "--from-coachs-cuts",
@@ -411,6 +425,12 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         help="ask this card.trim version where the argument starts and ends in each cut that joined several "
         "passages, which can only shorten it (v1-e09-t56); default none, what cut runs; with "
         "--as-recorded, the report's",
+    )
+    parser.add_argument(
+        "--mark-again-version",
+        help="ask this card.mark_again version once about a card whose card.markup answer underlines every "
+        "word, and leave whole sentences off a card they would fill (v1-e09-t58); default none, what cut "
+        "runs; with --as-recorded, the report's",
     )
     parser.add_argument("--routing-file", type=Path, default=DEFAULT_ROUTING_FILE)
     parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
@@ -524,6 +544,8 @@ class RecordedReplay:
     long_explanations: str | None = None
     """The revision of the rule for long explanations the run was made with; None for none, as before
     v1-e09-t62: its replay repairs such answers, as the run did."""
+    only_cards: tuple[str, ...] = ()
+    """The only cards the run cut, by id; none for a run of its whole split (v1-e09-t58)."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -552,6 +574,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
             cards_cut_as_several_passages=int(run.get("cards_cut_as_several_passages") or 0),
             whole_sentences=run.get("whole_sentences") is True,
             long_explanations=long_explanation_rule(document),
+            only_cards=tuple(run.get("only_cards") or ()),
         )
         cuts = document.get("format") == CUTS_FORMAT
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -615,7 +638,9 @@ def repair_schema_mismatches(recorded: RecordedReplay) -> list[tuple[str, str, s
     for prompt_id, digest in sorted(recorded.repair_schemas.items()):
         if prompt_id not in named:
             raise SetupError(f"the report names repairs of {prompt_id}, a prompt it does not record")
-        checkout = checkout_repair_schema(prompt_id, named[prompt_id])
+        # A second question's repair carries the schema of the prompt whose request it asks (v1-e09-t58).
+        answers = ASKS_AGAIN.get(prompt_id, prompt_id)
+        checkout = checkout_repair_schema(answers, named[answers])
         if checkout != digest:
             mismatches.append((prompt_id, digest, checkout))
     return mismatches
@@ -711,6 +736,7 @@ def _versions_of(prompts: Sequence[Mapping[str, str]]) -> PromptVersions:
         repair=named.get(REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION),
         extend=named.get(CARD_EXTEND_PROMPT_ID),
         trim=named.get(CARD_TRIM_PROMPT_ID),
+        mark_again=named.get(CARD_MARK_AGAIN_PROMPT_ID),
     )
 
 
@@ -797,6 +823,17 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
     if arguments.trim_version not in (None, versions.trim):
         named = "no trim" if versions.trim is None else f"card.trim {versions.trim}"
         raise SetupError(f"{report} records {named}: leave --trim-version out")
+    if arguments.mark_again_version not in (None, versions.mark_again):
+        named = (
+            "no second question"
+            if versions.mark_again is None
+            else f"{CARD_MARK_AGAIN_PROMPT_ID} {versions.mark_again}"
+        )
+        raise SetupError(f"{report} records {named}: leave --mark-again-version out")
+    if arguments.only_card and set(arguments.only_card) != set(recorded.only_cards):
+        raise SetupError(f"{report} names the cards it cut itself: leave --only-card out")
+    arguments.mark_again_version = versions.mark_again
+    arguments.only_card = list(recorded.only_cards)
     arguments.select_version, arguments.markup_version = versions.select, versions.markup
     arguments.extend_version, arguments.trim_version = versions.extend, versions.trim
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
@@ -856,11 +893,13 @@ def _prompt_ids(
     """The prompts a run with `versions` may call, in the order a cut calls them."""
     select, markup, repair = PROMPT_IDS
     step = _step_of(versions.extend, versions.trim)
-    if step is None:
-        return (select, repair) if cuts_only else PROMPT_IDS
-    if coachs_cuts:
+    if coachs_cuts and step is not None:
         return (step, repair)
-    return (select, step, repair) if cuts_only else (select, step, markup, repair)
+    cuts = (select,) if step is None else (select, step)
+    if cuts_only:
+        return (*cuts, repair)
+    again = () if versions.mark_again is None else (CARD_MARK_AGAIN_PROMPT_ID,)
+    return (*cuts, markup, *again, repair)
 
 
 def _step_of(extend: str | None, trim: str | None) -> str | None:
@@ -884,6 +923,7 @@ def _prompts(
         CARD_EXTEND_PROMPT_ID: versions.extend,
         CARD_TRIM_PROMPT_ID: versions.trim,
         "card.markup": versions.markup,
+        CARD_MARK_AGAIN_PROMPT_ID: versions.mark_again,
         REPAIR_PROMPT_ID: versions.repair,
     }
     return [
@@ -927,12 +967,12 @@ def held_to(
     """The route a card call's answer must come from, as the router sends it (v1-e09-t16).
 
     A `model.repair` call whose failed prompt (`repaired`) has a route of its own goes on that route, so
-    card.select's repair is held to card.select's model. Otherwise a prompt with a route of its own is
-    held to it (v1-e09-t12), and every other call to the run's route.
+    card.select's repair is held to card.select's model. A second question and its repair go on
+    card.markup's route in the same way (v1-e09-t58). Otherwise a prompt with a route of its own is held to
+    it (v1-e09-t12), and every other call to the run's route.
     """
-    if repaired is not None and repaired in prompt_routes:
-        return prompt_routes[repaired]
-    return prompt_routes.get(prompt_id, route)
+    own = _own_route(prompt_id, repaired, prompt_routes)
+    return route if own is None else prompt_routes[own]
 
 
 EFFORT_UNNAMED: Final = "medium"
@@ -1131,8 +1171,9 @@ def _own_route(
     prompt_id: str, repaired: str | None, prompt_routes: Mapping[str, Mapping[str, Any]]
 ) -> str | None:
     """The prompt whose own route holds a call, as :func:`held_to` chooses it; None for the run's route."""
-    if repaired is not None and repaired in prompt_routes:
-        return repaired
+    owner = ASKS_AGAIN.get(repaired or prompt_id, repaired)
+    if owner is not None and owner in prompt_routes:
+        return owner
     return prompt_id if prompt_id in prompt_routes else None
 
 
@@ -1302,8 +1343,10 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     if arguments.from_coachs_cuts and arguments.split != splits.DEV:
         raise SetupError(f"--from-coachs-cuts reads dev cards alone, not the {arguments.split} split")
     step = _step_of(arguments.extend_version, arguments.trim_version)
-    if arguments.only_card and (not arguments.cuts_only or step is not None):
-        raise SetupError("--only-card is for --cuts-only without --extend-version or --trim-version")
+    if arguments.only_card and step is not None:
+        raise SetupError("--only-card is for a run without --extend-version or --trim-version")
+    if arguments.mark_again_version is not None and arguments.cuts_only:
+        raise SetupError("--mark-again-version asks about the markup, and --cuts-only makes none")
     if recording and step is not None and not arguments.reuse:
         option = "--trim-version" if step == CARD_TRIM_PROMPT_ID else "--extend-version"
         raise SetupError(f"a recording with {option} needs --reuse, the recording whose cuts it starts from")
@@ -1339,6 +1382,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             markup=arguments.markup_version,
             extend=arguments.extend_version,
             trim=arguments.trim_version,
+            mark_again=arguments.mark_again_version,
         )
         prompts = _prompts(
             registry, versions, cuts_only=arguments.cuts_only, coachs_cuts=arguments.from_coachs_cuts
@@ -1376,6 +1420,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             _check_released(registry, CARD_EXTEND_PROMPT_ID, versions.extend)
         if versions.trim is not None:
             _check_released(registry, CARD_TRIM_PROMPT_ID, versions.trim)
+        if versions.mark_again is not None:
+            _check_released(registry, CARD_MARK_AGAIN_PROMPT_ID, versions.mark_again)
         _check_claude_routes_name_their_effort(arguments, route, prompt_routes)
         _check_folder_free_of_other_models(cassettes, route, prompt_routes)
         reused_from = [_reusable(folder, arguments.route, route, prompt_routes) for folder in arguments.reuse]
@@ -1436,9 +1482,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             answered_by=sorted({call.model_id for call in calls if call.model_id}),
         )
         model = stem_model(route, prompt_routes, prompt_ids)
-        only = "".join(f"__{card}" for card in sorted(arguments.only_card))
         suffix = COACHS_CUTS_SUFFIX if arguments.from_coachs_cuts else CUTS_SUFFIX
-        stem = _stem(arguments, prompts, model, golden_set, shortened) + only + suffix
+        stem = _stem(arguments, prompts, model, golden_set, shortened) + suffix
         return _write_cuts(arguments, detail_root / stem / RECORD_REPORT_NAME, stem, report, reusing)
 
     runs, calls = asyncio.run(
@@ -1482,6 +1527,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         card_types=NO_CARD_TYPES if arguments.no_card_types else None,
         whole_sentences=arguments.whole_sentences,
         long_explanations=long_rule,
+        checks_every_word=versions.mark_again is not None,
+        only_cards=arguments.only_card,
     )
     shortened = sum(run.result.explanations_shortened for run in runs)
     report = build_report([run.result for run in runs], info)
@@ -1574,6 +1621,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     )
     print(_figures_line(stem, report, arguments.split))
     _say_how_many_were_shortened(stem, shortened)
+    for run in runs:
+        _say_what_became_of(stem, run)
     if reusing is not None:
         print(f"{stem}: {reusing.summary()}; the cost above counts both")
     for prompt_id, digest in repair_schemas.items():
@@ -1584,12 +1633,14 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
 
 
 def _step_paid_for(arguments: argparse.Namespace) -> frozenset[str] | None:
-    """What a recording with a second look or a trim may ask the model (v1-e09-t46 and t56); None, for any
+    """What a recording that reuses answers may ask the model: with a second look or a trim that step or
+    `card.markup` (v1-e09-t46 and t56), and with a second question that question (v1-e09-t58); None, for any
     other, is all."""
     step = _step_of(arguments.extend_version, arguments.trim_version)
+    again = frozenset() if arguments.mark_again_version is None else frozenset({CARD_MARK_AGAIN_PROMPT_ID})
     if step is None:
-        return None
-    return frozenset({step if arguments.cuts_only else "card.markup"})
+        return again or None
+    return frozenset({step if arguments.cuts_only else "card.markup"}) | again
 
 
 def _stem(
@@ -1609,7 +1660,7 @@ def _stem(
         stem = f"{stem}{LONG_EXPLANATIONS_SUFFIX}"
     if arguments.sample is not None:
         stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
-    return stem
+    return stem + "".join(f"__{card}" for card in sorted(arguments.only_card))
 
 
 def _made_under_another_rule(stem: str, existing: Path, rule: str | None) -> bool:
@@ -1637,6 +1688,17 @@ def _say_how_many_were_shortened(stem: str, shortened: int) -> None:
             f"{stem}: {shortened} answer{'' if shortened == 1 else 's'} kept with the explanation shortened "
             f"(rule revision {LONG_EXPLANATION_REVISION})"
         )
+
+
+def _say_what_became_of(stem: str, run: CardRun) -> None:
+    """A line for a card asked about again, or left without whole sentences (v1-e09-t58): ids alone."""
+    card = "/".join(run.group.case_ids)
+    if run.result.second_answer is not None:
+        print(
+            f"{stem}: {card} was asked about again, every word being underlined: {run.result.second_answer}"
+        )
+    if run.result.whole_sentences_left_off:
+        print(f"{stem}: whole sentences were left off {card}, which they would have filled")
 
 
 def _write_cuts(

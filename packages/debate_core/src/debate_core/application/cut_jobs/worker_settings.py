@@ -57,6 +57,7 @@ _DRAFT_PROMPTS: Final = (
     "card_select_typed_version",
     "card_markup_version",
     "card_markup_whole_sentences",
+    "card_mark_again_version",
     "cite_choose_version",
 )
 

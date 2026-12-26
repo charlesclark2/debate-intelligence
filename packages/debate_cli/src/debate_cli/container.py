@@ -762,6 +762,30 @@ def _whole_sentences(settings: Settings, markup_version: str) -> bool:
     return whole_sentences
 
 
+def _card_mark_again_version(settings: Settings, registry: PromptRegistry) -> str | None:
+    """The card.mark_again version `cut` asks about a card with every word underlined: dev's
+    `models.card_mark_again_version`, or None, and no card is asked about again, as none is in prod, whose
+    settings refuse it (`v1-e09-t58`).
+
+    A version no prompt file registers is refused here, before anything is fetched or asked.
+    """
+    from debate_core.evidence.selection_contract import CARD_MARK_AGAIN_PROMPT_ID
+    from debate_core.integrations.models.errors import UnknownPromptError
+
+    configured = settings.models.card_mark_again_version
+    if configured is None:
+        return None
+    try:
+        registry.get(CARD_MARK_AGAIN_PROMPT_ID, configured)
+    except UnknownPromptError as error:
+        raise ConfigurationError(
+            f"invalid configuration: models.card_mark_again_version names {CARD_MARK_AGAIN_PROMPT_ID}@"
+            f"{configured}, which no prompt file registers: {error}",
+            field="models.card_mark_again_version",
+        ) from error
+    return configured
+
+
 class EvidenceStoreNotConfigured(ConfigurationError):
     """This environment names no evidence bucket, so there is nothing for `store` to talk to.
 
@@ -1974,7 +1998,8 @@ class ServiceContainer:
         (`scripts/stamp_build.py`), or that of the source checkout this code runs from. A run with
         neither is refused before anything is fetched, as is a format profile directory that does not
         load, and a `models.card_select_version` (`v1-e09-t16`), `models.card_markup_version`
-        (`v1-e09-t13`) or `models.cite_choose_version` (`v1-e09-t20`) no prompt file registers. With the
+        (`v1-e09-t13`), `models.card_mark_again_version` (`v1-e09-t58`) or
+        `models.cite_choose_version` (`v1-e09-t20`) no prompt file registers. With the
         last set (dev only), the cite is put to `cite.choose` through the same guard and router as the
         card's own calls.
 
@@ -2029,6 +2054,7 @@ class ServiceContainer:
                 markup_version=markup_version,
                 typed_select_version=_card_select_typed_version(settings, registry),
                 whole_sentences=_whole_sentences(settings, markup_version),
+                mark_again_version=_card_mark_again_version(settings, registry),
             ),
             citations=CitationService(
                 articles=articles,

@@ -97,7 +97,13 @@ from debate_core.arguments.landscape.aff_assignment import (
     TRANSITION_PLAN_CARRY_METHOD,
     TRANSITION_PLAN_TEXT_METHOD,
 )
-from debate_core.domain.landscape import LateDisclosures, PositionKind, PositionSide
+from debate_core.domain.landscape import (
+    LateDisclosures,
+    OtherTopicFiles,
+    PositionKind,
+    PositionSide,
+    TournamentEntrySnapshot,
+)
 from debate_core.domain.landscape_pages import Anchors
 from debate_core.domain.landscape_report import (
     CHAIN_ROLES,
@@ -670,6 +676,7 @@ def _header_section(report: LandscapeReport, trends: LandscapeTrends | None = No
         *_short_history(trends),
         *_part_of_a_week(trends),
         *_late_disclosures(header.late_disclosures),
+        *_other_topic(header.other_topic_files),
         _ReportLines.ABOUT_HEADING,
         "",
         "| | |",
@@ -1196,9 +1203,10 @@ def _part_of_a_week(trends: LandscapeTrends | None) -> list[str]:
         return []
     return [
         f"**Part of a week.** topics.yaml puts the {partial.snapshot.isoformat()} snapshot on this topic "
-        f"only through its tournament entry ({_names(partial.tournaments)}): this report reads "
-        f"{partial.disclosures_on_topic:,} of the snapshot's {partial.disclosures:,} disclosures, those the "
-        "entry names, not the whole week.",
+        f"only through {_entries(partial)}: this report reads "
+        f"{partial.disclosures_on_topic:,} of the snapshot's {partial.disclosures:,} disclosures, "
+        f"{'theirs on this topic' if partial.names_withheld else 'those the entry names'}, not the whole "
+        "week.",
         "",
     ]
 
@@ -1232,6 +1240,19 @@ def _late_disclosures(late: LateDisclosures | None) -> list[str]:
     return [line, ""]
 
 
+def _other_topic(other: OtherTopicFiles | None) -> list[str]:
+    """The "Other topic" group's one line, even at 0 (`v1-e32-t67`): counts only, no tournament or school."""
+    if other is None:
+        return []
+    return [
+        f"**Other topic:** {other.set_apart:,} of {_count(other.files, 'file')} from this topic's early "
+        f"tournaments hold {other.other_topic}'s words in tags and headings and none of this topic's, and "
+        "are in no position, team count or trend here. Files holding both topics' words "
+        f"({other.both_topics:,}) or neither's ({other.neither_topic:,}) stay on this topic.",
+        "",
+    ]
+
+
 def _partial_base(trends: LandscapeTrends) -> str:
     """The words a comparison adds when the previous window is a partial base; empty for a whole week."""
     partial = trends.partial(trends.previous_snapshot)
@@ -1239,8 +1260,20 @@ def _partial_base(trends: LandscapeTrends) -> str:
         return ""
     return (
         f", a partial base: only the {partial.disclosures_on_topic:,} of its {partial.disclosures:,} "
-        f"disclosures its tournament entry ({_names(partial.tournaments)}) puts on this topic"
+        f"disclosures {_entries_put(partial)} on this topic"
     )
+
+
+def _entries(partial: TournamentEntrySnapshot) -> str:
+    """The snapshot's tournament entries, by public name, or counted when their names are withheld."""
+    if not partial.names_withheld:
+        return f"its tournament entry ({_names(partial.tournaments)})"
+    return f"its {_count(len(partial.tournaments), 'early tournament')}"
+
+
+def _entries_put(partial: TournamentEntrySnapshot) -> str:
+    several = partial.names_withheld and len(partial.tournaments) > 1
+    return f"{_entries(partial)} {'put' if several else 'puts'}"
 
 
 def _names(names: Sequence[str]) -> str:
@@ -1313,8 +1346,8 @@ def _trend_sections(trends: LandscapeTrends) -> list[str]:
     elif (partial := trends.partial(trends.previous_snapshot)) is not None:
         lines += [
             f"The previous window, {_window(partial.snapshot)}, is a partial base: it holds only the "
-            f"{partial.disclosures_on_topic:,} of its {partial.disclosures:,} disclosures its tournament "
-            f"entry ({_names(partial.tournaments)}) puts on this topic. Every delta below compares this "
+            f"{partial.disclosures_on_topic:,} of its {partial.disclosures:,} disclosures "
+            f"{_entries_put(partial)} on this topic. Every delta below compares this "
             "week with that part of a week, not with a whole one.",
             "",
         ]

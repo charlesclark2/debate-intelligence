@@ -13,8 +13,10 @@
 # was first seen before the range began, that no entry matches and that holds none of its topic's entry
 # spellings, is on the topic of the caselist's range before it (the PM's ruling of 2026-11-12, v1-e32-t51).
 # On hsld26's 2026-11-10 snapshot that was 356 of 1,639 disclosures, nearly all space colonization files.
-# check_words are a topic's words that the late-disclosure line in the report checks tags and headings
-# for; a check only, they place no disclosure. label is the topic's name in the report's sentences.
+# check_words are a topic's words, looked for in tags and headings. The report's late-disclosure line only
+# counts by them. An entry that says earlier_topic_files_set_apart decides by them (v1-e32-t67): its
+# tournament's file holding a check word of the caselist's earlier topic and none of its own is set apart
+# as "Other topic". label is the topic's name in the report's sentences.
 #
 # A resolution is written exactly as the coach gave it, and only when the coach has given it.
 schema_version: 1
@@ -51,13 +53,13 @@ topics:
     event: LD
     resolution: >-
       Resolved: De-extinction is unethical
-    taxonomy_version: 1.0.0
+    taxonomy_version: 1.1.0
     label: De-extinction
     check_words: [de-extinct]
     caselists:
       - caselist: hsld26
         from: 2026-11-06
-        to: 2026-12-31
+        to: 2026-12-21
         late_disclosures_on_earlier_topic: true
     tournaments:
       - caselist: hsld26
@@ -66,35 +68,51 @@ topics:
         from: 2026-11-03
         to: 2026-11-03
 
-  # January-February 2027 LD topic (v1-e08-t30), the resolution as the coach gave it in his topic brief
-  # of 2026-12-07. No taxonomy yet: no disclosure on it exists, and its landscape taxonomy is a later
-  # task once disclosures are in the store.
+  # January-February 2027 LD topic, the resolution as the coach gave it in his topic brief of 2026-12-07
+  # (v1-e08-t30). Its dates, entries and first taxonomy are the PM's rulings of 2026-12-26 (v1-e32-t67).
   #
-  # The Blake Tournament (2026-12-19 to 2026-12-21) debates this topic early, the only tournament before
-  # 2027-01-01 that does. Its entry is an early tournament's (the PM's ruling of 2026-12-07): it reaches
-  # back into the last snapshots of de-extinction's range, where its disclosures are on this topic and
-  # every other disclosure stays on de-extinction. No snapshot before 2026-12-22 moves. The store held no
-  # tournament text with "blake" when it was added (0 of 9,700 hsld26 disclosures through 2026-11-03), so
-  # the spelling is the PM's (2026-12-07), matched as part of the text like Florida Blue Key's. Late
-  # disclosures: a de-extinction tournament first seen in December and disclosed in January stays on
-  # de-extinction; Blake's do not move, since they hold this topic's own entry spelling.
+  # De-extinction ends 2026-12-21 and this topic's range starts 2026-12-29. The snapshot between them,
+  # 2026-12-22, is on this topic only through the three tournaments below, all of 2026-12-19 to
+  # 2026-12-21, that debated it early; its other disclosures are on no topic. A tournament's public name
+  # may be its host school's, as all three are here, so a report counts these entries and names none.
+  # Blake is spelled both ways because some schools wrote only its longer name.
+  #
+  # College Prep's varsity rounds were on this topic and its novice rounds on de-extinction, under one
+  # name. earlier_topic_files_set_apart sorts them by their words: a file of these tournaments, in these
+  # snapshots or a later one, whose tags and headings hold a check word of de-extinction and none of this
+  # topic's is counted as "Other topic" and in no position, team count or trend. Late disclosures: a
+  # de-extinction tournament first seen before 2026-12-29 stays on de-extinction; these three do not move.
   - id: ld-2027-jan-feb-military-ai
     event: LD
     resolution: >-
       Resolved: The use of artificial intelligence for offensive military operations is immoral.
+    taxonomy_version: 1.0.0
     label: Military AI
     check_words: [artificial intel, military, autonomous weapon]
     caselists:
       - caselist: hsld26
-        from: 2027-01-01
+        from: 2026-12-29
         to: 2027-02-28
         late_disclosures_on_earlier_topic: true
     tournaments:
       - caselist: hsld26
         name: The Blake Tournament
-        spellings: [blake]
+        spellings: [blake, johnedie]
         from: 2026-12-22
-        to: 2026-12-31
+        to: 2026-12-28
+        earlier_topic_files_set_apart: true
+      - caselist: hsld26
+        name: College Prep LD Invitational
+        spellings: [collegeprep]
+        from: 2026-12-22
+        to: 2026-12-28
+        earlier_topic_files_set_apart: true
+      - caselist: hsld26
+        name: Strake Jesuit tournament
+        spellings: [strake]
+        from: 2026-12-22
+        to: 2026-12-28
+        earlier_topic_files_set_apart: true
 
   - id: pf-2026-sep-oct-data-center-moratorium
     event: PF

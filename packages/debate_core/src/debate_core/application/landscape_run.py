@@ -670,6 +670,7 @@ class LandscapeRunService:
                 topic_range=topic_range,
                 tournament_entry_snapshots=reading.tournament_entry_snapshots,
                 late_disclosures=late,
+                other_topic_files=reading.other_topic_files,
             ),
             staleness,
         )

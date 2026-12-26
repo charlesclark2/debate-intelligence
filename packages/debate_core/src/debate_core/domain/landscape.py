@@ -63,10 +63,18 @@ only the entry's disclosures are on it. The map refuses an entry that would move
 topic's range already resolves, and two topics' entries covering one snapshot of a caselist. One entry
 may reach back: an early tournament's (`v1-e08-t30`), into only the range immediately before its own
 topic's first range on the caselist, ending before that first range begins. A tournament that debates
-the next topic early (Blake, 2026-12-19 to 2026-12-21) puts its disclosures in the older topic's last
-snapshots on the new topic, and every other disclosure there stays on the older one. A disclosure
+the next topic early puts its disclosures in the older topic's last snapshots on the new topic, and
+every other disclosure there stays on the older one. A disclosure
 the stored rounds carry no date for is matched by its tournament text and its snapshot, nothing else:
 the caselist's own paths are all there is to decide by.
+
+An entry may set the earlier topic's files apart (`v1-e32-t67`,
+:attr:`TournamentEntry.earlier_topic_files_set_apart`): one tournament can debate both topics, varsity on
+the new one and novices on the old, under one name.
+From the entry's first snapshot on, a file from a tournament holding its spelling is on the other topic
+when its tags and headings hold a check word of the earlier topic and none of this one's.
+:meth:`TopicMap.set_apart_from` says which disclosures that is asked of;
+:mod:`debate_core.application.landscape_seeding` reads the files.
 
 Nothing here names a person. A taxonomy describes arguments; the config test refuses an alias or
 label shaped like a team code or a school.
@@ -102,6 +110,7 @@ __all__ = [
     "TopicResolution",
     "LateCut",
     "LateDisclosures",
+    "OtherTopicFiles",
     "TournamentEntry",
     "TournamentEntrySnapshot",
     "first_seen_spellings",
@@ -436,6 +445,14 @@ class TournamentEntry(DomainModel):
     )
     effective_from: date = Field(alias="from", description="First snapshot date the entry applies in.")
     effective_to: date = Field(alias="to", description="Last snapshot date the entry applies in, included.")
+    earlier_topic_files_set_apart: bool = Field(
+        default=False,
+        description=(
+            "True sets apart a file of this tournament, in the entry's snapshots or a later one, whose tags "
+            "and headings hold a check word of the caselist's earlier topic and none of this topic's: it is "
+            "counted as the other topic's and in no position, team count or trend (`v1-e32-t67`)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -452,9 +469,21 @@ class TournamentEntry(DomainModel):
     def covers_snapshot(self, caselist: str, snapshot: date) -> bool:
         return caselist == self.caselist and self.effective_from <= snapshot <= self.effective_to
 
-    def matches(self, caselist: str, snapshot: date, tournament: str | None) -> bool:
+    def holds(self, tournament: str | None) -> bool:
+        """Whether the tournament text, reduced by :func:`tournament_key`, holds one of the spellings."""
         key = tournament_key(tournament)
-        return self.covers_snapshot(caselist, snapshot) and any(one in key for one in self.spellings)
+        return any(one in key for one in self.spellings)
+
+    def matches(self, caselist: str, snapshot: date, tournament: str | None) -> bool:
+        return self.covers_snapshot(caselist, snapshot) and self.holds(tournament)
+
+    def sets_apart_in(self, caselist: str, snapshot: date) -> bool:
+        """Whether the entry sets the earlier topic's files apart in `caselist`'s snapshot of `snapshot`."""
+        return (
+            self.earlier_topic_files_set_apart
+            and caselist == self.caselist
+            and self.effective_from <= snapshot
+        )
 
 
 def _has_a_letter_or_digit(word: str) -> str:
@@ -495,7 +524,8 @@ class Topic(DomainModel):
         default=(),
         description=(
             "Words of this topic that the late-disclosure check looks for in tags and headings, matched by "
-            "letters and digits without case (`v1-e32-t51`). A check only: they place no disclosure."
+            "letters and digits without case (`v1-e32-t51`), and that decide which files an entry with "
+            "`earlier_topic_files_set_apart` sets apart (`v1-e32-t67`)."
         ),
     )
 
@@ -547,6 +577,7 @@ class TopicMap(DomainModel):
                         "so a snapshot between them would be on two topics"
                     )
         self._check_tournament_entries()
+        self._check_set_apart_entries()
         for topic in self.topics:
             for one in topic.caselists:
                 if one.late_disclosures_on_earlier_topic and self.earlier_topic(one.caselist, one) is None:
@@ -595,6 +626,25 @@ class TopicMap(DomainModel):
                         f"{second_topic.id}'s {second.name!r} cover the same snapshots, so a disclosure "
                         "in them could be on two topics"
                     )
+
+    def _check_set_apart_entries(self) -> None:
+        """An entry setting the earlier topic's files apart needs that topic, and both topics' check words."""
+        for topic in self.topics:
+            for entry in topic.tournaments:
+                if not entry.earlier_topic_files_set_apart:
+                    continue
+                earlier = self._topic_before(topic, entry.caselist)
+                if earlier is None or not earlier.check_words or not topic.check_words:
+                    raise ValueError(
+                        f"{entry.caselist}: {topic.id}'s tournament entry {entry.name!r} sets the earlier "
+                        "topic's files apart, which needs a topic with a range of the caselist before "
+                        f"{topic.id}'s first, and check_words on both"
+                    )
+
+    def _topic_before(self, topic: Topic, caselist: str) -> Topic | None:
+        """The topic of `caselist`'s range before `topic`'s first range there; None when there is none."""
+        own = [one for one in topic.caselists if one.caselist == caselist]
+        return self.earlier_topic(caselist, min(own, key=lambda one: one.effective_from)) if own else None
 
     def _is_early_tournament(self, topic: Topic, entry: TournamentEntry, older: CaselistRange) -> bool:
         """`entry` is a tournament debating `topic` early (`v1-e08-t30`, the PM's ruling of 2026-12-07).
@@ -648,6 +698,23 @@ class TopicMap(DomainModel):
             if one.caselist == caselist and one.effective_to < later.effective_from
         ]
         return max(found, key=lambda pair: pair[0])[1] if found else None
+
+    def sets_files_apart(self, topic_id: str, caselist: str, through: date | None) -> Topic | None:
+        """The earlier topic whose files `topic_id`'s entries set apart in a report through `through` (any
+        snapshot when None); None when no such entry has begun."""
+        topic = self.topic(topic_id)
+        keyed = any(
+            entry.sets_apart_in(caselist, through or entry.effective_from) for entry in topic.tournaments
+        )
+        return self._topic_before(topic, caselist) if keyed else None
+
+    def set_apart_from(self, topic_id: str, caselist: str, snapshot: date, tournament: str | None) -> bool:
+        """Whether one disclosure on `topic_id` has its file's words read: its tournament text holds the
+        spelling of an entry that sets files apart, in the entry's snapshots or a later one."""
+        return any(
+            entry.sets_apart_in(caselist, snapshot) and entry.holds(tournament)
+            for entry in self.topic(topic_id).tournaments
+        )
 
     def late_cut(self, caselist: str, snapshot: date) -> LateCut | None:
         """The range covering `caselist`'s snapshot, its topic and the topic before it; None without both."""
@@ -708,6 +775,14 @@ class TournamentEntrySnapshot(DomainModel):
     )
     disclosures_on_topic: int = Field(ge=0, description="Its live disclosures the entries put on the topic.")
     disclosures: int = Field(ge=0, description="Its live disclosures in all, on any topic or none.")
+    names_withheld: bool = Field(
+        default=False,
+        exclude_if=lambda withheld: not withheld,
+        description=(
+            "True when a report says how many entries there are and names none: an entry setting files apart "
+            "covers the snapshot, and its tournament's name may be its host school's (`v1-e32-t67`)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -764,6 +839,25 @@ class LateDisclosures(DomainModel):
             raise ValueError("late disclosures are some of the snapshot's, and their sources some of them")
         if (self.this_topic_only is None) != (self.earlier_topic_only is None):
             raise ValueError("the check gives both topics' counts, or neither")
+        return self
+
+
+class OtherTopicFiles(DomainModel):
+    """The files read for the tournaments that debated two topics: counts only (`v1-e32-t67`).
+
+    `set_apart` are the report's "Other topic" group; every other file stays on the report's topic.
+    """
+
+    other_topic: NonEmptyText = Field(description="The earlier topic's name in the line.")
+    files: int = Field(ge=0, description="Parsed files of those tournaments, set apart or not.")
+    set_apart: int = Field(ge=0, description="Holding a check word of the earlier topic, none of this one.")
+    both_topics: int = Field(ge=0, description="Holding both topics' check words: they stay.")
+    neither_topic: int = Field(ge=0, description="Holding neither topic's check words: they stay.")
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.set_apart + self.both_topics + self.neither_topic > self.files:
+            raise ValueError("the files set apart, holding both or holding neither are among the files read")
         return self
 
 

@@ -16,9 +16,12 @@
 # coach's own wording, a card clearly related to a kritik that no named kritik here covers. He did not
 # take v1-e32-t49's proposed wording. A description, so a patch; policy-2026-27-nhi moves to 1.5.1 with
 # it, and LD's topic keeps its version, since generic-k names Policy only.
+# 1.3.0 (2026-12-26, v1-e32-t67, the PM's ruling of the same day): kantian-ethics gains the four Kant
+# headings two or more teams used on the military AI topic. It names LD only, so
+# ld-2026-nov-dec-de-extinction moves to 1.1.0 with it and policy-2026-27-nhi keeps its version.
 schema_version: 1
 topic_id: generic
-taxonomy_version: 1.2.1
+taxonomy_version: 1.3.0
 event: null
 positions:
 
@@ -186,7 +189,7 @@ positions:
     side: both
     description: Kant's categorical imperative as the standard the round is weighed by.
     events: [LD]
-    aliases: [categorical imperative]
+    aliases: [categorical imperative, kant, kant ac, ripstein, infringement]
   - id: skepticism
     label: Skepticism
     kind: criterion

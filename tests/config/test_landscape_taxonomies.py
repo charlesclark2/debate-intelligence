@@ -79,6 +79,8 @@ MINIMUM_ACTIVE_POSITIONS = 12
 SHORT_WORDS = frozenset(
     {
         "at",
+        "ac",
+        "fw",
         "cp",
         "da",
         "no",
@@ -101,7 +103,8 @@ SHORT_WORDS = frozenset(
 """Two-letter words an alias may hold. Any other two letters read as a team code's initials; a
 coach adding a real two-letter word adds it here in the same change. `uq` is "uniqueness", confirmed
 by the coach on 2026-10-24 for his first review-queue decisions (`v1-e32-t05`). `de` is the topic's
-own word, as the normalizer splits de-extinction, and `nc` LD's negative constructive (`v1-e32-t06`)."""
+own word, as the normalizer splits de-extinction, and `nc` LD's negative constructive (`v1-e32-t06`).
+`ac` is LD's affirmative constructive and `fw` "framework" (`v1-e32-t67`)."""
 
 SHORT_LABEL_ACRONYMS = frozenset({"DA", "CP", "AI", "US"})
 SCHOOL_WORDS = frozenset({"school", "high", "academy", "prep", "hs", "isd", "secondary", "middle"})

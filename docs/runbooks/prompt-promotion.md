@@ -253,7 +253,7 @@ On every pull request into `main`, and on a dispatch of any branch:
    |---|---|
    | A typed pin whose version guides a card type that no scored **held-out** case of **its own report** has. The refusal names the version and each such type, and says whether the type has no scored case at all or only dev ones | Held-out cases of that type in the golden set and a new report, or a version that does not guide the type |
    | A typed pin whose version has no file under `prompts/card`, also when that folder holds no file at all | That version's released file, or a typed pin whose file is there |
-   | A named report whose `run.long_explanations` does not name this checkout's revision of the rule for long explanations. No field is no revision. The refusal names the report and both revisions | A report made with this checkout's rule, named in `config/promoted.yaml` |
+   | A named report whose `run.long_explanations` does not name this checkout's revision of the rule for long explanations. No field is no revision, and a named report that is not there is refused too. The refusal names the report and both revisions | A report made with this checkout's rule, named in `config/promoted.yaml` |
    | A named report whose `run.whole_sentences` is not what prod runs, in either direction. The refusal names the report and both values | A report made the way prod underlines |
 
    * **The types come from the version's own text,** never from a list. The check reads `card_type == "..."` and

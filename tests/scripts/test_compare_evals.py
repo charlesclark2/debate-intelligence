@@ -620,7 +620,10 @@ def lock() -> str:
 
 
 def tree_files(**files: Any) -> dict[str, bytes | str]:
-    """A repository's gate inputs: the promoted state on MODEL, its report at CURRENT; `files` override."""
+    """A repository's gate inputs: the promoted state on MODEL, its report at CURRENT; `files` override.
+
+    A report given as a mapping was made with this checkout's rule for long explanations, unless it says
+    otherwise: the gate refuses a named report that was not (v1-e09-t65). One given as text is left alone."""
     base: dict[str, Any] = {
         ce.PROMOTED_FILE: manifest(),
         ce.THRESHOLDS_FILE: THRESHOLDS,
@@ -628,9 +631,13 @@ def tree_files(**files: Any) -> dict[str, bytes | str]:
         ce.PROD_ROUTING_FILE: routing(),
         ce.SPLIT_FILE: SPLIT_BYTES,
         ce.GOLDEN_SETS_FILE: json.dumps(GOLDEN_VERSIONS),
-        CURRENT: json.dumps(invented_report()),
+        CURRENT: invented_report(),
     }
     base.update(files)
+    rule = {"long_explanations": {"rule": ce.LONG_EXPLANATION_REVISION, "shortened": 0}}
+    for path, value in base.items():
+        if path.startswith(REPORTS) and isinstance(value, dict):
+            base[path] = value | {"run": rule | value["run"]}
     return {
         path: (json.dumps(value) if isinstance(value, dict) else value)
         for path, value in base.items()

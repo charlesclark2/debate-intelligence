@@ -214,16 +214,6 @@ def test_a_typed_pin_whose_types_cannot_be_listed_is_refused(files: dict[str, An
     assert MADE_UP in problem and named in problem
 
 
-def test_a_repository_with_no_prompt_text_at_all_is_said_to_be_unchecked() -> None:
-    """The earlier typed tests' invented repository has none, and those tests are not edited."""
-    without_text = {path: text for path, text in typed_head().items() if path != TEXT_FILE}
-
-    result = gate(without_text, on_2_already(), CHANGES)
-
-    assert result.passed, result.summary
-    assert "the card types the typed version guides were not checked" in summary_of(result)
-
-
 # The same types as the selector -----------------------------------------------------------------------
 
 

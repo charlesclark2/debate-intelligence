@@ -715,8 +715,9 @@ def live_router(
 ) -> tuple[ModelRouter, list[tuple[ModelProvider, AnsweringRouter]]]:
     """The router `settings` build in live mode, and the stand-ins it was given, by provider.
 
-    Dev's routing sends card.select to the Claude API (v1-e09-t12), so a dev build is given a stand-in
-    for each provider, as the CLI's container wires a factory for each.
+    Dev's routing sends card.select (v1-e09-t12) and card.markup (v1-e09-t45) to the Claude API, so a dev
+    build is given a stand-in for each provider, as the CLI's container wires a factory for each. The
+    class routes build one, and so does each prompt route.
     """
     stand_ins: list[tuple[ModelProvider, AnsweringRouter]] = []
 
@@ -769,6 +770,7 @@ def test_a_stamped_build_s_router_prices_a_call_from_the_pricing_file_it_carries
     assert [(provider, stand_in.calls) for provider, stand_in in stand_ins] == [
         (ModelProvider.BEDROCK, 1),
         (ModelProvider.ANTHROPIC_API, 0),
+        (ModelProvider.ANTHROPIC_API, 0),
     ]
     [record] = usage_records(settings)
     assert (record["input_tokens"], record["output_tokens"]) == (INPUT_TOKENS, OUTPUT_TOKENS)
@@ -790,5 +792,5 @@ def test_a_stamped_build_without_its_pricing_file_refuses_a_call_under_its_budge
         one_high_volume_call(router)
 
     assert f"{missing} (not found)" in str(refused.value)
-    assert [stand_in.calls for _, stand_in in stand_ins] == [0, 0]
+    assert [stand_in.calls for _, stand_in in stand_ins] == [0, 0, 0]
     assert usage_records(settings) == []

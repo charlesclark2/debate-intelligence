@@ -90,7 +90,7 @@ spec:
         If all seven hold, the report asks for the ruling on dev, with the cost and time a
         card. If one fails, dev is unchanged and the step is removed.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

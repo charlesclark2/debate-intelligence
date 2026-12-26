@@ -7,21 +7,24 @@ same question: a golden card with a new tag or a new article has new keys, and i
 
 :class:`ReusingRouter` looks for each call in the folders it is given, in order. An answer found is copied
 into this run's own folder, so the run replays from that folder alone, and costs nothing. Anything else goes
-to the model behind the usual budget. A refused answer is an answer: it is reused as the refusal it was, and
-its repair is then looked for in the same way.
+to the model behind the usual budget, unless the run says which prompts it is there to pay for (`may_ask`,
+v1-e09-t46): then an unanswered call of any other prompt stops it. A refused answer is an answer: it is
+reused as the refusal it was, and its repair is then looked for in the same way.
 """
 
 from __future__ import annotations
 
 import shutil
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 
 from pydantic import BaseModel
+from tests.evals.card_spans.corpus import SetupError
 
 from debate_core.application.errors import InvalidModelOutput
 from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.structured_output import repaired_prompt_id
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
@@ -41,12 +44,20 @@ __all__ = ["ReusingRouter"]
 class ReusingRouter:
     """Answers a call from the first of `sources` that recorded it, else from `inner`; see the module."""
 
-    def __init__(self, inner: ModelRouter, sources: Sequence[Path], into: Path) -> None:
+    def __init__(
+        self,
+        inner: ModelRouter,
+        sources: Sequence[Path],
+        into: Path,
+        may_ask: Collection[str] | None = None,
+    ) -> None:
         self._inner = inner
         self._sources = [
             RecordReplayModelRouter(None, mode=ModelMode.REPLAY, cassette_dir=source) for source in sources
         ]
         self._into = into
+        self._may_ask = may_ask
+        """The prompts the model may be asked, their repairs with them; None for any."""
         self.reused: Counter[str] = Counter()
         """How many calls of each prompt a folder answered."""
         self.asked: Counter[str] = Counter()
@@ -70,6 +81,12 @@ class ReusingRouter:
                 raise
             self._keep(source, request)
             return response
+        step = repaired_prompt_id(prompt) or prompt.prompt_id
+        if self._may_ask is not None and step not in self._may_ask:
+            raise SetupError(
+                f"no folder answers a {step} call, and this recording asks the model for "
+                f"{', '.join(sorted(self._may_ask))} alone: name the recording it goes on from with --reuse"
+            )
         self.asked[prompt.prompt_id] += 1
         return await self._inner.generate_structured(task_class, prompt, schema, params)
 

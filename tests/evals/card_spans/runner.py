@@ -89,8 +89,11 @@ __all__ = [
     "PromptVersions",
     "UnderlineShare",
     "carried_schema",
+    "cost_of",
+    "known_sum",
     "run_groups",
     "select_groups",
+    "snapshot_in_memory",
 ]
 
 CardSeam = Callable[[CardGroup, Card], Card]
@@ -109,6 +112,9 @@ class PromptVersions:
     select: str = CARD_SELECT_VERSION
     markup: str = CARD_MARKUP_VERSION
     repair: str = REPAIR_PROMPT_VERSION
+    extend: str | None = None
+    """The `card.extend` version each cut is given a second look with (v1-e09-t46); None, as production
+    is, gives none."""
 
 
 @dataclass(frozen=True)
@@ -331,11 +337,12 @@ def _answer(
     )
 
 
-def _known_sum(values: Sequence[int | None]) -> int | None:
-    return None if any(value is None for value in values) else sum(value or 0 for value in values)
+def known_sum[NumberT: (int, float)](values: Sequence[NumberT | None]) -> NumberT | None:
+    """The sum, or None when any value is unknown."""
+    return None if any(value is None for value in values) else sum(value or 0 for value in values)  # type: ignore[return-value]
 
 
-def _cost(calls: Sequence[CallRecord], pricing: ModelPricing | None) -> float | None:
+def cost_of(calls: Sequence[CallRecord], pricing: ModelPricing | None) -> float | None:
     total = 0.0
     for call in calls:
         price = pricing.price_for(call.model_id) if pricing is not None and call.model_id else None
@@ -354,6 +361,22 @@ def _cost(calls: Sequence[CallRecord], pricing: ModelPricing | None) -> float | 
     return total
 
 
+async def snapshot_in_memory(
+    case: GoldenCase, number: int, folder: Path, ids: SequentialIdGenerator
+) -> tuple[SourceSnapshot, InMemoryArticleRepository, SnapshotService]:
+    """The case's article and snapshot, from its local copy, in stores that write to no data directory."""
+    snapshot = _snapshot_record(case, number)
+    articles = InMemoryArticleRepository()
+    blobs = InMemorySnapshotStore()
+    await articles.save(
+        Article(article_id=snapshot.article_id, canonical_url=case.record.canonical_url, title=case.case_id)
+    )
+    await articles.save_snapshot(snapshot)
+    await blobs.put((folder / snapshots.RAW_NAME).read_bytes())
+    await blobs.put((folder / snapshots.NORMALIZED_NAME).read_bytes())
+    return snapshot, articles, SnapshotService(blobs=blobs, clock=FixedClock(_moment(case)), id_generator=ids)
+
+
 async def _cut(
     group: CardGroup,
     number: int,
@@ -369,23 +392,21 @@ async def _cut(
 ) -> CardRun:
     case = group.first
     text = load_text(case, snapshot_folder)
-    folder = snapshot_folder / case.case_id
-    snapshot = _snapshot_record(case, number)
-    articles = InMemoryArticleRepository()
-    blobs = InMemorySnapshotStore()
-    await articles.save(
-        Article(article_id=snapshot.article_id, canonical_url=case.record.canonical_url, title=case.case_id)
-    )
-    await articles.save_snapshot(snapshot)
-    await blobs.put((folder / snapshots.RAW_NAME).read_bytes())
-    await blobs.put((folder / snapshots.NORMALIZED_NAME).read_bytes())
     clock = FixedClock(_moment(case))
     ids = SequentialIdGenerator("CARD", start=number * 1000)
-    snapshot_service = SnapshotService(blobs=blobs, clock=clock, id_generator=ids)
+    snapshot, articles, snapshot_service = await snapshot_in_memory(
+        case, number, snapshot_folder / case.case_id, ids
+    )
     verifier = EvidenceVerifier(articles=articles, snapshots=snapshot_service, clock=clock)
     guard = StructuredOutputGuard(router, registry, repair_prompt_version=versions.repair)
     selector = _RecordingSelector(
-        CardSelector(guard, select_version=versions.select, markup_version=versions.markup), card_type
+        CardSelector(
+            guard,
+            select_version=versions.select,
+            markup_version=versions.markup,
+            extend_version=versions.extend,
+        ),
+        card_type,
     )
     first_selection = len(router.selections)
     service = CardService(
@@ -452,9 +473,9 @@ async def _cut(
         need_alignment=answer.need_alignment,
         calls=len(calls),
         repairs=sum(1 for call in calls if call.prompt_id == REPAIR_PROMPT_ID),
-        input_tokens=_known_sum([call.input_tokens for call in calls]),
-        output_tokens=_known_sum([call.output_tokens for call in calls]),
-        cost_usd=_cost(calls, pricing),
+        input_tokens=known_sum([call.input_tokens for call in calls]),
+        output_tokens=known_sum([call.output_tokens for call in calls]),
+        cost_usd=cost_of(calls, pricing),
         tool_cut=case.selection_origin == TOOL_CUT,
     )
     return CardRun(

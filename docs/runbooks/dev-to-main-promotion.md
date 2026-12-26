@@ -452,6 +452,21 @@ Moved up from 2026-12-25 on the coach's word. Dates are Chicago time.
 | `v1-e42-t08` prod, the cut worker | 2026-12-25 | PASS. `17 added, 4 changed, 0 destroyed`, then `2 added, 0 changed, 0 destroyed`, as the plans the PM read. The read-back, the settings and 14 role checks are as expected ([the record](cut-worker.md#what-to-record)). Cutting stays off. |
 | `v1-e39-t37` prod, the tub's temporary storage | 2026-12-25 | PASS. In the cut worker's first apply; reads back `10240`, `Successful`. |
 | Prod's tub, deployed from the promoted `main` | 2026-12-25 | PASS. `f325570`, `sha256:750d5bf5492cfeaa2fd2b37d57485d53177d7e910cf3137d9834ae397b4f2b50`, `/healthz` ok. The coach signed in, searched and opened a card. Prod's function now reads index format 5, so the rule that nothing publishes prod's index before this deploy is met. |
-| Accounts in prod's tub | 2026-12-25 | The coach has one. Student accounts wait for `v1-e39-t38`. |
+| Accounts in prod's tub | 2026-12-25 | The coach has one. Student accounts waited for `v1-e39-t38`, done that evening; the beta's are `v1-e39-t10`'s. |
 | Prod's weekly run | | Its schedule stays off (`v1-e40-t02`, `v1-e40-t06`). |
 | The other prod halves | | |
+
+## The promotion of 2026-12-25
+
+Moved up from 2026-12-26 on the coach's word. Dates are Chicago time. It moves the card prompts' baseline to version 2 of
+the golden set and changes no card pin, prod route or repair prompt.
+
+| Step | Date | Result |
+|---|---|---|
+| The refresh pull request | 2026-12-25 | #1129 merged last, before the checks were read. |
+| The head | 2026-12-25 | PASS. `41d299eb`, `v1.2.0-dev.19`, validated. |
+| `prompt-promotion` | 2026-12-25 | PASS as a baseline-only promotion, once Charlie had applied `coach-approved` for the new floors ([v1-e09-t48's record](../session-reports/v1-e09-t48-prods-baseline-on-golden-set-version-2.md#pm-record-2026-12-25-the-promotion-carried-it-and-the-task-is-succeeded)). |
+| The merge | 2026-12-25 | #1131 merged into `main` as `d769ba4b`, a merge commit, with the same files as `41d299eb`. |
+| A stable tag | | None. The stable build stays `v1.1.0`. |
+| `v1-e39-t38` prod, the cookie keys | 2026-12-25 | PASS. `0 added, 1 changed, 0 destroyed`, as the plan the PM read; `Finished`; the old tab got a `302` and a fresh sign-in worked ([the record](evidence-search.md#what-to-record)). |
+| `v1-e40-t02` prod apply B | | Open. The cookie keys it waited for are done. |

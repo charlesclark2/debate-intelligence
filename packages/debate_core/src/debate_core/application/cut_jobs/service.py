@@ -13,6 +13,10 @@ be is not sent.
 job it is. Someone else's job, an expired one and an id nobody has all come back alike, so the route
 cannot tell them apart and neither can the reader. A card or its Word file is given only when the job's
 manifest holds one card, and that card is VERIFIED.
+
+**Taking a card away** (the PM's ruling of 2026-12-26). :meth:`CutJobService.copy` and
+:meth:`~CutJobService.document` write `cut-copied` or `cut-downloaded` first, and give nothing when the record
+cannot be written.
 """
 
 from __future__ import annotations
@@ -53,6 +57,7 @@ from debate_core.application.ports.cut_jobs import (
     StudentCutResults,
 )
 from debate_core.application.ports.tub import AuditSink
+from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.application.tub.identity import Role
 from debate_core.domain import VerificationStatus
@@ -245,12 +250,32 @@ class CutJobService:
             recent=tuple(sorted(recent, key=lambda cut: cut.created_at, reverse=True)),
         )
 
-    def document(self, job_id: str, *, subject: str) -> bytes | None:
-        """The Word file of `subject`'s own finished job, and only while its card is the verified one."""
+    def copy(self, job_id: str, *, subject: str, role: Role) -> FinishedCard | None:
+        """The verified card of `subject`'s own finished job to copy, once `cut-copied` is written.
+
+        None for every other id, with no record. Raises :class:`AccessNotRecorded`, and gives nothing, when
+        the record cannot be written, and :class:`StoreError` when the card cannot be opened.
+        """
+        job = self._owned(job_id, subject)
+        if job is None or job.state is not CutState.DONE:
+            return None
+        card = self._verified_card(job.job_id)
+        if card is not None:
+            self._record_taken(AuditAction.CUT_COPIED, job, role)
+        return card
+
+    def document(self, job_id: str, *, subject: str, role: Role) -> bytes | None:
+        """The Word file of `subject`'s own finished job, and only while its card is the verified one.
+
+        Given once `cut-downloaded` is written, and otherwise as :meth:`copy` is.
+        """
         job = self._owned(job_id, subject)
         if job is None or job.state is not CutState.DONE or self._verified_card(job.job_id) is None:
             return None
-        return self._results.read_document(job.job_id)
+        document = self._results.read_document(job.job_id)
+        if document is not None:
+            self._record_taken(AuditAction.CUT_DOWNLOADED, job, role)
+        return document
 
     def delete(self, job_id: str, *, subject: str) -> bool:
         """Erase `subject`'s own job now; False for every other id.
@@ -328,6 +353,26 @@ class CutJobService:
             logger.warning("cut job %s may not have started: %s", job.job_id, type(problem).__name__)
         else:
             logger.info("cut job %s was queued", job.job_id)
+
+    def _record_taken(self, action: AuditAction, job: CutJob, role: Role) -> None:
+        """Record that `job`'s card is about to be given; :class:`AccessNotRecorded` if it is not written."""
+        cost = job.cost or UNKNOWN_COST
+        record = AuditRecord(
+            time=self._clock(),
+            action=action,
+            actor_role=role,
+            actor_subject=job.owner,
+            cut_job=job.job_id,
+            cut_input=job.input.value,
+            cut_outcome=job.state.value,
+            cut_cost_microusd=cost.microusd,
+            cut_cost_unknown=not cost.known,
+        )
+        try:
+            self._audit.record(record)
+        except StoreError as problem:
+            logger.warning("tub audit: a %s record was not written, so the card was not sent", action.value)
+            raise AccessNotRecorded(action) from problem
 
     def _recorded(self, record: AuditRecord) -> bool:
         try:

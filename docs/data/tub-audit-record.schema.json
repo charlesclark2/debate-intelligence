@@ -43,7 +43,9 @@
         "cards-downloaded",
         "landscape-viewed",
         "cut-requested",
-        "cut-finished"
+        "cut-finished",
+        "cut-copied",
+        "cut-downloaded"
       ]
     },
     "actor_role": {
@@ -341,7 +343,9 @@
           "action": {
             "enum": [
               "cut-requested",
-              "cut-finished"
+              "cut-finished",
+              "cut-copied",
+              "cut-downloaded"
             ]
           }
         }
@@ -408,7 +412,11 @@
       "if": {
         "properties": {
           "action": {
-            "const": "cut-finished"
+            "enum": [
+              "cut-finished",
+              "cut-copied",
+              "cut-downloaded"
+            ]
           }
         }
       },

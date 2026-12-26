@@ -8,7 +8,8 @@ A web card's page is not a disclosed card's. It never says "Disclosed evidence":
 chose the passage and wrote the tag, that the words were checked against the article, and that the student
 checks the cite. What the check for missing text found is a warning above Copy card and the download, and
 on the page alone: the copy holds the tag, the cite and the text, and the file is the one the worker wrote.
-The whole card is always shown and copied, whatever its length.
+The whole card is always shown and copied, whatever its length. A copy and a download are each recorded
+before the card or the file is sent, and one that cannot be recorded is not sent.
 
 The sentences that change with the route, the card or its failure are `debate_core`'s
 (:mod:`~debate_core.application.cut_jobs.page_words`), and the rest are the templates'.
@@ -47,6 +48,7 @@ from debate_core.application.cut_jobs.record import (
 from debate_core.application.cut_jobs.service import CutDesk
 from debate_core.application.cut_jobs.spending import CutRefusal, refusal_message
 from debate_core.application.errors import StoreError
+from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
 from debate_core.domain.search_card_html import render_card_html
 
@@ -139,23 +141,23 @@ def cut_job_page(job_id: str, request: Request) -> Response:
 
 def cut_card_copy(job_id: str, request: Request) -> JSONResponse:
     """The reader's own VERIFIED card as Copy card writes it to the clipboard."""
+    session = _session(request)
     try:
-        job = open_cutting(request).jobs.view(job_id, subject=_session(request).subject)
-    except StoreError:
+        card = open_cutting(request).jobs.copy(job_id, subject=session.subject, role=session.role)
+    except (StoreError, AccessNotRecorded):
         return JSONResponse({"message": _CARD_UNREADABLE}, status_code=503)
-    if job is not None and job.card_unreadable:
-        return JSONResponse({"message": _CARD_UNREADABLE}, status_code=503)
-    if job is None or job.card is None:
+    if card is None:
         return not_found()
-    copied = copied_card(job.card)
+    copied = copied_card(card)
     return JSONResponse({"html": copied.html, "text": copied.text})
 
 
 def cut_card_file(job_id: str, request: Request) -> Response:
     """The Word file the worker wrote for the reader's own VERIFIED card, byte for byte."""
+    session = _session(request)
     try:
-        document = open_cutting(request).jobs.document(job_id, subject=_session(request).subject)
-    except StoreError:
+        document = open_cutting(request).jobs.document(job_id, subject=session.subject, role=session.role)
+    except (StoreError, AccessNotRecorded):
         return _unreachable(request, _CARD_UNREADABLE)
     if document is None:
         return not_found()

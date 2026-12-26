@@ -38,6 +38,7 @@ from debate_core.application.cut_jobs.spending import (
 )
 from debate_core.application.cut_jobs.usage import AccountUsage, CutUsageService, DayUsage
 from debate_core.application.errors import StoreUnavailable
+from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.application.tub.identity import Role
 from debate_core.domain import VerificationStatus
@@ -140,6 +141,14 @@ def manifest_of(*cards: Card) -> bytes:
             snapshots=(SnapshotReference.of(build_source_snapshot()),),
         )
     )
+
+
+TAKEN_AWAY = [("copy", "cut-copied"), ("document", "cut-downloaded")]
+"""The two ways a card leaves the site, by the service's method and the record each writes."""
+
+
+def taken_away(world: World, way: str, job_id: str, *, subject: str = STUDENT) -> object:
+    return getattr(world.service, way)(job_id, subject=subject, role=Role.STUDENT)
 
 
 def verified_card() -> Card:
@@ -701,13 +710,71 @@ def test_a_cut_jobs_word_file_is_given_only_to_its_owner_and_only_with_a_verifie
     job_id = world.finished(verified_card())
     world.results.documents[job_id] = b"PK-the-file"
 
-    assert world.service.document(job_id, subject=STUDENT) == b"PK-the-file"
+    assert taken_away(world, "document", job_id) == b"PK-the-file"
 
-    assert world.service.document(job_id, subject=OTHER) is None
+    assert taken_away(world, "document", job_id, subject=OTHER) is None
     world.results.manifests[job_id] = manifest_of(build_card())
     world.results.calls.clear()
-    assert world.service.document(job_id, subject=STUDENT) is None
+    assert taken_away(world, "document", job_id) is None
     assert "read_document" not in world.results.calls
+
+
+@pytest.mark.parametrize(("way", "action"), TAKEN_AWAY)
+@pytest.mark.parametrize("cost", [104_000, None], ids=["known-cost", "unknown-cost"])
+def test_a_cut_copied_or_downloaded_is_recorded_with_its_job_its_outcome_and_its_cost(
+    world: World, way: str, action: str, cost: int | None
+) -> None:
+    job_id = world.submit(link=LINK)
+    world.results.write(job_id, manifest=manifest_of(verified_card()), document=b"PK")
+    world.end(job_id, cost=cost)
+    world.audit.records.clear()
+    world.now += timedelta(hours=2)
+
+    assert taken_away(world, way, job_id) is not None
+
+    assert world.audit.records == [
+        AuditRecord(
+            time=world.now,
+            action=AuditAction(action),
+            actor_role=Role.STUDENT,
+            actor_subject=STUDENT,
+            cut_job=job_id,
+            cut_input="link",
+            cut_outcome="DONE",
+            cut_cost_microusd=cost,
+            cut_cost_unknown=cost is None,
+        )
+    ]
+
+
+@pytest.mark.parametrize(("way", "action"), TAKEN_AWAY)
+def test_a_cut_whose_copy_or_download_cannot_be_recorded_is_not_given(
+    world: World, way: str, action: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    job_id = world.finished(verified_card())
+    world.audit.failing = True
+
+    with pytest.raises(AccessNotRecorded):
+        taken_away(world, way, job_id)
+
+    assert f"tub audit: a {action} record was not written, so the card was not sent" in caplog.messages
+
+
+@pytest.mark.parametrize(("way", "action"), TAKEN_AWAY)
+def test_a_cut_that_is_not_given_has_no_copy_or_download_record(world: World, way: str, action: str) -> None:
+    """The log counts what a student was given: not a stranger's try, a refused card or a lost file."""
+    job_id = world.finished(verified_card())
+    world.audit.records.clear()
+
+    assert taken_away(world, way, job_id, subject=OTHER) is None
+    world.results.failing = {"read_manifest" if way == "copy" else "read_document"}
+    with pytest.raises(StoreUnavailable):
+        taken_away(world, way, job_id)
+    world.results.failing = set()
+    world.results.manifests[job_id] = manifest_of(build_card())
+    assert taken_away(world, way, job_id) is None
+
+    assert world.audit.records == []
 
 
 def test_no_cut_job_log_line_or_audit_record_holds_what_the_student_typed(

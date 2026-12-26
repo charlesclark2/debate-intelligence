@@ -409,6 +409,44 @@ def test_a_card_that_cannot_be_opened_right_now_has_a_cut_page_that_says_so(cutt
     markup(cutting, path + "/card.docx", 503)
 
 
+def test_a_cut_page_copy_and_file_are_each_recorded_and_the_record_holds_none_of_the_cards_words(
+    cutting: OpenCutting,
+) -> None:
+    card = verified()
+    path = finished(cutting, card)
+    cutting.world.audit.records.clear()
+    markup(cutting, path)
+    assert cutting.world.audit.records == [], "only what leaves the site is recorded"
+
+    for more in ("/copy", "/card.docx"):
+        assert cutting.world.browser.get(path + more).status_code == 200
+
+    records = cutting.world.audit.records
+    assert [record.action.value for record in records] == ["cut-copied", "cut-downloaded"]
+    assert {record.cut_job for record in records} == {path.removeprefix("/cut/")}
+    written = "".join(record.to_json() for record in records).lower()
+    shown = FinishedCard.of(card, SnapshotReference.of(build_source_snapshot()))
+    for said in (SENTENCE, shown.tag, shown.title, shown.authors, shown.publication, shown.link, shown.text):
+        assert said is not None
+        assert not [word for word in re.findall(r"[a-z]{4,}", said.lower()) if word in written], said
+
+
+def test_a_cut_page_copy_or_file_that_cannot_be_recorded_is_not_given_and_says_so(
+    cutting: OpenCutting,
+) -> None:
+    card = verified()
+    path = finished(cutting, card)
+    cutting.world.audit.failing = True
+
+    copied = cutting.world.browser.get(path + "/copy")
+    file = cutting.world.browser.get(path + "/card.docx")
+
+    said = "Your card can't be opened right now. Try again in a minute."
+    assert (copied.status_code, copied.json()) == (503, {"message": said})
+    assert file.status_code == 503 and said in words(file.text)
+    assert WORD_FILE not in file.content and card.tag not in file.text
+
+
 # ------------------------------------------------------------------------------------------------
 # Deleting, and other people's jobs
 # ------------------------------------------------------------------------------------------------

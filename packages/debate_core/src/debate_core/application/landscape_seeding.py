@@ -17,6 +17,10 @@ module builds them from this machine's stores:
 * **the snapshots on the topic only through a tournament entry** are listed with how many of their
   live disclosures the entry put on the topic and how many they hold in all, so that a report on one
   says it reads part of a week (the PM's ruling of 2026-11-05);
+* **the files on the other topic** (`v1-e32-t67`) are left out. For an on-topic disclosure of a tournament
+  entry with `earlier_topic_files_set_apart`, the file's tags and headings are read for both topics'
+  `check_words`: one holding only the earlier topic's is no source here and has no disclosure, so it is in
+  no position, team count or trend. The reading counts them, with the files holding both or neither;
 * **the caselist's names** are every school a disclosure's path names, with its team codes, whatever
   the date, so that seeding can take another school's name out of a heading;
 * **its teams** come from those disclosures' paths, read by the importer's own path parser: the
@@ -34,7 +38,8 @@ is not a position); nothing here writes, logs or returns them in a `repr`.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -52,11 +57,18 @@ from debate_core.application.caselist.path_parser import (
 )
 from debate_core.application.caselist.suppression import load_suppression_state
 from debate_core.application.errors import DomainError
+from debate_core.application.landscape_late_disclosures import TopicWords, WordClass, tags_and_headings
 from debate_core.application.ports.parsed_store import DocumentRecord, ParsedStore, SourceOutcome
 from debate_core.application.ports.suppression import SuppressionList, SuppressionState
 from debate_core.arguments.landscape.seeding import SeedCard, SeedSource, SeedTeam
 from debate_core.domain.caselist import Disclosure
-from debate_core.domain.landscape import Topic, TopicMap, TournamentEntrySnapshot, first_seen_spellings
+from debate_core.domain.landscape import (
+    OtherTopicFiles,
+    Topic,
+    TopicMap,
+    TournamentEntrySnapshot,
+    first_seen_spellings,
+)
 
 __all__ = ["SeedReading", "SeedingCannotStart", "read_seed_sources"]
 
@@ -77,7 +89,7 @@ class SeedReading:
     parsed: int
     """Of those, the ones parsed into a document."""
     parsed_off_topic: int
-    """Parsed sources with no live disclosure dated inside the topic's ranges."""
+    """Parsed sources not read as the topic's: no live disclosure on it, or a file set apart."""
     sources: tuple[SeedSource, ...] = field(repr=False)
     """The parsed sources on the topic, in digest order."""
     caselist_names: dict[str, tuple[str, ...]] = field(
@@ -90,6 +102,8 @@ class SeedReading:
     """Every on-topic live disclosure of the sources read, as E30 records one, for the landscape report."""
     tournament_entry_snapshots: tuple[TournamentEntrySnapshot, ...] = ()
     """The snapshots on the topic only through a tournament entry, with their counts, in date order."""
+    other_topic_files: OtherTopicFiles | None = None
+    """The files the topic's entries set apart, counted; None when no entry sets files apart by `through`."""
 
 
 async def read_seed_sources(
@@ -148,9 +162,15 @@ async def read_seed_sources(
         )
         return resolved is not None and resolved.topic_id == topic.id
 
-    entry_snapshots = _tournament_entry_snapshots(
-        topics, topic, caselist, disclosed.values(), state, on_the_topic, through
-    )
+    earlier = topics.sets_files_apart(topic.id, caselist, through)
+    words = TopicWords(topic=topic.check_words, other=earlier.check_words) if earlier is not None else None
+
+    def read_for_words(disclosure: Disclosed) -> bool:
+        tournament = parse_disclosure_path(disclosure.path, event=topic.event).tournament
+        return topics.set_apart_from(topic.id, caselist, disclosure.provenance_date, tournament)
+
+    word_classes: Counter[WordClass] = Counter()
+    set_apart: set[str] = set()
     entries = await store.read_entries(caselist, version)
     parsed = [entry for entry in entries if entry.outcome is SourceOutcome.PARSED]
     sources: list[SeedSource] = []
@@ -172,6 +192,12 @@ async def read_seed_sources(
         record = await store.read_document(caselist, version, entry.source_sha256)
         if record is None:
             continue
+        if words is not None and any(read_for_words(disclosure) for disclosure in on_topic):
+            word_class = words.classify(tags_and_headings(record))
+            word_classes[word_class] += 1
+            if word_class is WordClass.OTHER_ONLY:
+                set_apart.add(entry.source_sha256)
+                continue
         teams = tuple(_team(disclosure.path, topic) for disclosure in on_topic)
         disclosures.extend(_disclosure(caselist, entry.source_sha256, one, topic) for one in on_topic)
         latest = max(disclosure.provenance_date for disclosure in on_topic)
@@ -188,7 +214,18 @@ async def read_seed_sources(
         caselist_names={school: tuple(sorted(codes)) for school, codes in sorted(names.items())},
         newest_disclosure=newest,
         disclosures=tuple(disclosures),
-        tournament_entry_snapshots=entry_snapshots,
+        tournament_entry_snapshots=_tournament_entry_snapshots(
+            topics, topic, caselist, disclosed.values(), state, on_the_topic, through, set_apart
+        ),
+        other_topic_files=OtherTopicFiles(
+            other_topic=earlier.name,
+            files=word_classes.total(),
+            set_apart=word_classes[WordClass.OTHER_ONLY],
+            both_topics=word_classes[WordClass.BOTH],
+            neither_topic=word_classes[WordClass.NEITHER],
+        )
+        if earlier is not None
+        else None,
     )
 
 
@@ -200,25 +237,36 @@ def _tournament_entry_snapshots(
     state: SuppressionState,
     on_the_topic: Callable[[Disclosed], bool],
     through: date | None,
+    set_apart: Collection[str],
 ) -> tuple[TournamentEntrySnapshot, ...]:
-    """Each snapshot on `topic` only through its tournament entries, with its live disclosures counted."""
-    live = [disclosure for source in sources for disclosure in live_disclosures(source, state)]
+    """Each snapshot on `topic` only through its tournament entries, with its live disclosures counted.
+
+    A file `set_apart` is the other topic's: its disclosures are in the week and not on the topic.
+    """
+    live = [
+        (disclosure, source.sha256 in set_apart)
+        for source in sources
+        for disclosure in live_disclosures(source, state)
+    ]
     found: list[TournamentEntrySnapshot] = []
-    for day in sorted({disclosure.provenance_date for disclosure in live}):
+    for day in sorted({disclosure.provenance_date for disclosure, _ in live}):
         if through is not None and day > through:
             continue
         resolved = topics.resolve(caselist, day)
         if resolved is None or resolved.topic_id != topic.id or not resolved.tournament_entries_only:
             continue
-        week = [disclosure for disclosure in live if disclosure.provenance_date == day]
+        week = [(disclosure, apart) for disclosure, apart in live if disclosure.provenance_date == day]
         found.append(
             TournamentEntrySnapshot(
                 snapshot=day,
                 tournaments=tuple(
                     entry.name for entry in topic.tournaments if entry.covers_snapshot(caselist, day)
                 ),
-                disclosures_on_topic=sum(1 for disclosure in week if on_the_topic(disclosure)),
+                disclosures_on_topic=sum(
+                    1 for disclosure, apart in week if not apart and on_the_topic(disclosure)
+                ),
                 disclosures=len(week),
+                names_withheld=any(entry.sets_apart_in(caselist, day) for entry in topic.tournaments),
             )
         )
     return tuple(found)

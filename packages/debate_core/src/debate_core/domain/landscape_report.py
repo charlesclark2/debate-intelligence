@@ -63,6 +63,7 @@ from debate_core.domain.caselist import CaselistSlug
 from debate_core.domain.enums import ProvenanceMode
 from debate_core.domain.landscape import (
     LateDisclosures,
+    OtherTopicFiles,
     PositionId,
     PositionKind,
     PositionSide,
@@ -688,6 +689,13 @@ class ReportHeader(DomainModel):
         description=(
             "The snapshot's late disclosures, for the report's line (`v1-e32-t51`); None when its range has "
             "no earlier topic of the caselist."
+        ),
+    )
+    other_topic_files: OtherTopicFiles | None = Field(
+        default=None,
+        description=(
+            "The files set apart as the earlier topic's, for the report's line (`v1-e32-t67`); None when no "
+            "tournament entry of the topic sets files apart."
         ),
     )
     provenance_mode: Literal[ProvenanceMode.FILE_IMPORT] = ProvenanceMode.FILE_IMPORT

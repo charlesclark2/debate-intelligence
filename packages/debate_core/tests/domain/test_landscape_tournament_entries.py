@@ -307,3 +307,26 @@ def test_a_malformed_entry_is_refused(bad: dict[str, Any]) -> None:
 )
 def test_tournament_text_is_reduced_to_lower_case_letters_and_digits(text: str | None, expected: str) -> None:
     assert tournament_key(text) == expected
+
+
+# ------------------------------------------------------------------------------------------------
+# An entry that sets the earlier topic's files apart (`v1-e32-t67`)
+# ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "missing", ["an earlier topic", "its check words", "the earlier topic's check words"]
+)
+def test_an_entry_sets_files_apart_only_with_an_earlier_topic_and_check_words_on_both(missing: str) -> None:
+    old = ld_topic(OLD, [("2026-09-01", "2026-10-31")]) | {"check_words": ["space col"]}
+    keyed = HARBOR | {"earlier_topic_files_set_apart": True}
+    new = ld_topic(NEW, [("2026-11-06", "2026-12-31")], keyed) | {"check_words": ["de-extinct"]}
+    whole = {"schema_version": 1, "topics": [old, new]}
+    assert TopicMap.model_validate(whole).sets_files_apart(NEW, "hsld99", date(2026, 11, 3)) is not None
+
+    if missing == "an earlier topic":
+        whole["topics"] = [new]
+    else:
+        del (new if missing == "its check words" else old)["check_words"]
+
+    assert "sets the earlier topic's files apart, which needs" in refusal(whole)

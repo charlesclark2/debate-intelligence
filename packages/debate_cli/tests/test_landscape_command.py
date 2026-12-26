@@ -3353,6 +3353,48 @@ def test_json_has_no_late_disclosures_key_when_the_range_has_no_earlier_topic(wo
 
     assert result.exit_code == ExitCode.OK, result.output
     assert "late_disclosures" not in _data(result)
+    assert "other_topic_files" not in _data(result)
+
+
+EARLY_TOURNAMENT_TOPICS = f"""\
+schema_version: 1
+topics:
+  - id: policy-earlier-topic
+    event: POLICY
+    label: Earlier policy
+    check_words: [states]
+    caselists:
+      - {{caselist: {CASELIST}, from: 2026-09-01, to: 2026-09-07}}
+  - id: policy-synthetic-topic
+    event: POLICY
+    taxonomy_version: 1.0.0
+    check_words: [single payer]
+    caselists:
+      - {{caselist: {CASELIST}, from: 2026-09-09, to: 2026-12-31}}
+    tournaments:
+      - caselist: {CASELIST}
+        name: The Lantern Classic
+        spellings: [lantern]
+        from: 2026-09-08
+        to: 2026-09-08
+        earlier_topic_files_set_apart: true
+"""
+"""synthetic26's 09-08 tournament on the taxonomy's topic early, its other files set apart (`v1-e32-t67`)."""
+
+
+def test_a_dry_runs_json_counts_the_files_set_apart_as_the_other_topics(world: SyntheticRun) -> None:
+    (world.config_dir / "topics.yaml").write_text(EARLY_TOURNAMENT_TOPICS, encoding="utf-8")
+
+    result = landscape(world, "--caselist", CASELIST, "--dry-run")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert _data(result)["other_topic_files"] == {
+        "other_topic": "Earlier policy",
+        "files": 2,
+        "set_apart": 1,
+        "both_topics": 0,
+        "neither_topic": 0,
+    }
 
 
 # ------------------------------------------------------------------------------------------------

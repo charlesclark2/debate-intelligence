@@ -16,7 +16,9 @@ only:
 * **the share** is of the snapshot's live disclosures, on any topic or none.
 * **the topic-word check** classes each source of the snapshot by the words its cards' tags and headings
   hold: this topic's, the earlier topic's, both, neither, or not parsed. The words are each topic's
-  `check_words` in `topics.yaml` unless the caller gives its own. They decide nothing.
+  `check_words` in `topics.yaml` unless the caller gives its own. They decide nothing here; since
+  `v1-e32-t67` :mod:`~debate_core.application.landscape_seeding` sorts by the same classes the files of an
+  entry that sets the earlier topic's files apart.
 
 No tournament spelling is named (the PM's Q3 ruling of 2026-11-12): only how many there are. Nothing here
 writes, logs or returns a tag, a heading, a path, a school, a team code or a tournament. The reading is
@@ -47,6 +49,7 @@ __all__ = [
     "TopicWords",
     "WordClass",
     "count_late_disclosures",
+    "tags_and_headings",
 ]
 
 
@@ -335,11 +338,11 @@ async def _word_classes_of(
     for digest in sorted(parsed):
         record = await store.read_document(caselist, version, digest)
         if record is not None:
-            classes[digest] = words.classify(_tags_and_headings(record)).value
+            classes[digest] = words.classify(tags_and_headings(record)).value
     return classes
 
 
-def _tags_and_headings(record: DocumentRecord) -> list[str]:
+def tags_and_headings(record: DocumentRecord) -> list[str]:
     """Every card's tag and the headings over it, as stored."""
     stored = record.document.get("cards")
     texts: list[str] = []

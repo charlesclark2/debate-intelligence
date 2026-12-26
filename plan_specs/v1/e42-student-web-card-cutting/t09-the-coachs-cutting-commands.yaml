@@ -101,8 +101,10 @@ spec:
       description: >-
         The read-back after dev's apply shows, as TubAccounts, one permitted read of the switch or a
         counter and one refused read of a job's record (operator).
+# ac8 passed on dev, 2026-12-26 (docs/runbooks/cut-worker.md, "What to record"). Prod's half of the
+# runbook is an operator step of v1-e42-t11 (PM, 2026-12-26).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

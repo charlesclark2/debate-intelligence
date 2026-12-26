@@ -69,7 +69,8 @@ spec:
     position is dropped, which leaves 49. If an alias collides with another position's, the
     topic keeps its own Kant position, and the report says which alias and why. No kritikal-aff
     or plan-text file is needed for this topic; without the first, the report has no breakdown
-    of kritikal affs, and says so.
+    of kritikal affs. (PM ruling 2026-12-26.) The first report goes out without a line that
+    says so; v1-e32-t68 adds one.
     **Making the report.** By hand, with docs/runbooks/landscape-report-from-the-cloud-run.md
     for hsld26, `--model-mode none` and no spending. The setting apart is new code, so the
     blocks run `uv run debate-research` from the checkout on dev, as that runbook's model run
@@ -84,6 +85,15 @@ spec:
     and, if so, saves the whole bundle first (PM ruling 2026-12-26). The copy names schools, so
     it stays out of the repository, in a place that a removal and the annual purge reach, and
     the runbook names that place.
+    **The first report is published** (operator record, 2026-12-26). There was no older report
+    of that week to save. The dry run resolved military AI 1.0.0 on the 2026-12-22 snapshot:
+    1,064 sources, 16,458 cards, 43 positions in the report, no model call and nothing for the
+    name scan. Of the 1,074 files it sorted, 10 were set apart as the other topic, 6 hold both
+    topics' words and stay, and 368 hold neither and stay. That is under the 15 at which the PM
+    would have ruled again on the words. The publish uploaded 8 files and refused none. The
+    taxonomy's ids are locked in config/landscape/released.yaml. **What is left** is the
+    2026-12-29 snapshot: the task stays InProgress until Thursday 2026-12-31, when that week is
+    published by hand if Wednesday's run published it as de-extinction.
     **A new run image is optional.** The weekly run reads these files from its image. With
     today's image, the run of 2026-12-30 counts 2026-12-29 as de-extinction, the new topic's
     files among it, and may publish that. The PM accepts that mislabeled week (2026-12-26): the

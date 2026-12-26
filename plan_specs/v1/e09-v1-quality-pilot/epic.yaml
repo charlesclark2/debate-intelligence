@@ -1446,5 +1446,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t63-a-newer-models-cards-pass-for-students
+    - id: t64
+      kind: Task
+      name: 'A site''s account name, such as admin, is never a verified author'
+      description: >-
+        A login or role name that a site puts in the author's place is never marked as a
+        verified author.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t64-an-account-name-is-not-a-verified-author.yaml
+        goalRef: v1-e09-t64-an-account-name-is-not-a-verified-author
+      dependsOn:
+      - t59
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t64-an-account-name-is-not-a-verified-author reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t64-an-account-name-is-not-a-verified-author
 status:
   phase: Pending

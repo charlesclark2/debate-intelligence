@@ -1551,7 +1551,9 @@ real run, in a window with no leftover `DEBATE_*` override.
    caselist, so before item 7 every directory reads `not yet superseded` (prod's dry run of
    2026-11-03, on `docx-7`, with `docx-6` the newest there). These are the five versions, 20
    directories, of that dry run.
-11. **Step 12**, the request to school IT, with prod's hostnames only.
+11. **Step 12**, the request to school IT, with prod's hostnames only. **Done 2026-12-26:** the coach
+    says that school IT has already unblocked the tub, so nothing is sent unless prod's sign-in page is
+    blocked on a school Chromebook in the beta.
 12. **The coach creates the beta's prod accounts.** `v1-e39-t38` replaced prod's cookie keys on 2026-12-25,
     which this waited for ([the section](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38)).
     The coach's own prod account was made on 2026-12-25, before that; no tester's is. The two debaters
@@ -1609,7 +1611,8 @@ the record says what they show. Each item below is one row of the beta's table i
 **On a real school Chromebook**, on the school's network (moved here from `v1-e39-t06`, which had no
 Chromebook on 2026-10-21):
 
-5. Sign in.
+5. Sign in, on the school's network. No record says that prod's
+   addresses were opened on a school Chromebook before. If the page is blocked or has no styles, send [step 12](#step-12--the-web-filter-request-to-school-it)'s request.
 6. Search for words in a tag, an author or a card's text; filter by event, caselist and side.
 7. The result count above the results (`v1-e39-t11`).
 8. Open a card. Its provenance line is on the card page.

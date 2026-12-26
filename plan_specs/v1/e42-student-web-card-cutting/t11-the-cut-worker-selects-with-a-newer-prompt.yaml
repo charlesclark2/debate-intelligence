@@ -66,6 +66,11 @@ spec:
     with, and v1-e42-t04's flag on `tub cutting on` confirms that check. When both environments
     are done, the condition in v1-e42-t04, the runbook and ADR-0021 is marked as met, with the
     date.
+    (PM amendment 2026-12-26.) **Prod's half of v1-e42-t09 is an operator step here.** That task
+    closed when dev was applied and read back. Prod still needs the same five changes, by the
+    runbook's "The coach's cutting commands, and their permissions": the plan, the PM's reading,
+    the apply and the read-back. They may be done after any promotion that carries v1-e42-t09,
+    and at the latest before prod's worker is deployed. They turn nothing on.
     **If a typed version is what passes** (PM amendment 2026-12-26). This was a question for the
     session's report, and v1-e09-t56's work since answers most of it. card.select 1.4.0 missed
     there on 2026-12-26, so none is ready to pin, and this says what to build if one ever is.
@@ -126,11 +131,11 @@ spec:
         what would not and stops for the PM.
     - id: ac3
       description: >-
-        Dev's worker is deployed from a build that has v1-e42-t03, v1-e09-t43,
-        v1-e42-t13's pins and this task, and the runbook's check shows what it selects
-        with; then prod's
-        worker is deployed and checked the same way, after a promotion (operator). No
-        student has web cutting before both are done.
+        Dev's worker is deployed from a build that has v1-e42-t03, v1-e09-t43, v1-e42-t13's
+        pins and this task, and the runbook's check shows what it selects with. Then, after
+        a promotion, prod has v1-e42-t09's permissions applied and read back, and prod's
+        worker is deployed and checked the same way (operator). No student has web cutting
+        before both are done.
     - id: ac4
       description: >-
         Where a typed version is pinned, a job with no type, or with one it does not guide,

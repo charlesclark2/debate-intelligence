@@ -1,0 +1,85 @@
+# TASK v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted - A landscape report says when it has no breakdown of kritikal affirmatives
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "A landscape report says when it has no breakdown of kritikal affirmatives"
+spec:
+  # Filed by the PM, 2026-12-26, from question 3 of v1-e32-t67's report. The PM ruled that the first
+  # military AI report goes out without the line.
+  description: >-
+    A topic with no file in config/landscape/kritikal_affs has no breakdown of kritikal
+    affirmatives, and report.md leaves the section out without a word. A reader can take that to
+    mean nobody runs one. For such a topic the report prints the section's heading and one line:
+    this topic's kritikal affirmatives are not counted apart, and their rounds are among the
+    others. A topic that has the file is unchanged, and so is its line for no rounds, which is a
+    real zero. The session checks the wording against where those rounds are really counted.
+    The line shows only in a report made after this change. Published reports are not made again
+    for it. No proposal is needed.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.domain
+      - debate_core.application
+      - debate_core.arguments
+      - packages/debate_core/tests
+      - docs/guides
+    forbidden:
+      - "A report's counts or positions changed"
+      - "A kritikal-aff file written for a topic"
+      - "A published report made again for this line alone"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t67-ld-landscape-report-on-military-ai
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A report on a topic with no kritikal-aff file has the heading and the line, and one
+        on a topic with the file is byte for byte as before, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The taxonomy guide says what the line means and which topics show it.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    A report on a topic with no kritikal-aff file says that it has no such breakdown.
+  goalRef:
+    name: v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted
+  graph:
+    nodes:
+      - id: a-report-says-when-kritikal-affs-are-no
+        kind: Task
+        name: Kritikal line
+        description: >-
+          A report on a topic with no kritikal-aff file says that it has no such
+          breakdown.
+        estimatedEffort: 1h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Kritikal line checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, landscape and (render or report)]
+status:
+  phase: Pending

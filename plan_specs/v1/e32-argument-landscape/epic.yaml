@@ -1470,5 +1470,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e32-t67-ld-landscape-report-on-military-ai
+    - id: t68
+      kind: Task
+      name: 'A landscape report says when it has no breakdown of kritikal affirmatives'
+      description: >-
+        A report on a topic with no kritikal-aff file says that it has no such breakdown.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t68-a-report-says-when-kritikal-affs-are-not-counted.yaml
+        goalRef: v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted
+      dependsOn:
+      - t67
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted
 status:
   phase: Pending

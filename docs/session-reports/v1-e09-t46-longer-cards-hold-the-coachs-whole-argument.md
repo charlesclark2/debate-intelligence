@@ -644,9 +644,27 @@ Each cap was checked first against the budget guard's worst case, and no call wa
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
 **Notes:**
+
+**ACCEPTED (complete).** Read at `73248f3`. No arm meets the pass rule, so the task closes with the second look switched off, as the third ruling said. That is a finished task: the proposal, the rulings, the build and three arms read once.
+
+What I checked:
+
+* **The step is off for every caller.** Only the evaluation passes `extend_version`. The command line's and the worker's `CardSelector` do not, and no file of the command line, the workers or the API changed. With it off, no call is added or changed. The replays of the three baseline samples need the saved answers on the operator's Mac, so for those I rely on the session's own run.
+* **The rule was not touched.** `second_look_rule.py` is as committed in `482e9d4`, before any recording.
+* **The figures hold.** I ran the rule on the nine committed reports and worked out the averages again with separate code. Both agree with this report for all three arms, each card's table and the $2.74. The first cuts equal the baseline reports' on 59 of 60 cuts, and the 60th is the refused `pf-024`.
+* **`card.extend` 1.1.0 differs from 1.0.0 by the one approved sentence,** besides its version and changelog. 1.0.0's file and lock entry have not changed since its release in `aa1e103`.
+* **`evaluation_only` does what this report says.** No pin, route or default moved. The gate passes against `main` as it is today, without the list, and still refuses a moved `card.select` pin.
+* **Nothing private is in the branch.** The reports hold counts, scores, case ids and kinds of source. I found no card text, source, author, address or home folder path. No run of five words is shared with a tag, need or cite in the public test files.
+* **On today's dev (`58456ed`) it merges with no conflict.** 4,522 tests passed there: the evaluation, evidence, model, command line, worker, spec and gate tests. Lint, format, import rules, specs, links and the docs index are clean.
+
+Rulings on what is left:
+
+* **The step's code, both prompt versions and the reports stay,** off. `v1-e09-t56` may try the step on Sonnet 4.6. That needs its own rule, fixed first.
+* **The near miss is not a pass.** Leaving out `ld-017` would put both Sonnet 5.6 arms inside condition 2, but that was seen afterwards. A changed label gives a new reading, not a new verdict.
+* **I will raise the three labels (`ld-016`, `ld-003`, `ld-017`) with Charlie** for `v1-e09-t39`.

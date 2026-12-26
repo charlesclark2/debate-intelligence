@@ -28,6 +28,25 @@
 |---|---|---|
 | | | |
 
+### The bill reading (ac1), 2026-12-26
+
+The operator read November 2026, the last full month, as `debate-admin` with six read-only Cost Explorer
+requests. The amounts are not recorded here, because the repository is public. The bill's parts agreed
+with its total.
+
+* **Hosting is over the $13 estimate and inside $50.** With the lines November could not test added, it is
+  also under the $35 at which the PM rules on the split, even if every untagged charge that could be ours is
+  counted.
+* **S3 is the line that is over its estimate.** The reading did not split it into storage, requests and
+  transfer, so the cause is not known.
+* **The encryption keys match:** the five in Terraform were all on the bill.
+* **Lines November could not test:** the cut worker in both environments, the weekly landscape stage, and
+  prod's search index in use.
+* **The weekly run's Fargate charge carries no tag,** so a tag filter alone misses it. The environment
+  budgets filter on that tag.
+* **Most untagged spend is not ours.** Nothing in `infrastructure/` creates it.
+* `debate-dev` can read Cost Explorer, so the report needs no admin profile.
+
 ## Files changed
 
 <!-- Group by package or directory; one line on why each group changed. -->

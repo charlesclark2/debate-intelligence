@@ -235,14 +235,20 @@ provider, key or policy, and they reach the command line and web cutting togethe
 
 1. **After v1.1.0, prod's baseline moves to version 2 of the golden set,** promoted by itself
    ([below](#moving-the-baseline-to-a-new-golden-set)). **Done on 2026-12-25** (#1131).
-2. **Then card.select 1.1.1 is measured with card.markup 2.0.0.** 1.1.1 is 1.1.0 plus the rule that a card is one
-   continuous passage. The same recordings serve the cut worker's newer card.select (`v1-e42-t11`), so they are made once.
-   The dev split is recorded and read first, then held-out once, into one cassettes root, and a replay of `all` makes the
-   one report ([above](#making-the-candidates-report)).
+2. **card.select 1.1.1 with card.markup 2.0.0 failed the gate on 2026-12-25** (`v1-e09-t49`), and nothing is pinned.
+   Held-out selection F1 fell from 0.688 to 0.600, and LD came to 0.653, under its floor of 0.66. Both are the cut's.
+   Underline recall passed everywhere.
+3. **card.markup 2.0.0 is measured on prod's own card.select 1.1.0 cuts** (`v1-e09-t55`). It could be pinned by itself.
+4. **A card.select that cuts one passage and passes on Sonnet 4.6** is looked for (`v1-e09-t56`). The cut worker, and so
+   students' web cutting, waits for it (`v1-e42-t11`).
 
-**Read the underlining density beside that result.** card.markup 2.0.0 underlined 0.55 of a cut on average on the dev
-cards, where the coach underlined 0.35 of the same cuts and calls about half of a card usual. More underlining raises
-recall, which the gate checks, and no gate rule checks the amount. A pass alone does not show better underlining.
+**Read the underlining density beside any result with card.markup 2.0.0.** On the 30 golden cards it underlined 0.58 of a
+cut on average in `v1-e09-t49`, where the coach underlined 0.32 of the same cuts and calls about half of a card usual. More
+underlining raises recall, which the gate checks, and no gate rule checks the amount. A pass alone does not show better
+underlining, so the coach reads it before a pin.
+
+**Work out the cap from the worst case.** The budget guard admits a call only when its worst case fits under what is left,
+so a cap set from the expected cost can stop a recording partway, as `v1-e09-t49`'s did.
 
 ## Promoting a typed card.select version
 

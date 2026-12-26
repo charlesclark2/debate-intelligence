@@ -27,11 +27,12 @@ a job did not spend, so every cut would count at $0.75.
 between a card's first and last words, which NSDA and WDCA rules do not allow.
 
 **Before a student gets cutting in either environment, and before it is turned on in prod, the worker must also
-select with a `card.select` version newer than 1.1.0** (the PM's rulings of 2026-12-25). Many 1.1.0 cuts come out
-far too long to use, and
+select with what `v1-e09-t56` finds, never with `card.select` 1.1.0** (the PM's rulings and the coach's answer of
+2026-12-25). Many 1.1.0 cuts come out far too long to use, 1.1.1 failed the promotion gate, and
 [`v1-e42-t11`](../../plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml)
-brings the newer version. Until then the coach alone may turn cutting on in dev to try it, on a build that has
-`v1-e09-t43`, with nobody in the `card-cutting` group. Those cards are a check, not cards to use. Turn it off after.
+brings the one that passes. There is no date for it. Until then the coach alone may turn cutting on in dev to try it,
+on a build that has `v1-e09-t43`, with nobody in the `card-cutting` group. Those cards are a check, not cards to use.
+Turn it off after.
 
 ## What this builds
 

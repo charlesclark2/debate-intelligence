@@ -34,6 +34,10 @@ spec:
     content filter beyond the model's own refusals (Q12). The coach's note to the activities
     director and IT says so, and the coach reads a sample of the testers' cards and decides whether
     the team needs a filter.
+    (PM, 2026-12-25.) **No date.** The coach chose that day to wait for a better passage
+    selection than prod's before any student cuts on the web, so this task waits for v1-e42-t11,
+    and through it for v1-e09-t56. The rest of the pilot, search, Copy card and download, does
+    not wait for it.
   priority: 2
   constraints:
     packages:

@@ -50,7 +50,8 @@ spec:
     place: stretching phrases to whole sentences adds underlining and can fill a cut. So this
     task waits for its result. If dev moves to that pair, the new version starts from it, with
     the step on; if not, it starts from 2.0.0. It also waits for v1-e09-t46, whose step makes
-    some cuts longer, and for v1-e09-t49, which decides what prod's candidate is. Its cuts are
+    some cuts longer, and for v1-e09-t55, which decides whether
+    prod moves to 2.0.0 (v1-e09-t49's pair failed the gate on its cuts and pinned nothing). Its cuts are
     those dev makes by then, and the baseline is marked up on the same cuts.
     **What it reaches.** Three samples an arm on dev, then the best arm on held-out, as in
     v1-e09-t26. Dev moves only on the PM's ruling. The proposal says what prod and students' web
@@ -87,7 +88,7 @@ spec:
       name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
       relation: dependsOn
     - kind: TaskRef
-      name: v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0
+      name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

@@ -15,9 +15,12 @@ added, each on the coach's word. Dev has four uniqueness cards, up from one, and
 split was committed before any score on the new cards. No model was called and nothing was recorded.
 
 Saved answers are scored again for the five cards whose labels alone changed, and the recordings still needed are priced
-by the guard: 14 cards, about $2.30 for dev's state and $2.20 to $2.70 for prod's, three samples each. Both approved caps hold.
-**The task waits for the PM to read the two recording blocks.** The Goal stays InProgress until the PM says whether the
-recordings belong to this task.
+by the guard: about $1.52 for dev's state on the dev split and $2.20 to $2.70 for prod's, three samples each. The PM approved both, with
+their caps, and ruled that they belong to this task.
+
+**The session stopped for the PM on 2026-12-26: cards that are already public may carry a person's name or a cutter's mark in their
+cites.** See [the cite check](#the-cite-check-the-pm-asked-for). The Goal stays InProgress. This branch does not merge until
+`v1-e09-t58`'s six answers on version 2 are recorded, and the PM says when.
 
 ## Plan nodes
 
@@ -154,6 +157,37 @@ version 2 as current now name version 3, one of them the promotion check's: prod
    `ld-4b1b2f9cb5` only after the coach approves the lines.
 9. One fetch of each page, with one retry for a server error. The split is committed before any score exists.
    Then version 3 is listed and the guard prices the recordings on dev's current code. Nothing is recorded.
+
+The PM's rulings on `b138d68`, 2026-12-26:
+
+10. Version 3's 42 cases, the split and `website_lines`' extra refusal are accepted.
+11. Dev's state is recorded on the dev split alone, and prod's on both. The caps stand. Nothing scores dev's state on version 3's held-out
+    cards before `v1-e09-t63`, not from saved answers either.
+12. The six recordings are committed in this task. It names no promoted report and changes no floor. It proposes version 3's floors, and says whether a
+    promotion that carries version 3 and changes no prompt or pin passes the gate.
+13. This branch merges only after `v1-e09-t58`'s six answers on version 2 are recorded.
+14. The importer's rule for marks goes to another task. Every cite in the golden cards is checked first, and a mark found in a public card
+    stops the session.
+
+**Scores of dev's state on version 3's held-out cards that were made before ruling 11:**
+
+* **`pf-001`, three saved answers.** I scored them for the labels' effect, and the three rows were in `docs/data` from `7621761` to `b138d68`. I had seen
+  them. They are out of the page now, but not out of the branch's history, which has not been pushed.
+* **All 15 held-out cards, in files nobody has opened.** My price rehearsals ran `--split all` with a stand-in for the model, and the script scored the
+  whole run. The saved answers for the unchanged cards are real, and those for the new ones are not. The files are in four folders in this session's scratch
+  folder, with one more file that holds the `pf-001` rows for every report. None is in the repository.
+
+### The cite check the PM asked for
+
+A script read all 48 cites in the two golden sets, in both files that hold each one, and printed shapes and ids only. The words themselves are in no file and no message of mine.
+
+* **A mark after a comma: none.** The two found at import are already `Redacted`.
+* **Another shape: 10 cards, all public now.** Their cites end in a word or letters after the closing bracket or the link: `ld-006`, `ld-009`, `pf-004`,
+  `pf-008`, `pf-010`, `pf-011`, `pf-026`, `pf-027`, `pf-035` and `policy-015`. In `ld-009`, `pf-004`, `pf-011`, `pf-026` and `pf-027` the word is in the computer's
+  list of names, though `ld-009`'s is an ordinary word too. `pf-008`'s stands behind `//`, the team's own form for a mark, and is longer than the importer's rule looks for.
+* **Two more to look at:** `pf-021` has two lower-case letters inside its closing bracket, and `pf-024` has a symbol there.
+* **Only the coach can say what each one is.** I judged them by shape and by word lists.
+* **No score depends on a cite,** so correcting one changes neither version 3's digest nor a recording.
 
 ### What is built
 
@@ -311,18 +345,18 @@ the likeliest to drop out, judging by the site.
 ### Recordings version 3 needs, priced by the guard
 
 **How it was priced.** I ran the real recording command offline, on the branch as it is on dev today, with a stand-in for the model. It
-copied the saved answers as the real run will, and the guard's own `RoutePricing` priced each call that was left. In each of the
-four samples I ran, dev's three and one of prod's, those calls were for 14 cards: `ld-003`, `ld-013`, `pf-022` and the eleven added.
+copied the saved answers as the real run will, and the guard's own `RoutePricing` priced each call that was left. Prod's are for
+14 cards: `ld-003`, `ld-013`, `pf-022` and the eleven added. Dev's, on the dev split, are for the ten of those on dev.
 
-| Per sample | Dev's state | Prod's state |
+| Per sample | Dev's state, dev split | Prod's state, both splits |
 |---|---|---|
-| Expected spend, from the saved answers' token counts | $0.77 | $0.74, or $0.90 with two repairs |
-| Dearest call when the cut is about the coach's: `ld-025`'s selection | $0.31 | $0.46 |
-| Dearest call of all: the repair of an underlining over `ld-025`'s whole page | $0.39 | $0.58 |
-| Expected spend and the dearest call of all | $1.16 | $1.48 |
+| Expected spend, from the saved answers' token counts | $0.51 | $0.74, or $0.90 with two repairs |
+| Dearest call when the cut is about the coach's: the selection on the longest page | $0.26 | $0.46 |
+| Dearest call of all: the repair of an underlining over that whole page | $0.32 | $0.58 |
+| Expected spend and the dearest call of all | $0.83 | $1.48 |
 | **Approved cap** | **$1.60** | **$2.00** |
-| The 28 first calls at their ceilings, no repair | $5.15 | $7.73 |
-| The same with every underlining repaired | $7.85 | $11.73 |
+| Every first call at its ceiling, no repair (20 calls, 28 calls) | $3.58 | $7.73 |
+| The same with every underlining repaired | $5.47 | $11.73 |
 
 **Both caps hold,** so neither needs the higher limit. The guard asks one call at a time and refuses any call whose ceiling could pass the
 cap, so the cap is the most a sample can spend: $4.80 and $6.00 for all three. The last two rows cannot be spent.
@@ -332,10 +366,10 @@ version 2 sample of that number. Prod's are 1 to 3, and the 27 cards not asked a
 
 ## Operator follow-ups
 
-**Neither block runs before the PM approves it.** Both call models and cost money. Each checks the AWS sign-in and dev's budget first,
+**The PM approved both blocks on 2026-12-26,** the first on the dev split alone. Both call models and cost money. Each checks the AWS sign-in and dev's budget first,
 records three samples, replays each one free, and writes the reports into this worktree for me to commit.
 
-**1. Dev's state.** About 15 minutes and $2.30, with a cap of $1.60 a sample.
+**1. Dev's state.** About 10 minutes and $1.52, with a cap of $1.60 a sample.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
@@ -351,10 +385,10 @@ else
     if [ "${B%% *}" != ok ]; then echo "STOP before sample ${N}: dev has under 1.60 USD left [${B}]"; break; fi
     O=${T}/dev-state/sample-${N}/cassettes
     P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
-    R=(uv run --frozen scripts/run_card_span_eval.py --split all --select-version 1.4.0 --markup-version 2.2.0 --whole-sentences --sample ${N} --cassettes ${O} --detail ${T}/detail)
-    "${R[@]}" --model-mode record --max-cost 1.60 "${P[@]}" --reuse ${H}/t26-markup-2.2.0/sonnet-5-6-dev-sample-${N}/cassettes --reuse ${H}/t45-whole-sentences/sample-${N}/cassettes && "${R[@]}"
+    R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.2.0 --whole-sentences --sample ${N} --cassettes ${O} --detail ${T}/detail)
+    "${R[@]}" --model-mode record --max-cost 1.60 "${P[@]}" --reuse ${H}/t26-markup-2.2.0/sonnet-5-6-dev-sample-${N}/cassettes && "${R[@]}"
     X=$?
-    echo "dev's state, sample ${N}: exit=${X}"
+    echo "dev's state, dev split, sample ${N}: exit=${X}"
     [ ${X} = 0 ] || break
   done
 fi

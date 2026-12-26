@@ -73,32 +73,37 @@ whole sentences.
 * **The answers for `ld-017` that rise are prod's kind,** which already ran past the old end. Dev's three stop far earlier, so the
   longer label lowers them.
 * **`pf-026` falls** because the answers take in the examples the coach's rule now leaves out.
-* **Every committed version 2 report was read, not only these.** That is 108 saved answers, and they move the same way: `ld-016`'s selection F1
-  rises in all 23, `pf-010`'s in all 23 and `pf-001`'s in 14 of 16; `ld-017`'s falls in 20 of 23 and `pf-026`'s in 21 of 23. Several reports are
-  replays of one recording, so these are not 108 independent answers.
+* **`pf-001` is held-out, so only prod's answer is here.** Dev's state has no held-out figures on version 3 until `v1-e09-t63` records them.
+* **On the four dev cards every committed version 2 report was read, not only these.** That is 92 saved answers, and they move the same way: `ld-016`'s
+  and `pf-010`'s selection F1 rise in all 23, `ld-017`'s falls in 20 of 23 and `pf-026`'s in 21 of 23. Several reports are replays of one
+  recording, so these are not 92 independent answers.
 
-To run it again, on the Mac that holds the saved answers (a few seconds):
+To run the four dev cards again, on the Mac that holds the saved answers (a few seconds). Do not add a held-out card: the command scores every
+state's answers, dev's among them.
 
 ```zsh
-.venv/bin/python -m tests.evals.card_spans.label_effect --card ld-016 --card ld-017 --card pf-001 --card pf-010 --card pf-026
+.venv/bin/python -m tests.evals.card_spans.label_effect --card ld-016 --card ld-017 --card pf-010 --card pf-026
 ```
 
 ### Recordings version 3 still needs
 
-None is made yet. The PM approves the caps and the coach records. Each needs 14 cards: `ld-003`, `ld-013` and `pf-022`, whose tags are new,
-and the eleven added. `--reuse` copies every other saved answer.
+None is made yet. The PM approved both on 2026-12-26, with their caps, and the coach records. Prod's needs 14 cards: `ld-003`, `ld-013` and
+`pf-022`, whose tags are new, and the eleven added. Dev's needs the ten of them that are on dev. `--reuse` copies every other saved answer.
 
 | Baseline | Samples | Expected | Cap a sample | Dearest single call, as the guard prices it |
 |---|---|---|---|---|
-| Dev's: card.select 1.4.0 on Sonnet 5.5 at high, card.markup 2.2.0 on Sonnet 5.6 at medium, whole sentences | 3 (numbered 4 to 6, as the saved answers they reuse) | about $0.77 a sample, $2.30 in all | $1.60 | $0.39 |
-| Prod's: card.select 1.1.0 and card.markup 2.0.0 on Sonnet 4.6 | 3 | about $0.74 a sample, or $0.90 with two repairs; $2.20 to $2.70 in all | $2.00 | $0.58 |
+| Dev's: card.select 1.4.0 on Sonnet 5.5 at high, card.markup 2.2.0 on Sonnet 5.6 at medium, whole sentences | 3, on the dev split alone (numbered 4 to 6, as the saved answers they reuse) | about $0.51 a sample, $1.52 in all | $1.60 | $0.32 |
+| Prod's: card.select 1.1.0 and card.markup 2.0.0 on Sonnet 4.6 | 3, on both splits | about $0.74 a sample, or $0.90 with two repairs; $2.20 to $2.70 in all | $2.00 | $0.58 |
 
-The expected costs come from the token counts of the saved answers, fitted to the 14 cards' lengths. A dearest call is the repair of an
-underlining whose cut is `ld-025`'s whole page, the longest of the 14, with every output token used.
+The expected costs come from the token counts of the saved answers, fitted to these cards' lengths. A dearest call is the repair of an
+underlining whose cut is the longest page of all, with every output token used: `pf-022`'s for dev's, and `ld-025`'s for prod's.
+
+**Dev's state has no held-out figures on version 3 until `v1-e09-t63` records them.** That task allows its candidate, which is dev's state, one
+held-out look, after its pass rule is committed. So nothing here scores dev's state on a held-out card.
 
 **In prod's three samples, the 27 cards not recorded again hold one saved answer, copied into each.** Only the 14 recorded cards have
 three answers of their own. So never average the three samples over the whole set, and never read their agreement on the 27 as a
-steady result: compare the 27 on one sample, and the 14 on three. Dev's 27 have three answers of their own.
+steady result: compare the 27 on one sample, and the 14 on three. In dev's state every dev card has three answers of its own.
 
 **Once version 3 is on `main`, no card change can be promoted until prod's baseline and its floors move to it too.** The gate refuses to compare across versions. The steps are
 in the [promotion runbook](../runbooks/prompt-promotion.md#moving-the-baseline-to-a-new-golden-set).

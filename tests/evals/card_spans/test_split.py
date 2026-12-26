@@ -71,7 +71,7 @@ RULED_DEV: Final = frozenset(
     }
 )
 
-ADDED_HELD_OUT: Final = frozenset({"ld-022", "ld-025", "policy-020", "policy-022"})
+ADDED_HELD_OUT: Final = frozenset({"ld-022", "policy-020", "policy-022"})
 ADDED_DEV: Final = frozenset(
     {"ld-020", "ld-021", "ld-023", "ld-024", "policy-018", "policy-019", "policy-021"}
 )

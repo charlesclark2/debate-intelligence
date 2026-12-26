@@ -1,6 +1,6 @@
 # Card span evaluation
 
-card.select 1.4.0, card.markup 2.2.0, model.repair 1.0.0 on `anthropic.claude-sonnet-4-6` (provider `bedrock`, route `complex_reasoning`, max_tokens 16384, effort the model's default, temperature the route's default). card.select on a route of its own: `claude-sonnet-5-5` (provider `anthropic_api`, max_tokens 16384, effort high). card.markup on a route of its own: `claude-sonnet-5-6` (provider `anthropic_api`, max_tokens 16384, effort medium). Split `dev`, mode `replay`, 2026-12-26, commit `1a546d0756fe`. Written by `scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.
+card.select 1.4.0, card.markup 2.2.0, model.repair 1.0.0 on `anthropic.claude-sonnet-4-6` (provider `bedrock`, route `complex_reasoning`, max_tokens 16384, effort the model's default, temperature the route's default). card.select on a route of its own: `claude-sonnet-5-5` (provider `anthropic_api`, max_tokens 16384, effort high). card.markup on a route of its own: `claude-sonnet-5-6` (provider `anthropic_api`, max_tokens 16384, effort medium). Split `dev`, mode `replay`, 2026-12-26, commit `b3e2407a9321`. Written by `scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.
 
 Explanations shortened: 0 answers whose only fault was a too-long explanation, kept with no repair (rule revision 1).
 

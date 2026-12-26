@@ -3,13 +3,13 @@
   "run": {
     "mode": "replay",
     "split": "dev",
-    "split_digest": "2e57f8f93f1c6fdbe74fe54ee3784d849304fbf9bbc21235d2dd2c0b2e4dafe6",
+    "split_digest": "1da0be45902bd0fc21a5e1bc5e13f3c588f94e757c90d36fdc1ce42248d1ae3f",
     "route_name": "complex_reasoning",
     "date": "2026-12-26",
-    "commit": "1a546d0756fe08f36c65808c364104a4a180199f",
+    "commit": "b3e2407a9321b573a7a4b38f97391d2f7710cfcb",
     "markup_snap_and_merge": "1",
     "sample": 4,
-    "golden_set": "2ea34ae15601fa73cd1cc38c176be7e75193580f068b750b0f9ee28790e1ee84",
+    "golden_set": "1d3ffa966fc1e2f4f28414f3870079069a33801ed914072f22717dae33b075e4",
     "markup_sentence_rule": "1",
     "whole_sentences": true,
     "long_explanations": {

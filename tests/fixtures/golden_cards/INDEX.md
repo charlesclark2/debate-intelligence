@@ -28,7 +28,6 @@ edit it by hand. The research need is the card's tag, which says what the card i
 | `ld-022` | LD | 2025-26 | news | short | no | High rates result in hothouse earth -- extinction |
 | `ld-023` | LD | 2025-26 | news | short | no | New health care spending trades-off with new defense spending |
 | `ld-024` | LD | 2024-25 | think tank | multi-paragraph | no | Additionally, inequality in the United States is high and continues to rise |
-| `ld-025` | LD | 2026-27 | unknown | multi-paragraph | no | 6. Foucault’s ethics doesn’t need uncaused free will. Power is never “a deterministic system”; wherever there is power there is resistance, and governing people means they can question the reasons they are given. That questioning is our advocacy. |
 | `pf-001` | PF | 2024-25 | news | short | yes | 3. T: Without commitments to Taiwan, the US can strengthen allied commitments |
 | `pf-003` | PF | 2024-25 | think tank | short | yes | Piracy at maritime chokepoints threatens global commerce and undersea cables---it already ties down the world's navies |
 | `pf-004` | PF | 2025-26 | think tank | multi-paragraph | yes | China’s investment of Africa consistently traps countries in debt, causing financial troubles and widespread instability. |
@@ -57,7 +56,7 @@ edit it by hand. The research need is the card's tag, which says what the card i
 | `policy-021` | Policy | 2025-26 | think tank | short | no | No AFF Uniqueness – U.S. is acquiring Icebreakers from Finland |
 | `policy-022` | Policy | 2026-27 | unknown | short | no | ACA Subsidy cuts will be reversed - Dems will make a deal with Trump |
 
-42 cases.
-By event: Policy 13, LD 15, PF 14.
-By source type: news 11, think tank 19, government 1, journal 2, unknown 9.
-Retired: ld-001, ld-002, ld-004, ld-005, ld-008, ld-010, ld-011, ld-012, ld-014, ld-018, pf-002, pf-005, pf-006, pf-007, pf-009, pf-012, pf-013, pf-015, pf-016, pf-017, pf-018, pf-019, pf-020, pf-023, pf-025, pf-028, pf-029, pf-030, pf-031, pf-032, pf-034, pf-036, policy-001, policy-004, policy-007, policy-008, policy-009, policy-010, policy-012, policy-013, policy-017.
+41 cases.
+By event: Policy 13, LD 14, PF 14.
+By source type: news 11, think tank 19, government 1, journal 2, unknown 8.
+Retired: ld-001, ld-002, ld-004, ld-005, ld-008, ld-010, ld-011, ld-012, ld-014, ld-018, ld-025, pf-002, pf-005, pf-006, pf-007, pf-009, pf-012, pf-013, pf-015, pf-016, pf-017, pf-018, pf-019, pf-020, pf-023, pf-025, pf-028, pf-029, pf-030, pf-031, pf-032, pf-034, pf-036, policy-001, policy-004, policy-007, policy-008, policy-009, policy-010, policy-012, policy-013, policy-017.

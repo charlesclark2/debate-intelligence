@@ -138,7 +138,7 @@ def test_version_2_is_version_1_with_five_held_out_cards_changed_and_no_case_mov
     assert read_card_types(second.card_types)["ld-019"].card_type == "uniqueness"
 
 
-def test_version_3_is_version_2_with_eight_cards_repaired_eleven_added_and_no_case_moved() -> None:
+def test_version_3_is_version_2_with_eight_cards_repaired_ten_added_and_no_case_moved() -> None:
     second, third = golden_set_files(2), golden_set_files(3)
     before, after = read_split(second.split), read_split(third.split)
     old = {case.case_id: case for case in second.cases()}
@@ -147,7 +147,7 @@ def test_version_3_is_version_2_with_eight_cards_repaired_eleven_added_and_no_ca
 
     assert {case_id: after[case_id] for case_id in before} == before
     assert {case_id: types_after[case_id] for case_id in types_before} == types_before
-    assert len(set(new) - set(old)) == 11
+    assert len(set(new) - set(old)) == 10
     assert all(new[case_id].selection_origin != TOOL_CUT for case_id in set(new) - set(old))
     asked_again = {case_id for case_id in old if old[case_id].research_need != new[case_id].research_need}
     relabelled = {case_id for case_id in old if old[case_id].coach != new[case_id].coach}

@@ -5,6 +5,8 @@
 
 * **1.7.0 fails conditions 1, 4, 5 and 8.** It gains too little on the longer cards and makes the shorter ones worse.
 * **1.8.0 fails conditions 4 and 8.** It meets every condition on the longer cards, but the shorter ones get worse and `policy-011` is cut too short.
+* **1.8.0's gain is not proof that its length line works.** The line was never tested without the examples, and most of the gain is two cards, `ld-017` and `pf-024`.
+* **The uniqueness paragraph is not settled either way.** There is one dev uniqueness card. The paragraph stays unused until there are more.
 
 ## How it was done
 

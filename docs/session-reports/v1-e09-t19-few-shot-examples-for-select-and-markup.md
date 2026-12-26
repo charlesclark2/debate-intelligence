@@ -6,11 +6,11 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t19-few-shot-examples-for-select-and-markup` |
-| Session status | IN PROGRESS: the cuts are recorded and read, neither arm passes, and the PM rules on closing <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: closed as a recorded miss by the PM's ruling of 2026-12-26 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Neither arm passes the rule, so nothing is marked up and held-out is untouched.** Dev stays on `card.select` 1.4.0, and nothing is pinned.
+**Closed as a recorded miss.** Neither arm passes the rule, so nothing is marked up and held-out is untouched. Dev stays on `card.select` 1.4.0, and 1.6.0 to 1.8.0 are [pinned nowhere](#the-pms-third-ruling-of-2026-12-26).
 
 * **1.7.0 (the examples) fails four conditions:** 1, 4, 5 and 8. It gains too little on the longer cards and makes the shorter ones worse.
 * **1.8.0 (the examples and the line on length) fails two:** 4 and 8. It meets every condition on the longer cards, but the shorter ones get worse and it cuts `policy-011` too short.
@@ -114,7 +114,29 @@ The new paragraph alone moved the start to the wrong place, and the examples mov
 * **`policy-011` went the other way on 1.8.0.** It stops at 6, and the coach's card runs to 9.
 * **I can't say the general rule caused these.** Both arms carry both sentences, so the recording can't tell them apart.
 
-**The rule since `2b3b1cc`.** No condition, threshold, card or figure has changed. `23011ec` changed the path where the file finds its three baseline cuts reports, and those reports moved without a byte changed.
+**The rule since `bf96ca0`.** No condition, threshold, card or figure has changed. `1de9a7b` changed the path where the file finds its three baseline cuts reports, and those reports moved without a byte changed.
+
+### The PM's third ruling of 2026-12-26
+
+| | Ruling | What was done |
+|---|---|---|
+| 1 | Closed as a recorded miss: no markup, no held-out, dev stays on 1.4.0 | The unused caps lapse |
+| 2 | No more wording on these 20 cards. The length line alone is the first idea after `v1-e09-t39` | [Follow-up work](#follow-up-work) |
+| 3 | The uniqueness paragraph stays unused until there are more uniqueness cards | [Follow-up work](#follow-up-work) |
+| 4 | 1.6.0, 1.7.0 and 1.8.0 stay released and locked, pinned nowhere | Checked, below |
+| 5 | Sync with dev, and set the task to Succeeded | Done |
+
+**Nothing names the three versions as what to run:**
+
+| Where | `card.select` version |
+|---|---|
+| `config/profiles/dev.toml` | 1.2.0, and 1.4.0 for a card with a type |
+| `config/promoted.yaml` (prod) | 1.1.0, and no typed version |
+| The defaults in `card_selection.py` | 1.1.0, and no typed version |
+| Routing files, `infra`, workflows | None named |
+
+* **The prompt registry has a "latest" lookup,** which would now give 1.8.0. No code asks it for `card.select`, and a model call that names "latest" is refused.
+* **The evaluation script runs them only when asked,** with `--select-version`.
 
 ### The held-out count
 
@@ -125,7 +147,7 @@ Runs of four words shared between the 11 new texts (the seven examples, the open
 | First, on 2026-12-26 | 0 | 0 | 1, in the impact example |
 | **On the locked words** | **0** | **0** | **0** |
 
-* **The program named one line of the impact example and nothing else.** Its last article line changed from "20: the history of the harbour" to "20: the harbor's history".
+* **The program named one line of the impact example and nothing else.** Its last article line now reads "20: the harbor's history". The old wording is left out here, because it held the shared run.
 * **I don't know which words were shared,** and no held-out text was printed.
 * **The count works.** Every held-out card's own need was found in its own words, and 19 of 20 on dev.
 
@@ -301,7 +323,7 @@ Why: The first claim the card uses is in 7, and 6 is there so that the figures m
 
 **By card type.** The type says what the card has to prove, and that decides where it starts and stops. It is given with the need and never guessed, as today.
 
-* **Matching the need's words does not work here.** 18 of the 20 dev needs share no content word with any example's need. The other two share one word each ("back" and "small"), both with an example of the wrong type.
+* **Matching the need's words does not work here.** 18 of the 20 dev needs share no content word with any example's need. Two needs match on one word each ("back" and "small"), both with an example of the wrong type.
 * **I would not match by meaning either.** It adds a model call to every cut and would match subjects, and no example shares a subject with a real need.
 * **When nothing is similar,** which means no type is given or the type is kritik, no example is shown. The prompt is then word for word what 1.4.0 sends today. No recording here would have measured examples on those cards.
 * **The examples live in the prompt file,** so the prompt's lock covers them. No example can change without a new version.
@@ -371,7 +393,7 @@ All use Sonnet 5.5 at effort high, three samples each. They are built from 1.4.0
 
 ### The pass rule
 
-**Committed in `2b3b1cc`,** as [`worked_examples_rule.py`](../../tests/evals/card_spans/worked_examples_rule.py), before any recording. It never changes after one. The next commit only moved the baseline files it reads. It starts from `v1-e09-t46`'s rule. **On dev an arm must meet all eight,** on the average of three samples:
+**Committed in `bf96ca0`,** as [`worked_examples_rule.py`](../../tests/evals/card_spans/worked_examples_rule.py), before any recording. It never changes after one. The next commit only moved the baseline files it reads. It starts from `v1-e09-t46`'s rule. **On dev an arm must meet all eight,** on the average of three samples:
 
 | | Condition | Today | Asks | Against `v1-e09-t46` |
 |---|---|---|---|---|
@@ -452,7 +474,7 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 * **The held-out figures use file sizes only,** which came out above the guard's own count on all 20 dev cards. The two markup rows are for 2.2.0 on Sonnet 5.6: every answer repaired and as long as the longest of 60 dev answers (3,519 tokens). Their caps leave about 20% and 35% more, because an arm's cuts may be longer.
 * **The guard does not count the prompt's own wording,** so the examples don't change its worst case.
 
-**When it can run:** December is open, by the PM's ruling. Each command raises the daily limit to $30 and the month's to $120 for itself only, and no config changes. Dev had recorded $77.70 when I proposed this, so the first step's caps would bring it to at most $88.35, before anything `v1-e09-t56` spends. **The first step cost $2.97,** so the later steps' $16.20 in caps is unused.
+**When it can run:** December is open, by the PM's ruling. Each command raises the daily limit to $30 and the month's to $120 for itself only, and no config changes. Dev had recorded $77.70 when I proposed this, so the first step's caps would bring it to at most $88.35, before anything `v1-e09-t56` spends. **The first step cost $2.97,** so the later steps' $16.20 in caps lapses.
 
 **The $400 a month.** Model spending is limited to $100 a month in each environment, $200 in all, and these recordings come out of dev's share. I can't see the rest of the project's bill, so the operator should confirm it is under $200.
 
@@ -483,14 +505,14 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 
 | Node | Status | Notes |
 |---|---|---|
-| `few-shot-examples-for-select-and-markup` | Done, waiting for the PM's ruling | Its tests pass, and the arms are recorded and read. Neither passes |
+| `few-shot-examples-for-select-and-markup` | Done | Its tests pass, and the arms are recorded and read. Neither passes |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal, the coach's reading and the PM's ruling before anything is built | PASS | The coach read the words and the PM ruled on 2026-12-26. The PM approved the changed answers sentence the same day |
-| ac2: the example store and its choice, by tests failing first, then the arms recorded and read once | PASS | Tests failed first ([below](#tests-seen-failing)). Both arms are recorded, read once against `2b3b1cc`'s rule, and [compared in `docs/data`](../data/card-span-worked-examples.md). Neither passes, and dev does not move |
+| ac2: the example store and its choice, by tests failing first, then the arms recorded and read once | PASS | Tests failed first ([below](#tests-seen-failing)). Both arms are recorded, read once against `bf96ca0`'s rule, and [compared in `docs/data`](../data/card-span-worked-examples.md). Neither passes, and dev does not move |
 | ac3: the uniqueness paragraph with the coach's rule, approved in words, its cards reported apart | PASS | The words are approved and locked. `pf-027` is [reported apart](#the-result) |
 | ac4 (new in the spec on dev): the answers rule in both arms, its cards apart, `ld-016` at its ruled end, and a loss over 0.20 in one sample refused | PASS | Tests failed first, and the answers cards are [reported apart](#the-result) |
 | Node: `uv run pytest packages/debate_core/tests -k example` | PASS | 296 passed, 2 expected failures that were there before |
@@ -516,10 +538,22 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 | Check | Result |
 |---|---|
 | Affected tests, once: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 7,542 passed, 1 failed, in 264 s; slow tests 1 passed. The failure was mine: my baseline cuts reports were in the folder whose reports must replay as recorded. I moved them, and that file and my own now pass (408 tests). I did not run the whole set again. After the lock I ran the prompt, model and card-evaluation tests: 760 in the last run, all passing |
-| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | Clean |
+| `ruff check`, `ruff format --check`, `lint-imports` | Clean, again after the sync |
 | `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py` | OK |
-| After the recording: the rule's, the measuring's and the examples' tests | 86 passed |
+| Affected tests again, after the sync: the same command | 7,647 passed, 2 expected failures, in 278 s; slow tests 1 passed |
+| `pyright` after the sync | The one changed file it covers is clean. A whole run was stopped at 115 s while the tests were running, so CI runs it. The last whole run, before the lock, had no errors |
 | `tests/smoke` and the CLI's `bucket_mode` tests | Left to CI |
+
+**No card text in what this branch adds.** Before closing, a program compared every added line and every commit message with all 31 golden articles, needs and labels, and printed counts only:
+
+| Shared runs | Held-out | Dev |
+|---|---|---|
+| Six words or more | 0 | 0 |
+| Five words | 0 | 2, already in the 1.4.0 prompt |
+| Four words, not in the repository before | 1, a line of code in the rule file | 1, a common phrase in this report |
+
+* **One line was taken out of this report.** It quoted the impact example's old wording, which held the run the PM had reworded.
+* **That old wording is still in this branch's earlier commits,** from `b48bbbd` on. The words were invented for the example, not copied. A squash merge leaves them off dev, but the pushed branch would show them.
 
 **How the figures were checked**
 
@@ -551,7 +585,7 @@ More than 25, mostly the edges of a rule that can't be corrected after a recordi
 ## Deviations from the spec
 
 1. **"Similarity to the need" is read as the card type,** as the PM ruled. The spec on dev now says so.
-1. **This branch is not synced with dev's newest spec** (PM batch 26e). A sync rewrites the commits, and the PM named `2b3b1cc`, so the sync comes with the PM's closing ruling. When I last looked, on 2026-12-26, nothing in dev's new commits was code.
+1. **The sync renamed this branch's commits.** The rule was `2b3b1cc` when the PM ruled and the operator recorded, and is `bf96ca0` now, with the same changes. The cuts reports name the commit they were made on: `9673d11` is now `f8887dc`, and `077b3dd` is now `5788c1c`.
 2. **The second arm changes a line on length,** which the spec does not mention. The PM ruled yes.
 
 ## Decisions and assumptions
@@ -566,12 +600,24 @@ More than 25, mostly the edges of a rule that can't be corrected after a recordi
 
 ## Operator follow-ups
 
-**Nothing to run.** The first step is done, and no later step has a go.
+**Nothing to run.** The first step is done, and the later ones are closed with the task.
 
 ## Follow-up work
 
-* **When this and `v1-e09-t56` have both merged,** `ld-016`'s ruled end is written twice, here and in its `second_look.py`. `v1-e09-t39` removes both when it changes the label.
-* **More uniqueness cards,** for `v1-e09-t39`. One on dev and two on held-out can't show whether the coach's rule helps.
+**First idea to test, after `v1-e09-t39` changes the labels: 1.8.0's length line without the examples.**
+
+* **It was never tested alone.** 1.8.0 has the examples too, so its gain can't be credited to the line.
+* **Most of that gain is two cards,** `ld-017` (+0.712 of F1) and `pf-024` (+0.356), both long impact cards. The other eight longer cards gain 0.002 on average.
+* **No more wording is fitted to these 20 cards** before then.
+
+**For any later test of where a card starts and stops:**
+
+* **Judge longer and shorter cards apart, as this one did.** Shorter cards lost on both arms (F1 -0.079 and -0.063). Over all 20 cards, 1.8.0 looks like a small gain (+0.023) and hides that.
+* **The coach's rule for answers cards still holds:** the card stops once the claim is proved. This wording didn't achieve it. [`policy-003` and `pf-026`](#the-pms-second-ruling-of-2026-12-26) ran past the proof on both arms. Whether the general rule, "run through each reason", causes it is untested.
+
+**The uniqueness paragraph stays unused until there are more uniqueness cards,** which is for `v1-e09-t39`. It made `pf-027` worse on its own, but one dev card can't settle the coach's rule either way. The PM has told the coach.
+
+**When this and `v1-e09-t56` have both merged,** `ld-016`'s ruled end is written twice, here and in its `second_look.py`. `v1-e09-t39` removes both when it changes the label.
 
 ## PM review
 

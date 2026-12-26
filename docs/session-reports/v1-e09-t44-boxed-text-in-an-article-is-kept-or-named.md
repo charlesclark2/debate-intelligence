@@ -585,9 +585,17 @@ go in when text from its own box really goes in between the two. Text from anoth
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
 **Notes:**
+
+* **Read:** `2cbf7ce`, after readings of `4d91377`, `a5e17f2` and `c10f58e`. The PM ran the build on made-up pages and merged it in a scratch copy with dev, the open PM batch and `v1-e09-t49`: no conflict.
+* **The last fix works.** A heading whose copy stands in a box of its own no longer comes back beside its double, and the refused one is named. A sidebar's heading and a table's header still stand above their own text. The other fixes hold: no sentence is left out for its opening words, a box shown twice goes in once, and every long page tried took about a second or less.
+* **The case left as it is, is accepted.** When a quotation or paragraph that the library itself keeps stands between the two headings, both headings stay. Both are on the page, in that order, with the article's own text between them. Nothing is lost.
+* **The part that waited** is right. Each cut runs the check once, after the card is saved. Status, reasons, cite and Word file do not change. A PDF or pasted text says "Not checked". The JSON and a web cut's record hold kinds and counts only. The warnings of `v1-e09-t42` and `v1-e09-t43` are intact.
+* **Tests:** 4,185 passed on that merge, the card, extractor, evaluation and spec tests among them. The PM did not rerun the measures on the stored pages, which are on the operator's Mac.
+* **Privacy:** no source but ar5iv is named, and no card is quoted.
+* **Known limits, accepted:** some ordinary sentences still hold back a small sidebar, for example one that opens "The Red Cross covers"; it is named. `search --auto-cut` and `daily --auto-cut` do not show the warning yet, which is `v1-e09-t57`.

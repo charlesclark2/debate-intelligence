@@ -242,6 +242,44 @@ def test_words_from_further_on_are_appended_after_an_omission_mark_not_underline
     assert _case(world)["omission_cut"] is True
 
 
+def test_the_card_runs_on_unbroken_through_the_words_that_follow_it(world: World) -> None:
+    """Into the next paragraph too, which holds no underline: the parser must still read it as the card's."""
+    short = {"case_id": "ld-001", "selection": {"from": "Plain words", "through": "and more", "words": 31}}
+    assert _repair(world, short) == 0
+    assert _label(world) == 0
+    extend = {"from": "words the cutter skipped", "through": "is read for.", "words": 37}
+    assert _repair(world, {"case_id": "ld-001", "extend": extend}) == 0
+    assert _label(world) == 0
+    assert _expected(world)["segments"] == [[PAGE.index("Plain words"), SECOND_PARAGRAPH[1]]]
+    assert _ranges(world, "underline") == [[FIRST, FIRST + len(WARRANT)]]
+    card_now = golden.team_card(world.fixtures / "ld-001", DebateDocxParser())
+    assert card_now is not None and golden.OMISSION_MARK not in card_now.evidence_text
+    assert _case(world)["omission_cut"] is False
+    assert world.check() == 0
+
+
+@pytest.mark.parametrize(
+    ("extend", "reason"),
+    [
+        ({"from": "the cutter skipped", "through": "is read for."}, "REPAIR_NOT_ADJACENT"),
+        ({"from": "A second paragraph", "through": "is read for."}, "REPAIR_NOT_ADJACENT"),
+        ({"from": f"A {SENTINEL}", "through": "over a decade"}, "REPAIR_NOT_FOUND"),
+        ({"from": "words the cutter", "through": "is read for.", "words": 36}, "REPAIR_WORD_COUNT"),
+    ],
+)
+def test_a_card_is_not_extended_with_words_that_are_not_next_to_it(
+    world: World, capsys: pytest.CaptureFixture[str], extend: dict[str, Any], reason: str
+) -> None:
+    short = {"case_id": "ld-001", "selection": {"from": "Plain words", "through": "and more"}}
+    assert _repair(world, short) == 0
+    assert _label(world) == 0
+    before = tree(world.fixtures)
+    capsys.readouterr()
+    assert _repair(world, {"case_id": "ld-001", "extend": extend}) == 1
+    assert getattr(golden, reason) in capsys.readouterr().out
+    assert tree(world.fixtures) == before
+
+
 # ------------------------------------------------------------------------------------------------
 # A new case
 # ------------------------------------------------------------------------------------------------
@@ -272,9 +310,10 @@ def test_a_card_whose_labels_are_stale_is_not_extended(
 ) -> None:
     short = {"case_id": "ld-001", "selection": {"from": "Plain words", "through": "and more"}}
     assert _repair(world, short) == 0
-    append = {"from": "A second paragraph", "through": "is read for."}
-    assert _repair(world, {"case_id": "ld-001", "append": append}) == 1
-    assert golden.REPAIR_NOT_LABELLED in capsys.readouterr().out
+    further = {"from": "A second paragraph", "through": "is read for."}
+    for key in ("append", "extend"):
+        assert _repair(world, {"case_id": "ld-001", key: further}) == 1
+        assert golden.REPAIR_NOT_LABELLED in capsys.readouterr().out
 
 
 def test_a_new_case_is_the_source_text_with_the_coachs_underlining(world: World) -> None:
@@ -355,6 +394,10 @@ def test_a_retired_number_is_not_given_again(world: World) -> None:
         ({"start_at_paragraph": True}, golden.REPAIR_ALREADY_WHOLE),
         (
             {"start_at_paragraph": True, "selection": {"from": "Plain words", "through": "more"}},
+            golden.REPAIR_MALFORMED,
+        ),
+        (
+            {"append": {"from": "A closing", "through": "out."}, "extend": {"from": "A", "through": "out."}},
             golden.REPAIR_MALFORMED,
         ),
         ({"underlines": {}}, golden.REPAIR_MALFORMED),

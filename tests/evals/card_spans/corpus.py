@@ -141,7 +141,8 @@ def read_corpus(fixtures: Path) -> list[GoldenCase]:
 
 def read_frozen_corpus(path: Path) -> list[GoldenCase]:
     """The cases of a frozen version of the set, by case ID (v1-e09-t37); :class:`SetupError` for a file that
-    is not one. A frozen case has no cite, and its folder does not exist: its Word files were never kept."""
+    is not one. A frozen case has no cite, and its folder does not exist: its Word files were never kept.
+    From version 2 on it says when its selection is not the coach's own cut, as `case.json` does."""
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
         if document["format"] != FROZEN_FORMAT or not document["cases"]:
@@ -160,6 +161,7 @@ def read_frozen_corpus(path: Path) -> list[GoldenCase]:
                 ),
                 cite={},
                 folder=path.parent / case["case_id"],
+                selection_origin=case.get("selection_origin"),
             )
             for case in document["cases"]
         ]

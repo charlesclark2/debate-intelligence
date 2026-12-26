@@ -188,10 +188,12 @@ given again. Every ID must be a case in the corpus, or nothing is retired (exit 
 Changes a case's `team-card.docx`, and what `case.json` says of it, as the coach approved. The
 approved text is a JSON file **outside the repository** (`golden-card-repair/1`): for each case a new
 `tag`; a `selection` the card is cut down to; `start_at_paragraph`; words to `append` after an
-omission mark; and underlining to `add`, `remove` or have `only`. A stretch is its own text, or its
+omission mark; words that directly follow the card on the page, to `extend` it with no mark; and
+underlining to `add`, `remove` or have `only`. A stretch is its own text, or its
 `from` and `through` words. Stretches are found in the comparison form labels are made in, as whole
 words, and must be found exactly once where they are asked for; `remove` looks only among underlined
-words. Every word written comes from the card or from the stored page, never from the file, except
+words. An `extend` that does not start at the page's next word after the card is refused, and its
+words are plain. Every word written comes from the card or from the stored page, never from the file, except
 the tag and a new case's cite. Highlighting is not touched.
 
 An entry with `new` in place of a `case_id` adds a case from a page already in the store, in the
@@ -1632,7 +1634,8 @@ REPAIR_NOT_LABELLED: Final = "the case's offsets do not reproduce its card; labe
 REPAIR_NOT_FOUND: Final = "a stretch is not in the text, whole words, where it is asked for"
 REPAIR_FOUND_TWICE: Final = "a stretch is in the text more than once, where it is asked for"
 REPAIR_NOT_IN_CARD: Final = "the selection is on the page but not whole in the card"
-REPAIR_WORD_COUNT: Final = "the selection does not have the approved number of words"
+REPAIR_NOT_ADJACENT: Final = "the added words are on the page but not directly after the card"
+REPAIR_WORD_COUNT: Final = "the selection or the added words do not have the approved number of words"
 REPAIR_ALREADY_WHOLE: Final = "the card already starts at its paragraph's first word"
 REPAIR_UNSPLITTABLE: Final = "a stretch ends inside a run that holds more than text"
 REPAIR_NOT_CONFIRMED: Final = "the coach's confirmation is missing"
@@ -1640,8 +1643,10 @@ REPAIR_CUTTER_MARK: Final = "the cite carries what looks like a cutter's mark"
 REPAIR_REREAD_DIFFERS: Final = "the repaired card does not re-read as approved"
 
 _REPAIR_KEYS: Final = frozenset(
-    {"case_id", "new", "tag", "selection", "start_at_paragraph", "append", "underline"}
+    {"case_id", "new", "tag", "selection", "start_at_paragraph", "append", "extend", "underline"}
 )
+#: The keys that add the page's words to a card: its labels must say where it stands on the page.
+_ADDING_KEYS: Final = frozenset({"start_at_paragraph", "append", "extend"})
 _NEW_CASE_KEYS: Final = frozenset(
     {
         "event",
@@ -1871,6 +1876,8 @@ class _CardBody:
         paragraph.insert(0 if properties is None else 1, self._plain_run(text))
 
     def append(self, text: str) -> None:
+        """Add `text` to the last paragraph, plain: a paragraph of its own with no underlining would be
+        read as no part of the card (:meth:`condense`)."""
         self.paragraphs[-1].append(self._plain_run(text))
 
     def condense(self) -> None:
@@ -2017,6 +2024,20 @@ def _repair_body(
         start, end = _the_one(case_id, _ranges_of(page, append, start=segments[-1][1]))
         body.append(f" {OMISSION_MARK} {page[start:end]}")
         changed.append("words appended after an omission mark")
+    if (extend := repair.get("extend")) is not None:
+        assert segments is not None
+        stops = segments[-1][1]
+        following = _ranges_of(page, extend, start=stops)
+        if not following:
+            raise RepairRefused(case_id, REPAIR_NOT_FOUND)
+        adjacent = [found for found in following if not page[stops : found[0]].strip()]
+        if not adjacent:
+            raise RepairRefused(case_id, REPAIR_NOT_ADJACENT)
+        start, end = _the_one(case_id, adjacent)
+        if "words" in extend and len(page[start:end].split()) != extend["words"]:
+            raise RepairRefused(case_id, REPAIR_WORD_COUNT)
+        body.append(f" {' '.join(page[start:end].split())}")
+        changed.append("runs on, unbroken")
     underline = repair.get("underline") or {}
     text = body.text
     if "only" in underline:
@@ -2044,11 +2065,13 @@ def _repair_body(
 def _well_formed(repair: Mapping[str, Any]) -> bool:
     if set(repair) - _REPAIR_KEYS or ("case_id" in repair) == ("new" in repair) or len(repair) < 2:
         return False
-    extends = "append" in repair or "start_at_paragraph" in repair
+    extends = bool(_ADDING_KEYS & set(repair))
     underline = repair.get("underline", {})
     if not isinstance(underline, dict) or set(underline) - {"add", "remove", "only"}:
         return False
     if ("only" in underline and len(underline) > 1) or (extends and "selection" in repair):
+        return False
+    if {"append", "extend"} <= set(repair) or not isinstance(repair.get("extend", {}), dict):
         return False
     if not isinstance(repair.get("selection", {}), dict) or not (repair.get("tag", "x") or "").strip():
         return False
@@ -2104,7 +2127,7 @@ def _repair_one(
         expected = fixtures_dir / case_id / EXPECTED_NAME
         labelled = json.loads(expected.read_text(encoding="utf-8"))["segments"] if expected.is_file() else []
         segments = labelled
-        extends = "append" in repair or "start_at_paragraph" in repair
+        extends = bool(_ADDING_KEYS & set(repair))
         if extends and not snapshots.reproduces(page, labelled, opened.card.evidence_text, markers):
             raise RepairRefused(case_id, REPAIR_NOT_LABELLED)
     else:

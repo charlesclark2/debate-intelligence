@@ -26,8 +26,9 @@ is current (v1-e09-t37, the PM's ruling Q2 A of 2026-12-22), and :data:`GOLDEN_S
 file so that the promotion gate, which imports nothing of the harness, reads the same list. A change to any
 of the five things above, or to the split, is a new version: freeze the last one under
 `golden_sets/version-<N>/` as version 1 is (`cases.json`, and its `split.json` and `card_types.json` byte for
-byte), list the new one, and `test_golden_set.py` fails until it is. A frozen version is never edited. A
-report written before v1-e09-t18 names no set, and counts as version 1.
+byte; from version 2 on, a case whose selection is not the coach's own cut keeps its `selection_origin`), list
+the new one, and `test_golden_set.py` fails until it is. A frozen version is never edited. A report written
+before v1-e09-t18 names no set, and counts as version 1.
 
 :func:`golden_set_files` gives the files a version is read from: this checkout's fixtures, split and card
 types for the current one, the frozen folder for an earlier one. So a report is replayed and compared

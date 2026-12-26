@@ -56,6 +56,8 @@ a score on another; every tool refuses.
   digests that scoring reads, with no evidence text and no cite. Its files are never edited, and a test holds
   them byte for byte. The reports scored on version 1 replay against it. `ld-011`'s saved article stays in
   the local snapshots folder for that reason.
+* **Version 2 is frozen too,** in `golden_sets/version-2/` (`v1-e09-t39`, 2026-12-26), before any card is
+  changed for version 3. It stays the current version until version 3 is listed.
 * **Changing any label, tag, article or type here makes a new version.** The harness stops on a set that
   `versions.json` does not list. To make version 3: freeze version 2 as version 1 is frozen, change the
   cards, list the new digests and set `current`. New reports then take `__golden-3` in their names.

@@ -172,6 +172,7 @@ def test_1_8_0_changes_the_line_on_length_and_keeps_every_example(
     after = _render(registry, EXAMPLES_AND_LENGTH, card_type)
 
     assert after.user == before.user
+    assert before.system is not None
     assert before.system.count(USUAL_LENGTH) == 1
     assert after.system == before.system.replace(USUAL_LENGTH, AS_LONG_AS_ITS_ARGUMENT)
 
@@ -193,7 +194,7 @@ def _runs(text: str) -> set[tuple[str, ...]]:
 
 def _golden_words() -> dict[str, str]:
     """Each golden card's need, tag and cite, dev and held-out. Read by the count below and never shown."""
-    words = {}
+    words: dict[str, str] = {}
     for expected in sorted(GOLDEN_CARDS.glob("*/expected.json")):
         card = json.loads(expected.read_text(encoding="utf-8"))
         cite = json.dumps(card.get("cite") or {}, ensure_ascii=False)

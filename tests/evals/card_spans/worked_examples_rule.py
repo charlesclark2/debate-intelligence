@@ -106,14 +106,17 @@ BASELINE_VERSION: Final = "1.4.0"
 UNIQUENESS_ALONE: Final = "1.6.0"
 FAR_OUTSIDE: Final = 100
 
-BASELINES: Final = Path(__file__).resolve().parents[1] / "baselines" / "card_spans"
+BASELINES: Final = Path(__file__).resolve().parents[1] / "baselines"
 BASELINE_CUTS: Final = tuple(
-    BASELINES / f"card.select-1.4.0__claude-sonnet-5-5@high__dev__golden-2__sample-{sample}__cuts.json"
+    BASELINES
+    / "card_cuts"
+    / f"card.select-1.4.0__claude-sonnet-5-5@high__dev__golden-2__sample-{sample}__cuts.json"
     for sample in (4, 5, 6)
 )
 MARKED_BASELINE: Final = {
     split: tuple(
         BASELINES
+        / "card_spans"
         / (
             "card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6"
             f"__{split}__golden-2__whole-sentences__sample-{sample}.json"

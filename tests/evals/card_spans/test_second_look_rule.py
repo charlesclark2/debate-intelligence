@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from typing import Any, Final
 
 import pytest
-from tests.evals.card_spans.corpus import FIXTURES_DIR, SetupError
+from tests.evals.card_spans.corpus import SetupError, read_frozen_corpus
+from tests.evals.card_spans.golden_set import VERSIONS_FILE
 from tests.evals.card_spans.second_look_rule import (
     CUTS_FORMAT,
     LONGER,
@@ -24,6 +24,8 @@ from tests.evals.card_spans.second_look_rule import (
 )
 from tests.evals.card_spans.split import DEV, read_split
 
+VERSION_2: Final = VERSIONS_FILE.parent / "version-2"
+"""The set the rule was fixed on, frozen."""
 CUTS_AT_EVERY_EDGE: Final = CutFigures(
     longer_inside=Figure(0.635, 0.735),
     longer_precision=Figure(0.944, 0.894),
@@ -129,12 +131,14 @@ def test_an_arm_that_was_not_marked_up_never_goes_to_held_out() -> None:
 
 
 def test_the_groups_are_the_dev_cards_split_by_the_letters_in_the_coach_s_cut() -> None:
-    """The groups the proposal's figures were read on. Another split of the cards would move every edge."""
-    coach = {}
-    for case_id, split in read_split().items():
-        if split == DEV and case_id in LONGER | SHORTER:
-            expected = json.loads((FIXTURES_DIR / case_id / "expected.json").read_text(encoding="utf-8"))
-            coach[case_id] = sum(end - start for start, end in expected["segments"])
+    """The groups the proposal's figures were read on. Another split of the cards would move every edge.
+    They are version 2's cards, frozen: version 3 cuts some of them down (v1-e09-t39)."""
+    splits = read_split(VERSION_2 / "split.json")
+    coach = {
+        case.case_id: sum(end - start for start, end in case.coach.segments)
+        for case in read_frozen_corpus(VERSION_2 / "cases.json")
+        if splits[case.case_id] == DEV and case.case_id in LONGER | SHORTER
+    }
 
     assert (len(LONGER), len(SHORTER), len(coach)) == (10, 10, 20)
     assert min(coach[card] for card in LONGER) > max(coach[card] for card in SHORTER)

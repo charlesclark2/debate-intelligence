@@ -10,31 +10,28 @@
 
 ## Summary
 
-The coach answered 29 questions on 2026-12-26 and approved 13 new cards, 5 uniqueness and 8 others. The PM
-ruled on the build the same day. Three parts are done: version 2 of the golden set is frozen, the repair
-tool can run a card on unbroken, and `pf-022` is repaired.
+Version 2 of the golden set is frozen, the repair tool can run a card on unbroken, and all eight repairs the
+coach approved are in. The coach confirmed the 14 questioned cards, so none leaves.
 
-**The build now waits** for the coach's answers and for the operator's fetch of 13 pages. Both are under
-Operator follow-ups. Version 3 is not listed, so three tests fail on this branch and it cannot merge yet.
-No model was called and no page was fetched.
-
-**For the PM:** without `pf-027`, dev has three uniqueness cards. If all 14 questioned cards leave, PF has
-four cards, under the corpus's floor of eight an event.
+**The build has stopped for the PM.** Of the 13 pages for new cards, 8 were saved and 6 of those hold their
+card word for word. All four remaining uniqueness cards are among the six, but dev then has three, one short
+of the four the PM set. Version 3 is not listed, so three tests fail on this branch and it cannot merge yet.
+No model was called.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `more-golden-cards-are-repaired-and-added` | In progress | Version 2 frozen, the repair key built, `pf-022` repaired. Version 3 waits |
+| `more-golden-cards-are-repaired-and-added` | In progress | Version 2 frozen, the repair key built, the eight repairs in. The new cards and version 3 wait |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end | Recorded below before any fixture changed (`dbbb259`). Open: `ld-013`'s tag, the type of two new cards, and who cut 14 cards already in the set |
-| ac2: the repairs and cards are in the next version, and the tests pass | NOT RUN | One of the repairs is in. The rest waits |
+| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end | Recorded below before any fixture changed (`dbbb259`). `ld-013`'s tag and the 14 questioned cards were answered later the same day. Open: the type of `ld-0e49455ef4`, if its page can be saved |
+| ac2: the repairs and cards are in the next version, and the tests pass | NOT RUN | The eight repairs are in. The new cards wait |
 | ac3: the rescored figures and the recordings needed are in `docs/data` | NOT RUN | Waits for version 3 |
-| Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | NOT RUN | `pytest tests/golden tests/evals/card_spans tests/evals/cites` → 3 failed, 1293 passed. The three hold the committed cards to the listed version, which is still 2 |
+| Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | NOT RUN | `pytest tests/golden tests/evals/card_spans tests/evals/cites` → 4 failed, 1292 passed; one of the four was then mended and its file passes. The three left hold the committed cards to the listed version, which is still 2 |
 
 ## Files changed
 
@@ -43,9 +40,10 @@ four cards, under the corpus's floor of eight an event.
 | `tests/evals/card_spans/golden_sets/version-2/` | Version 2, frozen before any card changed. Its digest and split digest are the listed ones |
 | `tests/evals/card_spans/corpus.py`, `golden_set.py` | A frozen case can say that its selection is a tool's cut |
 | `scripts/import_golden_card.py` | `repair` takes `extend` |
-| `tests/fixtures/golden_cards/pf-022/`, `INDEX.md` | The approved repair |
+| Eight cases in `tests/fixtures/golden_cards/`, and `INDEX.md` | The approved repairs |
 | `tests/fixtures/golden_cards/README.md` | Says that version 2 is frozen |
 | `tests/golden/test_repair_golden_card.py`, `tests/evals/card_spans/test_golden_versions.py` | Their tests |
+| `tests/evals/card_spans/test_second_look_rule.py`, `tests/golden/test_docx_goldens.py` | Two tests that read a card the repairs changed |
 
 The approved text is in `~/Documents/debate/golden-cards-version-3/`, outside the repository.
 
@@ -57,6 +55,11 @@ The approved text is in `~/Documents/debate/golden-cards-version-3/`, outside th
 
 **Red run, before the code:** 7 failed, 53 passed. Six failed because `extend` was not a known key, and one
 because the frozen `ld-019` did not say that it is a tool's cut. After the code: 60 passed.
+
+**Two existing tests failed on the repaired cards and were mended, with their assertions unchanged.** The one
+on `v1-e09-t46`'s rule now reads the frozen version 2, which the rule was fixed on. The one that shifts an
+underline by a character used `ld-003`, whose first underline now starts at the card's first word; it uses
+`ld-006`.
 
 **Nine planted breaks, nine caught,** each at an assertion: an omission mark written, no check that the
 words are next to the card, words before the card allowed, the word count not checked, stale labels
@@ -76,9 +79,8 @@ file, and one frozen byte changed.
    `ld-016`, `ld-017`, `pf-001`, `pf-008`, `pf-010`, `pf-011`, `pf-014`, `pf-021`, `pf-024`, `pf-026`,
    `pf-027`, `pf-033` and `pf-035`. Each `case.json` records a cut or re-cut by the coach, and the README
    refuses another program's cards. The coach was told this and asked to object to any that was not the
-   coach's cut. The coach approved the questions on six of them without objecting, and said nothing about
-   the other eight (`pf-008`, `pf-011`, `pf-014`, `pf-021`, `pf-024`, `pf-027`, `pf-033`, `pf-035`). That is
-   not a confirmation of any of the 14.
+   coach's cut. **Answered 2026-12-26:** the coach re-cut all 14, and added that they could be checked again.
+   All 14 stay. No check beyond the coach's word was made.
 4. **The frozen format gained one optional key, `selection_origin`.** Version 1's format has nowhere to say
    that a selection is a tool's cut. Without it, a replay of a version 2 report would lose the line that
    gives held-out selection F1 without `ld-019`. Version 1's files have not changed.
@@ -90,7 +92,7 @@ file, and one frozen byte changed.
 | Case | Ruling |
 |---|---|
 | `ld-003` | Repair approved: 112 words, new tag, 4 underlined stretches |
-| `ld-013` | **Open.** The coach would keep the tag if helium-3 is a rare earth element, and agrees that the text does not support the tag's claim on renewable energy. Helium-3 is an isotope of helium, not a rare earth element, so the proposed tag follows, with two underlines mended. The coach has not yet said yes to that tag |
+| `ld-013` | Repair approved: 234 words, 5 underlined stretches, new tag. The coach would have kept the old tag if helium-3 were a rare earth element; it is an isotope of helium, and the coach then approved the new one |
 | `pf-010` | Repair approved: 493 words, 3 underlined stretches, same tag |
 | `pf-022` | Repair approved: 168 words, new tag, 4 underlined stretches. It stays an answers card |
 | `ld-017` | The longer end, 2,437 words. Nothing in the added section is underlined |
@@ -121,29 +123,50 @@ file, and one frozen byte changed.
 * **`extend`** adds the words that directly follow a card on its page, with no omission mark and no
   underlining, and refuses any that do not. On a scratch copy of the corpus it takes `ld-017` from 2,020
   words to the approved 2,437, with the same underlining.
-* **`pf-022`** is the only approved repair outside the 14 cards. It has 168 words in one passage, the new tag
-  and the four approved stretches. `import_golden_card.py check --snapshots`: 31 of 31 verified, 31 of 31
-  reproduced, `clean`. `label_golden_card.py --render-expected --check`: 31 compared, differ 0.
-* **The other approved repairs wait:** `ld-003`, `ld-016`, `ld-017`, `pf-001`, `pf-010` and `pf-026`, for the
-  coach's answer on who cut them. A dry run of all six applies. `ld-013` waits for its tag.
+* **All eight repairs are in:** `ld-003`, `ld-013`, `ld-016`, `ld-017`, `pf-001`, `pf-010`, `pf-022` and
+  `pf-026`. Each has its approved word count, and every approved underline is there and no other. The other
+  23 cards are unchanged. `import_golden_card.py check --snapshots`: 31 of 31 verified, 31 of 31 reproduced,
+  `clean`. `label_golden_card.py --render-expected --check`: 31 compared, differ 0.
 
-### What version 3 would hold
+### The pages, fetched by the operator on 2026-12-26
 
-Counted with the proposed split, and with the two open cards as kritik cards.
+| Card | Kind | Page | Usable |
+|---|---|---|---|
+| `policy-5bb3265b0f`, `policy-a1480d4dea`, `policy-7fb8fbd7bf`, `policy-2ddb7f8a6c` | uniqueness | saved | yes |
+| `ld-1d4a434ac3` | link | saved | yes |
+| `policy-2bcb13d1cf` | answers | saved | yes |
+| `ld-1dc56bb5bd` | impact | saved | not yet: the card holds a "read more" link from the website |
+| `ld-4b1b2f9cb5` | link | saved | not yet: the card holds two sign-up lines from the website |
+| `ld-0e49455ef4` | kritik or answers | the server answered 500 | one retry |
+| `ld-597ce17ea6` | link | 33 characters extracted | one retry, unlikely to help |
+| `ld-90da7f5266` | kritik or answers | blocked, 403 | no |
+| `pf-5bf7ae539d` | uniqueness | paywalled | no |
+| `policy-373aac0bc8` | answers | paywalled | no |
 
-| | If all 14 stay | If all 14 leave |
+Beyond those website lines, the two "not yet" cards are the page's words, unbroken. `repair` cannot take words
+out of the middle of a card.
+
+**The split rule, applied to what is left, before any score:**
+
+| Cards | Held-out | Dev |
 |---|---|---|
-| Dev, by event | 28: Policy 8, LD 10, PF 10 | 18: Policy 8, LD 7, PF 3 |
-| Held-out, by event | 16: Policy 6, LD 5, PF 5 | 12: Policy 6, LD 5, PF 1 |
-| Dev, by type | answers 9, link 7, uniqueness 4, impact 4, internal link 3, kritik 1 | answers 7, link 4, uniqueness 3, internal link 2, impact 1, kritik 1 |
-| Held-out, by type | impact 5, uniqueness 4, answers 2, link 2, internal link 2, kritik 1 | impact 5, uniqueness 3, answers 1, link 1, internal link 1, kritik 1 |
+| uniqueness, 4 | `policy-5bb3265b0f`, `policy-a1480d4dea` | `policy-7fb8fbd7bf`, `policy-2ddb7f8a6c` |
+| link and impact, 1 | none | `ld-1d4a434ac3` |
+| link and impact, 3, if the website lines may come out | `ld-1dc56bb5bd` | `ld-1d4a434ac3`, `ld-4b1b2f9cb5` |
+| answers, 1 | none | `policy-2bcb13d1cf` |
+| kritik, 1, if the retry works | none | `ld-0e49455ef4` |
+
+With `pf-027`, dev has three uniqueness cards and held-out has four. If the coach calls `ld-0e49455ef4` an
+answers card, the two answers cards are split together: `policy-2bcb13d1cf` held-out and `ld-0e49455ef4` dev.
 
 ### New cards
 
 The coach was shown 20 and approved 13. Each yes says that the coach cut the card, that the type is right
 and that its text may be public. Names are still reviewed at import.
 
-| Card | Type | Proposed split |
+The split below is the one first proposed. The one after the fetch is above.
+
+| Card | Type | First proposed split |
 |---|---|---|
 | `policy-5bb3265b0f` | uniqueness | held-out |
 | `policy-a1480d4dea` | uniqueness | held-out |
@@ -174,6 +197,10 @@ the likeliest to drop out, judging by the site.
 
 ### Recordings version 3 needs
 
+**After the fetch:** 9 cards, the three with a new tag and 6 new. That is about $1.62 for dev's state and $1.84
+for prod's, three samples each. It rises to 12 cards, $2.16 and $2.45, if the two "not yet" cards and one retry
+come in. What follows is the estimate for all 16.
+
 Sixteen cards: the three with a new tag (`ld-003`, `ld-013`, `pf-022`) and the 13 new ones. `pf-010`,
 `ld-016`, `ld-017`, `pf-026` and `pf-001` change labels only and are scored again from saved answers.
 
@@ -192,24 +219,18 @@ about $3.67 on top.
 
 ## Operator follow-ups
 
-**1. The coach's answers.** All 14 cards: did the coach cut or re-cut each one? Also `ld-013`'s new tag, and
-whether `ld-0e49455ef4` and `ld-90da7f5266` are kritik or answers cards.
-
-**2. Save the 13 new pages.** This makes live requests, one page at a time, and takes about one to three
-minutes. The links are in a file outside the repository.
+**1. Try the two failed pages once more.** Under a minute, and the links are outside the repository.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
 G=${HOME}/Documents/debate/golden-cards-version-3
-mkdir -p ${G}/fetches
-while IFS=$'\t' read -r id link; do env -u DEBATE_STORAGE__DATA_DIR DEBATE_ENV=dev .venv/bin/debate-research fetch "${link}" --json > ${G}/fetches/${id}.json < /dev/null; echo "${id} exit $?"; done < ${G}/pages-to-fetch.tsv
+grep -E '^(ld-0e49455ef4|ld-597ce17ea6)' ${G}/pages-to-fetch.tsv | while IFS=$'\t' read -r id link; do env -u DEBATE_STORAGE__DATA_DIR DEBATE_ENV=dev .venv/bin/debate-research fetch "${link}" --json > ${G}/fetches/${id}.json < /dev/null; echo "${id} exit $?"; done
 ```
 
-It prints 13 lines. `exit 0` is a saved page. `exit 3` is a page that is not public or did not load, which
-is an answer too. Any other number is a fault to send back.
+`exit 0` is a saved page. `exit 3` again means the card is dropped.
 
-**3. After both:** the name review, which `import_golden_card.py import` asks for each card in the terminal.
-I will write that command when I know which pages were saved.
+**2. The name review,** after the PM's ruling: `import_golden_card.py import` asks for each card in the
+terminal.
 
 ## Follow-up work
 

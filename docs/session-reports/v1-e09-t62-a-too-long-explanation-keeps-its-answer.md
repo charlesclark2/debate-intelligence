@@ -193,9 +193,31 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
 **Notes:**
+
+**ACCEPTED (complete), at `c956165`.**
+
+* **Only the length is forgiven.** An answer is kept when its one problem is the explanation's length, the rest fits the schema
+  and passes the call's checks, and the explanation as the model wrote it copies none of the article. Bedrock and the Claude
+  API both refuse an answer cut off at the token limit before this rule is reached, and a saved one replays as refused.
+* **Nothing the model is sent changed.** The schema, prompts and pins are as before, and tests hold the request and key of
+  all five pinned prompts. Other saved refusals replay as recorded.
+* **The named report matches the gate's table.** Four answers were kept. Only four cards differ from `v1-e09-t55`'s report:
+  `ld-017`, `pf-003`, `pf-027` and `pf-033`. The gate passes against main. `config/promoted.yaml` names only this report for the
+  card class, and no earlier report changed.
+* **The replay (ac4) and the ungated drops are accepted:** they come from `pf-027`, and the rule was never meant to raise scores.
+* **What it reaches:** no pin controls the rule, so it applies wherever cards are cut from a build that has it: dev's command
+  line at the next build, prod's at the next promotion, and web cuts at the cut worker's next deploy. A few cards keep the
+  model's first cut where a repair would have moved it, and cost less.
+* **A gap in the gate, for its own task:** a named report made without the rule, or with another revision of it, still passes.
+  The comparison only prints a note. Today's named report was made with the rule, so this release is measured rightly. A
+  baseline made without it must stay allowed; a candidate should not.
+* **Checked by the PM:** the gate run again at this commit, and 12,439 related tests pass with `v1-e09-t59` and the PM's next
+  batch merged in. One further test, on the caselist's SQLite bundle, fails in the PM's container on dev as well. The replay itself
+  needs the saved answers, so it is the session's.
+* **Before the merge:** the pull request's CI must be green, `tests/smoke` and `bucket_mode` included.

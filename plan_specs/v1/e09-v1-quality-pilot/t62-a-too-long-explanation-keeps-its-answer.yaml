@@ -22,7 +22,7 @@ spec:
     that is refused and asked again by model.repair. The repair is a second full call that
     chooses afresh. In v1-e09-t56's recording on Sonnet 4.6, 27 of 60 first answers were
     repaired, for $0.84 of $2.32. In 24 the schema's one complaint was the explanation's length,
-    and 18 of the 27 repairs moved the cut. The repair that a real fault would need is then
+    and 16 of those 24 repairs moved the cut. The repair that a real fault would need is then
     already spent.
     **The change.** When the explanation's length is the answer's only fault, the answer is kept
     as the model gave it, passages, tag and spans untouched, and code shortens the explanation:
@@ -32,10 +32,12 @@ spec:
     **Any other fault is repaired as today.** The checks that need the snapshot, copied article
     text among them, have never run on such an answer, because the schema refused it first. So
     they run now, **on the explanation as the model wrote it, before it is shortened**; copied
-    words are a fault even in the part that would be cut off. The 24 are therefore an upper
-    bound, and the report gives the real count. An answer cut off at the token limit is not this
-    case. A repair's own answer gets the same treatment, so a card is no longer lost for the
-    length alone.
+    words are a fault even in the part that would be cut off. **So on v1-e09-t56's answers
+    the real count is 19 of the 24.** The other 5 also copy the article's words, which the
+    length had hidden, and are repaired as today: `pf-008` and `pf-024` in sample 1, and
+    `pf-022`, `pf-024` and `policy-015` in sample 3. An answer cut off at the token limit is
+    not this case. A repair's own answer gets the same treatment, so a card is no longer lost
+    for the length alone.
     **What was looked at before filing.** v1-e09-t26 has no code to reuse: its fix is a line in
     the words of card.markup 2.2.0 and a counter,
     tests/evals/card_spans/markup_first_answers.py. **card.markup needs the same rule.** It
@@ -58,8 +60,9 @@ spec:
     replayed on the cuts that did not move. The report lists each card and sample whose cut
     changes, with paragraph numbers and selection F1 before and after for dev cards, and the
     repairs and dollars saved. For held-out cards it prints counts and the two scores and opens
-    no text or answer. **It is not expected to raise scores:** in v1-e09-t56's reading the first
-    answers scored about 0.02 lower than the repaired ones over the 20 cards. The gain is cost,
+    no text or answer. **It is not expected to raise scores:** in v1-e09-t56's reading
+    selection F1 over the 20 cards is 0.572 with those 19 first answers kept, and 0.592 as
+    recorded. The gain is cost,
     time and a passage that doesn't move for a reason that has nothing to do with it.
     **What a moved cut costs.** The saved underlining of a cut that moves no longer fits it, so
     for those cards of prod's pinned state the underlining is recorded again. The session says

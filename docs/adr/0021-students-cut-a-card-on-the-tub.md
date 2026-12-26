@@ -361,6 +361,12 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
 5. **Added 2026-12-24 (rulings on `v1-e09-t35`): web cutting stays on Bedrock.** Before the coach's command line may move
    to another provider in prod, the web gets its own routing file and prompt pins, and the worker then reads those
    instead of prod's. [ADR-0023](0023-which-provider-runs-the-card-prompts-in-prod.md) records the decision.
+6. **Added 2026-12-26: a student's cut may leave Bedrock, under policy version 1.27,** which the coach approved that day.
+   In each environment points 2, 4 and 5 stand until that version is on its branch. After it, the two card prompts and
+   their repairs may go to Claude through Anthropic's own service, on a state that has passed the gate, and the command
+   line and the web keep one routing file. Bedrock's mode `none` in (5) then covers the reading of the sentence only.
+   [ADR-0023's amendment](0023-which-provider-runs-the-card-prompts-in-prod.md#amendment-2026-12-26-a-students-web-cut-may-leave-bedrock)
+   gives the terms, the sign-in and the limits.
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

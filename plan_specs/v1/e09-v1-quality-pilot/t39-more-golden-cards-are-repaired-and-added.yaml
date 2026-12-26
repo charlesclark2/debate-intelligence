@@ -36,8 +36,8 @@ spec:
     v1-e09-t48: main's new baseline on version 2 of the golden set and the new card.select
     version, because scores are never compared across versions and the set must not change under
     them. The coach's rulings on the cards can be collected before then; no fixture changes. It
-    also waits for v1-e09-t45, v1-e09-t46, v1-e09-t54, v1-e09-t55 and v1-e09-t19, which
-    compare their recordings with version 2 baselines.
+    also waits for v1-e09-t45, v1-e09-t46, v1-e09-t55 and v1-e09-t19, which compare their
+    recordings with version 2 baselines.
     (PM amendment 2026-12-25.) **Three labels for the coach,** from v1-e09-t46, where they
     differ from the coach's own answers on where a card ends. `ld-003` and `ld-016` each run
     three paragraphs on, into text the tag does not claim. `ld-017` stops at 2,020 words, before
@@ -70,6 +70,14 @@ spec:
     20 dev cards until these labels have changed. It pins nothing before then. So the wait for
     it is taken out here. The recordings still needed, prod's baseline on the new version first
     among them, are listed as above.
+    **v1-e09-t54 records on this version** (PM ruling 2026-12-26), so this task no longer waits
+    for it. The price is a new baseline of dev's cuts and underlining, which v1-e09-t54 and
+    v1-e09-t63 are then compared with. Cards that did not change are scored again from saved
+    answers at no cost. Each card added, or whose article text changed, is recorded three times,
+    at about $0.06 a sample with its cut, so about $0.18 a card. Ten new cards would be about
+    $1.80, and prod's baseline costs about the same again. The report lists the cards, the
+    expected cost and the budget guard's worst case. The PM approves the cap, and the coach then
+    records it.
     **Extraction.** Snapshots re-derived under a newer extractor, from v1-e09-t21 or v1-e09-t53,
     come into the golden set with this version and not before.
     Before the report and after any sync, run the whole affected set to the end (hard_stop.py
@@ -101,9 +109,6 @@ spec:
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
-      relation: dependsOn
-    - kind: TaskRef
-      name: v1-e09-t54-the-next-card-markup-chooses-on-every-card
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts

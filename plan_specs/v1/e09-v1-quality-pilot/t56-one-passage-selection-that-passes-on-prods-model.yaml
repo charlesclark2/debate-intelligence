@@ -126,10 +126,16 @@ spec:
     model and spoil three of the joined ones.
     **What follows** (PM ruling 2026-12-26). Nothing is pinned and held-out is not opened. **No
     other card.select wording is tested on these 20 cards until v1-e09-t39 has changed the
-    labels,** so this task waits for it, and the trim waits too. The session ends with a partial
-    report and the task stays InProgress. How students' cuts go on from here is decided outside
-    this task, and this spec names no route. The coach read Bedrock's quotas on 2026-12-26:
+    labels,** so this task waits for it, and the trim waits too. The coach read Bedrock's
+    quotas on 2026-12-26:
     Sonnet 5, 5.5 and 5.6 are all 0 in us-east-1, us-east-2 and us-west-2.
+    **The coach chose the way on** (2026-12-26): students' web cuts may use a newer model
+    outside Amazon once such a model passes the gate, and the coach approved the words of the
+    data-use policy's version 1.27 the same day. So the goal, one passage that passes, no longer
+    rests on Sonnet 4.6, and v1-e09-t63 takes it over. **Nothing more is recorded here,** and
+    the trim is not built further. **This task closes as a recorded miss** (PM ruling
+    2026-12-26). Its code stays, off and pinned nowhere, and its report says what each try did.
+    For v1-e42-t11: neither of the coach's two faults is mended on prod's model.
     **What the recording showed about repairs.** 27 of the 60 first answers were refused and
     asked again, for $0.84 of the $2.32. In 24 of them the schema's one complaint was an
     explanation over 1,000 characters. A repair chooses the passage again, and 18 of the 27

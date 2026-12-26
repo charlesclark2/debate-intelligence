@@ -21,6 +21,7 @@ whether the argument starts earlier or goes on past it. It may only lengthen the
   correlation with the coach's length is 0.01.
 * **The grouping explains most of the gap between the groups:** about 28 of its 32 points. It does not excuse the 36%.
 * **About 10 of the 36 points should not be chased.** They are text the card's tag does not claim, nearly all on `ld-003` and `ld-016`.
+  Charlie has confirmed that a card stops there, unless later text supports the tag.
 * **Missing page text causes none of it.**
 * **card.select is not the whole fault.** With every word the coach underlined inside the cut, underline F1 on the longer cards would go from 0.37
   to about 0.48, still under the shorter cards' 0.61. The rest is card.markup's.
@@ -33,8 +34,9 @@ whether the argument starts earlier or goes on past it. It may only lengthen the
 | 2 | The pass rule | [The seven conditions](#the-pass-rule), committed before the prompt is recorded |
 | 3 | Files outside the spec's packages | Add `debate_core.evidence` (the answer's schema) and `scripts/run_card_span_eval.py` (an option to run the step) |
 | 4 | The budget | $3 to $10 in all, with a cap on each sample. [The estimate](#cost-of-the-recordings) |
+| 5 | How far past a digression the step may go | Past a short aside, not past a long turn to another subject. [Why](#charlies-answers-and-what-they-change) |
 
-Charlie has [two questions](#questions-for-charlie). The prompt's wording depends on the answers, so they come before it is written.
+Charlie has answered [both questions](#charlies-answers-and-what-they-change). One follow-up is open, on row 5, and the prompt's wording depends on it.
 
 ## The proposal
 
@@ -153,8 +155,10 @@ built to refuse it.
 ### The recommendation: a second look
 
 **What it does.** A new prompt, `card.extend` 1.0.0, is shown the article, the need, the card type when it is known, and where the cut starts and ends. For
-each end it asks whether the neighbouring paragraphs carry setup a listener needs, another reason, or another consequence
-**of the same claim**. It stops at the first stretch that turns to another claim, and is told that most cuts are already right.
+each end it asks whether the article carries setup a listener needs, a reason the tag still lacks, or another consequence
+**of the same claim**. It keeps every consequence in a run of them. When the author turns to something the tag does not mention, it looks past
+the aside: if new support for the tag follows, the cut goes on through it, and if not, the cut stops before it. A closing line that only repeats the
+claim is not new support. It is told that most cuts are already right.
 
 **What the code holds,** whatever the model answers:
 
@@ -196,6 +200,8 @@ meet all seven,** on the average of three samples:
   by adding three or four before the start, and both failed condition 4.
 * **None of the saved arms above passes either.** 5.6 joined to 5.5 fails conditions 2 and 4.
 * **`ld-017` alone could meet condition 3,** which is why condition 5 is there.
+* **A step that followed Charlie's answers exactly would pass conditions 1 to 4,** if row 5 is ruled as recommended.
+  [The figures](#charlies-answers-and-what-they-change) are below.
 * **If both arms pass,** the higher F1 on the longer cards goes on, or Sonnet 5.5 if they are within 0.02.
 * **If neither passes,** nothing goes to held-out, and the figures come to the PM.
 
@@ -234,13 +240,41 @@ The first cuts, and the markup of any cut that does not change, are reused from 
   job. `v1-e42-t11`'s check of that hold would have to include it.
 * **Order:** `v1-e09-t49` first. Nothing here touches its files, and the second look has its own prompt file. `v1-e09-t39` still waits for this task.
 
-### Questions for Charlie
+### Charlie's answers, and what they change
 
-1. **When an article lists one consequence after another, section by section, should the card hold all of them?** It can make a card of 1,200 to
-   2,000 words. *I recommend yes, through the last one that proves the tag. That is how you cut `ld-017` and `pf-024`.*
-2. **When the author moves on to examples the tag does not mention, should the card stop there?** Your `ld-016` keeps going, and most
-   of what the tool misses on `ld-003` is of this kind. *I recommend yes, stop. The second look would then not chase those parts, and `v1-e09-t39`
-   can ask you about `ld-016` beside `ld-003`, which it already has.*
+Answered on 2026-12-25, after this proposal was first written:
+
+1. **When an article lists one consequence after another, should the card hold all of them?** *Yes, the card should hold all of them.*
+2. **When the author moves on to examples the tag does not mention, should the card stop there?** *Yes, unless there is more evidence later in the
+   card which supports the tag.*
+
+**The second answer changed the design.** The step was to stop at the first turn to another claim. It now looks past one, as
+[described above](#the-recommendation-a-second-look).
+
+**What the answers mean for the dev cards they touch:**
+
+| Card | By the answers | The coach's card |
+|---|---|---|
+| `ld-017` | Goes on through every consequence, across a short aside. The article has one more such section after the coach's end, so the cut would be about 2,440 words | Ends at 2,020 words |
+| `ld-016` | Takes in one more paragraph, then stops. Only a closing line returns to the tag, and it adds nothing new | Goes on three paragraphs further |
+| `ld-003` | Its end is already right: nothing after it supports the tag | Goes on three paragraphs further |
+| `pf-033` (shorter) | **Depends on how far is too far.** Strong support returns after more than 20 paragraphs on other subjects | Stops before them, at 351 words |
+
+**Read at its widest, the second answer would break the shorter cards.** `pf-033` would grow to about 2,970 words, nearly all of it outside the
+coach's card. So I scored a perfect step under each reading. Every other card gets the coach's own start and end, except `ld-003` in the narrow reading, whose cut stands:
+
+| A perfect step that | Longer: inside | Longer: precision | Longer: F1 | Shorter: precision | Shorter: F1 | Conditions 1 to 4 |
+|---|---|---|---|---|---|---|
+| Goes on past a short aside only, and stops once the tag is proved | 0.890 | 0.933 | 0.880 | 0.782 | 0.834 | Met |
+| Goes on to the last support anywhere in the article | 1.000 | 0.893 | 0.938 | 0.643 | 0.721 | Fails 2 and 4 |
+
+"Once the tag is proved" matters on `policy-006`. Its article goes straight on to more studies on the same point, and the coach stopped at the ones the tag
+describes. The first answer is about consequences, so I have not stretched it to further reasons.
+
+**Neither reading puts a number in the code.** How long an aside may be is the prompt's judgement, so no limit refuses or shortens a card.
+
+**One follow-up for Charlie:** when more support for the tag comes only after a long stretch about something else, should one card run through all of
+it? *I recommend no: go past a short aside, but stop at a long one and leave the later part for a second card. That is what you did on `pf-033`.*
 
 ## Plan nodes
 
@@ -298,7 +332,8 @@ None. The recording blocks are written after the ruling.
 
 ## Follow-up work
 
-* **`ld-016`'s label,** for `v1-e09-t39`: the card runs on into examples its tag does not mention.
+* **Three labels to ask Charlie about,** for `v1-e09-t39`, because they differ from the answers above. `ld-016` and `ld-003` run on into text the tag
+  does not claim, and `ld-017` stops before one more consequence. No label changes here.
 * **card.markup on longer cards,** for the PM: it is the larger part of what is left there once the cut is right.
 
 ## PM review

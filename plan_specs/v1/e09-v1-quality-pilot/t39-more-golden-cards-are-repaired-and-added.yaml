@@ -181,7 +181,7 @@ spec:
         highlighting on the words that stay unchanged. The coach's yes or no on the exact
         lines of each card is recorded before that card comes in (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

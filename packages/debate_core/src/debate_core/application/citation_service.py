@@ -42,6 +42,14 @@ candidate is `missing`. The publication date is chosen at the finest precision a
 taken only when no source states a day. So no cite that had a day loses it, and no year or month is
 ever completed to one.
 
+**The page's own author line** (`v1-e09-t59`), "By ..." or "Authors: ..." under the article's title, is then
+set against the authors that won. When the two share nobody, the metadata named somebody else, such as the
+journal's editor, and the line's names are the cite's, unverified
+(:mod:`~debate_core.application.credited_authors`). Crossref's authors and arXiv's are never set against it.
+
+**The site's name at the end of a title** is dropped (`v1-e09-t59`): "Title | Site", when what follows the
+last separator is exactly the cite's publication. The field's `raw` keeps the whole.
+
 A value is **verified** when its source is an explicit statement (anything but `heuristic`) and the
 platform retrieved the source itself (`PUBLISHER_RETRIEVED`). A heuristic is never verified, and
 nothing about a user's pasted text is: not even Crossref's answer for a DOI in its URL, because
@@ -57,7 +65,12 @@ typed source names as the author stands in: a JSON-LD `author` typed `Organizati
 a Crossref contributor deposited with a whole name and no family name. The cite marks it
 (`authors_are_organizations`), and its short cite keeps the name whole. Beside a named person an
 organization is not an author, and nothing else ever makes one: not a site name, `og:site_name`, a
-publisher or the publication. With no typed organization, `authors` stays missing.
+publisher or the publication. With no typed organization, `authors` stays missing, but for one case:
+
+**An organization's own statement** (`v1-e09-t59`), an open letter or a press release that names no writer, is
+the organization's, when `cite.choose` was asked, answered and named nobody either, and the page shows whose
+it is (:mod:`debate_core.retrieval.own_statement`). It is never verified, and
+:attr:`CitationResolution.author_note` asks the coach to check it.
 
 **The platform's retrieval record** (`retrieval`, `v1-e06-t02`) is the accessed date, the snapshot's
 `retrieved_at` with the timestamp as `raw`, and the URL of last resort: the retrieved URL,
@@ -113,9 +126,9 @@ recorded at that precision (`v1-e06-t13`).
 
 ## Formatting (ac4)
 
-:func:`format_cite` writes the short cite, "Lastname YY" (first author's last name, "et al." for
-more, an organization's name whole; with no author the publication, then the title; "ND" with no
-date), and the full cite line:
+:func:`format_cite` writes the short cite, "Lastname YY" (the first author's last name, both of two authors',
+"et al." from three on, `v1-e09-t59`; an organization's name whole; with no author the publication, then the
+title; "ND" with no date), and the full cite line:
 authors with their credentials in parentheses (first name first, whichever way the source writes them,
 and past ten the first with "et al.", `v1-e09-t41`), the title in quotes, the publication, the date at
 the precision its source states it (`September 14, 2026`, `September 2026` or `2026`, `v1-e06-t13`;

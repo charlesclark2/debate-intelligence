@@ -393,7 +393,8 @@ class PageLine:
 
     text: str
     leads_elsewhere: bool = False
-    """Whether it is a heading that is a link, or a link of four words or more: another article's title."""
+    """Whether it is another article's title: a link that is a heading, or of four words or more, and that
+    names no journal's issue."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -444,6 +445,8 @@ _ELSEWHERE: Final = re.compile(
 )
 """A class or id that says an element is about other articles."""
 _A_TITLES_WORDS: Final = 4
+_AN_ISSUE: Final = re.compile(r"\b(?:vol(?:ume)?|issue|no|number)\b\.?\s*\d", re.IGNORECASE)
+"""A journal links the issue an article is in, beside its title: "March 2026, Volume 9, Issue 3"."""
 
 
 def _own_lines(root: _Element) -> tuple[PageLine, ...]:
@@ -453,8 +456,9 @@ def _own_lines(root: _Element) -> tuple[PageLine, ...]:
     def end_the_line() -> None:
         text = " ".join("".join(piece for piece, _ in said).split())
         linked = all(in_a_link or not piece.strip() for piece, in_a_link in said)
+        a_title = heading > 0 or len(text.split()) >= _A_TITLES_WORDS
         if text:
-            lines.append(PageLine(text, linked and (heading > 0 or len(text.split()) >= _A_TITLES_WORDS)))
+            lines.append(PageLine(text, linked and a_title and _AN_ISSUE.search(text) is None))
         said.clear()
 
     heading = 0

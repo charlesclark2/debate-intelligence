@@ -116,12 +116,9 @@ def _kind_in(part: str, names: Sequence[str]) -> re.Match[str] | None:
         before = found["before"].strip()
         ours = before.casefold() == "our" or any(_is_the_name(before, name) for name in names)
         return found if ours else None
-    before = found["before"].split()
-    if found["letter"] is not None and any(map(_ABOUT_A_LETTER.fullmatch, before[1:] or ())):
-        return None
-    if found["letter"] is not None and len(before) > 1 and _ABOUT_A_LETTER.fullmatch(before[0]):
-        return None
-    return found
+    before = re.sub(r"^(?:the|an?)\s+", "", found["before"], flags=re.IGNORECASE).split()
+    about_one = found["letter"] is not None and any(map(_ABOUT_A_LETTER.fullmatch, before))
+    return None if about_one else found
 
 
 def _is_theirs(title: str, found: re.Match[str], part: str, names: Sequence[str]) -> bool:

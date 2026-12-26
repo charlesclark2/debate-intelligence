@@ -101,7 +101,8 @@ def test_the_authors_under_the_title_are_cited_in_place_of_the_editor_the_metada
     raw = page(
         head='<script type="application/ld+json">{"@type": "Article", "author": {"@type": "Person", '
         '"name": "Dana Pike", "jobTitle": "Managing Editor"}}</script>',
-        under="<p>March 2026, Volume 9</p><p>Authors:</p><p>Mara Quell, Tobin Asher</p>",
+        under="<h4><a href='/9'>March 2026, Volume 9, Issue 3</a></h4>"
+        "<p>Authors:</p><p>Mara Quell, Tobin Asher</p>",
         after="<p>Mara Quell is a hydrologist at Saltmarsh University.</p>",
     )
 
@@ -156,9 +157,11 @@ RELATED: Final = '<div class="author">By Mara Quell</div>'
     ("named", "arrangement"),
     [
         pytest.param("Dana Pike", {"under": "<p>Authors: Staff</p>"}, id="staff"),
+        pytest.param("Dana Pike", {"under": "<p>By Port Marsh Newsroom</p>"}, id="a newsroom"),
+        pytest.param("Dana Pike", {"under": "<p>By Mara Quell2</p>"}, id="a footnote's number"),
         pytest.param("Dana Pike", {"under": "<p>By Mara Quell and Staff</p>"}, id="a person and staff"),
         pytest.param("Dana Pike", {"under": "<p>By September 14, 2026</p>"}, id="a date"),
-        pytest.param("Dana Pike", {"under": "<p>By Mara Quell, View Profile</p>"}, id="a link's text"),
+        pytest.param("Dana Pike", {"under": "<p>By Mara Quell View Profile</p>"}, id="a link's text"),
         pytest.param(
             "Dana Pike", {"under": "<p>By Harbor Weekly</p>", "site": "Harbor Weekly"}, id="the site"
         ),
@@ -176,6 +179,11 @@ RELATED: Final = '<div class="author">By Mara Quell</div>'
             "Dana Pike",
             {"under": f"<h3><a href='/x'>Ferries Stop</a></h3>{RELATED}"},
             id="another article's title before it",
+        ),
+        pytest.param(
+            "Dana Pike",
+            {"under": f"<p><a href='/x'>Ferries Stop for the Spring</a></p>{RELATED}"},
+            id="another article's title that is no heading",
         ),
         pytest.param("Dana Pike", {"after": "<p>By Mara Quell</p>"}, id="after the text"),
         pytest.param("Robert Quell", {"under": "<p>By Bob Quell</p>"}, id="a nickname"),
@@ -223,9 +231,15 @@ def test_nobody_the_metadata_names_beside_an_author_is_dropped_but_a_labelled_ed
     assert credited(resolve(page(named=named, under="<p>By Mara Quell</p>", after=after))[0]) == expected
 
 
+JOURNAL_TITLE: Final = "Moral Hazard and the Return of Lost Species"
+"""The title Crossref's invented answer gives, so that the page's author line is under it."""
+
+
 def test_crossref_and_arxivs_abstract_page_come_before_the_author_line() -> None:
     line = "<p>By Dana Pike</p>"
-    journal = page(named="", under=line, head=f'<meta name="citation_doi" content="{JOURNAL_DOI}">')
+    journal = page(
+        title=JOURNAL_TITLE, named="", under=line, head=f'<meta name="citation_doi" content="{JOURNAL_DOI}">'
+    )
     abstract = page(
         named="",
         under=line,
@@ -275,7 +289,12 @@ LETTER: Final = "Open Letter on Tidal Power"
         pytest.param(
             "Open Letter on Tides | Harbor Institute", {"head": ""}, id="only the site's name ties it"
         ),
-        pytest.param("Open Letter on Tides | HI", {"head": ""}, id="two letters are no initials"),
+        pytest.param(
+            "Open Letter on Tides | HICE",
+            {"head": "", "site": "Harbor Institute for Coastal Energy"},
+            id="only its initials at the end tie it",
+        ),
+        pytest.param("HI Open Letter on Tides", {"head": ""}, id="two letters are no initials"),
         pytest.param("The Bank’s Statement Was a Mistake", {}, id="an article about a statement"),
         pytest.param("The Statement on Tides Misses the Point", {}, id="another"),
         pytest.param("Why We Signed the Open Letter on Tides", {}, id="an article about a letter"),
@@ -310,7 +329,9 @@ def test_a_page_that_may_be_somebody_elses_is_not_cited_to_its_site(title: str, 
 )
 def test_a_signed_statement_is_not_the_sites(ending: str) -> None:
     resolution, _ = resolve(
-        page(title=LETTER, named="", head=published_by(SITE), after=f"<p>{ending}</p>"), {}, closing=(ending,)
+        page(title="Statement on Tides", named="", head=published_by(SITE), after=f"<p>{ending}</p>"),
+        {},
+        closing=(ending,),
     )
 
     assert resolution.citation.authors.value is None
@@ -335,15 +356,21 @@ def test_a_statement_keeps_no_author_where_the_step_is_off_or_fails_or_names_som
     assert (named.citation.authors.value, named.author_note) == (("Mara Quell",), None)
 
 
-@pytest.mark.parametrize(
-    "heading", [pytest.param("Signed", id="under a heading"), pytest.param("", id="one under another")]
+SIGNERS: Final = (
+    "Mara Quell, Professor of Hydrology, Saltmarsh University",
+    "Tobin Asher, Director, Port Museum",
+    "Ines Reed, Engineer",
 )
-def test_signers_are_neither_offered_nor_taken_as_the_authors(heading: str) -> None:
-    people = (
-        "Mara Quell, Professor of Hydrology, Saltmarsh University",
-        "Tobin Asher, Director, Port Museum",
-        "Ines Reed, Engineer",
-    )
+
+
+@pytest.mark.parametrize(
+    ("heading", "people"),
+    [
+        pytest.param("Signed", SIGNERS[:2], id="under a heading"),
+        pytest.param("", SIGNERS, id="one under another"),
+    ],
+)
+def test_signers_are_neither_offered_nor_taken_as_the_authors(heading: str, people: tuple[str, ...]) -> None:
     listed = "".join(f"<p>{line}</p>" for line in (heading, *people))
     raw = page(title=LETTER, named="", head=published_by(SITE), after=listed)
     _, (shown,) = resolve(raw, {}, closing=people)

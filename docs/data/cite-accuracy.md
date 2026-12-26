@@ -503,3 +503,27 @@ uv run scripts/run_cite_eval.py --rule credentials --compare \
 
 `--rule credentials` passes when the quals score rises with its paired interval above 0, quals are present on more cards, no
 other field's mean falls by more than 0.02, and every integrity count is 0.
+
+## Who a cite credits (`v1-e09-t59`)
+
+**No final author changes on the 43 cards, and three golden cards now reach the right author without the model.** Two of the coach's ten
+cuts credited the wrong author, or none. The rules, ruled on by the PM on 2026-12-26:
+
+* **The author line under the article's title wins over metadata that shares nobody with it.** A journal's editor, an account name or the
+  site is often what the metadata names. The author is then unverified, since the page's own statements disagree.
+* **An organization is the author of its own statement,** such as an open letter or a press release, when the page names no writer and
+  `cite.choose` found none. It is never verified, and `cut` asks the coach to check it.
+* **The site's name is dropped from the end of a title.**
+* **The short cite names both of two authors.**
+
+What each rule changes, counted before the model step or, for an organization, when the model names nobody:
+
+| Rule | The 43 cards | The 120 dev sources |
+|---|---|---|
+| The author line | 3: ld-006, ld-017, policy-002. Each gets the gold's author, which `cite.choose` 1.1.0 had already found | 2 |
+| An organization's own statement | 0 | 1 |
+| The site's name in a title | 0 | 7 |
+| Two authors in the short cite | 2: cases 10 and 11 | 12 |
+
+`cite.choose` stays at 1.1.0. The three cards' requests changed, so their answers are recorded again by the operator before the
+scores are.

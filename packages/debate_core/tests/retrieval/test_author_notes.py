@@ -124,6 +124,15 @@ def test_an_institutions_name_does_not_end_a_bio(bio: str) -> None:
     assert said([bio], MARA, [TOBIN]) == [bio]
 
 
+def test_author_at_a_site_is_no_note_and_leaves_what_else_is_said() -> None:
+    assert said(["Mara Quell, Author at Harbor News"]) == []
+    assert said(["Mara Quell is an author at Harbor News. She is a fellow at Port Museum."]) == [
+        "She is a fellow at Port Museum."
+    ]
+    both = "Mara Quell is an author at Harbor News and a fellow at Port Museum."
+    assert said([both]) == [both], "a sentence that states a role too is kept"
+
+
 CROWD: Final = tuple(
     f"Ana{a}{b}{c} Zed{a}{b}{c}"
     for a in "abcdefghijklmno"

@@ -57,10 +57,16 @@ __all__ = [
     "author_notes",
     "bylined_names",
     "full_text_link",
+    "has_an_author_heading",
+    "is_a_bio",
+    "name_words",
     "names_in_full",
     "on_the_same_site",
     "read_page",
     "same_person",
+    "says_author_at",
+    "states_an_office",
+    "the_title_line",
     "under_the_title",
     "unstated_words",
 ]
@@ -114,6 +120,7 @@ _INSTITUTION: Final = (
 )
 _ROLE_WORD: Final = re.compile(rf"\b{_ROLE}\b", re.IGNORECASE)
 _CREDENTIAL: Final = re.compile(rf"\b(?:{_ROLE}|{_INSTITUTION})\b", re.IGNORECASE)
+_AUTHOR_AT: Final = re.compile(r"\bauthors?\s+at\b", re.IGNORECASE)
 _WORK: Final = re.compile(
     r"\b(?:covers|teaches|writes (?:about|for|on)|reports (?:on|for)|works (?:at|for|as)|leads|directs|edits|"
     r"researches|studies|specializes)\b"
@@ -251,7 +258,7 @@ def _plain(text: str) -> str:
     )
 
 
-def _name_words(name: str) -> list[str]:
+def name_words(name: str) -> list[str]:
     """The words of a person's name in natural order, without titles, suffixes and points, and without the
     outlet some sites write into the name ("Mara Quell, Harbor News")."""
     before, _, after = name.partition(",")
@@ -266,7 +273,7 @@ def _name_words(name: str) -> list[str]:
 def same_person(first: str, second: str) -> bool:
     """Whether two names read as one person: the same surname, and first names that agree or one name
     wholly within the other ("Mara Quell" and "Mara Quell, Harbor News")."""
-    mine, theirs = ([_bare(word) for word in _name_words(name)] for name in (first, second))
+    mine, theirs = ([_bare(word) for word in name_words(name)] for name in (first, second))
     if not mine or not theirs:
         return False
     if len(mine) == 1 or len(theirs) == 1:
@@ -279,7 +286,7 @@ def same_person(first: str, second: str) -> bool:
 
 def _full_name(name: str) -> str | None:
     """A pattern for the name written in full, either way round; None for a name of one word."""
-    words = [_plain(word) for word in _name_words(name)]
+    words = [_plain(word) for word in name_words(name)]
     if len(words) < 2:
         return None
     first, last = re.escape(words[0]), re.escape(words[-1])
@@ -295,7 +302,7 @@ def names_in_full(name: str, text: str) -> bool:
 
 def _mentions(block: str, name: str, *, first_name_alone: bool = False) -> list[tuple[int, int]]:
     """Where `block` names the author: in full, or by a surname no other first name stands before."""
-    words, text = [_plain(word) for word in _name_words(name)], _plain(block)
+    words, text = [_plain(word) for word in name_words(name)], _plain(block)
     if not words or words[-1].casefold() not in text.casefold() and not first_name_alone:
         return []
     full = _full_name(name)
@@ -356,12 +363,31 @@ def author_notes(
     if not rest:
         subject += [text for text in closing if _FIRST_PERSON.match(text)]
     ordered = (*entries, *sorted(subject, key=lambda said: not _states_role(said)), *beside)
-    texts = list(dict.fromkeys(_cut(" ".join(text.split())) for text in ordered))[:_NOTES_KEPT]
+    texts = list(dict.fromkeys(_cut(_without_author_at(" ".join(text.split()))) for text in ordered))
+    texts = [text for text in texts if text][:_NOTES_KEPT]
     return tuple(
         AuthorNote(name, text, _states_role(text))
         for text in texts
         if not any(text != other and text in other for other in texts)
     )
+
+
+def says_author_at(text: str) -> bool:
+    """Whether `text` holds a site's own boilerplate for whoever has an account there: "Author at Harbor
+    News". It is never a credential (the PM's ruling of 2026-12-26)."""
+    return _AUTHOR_AT.search(text) is not None
+
+
+def _without_author_at(note: str) -> str:
+    """`note` without a sentence that says "author at" a site and no role besides."""
+    if not says_author_at(note):
+        return note
+    return " ".join(said for said in _sentences(note) if not says_author_at(said) or _states_role(said))
+
+
+def states_an_office(text: str) -> bool:
+    """Whether `text` holds a role's word or an institution's: "Staff Writer", "Harbor Institute"."""
+    return _CREDENTIAL.search(text) is not None
 
 
 def _states_role(text: str) -> bool:
@@ -550,17 +576,23 @@ def _letters(text: str) -> str:
 
 
 def _masthead(blocks: Sequence[str], title: str | None) -> Sequence[str]:
-    """The lines from the title on: the last place the first half of the page sets the title as a line."""
+    """The lines from the title on."""
+    start = the_title_line(blocks, title)
+    return () if start is None else blocks[start : start + _MASTHEAD_BLOCKS]
+
+
+def the_title_line(blocks: Sequence[str], title: str | None) -> int | None:
+    """Which of `blocks` is the title: the last place the first half of the page sets it as a line."""
     wanted = [_letters(part) for part in _title_forms(title or "")]
     if not any(wanted):
-        return ()
+        return None
     longest = len(title or "") + 80
     places = [
         index
         for index, block in enumerate(blocks[: max(len(blocks) // 2, 40)])
         if len(block) <= longest and _is_the_title(_letters(block), wanted)
     ]
-    return blocks[places[-1] : places[-1] + _MASTHEAD_BLOCKS] if places else ()
+    return places[-1] if places else None
 
 
 def _title_forms(title: str) -> tuple[str, ...]:
@@ -575,6 +607,24 @@ def _is_the_title(line: str, forms: Sequence[str]) -> bool:
 def under_the_title(page: SourcePage, title: str | None) -> str | None:
     """The first lines under the page's title, where a byline stands; None when the title is not found."""
     return " / ".join(_masthead(page.blocks, title)[1:])[:_MASTHEAD_CHARS].strip() or None
+
+
+def has_an_author_heading(line: str) -> bool:
+    """Whether `line` is a heading like "About the author"."""
+    return _ABOUT_HEADING.match(line) is not None
+
+
+def is_a_bio(paragraph: str) -> bool:
+    """Whether `paragraph` opens with somebody and what they are or do ("Mara Quell is a fellow at ..."), or
+    is a writer's own words about themselves ("I am a student at ...")."""
+    if _FIRST_PERSON.match(paragraph) is not None:
+        return True
+    subject = _SUBJECT.match(paragraph[:_LONGEST_SUBJECT])
+    return (
+        subject is not None
+        and _CREDENTIAL.search(subject["name"]) is None
+        and _CREDENTIAL.search(_sentences(paragraph)[0]) is not None
+    )
 
 
 def bylined_names(
@@ -607,7 +657,7 @@ def bylined_names(
     for name in (_MONTH_AFTER.sub("", " ".join(name.split()).strip(" ,")) for name in names):
         if (
             is_one_full_name(name)
-            and len(_name_words(name)) > 1
+            and len(name_words(name)) > 1
             and _CREDENTIAL.search(name) is None
             and not any(same_person(name, other) for other in kept)
         ):
@@ -695,12 +745,12 @@ def _is_the_page(address: str, url: str) -> bool:
 def author_link(page: SourcePage, name: str, url: str) -> str | None:
     """The page `url` links to as `name`'s: a link whose whole text, or a JSON-LD entry whose name, is the
     author's own, on the page's own site. Never the site's front page, a search or the page itself."""
-    wanted = [_bare(word) for word in _name_words(name)]
+    wanted = [_bare(word) for word in name_words(name)]
     if len(wanted) < 2:
         return None
     for text, address in page.links:
         if (
-            [_bare(word) for word in _name_words(_BY_START.sub("", text))] == wanted
+            [_bare(word) for word in name_words(_BY_START.sub("", text))] == wanted
             and on_the_same_site(address, url)
             and urlsplit(address).path.strip("/")
             and "search" not in urlsplit(address).path.lower().split("/")

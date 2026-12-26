@@ -530,7 +530,8 @@ def cite_of(**fields: CitationField[Any]) -> Citation:
     ("authors", "short"),
     [
         (("Jane Smith",), "Smith 26"),
-        (("Jane Smith", "Lee Park"), "Smith et al. 26"),
+        (("Ames, Jo", "Lee Birch Jr."), "Ames and Birch 26"),
+        (("Jane Smith", "Lee Park", "Ana Ruiz"), "Smith et al. 26"),
         (("Smith, Jane",), "Smith 26"),
         (("Martin Luther King Jr.",), "King 26"),
         (("Ana Ruiz III",), "Ruiz 26"),
@@ -545,6 +546,35 @@ def test_the_short_cite_is_the_first_authors_last_name_and_the_year(
     )
 
     assert format_cite(citation, provenance_mode=PUBLISHER).short_cite == short
+
+
+@pytest.mark.parametrize(
+    ("title", "kept"),
+    [
+        ("Silt Rises | Harbor News", "Silt Rises"),
+        ("Silt Rises · Harbor News", "Silt Rises"),
+        ("Silt Rises - Harbor News", "Silt Rises"),
+        ("Silt — and Mud – Harbor News", "Silt — and Mud"),
+        ("Silt Rises: Harbor News", None),
+        ("Silt-Harbor News", None),
+        ("Silt Rises | Harbor News Weekly", None),
+        ("Silt Rises | harbor news", None),
+        ("Harbor News | Silt Rises", None),
+        ("| Harbor News", None),
+        ("Harbor News", None),
+    ],
+)
+def test_the_sites_name_leaves_the_end_of_a_title_only_when_it_is_exactly_the_publication(
+    title: str, kept: str | None
+) -> None:
+    candidates = CitationCandidates(
+        title=(Harvested(title, META_TAG, title),),
+        publication=(Harvested("Harbor News", OPENGRAPH, "Harbor News"),),
+    )
+
+    cite = resolve_citation(candidates, None, provenance_mode=PUBLISHER, accessed_at=RETRIEVED_AT)
+
+    assert (cite.title.value, cite.title.raw, cite.title.verified) == (kept or title, title, True)
 
 
 def test_with_no_author_the_short_cite_names_the_publication_then_the_title() -> None:
@@ -1150,10 +1180,11 @@ async def test_a_user_supplied_copy_is_cited_with_its_stated_fields_none_of_them
         "canonical_url",
     )
     formatted = format_cite(resolution.citation, provenance_mode=USER_SUPPLIED)
-    assert formatted.short_cite == "Marchetti et al. 26"
+    assert formatted.short_cite == "Marchetti and Osei-Barlow 26"
     assert formatted.full_cite == (
-        'Marchetti et al. 26 [Ilse Marchetti and Kwame Osei-Barlow; "Tariff Talks Enter a Third Day"; '
-        f"Harbor Review Weekly; October 3, 2026; {USER_URL}; accessed October 26, 2026; user-supplied text]"
+        "Marchetti and Osei-Barlow 26 [Ilse Marchetti and Kwame Osei-Barlow; "
+        '"Tariff Talks Enter a Third Day"; Harbor Review Weekly; October 3, 2026; '
+        f"{USER_URL}; accessed October 26, 2026; user-supplied text]"
     )
 
 

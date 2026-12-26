@@ -79,7 +79,13 @@ from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.retrieval.author_names import is_one_full_name, natural_order, person_key
-from debate_core.retrieval.author_notes import SourcePage, author_notes, same_person, unstated_words
+from debate_core.retrieval.author_notes import (
+    SourcePage,
+    author_notes,
+    same_person,
+    says_author_at,
+    unstated_words,
+)
 from debate_core.retrieval.citation_harvest import CitationCandidates, parse_stated_date
 from debate_core.retrieval.cite_regions import LINE_BREAK, CiteRegion, RegionKind
 
@@ -191,6 +197,9 @@ class CiteOffer:
     regions: tuple[CiteRegion, ...]
     cite_has_authors: bool = True
     """Whether the first author candidate is the cite's own, which an answer naming no author keeps."""
+    signers: tuple[str, ...] = ()
+    """People who only sign the source, in a list of signers: none of them may be named as its author
+    (`v1-e09-t59`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,7 +219,11 @@ _FELL_OPEN: Final = "the cite keeps its harvested values"
 
 
 def cite_offer(
-    citation: Citation, candidates: CitationCandidates, regions: Sequence[CiteRegion]
+    citation: Citation,
+    candidates: CitationCandidates,
+    regions: Sequence[CiteRegion],
+    *,
+    signers: Sequence[str] = (),
 ) -> CiteOffer:
     """The candidates `citation`'s choice is among: its own value first, then each harvested one, once."""
     authors: list[AuthorOffer] = []
@@ -254,6 +267,11 @@ def cite_offer(
         dates=tuple(dates),
         regions=tuple(regions),
         cite_has_authors=citation.authors.is_present,
+        signers=tuple(
+            name
+            for name in signers
+            if not any(same_person(name, written) for offer in authors for written in offer.names)
+        ),
     )
 
 
@@ -318,6 +336,14 @@ def choice_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]
                     "the name as whole words of the region cited",
                 )
             )
+        elif any(same_person(named.name, signer) for signer in offer.signers):
+            problems.append(
+                _problem(
+                    ("author_names", index, "name"),
+                    "a_signer",
+                    "who wrote it: a signer is no author",
+                )
+            )
     if answer.date_candidate is not None and answer.date_candidate > len(offer.dates):
         problems.append(
             _problem(("date_candidate",), "out_of_range", "the number of a listed date candidate")
@@ -367,7 +393,15 @@ def _quals_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]
                 _problem(("quals", index, "quals"), "too_long", f"at most {MAX_QUALS_WORDS} words an author")
             )
             continue
-        if unstated_words(quals.quals, _said_of(names[quals.author - 1], quals.regions, names, offer)):
+        if says_author_at(quals.quals):
+            problems.append(
+                _problem(
+                    ("quals", index, "quals"),
+                    "author_at_a_site",
+                    'a role or an institution: "author at" a site is no qualification',
+                )
+            )
+        elif unstated_words(quals.quals, _said_of(names[quals.author - 1], quals.regions, names, offer)):
             problems.append(
                 _problem(
                     ("quals", index, "quals"),

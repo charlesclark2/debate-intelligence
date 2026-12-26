@@ -168,10 +168,16 @@ class CardService:
             verification=verification,
             metadata=saved.generated_by,
             reasons=tuple(
-                dict.fromkeys((*cut.failures, *failures_of(verification, saved, resolution.page_warning)))
+                dict.fromkeys(
+                    (
+                        *cut.failures,
+                        *failures_of(verification, saved, resolution.page_warning, resolution.author_note),
+                    )
+                )
             ),
             characters_joined=0 if selected is None else selected.characters_joined,
             authors_without_credentials=resolution.authors_without_credentials,
+            authors_past_the_credentials_limit=resolution.authors_past_the_credentials_limit,
             passage=self._compared_with_its_page(saved, loaded),
         )
 
@@ -244,19 +250,23 @@ class _Cut:
 
 
 def failures_of(
-    verification: VerificationResult, card: Card, page_warning: str | None = None
+    verification: VerificationResult,
+    card: Card,
+    page_warning: str | None = None,
+    author_note: str | None = None,
 ) -> tuple[CardFailure, ...]:
     """The verifier's reasons as card failures: cite fields, spans, and anything else by its code.
 
     `page_warning` says why the page that states the source's cite was not read (`v1-e09-t41`); it joins
-    the reason its unread fields give the card.
+    the reason its unread fields give the card. `author_note` says what to check about the author credited
+    (`v1-e09-t59`), and joins it the same way.
     """
     found: list[CardFailure] = []
     for reason in verification.reasons:
         if reason.code is ReasonCode.CITATION_UNVERIFIED:
             failure = CardFailure(
                 CardFailureReason.CITATION_UNVERIFIED,
-                reason.detail if page_warning is None else f"{reason.detail}; {page_warning}",
+                "; ".join(filter(None, (reason.detail, page_warning, author_note))),
                 fields=card.citation.unverified_fields,
                 verifier_code=reason.code,
             )

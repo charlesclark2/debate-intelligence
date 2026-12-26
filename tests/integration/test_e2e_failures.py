@@ -82,7 +82,7 @@ SOURCES: Final = (
         ExitCode.OK,
         "VERIFIED",
         (),
-        "Ellery et al. 26",
+        "Ellery and Okafor 26",
         26,
     ),
     Source(
@@ -102,7 +102,7 @@ SOURCES: Final = (
         ExitCode.OK,
         "VERIFIED",
         (),
-        "Okonkwo-Hale et al. 26",
+        "Okonkwo-Hale and Lindqvist 26",
         20,
     ),
 )

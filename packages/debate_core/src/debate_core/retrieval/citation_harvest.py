@@ -97,11 +97,13 @@ __all__ = [
     "CitationCandidates",
     "Harvested",
     "PageFacts",
+    "PageLine",
     "PageText",
     "StatedDate",
     "combine_candidates",
     "harvest_page",
     "harvest_url",
+    "organization_name",
     "page_facts",
     "page_meta",
     "page_text",
@@ -386,6 +388,15 @@ def page_meta(raw: bytes, *, content_type: str | None) -> dict[str, list[str]]:
 
 
 @dataclass(frozen=True, slots=True)
+class PageLine:
+    """One line or paragraph of the page's own column (`v1-e09-t59`)."""
+
+    text: str
+    leads_elsewhere: bool = False
+    """Whether it is a heading that is a link, or a link of four words or more: another article's title."""
+
+
+@dataclass(frozen=True, slots=True)
 class PageFacts:
     """What :mod:`debate_core.retrieval.author_notes` reads of a page (`v1-e09-t42`)."""
 
@@ -396,6 +407,8 @@ class PageFacts:
     json_ld: tuple[str, ...]
     """Each JSON-LD block's source."""
     meta: dict[str, list[str]]
+    own_lines: tuple[PageLine, ...] = ()
+    """The lines outside the page's head, menus, footers, sidebars and boxes about other articles."""
 
 
 def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
@@ -420,6 +433,60 @@ def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
             if element.tag == "script" and element.get("type").lower() == "application/ld+json"
         ),
         meta=page.meta,
+        own_lines=_own_lines(page.root),
+    )
+
+
+_BESIDE_THE_ARTICLE: Final = frozenset({"head", "aside", "nav", "footer"})
+_ELSEWHERE: Final = re.compile(
+    r"(?:^|[-_])(?:related|sidebar|recommended|recommendations|recirc|recirculation|promo|trending|popular|"
+    r"newsletter|teasers?|comments?|(?:read|up)-next|more-(?:from|stories|on|in))(?:$|[-_])"
+)
+"""A class or id that says an element is about other articles."""
+_A_TITLES_WORDS: Final = 4
+
+
+def _own_lines(root: _Element) -> tuple[PageLine, ...]:
+    lines: list[PageLine] = []
+    said: list[tuple[str, bool]] = []
+
+    def end_the_line() -> None:
+        text = " ".join("".join(piece for piece, _ in said).split())
+        linked = all(in_a_link or not piece.strip() for piece, in_a_link in said)
+        if text:
+            lines.append(PageLine(text, linked and (heading > 0 or len(text.split()) >= _A_TITLES_WORDS)))
+        said.clear()
+
+    heading = 0
+    waiting: list[tuple[_Element | str | None, bool, bool]] = [(root, False, False)]
+    while waiting:
+        node, in_a_link, closes_a_heading = waiting.pop()
+        if isinstance(node, str):
+            said.append((node.replace("\n", " "), in_a_link))
+            continue
+        if node is None:
+            end_the_line()
+            heading -= closes_a_heading
+            continue
+        if node.tag in _NOT_TEXT or node.tag in _BESIDE_THE_ARTICLE or _is_about_others(node):
+            continue
+        in_a_link = in_a_link or node.tag == "a"
+        if node.tag == "br" or node.tag in _BLOCKS:
+            end_the_line()
+            heading += node.tag in _HEADINGS
+            waiting.append((None, in_a_link, node.tag in _HEADINGS))
+        waiting.extend((child, in_a_link, False) for child in reversed(node.children))
+    end_the_line()
+    return tuple(lines)
+
+
+def _is_about_others(element: _Element) -> bool:
+    """Whether the element's own class or id sets it beside the article. One that holds the page's `h1` is
+    the article's own column, whatever its class says ("has-sidebar")."""
+    return (
+        element.tag not in ("html", "body", "main", "article")
+        and any(_ELSEWHERE.search(token) for token in element.tokens)
+        and not any(inner.tag == "h1" for inner in element.iter())
     )
 
 
@@ -937,6 +1004,12 @@ def _json_ld_first_names(*values: object) -> Iterator[str]:
         names = _json_ld_names(value)
         if names:
             yield names[0]
+
+
+def organization_name(node: dict[str, Any]) -> str | None:
+    """A JSON-LD node's name as text, its HTML entities read; None when it states none."""
+    name = node.get("name")
+    return (" ".join(html.unescape(name).split()) or None) if isinstance(name, str) else None
 
 
 def _is_organization(author: object) -> bool:

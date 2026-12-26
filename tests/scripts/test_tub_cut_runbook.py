@@ -7,6 +7,7 @@ Terraform or AWS, and on another day each must do what its step says.
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -73,9 +74,11 @@ def test_no_block_deploys_or_updates_the_tubs_own_function() -> None:
 def test_no_block_applies_without_a_plan_somebody_has_read() -> None:
     applies = [block for block in blocks() if re.search(r"terraform\b.* apply\b", block)]
 
-    assert len(applies) == 5
+    assert len(applies) == 6
     for block in applies:
-        assert re.search(r"apply -input=false (cut-worker(-function)?|cutting-access)\.tfplan", block)
+        assert re.search(
+            r"apply -input=false (cut-worker(-function)?|cutting-access|student-delete)\.tfplan", block
+        )
         assert " plan -" not in block
 
 
@@ -137,13 +140,14 @@ class Pasted:
 def changing_blocks() -> list[str]:
     """The blocks that apply, or point the function at another image, without the deploy script's refusal.
 
-    `cutting_access_apply`, which only defines a function, is `tests/docs/test_cutting_access_runbook.py`'s.
+    The two that only define a function are tested by running it: `cutting_access_apply` in
+    `tests/docs/test_cutting_access_runbook.py`, and `student_delete_apply` below.
     """
     return [
         block
         for block in blocks()
         if re.search(r"terraform\b.* apply\b|update-function-code", block)
-        and not block.startswith("cutting_access_apply() (")
+        and not block.startswith(("cutting_access_apply() (", "student_delete_apply() ("))
     ]
 
 
@@ -217,3 +221,162 @@ def test_a_plan_without_the_tubs_two_lines_stops(pasted: Pasted) -> None:
 
     assert "STOP: owner.auto.tfvars lacks the tub's two lines" in pasted.run(blocks()[order("dev")[0]])
     assert pasted.calls == []
+
+
+# The student's delete (`v1-e42-t04`, ac5) ---------------------------------------------------------
+
+THE_DELETES = Path("infrastructure/modules/evidence_search/main.tf")
+THE_FUNCTIONS_ROLE = "module.evidence_search.aws_iam_role_policy.function"
+THE_COACHS_SET = "module.evidence_search.aws_ssoadmin_permission_set.accounts[0]"
+PLANS = r"""
+directory="${1#-chdir=}"
+[ "$2" = plan ] && echo secret > "$directory/student-delete.tfplan" && echo 'Plan: some changes.'
+[ "$2" = "${FAILS:-}" ] && exit 1
+[ "$2" = show ] && cat plan.json
+exit 0
+"""
+
+
+def function(name: str) -> str:
+    """One function of the runbook, without the lines after it that call it."""
+    [block] = [block for block in blocks() if block.startswith(f"{name}() (\n")]
+    return block[: block.rindex("\n)\n") + 3]
+
+
+@pytest.fixture
+def deleting(pasted: Pasted) -> Pasted:
+    """A checkout that holds this task, and a `terraform` whose plan is the two changes expected."""
+    (pasted.checkout / THE_DELETES).parent.mkdir(parents=True)
+    shutil.copy(REPO_ROOT / THE_DELETES, pasted.checkout / THE_DELETES)
+    pasted.tfvars("dev").write_text(f'{PILOT_LINES}tub_cut_image_digest = "{DIGEST}"\n', encoding="utf-8")
+    write_stub(pasted.stubs, "terraform", PLANS)
+    will_change(pasted, {THE_FUNCTIONS_ROLE: "policy", THE_COACHS_SET: "description"})
+    return pasted
+
+
+def will_change(pasted: Pasted, attributes: dict[str, str]) -> None:
+    changes = [
+        {"address": address, "change": {"actions": ["update"], "before": {name: 1}, "after": {name: 2}}}
+        for address, name in attributes.items()
+    ]
+    (pasted.checkout / "plan.json").write_text(json.dumps({"resource_changes": changes}), encoding="utf-8")
+
+
+def run_student_delete(pasted: Pasted, step: str, **environment: str) -> tuple[str, bool]:
+    """What one of the two functions says, and whether a saved plan is left."""
+    here = f"{pasted.checkout}/"
+    said = pasted.run(
+        f"{function(f'student_delete_{step}')}\nstudent_delete_{step}".replace("/tmp/", here), **environment
+    )
+    saved = pasted.checkout / "infrastructure" / "envs" / "dev" / "student-delete.tfplan"
+    return said, saved.exists()
+
+
+def test_the_student_deletes_plan_is_kept_only_when_it_is_the_two_changes_and_is_applied_once(
+    deleting: Pasted,
+) -> None:
+    said, saved = run_student_delete(deleting, "plan")
+    assert ("OK: the two changes expected and no other." in said, saved) == (True, True), said
+
+    said, saved = run_student_delete(deleting, "apply")
+    assert ("OK: applied." in said, saved) == (True, False), said
+    assert deleting.calls == [
+        ["terraform", "-chdir=infrastructure/envs/dev", "apply", "-input=false", "student-delete.tfplan"]
+    ]
+    assert "STOP: there is no saved plan" in run_student_delete(deleting, "apply")[0]
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        {THE_FUNCTIONS_ROLE: "policy"},
+        {THE_FUNCTIONS_ROLE: "policy", THE_COACHS_SET: "description", "module.tub_cut.x": "policy"},
+        {THE_FUNCTIONS_ROLE: "policy", THE_COACHS_SET: "session_duration"},
+        {},
+    ],
+    ids=["one-missing", "one-too-many", "another-attribute", "nothing"],
+)
+def test_any_other_plan_for_the_students_delete_stops_and_is_not_kept(
+    deleting: Pasted, attributes: dict[str, str]
+) -> None:
+    will_change(deleting, attributes)
+
+    said, saved = run_student_delete(deleting, "plan")
+
+    assert "STOP: this is not the plan expected" in said
+    assert ("OK:" in said, saved) == (False, False)
+
+
+@pytest.mark.parametrize("fails", ["plan", "show"])
+def test_a_student_delete_plan_that_fails_leaves_no_saved_plan(deleting: Pasted, fails: str) -> None:
+    said, saved = run_student_delete(deleting, "plan", FAILS=fails)
+
+    assert ("STOP: the " in said, "OK:" in said, saved) == (True, False, False), said
+
+
+def test_the_student_deletes_blocks_reach_no_terraform_when_they_should_not(deleting: Pasted) -> None:
+    for step in ("plan", "apply"):
+        (deleting.checkout / "infrastructure" / "envs" / "dev" / "student-delete.tfplan").touch()
+        said = run_student_delete(deleting, step, TF_VAR_environment="prod")[0]
+        assert ("STOP: a DEBATE_ or Terraform override" in said, deleting.calls) == (True, [])
+    (deleting.checkout / THE_DELETES).write_text("", encoding="utf-8")
+    assert "STOP: this checkout does not hold v1-e42-t04" in run_student_delete(deleting, "plan")[0]
+    assert deleting.calls == []
+
+
+@pytest.mark.parametrize("step", ["plan", "apply"])
+def test_the_student_deletes_blocks_stop_on_a_wednesday(deleting: Pasted, step: str) -> None:
+    said = deleting.run(f"{function(f'student_delete_{step}')}\nstudent_delete_{step}", weekday=WEDNESDAY)
+
+    assert ("STOP: it is Wednesday" in said, deleting.calls) == (True, [])
+
+
+@pytest.mark.parametrize(
+    ("row", "files", "says"),
+    [("None", "0", "GONE:"), ("JOB#x", "2", "THERE:"), ("None", "1", "THERE:"), ("JOB#x", "0", "THERE:")],
+)
+def test_a_trial_cut_is_gone_only_when_its_row_and_both_files_are(
+    pasted: Pasted, row: str, files: str, says: str
+) -> None:
+    write_stub(pasted.stubs, "aws", f'[ "$1" = dynamodb ] && echo "{row}" || echo {files}\n')
+    look = f"{function('what_a_job_left_in_dev')}\nwhat_a_job_left_in_dev"
+
+    assert pasted.run(f"{look} {'a' * 32}").startswith(says)
+    [table, bucket] = pasted.calls
+    assert "--projection-expression" in table, "the row holds what a student typed"
+    assert f"jobs/{'a' * 32}/" in bucket
+    assert "STOP: that is not a job id" in pasted.run(f"{look} put-the-job-id-here")
+    write_stub(pasted.stubs, "aws", "exit 254\n")
+    assert "STOP: the table could not be read" in pasted.run(f"{look} {'a' * 32}")
+
+
+@pytest.mark.parametrize(
+    ("joins", "ends"),
+    [(True, "OK: that commit holds v1-e09-t43"), (False, "STOP: that commit is older than v1-e09-t43")],
+)
+def test_a_deployed_worker_that_can_leave_text_out_does_not_pass_the_commit_check(
+    pasted: Pasted, joins: bool, ends: str
+) -> None:
+    core = pasted.checkout / "packages" / "debate_core" / "src" / "debate_core"
+    for path, text in {
+        core / "application" / "cut_jobs" / "spending.py": "",
+        core / "evidence" / "paragraph_edges.py": "def join_passages():\n" if joins else "",
+    }.items():
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+    identity = ["-c", "user.name=x", "-c", "user.email=x@example.com", "-c", "commit.gpgsign=false"]
+    for words in (["init", "-q"], ["add", "packages"], [*identity, "commit", "-q", "-m", "a build"]):
+        subprocess.run(["git", *words], cwd=pasted.checkout, check=True, capture_output=True)
+    built = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=pasted.checkout, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    write_stub(
+        pasted.stubs,
+        "aws",
+        f'case "$*" in *get-function*) echo an.address/x@{DIGEST} ;; *) echo {built} ;; esac\n',
+    )
+
+    said = pasted.run(f"{function('cut_worker_commit')}\ncut_worker_commit dev")
+
+    assert "OK: that commit holds v1-e42-t03" in said
+    assert ends in said

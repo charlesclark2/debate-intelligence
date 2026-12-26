@@ -3,18 +3,20 @@
 ::
 
     debate-research tub cutting status --env prod
-    debate-research tub cutting on --env prod
+    debate-research tub cutting on --env prod --worker-checked
     debate-research tub cutting off --env prod
     debate-research tub cutting usage --env prod
     debate-research tub cutting usage --from 2027-01-04 --to 2027-01-10 --env prod
 
-Every command runs as the environment's `TubAccounts` permission set, as `tub users` does. That set can
-read the switch and the spend figures and can read no job, so nothing here can show what a student typed.
+Every command runs as the environment's `TubAccounts` permission set, as `tub users` does. These commands
+never read a cut: they read the switch and the spend figures, so nothing here can show what a student typed.
+The set itself may delete a removed account's cuts, and a delete written by hand could return the one it
+deletes (ADR-0021).
 
 **`on`** lets the accounts that were given cutting (`tub users cutting`), and the coach, start a cut. It
-prints one reminder: the deployed cut worker must come from a build that holds `v1-e42-t03`, because an
-older one does not read this switch or settle what a cut cost. `docs/runbooks/cut-worker.md` says how to
-read which commit is deployed. **`off`** stops new cuts at once, and a running one before its next article.
+refuses, and changes nothing, without `--worker-checked`, which says that you read which commit the deployed
+cut worker was built from and that it holds what the refusal lists. **`off`** stops new cuts at once, and a
+running one before its next article. Neither `off` nor `status` asks for anything.
 
 **`usage`** gives each day's cuts and dollars, for the team and for each account, in Chicago's days. A cut
 that is running, that died or that never said what it cost counts at the whole $0.75 it reserved, and the
@@ -24,11 +26,13 @@ its id alone. Without a pool id, or when the lookup fails, the figures are print
 ## Exit codes
 
 `0` when it did what it was asked. `1` for a profile this machine's AWS config does not define. `2` for a
-date it cannot read. `3` when the SSO session expired, the profile was refused, or AWS did not answer.
+date it cannot read, and for `on` without `--worker-checked`. `3` when the SSO session expired, the profile
+was refused, or AWS did not answer.
 """
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Final
@@ -43,10 +47,12 @@ from debate_core.application.cut_jobs.usage import AccountUsage, DayUsage
 
 __all__ = ["status", "turn_off", "turn_on", "usage"]
 
-CHECK_THE_WORKER: Final = (
-    "Check that the deployed cut worker was built from a commit that holds v1-e42-t03: an older one does "
-    "not read this switch or settle what a cut cost. docs/runbooks/cut-worker.md, 'Which commit the "
-    "deployed worker is from', says how. If you have not checked it yet, turn cutting off until you have."
+_CHECK_THE_WORKER: Final = (
+    "cutting was not turned on, and nothing was changed. Check the deployed cut worker first: "
+    "docs/runbooks/cut-worker.md, 'Which commit the deployed worker is from', has the command. Its build "
+    "must hold v1-e42-t03, or this switch cannot stop a running cut, and v1-e09-t43, or a card can leave "
+    "text out of its middle. In prod, or before any student has cutting, it must also select as v1-e42-t11 "
+    "requires, never with card.select 1.1.0. When you have checked it, run:"
 )
 
 _MOST_DAYS: Final = 400
@@ -59,8 +65,27 @@ class InvalidUsageDates(typer.BadParameter):
     """`--from` and `--to` do not name a span of days the report can cover."""
 
 
-def turn_on(ctx: typer.Context, environment: EnvironmentOption, profile: ProfileOption = None) -> None:
-    """Let the accounts that were given cutting start cuts on the tub."""
+class WorkerNotChecked(typer.BadParameter):
+    """`on` was asked for without saying that the deployed worker's build was checked."""
+
+
+def turn_on(
+    ctx: typer.Context,
+    environment: EnvironmentOption,
+    profile: ProfileOption = None,
+    worker_checked: Annotated[
+        bool,
+        typer.Option(
+            "--worker-checked",
+            help="Say that you checked which build the deployed cut worker is. Without it nothing changes.",
+        ),
+    ] = False,
+) -> None:
+    """Let the accounts that were given cutting start cuts on the tub, once the worker is checked."""
+    if not worker_checked:
+        named = ["--profile", profile] if profile else []
+        again = ["debate-research", "tub", "cutting", "on", "--env", environment.value, *named]
+        raise WorkerNotChecked(f"{_CHECK_THE_WORKER} {shlex.join([*again, '--worker-checked'])}")
     _turn(ctx, environment, profile, on=True)
 
 
@@ -144,19 +169,16 @@ def usage(
 
 def _turn(ctx: typer.Context, environment: PilotEnvironment, profile: str | None, *, on: bool) -> None:
     cli_context(ctx).services.tub_cutting_control(environment.value, profile).turn(on=on)
-    data: dict[str, JsonValue] = {"environment": environment.value, "cutting": _switch(on)}
-    if on:
-        data["check"] = CHECK_THE_WORKER
-        display = (
-            f"Cutting is on in {environment.value}, for you and for the accounts you gave it to.\n"
-            f"{CHECK_THE_WORKER}"
-        )
-    else:
-        display = (
-            f"Cutting is off in {environment.value}. No new cut starts, and a running one stops before "
-            "its next article."
-        )
-    cli_context(ctx).output.success(command_name(ctx), data, display=display)
+    said = (
+        "for you and for the accounts you gave it to."
+        if on
+        else "No new cut starts, and a running one stops before its next article."
+    )
+    cli_context(ctx).output.success(
+        command_name(ctx),
+        {"environment": environment.value, "cutting": _switch(on)},
+        display=f"Cutting is {_switch(on)} in {environment.value}{', ' if on else '. '}{said}",
+    )
 
 
 def _switch(on: bool) -> str:

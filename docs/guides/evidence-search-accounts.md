@@ -255,10 +255,11 @@ Nobody has it until you give it. You need no grant yourself, and your own web cu
 
 **Do not turn cutting on until the PM says it is ready.** Then check first
 [which commit the deployed worker is from](../runbooks/cut-worker.md#which-commit-the-deployed-worker-is-from).
-The `on` command reminds you of it.
+`tub cutting on` changes nothing until you add `--worker-checked`, which says that you did. Without it, the command
+says what the deployed worker must have.
 
 ```bash
-uv run debate-research tub cutting on --env prod
+uv run debate-research tub cutting on --env prod --worker-checked
 ```
 
 ```bash
@@ -289,6 +290,9 @@ This shows this month so far, by day and by account, in Chicago's days. Add `--f
 for other days. A cut that is still running, or whose cost is not known, counts at the full $0.75, and the last
 column says how many do. The report never shows what a student typed. It looks usernames up as it runs and keeps
 them nowhere, so an account you have removed shows only its identifier.
+
+No command here reads a cut. Your AWS sign-in could still show one, because a delete written by hand could return
+the cut it was aimed at.
 
 Web cuts have their own caps, which come out of the same $10 a day and $100 a month in prod as your own work
 there, and out of dev's $30 and $250 in dev

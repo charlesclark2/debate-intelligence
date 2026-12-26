@@ -143,8 +143,17 @@ finds an account's jobs through the same index, but it runs as the coach's `TubA
 *Amended by the PM, 2026-12-23 (`v1-e42-t03`'s proposal, rulings 3 and 8).* The tub's role also gains
 `dynamodb:ConditionCheckItem` on the job table and nowhere else, because the submission's transaction checks
 the coach's switch without writing it. It gains no delete. `TubAccounts` is limited to the keys its commands
-use, so the coach's credentials can read the switch and the tallies but no sentence, and can change no tally.
-Both are `v1-e42-t09`'s Terraform.
+use, so its commands read the switch and the tallies and never a cut, and it can change no tally. Both are
+`v1-e42-t09`'s Terraform.
+
+*Corrected 2026-12-26 (`v1-e42-t04`, from the PM's review of `v1-e42-t09`).* This paragraph used to say that the
+coach's credentials can read no student's sentence. The permission set refuses every read of a job, and a delete
+that asks for the old item. But DynamoDB can also return an item when a delete's condition fails, and gives a policy
+no way to forbid that. So the commands never read a cut, but a delete written by hand could return one, sentence
+included, to someone who holds the coach's credentials. No permission changes for it.
+
+*Built 2026-12-26 (`v1-e42-t04`).* The tub's role gains the two deletes: `dynamodb:DeleteItem` on the job table and
+`s3:DeleteObject` on the result bucket's `jobs/` objects, each in a statement of its own.
 
 *Added by the PM, 2026-12-23 (ruling 7 on the same proposal).* `tub users remove` on an account whose cut is
 running signs the account out, keeps it from signing in or asking for another cut, and says plainly that the
@@ -223,6 +232,9 @@ other job, so a job that dies needs nothing to notice it. The dollars and counts
 starts and before each article. Switching off therefore stops new jobs at once, and a running job ends
 before its next article. If the switch is missing, cutting is off. `tub cutting usage` prints jobs and
 dollars per day and per account. It cannot print a sentence, because it does not read one.
+
+*Amended by the PM, 2026-12-25 (`v1-e42-t09`'s Q1).* `tub cutting on` changes nothing without `--worker-checked`, by which
+the coach says that the deployed worker's build was checked. `off` and `status` never ask.
 
 *Amended by the PM, 2026-12-23 (ruling 6 on the same proposal).* `usage` also shows each account's username,
 looked up when the command runs and stored and logged nowhere. A removed account shows its id, and if the

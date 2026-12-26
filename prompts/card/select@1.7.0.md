@@ -1,7 +1,7 @@
 ---
 prompt_id: card.select
 version: 1.7.0
-status: draft
+status: released
 task_class: complex_reasoning
 output_schema: debate_core.evidence.selection_contract.CardSelection
 owner: v1-e05-model-router
@@ -149,7 +149,7 @@ The article:
 13 to 14: argument: families leave, as they left two islands nearby that now stand empty
 15: a heading
 16 to 19: what the council should do instead
-20: the history of the harbour
+20: the harbor's history
 The card: paragraphs 2 to 14.
 Why: The author sets out one consequence after another of the same loss, so the card holds all of them, through to the worst. The caption, the heading and the short aside do not end the run. This card is over a thousand words, and that is right for it. It stops at 14, because at 15 the author turns to what should be done.{% else %}Example: an answers card stops once the other side is answered
 Research need: Ending homework does not lower exam grades

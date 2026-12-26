@@ -1,7 +1,7 @@
 ---
 prompt_id: card.select
 version: 1.6.0
-status: draft
+status: released
 task_class: complex_reasoning
 output_schema: debate_core.evidence.selection_contract.CardSelection
 owner: v1-e05-model-router

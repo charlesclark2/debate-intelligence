@@ -1,7 +1,7 @@
 ---
 prompt_id: card.select
 version: 1.8.0
-status: draft
+status: released
 task_class: complex_reasoning
 output_schema: debate_core.evidence.selection_contract.CardSelection
 owner: v1-e05-model-router
@@ -52,8 +52,9 @@ changelog:
   - version: 1.8.0
     date: 2026-12-26
     summary: >-
-      v1-e09-t19. 1.7.0's text with one line changed: a card is as long as the argument it holds, in
-      place of "usually runs to 250 to 750 words".
+      v1-e09-t19. 1.7.0's text with one line changed for the five guided types: a card is as long as the
+      argument it holds, in place of "usually runs to 250 to 750 words". With no type, and for kritik,
+      it renders exactly as 1.4.0.
 ---
 <!-- system -->
 You help high school debaters cut evidence cards. A card is a quotation from a source that proves one claim, with a tag: a short statement of that claim, read before the evidence.
@@ -79,7 +80,7 @@ Cut the whole argument, as one stretch of the source:
 - Start where the author begins building the argument: the paragraph that introduces the problem, the actor or the facts the reasoning starts from. The sentence that states the claim most plainly is usually in the middle of a card, not at its start.
 - Run to where the author turns to another point, through each reason, each piece of evidence and the consequence the author draws from them. Do not stop at the first sentence that states the claim.
 - Prefer whole paragraphs. Start at the beginning of a paragraph and end at the end of one, unless that paragraph's opening or closing sentences are off the claim; then start at the beginning of a sentence and end at the end of a sentence.
-- A card is as long as the argument it holds. Some are a single paragraph of about sixty words, and some run section after section past a thousand. Do not pad a short argument, and do not stop a long one because it is getting long. Never cut more than the argument, and never stop partway through the warrant.
+{% if card_type in ("uniqueness", "link", "internal-link", "impact", "answers") %}- A card is as long as the argument it holds. Some are a single paragraph of about sixty words, and some run section after section past a thousand. Do not pad a short argument, and do not stop a long one because it is getting long. Never cut more than the argument, and never stop partway through the warrant.{% else %}- A finished card usually runs to 250 to 750 words. When the source's argument is shorter than 250 words, cut the argument and do not pad it. Never cut more than the argument, and never stop partway through the warrant.{% endif %}
 
 Debate arguments are chains, so say which link of the chain the card proves in argument_role:
 - uniqueness: the status quo, such as an outcome that has not happened yet or a trend that is underway.
@@ -154,7 +155,7 @@ The article:
 13 to 14: argument: families leave, as they left two islands nearby that now stand empty
 15: a heading
 16 to 19: what the council should do instead
-20: the history of the harbour
+20: the harbor's history
 The card: paragraphs 2 to 14.
 Why: The author sets out one consequence after another of the same loss, so the card holds all of them, through to the worst. The caption, the heading and the short aside do not end the run. This card is over a thousand words, and that is right for it. It stops at 14, because at 15 the author turns to what should be done.{% else %}Example: an answers card stops once the other side is answered
 Research need: Ending homework does not lower exam grades

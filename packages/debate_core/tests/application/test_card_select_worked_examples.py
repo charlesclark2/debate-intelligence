@@ -156,17 +156,18 @@ def test_1_7_0_adds_the_examples_and_the_answers_rule_alone(
     assert (after.system, in_the_words_before) == (before.system, before.user)
 
 
+@pytest.mark.parametrize("version", [EXAMPLES, EXAMPLES_AND_LENGTH])
 @pytest.mark.parametrize("card_type", [None, CardType.KRITIK])
 def test_a_card_with_no_type_and_a_kritik_card_are_shown_no_example(
-    registry: PromptRegistry, card_type: CardType | None
+    registry: PromptRegistry, version: str, card_type: CardType | None
 ) -> None:
     """The PM's ruling 2 of 2026-12-26: they read exactly what 1.4.0 says."""
-    assert _render(registry, EXAMPLES, card_type) == _render(registry, BASELINE, card_type)
+    assert _render(registry, version, card_type) == _render(registry, BASELINE, card_type)
 
 
-@pytest.mark.parametrize("card_type", [None, *CardType])
+@pytest.mark.parametrize("card_type", list(ITS_OWN))
 def test_1_8_0_changes_the_line_on_length_and_keeps_every_example(
-    registry: PromptRegistry, card_type: CardType | None
+    registry: PromptRegistry, card_type: CardType
 ) -> None:
     before = _render(registry, EXAMPLES, card_type)
     after = _render(registry, EXAMPLES_AND_LENGTH, card_type)

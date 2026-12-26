@@ -208,7 +208,8 @@ _FURNITURE_WITH_NO_NAME: Final = {
     "a licence": ("This article is published under a Creative Commons licence and may be shared by anyone.",),
     "a box about the author": (
         "Dana Reyes covers the river district, its council and the people who live below the levees.",
-        "She joined the paper in 2009, a week before the flood, and has won two state prizes since.",
+        # Nothing in this one says whose life it is but the paragraph before it.
+        "She lives beside the south levee with two dogs and a boat that she has needed twice so far.",
     ),
 }
 NAMED_ONLY: Final = {
@@ -224,6 +225,18 @@ NAMED_ONLY: Final = {
         f"</div><div>{paragraphs_of(*CLOSING)}</div></article></main>",
         TextKind.BOX,
         _STORY_PIECES,
+    ),
+    "a box about the author the page links to": (
+        article_with(
+            '<aside><p><a rel="author" href="/dana">Dana Reyes</a> grew up beside the south levee and has '
+            "walked the length of it after every flood.</p></aside>"
+        ),
+        TextKind.UNCLEAR,
+        (
+            len(
+                "Dana Reyes grew up beside the south levee and has walked the length of it after every flood."
+            ),
+        ),
     ),
     **{
         kind: (

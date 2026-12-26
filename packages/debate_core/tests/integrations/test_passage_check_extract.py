@@ -79,13 +79,17 @@ def test_what_the_extractor_would_not_decide_is_named_for_a_person_to(kind: str)
 
 
 def test_a_stretch_too_long_to_compare_is_not_put_in_and_its_passage_is_not_checked() -> None:
-    # The snapshot lacks the list's first and last items, so the 2,998 between them line up many ways.
     items = answers(3000)
     page = article_with("<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>")
+    whole = "\n\n".join((*OPENING, *items, *CLOSING))
+    assert named(checked(page, passage=whole, text=whole)) == []
+    # Without the list's first and last items, the 2,998 between them line up many ways.
     kept = (*OPENING, *items[1:-1], *CLOSING)
     assert put_back(parse_page(page), kept) == kept
     text = "\n\n".join(kept)
-    assert checked(page, passage=text, text=text) == PassageCheck(uncheckable=Uncheckable.PAGE_DOES_NOT_MATCH)
+    into_the_list = "\n\n".join(kept[: len(OPENING) + 2])
+    not_checked = PassageCheck(uncheckable=Uncheckable.PAGE_DOES_NOT_MATCH)
+    assert checked(page, passage=into_the_list, text=text) == not_checked
     assert named(checked(page, passage="\n\n".join(OPENING), text=text)) == []
 
 
@@ -93,6 +97,11 @@ def test_a_heading_not_put_in_beside_its_like_is_named() -> None:
     page = article_with(f"<aside><h3>Costs</h3>{paragraphs_of(*STORY)}</aside><h2>Costs</h2>")
     text = "\n\n".join((*OPENING, *STORY, "Costs", *CLOSING))
     assert named(checked(page, passage=text, text=text)) == [(TextKind.HEADING, len("Costs"))]
+
+
+def test_a_box_that_opens_as_the_next_paragraph_does_takes_no_word_from_it() -> None:
+    talk = "The vote came after six hours of talk, most of it about who had known what."
+    assert named(checked(article_with(f"<aside><p>{talk}</p></aside>"))) == [(TextKind.BOX, len(talk))]
 
 
 def test_one_word_missing_inside_a_kept_paragraph_is_named() -> None:

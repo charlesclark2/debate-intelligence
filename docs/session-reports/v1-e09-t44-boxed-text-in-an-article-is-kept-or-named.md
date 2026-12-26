@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named` |
-| Session status | PARTIAL: built up to the files held for `v1-e09-t42`, which is not on dev yet |
+| Session status | PARTIAL: built, and corrected after the PM's first reading, up to the files held for `v1-e09-t42`, which is not on dev yet |
 
 ## Summary
 
@@ -57,13 +57,13 @@ of a page, where a site usually sets its strip of other stories.
 
 ## Measured on the built version
 
-Offline, on copies or reading only. Counts only.
+Offline, on copies or reading only. Counts only, taken again after the corrections of 2026-12-25.
 
 | | Golden and kritik cards | Dev store |
 |---|---|---|
 | Web pages read | 32 | 158 |
-| The old rules give the stored text again | 32 | 153 |
-| Pages that gain text | 0 | 25, with 624 blocks |
+| The old rules give the stored text again | 32 | 153, and all 158 with the libraries the installed CLI has |
+| Pages that gain text | 0 | 25, with 606 blocks |
 | Paragraphs changed, moved or repeated | 0 | 0 |
 | Web cards | 32 | 126 |
 | Cards that gain text inside their range | 0 | 10, with 22 blocks |
@@ -75,10 +75,10 @@ Offline, on copies or reading only. Counts only.
 * **Read by hand:** the 22 blocks put inside a card, and everything the check left unnamed inside one. The 22 are headings, the
   boxed story, epigraphs, post text and signatures, list leads and a pull quote. The unnamed text is captions, related links,
   sign-up lines, repeated quotes and a keyword line.
-* **I did not read** the other blocks put back outside any card's range.
-* **5 dev pages** come out differently under the old rules than when they were stored. I did not find out why.
+* **The blocks outside any card's range** were read later, and **the 5 dev pages** are explained:
+  [after the PM's first reading](#after-the-pms-first-reading).
 * **Older cards:** 69 verified and 78 unverified before, and the same 69 and 78 now.
-* **Time:** about 0.08 seconds a page, and 0.7 on the largest.
+* **Time to read a page and line it up:** about 0.02 seconds, and 0.14 on the slowest.
 
 **It cannot see** text inside pictures or embedded frames, text a page hides until its reader clicks, or a formula's symbols.
 
@@ -304,7 +304,7 @@ The Goal stays `InProgress`.
 
 ## Tests added and removed
 
-**50 added, none removed, about 4.5 seconds** in one process. About 3 of them are the job record's three new cases against
+**75 added, none removed, about 7 seconds** in one process: 50 in the first build and 25 after the PM's first reading. About 3 of them are the job record's three new cases against
 the DynamoDB stand-in.
 
 | Shown failing first | Result |
@@ -315,7 +315,7 @@ the DynamoDB stand-in.
 | The job record's DynamoDB cases | 3 failed |
 | The list script | Failed on its order |
 
-**Then 23 planted breaks, all caught.** The first round missed three: a repeated quote with one word changed, a page that holds only
+**Then 23 planted breaks, all caught** (the later ones are [below](#after-the-pms-first-reading)). The first round missed three: a repeated quote with one word changed, a page that holds only
 part of the passage, and a box at the end of a part of a page. I changed the tests to cover them. The breaks also show that the cases
 which passed at first can fail.
 
@@ -323,7 +323,7 @@ which passed at first can fail.
 
 | Command | Result |
 |---|---|
-| `scripts/affected_tests.py --run --slow` | 583 files, 18,379 passed in 379 s; 6 slow files, 42 passed in 48 s |
+| `scripts/affected_tests.py --run --slow`, before the corrections | 583 files, 18,379 passed in 379 s; 6 slow files, 42 passed in 48 s |
 | `pyright`, whole project | 0 errors |
 | `ruff check` and `ruff format --check` | Clean |
 | `lint-imports` | 24 kept, 0 broken |
@@ -375,6 +375,117 @@ installed:** today's installed build would drop the same text.
   lost on 2 stored pages. For `v1-e09-t21`, or a task of its own.
 * **The installed CLI runs newer extraction libraries than the lock file:** trafilatura 2.4.0 against 2.3.1. The ar5iv page
   comes out the same under both. I did not compare the other pages.
+
+## After the PM's first reading
+
+The PM read `4d91377` on 2026-12-25 and named seven points. All seven are done. The held files were not touched, and the version stays `html-2`.
+
+| Point | Result |
+|---|---|
+| 1. Kept text doubled when the comparison gives up | Fixed. The list of 900 answers stays at 905 paragraphs |
+| 2. A kept heading repeated | Fixed, with the last guard. It had happened once on a real dev page |
+| 3. Pages that hang the reader | Fixed. Every shape in the table takes under 0.7 seconds |
+| 4. Plain furniture put in | Fixed. All five kinds are named and not put in |
+| 5. The put-back blocks nobody had read | All read: no advertisement, related link or navigation line |
+| 6. The 5 dev pages | Explained: they were made with trafilatura 2.4.0. All 158 stored texts come back with it |
+| 7. Measured again | Nothing worse, on the golden cards, the 158 pages and the 147 cards |
+
+### 1. A stretch that was not compared
+
+* The alignment now says which stretches it did not compare. `put_back` puts nothing into one, and a passage that touches one
+  gets `PAGE_DOES_NOT_MATCH`.
+* It gives up less often. Before it does, it matches what a costly stretch opens and closes with, which settles a list that was
+  kept whole, however long.
+* No golden or dev page has such a stretch. The most work any dev page needs is 0.2% of the limit.
+
+### 2. A heading the page has twice
+
+* The kept heading now goes to its own section when the first one stands in a box that is not in the text. The sidebar's story goes in.
+* The guard is as the PM wrote it: a run with the same words as the kept paragraph just before or after its place is never put in.
+* **The guard has a cost.** In the PM's example the sidebar's own "Costs" stays out, and the check names it. On one dev page it also
+  keeps out three table headers that happen to match the heading of the section after the table. Each is named, so nothing goes
+  missing without a word, but a card cut across one gets a warning. See the [question](#a-question-for-the-pm).
+
+### 3. Long pages
+
+| Shape | Before, stopped at 12 s | Now |
+|---|---|---|
+| A table with one cell a row, 5,000 rows | over 12 s | 0.2 s |
+| A figure with 5,000 paragraphs and an image | 8 s (the PM's time) | 0.2 s |
+| 60,000 dots, then a word | over 12 s | 0.1 s |
+| A class name of `a_`, 30,000 times | over 12 s | under 0.1 s |
+| "yes no yes maybe" 400 times, with hidden words | 6 s | 0.6 s |
+| Found here: a class name of 16,000 characters around 5,000 paragraphs | over 12 s | 0.3 s |
+
+* **All of one page's comparing shares one limit.** What is asked of an element is asked once.
+* **I tried every pattern on long input:** 59 repeated pieces with 8 endings each, on all 22 patterns. Time grows in step with the
+  length for each, as the code calls it.
+* **I tried 30 shapes in all.** The slowest is an ordinary page of 1.2 million words: 4 seconds, and that grows in step with its length.
+* **The time limits are for `put_back` and the check.** trafilatura's own time on such pages is not bounded here.
+
+### 4. Furniture with no name
+
+* A box of up to 150 words is unclear when it asks its reader for something, states a licence, or is about the page's author. The
+  author is known from the page's own data, a link marked as the author's, or how such lines are worded.
+* **Tried on made-up lines that are not in the tests:** all 14 of furniture are held back. Of 10 ordinary sentences, among them "The bank
+  asked her to open an account", 9 go in. The other mentions a newsletter, which an older rule already held to be unclear.
+* **On the stored pages** 129 pieces went from the article's to unclear, 102 of them on dev pages. I read them: licence lines, publishers'
+  notes, author lines, journal references and lists of links. On 3 pages it is an article's subheading, set in one box with its byline.
+  Only two of the 129 had been put into a text (point 5), and the check names all of them, as before.
+
+### 5. The put-back blocks, read
+
+The new rules put back 606 blocks on the 25 dev pages. I read every one.
+
+| Sort | Blocks |
+|---|---|
+| The article's | 605 |
+| Other: the heading "Index", over an index the library keeps | 1 |
+| Advertisement, related link, author box, licence or contact line, contents, caption | 0 |
+
+* **Changed after reading:** 12 lines saying that a page was left blank, all in one report, are out now. That took 618 to 606.
+* **Left in:** the "Index" heading, because the index under it is in the text already.
+* **One page is a list of resources.** Its 10 put-back entries are its own content, with their descriptions kept around them, so I
+  count them as the article's.
+* **6 blocks of the first build are gone:** the four headings of point 2, one of them a true double, and two entries of
+  the resource list that say "Learn more", which are now only named.
+
+### 6. The 5 dev pages, and trafilatura 2.4.0
+
+* All five snapshots name trafilatura 2.4.0 and lxml 6.2.1. This branch has 2.3.1 and 6.1.3.
+* I built an environment outside the repository with the installed CLI's own versions. They were in uv's local cache, so nothing was
+  downloaded. With them **the old rules give the stored text on all 158 pages**, those five included.
+
+**The whole measure with 2.4.0, which is what cuts Charlie's cards:**
+
+| | 2.3.1 | 2.4.0 |
+|---|---|---|
+| Dev pages that gain text | 25, with 606 blocks | 24, with 598 |
+| Kept paragraphs changed, moved or repeated | 0 | 0 |
+| Cards that gain text inside their range | 10, with 22 blocks | The same 22 |
+| Advertisements, related links or navigation in a card | 0 | 0 |
+| Cards still lacking text, all named | 1 | 1 |
+| Golden pages that change | 0 | 0 |
+
+The 8 blocks of difference are one list, which 2.4.0 keeps by itself.
+
+### 7. Measured again
+
+* **Golden and kritik cards:** none of the 32 web pages changes, so extraction miss is the same for every card.
+* **The 147 stored cards:** 69 verified and 78 unverified, as before. The coach's list is the same 11 cards.
+* **The ar5iv page:** all nine boxes are back, with nothing lacking.
+* **Tests:** 25 cases added in the two files of set-off text, about 2.5 seconds. 23 of them failed on `4d91377`. The other two are for rules
+  whose planted breaks nothing caught: a refused heading is named, and a box that opens like the next paragraph takes no word from it.
+* **34 planted breaks** on the new code, 17 of them new. All are caught; one makes the
+  tests run so long that they had to be stopped. The first round missed five, which the tests now cover.
+* **Checks:** the changed files' tests pass, `ruff` is clean, `pyright` on the whole project has 0 errors, and `lint-imports` keeps 24 of 24.
+  The affected set waits for the held part, as the PM asked.
+
+### A question for the PM
+
+**May the guard look at what the text will read like, not at the kept paragraphs alone?** It would then refuse a run only when it would stand
+right next to its double. The sidebar's "Costs" would come back above its story, and so would the three table headers, because other text
+stands between them and the section's heading. A true double would still be refused. I recommend it, but kept to the rule as written.
 
 ## PM review
 

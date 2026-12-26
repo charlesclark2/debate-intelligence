@@ -190,6 +190,22 @@ def test_a_replay_that_differs_from_its_recording_writes_no_cuts_report(
     assert not (world.reports / f"{CUTS_STEM}.json").exists()
 
 
+def test_the_recording_s_own_report_stays_out_of_the_checkout(
+    world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The detail folder is the home folder's by default, as `~`: it is never a folder named `~` here."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    (tmp_path / "checkout").mkdir()
+    monkeypatch.chdir(tmp_path / "checkout")
+    answers = [GOES_ON, ALREADY_RIGHT, FROM_THE_FIRST_PARAGRAPH]
+    reuse = ("--reuse", str(world.cassettes), "--detail", "~/detail")
+
+    assert _record(world, monkeypatch, answers, tmp_path / "looks", *CUTS, *reuse)[0] == 0
+
+    assert (tmp_path / "home" / "detail" / CUTS_STEM / "record-report.json").is_file()
+    assert list((tmp_path / "checkout").iterdir()) == []
+
+
 def test_an_unusable_look_is_counted_as_one_and_costs_its_repair(
     world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

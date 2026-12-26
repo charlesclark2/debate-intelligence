@@ -1277,7 +1277,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         )
         model = stem_model(route, prompt_routes, prompt_ids)
         stem = _stem(arguments, prompts, model, golden_set) + CUTS_SUFFIX
-        return _write_cuts(arguments, stem, report, reusing)
+        return _write_cuts(arguments, detail_root / stem / RECORD_REPORT_NAME, stem, report, reusing)
 
     runs, calls = asyncio.run(
         run_groups(
@@ -1433,11 +1433,14 @@ def _stem(
 
 
 def _write_cuts(
-    arguments: argparse.Namespace, stem: str, report: Mapping[str, Any], reusing: ReusingRouter | None
+    arguments: argparse.Namespace,
+    recorded: Path,
+    stem: str,
+    report: Mapping[str, Any],
+    reusing: ReusingRouter | None,
 ) -> int:
-    """Write a cuts report: a recording's to the detail folder, and its replay's, once it reproduces the
-    recording, to `--reports` (v1-e09-t46)."""
-    recorded = arguments.detail / stem / RECORD_REPORT_NAME
+    """Write a cuts report: a recording's to `recorded`, in the detail folder, and its replay's to
+    `--reports`, once it reproduces the recording (v1-e09-t46)."""
     written = arguments.reports / f"{stem}.json"
     if arguments.model_mode == "record":
         written = recorded

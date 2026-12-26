@@ -1591,7 +1591,7 @@ def _write_cuts(
     if trims:
         change = f"{changed} of {asked} joined cuts shortened"
     elif any("stopped_at_a_label" in card for card in cards):
-        looked = "of the coach's own cuts" if "first_cuts" in report["run"] else "cuts of one passage"
+        looked = "cuts by the coach" if "first_cuts" in report["run"] else "cuts of one passage"
         stopped = sum(1 for card in cards if card["stopped_at_a_label"])
         change = f"{changed} of {asked} {looked} lengthened, {stopped} stopped at a label"
     else:

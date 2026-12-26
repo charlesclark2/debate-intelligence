@@ -174,7 +174,7 @@ def test_the_coachs_own_cuts_are_looked_at_with_no_selection_and_told_apart(
     shown = [call.prompt.variables for call in model.calls]
     assert [(one["first_paragraph"], one["last_paragraph"]) for one in shown] == [(2, 3), (2, 2)]
     assert all(card.tag not in str(shown) for card in CARDS)
-    assert "1 of 2 of the coach's own cuts lengthened, 0 stopped at a label" in capsys.readouterr().out
+    assert "1 of 2 cuts by the coach lengthened, 0 stopped at a label" in capsys.readouterr().out
     assert report["run"]["first_cuts"] == THE_COACHS
     assert [prompt["prompt_id"] for prompt in report["prompts"]] == ["card.extend", "model.repair"]
     short, joined = (_rows(report)[card.case_id] for card in CARDS)

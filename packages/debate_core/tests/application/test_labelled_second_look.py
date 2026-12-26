@@ -220,19 +220,19 @@ async def test_numbers_that_take_in_a_labelled_stop_end_at_the_last_part_worth_k
 
 
 @pytest.mark.parametrize(
-    "answer",
+    ("answer", "agrees"),
     [
-        pytest.param(_card(3, 6, [], []), id="labels-nothing-it-takes-in"),
-        pytest.param(_card(5, 6, [(3, 4, "argument")], []) | {"first_paragraph": 3}, id="agrees"),
-        pytest.param(_card(3, 6, [(4, 4, "argument"), (3, 3, "aside")], []), id="ends-in-an-aside"),
-        pytest.param(_card(3, 6, [(2, 4, "setup")], []), id="stops-short-of-its-own-label"),
+        pytest.param(_card(3, 6, [], []), False, id="labels-nothing-it-takes-in"),
+        pytest.param(_card(5, 6, [(3, 4, "argument")], []) | {"first_paragraph": 3}, True, id="agrees"),
+        pytest.param(_card(3, 6, [(4, 4, "argument"), (3, 3, "aside")], []), False, id="ends-in-an-aside"),
+        pytest.param(_card(3, 6, [(2, 4, "setup")], []), False, id="stops-short-of-its-own-label"),
     ],
 )
 async def test_numbers_that_cross_no_stop_stand_and_a_disagreement_is_only_recorded(
     registry: PromptRegistry,
     loaded: LoadedSnapshot,
     answer: dict[str, JsonValue],
-    request: pytest.FixtureRequest,
+    agrees: bool,
 ) -> None:
     """Only a labelled stop is ruled to overrule the model's numbers."""
     selector, _ = _selector(registry, [ONE, answer])
@@ -242,7 +242,6 @@ async def test_numbers_that_cross_no_stop_stand_and_a_disagreement_is_only_recor
     assert _cut(loaded, selected) == _text(3, 6)
     look = selected.second_look
     assert look is not None
-    agrees = "agrees" in request.node.callspec.id
     assert (look.stopped_at_a_label, look.differs_from_its_labels) == (False, not agrees)
 
 
@@ -259,6 +258,9 @@ async def test_a_label_far_outside_the_article_is_read_as_far_as_the_article_goe
     assert not selected.second_look.differs_from_its_labels
 
 
+NOT_THE_SCHEMA: dict[str, JsonValue] = {"before": [], "after": []}
+
+
 def _cut_off(prompt_id: str) -> InvalidModelOutput:
     """What both providers raise for an answer that stopped at the token limit."""
     stopped = OutputProblem(loc=(), msg="the model stopped with 'max_tokens'", type="unfinished_answer")
@@ -270,7 +272,7 @@ def _cut_off(prompt_id: str) -> InvalidModelOutput:
     [
         pytest.param([_card(5, 10, [], [])] * 2, id="a-paragraph-the-article-has-not"),
         pytest.param([_card(8, 9, [], [])] * 2, id="apart-from-the-first-cut"),
-        pytest.param([{"before": [], "after": []}] * 2, id="not-the-schema"),
+        pytest.param([NOT_THE_SCHEMA] * 2, id="not-the-schema"),
         pytest.param([_cut_off("card.extend"), _cut_off("model.repair")], id="cut-off-at-the-token-limit"),
     ],
 )

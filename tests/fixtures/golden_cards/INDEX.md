@@ -31,7 +31,7 @@ edit it by hand. The research need is the card's tag, which says what the card i
 | `pf-011` | PF | 2024-25 | think tank | multi-paragraph | no | Selloffs cause Middle East war. |
 | `pf-014` | PF | 2024-25 | think tank | short | yes | China needs absolute certainty and will indefinitely delay invasion |
 | `pf-021` | PF | 2024-25 | journal | short | no | Beijing can't risk Taiwanese independence---it undermines CCP legitimacy and encourages Tibetan and Uyghur secession |
-| `pf-022` | PF | 2024-25 | unknown | short | no | No country dares recklessly start conflict now |
+| `pf-022` | PF | 2024-25 | unknown | short | no | Ethiopia won’t formally recognize Somaliland---it would risk conflict with Somalia in an already unstable region |
 | `pf-024` | PF | 2025-26 | news | multi-paragraph | no | People of color will be targeted. Professor Friedman of the University of Southern California notes that |
 | `pf-026` | PF | 2025-26 | think tank | multi-paragraph | no | 4. Cartels aren’t dependent on the US |
 | `pf-027` | PF | 2024-25 | journal | short | no | Alliances are strong even after Trump’s victory. |

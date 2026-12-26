@@ -97,7 +97,7 @@ def test_the_cut_page_says_what_the_ai_does_and_what_not_to_type(cutting: OpenCu
     assert "An AI model chooses the passage and writes the tag." in said
     assert "Check the card and its cite yourself before you use them." in said
     assert "Don't type anyone's name, and don't paste another team's card." in said
-    assert "If a card looks wrong or upsets you, show it to your coach on your own screen." in said
+    assert "If a card looks wrong, show it to your coach on your own screen." in said
 
 
 @pytest.mark.parametrize(
@@ -298,6 +298,7 @@ def test_a_finished_jobs_cut_page_shows_the_card_and_the_article_it_came_from(cu
     assert "An AI model chose this passage and wrote the tag." in said
     assert "The card's words were checked against the article." in said
     assert "Check the cite yourself before you use this card." in said
+    assert "If something here looks wrong, show this page to your coach on your own screen." in said
     for part in (shown.tag, shown.cite, shown.title, shown.publication, shown.authors, shown.published):
         assert part is not None and " ".join(part.split()) in said
     assert '<a href="https://journal.example.org/methane?a=1&amp;b=2" target="_blank" rel="noopener' in page

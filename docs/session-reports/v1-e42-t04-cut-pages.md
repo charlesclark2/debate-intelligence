@@ -72,7 +72,8 @@ wrote not named; the page's line left off. All 10 were caught.
 
 ## Every sentence the student reads
 
-For the coach to read and change. The sentences marked *Amazon* or *Anthropic* follow the pinned route; the rest are the same for
+The coach read every one on 2026-12-26. All stand as written but two, which are changed here as the coach worded them
+([deviation 4](#deviations-from-the-spec)). The sentences marked *Amazon* or *Anthropic* follow the pinned route; the rest are the same for
 both. No sentence has a dollar figure.
 
 ### The form
@@ -95,7 +96,7 @@ both. No sentence has a dollar figure.
 * *Amazon:* Your sentence and the article are sent to Amazon, which runs the AI and keeps nothing.
 * *Anthropic:* Your sentence and the article are sent to Anthropic, which runs the AI. Anthropic keeps them for up to 30 days, or longer if its safety checks flag them.
 * *Button:* Cut a card
-* If a card looks wrong or upsets you, show it to your coach on your own screen. This site shows your cuts only to you.
+* If a card looks wrong, show it to your coach on your own screen. This site shows your cuts only to you.
 * *Heading:* Your recent cuts
 * Each one is kept for 7 days. *(or* You have no cuts from the last 7 days.*)*
 * *Under each one:* Running, Card ready *or* No card was cut. Asked for Dec 22, 9:05 AM.
@@ -146,7 +147,7 @@ both. No sentence has a dollar figure.
 * Copying the card… / Copied. Paste it into Google Docs or Word. / The card was not copied. Try again. / This browser cannot copy a formatted card. Select the card's text and copy that.
 * *Link:* Download .docx
 * *Heading:* What you asked for. *Then the sentence, and* From the link you gave: …
-* If something here looks wrong or upsets you, show this page to your coach on your own screen. This site shows it only to you.
+* If something here looks wrong, show this page to your coach on your own screen. This site shows it only to you.
 * Your card can't be opened right now. Try again in a minute. *(also what Copy card and the download say when the record of it cannot be written)*
 
 ### When no card was cut
@@ -226,6 +227,9 @@ control, evidence and spending, which keep their thorough tests.
 3. **The tub's image also holds three config files.** The spec names `prompts/` alone. The form also needs the topics
    (`config/argument_taxonomy.yaml`), the worker's settings (`config/cut_worker.toml`) and the routing file they name, to list the topics and to name
    the company by the route.
+4. **The pages do not say "upsetting".** The spec asks how to tell the coach about "a bad or upsetting card". The coach took "or upsets you" out of both sentences on
+   2026-12-26: "If a card looks wrong, show it to your coach on your own screen", and the same on the card's page. The PM ruled that the coach's
+   wording meets the spec.
 
 ## Decisions and assumptions
 

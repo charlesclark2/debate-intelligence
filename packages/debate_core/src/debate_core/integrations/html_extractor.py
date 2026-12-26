@@ -17,10 +17,14 @@
    of `iso-8859-1` and `ascii` as windows-1252. A page that does not decode raises
    :class:`~debate_core.retrieval.extraction.UnreadableDocument`; no character is ever replaced.
 3. **trafilatura** finds the main text, favouring precision, with its own fallbacks off (`fast`),
-   comments, tables, images and links left out.
+   comments, tables, images and links left out. It decides where the article is.
 4. **readability-lxml** runs when trafilatura's text is shorter than `minimum_characters`. Its text
    is used when it is longer; either way `fallback_used` is true, and `extractor_name` says which
    library's text was kept.
+5. **What the library dropped is put back** (`html-2`, v1-e09-t44): boxed stories, sidebars, epigraphs,
+   pull quotes, tables, headings, posts and list items that stand among the article's own paragraphs, by
+   :func:`~debate_core.integrations.page_blocks.put_back`. The library's paragraphs are neither changed
+   nor repeated, and `extractor_name` still names it.
 
 Paragraphs are the leaf blocks of the chosen tree in document order (paragraphs, headings, list
 items, quotations), with the page's `h1`, the title, left out: it is reported as the title hint.
@@ -37,7 +41,6 @@ Raw strings as the page states them, unverified: the title from the article's JS
 
 from __future__ import annotations
 
-import codecs
 import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -52,6 +55,8 @@ from lxml import etree
 from readability import Document as ReadabilityDocument  # pyright: ignore[reportMissingTypeStubs]
 
 from debate_core.domain.enums import CitationFieldSource
+from debate_core.integrations.page_blocks import put_back
+from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.extraction import (
@@ -60,7 +65,6 @@ from debate_core.retrieval.extraction import (
     ExtractedContent,
     ExtractionQuality,
     PaywallMarkerFound,
-    UnreadableDocument,
     UnsupportedContentType,
     UnverifiedMetadataHints,
     document_kind,
@@ -79,8 +83,13 @@ __all__ = [
 
 PRIMARY_NAME: Final = "trafilatura"
 FALLBACK_NAME: Final = "readability-lxml"
-HTML_RULES_VERSION: Final = "html-1"
-"""Bumped whenever this module changes what text a page produces with the same libraries."""
+HTML_RULES_VERSION: Final = "html-2"
+"""Bumped whenever this module changes what text a page produces with the same libraries.
+
+A recently fetched page stored under a lower number is extracted again from its stored bytes, as a new
+snapshot (:meth:`TrafilaturaExtractor.is_outdated`)."""
+_RULES_IN_A_VERSION: Final = re.compile(r"/html-(\d+)\+")
+"""The rules' number in a snapshot's `extractor_version`: `<library>/html-<number>+<libraries>`."""
 
 DEFAULT_MINIMUM_CHARACTERS: Final = 250
 """trafilatura's own minimum extracted size; below it the fallback runs."""
@@ -106,20 +115,6 @@ _ARTICLE_TYPES: Final = frozenset(
         "BlogPosting", "Report", "ScholarlyArticle", "TechArticle", "WebPage",
     }
 )  # fmt: skip
-_XML_DECLARATION: Final = re.compile(r"\A\s*<\?xml[^>]*\?>")
-_META_CHARSET: Final = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9_.:-]+)""", re.IGNORECASE)
-_HEADER_CHARSET: Final = re.compile(r"""charset\s*=\s*["']?([A-Za-z0-9_.:-]+)""", re.IGNORECASE)
-_WINDOWS_1252_LABELS: Final = frozenset(
-    {"iso-8859-1", "iso8859-1", "latin1", "latin-1", "l1", "us-ascii", "ascii", "windows-1252", "cp1252"}
-)
-_BOMS: Final = (
-    (codecs.BOM_UTF8, "utf-8"),
-    (codecs.BOM_UTF16_LE, "utf-16-le"),
-    (codecs.BOM_UTF16_BE, "utf-16-be"),
-)
-
-#: One element of a parsed page. lxml publishes no non-underscored name for it (as in docx_parser).
-type HtmlElement = etree._Element  # pyright: ignore[reportPrivateUsage]
 
 
 class TrafilaturaExtractor:
@@ -143,13 +138,18 @@ class TrafilaturaExtractor:
             f"+readability-lxml-{version('readability-lxml')}+lxml-{version('lxml')}"
         )
 
+    def is_outdated(self, extractor_version: str) -> bool:
+        """Whether `extractor_version` names an older version of these rules, whatever its libraries."""
+        made_under = _RULES_IN_A_VERSION.search(extractor_version)
+        return made_under is not None and int(made_under[1]) < int(HTML_RULES_VERSION.removeprefix("html-"))
+
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         if document_kind(fetched) is not DocumentKind.HTML:
             raise UnsupportedContentType(fetched.content_type, sniff_content_type(fetched.body))
         if len(fetched.body) > self._max_bytes:
             raise DocumentTooLarge(len(fetched.body), self._max_bytes)
-        markup = _XML_DECLARATION.sub("", _decode(fetched))
-        tree = _parse(markup)
+        markup = decode_page(fetched.body, fetched.content_type)
+        tree = parse_page(markup)
         json_ld = list(_json_ld_nodes(tree))
         marker = _paywall_marker(tree, json_ld)
         if marker is not None:
@@ -161,6 +161,7 @@ class TrafilaturaExtractor:
             fallback = _fallback_paragraphs(markup, fetched.final_url)
             if _length(fallback) > _length(paragraphs):
                 paragraphs, extractor_name = fallback, FALLBACK_NAME
+        paragraphs = put_back(tree, paragraphs)
         visible = _visible_characters(tree)
         return ExtractedContent(
             paragraphs=paragraphs,
@@ -178,43 +179,6 @@ class TrafilaturaExtractor:
 
 def _length(paragraphs: tuple[str, ...]) -> int:
     return sum(len(paragraph) for paragraph in paragraphs)
-
-
-# --------------------------------------------------------------------------------------------
-# Decoding and parsing
-# --------------------------------------------------------------------------------------------
-
-
-def _decode(fetched: FetchResult) -> str:
-    return _decode_body(fetched.body, fetched.content_type)
-
-
-def _decode_body(body: bytes, content_type: str | None) -> str:
-    for bom, encoding in _BOMS:
-        if body.startswith(bom):
-            return _strict_decode(body[len(bom) :], encoding)
-    declared = _HEADER_CHARSET.search(content_type or "")
-    meta = _META_CHARSET.search(body[:2048])
-    label = (declared[1] if declared else meta[1].decode("ascii") if meta else "utf-8").lower()
-    return _strict_decode(body, "cp1252" if label in _WINDOWS_1252_LABELS else label)
-
-
-def _strict_decode(body: bytes, encoding: str) -> str:
-    try:
-        return body.decode(encoding, errors="strict")
-    except LookupError as error:
-        raise UnreadableDocument(f"the page names an unknown character encoding ({encoding})") from error
-    except UnicodeDecodeError as error:
-        raise UnreadableDocument(f"the page is not valid {encoding}; no character is guessed") from error
-
-
-def _parse(markup: str) -> HtmlElement:
-    try:
-        tree = etree.fromstring(markup, etree.HTMLParser()) if markup.strip() else None
-    except (etree.LxmlError, ValueError) as error:
-        raise UnreadableDocument(f"the page could not be parsed ({type(error).__name__})") from error
-    # lxml answers None, not an error, for markup with no element in it at all.
-    return tree if tree is not None else etree.fromstring("<html><body></body></html>", etree.HTMLParser())
 
 
 # --------------------------------------------------------------------------------------------
@@ -253,7 +217,7 @@ def _fallback_paragraphs(markup: str, url: str) -> tuple[str, ...]:
         # readability raises its own Unparseable, and lxml's errors, on a page with nothing to read.
         # Finding nothing is the answer then: the primary extractor's text stands.
         return ()
-    fragment = _parse(f"<div>{summary}</div>")
+    fragment = parse_page(f"<div>{summary}</div>")
     return tuple(
         text
         for block in _leaf_blocks(fragment, _HTML_BLOCKS)
@@ -420,7 +384,7 @@ class HtmlDateReader:
         try:
             if document_kind_of(raw, content_type) is not DocumentKind.HTML:
                 return CitationCandidates()
-            markup = _XML_DECLARATION.sub("", _decode_body(raw, content_type))
+            markup = decode_page(raw, content_type)
             tree = lxml.html.document_fromstring(  # pyright: ignore[reportUnknownMemberType]
                 markup.encode("utf-8"), parser=lxml.html.HTMLParser(encoding="utf-8")
             )

@@ -88,7 +88,8 @@ import os
 import re
 import sqlite3
 import subprocess
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -141,6 +142,8 @@ __all__ = [
     "expected_structure_problems",
     "is_kritik_set",
     "load_from_store",
+    "read_only_store",
+    "snapshot_reader",
     "load_recorded_snapshot",
     "outside_every_checkout",
     "read_fetch_report",
@@ -377,8 +380,9 @@ class _NoIds:
         raise AssertionError("loading a snapshot never mints an id")
 
 
-def load_from_store(store_dir: Path, snapshot_id: str) -> LoadedSnapshot:
-    """The snapshot `snapshot_id` in the store at `store_dir`, every hash checked, read-only."""
+@contextmanager
+def read_only_store(store_dir: Path) -> Iterator[SqliteDatabase]:
+    """The database of the store at `store_dir`, open for reading: nothing in the store can change."""
     database_path = store_dir.expanduser() / DATABASE_FILENAME
     if not database_path.is_file():
         raise StoreError("the store has no database; is it the data folder `debate-research fetch` used?")
@@ -393,10 +397,22 @@ def load_from_store(store_dir: Path, snapshot_id: str) -> LoadedSnapshot:
     )
     connection.row_factory = sqlite3.Row
     try:
-        database = SqliteDatabase(connection, path=database_path)
-        service = SnapshotService(
-            blobs=FsSnapshotStore(store_dir.expanduser()), clock=_NoClock(), id_generator=_NoIds()
-        )
+        yield SqliteDatabase(connection, path=database_path)
+    finally:
+        connection.close()
+
+
+def snapshot_reader(store_dir: Path) -> SnapshotService:
+    """Loads snapshots of the store at `store_dir`, every hash checked; it can make none."""
+    return SnapshotService(
+        blobs=FsSnapshotStore(store_dir.expanduser()), clock=_NoClock(), id_generator=_NoIds()
+    )
+
+
+def load_from_store(store_dir: Path, snapshot_id: str) -> LoadedSnapshot:
+    """The snapshot `snapshot_id` in the store at `store_dir`, every hash checked, read-only."""
+    with read_only_store(store_dir) as database:
+        service = snapshot_reader(store_dir)
 
         async def load() -> LoadedSnapshot:
             snapshot = await SqliteArticleRepository(database).get_snapshot(snapshot_id)
@@ -406,8 +422,6 @@ def load_from_store(store_dir: Path, snapshot_id: str) -> LoadedSnapshot:
             return asyncio.run(load())
         except Exception as error:  # noqa: BLE001 - every failure is one refusal, named by its type
             raise StoreError(f"snapshot {snapshot_id} cannot be loaded: {type(error).__name__}") from error
-    finally:
-        connection.close()
 
 
 def _write_atomically(path: Path, data: bytes) -> None:

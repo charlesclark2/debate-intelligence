@@ -18,6 +18,9 @@ spec:
   # known to have it, against seven of 19 for t43, and what to keep needs measuring first. But
   # nobody can see it from the card, so it comes before v1-e09-t21 and before any student cuts in
   # prod.
+  # PM ruling, 2026-12-25, on the proposal: GO. Charlie's ten answers on what counts as the article
+  # stand as recorded in the session report. The rulings are the paragraph "What was ruled" below;
+  # debate_workers joined the packages, and ac3 and ac4 were amended, with them.
   description: >-
     **Stop at a proposal; the PM rules before any code.** A card cut on 2026-12-23 from an arXiv
     paper on ar5iv went past a boxed story of about 2,000 characters and two epigraphs with no
@@ -42,6 +45,23 @@ spec:
     now holds text it did not. It is a list for the coach, by card and count of characters.
     Nothing stored is changed: a new extraction is a new snapshot under a new extractor version,
     and an older card still verifies against its own.
+    **What was ruled (2026-12-25).** (1) trafilatura stays and its paragraphs are neither changed
+    nor repeated; a second pass puts back what it dropped, as the page's own unbroken words in page
+    order. A block that may be the article or may be furniture is not put in: the check names it.
+    Part of the article: a boxed story, a sidebar between the article's paragraphs, an epigraph, a
+    pull quote that says something new, a table row by row, a section heading, a social media post
+    shown in the article. Not part of it: a pull quote that repeats the article, a footnote, a
+    caption. (2) A page fetched recently is extracted again from its stored bytes when the extractor
+    is newer: no request, a new snapshot, the old one untouched. When the stored bytes are missing
+    the stored snapshot answers, and the outcome says so. (3) The check is a warning: the card's
+    status and the Word file do not change. The terminal says in plain words that the card leaves
+    out part of the article between its first and last words and must not be read in a round until
+    that is checked, and says as plainly when a card could not be checked. (4) A web cut runs the
+    check in debate_workers, and its job record keeps the kinds and counts, never the words; a
+    record without them still reads. The page that shows it is v1-e42-t04's, so debate_api does not
+    change here. (5) Footnotes and running lines inside PDF passages are a task of their own.
+    Golden and saved evaluation pages keep their stored text. card_service.py, card_types.py,
+    cut_presenter.py and test_cut_command.py wait until v1-e09-t42 is on dev.
     v1-e09-t21 follows this task and keeps the rest of its aim: recall, labels for headings,
     captions and quotes, and navigation paragraphs.
   priority: 2
@@ -53,7 +73,10 @@ spec:
       - debate_core.application
       - debate_core.testing
       - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
       - debate_cli.presenters
+      - packages/debate_cli/src/debate_cli/container.py
       - packages/debate_cli/tests
       - packages/debate_cli/README.md
       - tests/fixtures
@@ -87,13 +110,18 @@ spec:
     - id: ac3
       description: >-
         A card whose passage goes past readable text the snapshot lacks says so when it is
-        cut, by a test shown failing first.
+        cut, by a test shown failing first. For a web cut that is its job record, which keeps the
+        kinds and counts and never the words; v1-e42-t04 shows it on the page.
     - id: ac4
       description: >-
         The golden cards' extraction-miss is no worse for any card, older cards still
-        verify, and the coach has the list of cards already cut that lack text.
+        verify, and the coach has the list of cards already cut that lack text. Over the 126 web
+        cards in the dev store, nothing the coach counts as the article is missing without being
+        named, and no advertisement, related link or navigation is put into a card: measured
+        offline on a copy, with every block put inside a card's range read by hand, and reported
+        as counts only.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

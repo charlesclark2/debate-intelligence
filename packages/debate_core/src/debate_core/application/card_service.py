@@ -25,6 +25,10 @@ what lies between, through the ports and services it is given (architecture prop
    that sets VERIFIED) and **save** the card once, new, at revision 1
    (:meth:`CardRepository.create <debate_core.application.ports.persistence.CardRepository.create>`:
    the port's ``save`` updates a stored card and refuses a new one).
+8. **Compare** the passage with the page's stored bytes, through the injected
+   :class:`~debate_core.application.ports.passage_check.PassageChecker` (v1-e09-t44): the verifier holds a
+   card to its snapshot, and cannot see text the extractor never put there. The answer is a warning on the
+   result. It changes nothing about the card, and a check that fails says so instead of failing the cut.
 
 ## Failures after the snapshot exists are reasons, not exceptions
 
@@ -53,6 +57,7 @@ leaves none; its failure names the prompt and version.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable
 
 from debate_core.application.card_types import (
@@ -66,6 +71,7 @@ from debate_core.application.card_types import (
 from debate_core.application.citation_service import CitationService
 from debate_core.application.evidence_verifier import EvidenceVerifier
 from debate_core.application.model_errors import ModelOutputError
+from debate_core.application.ports.passage_check import PassageChecker
 from debate_core.application.ports.persistence import ArticleRepository, CardRepository
 from debate_core.application.ports.providers import Clock, IdGenerator
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
@@ -78,8 +84,11 @@ from debate_core.evidence.numbered_snapshot import NumberedOffsetError, Numbered
 from debate_core.evidence.selection import InvalidSelection
 from debate_core.evidence.selection_contract import GeneratedCardSelection
 from debate_core.evidence.verification_types import ReasonCode, VerificationResult
+from debate_core.retrieval.passage_check import PassageCheck, Uncheckable
 
 __all__ = ["CardService", "failures_of"]
+
+logger = logging.getLogger(__name__)
 
 _SPAN_CODES = frozenset({ReasonCode.TEXT_MISMATCH, ReasonCode.SPAN_OUT_OF_RANGE})
 """The verifier's codes for evidence it could not reproduce at the card's offsets."""
@@ -99,7 +108,9 @@ class CardService:
         cards: CardRepository,
         clock: Clock,
         id_generator: IdGenerator,
+        passages: PassageChecker | None = None,
     ) -> None:
+        """`passages` compares each card with its page; without one, as in an evaluation, none is compared."""
         self._articles = articles
         self._snapshots = snapshots
         self._selector = selector
@@ -108,6 +119,7 @@ class CardService:
         self._cards = cards
         self._clock = clock
         self._ids = id_generator
+        self._passages = passages
         self._extractor = EvidenceExtractor()
 
     async def cut_card(self, request: CutRequest) -> CutResult:
@@ -156,7 +168,26 @@ class CardService:
             ),
             characters_joined=0 if selected is None else selected.characters_joined,
             authors_without_credentials=resolution.authors_without_credentials,
+            passage=self._compared_with_its_page(saved, loaded),
         )
+
+    def _compared_with_its_page(self, card: Card, loaded: LoadedSnapshot) -> PassageCheck | None:
+        """What the stored page shows inside the card's passage that the card lacks, or None unchecked."""
+        start, end = card.evidence_start_offset, card.evidence_end_offset
+        if self._passages is None or start is None or end is None:
+            return None
+        try:
+            return self._passages.check(
+                loaded.raw_bytes,
+                content_type=loaded.snapshot.content_type,
+                text=loaded.normalized.text,
+                start=start,
+                end=end,
+            )
+        except Exception as problem:
+            # The card is cut and saved, and a warning never takes it away. The message could quote the page.
+            logger.error("card %s: passage not checked: %s", card.card_id, type(problem).__name__)
+            return PassageCheck(uncheckable=Uncheckable.PAGE_UNREADABLE)
 
     async def _extract_and_mark(
         self, cut: _Cut, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str

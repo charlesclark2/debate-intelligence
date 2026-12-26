@@ -13,7 +13,9 @@ read, and :func:`standing` is the one place that says so:
 model call that was cut off, or that got no answer, may still be billed.
 
 **Words.** The record holds a :class:`CutFailure` code; :func:`failure_message` gives the sentence a
-student reads, chosen when the job is read. No message repeats what the student typed.
+student reads, chosen when the job is read. No message repeats what the student typed. What the passage
+check found (:class:`~debate_core.retrieval.passage_check.PassageCounts`) is kept as kinds and counts:
+the page's words are never in a record.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from debate_core.application.errors import DomainError
 from debate_core.application.tub.identity import Role
 from debate_core.domain.refused_link_hosts import is_refused_link_host
 from debate_core.evidence.card_types import CardType
+from debate_core.retrieval.passage_check import PassageCounts
 
 __all__ = [
     "JOB_ID_PATTERN",
@@ -197,6 +200,8 @@ class CutJobEnd:
     at: datetime
     cost: CutCost
     failure: CutFailure | None = None
+    passage: PassageCounts | None = None
+    """What the card's passage goes past on its page (v1-e09-t44); None when no card was checked."""
 
     @property
     def state(self) -> CutState:
@@ -224,6 +229,9 @@ class CutJob:
     failure: CutFailure | None = None
     cost: CutCost | None = None
     """Set when the job ends, unknown or not; None until then."""
+    passage: PassageCounts | None = None
+    """Kinds and counts of page text the card lacks between its first and last words. None on a job that
+    made no card, and on one recorded before the check existed: neither says the card is whole."""
 
     @property
     def expires_at(self) -> datetime:
@@ -237,7 +245,9 @@ class CutJob:
         return replace(self, state=CutState.RUNNING, claim_id=claim_id, started_at=now)
 
     def ended(self, end: CutJobEnd) -> CutJob:
-        return replace(self, state=end.state, finished_at=end.at, failure=end.failure, cost=end.cost)
+        return replace(
+            self, state=end.state, finished_at=end.at, failure=end.failure, cost=end.cost, passage=end.passage
+        )
 
     def may_be_claimed(self, now: datetime) -> bool:
         """Whether a worker may start this job: queued, and neither expired nor waited out."""

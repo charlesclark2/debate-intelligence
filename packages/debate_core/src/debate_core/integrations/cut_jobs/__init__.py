@@ -66,6 +66,7 @@ from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStar
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
 from debate_core.integrations.secrets_manager import quiet_wire_log
+from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
 
 __all__ = [
     "RESULT_PREFIX",
@@ -590,7 +591,41 @@ def _end_attributes(end: CutJobEnd) -> dict[str, Any]:
         written["cost_microusd"] = {"N": str(end.cost.microusd)}
     if end.failure is not None:
         written["failure_code"] = {"S": end.failure.value}
+    if end.passage is not None:
+        written["passage_check"] = _passage_attribute(end.passage)
     return written
+
+
+def _passage_attribute(passage: PassageCounts) -> dict[str, Any]:
+    """Kinds and counts of what the card's passage goes past, by kind. No word of a page is in it."""
+    if passage.uncheckable is not None:
+        return {"M": {"uncheckable": {"S": passage.uncheckable.value}}}
+    counts = {
+        one.kind.value: {"M": {"pieces": {"N": str(one.pieces)}, "characters": {"N": str(one.characters)}}}
+        for one in passage.missing
+    }
+    return {"M": {"missing": {"M": counts}}}
+
+
+def _passage_of(item: _Item) -> PassageCounts | None:
+    """None when the job made no card, or its record is older than the check (v1-e09-t44)."""
+    if "passage_check" not in item:
+        return None
+    kept = item["passage_check"]["M"]
+    if "uncheckable" in kept:
+        return PassageCounts(uncheckable=Uncheckable(kept["uncheckable"]["S"]))
+    missing = kept["missing"]["M"]
+    return PassageCounts(
+        tuple(
+            MissingCount(
+                kind,
+                pieces=int(missing[kind.value]["M"]["pieces"]["N"]),
+                characters=int(missing[kind.value]["M"]["characters"]["N"]),
+            )
+            for kind in TextKind
+            if kind.value in missing
+        )
+    )
 
 
 def _job_of(item: _Item) -> CutJob:
@@ -623,6 +658,7 @@ def _job_of(item: _Item) -> CutJob:
         finished_at=moment("finished_at"),
         failure=CutFailure(failure) if failure is not None else None,
         cost=cost,
+        passage=_passage_of(item),
     )
 
 

@@ -1892,6 +1892,7 @@ class ServiceContainer:
             SqliteCardRepository,
         )
         from debate_core.integrations.models.prompt_registry import PromptRegistry
+        from debate_core.integrations.page_blocks import PageTextPassageCheck
         from debate_core.integrations.page_metadata import PageMetadata
 
         settings = self.settings
@@ -1936,6 +1937,7 @@ class ServiceContainer:
             cards=SqliteCardRepository(self.database),
             clock=clock,
             id_generator=ids,
+            passages=PageTextPassageCheck(),
         )
         export = ExportService(articles=articles, clock=clock, render_docx=render_cards_docx)
         return CardCutting(cards=cards, export=export, profiles=profiles, connection=doi_client)

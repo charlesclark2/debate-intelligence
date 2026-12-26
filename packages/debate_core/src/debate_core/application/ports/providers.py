@@ -208,6 +208,15 @@ class ContentExtractor(Protocol):
         """Extractor name, recorded on the snapshot as `extractor_version`'s subject."""
         ...
 
+    def is_outdated(self, extractor_version: str) -> bool:
+        """Whether a snapshot made under `extractor_version` would gain from being extracted again.
+
+        True only for an older version of this extractor's own rules (v1-e09-t44). A different library
+        version is not one, and neither is a newer version of the rules, so two builds of different ages
+        reading one store never take turns re-extracting it.
+        """
+        ...
+
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         """Extract readable text from an already-retrieved document.
 

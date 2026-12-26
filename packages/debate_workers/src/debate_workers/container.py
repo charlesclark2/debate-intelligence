@@ -108,6 +108,7 @@ from debate_core.integrations.models.model_mode import ModelMode
 from debate_core.integrations.models.prompt_registry import DEFAULT_PROMPT_DIRECTORY, PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 from debate_core.integrations.models.usage import UsageLog
+from debate_core.integrations.page_blocks import PageTextPassageCheck
 from debate_core.integrations.page_metadata import PageMetadata
 from debate_core.integrations.parameter_store import build_ssm_client, read_secure_parameter
 from debate_core.integrations.pdf_extractor import PdfExtractor
@@ -306,6 +307,7 @@ class CutWorker:
                     cards=SqliteCardRepository(database),
                     clock=clock,
                     id_generator=ids,
+                    passages=PageTextPassageCheck(),
                 ),
                 export=ExportService(articles=articles, clock=clock, render_docx=render_cards_docx),
                 profile=load_format_profiles(root / _FORMAT_PROFILES)[_CARD_FORMAT],

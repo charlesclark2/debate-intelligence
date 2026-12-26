@@ -30,7 +30,7 @@ import json
 import re
 import sqlite3
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -75,6 +75,8 @@ from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
 from debate_core.integrations import html_extractor as html_extractor
 from debate_core.integrations.models.fake_router import FakeModelRouter
 from debate_core.integrations.models.promotion_manifest import PromotionManifest
+from debate_core.integrations.page_blocks import PageTextPassageCheck
+from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 from .model_mode_hints import FAKE_HINT, LIVE_MODE_HINT, RECORD_HINT
@@ -350,6 +352,82 @@ def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(
     for name in ("person.docx", "script.docx"):
         assert "none were found" not in "\n".join(p.text for p in read_paragraphs(tmp_path / name))
         assert "without_credentials" not in json.dumps(embedded_manifest(tmp_path / name))
+
+
+PROMOTION: Final = (
+    "The laboratory keeps nine elephants [on loan] at a site it does not name, and none has ever carried "
+    "an embryo for longer than a month."
+)
+"""Prose in a box the page calls a promotion, set between the evidence's two paragraphs: the extractor does
+not put it in the text, so the passage goes past it."""
+
+
+def news_with_a_promotion() -> Iterator[Cassette]:
+    after = b'</p>\n    <div class="ad-slot ad-inline">'
+    box = f'</p><aside class="promo"><p>{PROMOTION}</p></aside><div class="ad-slot ad-inline">'.encode()
+    for name in cassette_names():
+        cassette = load_cassette(name)
+        if name == "news-article":
+            assert cassette.page is not None and cassette.page.body.count(after) == 1
+            page = replace(cassette.page, body=cassette.page.body.replace(after, box))
+            answers = (page if answer is cassette.page else answer for answer in cassette.interactions)
+            cassette = replace(cassette, interactions=tuple(answers))
+        yield cassette
+
+
+def shown(result: Result) -> str:
+    return " ".join(re.sub(r"[│┃|]", " ", result.stdout).split())
+
+
+def test_a_card_that_leaves_out_part_of_its_article_says_so_beside_its_credentials_row_and_never_in_the_docx(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    whole = cut_news(tmp_path / "whole.docx")
+    assert "Left out" not in whole.stdout and "Not checked" not in whole.stdout
+    assert "passage_check" not in envelope(cut_news(tmp_path / "whole.docx", json_output=True))["data"]
+
+    monkeypatch.setenv("DEBATE_STORAGE__DATA_DIR", str(tmp_path / "another"))
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
+    seams.router = LeavesTheCiteAsItIs(FakeModelRouter(MODEL_OUTPUTS))
+    seams.transport = ReplayTransport(news_with_a_promotion())
+    person = cut_news(tmp_path / "person.docx")
+    script = cut_news(tmp_path / "script.docx", json_output=True)
+
+    assert (
+        "This card may leave out part of the article between its first and last words. The page has 1 piece "
+        "of text there that the card lacks, 134 characters (text that may not be the article's: 134). The "
+        "first starts “The laboratory keeps nine elephants [on loan] at…”. Do not read "
+        "this card in a round until you have checked it against the article."
+    ) in shown(person)
+    assert "none were found for Dana Whitfield" in shown(person)
+    data = envelope(script)["data"]
+    assert data["status"] == "VERIFIED"
+    assert data["authors_without_credentials"] == ["Dana Whitfield"]
+    assert data["passage_check"] == {
+        "missing": [{"kind": "UNCLEAR", "pieces": 1, "characters": len(PROMOTION)}],
+        "uncheckable": None,
+    }
+    assert "elephants" not in script.stdout.replace(NEWS_NEED, "")
+    whole_card, warned = (read_paragraphs(tmp_path / name) for name in ("whole.docx", "person.docx"))
+    assert warned == whole_card
+
+
+def test_text_that_is_the_articles_is_said_to_be_left_out_with_how_much_of_each_kind(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lacking = PassageCheck(
+        missing=(
+            MissingText(TextKind.HEADING, 5, "Costs"),
+            MissingText(TextKind.TABLE, 40, "North 4.2"),
+            MissingText(TextKind.TABLE, 30, "South 9.6"),
+        )
+    )
+    monkeypatch.setattr(PageTextPassageCheck, "check", lambda *_, **__: lacking)
+
+    assert (
+        "This card leaves out part of the article between its first and last words. The page has 3 pieces of "
+        "text there that the card lacks, 75 characters (a table: 70, a heading: 5). The first starts “Costs”."
+    ) in shown(cut_news(out))
 
 
 def test_the_embedded_manifest_verifies_against_the_stored_snapshot(
@@ -1197,6 +1275,24 @@ def test_a_card_cut_from_a_stored_pasted_copy_is_user_supplied_and_nothing_is_fe
     [card] = stored_cards(data_dir)
     assert (card["provenance_mode"], card["snapshot_id"]) == ("USER_SUPPLIED", pasted["snapshot_id"])
     assert EVIDENCE_WORD not in result.stdout
+
+
+def test_a_card_nobody_could_compare_with_its_page_says_so_and_why(
+    seams: Seams, out: Path, tmp_path: Path
+) -> None:
+    paste(NEWS_URL, tmp_path)
+
+    person, script = cut_pasted(NEWS_URL, out), cut_pasted(NEWS_URL, out, json_output=True)
+
+    assert (
+        "This card could not be compared with its article: it was cut from a PDF or from pasted text, not "
+        "from a web page. It may leave out part of the article between its first and last words. Do not read "
+        "this card in a round until you have checked it against the article."
+    ) in shown(person)
+    assert envelope(script)["error"]["details"]["passage_check"] == {
+        "missing": [],
+        "uncheckable": "NOT_A_WEB_PAGE",
+    }
 
 
 def test_a_card_cut_from_a_pasted_copy_is_unverified_for_its_cite_alone(

@@ -108,6 +108,25 @@ def test_trafilatura_extractor_names_every_library_version_that_decides_the_text
     assert TrafilaturaExtractor().name == "trafilatura"
 
 
+def test_only_an_older_version_of_the_rules_is_outdated() -> None:
+    libraries = "+trafilatura-1.0.0+readability-lxml-1.0+lxml-1.0"
+    outdated = {
+        version: TrafilaturaExtractor().is_outdated(version)
+        for version in (
+            f"trafilatura/html-1{libraries}",
+            f"readability-lxml/html-1{libraries}",
+            f"trafilatura/html-2{libraries}",
+            f"trafilatura/html-10{libraries}",
+            "pypdf/pdf-layout-1+pypdf-6.0.0",
+            "user-supplied-text-1",
+        )
+    }
+    assert [version for version, answer in outdated.items() if answer] == [
+        f"trafilatura/html-1{libraries}",
+        f"readability-lxml/html-1{libraries}",
+    ]
+
+
 def test_trafilatura_extractor_reports_quality_signals() -> None:
     extracted = TrafilaturaExtractor().extract(sample("news-article"))
     expected = load_expected("news-article")["paragraphs"]

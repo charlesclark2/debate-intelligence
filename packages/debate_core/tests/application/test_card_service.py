@@ -75,6 +75,7 @@ from debate_core.evidence.verification_types import (
     VerificationReason,
     VerificationResult,
 )
+from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind, Uncheckable
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 pytestmark = pytest.mark.anyio
@@ -355,6 +356,52 @@ async def test_an_accessible_article_is_cut_into_a_verified_card_whose_evidence_
     assert card.tag == NEWS_TAG
 
 
+class PassageSpy:
+    """A passage checker that keeps what it was asked and gives one answer, or fails."""
+
+    def __init__(self, answer: PassageCheck | Exception) -> None:
+        self.answer = answer
+        self.asked: list[tuple[bytes, str | None, str, int, int]] = []
+
+    def check(self, raw: bytes, *, content_type: str | None, text: str, start: int, end: int) -> PassageCheck:
+        self.asked.append((raw, content_type, text, start, end))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+LACKING: Final = PassageCheck(missing=(MissingText(TextKind.BOX, 208, "Nobody on Mill Lane"),))
+
+
+@pytest.mark.parametrize(
+    ("answer", "said"),
+    [
+        (LACKING, LACKING),
+        (RuntimeError("a page's words"), PassageCheck(uncheckable=Uncheckable.PAGE_UNREADABLE)),
+    ],
+    ids=["text is missing", "the check fails"],
+)
+async def test_a_cards_passage_is_compared_with_its_stored_page_and_nothing_else_about_it_changes(
+    answer: PassageCheck | Exception, said: PassageCheck, caplog: pytest.LogCaptureFixture
+) -> None:
+    plain, spy = CardWorld(), PassageSpy(answer)
+    checked = CardWorld(passages=spy)
+    results: list[CutResult] = []
+    for world in (plain, checked):
+        source = await world.add_page("news-article")
+        results.append(await world.card_service.cut_card(news_request(source.snapshot.snapshot_id)))
+
+    assert [result.passage for result in results] == [None, said]
+    ids = {"spans": {"__all__": {"span_id"}}}
+    saved = [await world.cards.get(results[0].card.card_id) for world in (plain, checked)]
+    assert saved[0].model_dump(exclude=ids) == saved[1].model_dump(exclude=ids)
+    assert (results[1].verification, results[1].reasons) == (results[0].verification, results[0].reasons)
+    assert spy.asked == [
+        (source.raw_bytes, source.snapshot.content_type, source.normalized.text, 212, 712),
+    ]
+    assert "a page's words" not in caplog.text
+
+
 async def test_the_verified_card_carries_its_snapshot_spans_and_cite(world: CardWorld) -> None:
     source = await world.add_page("news-article")
     article = await world.articles.get(source.snapshot.article_id)
@@ -561,7 +608,8 @@ def codes(result: CutResult) -> list[tuple[CardFailureReason, ReasonCode | None]
 
 
 async def test_a_selection_the_guard_refused_is_saved_unverified_with_model_output_invalid() -> None:
-    world = scripted_world(PAST_THE_LAST_PARAGRAPH, PAST_THE_LAST_PARAGRAPH)
+    spy = PassageSpy(LACKING)
+    world = CardWorld(ScriptedModelRouter([PAST_THE_LAST_PARAGRAPH, PAST_THE_LAST_PARAGRAPH]), passages=spy)
     source = await world.add_page("news-article")
 
     result = await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))
@@ -577,6 +625,7 @@ async def test_a_selection_the_guard_refused_is_saved_unverified_with_model_outp
     assert (card.evidence_text, card.spans, card.generated_by, card.tag) == ("", (), (), NEWS_NEED)
     assert card.snapshot_id == source.snapshot.snapshot_id
     assert [prompt.prompt_id for prompt in world.router.calls] == ["card.select", "model.repair"]
+    assert (result.passage, spy.asked) == (None, []), "a card with no evidence has no passage to compare"
 
 
 async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapshot_slice_unmarked() -> None:

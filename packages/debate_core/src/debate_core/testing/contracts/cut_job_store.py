@@ -39,6 +39,7 @@ from debate_core.application.cut_jobs.spending import (
 from debate_core.application.ports.cut_jobs import CutCreation, CutJobStore, CutSpendReader
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
+from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
 
 __all__ = [
     "ACCOUNT",
@@ -176,10 +177,20 @@ class CutJobStoreContract:
         "end",
         [
             DONE,
+            replace(DONE, passage=PassageCounts()),
+            replace(DONE, passage=PassageCounts((MissingCount(TextKind.BOX, 3, 2_467),))),
+            replace(DONE, passage=PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE)),
             CutJobEnd(at=DONE.at, cost=CutCost(0), failure=CutFailure.NO_ARTICLE_FOUND),
             CutJobEnd(at=DONE.at, cost=UNKNOWN_COST, failure=CutFailure.TOOK_TOO_LONG),
         ],
-        ids=["done", "failed-free", "failed-unknown-cost"],
+        ids=[
+            "done-unchecked",
+            "done-nothing-missing",
+            "done-text-missing",
+            "done-not-checkable",
+            "failed-free",
+            "failed-unknown-cost",
+        ],
     )
     def test_an_ended_cut_job_stays_ended(self, store: SwitchedCutJobStore, end: CutJobEnd) -> None:
         reserve(store, a_cut_job())
@@ -188,7 +199,14 @@ class CutJobStoreContract:
 
         assert store.finish(a_cut_job(), claim_id="first", end=end)
 
-        ended = replace(claimed, state=end.state, finished_at=end.at, failure=end.failure, cost=end.cost)
+        ended = replace(
+            claimed,
+            state=end.state,
+            finished_at=end.at,
+            failure=end.failure,
+            cost=end.cost,
+            passage=end.passage,
+        )
         other = CutJobEnd(
             at=end.at + timedelta(minutes=1), cost=CutCost(9), failure=CutFailure.INTERNAL_ERROR
         )

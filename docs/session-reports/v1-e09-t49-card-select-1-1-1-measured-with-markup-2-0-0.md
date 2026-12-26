@@ -108,6 +108,20 @@ So 3 cards as they are, 5 after light trimming and none refused. The held-out ca
   characters, so its repair could have cost up to $0.69, and $0.57 was left. The session proposed the $1.00 cap from the
   expected cost and did not work out that worst case.
 
+**The PM ruled A: continue the same recording** (2026-12-25). The 12 saved answers are reused as they are, `pf-014`'s refused
+one included, and no card is scored before all ten are finished.
+
+**The cap for the rest is $2.00.** The guard's own pricing was run on every call still to be made, repairs included, from
+sizes alone. "Needs" is that call's worst case plus what the calls before it are likely to have cost.
+
+| Every call repaired, and cuts of up to | The most any call needs |
+|---|---|
+| 8,000 characters | $1.54 |
+| 16,000 characters, about double the longest dev cut | $1.59 |
+| The whole article, on every card | $2.34 |
+
+So $1.25 could refuse a normal run. $2.00 could not: only whole-article cuts with every call repaired would pass it.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->

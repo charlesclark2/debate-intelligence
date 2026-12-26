@@ -22,8 +22,9 @@ gate, and no card is refused or shortened for it: the coach and the PM weigh it.
 
 Nothing is recorded a second time, whatever the result. The cuts are the baseline's, so a report whose cuts
 or selection scores differ from it is not this measurement and is refused. A refused card scores 0 on its cut
-too, so it is left to the gate, which allows none. This asks no
-model, and prints counts, scores and case ids only:
+too, so it is left to the gate, which allows none.
+
+This asks no model, and prints counts, scores and case ids only:
 
     .venv/bin/python -m tests.evals.card_spans.prods_cuts_rule <report.json>
 """

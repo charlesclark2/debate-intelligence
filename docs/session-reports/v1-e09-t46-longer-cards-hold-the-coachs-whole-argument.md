@@ -6,16 +6,16 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument` |
-| Session status | PARTIAL: ruled GO on 2026-12-25 and built. It stops here for the PM to read the prompt. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built, and the prompt is approved, released and locked. The dev recordings wait for the operator <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The second look is built and switched off, and its pass rule is committed. The PM reads the prompt next.** After the cut is
+**The second look is built and switched off, its pass rule is committed, and the PM has approved its prompt. The operator records next.** After the cut is
 chosen, a second question asks whether the argument starts earlier or goes on past it. It may only lengthen the cut.
 
-* **To read:** [the prompt](#the-prompt), [how a request looks](#how-a-request-looks) and
+* **Where to look:** [the prompt](#the-prompt), [how a request looks](#how-a-request-looks) and
   [the recording commands](#operator-follow-ups).
-* **No live model call was made and nothing is recorded.** The prompt is a draft, and the script refuses to record a draft.
+* **No live model call was made and nothing is recorded.** The script refuses to record a draft, and the prompt was one until the PM's yes.
 * **No pin, route or default moved.** With the step off, the three baseline samples still replay figure for figure.
 
 What the proposal found:
@@ -41,7 +41,10 @@ GO on all four questions below, on the proposal as of `6f0d309`. The recordings 
 2. Markup, only for an arm that meets those. Then condition 7 and the rest of 6.
 3. Held-out, only for the winning arm, and only after the PM has read the dev result.
 
-The questions as they were asked:
+**The second ruling, the same day,** on `40297f6`: `card.extend` 1.0.0 is approved word for word, the deviations are accepted, and the two recording
+blocks stand if [their caps](#the-caps-against-the-guards-worst-case) leave room for a normal run. The prompt was then released and locked in `aa1e103`, its body unchanged.
+
+The first ruling's questions as they were asked:
 
 | | Question | Recommendation |
 |---|---|---|
@@ -293,7 +296,7 @@ describes. The first answer is about consequences, so I have not stretched it to
 
 | Part | Where |
 |---|---|
-| The prompt, `card.extend` 1.0.0, a draft | [`prompts/card/extend.md`](../../prompts/card/extend.md) |
+| The prompt, `card.extend` 1.0.0, released and locked | [`prompts/card/extend.md`](../../prompts/card/extend.md) |
 | The answer's schema, two paragraph numbers | [`selection_contract.py`](../../packages/debate_core/src/debate_core/evidence/selection_contract.py) |
 | The rule that a cut only grows | [`cut_extension.py`](../../packages/debate_core/src/debate_core/evidence/cut_extension.py) |
 | The step, off unless `CardSelector` is given an `extend_version` | [`card_selection.py`](../../packages/debate_core/src/debate_core/application/card_selection.py) |
@@ -389,7 +392,7 @@ The answer is two whole numbers and nothing else: `{"first_paragraph": 2, "last_
 
 | Node | Status | Notes |
 |---|---|---|
-| `longer-cards-hold-the-coachs-whole-argu` | In progress | Proposal, ruling and build are done. The recordings wait for the PM to read the prompt |
+| `longer-cards-hold-the-coachs-whole-argu` | In progress | Proposal, rulings, build and lock are done. The recordings wait for the operator |
 
 ## Acceptance criteria
 
@@ -397,7 +400,7 @@ The answer is two whole numbers and nothing else: `{"first_paragraph": 2, "last_
 |---|---|---|
 | ac1: the proposal, then the PM's ruling | PASS | The proposal is above, and the PM ruled GO on 2026-12-25, before anything was built |
 | ac2: a new version or step with tests failing first, no released version changed | PASS | Second look: 18 of 21 tests failed against a skeleton for lack of the step. Script: the first 17 of 20 all failed against bare options. Of the three added later, one failed first on a real bug, and planted breaks cover what the other two check. `git diff origin/dev -- prompts` shows one new file and no other change |
-| ac3: the ruled arms are recorded and read once | NOT RUN | The PM reads the prompt first, then the operator records |
+| ac3: the ruled arms are recorded and read once | NOT RUN | The prompt is approved. The operator records next |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | `218 passed in 6.79s` |
 
 **How the figures were checked**
@@ -414,6 +417,7 @@ The answer is two whole numbers and nothing else: `{"first_paragraph": 2, "last_
 |---|---|
 | `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `8920 passed in 313.49s` over 273 of 912 test files, then the slow ones, `12 passed in 25.10s` |
 | `--as-recorded` replays of samples 4, 5 and 6 with the step off | Each reproduces its committed report |
+| After the lock: every test file that loads the prompts or their lock | `1 failed, 2529 passed in 54.58s`. The one is [deviation 5](#deviations-from-the-spec) |
 | Planted breaks | 42 of 42 caught: 9 in the step, 15 in the pass rule, 18 in the script |
 | `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` (24 contracts), `check_thin_handlers.py`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | Clean |
 | Left to the pull request's CI | `tests/smoke` and the command line's `bucket_mode` tests. No file in either changed |
@@ -442,8 +446,14 @@ The first two were raised with the proposal. The rest are from the build.
 3. **There is no dev setting,** though the proposal said "behind a dev setting". `container.py` is not to be touched, so nothing would read one. The step is
    off because no caller passes `extend_version`. If dev moves, that is when it needs a setting.
 4. **The prompt is committed as a draft, not released.** A released prompt can never be edited, and the PM may want to change a word.
-   After the PM's yes I release and lock it, with the body unchanged.
-5. **One test, on its first failing run, reached for the real recording router.** The test suite's network block stopped it. No call left the machine and
+   **Ruled:** accepted, with deviation 3. It was released after the PM's yes, with the body unchanged.
+5. **Releasing the prompt fails one test, and the fix needs the PM.**
+   `test_the_committed_manifest_agrees_with_the_committed_lock_and_prod_routing_file` requires every prompt in the lock to be pinned in
+   `config/promoted.yaml`, which lists what production sends. `card.extend` is in the lock and production does not send it. Pinning it would break the ruling
+   that no pin changes, so I changed neither the pin nor the check. The recordings do not read that file. The pull request's CI stays red until it is settled.
+   **I recommend** a list in `config/promoted.yaml` of prompts released for evaluation only, which the check accepts by name and refuses for a prompt that is
+   pinned as well. It touches `promotion_manifest.py`, outside the spec's packages.
+6. **One test, on its first failing run, reached for the real recording router.** The test suite's network block stopped it. No call left the machine and
    nothing was logged. These tests now fail at once if that router is built.
 
 ## Decisions and assumptions
@@ -458,7 +468,7 @@ The first two were raised with the proposal. The rest are from the build.
 
 ## Operator follow-ups
 
-**Not yet: these wait for the PM's yes to [the prompt](#the-prompt).** Then I release and lock it, and the operator runs the two blocks, in either order.
+**Ready to run,** in either order. The PM approved both blocks, and neither has changed since.
 
 | | Expected cost | Cap |
 |---|---|---|
@@ -470,6 +480,26 @@ The first two were raised with the proposal. The rest are from the build.
 * **Time:** about 3 minutes a sample, 10 a block, estimated from the first cuts' saved answers (6 seconds a call).
 * **Success:** three lines ending `exit=0`, and for each sample "asked of the model: 20 (card.extend 20)", or a few more with repairs, and "this replay reproduces the recording".
 * **If a sample stops,** paste its output here before running it again. A rerun asks only what is missing, but it starts with a fresh cap.
+
+### The caps, against the guard's worst case
+
+The guard refuses a call when what the run has spent, plus the most that call could cost, is over the cap. I ran its own pricing on each dev card's real request
+and on its repair, in run order. Input and output sizes are the same cards' saved card.select answers on each model.
+
+| | Sonnet 5.5, cap $0.90 | Sonnet 5.6, cap $1.10 |
+|---|---|---|
+| The most one look at the longest article could cost | $0.261 | $0.261 |
+| The most its repair could cost | $0.268 | $0.268 |
+| Cap needed: usual answers, no repair | $0.64 | $0.79 |
+| Cap needed: usual answers, the longest article repaired | $0.69 | $0.85 |
+| Cap needed: usual answers, the five longest repaired | $0.84 | $1.03 |
+| Cap needed: every answer as long as the longest seen, the longest article repaired | $0.78 | $1.06 |
+
+**So neither cap is raised.** A run is refused only if every answer is about twice the longest seen, or if long answers and several repairs come together. It then
+stops with its answers kept, and a rerun goes on from there.
+
+**Rehearsed after the lock,** with the real script, lock, budget guard and usage log and no network: each block reaches the first `card.extend` call on the Claude API
+and stops there.
 
 ### 1. Dev cuts, Sonnet 5.5 at effort high
 

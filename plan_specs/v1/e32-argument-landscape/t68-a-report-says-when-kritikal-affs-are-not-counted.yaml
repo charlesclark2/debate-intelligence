@@ -25,6 +25,8 @@ spec:
     real zero. The session checks the wording against where those rounds are really counted.
     The line shows only in a report made after this change. Published reports are not made again
     for it. No proposal is needed.
+    (PM, 2026-12-26.) **v1-e32-t69 changes the same renderer, so the two are never open at the
+    same time.** v1-e32-t69 goes first; this one starts from a dev that has it.
   priority: 3
   constraints:
     packages:

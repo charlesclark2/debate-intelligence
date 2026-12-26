@@ -900,5 +900,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
+    - id: t39
+      kind: Task
+      name: 'The landscape pages keep each earlier topic''s last report'
+      description: >-
+        The landscape pages list earlier topics by name and serve each one's last report.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t39-earlier-topics-on-the-landscape-pages.yaml
+        goalRef: v1-e39-t39-earlier-topics-on-the-landscape-pages
+      dependsOn:
+      - t17
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t39-earlier-topics-on-the-landscape-pages reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t39-earlier-topics-on-the-landscape-pages
 status:
   phase: Pending

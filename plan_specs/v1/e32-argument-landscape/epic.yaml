@@ -1489,5 +1489,48 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e32-t68-a-report-says-when-kritikal-affs-are-not-counted
+    - id: t69
+      kind: Task
+      name: 'A landscape report says in one line what each position argues'
+      description: >-
+        Each position in a landscape report shows its coach-reviewed one-line description.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml
+        goalRef: v1-e32-t69-a-report-says-what-each-position-argues
+      dependsOn:
+      - t57
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t69-a-report-says-what-each-position-argues reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t69-a-report-says-what-each-position-argues
+    - id: t70
+      kind: Task
+      name: 'A model writes a short summary of what teams argue on each position, and the coach judges it before any debater sees one'
+      description: >-
+        A checked, labelled, saved summary for each position, released only after the
+        coach's blind sample passes.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t70-a-written-summary-of-each-position.yaml
+        goalRef: v1-e32-t70-a-written-summary-of-each-position
+      dependsOn:
+      - t69
+      - t11
+      - t14
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t70-a-written-summary-of-each-position reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t70-a-written-summary-of-each-position
 status:
   phase: Pending

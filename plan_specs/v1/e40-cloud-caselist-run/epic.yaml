@@ -1253,5 +1253,34 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t56-smoke-caselist-tests-pace-on-a-test-clock
+    - id: ext-v1-e32-t70-a-written-summary-of-each-position
+      kind: External
+      name: 'Prerequisite from E32: A model writes a short summary of what teams argue on each position, and the coach judges it before any debater sees one'
+      description: >-
+        Cross-epic prerequisite owned by v1-e32-argument-landscape (release v1.2).
+      inputs:
+        goalRef: v1-e32-t70-a-written-summary-of-each-position
+        specRef: plan_specs/v1/e32-argument-landscape/t70-a-written-summary-of-each-position.yaml
+    - id: t57
+      kind: Task
+      name: 'The weekly cloud run writes the position summaries'
+      description: >-
+        The weekly run writes and reuses the summaries under a cost cap, without ever
+        holding back a report.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t57-the-weekly-run-writes-the-position-summaries.yaml
+        goalRef: v1-e40-t57-the-weekly-run-writes-the-position-summaries
+      dependsOn:
+      - t19
+      - ext-v1-e32-t70-a-written-summary-of-each-position
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t57-the-weekly-run-writes-the-position-summaries reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t57-the-weekly-run-writes-the-position-summaries
 status:
   phase: Pending

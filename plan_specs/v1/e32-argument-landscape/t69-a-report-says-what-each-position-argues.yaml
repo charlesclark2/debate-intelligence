@@ -1,0 +1,102 @@
+# TASK v1-e32-t69-a-report-says-what-each-position-argues - A landscape report says in one line what each position argues
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t69-a-report-says-what-each-position-argues
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "A landscape report says in one line what each position argues"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's request of that day about the tub's landscape
+  # section. The first and cheapest part of it. No model is used and no proposal is needed.
+  description: >-
+    Every position in config/landscape/taxonomies has a `description`: one sentence, reviewed by
+    the coach, that says what the argument claims. No report prints it. Print it under the
+    position's name wherever report.md gives a position its own entry, and at the top of the
+    position's page in the school view, as "What it argues". A table's rows stay as they are.
+    The sentence is the platform's own and describes the kind of argument, not one team's
+    version. The guide says so. A position with no description prints no line. The name scan
+    reads the lines like the rest of the bundle; a hit on a school's word in a description is
+    answered by rewording the description, which is a taxonomy change the coach approves, never
+    by exempting the line.
+    The added bytes are counted on the newest policy report, the largest, against the page
+    budget, before the layout is settled. **v1-e32-t68 also changes the renderer, so the two are
+    never open at the same time.** This one goes first, since v1-e32-t68 waits for v1-e32-t67.
+    Published reports are not made again for this; it shows from the next weekly report.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.domain
+      - debate_core.application
+      - debate_core.arguments
+      - debate_api
+      - packages/debate_core/tests
+      - packages/debate_api/tests
+      - docs/guides
+    forbidden:
+      - "A model call"
+      - "A count, an order or a position changed"
+      - "A line exempted from the name scan"
+      - "A description reworded without the coach's approval"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t57-school-rounds-fit-the-page-budget-and-are-checked-at-report-time
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t28-tags-in-the-tables-held-to-withholding
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each position entry in report.md and each position page of the school view carries
+        its description once, a position without one carries no line, and nothing else in
+        the bundle changes, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The bundle scan reads the new lines, and a planted school name in a description
+        stops the publish, by a test shown failing first.
+    - id: ac3
+      description: >-
+        The report gives the bytes added to the newest policy report and its heaviest page,
+        within the page budget.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t69-a-report-says-what-each-position-argues-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    Each position in a landscape report shows its coach-reviewed one-line description.
+  goalRef:
+    name: v1-e32-t69-a-report-says-what-each-position-argues
+  graph:
+    nodes:
+      - id: a-report-says-what-each-position-argues
+        kind: Task
+        name: Position lines
+        description: >-
+          Each position in a landscape report shows its coach-reviewed one-line
+          description.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Position lines checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, landscape and (render or report or scan)]
+status:
+  phase: Pending

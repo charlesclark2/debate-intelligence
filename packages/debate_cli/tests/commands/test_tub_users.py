@@ -24,6 +24,7 @@ from typer.testing import CliRunner, Result
 
 import debate_core.integrations.cloudwatch_audit as cloudwatch_audit
 import debate_core.integrations.cognito as cognito
+import debate_core.integrations.cut_jobs as cut_jobs
 from debate_cli.app import create_app
 from debate_cli.exit_codes import ExitCode
 from debate_core.application.tub.identity import TEMPORARY_PASSWORD_ALPHABET
@@ -128,6 +129,9 @@ def pilot(monkeypatch: pytest.MonkeyPatch, clients: tuple[Any, Any]) -> Iterator
 
     monkeypatch.setattr(cognito, "build_cognito_admin_client", admin_client)
     monkeypatch.setattr(cloudwatch_audit, "build_logs_client", logs_client)
+    # `remove` alone opens the job table and the bucket too. No test here gets as far as calling them.
+    for client in ("build_dynamodb_client", "build_result_bucket_client"):
+        monkeypatch.setattr(cut_jobs, client, lambda **_: object())
     monkeypatch.setenv("TUB_USER_POOL_ID", POOL)
     try:
         with stubbed.users, stubbed.audit_log:

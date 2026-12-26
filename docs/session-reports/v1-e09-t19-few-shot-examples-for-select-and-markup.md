@@ -6,22 +6,60 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t19-few-shot-examples-for-select-and-markup` |
-| Session status | IN PROGRESS: stopped at the proposal, waiting for the PM's ruling and the coach's reading <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: built, with the pass rule committed. Stopped before the prompts are locked: the held-out word count is not 0 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Nothing is built, recorded or pinned.** This report holds a proposal. Its figures come from saved dev answers and committed scores, with no model call.
+**The build is done and the prompts are not locked. One count stops them, and it needs the PM.** Nothing is recorded or pinned, and no model was called.
 
-* **I recommend three worked examples in every typed `card.select` prompt:** one for the card's type, and two that every card gets, both about where a card stops.
-* **All seven examples are invented articles.** None comes from a dev card, so no card can be shown its own answer.
-* **I recommend two arms on Sonnet 5.5.** The second also takes out the prompt's line that a card "usually runs to 250 to 750 words". Half of the coach's 20 dev cards fall outside that range.
-* **The pass rule now asks for a gain at both ends:** longer cards must hold more, and shorter cards must run on less.
-* **A dev pass would prove little by itself.** `card.select` 1.4.0 gained 0.117 of selection F1 on dev and lost 0.029 on held-out.
-* **It costs about $0.002 more a card.** The recordings should cost $7 to $8, under caps of $26.85. They can't start before January, because dev's December allowance is used up.
+* **The held-out word count is 1, not 0.** One run of four words in the impact example is also in one held-out article. The other ten new texts share none, and no text shares any with a held-out need, tag or cite. I printed numbers only, so I don't know the words. I have not looked, reworded or counted again.
+* **Three draft prompts are written:** 1.6.0 (the uniqueness paragraph), 1.7.0 (the examples and the answers rule) and 1.8.0 (the line on length). The script refuses to record a draft.
+* **The pass rule is committed,** in `2b3b1cc`, before any recording, with the PM's three changes.
+* **The cuts can be measured alone,** and `ld-016` is counted on both ends. The baseline's three saved samples give the ruled figures exactly.
+* **The caps still come to $26.85.** The first step's nine recordings are capped at $10.65 and should cost about $3.
 
-Go to: [the examples](#the-examples), [how they are chosen](#how-the-examples-are-chosen), [the uniqueness paragraph](#the-uniqueness-paragraph), [the arms](#the-arms), [the pass rule](#the-pass-rule), [what a dev pass proves](#how-much-a-dev-pass-proves), [cost](#cost-and-caps), [Sonnet 4.6 and `v1-e09-t56`](#sonnet-46-and-v1-e09-t56), [questions](#questions-for-the-pm).
+Go to: [the PM's rulings](#the-pms-rulings-of-2026-12-26), [the held-out count](#the-held-out-count), [open questions](#open-questions), [the examples](#the-examples), [how they are chosen](#how-the-examples-are-chosen), [the uniqueness paragraph](#the-uniqueness-paragraph), [the arms](#the-arms), [the pass rule](#the-pass-rule), [what a dev pass proves](#how-much-a-dev-pass-proves), [cost](#cost-and-caps), [Sonnet 4.6 and `v1-e09-t56`](#sonnet-46-and-v1-e09-t56).
 
-## The proposal
+## The PM's rulings of 2026-12-26
+
+| | Ruling | What was done |
+|---|---|---|
+| 1a, 1b | Two examples replaced | In, word for word |
+| 1c | Plain American words | In. One more word changed: "the small traders who then moved in" is "the small businesses that then moved in" |
+| 1d | The answers paragraph stops once the claim is answered | [The new sentence](#the-answers-sentence), in 1.7.0 and 1.8.0 |
+| 1e | "not a heading, a caption or a byline" goes back | In, as ["but not a heading, a caption or a byline"](#the-uniqueness-paragraph) |
+| 2 | Chosen by card type, none for a missing type or kritik | Held by tests |
+| 3, 4 | Both arms, and 1.8.0's line | Drafted |
+| 5, 6 | The rule with three changes, and `ld-016` on both ends | [Committed](#the-pass-rule) |
+| 7 | The coach's blind reading after held-out | Later |
+| 8 | The held-out count, numbers only | [1, so I stopped](#the-held-out-count) |
+| 9 | Caps of $26.85, a separate go for each step | [Worked out again](#cost-and-caps) |
+| 10 | Sonnet 4.6 waits | Nothing done |
+
+### The held-out count
+
+Runs of four words shared between each new text and the golden cards. Held-out has 11 cases, on 10 cards:
+
+| New text | Dev articles, needs, tags, cites | Held-out needs, tags, cites | Held-out articles |
+|---|---|---|---|
+| **The impact example** | 0 | 0 | **1, in one case** |
+| The other six examples | 0 | 0 | 0 |
+| The opening words | 0 | 0 | 0 |
+| The uniqueness paragraph | 0 | 0 | 0 |
+| The answers paragraph | 0 | 0 | 0 |
+| 1.8.0's length line | 0 | 0 | 0 |
+
+* **The count works.** Every held-out card's own need was found in its own words, and 19 of 20 on dev.
+* **It is probably a common phrase.** The article is invented and was written without any held-out text. A dev draft had the same thing with "by the end of". But I can't say so without reading the words, and that would open held-out text.
+* **The impact example goes to impact cards only,** in both arms.
+
+### Open questions
+
+1. **How should the shared run be cleared?** I recommend that a program tell me which line of the example it is on, without printing the words. I would reword that line, the coach would read it, and the count would run once more. The other choice is to accept one shared run as a common phrase.
+2. **Should the system message change too?** It tells every card to run "through each reason, each piece of evidence and the consequence the author draws from them". For an answers card that still works against the coach's rule. I recommend leaving it for these two arms, because changing it would touch every type. The new answers sentence and the answers example both say to stop.
+3. **"harbour" in the impact example.** The coach read it and the ruling did not list it. I recommend "harbor", with question 1's change.
+
+## The proposal, as ruled
 
 ### Where 1.4.0 starts and stops today
 
@@ -41,15 +79,15 @@ Each shows paragraph numbers, a few words on what each paragraph does, the right
 
 | Example | Shown to | What it teaches | The card |
 |---|---|---|---|
-| [One claim of two](#one-claim-of-two) | Every typed card | Take only the claim the need asks for, not the whole article | 4 of 12 paragraphs |
+| [One claim of two](#one-claim-of-two) | Every typed card | Take only the claim the need asks for, not the whole article | 11 of 19 paragraphs |
 | [Short and whole](#short-and-whole) | Every typed card | A card can be rightly short, and never crosses a long stretch to later support (`pf-027`'s fault under the second look) | 2 of 23 |
 | [Link](#link) | Link | Start where the action is introduced, cross a short aside, stop before examples the tag does not mention | 7 of 13 |
-| [Internal link](#internal-link) | Internal link | Hold both ends of the step, and leave out an opening on the same subject | 5 of 14 |
+| [Internal link](#internal-link) | Internal link | Prove the middle step, holding every step between the cause and the result | 5 of 14 |
 | [Impact](#impact) | Impact | Hold every consequence in a run, however long, and stop at what should be done | 13 of 20 |
 | [Answers](#answers) | Answers | Don't reach back or run on for more support once the claim is proved (`policy-003`'s fault) | 4 of 20 |
 | [Uniqueness](#uniqueness) | Uniqueness | The coach's rule: start at the first claim the card uses | 4 of 15 |
 
-**No run of four words in them is in a dev card's article, need, tag or cite.** The same count against the held-out cards is not run, because it means a program reading their text ([question 8](#questions-for-the-pm)).
+**No run of four words in them is in a dev card's article, need, tag or cite.** Against held-out it is [1](#the-held-out-count).
 
 These words come first:
 
@@ -60,18 +98,21 @@ Three worked examples follow. Their articles are invented. Each line says what o
 #### One claim of two
 
 ```text
-Example: the article proves two claims, and the need asks for one
+Example: the article proves two claims, and the need asks for the first
 Research need: Night buses help shift workers keep their jobs
 The article:
 1: a headline
 2: setup: the city began running buses all night last spring
 3: setup: who rides them, such as cleaners, bakers and porters
-4: argument: a survey of riders who used to lose shifts because they had no way home
-5: argument: an employer whose night staff now stay longer
-6 to 9: a second claim, that the same buses make the streets safer, with figures of its own
-10 to 12: what the buses cost and how the city will pay
-The card: paragraphs 2 to 5.
-Why: The need asks only about jobs, and 5 finishes proving that claim. Paragraphs 6 to 9 praise the same buses, but they prove something else, so they belong in another card. The card does not take the whole article because the whole article is about buses.
+4 to 5: argument: riders who used to lose shifts because they had no way home, and how many
+6: argument: the reason, which is that early and late shifts start when nothing else runs
+7 to 8: argument: employers whose night staff now stay longer
+9: a short aside about the drivers' uniforms
+10 to 12: argument: steady shifts led to raises and then to permanent jobs
+13 to 16: a second claim, that the same buses make the streets safer, with figures of its own
+17 to 19: what the buses cost and how the city will pay
+The card: paragraphs 2 to 12.
+Why: The need asks only about jobs, and the author is still proving that at 12, so the card runs that far. Paragraphs 13 to 16 praise the same buses, but they prove something else, so they belong in another card. Had the need asked what night buses do for the city, the safer streets would be one more consequence, and the card would hold them too.
 ```
 
 #### Short and whole
@@ -83,7 +124,7 @@ The article:
 1 to 6: a morning with the gardener who waters the trees
 7: argument: homes on streets with trees stay cooler in summer, and by how much
 8: argument: the reason, which is shade on the walls and water from the leaves
-9 to 21: something else: birds, house prices and a quarrel over fallen leaves
+9 to 21: something else: birds, house prices and an argument over fallen leaves
 22: a second study that also finds cooler bedrooms
 23: a call to plant more trees
 The card: paragraphs 7 to 8.
@@ -94,18 +135,18 @@ Why: Two paragraphs make the claim, measure it and give the reason. That is unde
 
 ```text
 Example: a link card starts where the action is introduced
-Research need: Taxing empty shops brings small traders back to the high street
+Research need: Taxing empty stores brings small businesses back downtown
 The article:
 1: a headline and the writer's name
-2: setup: the town now taxes any shop left empty for a year
+2: setup: the town now taxes any store left empty for a year
 3: setup: who pays the tax, and how much
-4: argument: why owners used to keep shops empty, which was to wait for a higher rent
-5: argument: the tax makes waiting dearer than letting the shop cheaply
+4: argument: why owners used to keep stores empty, which was to wait for a higher rent
+5: argument: the tax makes waiting cost more than renting the store out cheaply
 6: a short aside about the mayor's first job
 7: argument: rents fell within a year
-8: argument: the small traders who then moved in
+8: argument: the small businesses that then moved in
 9 to 12: something else: taxes on second homes, parking spaces and unused land
-13: a closing line that calls the shop tax a success
+13: a closing line that calls the store tax a success
 The card: paragraphs 2 to 8.
 Why: The effect is in 7 and 8, but 2 to 5 are how the tax causes it, so the card starts at 2. It goes on through the aside, because new support follows straight after. It stops at 8. The other taxes are examples the need does not mention, and the closing line only says the claim again.
 ```
@@ -113,19 +154,19 @@ Why: The effect is in 7 and 8, but 2 to 5 are how the tax causes it, so the card
 #### Internal link
 
 ```text
-Example: an internal-link card holds both ends of its step
-Research need: Fewer bees mean dearer fruit
+Example: an internal-link card proves the middle step of an argument
+Research need: Losing bees makes fruit more expensive
 The article:
 1 to 3: a beekeeper's working day
-4: something else: where the shops' honey comes from
-5: argument: half the valley's hives have been lost
-6: argument: blossom that no bee visits sets no fruit
-7: argument: growers now hire hives or pollinate by hand, and pay for it
-8: argument: the harvest shrinks all the same
-9: argument: fruit in the shops costs a third more
+4: something else: where the honey in stores comes from
+5: argument: half the bees in the valley have died
+6: argument: without bees, apple blossoms do not turn into apples
+7: argument: farmers now pay to rent bees or pollinate by hand
+8: argument: the harvest is smaller all the same
+9: argument: with fewer apples to sell, the price in stores went up by a third
 10 to 14: the rules on pesticides that the writer wants changed
 The card: paragraphs 5 to 9.
-Why: The step runs from fewer bees to dearer fruit. It starts at 5, where the cause is introduced, and not at 9, which says the claim most plainly. It does not start at 1: those paragraphs are about bees, but the step does not use them. It stops at 9, where the consequence is reached.
+Why: An internal link connects a cause to a result that matters. Here the cause is losing bees and the result is higher fruit prices. Another card proves what kills the bees, and another proves why high prices hurt people. This card must show how the one leads to the other, so it holds every step between them. It starts at 5, where the cause is introduced, and not at 9, which only gives the result. Paragraphs 1 to 3 are about bees too, but no step depends on them. It stops at 9, where the result is reached.
 ```
 
 #### Impact
@@ -154,14 +195,14 @@ Why: The author sets out one consequence after another of the same loss, so the 
 
 ```text
 Example: an answers card stops once the other side is answered
-Research need: Ending homework does not lower exam marks
+Research need: Ending homework does not lower exam grades
 The article:
 1 to 4: something else: children sleep better without homework
 5 to 9: older and smaller studies that lean the same way as the claim
-10: setup: the view the author answers, that marks fall when homework ends
-11: argument: two hundred schools ended homework and their marks held steady
+10: setup: the view the author answers, that grades fall when homework ends
+11: argument: two hundred schools ended homework and their grades held steady
 12: argument: the reason, which is that lessons were used better
-13: argument: the same result for the oldest pupils, the critics' strongest case
+13: argument: the same result for the oldest students, the critics' strongest case
 14 to 17: more schools where the same thing happened
 18 to 20: what schools should do with the time
 The card: paragraphs 10 to 13.
@@ -195,19 +236,27 @@ Why: The first claim the card uses is in 7, and 6 is there so that the figures m
 * **When nothing is similar,** which means no type is given or the type is kritik, no example is shown. The prompt is then word for word what 1.4.0 sends today. No recording here would have measured examples on those cards.
 * **The examples live in the prompt file,** so the prompt's lock covers them. No example can change without a new version.
 
-**How tests will show that no card sees itself.** Each is shown failing first:
+**How tests hold that no card sees itself:**
 
-1. **Every example in a rendered prompt must be listed as invented.** An example with no listing fails, and so does one listed as any golden card, dev or held-out. I would plant one of each.
-2. **No example shares a run of four words** with the need, tag or cite of any golden card. This runs in CI. The articles are not in the repository, so the check against them runs on the operator's Mac and prints a count only.
-3. **Each type gets its own example and the two shared ones.** No type and kritik get none, and render exactly as 1.4.0.
-4. **A cut is one unbroken passage of whole paragraphs, and nothing checks its length.**
+1. **No example shares a run of four words** with the need, tag or cite of any golden card, dev or held-out. This runs in CI. An example made from a dev card's need, or a held-out one's, is planted and found.
+2. **Every example shown must be one of the seven the coach read.** A new one fails until someone adds it.
+3. **Each type gets its own example and the two shared ones.** No type and kritik get none, and 1.7.0 then renders exactly as 1.4.0.
+4. **Each example's card is one run of the paragraphs it lists,** and every paragraph is listed once.
 
-The first is stricter than the spec, which only bars a card's own example.
+The articles are not in the repository, so the count against them ran on this Mac and is not in CI.
+
+### The answers sentence
+
+| 1.4.0 | 1.7.0 and 1.8.0 |
+|---|---|
+| Run through every reason and piece of evidence the author gives against the claim. | Run through every new reason the author gives against the claim, with the evidence that proves it, and stop once the claim is answered, even when the next paragraphs are more examples of the same proof. |
+
+It is not in 1.6.0, which only shows what the uniqueness paragraph does.
 
 ### The uniqueness paragraph
 
 ```text
-This is a uniqueness card. It proves where things stand and where they are heading without the plan or the other side's action: current facts, a trend that is underway, and what the status quo will bring. Uniqueness often predicts: whether a bill will pass or fail, which party will win an election, whether a trend will continue. A forecast of the status quo's own course belongs in the card as much as a description of the present. Start the card where the source makes the first claim, or gives the first warrant, that the card uses, with enough context before it for the card to read on its own. That place may be the article's opening or far into the article: do not start at the opening only because it is the opening. The card does not need a sentence that argues a claim, so do not skip ahead to a later paragraph only because it states the need's claim more plainly. Prefer the most recent facts and forecasts the source gives, with their dates. Stop where the source turns from the status quo and its course to what a new action would change, or to recommending one. When that part is short, the card is short: do not pad it. In argument_role, answer uniqueness.
+This is a uniqueness card. It proves where things stand and where they are heading without the plan or the other side's action: current facts, a trend that is underway, and what the status quo will bring. Uniqueness often predicts: whether a bill will pass or fail, which party will win an election, whether a trend will continue. A forecast of the status quo's own course belongs in the card as much as a description of the present. Start the card where the source makes the first claim, or gives the first warrant, that the card uses, with enough context before it for the card to read on its own. That place may be the article's opening or far into the article, but not a heading, a caption or a byline: do not start at the opening only because it is the opening. The card does not need a sentence that argues a claim, so do not skip ahead to a later paragraph only because it states the need's claim more plainly. Prefer the most recent facts and forecasts the source gives, with their dates. Stop where the source turns from the status quo and its course to what a new action would change, or to recommending one. When that part is short, the card is short: do not pad it. In argument_role, answer uniqueness.
 ```
 
 **Only two sentences change.** They carry the coach's rule on where a uniqueness card starts:
@@ -215,12 +264,12 @@ This is a uniqueness card. It proves where things stand and where they are headi
 | 1.4.0 | New |
 |---|---|
 | Start the card at the first coherent part of the article, usually its opening paragraphs: the first stretch of prose that makes sense on its own, not a heading, a caption or a byline. | Start the card where the source makes the first claim, or gives the first warrant, that the card uses, with enough context before it for the card to read on its own. |
-| Give the listener enough context to follow what the article is saying, beyond the claims and warrants the card itself relies on. | That place may be the article's opening or far into the article: do not start at the opening only because it is the opening. |
+| Give the listener enough context to follow what the article is saying, beyond the claims and warrants the card itself relies on. | That place may be the article's opening or far into the article, but not a heading, a caption or a byline: do not start at the opening only because it is the opening. |
 
 * **It fits `v1-e09-t25`.** The cut still starts at the first word of the paragraph that holds that claim or its context.
 * **I left its stopping sentences alone,** so the change is the coach's rule and nothing else. The examples do the teaching about where to stop.
 
-**How its effect is told apart.** Only a uniqueness card is ever sent this paragraph, so on the other 19 dev cards any change comes from the examples. On `pf-027`, the one dev uniqueness card, I would record three steps:
+**How its effect is told apart.** Only a uniqueness card is ever sent this paragraph, so on the 11 dev cards that are neither uniqueness nor answers, any change comes from the examples. The 8 answers cards also have a new sentence, so they are reported apart. On `pf-027`, the one dev uniqueness card, I would record three steps:
 
 | Step on `pf-027` | Paragraph | Examples | What the change shows |
 |---|---|---|---|
@@ -235,7 +284,7 @@ This is a uniqueness card. It proves where things stand and where they are headi
 | Version | What it adds | Recorded on |
 |---|---|---|
 | 1.6.0 | 1.4.0 with the new uniqueness paragraph | `pf-027` only |
-| **1.7.0, the first arm** | The examples | The 20 dev cards |
+| **1.7.0, the first arm** | The examples, and the new answers sentence | The 20 dev cards |
 | **1.8.0, the second arm** | One line on length replaced | The 20 dev cards |
 
 All use Sonnet 5.5 at effort high, three samples each. They are built from 1.4.0's text, because the PM kept dev on it and not on 1.5.0.
@@ -248,11 +297,11 @@ All use Sonnet 5.5 at effort high, three samples each. They are built from 1.4.0
 
 * **It puts no number in code,** and nothing refuses or shortens a card.
 * **The risk is over-long cuts.** 1.3.0's stronger wording on length spoiled the shorter cards, and condition 4 is there to catch that.
-* **If only one arm is wanted, record 1.7.0.** It tests the examples alone.
+* **With no type, 1.8.0 differs from 1.4.0 by this one line.** No untyped cut would use it: they stay on the untyped version.
 
 ### The pass rule
 
-Committed before any recording and never changed after. It starts from `v1-e09-t46`'s rule. **On dev an arm must meet all eight,** on the average of three samples:
+**Committed in `2b3b1cc`,** as [`worked_examples_rule.py`](../../tests/evals/card_spans/worked_examples_rule.py), before any recording. It never changes after one. The next commit only moved the baseline files it reads. It starts from `v1-e09-t46`'s rule. **On dev an arm must meet all eight,** on the average of three samples:
 
 | | Condition | Today | Asks | Against `v1-e09-t46` |
 |---|---|---|---|---|
@@ -261,20 +310,20 @@ Committed before any recording and never changed after. It starts from `v1-e09-t
 | 3 | Longer cards: selection F1 up by at least 0.05 | 0.640 | 0.690 or more | Same |
 | 4 | **Shorter cards: precision up by at least 0.08, and F1 not below today's** | 0.782 and 0.773 | 0.862 and 0.773 or more | **Was: may fall by 0.03 and 0.02** |
 | 5 | Without the longer card that gains most, condition 1's gain is still at least 0.05 | | | Same |
-| 6 | Every cut one unbroken passage of whole paragraphs, no unsupported text, at most 2 of 60 refused | 1 refused | | No longer "holds the first cut": there is none |
-| 7 | Underline F1, 20 cards, with `card.markup` 2.0.0, not below today's | 0.489 | 0.489 or more | Same |
-| 8 | **The three cards cut right today each lose at most 0.10 of F1:** `ld-013`, `policy-006`, `policy-011` | 1.000, 1.000, 0.995 | | **New:** every cut is made afresh, so a right one can be lost |
+| 6 | Every cut one unbroken passage of whole paragraphs, no unsupported text, at most 2 of 60 refused | 0 refused | | No longer "holds the first cut": there is none |
+| 7 | Underline F1, 20 cards, marked up as dev does now (2.2.0 on Sonnet 5.6 at medium, whole sentences), not below today's | 0.493 | 0.493 or more | **Was: 2.0.0, 0.489** |
+| 8 | **Six cards cut right today each lose at most 0.10 of F1 on average, and at most 0.20 in any one sample:** `ld-013`, `policy-006`, `policy-011`, `pf-004`, `pf-011`, and `ld-016` at the ruled end | 1.000, 1.000, 0.995, 0.973, 0.926, 1.000 | | **New:** every cut is made afresh, so a right one can be lost |
 
 **Why condition 4 changes.** Six of the coach's ten real cards ran past the argument, so "no worse" is not enough. Fixing `pf-026` perfectly gives 0.078, the most any one card can, so 0.08 needs more than one card.
 
 * **Both ends must improve.** If only one does, that is not a pass, and the figures come to the PM.
-* **`ld-016` is scored both ways.** Conditions 1, 3 and 5 must hold on the committed label, and again with the card ending where the coach ruled.
+* **`ld-016` is scored both ways.** Conditions 1, 3 and 5 must hold on the committed label, and again with the card ending at paragraph 16, where the coach ruled. Condition 8 reads it there only.
 * **Conditions 1 to 5, 8 and the passage part of 6 are read on the cuts.** Only one arm is then marked up. If both hold, it is the one with the higher F1 over the 20 cards, or 1.7.0 if they are within 0.02.
-* **Reported and not judged:** longer and shorter cards apart, uniqueness apart, each type, words outside the coach's card, cut lengths, 95% intervals and cost.
+* **Reported and not judged:** longer and shorter cards apart, uniqueness and answers apart, each type, words outside the coach's card, cut lengths, 95% intervals and cost.
 
 **Held-out, once, for that arm:** three samples, ten cards together, against 1.4.0. Inside and F1 must not fall, precision may fall by at most 0.02 (it was 0.05), and at most 1 of 30 cuts is refused.
 
-**I tried the dev rule on cuts we already have.** These are conditions 1 to 5 and 8:
+**I tried the dev rule on cuts we already have.** These are conditions 1 to 5 and 8, with 8 as first proposed:
 
 | Cuts | Result |
 |---|---|
@@ -316,28 +365,24 @@ The label itself does not change here.
 
 ### Cost and caps
 
-**Three examples add about 900 input tokens, or $0.002 a card.** A dev selection costs $0.022 today. If the examples make cuts longer, marking them up costs up to $0.01 more, by `v1-e09-t46`'s estimate.
+**Three examples add up to 1,500 input tokens, or $0.003 a card.** The proposal said 900 and $0.002. The replaced examples are longer, and I now use the token rate measured on the 20 dev prompts. A dev selection costs $0.022 today.
 
-The guard admits a call only if what is spent, plus that call's worst case, fits the cap. The worst case is 16,384 output tokens plus the call's size. I priced every dev call with the guard's own code:
+The guard admits a call only if what is spent, plus that call's worst case, fits the cap. The worst case is 16,384 output tokens plus the call's size. I priced every dev call again with the guard's own code and the final words:
 
 | Step | Worst case, longest article: call, repair | One sample needs | Cap a sample | Samples | Caps | Expected |
 |---|---|---|---|---|---|---|
-| Dev cuts, two arms | $0.261, $0.298 (`pf-022`) | $1.51 | $1.60 | 6 | $9.60 | $2.90 |
-| 1.6.0 on `pf-027` | $0.218, $0.256 | $0.29 | $0.35 | 3 | $1.05 | $0.08 |
-| Dev markup, one arm | Worked out again from the real cuts | About $2.20 | $2.50 | 3 | $7.50 | $1.80 to $2.40 |
+| Dev cuts, two arms | $0.261, $0.299 (`pf-022`) | $1.55 | $1.60 | 6 | $9.60 | $3.00 |
+| 1.6.0 on `pf-027` | $0.218, $0.251 | $0.28 | $0.35 | 3 | $1.05 | $0.10 |
+| Dev markup, one arm, on 2.2.0 | Up to $0.20 | $2.08 | $2.50 | 3 | $7.50 | $1.80 to $2.40 |
 | Held-out cuts | $0.475, $0.503 | $1.25 | $1.40 | 3 | $4.20 | $1.30 |
-| Held-out markup | Worked out again from the real cuts | About $1.30 | $1.50 | 3 | $4.50 | $0.90 to $1.20 |
+| Held-out markup, on 2.2.0 | Up to $0.20 | $1.11 | $1.50 | 3 | $4.50 | $0.90 to $1.20 |
 | **In all** | | | | | **$26.85** | **$7 to $8** |
 
-* **"One sample needs"** assumes every answer is repaired and is twice the usual length. If every answer ran to the limit, a dev sample would need $7.41, so a cap could still stop a run. Its answers are saved, and it comes back to the PM.
-* **The held-out figures use file sizes only,** which came out above the guard's own count on all 20 dev cards. The two markup rows are scaled from `v1-e09-t55`, with every answer repaired and as long as its longest.
+* **"One sample needs"** assumes every answer is repaired and is twice the usual length. If every answer ran to the limit, a dev sample would need $7.45, so a cap could still stop a run. Its answers are saved, and it comes back to the PM.
+* **The held-out figures use file sizes only,** which came out above the guard's own count on all 20 dev cards. The two markup rows are for 2.2.0 on Sonnet 5.6: every answer repaired and as long as the longest of 60 dev answers (3,519 tokens). Their caps leave about 20% and 35% more, because an arm's cuts may be longer.
 * **The guard does not count the prompt's own wording,** so the examples don't change its worst case.
 
-**When it can run:**
-
-* **Not in December.** Dev has recorded $77.70 of model spend this month. Its allowance to date is $75.48, so the guard refuses calls today, and only $12.30 is left for the month.
-* **January's allowance grows by $2.90 a day,** so one arm's $4.80 fits from January 2 if nothing else runs.
-* **`v1-e09-t56` draws on the same $90 a month.** Its caps come to about $26. Both tasks together are about $53.
+**When it can run:** December is open, by the PM's ruling. Each command raises the daily limit to $30 and the month's to $120 for itself only, and no config changes. Dev had recorded $77.70 when I proposed this, so the first step's caps would bring it to at most $88.35, before anything `v1-e09-t56` spends.
 
 **The $400 a month.** Model spending is limited to $100 a month in each environment, $200 in all, and these recordings come out of dev's share. I can't see the rest of the project's bill, so the operator should confirm it is under $200.
 
@@ -364,72 +409,93 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 * **If it fails, a version for Sonnet 4.6 is the next thing to try,** with this task's dev result to judge it by.
 * **The examples could also go inside its two prompts.** That is a new wording of each, so not now.
 
-## Questions for the PM
-
-1. **Three examples a card, all invented?** I recommend yes.
-2. **Chosen by card type, with none shown when the type is missing or is kritik?** I recommend yes. The spec says "by similarity to the need", so it needs a line saying the type is what is compared.
-3. **One arm or two?** I recommend both, 1.7.0 and 1.8.0.
-4. **1.8.0's line on length, word for word?** I recommend approving it as written.
-5. **The pass rule?** I recommend the eight conditions as written, with a gain needed at both ends.
-6. **`ld-016` scored both ways, with both having to hold?** I recommend yes.
-7. **The coach's blind reading of about ten new articles before dev moves?** I recommend yes, after held-out.
-8. **May a program count shared words against the held-out articles, printing a number only?** I recommend yes, before the prompt is locked, as `v1-e09-t46` and `v1-e09-t56` did.
-9. **Caps of $26.85, with a separate go for each step, and nothing before January 2?** I recommend yes.
-10. **Sonnet 4.6?** I recommend waiting for `v1-e09-t56`'s result.
-
-**The coach reads,** before anything is built: [the opening words and all seven examples](#the-examples), and [the uniqueness paragraph](#the-uniqueness-paragraph).
-
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `few-shot-examples-for-select-and-markup` | Not started | Waits for the PM's ruling and the coach's reading |
+| `few-shot-examples-for-select-and-markup` | Built, not finished | Its tests pass. The prompts are drafts, and nothing is recorded |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, the coach's reading and the PM's ruling before anything is built | NOT RUN | The proposal is above. The coach has not read the examples and the PM has not ruled |
-| ac2: the example store and its choice, by tests failing first, then the arms recorded and read once | NOT RUN | Nothing may be built before the ruling |
-| ac3: the uniqueness paragraph with the coach's rule, approved in words, its cards reported apart | NOT RUN | The words are [proposed](#the-uniqueness-paragraph) |
-| Node: `uv run pytest packages/debate_core/tests -k example` | NOT RUN | No code or test is written |
+| ac1: the proposal, the coach's reading and the PM's ruling before anything is built | PASS | The coach read the words and the PM ruled on 2026-12-26. The changed answers sentence is with the PM |
+| ac2: the example store and its choice, by tests failing first, then the arms recorded and read once | NOT RUN | The tests half is done, failing first ([below](#tests-seen-failing)). The arms wait for the prompts and the PM's go |
+| ac3: the uniqueness paragraph with the coach's rule, approved in words, its cards reported apart | NOT RUN | The words are approved and drafted. The paired result needs the recordings |
+| Node: `uv run pytest packages/debate_core/tests -k example` | PASS | 296 passed, 2 expected failures that were there before |
+
+### Tests seen failing
+
+| First | Result |
+|---|---|
+| The example tests against drafts that still held 1.4.0's text | 24 of 35 failed, each at its assertion. The other 11 check that something has not changed, or are controls |
+| The rule's tests against a rule whose conditions all hold and whose checks refuse nothing | 34 of 42 failed |
+| 15 breaks planted one at a time: 5 in how the rule reads reports, 2 in how `ld-016` ends, 4 in the measuring code, 4 in the prompt | All 15 caught |
+
+**Rehearsed on the 20 real dev cards,** with stand-ins for the model and the network blocked:
+
+| Stand-in | What the rule said |
+|---|---|
+| Today's cuts | Every figure is today's. Fails 1, 3, 4 and 5 |
+| The coach's cuts, with `ld-016` at paragraph 16 | Passes everything read from cuts, and names 1.7.0 to be marked up |
+
+**Other checks**
+
+| Check | Result |
+|---|---|
+| Affected tests, once: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 7,542 passed, 1 failed, in 264 s; slow tests 1 passed. The failure was mine: my baseline cuts reports were in the folder whose reports must replay as recorded. I moved them, and that file and my own now pass (408 tests). I did not run the whole set again |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | Clean |
+| `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py` | OK |
+| `tests/smoke` and the CLI's `bucket_mode` tests | Left to CI |
 
 **How the figures were checked**
 
 | Check | Result |
 |---|---|
 | The 60 replayed baseline cuts against `v1-e09-t46`'s averages | All five equal: 0.635, 0.944, 0.640, 0.782, 0.773 |
-| Shared runs of four words, the drafts against all 20 dev cards | 0. One found in a first draft ("by the end of") was reworded |
+| Shared runs of four words, the final words against all 20 dev cards | 0 |
 | Model calls, network | None. Sockets were blocked in the replays |
 
 ## Files changed
 
-This report only.
+* **Prompts, all drafts:** `prompts/card/select@1.6.0.md`, `select@1.7.0.md` and `select@1.8.0.md`. No lock entry.
+* **The rule:** `tests/evals/card_spans/worked_examples_rule.py` (new).
+* **The measuring:** `tests/evals/card_spans/select_cuts.py` (new), and `scripts/run_card_span_eval.py`: `--cuts-only` now works without a second look, `--only-card` cuts one card, and a draft `card.select` is refused.
+* **The baseline's cuts:** three reports in `tests/evals/baselines/card_cuts` (new folder), replayed from saved answers.
+* **Tests:** three new files, and one case taken out of `test_second_look_recording.py`.
+
+Nothing in `card_selection.py` changed: it already sends the type.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 86 (35 for the examples, 42 for the rule, 9 for the measuring) | 1 | About 5 |
+
+More than 25, mostly the edges of a rule that can't be corrected after a recording, one test for each edge. The one removed said `--cuts-only` needs a second look, which it no longer does.
 
 ## Deviations from the spec
 
-1. **"Similarity to the need" is read as the card type,** for [the reasons above](#how-the-examples-are-chosen). For the PM to rule (question 2).
-2. **The second arm changes a line on length,** which the spec does not mention. For the PM to rule (questions 3 and 4).
+1. **"Similarity to the need" is read as the card type,** as the PM ruled. The spec does not say so yet.
+2. **The second arm changes a line on length,** which the spec does not mention. The PM ruled yes.
 
 ## Decisions and assumptions
 
-* **Held-out cards:** I opened no text and no answer. I used committed scores and the sizes of the article files.
+* **Held-out cards:** I opened no text and no answer. A program read them for the count and printed numbers. A CI test reads their needs, tags and cites, and names a card and never its words.
+* **Condition 8 measures a loss from the card's average today,** in one sample as on average.
+* **The arm to mark up is chosen on the committed labels.** An arm that runs `ld-016` past paragraph 16 fails condition 8 before that matters.
+* **A cut refused after its repair scores 0 and counts as refused,** not as a broken passage.
 * **`v1-e09-t56`'s report was read, at `cb93edd`, and nothing of it was changed.** Its addendum was still waiting for a ruling.
 * **Longer and shorter cards** are `v1-e09-t46`'s two groups of ten.
-* **The analysis scripts are not committed.** The pass rule would be, before any recording.
+* **The analysis scripts are not committed.** The pass rule is.
 
 ## Operator follow-ups
 
-None. No recording command is given, because nothing may be recorded before the ruling.
+None yet. The first recording step's commands went to the PM in the message that hands this over, and not here, because they must not run before the prompts are locked and the PM gives the go.
 
 ## Follow-up work
 
+* **When this and `v1-e09-t56` have both merged,** `ld-016`'s ruled end is written twice, here and in its `second_look.py`. `v1-e09-t39` removes both when it changes the label.
 * **More uniqueness cards,** for `v1-e09-t39`. One on dev and two on held-out can't show whether the coach's rule helps.
 
 ## PM review

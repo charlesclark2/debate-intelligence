@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 import pytest
+from coverage import Coverage
 
 from debate_core.integrations.html_extractor import TrafilaturaExtractor
 from debate_core.integrations.page_blocks import PageTextPassageCheck, put_back
@@ -440,11 +441,13 @@ LONG_PAGES: Final = {
 
 @pytest.mark.parametrize("shape", LONG_PAGES)
 def test_extract_and_check_read_a_long_page_quickly(shape: str) -> None:
-    # Processor time, so a busy machine does not fail it. Each took from 6 seconds to minutes.
+    # Processor time, so a busy machine does not fail it. Each took from 6 seconds to minutes. Measuring
+    # coverage, as CI does on a push, makes the same work about four times as slow.
+    limit = 4 if Coverage.current() is None else 20
     block, kept_there = LONG_PAGES[shape]
     page, kept = article_with(block), (*OPENING, *kept_there, *CLOSING)
     text = "\n\n".join(kept)
     started = time.process_time()
     put_back(parse_page(page), kept)
     PageTextPassageCheck().check(page.encode(), content_type="text/html", text=text, start=0, end=len(text))
-    assert time.process_time() - started < 4
+    assert time.process_time() - started < limit

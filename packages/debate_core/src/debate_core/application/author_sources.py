@@ -91,8 +91,12 @@ class AuthorSources:
         candidates: CitationCandidates,
         *,
         may_fetch: bool,
+        line: Sequence[str] = (),
+        signers: Sequence[str] = (),
     ) -> FoundAuthors:
-        """The regions about the authors of `source`, which was read from `url`."""
+        """The regions about the authors of `source`, which was read from `url`. `line` holds the names on its
+        author line, and `signers` the people who sign it in a list, who are never offered as its authors
+        (`v1-e09-t59`)."""
         text = source.normalized
         paragraphs = [" ".join(text.text[p.start : p.end].split()) for p in text.paragraphs]
         html = read_page(source.raw_bytes, content_type=source.snapshot.content_type, url=url)
@@ -102,6 +106,10 @@ class AuthorSources:
         title = citation.title.value
         closing = paragraphs[-EDGE_PARAGRAPHS:]
         bylined = bylined_names(page, title, unnamed=not cited and not harvested, closing=closing)
+        if signers:
+            written = bylined_names(page, title, unnamed=False)
+            bylined = tuple(name for name in bylined if name not in signers or name in written)
+        bylined = _distinct((*bylined, *line))
         everyone = _distinct((*cited, *harvested, *bylined))
         people = everyone[:MAX_AUTHORS_READ]
         each = _NOTES_FOR_ONE if len(people) == 1 else _NOTES_FOR_EACH

@@ -36,5 +36,7 @@ source and verified flag, the short and full cite lines, and which fields are un
 They were written from the pages and the Crossref answer (working agreement 6), before
 `CitationService` was written, and never saved from a run. `v1-e06-t02` changed them by hand for its cite
 rules: every accessed date, and the open-access PDF's and the pasted text's URLs, have the source
-`retrieval` (verified for the five publisher-retrieved cases), and `organization-report` was added. Every case is retrieved at
+`retrieval` (verified for the five publisher-retrieved cases), and `organization-report` was added. `v1-e09-t59` changed them by
+hand too: two authors are both named in the short cite, and the press release's title no longer ends in the
+agency's name. Every case is retrieved at
 `2026-10-26T15:00:00Z`, which is its accessed date.

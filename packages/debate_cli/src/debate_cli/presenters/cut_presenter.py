@@ -21,6 +21,9 @@ document holds (ExportService). This module only puts those answers into words a
 * **An author with no credentials** (`v1-e09-t42`): when no page read for the cite states one, the table
   and the payload (`authors_without_credentials`) name the author, so a person knows whom to look up.
   Never in the cite or the document, where it could be read in a round.
+* **More authors than credentials are looked for** (`v1-e09-t59`): with more than three, the table and the
+  payload (`credentials_limit`) say how many there are, and that only the first three were looked for. It
+  is information, not a warning: no exit code changes for it, and the cite and the document never hold it.
 * **Text the card leaves out** (`v1-e09-t44`): when the article's page shows text between the card's first and
   last words that the card lacks, or nobody could tell, the table says so, and that the card must not be read
   in a round until someone has looked. The table shows the first few words, so a person can find the place;
@@ -44,6 +47,7 @@ from debate_cli.exit_codes import ExitCode
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, TableSpec
 from debate_core.application.article_fetch import SOURCE_NOT_ACCESSIBLE_CODE, FetchReport, SnapshotSummary
 from debate_core.application.card_types import CardFailure, CardFailureReason, CutResult
+from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
 from debate_core.domain import AccessStatus, ProvenanceMode
 from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
 
@@ -166,6 +170,7 @@ def cut_payload(
     snapshot = report.snapshot
     joined = _many_joined(result)
     unnamed = result.authors_without_credentials
+    authors = result.authors_past_the_credentials_limit
     return {
         "card_id": result.card.card_id,
         "status": result.verification.status.value,
@@ -191,6 +196,7 @@ def cut_payload(
         },
         **({"characters_joined": joined} if joined else {}),
         **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
+        **({"credentials_limit": {"authors": authors, "first": MAX_AUTHORS_WITH_QUALS}} if authors else {}),
         **({"passage_check": _counts(warning)} if (warning := _passage_warning(result)) else {}),
     }
 
@@ -282,6 +288,8 @@ def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: Fetc
                 "with a narrower --need, or shorten this one from its start or its end.",
             )
         )
+    if authors := result.authors_past_the_credentials_limit:
+        rows.append(("Authors", f"{authors} authors. Credentials are looked for only for the first three."))
     if result.authors_without_credentials:
         rows.append(("Credentials", _no_credentials(result.authors_without_credentials)))
     if warning := _passage_warning(result):

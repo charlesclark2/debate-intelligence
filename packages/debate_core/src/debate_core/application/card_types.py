@@ -148,6 +148,9 @@ class CutResult:
     authors_without_credentials: tuple[str, ...] = ()
     """The cite's authors no page read for it states a credential for (v1-e09-t42). Said beside the card,
     never in its cite."""
+    authors_past_the_credentials_limit: int | None = None
+    """How many authors the cite has, when credentials were looked for only for the first three
+    (v1-e09-t59). Said beside the card, never in its cite."""
     passage: PassageCheck | None = None
     """What the page shows between the evidence's first and last words that the card lacks, or why nobody
     could tell (v1-e09-t44); None when no card was checked. A warning, said beside the card: it changes no

@@ -466,7 +466,7 @@ def test_every_shipped_format_profile_writes_the_card(seams: Seams, tmp_path: Pa
 JOURNAL_PDF_URL: Final = "https://journal.synthetic-conservation.example/doi/pdf/10.5555/jscs.2026.0012"
 JOURNAL_DOI: Final = "10.5555/jscs.2026.0012"
 JOURNAL_FULL_CITE: Final = (
-    "Okonkwo-Hale et al. 26 [Rhea Okonkwo-Hale and Tomas Lindqvist (Rhea Okonkwo-Hale, Department of "
+    "Okonkwo-Hale and Lindqvist 26 [Rhea Okonkwo-Hale and Tomas Lindqvist (Rhea Okonkwo-Hale, Department of "
     'Ecology, University of Synthetic Studies); "Moral Hazard and the Return of Lost Species"; Journal of '
     f"Synthetic Conservation Studies; April 20, 2026; {JOURNAL_PDF_URL}; accessed October 26, 2026]"
 )
@@ -585,8 +585,8 @@ def test_an_arxiv_link_is_cited_from_its_abstract_page_asked_for_once_by_the_com
 
     assert [result.exit_code for result in results] == [ExitCode.OK, ExitCode.OK], results[0].output
     assert [read_paragraphs(path)[1].text for path in (first, again)] == [
-        'Quell et al. 24 [Mara Quell and Tobin Asher; "Counting Tides with Small Models"; arXiv:2403.98765; '
-        f"March 4, 2024; {ARXIV_LINK}; accessed October 26, 2026]"
+        'Quell and Asher 24 [Mara Quell and Tobin Asher; "Counting Tides with Small Models"; '
+        f"arXiv:2403.98765; March 4, 2024; {ARXIV_LINK}; accessed October 26, 2026]"
     ] * 2
     assert seams.transport.requested == ["https://arxiv.org/robots.txt", ARXIV_LINK, ARXIV_ABSTRACT]
 
@@ -604,6 +604,62 @@ def test_an_arxiv_link_whose_abstract_page_is_refused_is_still_cut_and_the_reaso
     assert reason["reason"] == "CITATION_UNVERIFIED"
     assert reason["detail"].endswith("; arXiv's abstract page could not be read: arxiv.org answered HTTP 403")
     assert out.exists()
+
+
+HARBOR_LINK: Final = "https://harbor.example/work/tides"
+"""An invented site's address for the page above, with a head of each test's own."""
+
+
+def cut_harbors_page(seams: Seams, out: Path, title: str, head: str, *, json_output: bool = False) -> Result:
+    """`cut` of ARXIV_COPY as Harbor Institute published it, `cite.choose` changing nothing."""
+    page = ARXIV_COPY.replace("Counting Tides with Small Models", title).replace("</head>", f"{head}</head>")
+    html = (("content-type", "text/html; charset=utf-8"),)
+    interactions = (
+        Interaction(
+            "GET", "https://harbor.example/robots.txt", 200, html, b"User-agent: *\nAllow: /\n", None
+        ),
+        Interaction("GET", HARBOR_LINK, 200, html, page.encode(), None),
+    )
+    seams.transport = ReplayTransport([Cassette("harbor", "report", HARBOR_LINK, "invented", interactions)])
+    seams.router = ScriptedModelRouter([ARXIV_SELECTION, ARXIV_MARKUP, {}])
+    return cut(HARBOR_LINK, "--need", NEWS_NEED, "--output", str(out), json_output=json_output)
+
+
+def test_a_card_with_more_than_three_authors_says_whose_credentials_were_looked_for_and_never_in_the_docx(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
+    names = ("Mara Quell", "Tobin Asher", "Ines Reed", "Dana Pike")
+    head = "".join(f'<meta name="citation_author" content="{name}">' for name in names)
+
+    person = cut_harbors_page(seams, tmp_path / "person.docx", "Tides", head)
+    script = cut_harbors_page(seams, tmp_path / "script.docx", "Tides", head, json_output=True)
+
+    said = "4 authors. Credentials are looked for only for the first three."
+    assert said in shown(person)
+    assert envelope(script)["error"]["details"]["credentials_limit"] == {"authors": 4, "first": 3}
+    for name in ("person.docx", "script.docx"):
+        paragraphs = [p.text for p in read_paragraphs(tmp_path / name)]
+        assert any("Quell et al." in text for text in paragraphs)
+        assert not any("looked for" in text for text in paragraphs)
+        assert "credentials_limit" not in json.dumps(embedded_manifest(tmp_path / name))
+
+
+def test_a_card_from_an_organizations_own_statement_says_what_to_check(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
+    head = '<meta property="og:site_name" content="Harbor Institute">'
+
+    result = cut_harbors_page(seams, out, "Harbor Institute Statement on Tides", head, json_output=True)
+
+    assert result.exit_code == ExitCode.CARD_UNVERIFIED, result.output
+    [reason] = envelope(result)["error"]["details"]["reasons"]
+    assert reason["detail"].endswith(
+        "; The page names no writer. The cite names the organization that published it: check that it is "
+        "theirs."
+    )
+    assert any(p.text.startswith("Harbor Institute ") for p in read_paragraphs(out))
 
 
 def test_progress_names_each_stage_in_order_on_stderr(seams: Seams, out: Path) -> None:
@@ -1516,12 +1572,12 @@ STATED_OPTIONS: Final = (
 )
 """Invented cite fields, as a coach states them from their library copy."""
 STATED_FULL_CITE: Final = (
-    "Okonkwo-Lindqvist et al. 26 [Mara Okonkwo-Lindqvist and Teodor Brannigan; "
+    "Okonkwo-Lindqvist and Brannigan 26 [Mara Okonkwo-Lindqvist and Teodor Brannigan; "
     '"Mammoth Money and the Elephants Left Waiting"; The Synthetic Science Weekly; September 15, 2026; '
     f"{NEWS_CANONICAL}; accessed October 26, 2026; user-supplied text]"
 )
 """By the citation rules (v1-e06-t01) with the stated fields in place of the derived ones: the first
-author's last name and "et al." for two, the authors joined with "and", the title quoted, the stated
+two authors' last names, the authors joined with "and", the title quoted, the stated
 date (not the URL path's 14th), then the URL, the accessed date and whose text it is."""
 STATED_FIELDS: Final = ("authors", "title", "publication", "published_at")
 
@@ -1636,9 +1692,10 @@ STATED_BEFORE_THE_DATE: Final = (
 )
 STATED_AFTER_THE_DATE: Final = f"{NEWS_CANONICAL}; accessed October 26, 2026; user-supplied text"
 DATED_CITES: Final = {
-    "2025": f"Okonkwo-Lindqvist et al. 25 [{STATED_BEFORE_THE_DATE}; 2025; {STATED_AFTER_THE_DATE}]",
+    "2025": f"Okonkwo-Lindqvist and Brannigan 25 [{STATED_BEFORE_THE_DATE}; 2025; {STATED_AFTER_THE_DATE}]",
     "2024-11": (
-        f"Okonkwo-Lindqvist et al. 24 [{STATED_BEFORE_THE_DATE}; November 2024; {STATED_AFTER_THE_DATE}]"
+        f"Okonkwo-Lindqvist and Brannigan 24 [{STATED_BEFORE_THE_DATE}; November 2024; "
+        f"{STATED_AFTER_THE_DATE}]"
     ),
     "2026-09-15": STATED_FULL_CITE,
 }

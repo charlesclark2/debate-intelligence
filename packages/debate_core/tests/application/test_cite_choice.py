@@ -410,6 +410,14 @@ NOT_SAID: Final = [(("quals", 0, "quals"), "not_said_of_the_author")]
             NOT_SAID,
             id="a role a region gives to someone else",
         ),
+        pytest.param(
+            {
+                "author_candidate": 2,
+                "quals": [{"author": 1, "quals": "author at the Tidewater Institute", "regions": [2]}],
+            },
+            [(("quals", 0, "quals"), "author_at_a_site")],
+            id="author at a site",
+        ),
     ],
 )
 def test_an_answer_that_breaks_a_rule_is_refused(

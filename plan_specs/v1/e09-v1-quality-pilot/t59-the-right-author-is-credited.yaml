@@ -121,7 +121,7 @@ spec:
         0, and the coach's two cards, cut again, name the right author (operator records;
         counts only).
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

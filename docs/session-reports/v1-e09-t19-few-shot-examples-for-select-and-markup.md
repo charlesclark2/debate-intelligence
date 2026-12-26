@@ -6,19 +6,19 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t19-few-shot-examples-for-select-and-markup` |
-| Session status | IN PROGRESS: built, with the pass rule committed. Stopped before the prompts are locked: the held-out word count is not 0 <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: the prompts are locked and the first recording step is with the operator <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The build is done and the prompts are not locked. One count stops them, and it needs the PM.** Nothing is recorded or pinned, and no model was called.
+**Built, locked and ready for the first recording.** Nothing is recorded or pinned, and no model was called.
 
-* **The held-out word count is 1, not 0.** One run of four words in the impact example is also in one held-out article. The other ten new texts share none, and no text shares any with a held-out need, tag or cite. I printed numbers only, so I don't know the words. I have not looked, reworded or counted again.
-* **Three draft prompts are written:** 1.6.0 (the uniqueness paragraph), 1.7.0 (the examples and the answers rule) and 1.8.0 (the line on length). The script refuses to record a draft.
+* **The held-out word count is 0.** It was 1. One line of the impact example was [reworded](#the-held-out-count), on the first of the two tries the PM allowed.
+* **Three prompt versions are released and locked:** 1.6.0 (the uniqueness paragraph), 1.7.0 (the examples and the answers rule) and 1.8.0 (the line on length).
 * **The pass rule is committed,** in `2b3b1cc`, before any recording, with the PM's three changes.
 * **The cuts can be measured alone,** and `ld-016` is counted on both ends. The baseline's three saved samples give the ruled figures exactly.
 * **The caps still come to $26.85.** The first step's nine recordings are capped at $10.65 and should cost about $3.
 
-Go to: [the PM's rulings](#the-pms-rulings-of-2026-12-26), [the held-out count](#the-held-out-count), [open questions](#open-questions), [the examples](#the-examples), [how they are chosen](#how-the-examples-are-chosen), [the uniqueness paragraph](#the-uniqueness-paragraph), [the arms](#the-arms), [the pass rule](#the-pass-rule), [what a dev pass proves](#how-much-a-dev-pass-proves), [cost](#cost-and-caps), [Sonnet 4.6 and `v1-e09-t56`](#sonnet-46-and-v1-e09-t56).
+Go to: [the PM's rulings](#the-pms-rulings-of-2026-12-26), [the held-out count](#the-held-out-count), [the second ruling](#the-pms-second-ruling-of-2026-12-26), [the examples](#the-examples), [how they are chosen](#how-the-examples-are-chosen), [the uniqueness paragraph](#the-uniqueness-paragraph), [the arms](#the-arms), [the pass rule](#the-pass-rule), [what a dev pass proves](#how-much-a-dev-pass-proves), [cost](#cost-and-caps), [Sonnet 4.6 and `v1-e09-t56`](#sonnet-46-and-v1-e09-t56).
 
 ## The PM's rulings of 2026-12-26
 
@@ -32,32 +32,37 @@ Go to: [the PM's rulings](#the-pms-rulings-of-2026-12-26), [the held-out count](
 | 3, 4 | Both arms, and 1.8.0's line | Drafted |
 | 5, 6 | The rule with three changes, and `ld-016` on both ends | [Committed](#the-pass-rule) |
 | 7 | The coach's blind reading after held-out | Later |
-| 8 | The held-out count, numbers only | [1, so I stopped](#the-held-out-count) |
+| 8 | The held-out count, numbers only | [1 at first, now 0](#the-held-out-count) |
 | 9 | Caps of $26.85, a separate go for each step | [Worked out again](#cost-and-caps) |
 | 10 | Sonnet 4.6 waits | Nothing done |
 
+### The PM's second ruling of 2026-12-26
+
+| | Ruling | What was done |
+|---|---|---|
+| 1 | A program gives only the line, never the words. Two tries | [0 on the first try](#the-held-out-count) |
+| 2 | The general rule stays as it is in these two arms | See below |
+| 3 | "harbor", before the next count | Done first |
+| 4 | The answers sentence and the uniqueness paragraph approved | Locked as they stood |
+| 5 | "that then moved in" approved | Locked as it stood |
+| Go | The first recording step, if the count is 0, the versions are locked and tested, and the rule is unchanged | All three hold. The command is with the operator |
+
+**The general rule pulls against the answers rule.** The prompt tells every card to run "through each reason, each piece of evidence and the consequence the author draws from them". The answers paragraph says to stop once the claim is answered. Both arms keep the general rule. After the recording, the answers cards that ran past the proof are named here.
+
+**The rule since `2b3b1cc`.** No condition, threshold, card or figure has changed. `23011ec` changed the path where the file finds its three baseline cuts reports, and those reports moved without a byte changed.
+
 ### The held-out count
 
-Runs of four words shared between each new text and the golden cards. Held-out has 11 cases, on 10 cards:
+Runs of four words shared between the 11 new texts (the seven examples, the opening words, the uniqueness and answers paragraphs, and 1.8.0's length line) and the golden cards:
 
-| New text | Dev articles, needs, tags, cites | Held-out needs, tags, cites | Held-out articles |
+| Count | Dev articles, needs, tags, cites | Held-out needs, tags, cites | Held-out articles |
 |---|---|---|---|
-| **The impact example** | 0 | 0 | **1, in one case** |
-| The other six examples | 0 | 0 | 0 |
-| The opening words | 0 | 0 | 0 |
-| The uniqueness paragraph | 0 | 0 | 0 |
-| The answers paragraph | 0 | 0 | 0 |
-| 1.8.0's length line | 0 | 0 | 0 |
+| First, on 2026-12-26 | 0 | 0 | 1, in the impact example |
+| **On the locked words** | **0** | **0** | **0** |
 
+* **The program named one line of the impact example and nothing else.** Its last article line changed from "20: the history of the harbour" to "20: the harbor's history".
+* **I don't know which words were shared,** and no held-out text was printed.
 * **The count works.** Every held-out card's own need was found in its own words, and 19 of 20 on dev.
-* **It is probably a common phrase.** The article is invented and was written without any held-out text. A dev draft had the same thing with "by the end of". But I can't say so without reading the words, and that would open held-out text.
-* **The impact example goes to impact cards only,** in both arms.
-
-### Open questions
-
-1. **How should the shared run be cleared?** I recommend that a program tell me which line of the example it is on, without printing the words. I would reword that line, the coach would read it, and the count would run once more. The other choice is to accept one shared run as a common phrase.
-2. **Should the system message change too?** It tells every card to run "through each reason, each piece of evidence and the consequence the author draws from them". For an answers card that still works against the coach's rule. I recommend leaving it for these two arms, because changing it would touch every type. The new answers sentence and the answers example both say to stop.
-3. **"harbour" in the impact example.** The coach read it and the ruling did not list it. I recommend "harbor", with question 1's change.
 
 ## The proposal, as ruled
 
@@ -87,7 +92,7 @@ Each shows paragraph numbers, a few words on what each paragraph does, the right
 | [Answers](#answers) | Answers | Don't reach back or run on for more support once the claim is proved (`policy-003`'s fault) | 4 of 20 |
 | [Uniqueness](#uniqueness) | Uniqueness | The coach's rule: start at the first claim the card uses | 4 of 15 |
 
-**No run of four words in them is in a dev card's article, need, tag or cite.** Against held-out it is [1](#the-held-out-count).
+**No run of four words in them is in a dev card's article, need, tag or cite.** Against held-out it is [0 too](#the-held-out-count).
 
 These words come first:
 
@@ -186,7 +191,7 @@ The article:
 13 to 14: argument: families leave, as they left two islands nearby that now stand empty
 15: a heading
 16 to 19: what the council should do instead
-20: the history of the harbour
+20: the harbor's history
 The card: paragraphs 2 to 14.
 Why: The author sets out one consequence after another of the same loss, so the card holds all of them, through to the worst. The caption, the heading and the short aside do not end the run. This card is over a thousand words, and that is right for it. It stops at 14, because at 15 the author turns to what should be done.
 ```
@@ -240,7 +245,7 @@ Why: The first claim the card uses is in 7, and 6 is there so that the figures m
 
 1. **No example shares a run of four words** with the need, tag or cite of any golden card, dev or held-out. This runs in CI. An example made from a dev card's need, or a held-out one's, is planted and found.
 2. **Every example shown must be one of the seven the coach read.** A new one fails until someone adds it.
-3. **Each type gets its own example and the two shared ones.** No type and kritik get none, and 1.7.0 then renders exactly as 1.4.0.
+3. **Each type gets its own example and the two shared ones.** No type and kritik get none, and both arms then render exactly as 1.4.0.
 4. **Each example's card is one run of the paragraphs it lists,** and every paragraph is listed once.
 
 The articles are not in the repository, so the count against them ran on this Mac and is not in CI.
@@ -297,7 +302,7 @@ All use Sonnet 5.5 at effort high, three samples each. They are built from 1.4.0
 
 * **It puts no number in code,** and nothing refuses or shortens a card.
 * **The risk is over-long cuts.** 1.3.0's stronger wording on length spoiled the shorter cards, and condition 4 is there to catch that.
-* **With no type, 1.8.0 differs from 1.4.0 by this one line.** No untyped cut would use it: they stay on the untyped version.
+* **Only typed cards get the new line.** My first draft of 1.8.0 changed it for every card. The spec says a card with no type, or a kritik, reads what 1.4.0 says, so I fixed that before the lock. No typed card's words changed.
 
 ### The pass rule
 
@@ -413,15 +418,16 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 
 | Node | Status | Notes |
 |---|---|---|
-| `few-shot-examples-for-select-and-markup` | Built, not finished | Its tests pass. The prompts are drafts, and nothing is recorded |
+| `few-shot-examples-for-select-and-markup` | Built, not finished | Its tests pass and the prompts are locked. Nothing is recorded |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, the coach's reading and the PM's ruling before anything is built | PASS | The coach read the words and the PM ruled on 2026-12-26. The changed answers sentence is with the PM |
-| ac2: the example store and its choice, by tests failing first, then the arms recorded and read once | NOT RUN | The tests half is done, failing first ([below](#tests-seen-failing)). The arms wait for the prompts and the PM's go |
-| ac3: the uniqueness paragraph with the coach's rule, approved in words, its cards reported apart | NOT RUN | The words are approved and drafted. The paired result needs the recordings |
+| ac1: the proposal, the coach's reading and the PM's ruling before anything is built | PASS | The coach read the words and the PM ruled on 2026-12-26. The PM approved the changed answers sentence the same day |
+| ac2: the example store and its choice, by tests failing first, then the arms recorded and read once | NOT RUN | The tests half is done, failing first ([below](#tests-seen-failing)). The arms are with the operator |
+| ac3: the uniqueness paragraph with the coach's rule, approved in words, its cards reported apart | NOT RUN | The words are approved and locked. The paired result needs the recordings |
+| ac4 (new in the spec on dev): the answers rule in both arms, its cards apart, `ld-016` at its ruled end, and a loss over 0.20 in one sample refused | NOT RUN | All but the answers cards' result is done and tested |
 | Node: `uv run pytest packages/debate_core/tests -k example` | PASS | 296 passed, 2 expected failures that were there before |
 
 ### Tests seen failing
@@ -430,6 +436,7 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 |---|---|
 | The example tests against drafts that still held 1.4.0's text | 24 of 35 failed, each at its assertion. The other 11 check that something has not changed, or are controls |
 | The rule's tests against a rule whose conditions all hold and whose checks refuse nothing | 34 of 42 failed |
+| 1.8.0 with no type, and for kritik, against 1.4.0 | 2 failed until it was fixed |
 | 15 breaks planted one at a time: 5 in how the rule reads reports, 2 in how `ld-016` ends, 4 in the measuring code, 4 in the prompt | All 15 caught |
 
 **Rehearsed on the 20 real dev cards,** with stand-ins for the model and the network blocked:
@@ -443,7 +450,7 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 
 | Check | Result |
 |---|---|
-| Affected tests, once: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 7,542 passed, 1 failed, in 264 s; slow tests 1 passed. The failure was mine: my baseline cuts reports were in the folder whose reports must replay as recorded. I moved them, and that file and my own now pass (408 tests). I did not run the whole set again |
+| Affected tests, once: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 7,542 passed, 1 failed, in 264 s; slow tests 1 passed. The failure was mine: my baseline cuts reports were in the folder whose reports must replay as recorded. I moved them, and that file and my own now pass (408 tests). I did not run the whole set again. After the lock I ran the prompt, model and card-evaluation tests: 760 in the last run, all passing |
 | `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | Clean |
 | `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py` | OK |
 | `tests/smoke` and the CLI's `bucket_mode` tests | Left to CI |
@@ -458,7 +465,7 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 
 ## Files changed
 
-* **Prompts, all drafts:** `prompts/card/select@1.6.0.md`, `select@1.7.0.md` and `select@1.8.0.md`. No lock entry.
+* **Prompts, released and locked:** `prompts/card/select@1.6.0.md`, `select@1.7.0.md` and `select@1.8.0.md`, with their entries in `prompts/prompts.lock.json`.
 * **The rule:** `tests/evals/card_spans/worked_examples_rule.py` (new).
 * **The measuring:** `tests/evals/card_spans/select_cuts.py` (new), and `scripts/run_card_span_eval.py`: `--cuts-only` now works without a second look, `--only-card` cuts one card, and a draft `card.select` is refused.
 * **The baseline's cuts:** three reports in `tests/evals/baselines/card_cuts` (new folder), replayed from saved answers.
@@ -476,7 +483,8 @@ More than 25, mostly the edges of a rule that can't be corrected after a recordi
 
 ## Deviations from the spec
 
-1. **"Similarity to the need" is read as the card type,** as the PM ruled. The spec does not say so yet.
+1. **"Similarity to the need" is read as the card type,** as the PM ruled. The spec on dev now says so.
+1. **This branch is not synced with dev's newest spec** (PM batch 26e). A sync rewrites the commits, and the PM named `2b3b1cc`, so I will sync after the recording is read. Nothing in dev's new commits is code.
 2. **The second arm changes a line on length,** which the spec does not mention. The PM ruled yes.
 
 ## Decisions and assumptions
@@ -491,7 +499,11 @@ More than 25, mostly the edges of a rule that can't be corrected after a recordi
 
 ## Operator follow-ups
 
-None yet. The first recording step's commands went to the PM in the message that hands this over, and not here, because they must not run before the prompts are locked and the PM gives the go.
+**The first recording step has the PM's go of 2026-12-26.** The command is in the message that handed this over. Nine recordings, capped at $0.35 for each of 1.6.0's and $1.60 for each of the others, $10.65 in all.
+
+* **Not while `v1-e09-t56` is recording.** Both spend from the same month's allowance. The command also checks for another recording and stops if it finds one.
+* **The coach reads the reworded line first.** If the coach objects, nothing is recorded.
+* **A sample that stops at its cap is not run again with a higher one.** It comes back to the PM with what it had finished.
 
 ## Follow-up work
 

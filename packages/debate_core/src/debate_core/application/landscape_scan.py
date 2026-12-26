@@ -47,6 +47,11 @@ that listed them would stop every week on every team until accepting meant nothi
 named as `school_view_files` it looks for paths only, which no file of the bundle may hold. Every
 other file is scanned for everything.
 
+One line of `schools.md` is not the view's: what a position argues (`v1-e32-t69`), the taxonomy's own
+sentence, which may name no one anywhere. A position with only a table row in `report.md` has the line in
+`schools.md` alone, so there too a line opening with render's `ARGUES_LEAD` is scanned for everything. A
+hit in one is answered by rewording the description, a taxonomy change the coach approves.
+
 ## Which hits are the same hit next week
 
 A hit is accepted by its :attr:`ScanHit.key`: its file, its kind, the term, and its line with every
@@ -74,7 +79,7 @@ from pathlib import Path
 from typing import Final, cast
 
 from debate_core.application.caselist.path_parser import UNKNOWN_SCHOOL, UNKNOWN_TEAM_CODE
-from debate_core.arguments.landscape.render import FIXED_LINES, PLANK_TABLE_HEADER
+from debate_core.arguments.landscape.render import ARGUES_LEAD, FIXED_LINES, PLANK_TABLE_HEADER
 from debate_core.domain.caselist import Disclosure
 
 __all__ = [
@@ -258,20 +263,21 @@ def scan_bundle(
 ) -> BundleScan:
     """Every term of `disclosures` found in `files`, one hit per term per line, in file and line order.
 
-    In `school_view_files`, which may name schools, team codes and tournaments, only paths are hits. A
-    tournament in one of a file's own fixed lines (render's :data:`FIXED_LINES`), the whole line exactly as
-    its template writes it, is no hit but a count in :attr:`BundleScan.exempted`.
+    In `school_view_files`, which may name schools, team codes and tournaments, only paths are hits, except
+    in a line saying what a position argues, where every term is. A tournament in one of a file's own fixed
+    lines (render's :data:`FIXED_LINES`), the whole line exactly as its template writes it, is no hit but a
+    count in :attr:`BundleScan.exempted`.
     """
     terms = _terms(disclosures)
     paths = [term for term in terms if term.kind is ScanKind.PATH]
     hits: list[ScanHit] = []
     exempted: Counter[tuple[str, str]] = Counter()
     for name in sorted(files):
-        looked_for = paths if name in school_view_files else terms
+        in_school_view = name in school_view_files
         fixed = FIXED_LINES.get(name, frozenset[str]())
         for number, line in enumerate(files[name].splitlines(), start=1):
             folded = line.casefold()
-            for term in looked_for:
+            for term in paths if in_school_view and not line.startswith(ARGUES_LEAD) else terms:
                 if term.folded not in folded:
                     continue
                 if term.pattern is not None and term.pattern.search(line) is None:

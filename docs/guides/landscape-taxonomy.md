@@ -44,7 +44,7 @@ the review queue that matching leaves for you (`v1-e32-t02`).
 | `parent` | Optional. The id of the position this one belongs to, such as an advantage's aff |
 | `aliases` | The headings it is read under, in normalized form ([below](#an-alias-is-a-normalized-heading)) |
 | `tag_keywords` | Optional. Words its card tags tend to carry, for the matcher's second look |
-| `description` | Optional. A sentence for you; never card text |
+| `description` | Optional, and every position has one today. One sentence saying what the argument claims, which debaters read in every report ([below](#what-each-position-argues)). Never card text, and never a school's, team's or tournament's name |
 | `events` | `generic.yaml` only: the events the position applies to, e.g. `[POLICY]` |
 | `deprecated`, `merged_into` | How a position is retired ([below](#retire-or-merge-a-position)) |
 | `scenarios`, `not_scenarios` | DAs and advantages only, optional: your names for its scenarios, and the heading words that are no scenario ([below](#your-scenario-lists)) |
@@ -724,6 +724,37 @@ list, `report.md` comes in three parts (`v1-e32-t20`, from your read of 2026-10-
 left empty in the impact cards, the link chains, `top_cards.csv` and `impact_cards.csv`, its row kept
 with its rank, teams and cite, and the header counts the cells per table. A tournament's words are not
 withheld: they are often your topic's own words, and without a team code they name no team.
+
+### What each position argues
+
+Under a position's heading, a report says in one line what the position argues (`v1-e32-t69`):
+
+```text
+What it argues: The plan sets off lawsuits that clog the courts and delay other rulings.
+```
+
+**The sentence is the platform's own.** It is the position's `description`, which you approved, from the
+taxonomy version the report was counted with. It describes the kind of argument, not one team's version
+of it: a team may read the position with another link or another impact. No model writes it, and nothing
+in it is quoted from a team's file.
+
+Where it is:
+
+* **`report.md`**, once for each position, under the first heading the position has: its impact block (an
+  advantage or a DA), its place in **Advantages by affirmative** (an aff or a mechanism), or its quoted
+  texts or planks (a CP or a K). Table rows do not carry it, so a position that has only a row, such as a
+  topicality or theory argument, a contention or a framework, has no line in the report.
+* **The position's page in the school view**, at the top, for every position a team read.
+
+A position with no description has no line. The line shows from the first weekly report made after the
+weekly run's image holds `v1-e32-t69`. A report already published is not made again for it.
+
+**Writing one.** Write for a debater who has never seen this file: say what the argument claims, not what
+the position is for or how cards are filed under it. **The name check reads every one of these lines**, in
+the report and in the school view, and no line is exempt. If a sentence holds a word that is also a
+school's name, a team code or a tournament of the caselist, that week's report is held, and the
+answer is to reword the sentence. A new wording is yours to approve, and is a taxonomy change like any
+other ([a patch bump](#bump-taxonomy_version)).
 
 ## Who reads each position: the school view
 

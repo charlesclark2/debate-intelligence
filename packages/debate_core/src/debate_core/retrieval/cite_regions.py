@@ -4,7 +4,10 @@ A cite's author and quals are on the page, not in its metadata: in a byline, an 
 that names the author ("Jane Smith is a senior fellow at ..."), or at the end of the article's text.
 :func:`cite_regions` cuts those parts of a source into a few short regions, in this order:
 
-1. each **byline**'s text, then each **bio**'s (:class:`~debate_core.retrieval.citation_harvest.PageText`);
+1. each **byline**'s text, then what the caller found by rule (`found`, `v1-e09-t42`): the lines **under
+   the title** and each passage **about** one author, with the author's name on it
+   (:mod:`debate_core.retrieval.author_notes`), then each **bio**'s
+   (:class:`~debate_core.retrieval.citation_harvest.PageText`);
 2. a **mention**: about :data:`MENTION_RADIUS` characters either side of the first place the page's
    visible text names each candidate author's surname, as a whole word;
 3. the **closing** paragraphs of the snapshot's text, its last :data:`EDGE_PARAGRAPHS`; for a document
@@ -16,15 +19,15 @@ take the regions past :data:`MAX_REGION_CHARACTERS` in all is left out. So one c
 of text, whatever the source's length.
 
 The regions are what the model is shown. It answers region numbers and the names and quals it read
-there; :mod:`debate_core.application.cite_choice` checks every name against its region, and every
-capitalized word and number of the quals against the regions they cite.
+there; :mod:`debate_core.application.cite_choice` checks every name against its region, and every word of
+the quals against what the regions they cite say about that author.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Final
 
@@ -32,6 +35,7 @@ from debate_core.retrieval.citation_harvest import PageText
 
 __all__ = [
     "EDGE_PARAGRAPHS",
+    "LINE_BREAK",
     "MAX_REGIONS",
     "MAX_REGION_CHARACTERS",
     "MAX_REGION_CHARS",
@@ -42,11 +46,13 @@ __all__ = [
     "surname_of",
 ]
 
-MAX_REGIONS: Final = 8
+MAX_REGIONS: Final = 14
 MAX_REGION_CHARS: Final = 1200
-MAX_REGION_CHARACTERS: Final = 6000
+MAX_REGION_CHARACTERS: Final = 9000
 MENTION_RADIUS: Final = 400
 EDGE_PARAGRAPHS: Final = 3
+LINE_BREAK: Final = " / "
+"""Between two of the page's lines in an `UNDER_TITLE` region."""
 
 _NAME_SUFFIXES: Final = frozenset({"jr", "sr", "ii", "iii", "iv", "phd", "md"})
 
@@ -55,6 +61,8 @@ class RegionKind(StrEnum):
     """Which part of the source a region is."""
 
     BYLINE = "byline"
+    UNDER_TITLE = "under the title"
+    ABOUT = "about"
     BIO = "bio"
     MENTION = "mention"
     OPENING = "opening"
@@ -67,6 +75,10 @@ class CiteRegion:
 
     kind: RegionKind
     text: str
+    about: str | None = None
+    """The one author an `ABOUT` region is about, as the cite or the page names them."""
+    page: str | None = None
+    """The address the text was read from, when that is not the source itself."""
 
 
 def surname_of(name: str) -> str | None:
@@ -82,21 +94,26 @@ def surname_of(name: str) -> str | None:
 
 
 def cite_regions(
-    page: PageText | None, paragraphs: Sequence[str], names: Iterable[str]
+    page: PageText | None,
+    paragraphs: Sequence[str],
+    names: Iterable[str],
+    *,
+    found: Sequence[CiteRegion] = (),
 ) -> tuple[CiteRegion, ...]:
     """The regions of a source: see the module docstring. `page` is None for a document that is not
-    HTML; `paragraphs` are the snapshot's paragraphs, in order; `names` are every candidate author's."""
+    HTML; `paragraphs` are the snapshot's paragraphs, in order; `names` are every candidate author's;
+    `found` are the regions the caller read by rule."""
     texts = [_one_line(text) for text in paragraphs]
     visible = page.visible if page is not None else " ".join(texts)
     kept: list[CiteRegion] = []
     total = 0
-    for region in _every_region(page, texts, visible, names):
+    for region in _every_region(page, texts, visible, names, found):
         text = _cut(region.text, MAX_REGION_CHARS)
-        if not text or any(text in other.text for other in kept):
+        if not text or (region.about is None and any(text in other.text for other in kept)):
             continue
         if total + len(text) > MAX_REGION_CHARACTERS:
             continue
-        kept.append(CiteRegion(region.kind, text))
+        kept.append(replace(region, text=text))
         total += len(text)
         if len(kept) == MAX_REGIONS:
             break
@@ -104,11 +121,17 @@ def cite_regions(
 
 
 def _every_region(
-    page: PageText | None, texts: Sequence[str], visible: str, names: Iterable[str]
+    page: PageText | None,
+    texts: Sequence[str],
+    visible: str,
+    names: Iterable[str],
+    found: Sequence[CiteRegion],
 ) -> Iterator[CiteRegion]:
     """Every region the source offers, in order, before any is cut or left out."""
     if page is not None:
         yield from (CiteRegion(RegionKind.BYLINE, _one_line(text)) for text in page.bylines)
+    yield from found
+    if page is not None:
         yield from (CiteRegion(RegionKind.BIO, _one_line(text)) for text in page.bios)
     surnames = dict.fromkeys(surname for name in names if (surname := surname_of(name)) is not None)
     for surname in surnames:

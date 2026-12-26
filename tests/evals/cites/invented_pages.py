@@ -220,6 +220,8 @@ class InventedWorld:
             str(self.reports),
             "--detail",
             str(self.detail),
+            "--author-pages",
+            str(self.root / "author-pages"),
             *extra,
         ]
 

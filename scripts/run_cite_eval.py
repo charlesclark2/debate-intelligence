@@ -49,24 +49,35 @@ recorded, the budget, an unreachable model) stops the run with no report written
 be the deterministic arm's under another name. The report's `run.choose` names the prompt version and
 status, the mode, the models that answered, the fall-opens and the fields the model changed.
 
+**The author's page** (v1-e09-t42). `cut` may read one page a source links to: its author's, or a paper's
+full text. The eval reads the copies the operator saved (`--author-pages`, by default
+`~/.debate-intelligence/author-pages/pages`, outside every checkout), and never fetches. An address a card
+wanted and nobody saved is counted in the report (`run.pages_not_saved`) and named in the detail only.
+
+**The gold.** `--gold-file` scores either set against another gold file than its own, so that the gain from
+a change to the gold is told from the gain from the code. A report says which it was scored on
+(`run.gold_sha256`), and `--compare` refuses two reports that name different ones.
+
 **Compare.** `--compare BASELINE CANDIDATE` compares two reports card by card with t15's paired
 bootstrap, prints each field and the cite score with its interval, and applies ac2's rule
 (`tests/evals/cites/comparison.py`): exit 0 when it passes, 1 when it does not. The cite score compared
 is each card's own (its field scores' mean), averaged over the cards; it differs from a report's
 headline, the mean of the five field means, because a card with no quals in its gold averages four.
+`--rule credentials` applies v1-e09-t42's ac3 instead: the same rule, with the quals score the one to rise.
 
-**Exit status.** 0: scored, and every integrity count is 0. 1: scored, and a field a model chose or
-wrote is shown verified or does not name its prompt. 2: stopped before scoring, with no report written:
-a folder inside a checkout, a missing snapshot or a changed digest, a gold or split that does not
-cover the corpus, a `--choose` version no prompt file registers, a replay with no cassettes, or a
-choice that fell open for a reason other than a refused answer; or a command line argparse refuses (a
-recording with no `--max-cost`, a model option with no `--choose`).
+**Exit status.** 0: scored, and every integrity count is 0. 1: scored, and a field a model chose or wrote is
+shown verified or does not name its prompt, or the page its quals name does not state them. 2: stopped
+before scoring, with no report written: a folder inside a checkout, a missing snapshot or a changed digest,
+a gold or split that does not cover the corpus, a `--choose` version no prompt file registers, a replay with
+no cassettes, or a choice that fell open for a reason other than a refused answer; or a command line
+argparse refuses (a recording with no `--max-cost`, a model option with no `--choose`).
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import subprocess
 import sys
@@ -96,7 +107,7 @@ from tests.evals.card_spans.split import (  # noqa: E402
     read_split,
 )
 from tests.evals.card_spans.split import check_covers as check_split_covers  # noqa: E402
-from tests.evals.cites.comparison import ac2_verdict, compare_reports  # noqa: E402
+from tests.evals.cites.comparison import ac2_verdict, compare_reports, credentials_verdict  # noqa: E402
 from tests.evals.cites.fill_router import FillRouter  # noqa: E402
 from tests.evals.cites.gold import (  # noqa: E402
     CITE_GOLDEN_VERSION,
@@ -108,7 +119,13 @@ from tests.evals.cites.gold import (  # noqa: E402
 )
 from tests.evals.cites.metrics import FIELDS  # noqa: E402
 from tests.evals.cites.report import build_report, detail_row  # noqa: E402
-from tests.evals.cites.runner import CachedDoiMetadata, CiteRun, citation_service, cite_groups  # noqa: E402
+from tests.evals.cites.runner import (  # noqa: E402
+    CachedDoiMetadata,
+    CiteRun,
+    SavedCitePages,
+    citation_service,
+    cite_groups,
+)
 from tests.evals.cites.second_set import (  # noqa: E402
     DEFAULT_FOLDER,
     SECOND_SET,
@@ -119,7 +136,6 @@ from tests.evals.cites.second_set import (  # noqa: E402
 from debate_core.application.cite_choice import CITE_CHOOSE_PROMPT_ID, CiteChooser  # noqa: E402
 from debate_core.application.ports.model_router import ModelRouter  # noqa: E402
 from debate_core.application.structured_output import StructuredOutputGuard  # noqa: E402
-from debate_core.integrations.cite_pages import FileCitePages  # noqa: E402
 from debate_core.integrations.crossref_doi import FileDoiCache  # noqa: E402
 from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
@@ -135,6 +151,9 @@ DEFAULT_CROSSREF: Final = Path("~/.debate-research/dev/crossref")
 """The DOI cache dev's `cut` fills (the dev profile's data directory)."""
 DEFAULT_CASSETTES: Final = Path("~/.debate-intelligence/t20-cite-choose")
 """Where a `--choose` run's cassettes are kept: outside every checkout, since they hold page text."""
+DEFAULT_AUTHOR_PAGES: Final = Path("~/.debate-intelligence/author-pages/pages")
+"""The author pages and full texts the operator saved: pages of people, so outside every checkout."""
+CREDENTIALS_RULE: Final = "credentials"
 REFUSED_ANSWER: Final = "INVALID_MODEL_OUTPUT"
 """The one fall-open a run scores: the model answered, and its answer was refused after a repair."""
 GOLDEN_SET: Final = "golden"
@@ -158,12 +177,14 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         help=f"default version {CITE_GOLDEN_VERSION} of the golden set, which the cite gold is for",
     )
     parser.add_argument("--split-file", type=Path, default=golden_set_files(CITE_GOLDEN_VERSION).split)
-    parser.add_argument("--gold-file", type=Path, default=GOLD_FILE)
+    parser.add_argument("--gold-file", type=Path, help="default: the set's own")
+    parser.add_argument("--author-pages", type=Path, default=DEFAULT_AUTHOR_PAGES)
     parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
     parser.add_argument("--crossref-cache", type=Path, default=DEFAULT_CROSSREF)
     parser.add_argument("--reports", type=Path)
     parser.add_argument("--detail", type=Path)
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("BASELINE", "CANDIDATE"))
+    parser.add_argument("--rule", choices=("cite", CREDENTIALS_RULE), default="cite", help="for --compare")
     parser.add_argument("--choose", metavar="VERSION", help="give the service cite.choose at this version")
     parser.add_argument("--model-mode", choices=(ModelMode.REPLAY.value, ModelMode.RECORD.value, FILL))
     parser.add_argument("--cassettes", type=Path)
@@ -275,13 +296,17 @@ def _choice_facts(runs: Sequence[CiteRun]) -> dict[str, Any]:
     }
 
 
+def _saved_pages(arguments: argparse.Namespace, second: SecondSet | None) -> SavedCitePages:
+    own = [] if second is None else [second.folder / "pages"]
+    return SavedCitePages(*own, outside_checkout(arguments.author_pages, "author pages"))
+
+
 def _cite_second_set(
-    arguments: argparse.Namespace, second: SecondSet, chooser: CiteChooser | None
+    arguments: argparse.Namespace, second: SecondSet, chooser: CiteChooser | None, pages: SavedCitePages
 ) -> list[CiteRun]:
     outside_checkout(arguments.detail, "detail")
     outside_checkout(arguments.reports, "reports")
     doi_metadata = CachedDoiMetadata(FileDoiCache(arguments.crossref_cache.expanduser()))
-    pages = FileCitePages(second.folder / "pages")
     make_service = citation_service(doi_metadata, PageMetadata(), chooser, pages)
     return asyncio.run(
         cite_groups(
@@ -290,11 +315,12 @@ def _cite_second_set(
             second.gold,
             snapshot_folder=second.folder / "snapshots",
             make_service=make_service,
+            cite_pages=pages,
         )
     )
 
 
-def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None = None) -> list[CiteRun]:
+def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None, pages: SavedCitePages) -> list[CiteRun]:
     snapshot_folder = outside_checkout(arguments.snapshots, "snapshots")
     outside_checkout(arguments.detail, "detail")
     frozen = golden_set_files(CITE_GOLDEN_VERSION)
@@ -302,28 +328,51 @@ def _cite(arguments: argparse.Namespace, chooser: CiteChooser | None = None) -> 
     case_ids = [case.case_id for case in cases]
     splits = read_split(arguments.split_file)
     check_split_covers(splits, case_ids)
-    gold = read_gold(arguments.gold_file)
+    gold = read_gold(_gold_file(arguments, None))
     check_covers(gold, case_ids)
     groups = group_cases(cases)
     check_cards(gold, [group.case_ids for group in groups])
     chosen = [group for group in groups if in_split(splits[group.first.case_id], arguments.split)]
     doi_metadata = CachedDoiMetadata(FileDoiCache(arguments.crossref_cache.expanduser()))
-    make_service = citation_service(doi_metadata, PageMetadata(), chooser)
+    make_service = citation_service(doi_metadata, PageMetadata(), chooser, pages)
     return asyncio.run(
-        cite_groups(chosen, splits, gold, snapshot_folder=snapshot_folder, make_service=make_service)
+        cite_groups(
+            chosen,
+            splits,
+            gold,
+            snapshot_folder=snapshot_folder,
+            make_service=make_service,
+            cite_pages=pages,
+        )
     )
+
+
+def _gold_file(arguments: argparse.Namespace, second: SecondSet | None) -> Path:
+    own = GOLD_FILE if second is None else second.folder / "cite_gold.json"
+    return own if arguments.gold_file is None else arguments.gold_file.expanduser()
 
 
 def _run(arguments: argparse.Namespace) -> int:
     facts: dict[str, Any] = {"commit": _commit()}
     try:
-        second = read_second_set(arguments.set_folder) if arguments.set == SECOND_SET else None
+        second = (
+            read_second_set(arguments.set_folder, arguments.gold_file)
+            if arguments.set == SECOND_SET
+            else None
+        )
+        pages = _saved_pages(arguments, second)
         if second is not None:
             facts |= {"set": SECOND_SET, "gold_unconfirmed": second.unconfirmed}
         chooser = None
         if arguments.choose is not None:
             chooser, facts["choose"] = _chooser(arguments)
-        runs = _cite(arguments, chooser) if second is None else _cite_second_set(arguments, second, chooser)
+        runs = (
+            _cite(arguments, chooser, pages)
+            if second is None
+            else _cite_second_set(arguments, second, chooser, pages)
+        )
+        facts["gold_sha256"] = hashlib.sha256(_gold_file(arguments, second).read_bytes()).hexdigest()[:16]
+        facts["pages_not_saved"] = len(pages.wanted)
     except (SetupError, SplitError, CiteGoldError) as error:
         print(f"run_cite_eval: {error}", file=sys.stderr)
         return SETUP_FAILED
@@ -345,7 +394,14 @@ def _run(arguments: argparse.Namespace) -> int:
     report_path = arguments.reports.expanduser() / f"{stem}.json"
     _write_json(report_path, report)
     detail = arguments.detail.expanduser().resolve() / f"{stem}.json"
-    _write_json(detail, {"run": report["run"], "cards": [detail_row(run) for run in runs]})
+    _write_json(
+        detail,
+        {
+            "run": report["run"],
+            "pages_not_saved": pages.wanted,
+            "cards": [detail_row(run) for run in runs],
+        },
+    )
     print(_figures(stem, report["summary"]))
     if second is None:
         for name, summary in report["by_split"].items():
@@ -367,8 +423,12 @@ def _compare(arguments: argparse.Namespace) -> int:
         sets = [report["run"].get("set", GOLDEN_SET) for report in (baseline, candidate)]
         if sets[0] != sets[1]:
             raise ComparisonError(f"the reports are of different sets, {sets[0]} and {sets[1]}")
+        golds = [report["run"].get("gold_sha256") for report in (baseline, candidate)]
+        if None not in golds and golds[0] != golds[1]:
+            raise ComparisonError(f"the reports are scored on different golds, {golds[0]} and {golds[1]}")
         compared = compare_reports(baseline, candidate)
-        verdict = ac2_verdict(baseline, candidate)
+        rule = credentials_verdict if arguments.rule == CREDENTIALS_RULE else ac2_verdict
+        verdict = rule(baseline, candidate)
     except (OSError, ValueError, KeyError, ComparisonError) as error:
         print(f"run_cite_eval: {error}", file=sys.stderr)
         return SETUP_FAILED
@@ -383,10 +443,11 @@ def _compare(arguments: argparse.Namespace) -> int:
             f"{result.difference:+.3f} [{result.low:+.3f}, {result.high:+.3f}] on {result.cards} cards"
         )
     print(f"  quals present on {verdict.quals_present[0]} -> {verdict.quals_present[1]} cards")
+    rule_name = "the credentials rule" if arguments.rule == CREDENTIALS_RULE else "ac2's rule"
     if verdict.passed:
-        print("ac2's rule passes")
+        print(f"{rule_name} passes")
         return 0
-    print("ac2's rule fails:")
+    print(f"{rule_name} fails:")
     for failure in verdict.failures:
         print(f"  {failure}")
     return 1

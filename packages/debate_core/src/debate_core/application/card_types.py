@@ -142,6 +142,9 @@ class CutResult:
     characters_joined: int = 0
     """How many of the snapshot's characters between the passages `card.select` chose the card quotes too,
     so that nothing between its first and last word is left out (v1-e09-t43)."""
+    authors_without_credentials: tuple[str, ...] = ()
+    """The cite's authors no page read for it states a credential for (v1-e09-t42). Said beside the card,
+    never in its cite."""
 
     def __post_init__(self) -> None:
         if self.verification.card_id != self.card.card_id:

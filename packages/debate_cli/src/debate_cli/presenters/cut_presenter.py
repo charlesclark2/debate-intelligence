@@ -18,6 +18,9 @@ document holds (ExportService). This module only puts those answers into words a
 * **A long cut** (`v1-e09-t43`): a card leaves nothing out between its first and last words, so what lay
   between the passages the model chose is in it. Past :data:`MANY_CHARACTERS_JOINED` characters of that,
   the table and the payload (`characters_joined`) say how many, for a person to choose a shorter cut.
+* **An author with no credentials** (`v1-e09-t42`): when no page read for the cite states one, the table
+  and the payload (`authors_without_credentials`) name the author, so a person knows whom to look up.
+  Never in the cite or the document, where it could be read in a round.
 * **The failures**: a source that is not ACCESSIBLE (exit 3, the status with the canonical URL) and a
   card that is not VERIFIED (exit 4, each reason). Exit codes are :class:`~debate_cli.exit_codes.ExitCode`'s;
   a cut that could not run at all is an exception, which the root group maps (exit 1 or 3).
@@ -151,6 +154,7 @@ def cut_payload(
     manifest: dict[str, Any] = json.loads(manifest_bytes)
     snapshot = report.snapshot
     joined = _many_joined(result)
+    unnamed = result.authors_without_credentials
     return {
         "card_id": result.card.card_id,
         "status": result.verification.status.value,
@@ -175,7 +179,16 @@ def cut_payload(
             "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         },
         **({"characters_joined": joined} if joined else {}),
+        **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
     }
+
+
+def _no_credentials(authors: Sequence[str]) -> str:
+    """The sentence that says no credential was found, naming each author."""
+    return (
+        f"none were found for {', '.join(authors)}: no page read for this cite states one. Look them up "
+        "before you read the card."
+    )
 
 
 def _many_joined(result: CutResult) -> int:
@@ -210,6 +223,8 @@ def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: Fetc
                 "with a narrower --need, or shorten this one from its start or its end.",
             )
         )
+    if result.authors_without_credentials:
+        rows.append(("Credentials", _no_credentials(result.authors_without_credentials)))
     return TableSpec(
         title=f"{result.verification.status.value} card {result.card.card_id}",
         columns=("Field", "Value"),

@@ -78,7 +78,11 @@ another listed candidate, name the authors as a region writes them, and paraphra
 from the regions; every field it changes has the source `model`, is never verified, and names the prompt
 version and candidate or regions in `raw`. A choice that fails for any reason but a configuration error
 falls open to the derived cite, and the resolution says why (:attr:`CitationResolution.choice_warning`).
-A user's own text is never shown to it.
+A user's own text is never shown to it. The regions include what
+:class:`~debate_core.application.author_sources.AuthorSources` reads about each author (`v1-e09-t42`): the
+page's own passages, and only when none states a role, the author's page the article links to or a paper's
+full text, saved copy first. :attr:`CitationResolution.authors_without_credentials` names the authors for whom
+all of that gave nothing.
 
 ## A student's edits (ac5)
 
@@ -131,6 +135,7 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any, Final
 
+from debate_core.application.author_sources import AuthorSources, authors_without_credentials
 from debate_core.application.cite_choice import ChoiceOutcome, CiteChooser, cite_offer
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.card_edit_log import CardEditLog
@@ -239,6 +244,8 @@ class CitationResolution:
     page_warning: str | None = None
     """Why the page that states this source's cite could not be read, so the cite is what the source itself
     states (`v1-e09-t41`); None when it was read, or no such page exists."""
+    authors_without_credentials: tuple[str, ...] = ()
+    """The authors a credential was looked for and not found, of the first three (`v1-e09-t42`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -506,6 +513,7 @@ class CitationService:
         cite_pages: CitePages | None = None,
     ) -> None:
         self._cite_pages = cite_pages
+        self._author_sources = AuthorSources(cite_pages)
         self._page_metadata = page_metadata
         self._chooser = chooser
         self._articles = articles
@@ -557,7 +565,7 @@ class CitationService:
         citation = resolve_citation(candidates, work, provenance_mode=mode, accessed_at=snapshot.retrieved_at)
         choice = ChoiceOutcome(citation=citation)
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED and self._chooser is not None:
-            choice = await self._choose(citation, candidates, source)
+            choice = await self._choose(citation, candidates, source, may_fetch=may_fetch)
             citation = choice.citation
         stated_fields: tuple[str, ...] = ()
         if snapshot.stated_citation is not None:
@@ -573,6 +581,11 @@ class CitationService:
             choice_code=choice.code,
             choice_model=choice.model,
             page_warning=page_warning,
+            authors_without_credentials=(
+                authors_without_credentials(citation)
+                if mode is ProvenanceMode.PUBLISHER_RETRIEVED and self._chooser is not None
+                else ()
+            ),
         )
 
     async def _arxiv_abstract(
@@ -606,12 +619,19 @@ class CitationService:
         return stated, None
 
     async def _choose(
-        self, citation: Citation, candidates: CitationCandidates, source: LoadedSnapshot
+        self,
+        citation: Citation,
+        candidates: CitationCandidates,
+        source: LoadedSnapshot,
+        *,
+        may_fetch: bool,
     ) -> ChoiceOutcome:
         """`cite.choose`'s choice for a page the platform retrieved (`v1-e09-t20`), shown the regions of
         its bytes and its stored text that name, or may name, its authors."""
         assert self._chooser is not None
         snapshot, text = source.snapshot, source.normalized
+        url = _retrieved_url(snapshot)
+        found = await self._author_sources.read(source, url, citation, candidates, may_fetch=may_fetch)
         names = [
             *(citation.authors.value or ()),
             *(name for candidate in candidates.authors for name in candidate.value),
@@ -620,9 +640,10 @@ class CitationService:
             page_text(source.raw_bytes, content_type=snapshot.content_type),
             [text.text[paragraph.start : paragraph.end] for paragraph in text.paragraphs],
             names,
+            found=found.regions,
         )
-        offer = cite_offer(citation, candidates, regions)
-        return await self._chooser.choose(citation, offer, url=_retrieved_url(snapshot))
+        offer = cite_offer(citation, found.candidates, regions)
+        return await self._chooser.choose(citation, offer, url=url)
 
     async def re_resolve(self, card: Card) -> CitationResolution:
         """`card`'s cite resolved again from its snapshot, keeping a student's changed fields (ac5).

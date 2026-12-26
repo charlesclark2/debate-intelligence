@@ -171,6 +171,10 @@ _SET_ASIDE_LOCATION: Final = "debate_core.redirect_location"
 """Response extension the redirect `Location` is moved to; see :func:`_set_location_aside`."""
 
 
+_ONE_TRY: Final[ContextVar[bool]] = ContextVar("one_try", default=False)
+"""Set while :meth:`HttpArticleFetcher.fetch_once` runs, for its own task only."""
+
+
 class RequestUrlLogFilter(logging.Filter):
     """Cuts every URL in a record logged during the fetcher's own request down to its origin.
 
@@ -314,6 +318,14 @@ class HttpArticleFetcher:
     async def aclose(self) -> None:
         """Close the HTTP client and its connections."""
         await self._client.aclose()
+
+    async def fetch_once(self, url: str) -> FetchResult:
+        """:meth:`fetch`, except that a failed or busy answer for the page is final (`v1-e09-t42`)."""
+        token = _ONE_TRY.set(True)
+        try:
+            return await self.fetch(url)
+        finally:
+            _ONE_TRY.reset(token)
 
     async def fetch(self, url: str) -> FetchResult:
         """Retrieve `url`, exactly as given, through every gate in the module docstring."""
@@ -505,7 +517,12 @@ class HttpArticleFetcher:
         )
 
     async def _read_robots(self, robots_url: str) -> RobotsRules:
-        outcome, _, _ = await self._follow(robots_url, for_robots=True)
+        # The rules are kept for every later fetch from this origin, so one failed try never decides them.
+        token = _ONE_TRY.set(False)
+        try:
+            outcome, _, _ = await self._follow(robots_url, for_robots=True)
+        finally:
+            _ONE_TRY.reset(token)
         if isinstance(outcome, FetchErrorBase):
             return RobotsRules.unreachable()
         return RobotsRules.from_response(outcome.status_code, outcome.body)
@@ -540,7 +557,7 @@ class HttpArticleFetcher:
 
     def _retry_wait(self, outcome: _Answer | _ConnectFailed | FetchError, attempts: int) -> float | None:
         """How long to wait before trying again, or `None` when `outcome` is final."""
-        if attempts > self._settings.max_retries:
+        if attempts > self._settings.max_retries or _ONE_TRY.get():
             return None
         if isinstance(outcome, _ConnectFailed):
             return self._backoff(attempts)

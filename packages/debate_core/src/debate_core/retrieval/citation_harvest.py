@@ -96,11 +96,13 @@ __all__ = [
     "ORGANIZATION_TYPES",
     "CitationCandidates",
     "Harvested",
+    "PageFacts",
     "PageText",
     "StatedDate",
     "combine_candidates",
     "harvest_page",
     "harvest_url",
+    "page_facts",
     "page_meta",
     "page_text",
     "parse_stated_date",
@@ -383,6 +385,56 @@ def page_meta(raw: bytes, *, content_type: str | None) -> dict[str, list[str]]:
     return {} if markup is None else _Page(markup, "").meta
 
 
+@dataclass(frozen=True, slots=True)
+class PageFacts:
+    """What :mod:`debate_core.retrieval.author_notes` reads of a page (`v1-e09-t42`)."""
+
+    blocks: tuple[str, ...]
+    """Its visible text, one entry for each line or paragraph a browser sets apart, none empty."""
+    links: tuple[tuple[str, str], ...]
+    """Each link's text and `href`, in page order."""
+    json_ld: tuple[str, ...]
+    """Each JSON-LD block's source."""
+    meta: dict[str, list[str]]
+
+
+def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
+    """The lines, links and JSON-LD of the page in `raw`; None for a document that is not HTML, or that
+    does not decode."""
+    markup = _decode(raw, content_type) if _is_html(raw, content_type) else None
+    if markup is None:
+        return None
+    page = _Page(markup, "")
+    elements = list(page.root.iter())
+    lines = (" ".join(line.split()) for line in "".join(_lines(page.root)).split("\n"))
+    return PageFacts(
+        blocks=tuple(line for line in lines if line),
+        links=tuple(
+            (element.text(spaced_blocks=True), element.get("href"))
+            for element in elements
+            if element.tag == "a" and element.get("href")
+        ),
+        json_ld=tuple(
+            element.raw_text()
+            for element in elements
+            if element.tag == "script" and element.get("type").lower() == "application/ld+json"
+        ),
+        meta=page.meta,
+    )
+
+
+def _lines(element: _Element) -> Iterator[str]:
+    """`element`'s text with a line break wherever a browser starts a new line, and nowhere else."""
+    for child in element.children:
+        if isinstance(child, str):
+            yield child.replace("\n", " ")
+        elif child.tag not in _NOT_TEXT:
+            apart = "\n" if child.tag == "br" or child.tag in _BLOCKS else ""
+            yield apart
+            yield from _lines(child)
+            yield apart
+
+
 def _outermost_texts(root: _Element, tokens: frozenset[str]) -> tuple[str, ...]:
     """The text of each element carrying one of `tokens` that is not inside another, in page order."""
     found: list[str] = []
@@ -635,6 +687,7 @@ class _Page:
         builder = _TreeBuilder()
         builder.feed(markup)
         builder.close()
+        self.root = builder.root
         self._elements = list(builder.root.iter())
         self._url = retrieved_url
         self.meta = self._read_meta()

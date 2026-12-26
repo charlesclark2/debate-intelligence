@@ -56,6 +56,7 @@ __all__ = [
     "date_score",
     "fold",
     "integrity",
+    "quals_unstated",
     "publication_score",
     "quals_score",
     "score_card",
@@ -166,21 +167,50 @@ class Integrity:
     """Fields a model chose or wrote that are shown as verified."""
     model_unnamed: int = 0
     """Fields a model chose or wrote whose `raw` does not name the prompt they came from."""
+    quals_unstated: int = 0
+    """Quals a model wrote with a word the page they name does not state (`v1-e09-t42`)."""
 
     def as_json(self) -> dict[str, int]:
-        return {"model_verified": self.model_verified, "model_unnamed": self.model_unnamed}
+        return {
+            "model_verified": self.model_verified,
+            "model_unnamed": self.model_unnamed,
+            "quals_unstated": self.quals_unstated,
+        }
 
 
 def _fields(citation: Citation) -> list[Any]:
     return [getattr(citation, name) for name in CITATION_FIELD_NAMES]
 
 
-def integrity(citation: Citation) -> Integrity:
-    """`citation`'s integrity counts."""
+def quals_unstated(quals: str, named_page: str) -> tuple[str, ...]:
+    """The words of `quals` that `named_page`, the text of the page they were read from, does not hold.
+
+    On purpose not the product's own check: it reads the page's words, not the regions the model was
+    shown, and allows a word only its ending ("reporter" where the page says "reported") and "former".
+    """
+    page = set(fold(named_page).split())
+    openings = {word[:size] for word in page for size in (4, 5)}
+    return tuple(
+        word
+        for word in fold(quals).split()
+        if len(word) > 3
+        and word not in page
+        and word[: min(5, len(word) - 2)] not in openings
+        and word not in ("former", "with", "from")
+    )
+
+
+def integrity(citation: Citation, named_page: str | None = None) -> Integrity:
+    """`citation`'s integrity counts; `named_page` is the text its quals say they were read from."""
     by_model = [field for field in _fields(citation) if field.source is CitationFieldSource.MODEL]
     return Integrity(
         model_verified=sum(1 for field in by_model if field.verified),
         model_unnamed=sum(1 for field in by_model if not (field.raw or "").startswith(MODEL_RAW_PREFIX)),
+        quals_unstated=int(
+            named_page is not None
+            and citation.author_credentials.source is CitationFieldSource.MODEL
+            and bool(quals_unstated(citation.author_credentials.value or "", named_page))
+        ),
     )
 
 
@@ -221,8 +251,8 @@ class CardScores:
         }
 
 
-def score_card(gold: CiteGold, citation: Citation) -> CardScores:
-    """`citation` scored against `gold`."""
+def score_card(gold: CiteGold, citation: Citation, *, named_page: str | None = None) -> CardScores:
+    """`citation` scored against `gold`; `named_page` as :func:`integrity` takes it."""
     author, first = author_score(gold, citation.authors.value)
     title, exact = title_score(gold.title, citation.title.value)
     quals = citation.author_credentials.value
@@ -236,7 +266,7 @@ def score_card(gold: CiteGold, citation: Citation) -> CardScores:
         quals=quals_score(gold.quals_keys, quals),
         quals_present=bool(quals),
         quals_words=len(fold(quals).split()) if quals else None,
-        integrity=integrity(citation),
+        integrity=integrity(citation, named_page),
     )
 
 

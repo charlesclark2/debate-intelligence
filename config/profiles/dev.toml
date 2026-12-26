@@ -132,8 +132,12 @@ card_markup_version = "2.0.0"
 # Set to 1.0.0 because the operator's recordings of 2026-12-17 passed ac2's rule (Q10): on the 30 golden
 # cards the cite score rose 0.648 to 0.761, +0.113 [+0.064, +0.164], and quals are present on 18 cards
 # against 4 (docs/data/cite-accuracy.md). Every field it changes has the source `model`, never verified;
-# a build before v1-e09-t20 refuses a card or DOCX manifest that carries one. About $0.005 a cut card.
-cite_choose_version = "1.0.0"
+# a build before v1-e09-t20 refuses a card or DOCX manifest that carries one.
+# Moved to 1.1.0 by the PM's rulings of 2026-12-25 (v1-e09-t42), once the operator's recording of that day
+# passed ac3's rule: quals rose 0.365 to 0.731 and are present on 25 of the 30 golden cards against 18.
+# `cut` then reads what the source says about its author, and at most 3 pages it links to. About $0.004 a card.
+# To go back: set 1.0.0.
+cite_choose_version = "1.1.0"
 
 [caselist]
 # The E34 gate of docs/policies/caselist-data-use.md. Off by default in

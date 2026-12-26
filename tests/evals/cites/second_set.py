@@ -61,8 +61,9 @@ class SecondSet:
         return sum(1 for entry in self.gold.values() if not entry.confirmed)
 
 
-def read_second_set(folder: Path) -> SecondSet:
-    """The set in `folder`; :class:`SetupError` when it is inside a checkout or a part of it is missing."""
+def read_second_set(folder: Path, gold_file: Path | None = None) -> SecondSet:
+    """The set in `folder`; :class:`SetupError` when it is inside a checkout or a part of it is missing.
+    `gold_file` scores it against another gold than its own, such as the one before a ruling changed it."""
     resolved = outside_checkout(folder, SECOND_SET)
     missing = [
         name for name in ("cases.json", "cite_gold.json", "snapshots") if not (resolved / name).exists()
@@ -73,6 +74,6 @@ def read_second_set(folder: Path) -> SecondSet:
             "kept out of the repository on purpose, on the operator's Mac only, and CI does not score it"
         )
     cases = read_frozen_corpus(resolved / "cases.json")
-    gold = read_gold(resolved / "cite_gold.json")
+    gold = read_gold(resolved / "cite_gold.json" if gold_file is None else gold_file)
     check_covers(gold, [case.case_id for case in cases])
     return SecondSet(folder=resolved, groups=tuple(group_cases(cases)), gold=gold)

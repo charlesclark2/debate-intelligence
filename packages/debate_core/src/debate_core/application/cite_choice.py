@@ -20,9 +20,16 @@ It never writes a field no source states. A name must stand, as whole words, in 
 and hold no digit. Nor may a name start with a sign, be a link's text ("More by this author") or
 join two people, and a listed candidate that holds one, or a one-word name the cite does not already
 have, is refused the same way (`v1-e09-t41`). A date is one of the candidates the page or Crossref
-stated. Every word of the quals with a capital letter or a digit (a name, an institution, a number)
-must stand in a region the quals cite; an organization as author takes no quals. An answer that
-breaks any of this is repaired once and then refused (:func:`choice_problems`).
+stated. An organization as author takes no quals. An answer that breaks any of this is repaired once and
+then refused (:func:`choice_problems`).
+
+**Every word of an author's quals must stand in what the cited regions say about that author**
+(`v1-e09-t42`): the text of a region that is about them, or the sentences of another region with them as
+the subject (:func:`~debate_core.retrieval.author_notes.author_notes`). So a role the page gives to someone
+it quotes, or one it never states ("researcher", from an affiliation alone), is refused; an institution
+alone is given as just that. Small words and endings aside
+(:func:`~debate_core.retrieval.author_notes.unstated_words`). After the one repair, an author's quals that
+still break a rule are left out, and the rest of the answer is used.
 
 ## Provenance
 
@@ -72,8 +79,9 @@ from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.retrieval.author_names import is_one_full_name, natural_order, person_key
+from debate_core.retrieval.author_notes import SourcePage, author_notes, same_person, unstated_words
 from debate_core.retrieval.citation_harvest import CitationCandidates, parse_stated_date
-from debate_core.retrieval.cite_regions import CiteRegion
+from debate_core.retrieval.cite_regions import LINE_BREAK, CiteRegion, RegionKind
 
 __all__ = [
     "CITE_CHOOSE_POLICY",
@@ -101,7 +109,7 @@ logger = logging.getLogger(__name__)
 CITE_CHOOSE_PROMPT_ID: Final = "cite.choose"
 """The registered prompt a cite's choice is asked of (`prompts/cite/choose.md`)."""
 
-CITE_CHOOSE_PROMPT_VERSION: Final = "1.0.0"
+CITE_CHOOSE_PROMPT_VERSION: Final = "1.1.0"
 
 CITE_CHOOSE_TASK_CLASS: Final = TaskClass.HIGH_VOLUME
 """A short, cheap call: Haiku 4.5 on Bedrock (the PM's ruling, 2026-12-15)."""
@@ -197,9 +205,6 @@ class ChoiceOutcome:
 
 
 _MODEL: Final = CitationFieldSource.MODEL
-_WORD: Final = re.compile(r"\w(?:[\w'’.&-]*\w)?")
-"""A word of the quals: letters and digits, with the apostrophes, points and hyphens inside one."""
-_POSSESSIVE: Final = re.compile(r"['’]s$")
 _NONE_LISTED: Final = "(none)"
 _FELL_OPEN: Final = "the cite keeps its harvested values"
 
@@ -362,22 +367,41 @@ def _quals_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]
                 _problem(("quals", index, "quals"), "too_long", f"at most {MAX_QUALS_WORDS} words an author")
             )
             continue
-        cited = " ".join(offer.regions[region - 1].text for region in quals.regions)
-        if not all(_stands_in(word, cited) for word in _checked_words(quals.quals)):
+        if unstated_words(quals.quals, _said_of(names[quals.author - 1], quals.regions, names, offer)):
             problems.append(
                 _problem(
                     ("quals", index, "quals"),
-                    "not_in_regions",
-                    "every capitalized word and number of the quals stands in a region they cite",
+                    "not_said_of_the_author",
+                    "only words the cited regions say about this author: the institution alone when no "
+                    "role is stated, and no quals for an author the regions say nothing about",
                 )
             )
     return problems
 
 
-def _checked_words(quals: str) -> list[str]:
-    """The words of `quals` a region must state: those with a capital letter or a digit."""
-    words = (_POSSESSIVE.sub("", word.rstrip(".")) for word in _WORD.findall(quals))
-    return [word for word in words if any(c.isupper() or c.isdigit() for c in word)]
+def _said_of(name: str, regions: Sequence[int], names: Sequence[str], offer: CiteOffer) -> str:
+    """What the cited `regions` say about the author `name`, one of the cite's `names`."""
+    said: list[str] = []
+    for region in (offer.regions[number - 1] for number in regions):
+        if region.about is not None:
+            said += [region.text] if same_person(region.about, name) else []
+            continue
+        lines = SourcePage(tuple(region.text.split(LINE_BREAK)))
+        closing = (region.text,) if region.kind is RegionKind.CLOSING else ()
+        said += [note.text for note in author_notes(lines, name, names, closing=closing)]
+    return "\n".join(said)
+
+
+def _without_refused_quals(answer: CiteChoice, offer: CiteOffer) -> CiteChoice:
+    """`answer` without the quals that break a rule, which one repair did not put right."""
+    if not answer.quals:
+        return answer
+    places = [problem.loc for problem in _quals_problems(answer, offer)]
+    if ("quals",) in places:
+        return answer.model_copy(update={"quals": ()})
+    refused = {place[1] for place in places}
+    kept = tuple(quals for index, quals in enumerate(answer.quals) if index not in refused)
+    return answer.model_copy(update={"quals": kept})
 
 
 def _places_in(chosen: tuple[str, ...], names: tuple[str, ...]) -> list[int] | None:
@@ -434,7 +458,9 @@ def apply_choice(
         )
         cited = (region for quals in ordered for region in quals.regions)
         changed["author_credentials"] = CitationField[str](
-            value=text, source=_MODEL, raw=f"{tag}: quals from {_regions_named(cited)}"
+            value=text,
+            source=_MODEL,
+            raw=f"{tag}: quals from {_regions_named(cited)}{_pages(written, offer)}",
         )
     if answer.date_candidate is not None:
         offered_date = offer.dates[answer.date_candidate - 1]
@@ -464,6 +490,13 @@ def apply_choice(
 
 
 _FIELD_ORDER: Final = ("authors", "author_credentials", "published_at")
+
+
+def _pages(written: Sequence[AuthorQuals], offer: CiteOffer) -> str:
+    """The pages beyond the source the quals were read on, for the cite's own record of where."""
+    numbers = sorted({number for quals in written for number in quals.regions})
+    pages = dict.fromkeys(page for number in numbers if (page := offer.regions[number - 1].page) is not None)
+    return f" of {', '.join(pages)}" if pages else ""
 
 
 def _regions_named(numbers: Any) -> str:
@@ -513,10 +546,14 @@ def _listed_dates(offer: CiteOffer) -> str:
 
 def _listed_regions(offer: CiteOffer) -> str:
     lines = [
-        f"[{number}] {region.kind.value}: {region.text}"
-        for number, region in enumerate(offer.regions, start=1)
+        f"[{number}] {_label(region)}: {region.text}" for number, region in enumerate(offer.regions, start=1)
     ]
     return "\n".join(lines) or _NONE_LISTED
+
+
+def _label(region: CiteRegion) -> str:
+    about = region.kind.value if region.about is None else f"{region.kind.value} {region.about}"
+    return about if region.page is None else f"{about}, from {region.page}"
 
 
 class CiteChooser:
@@ -562,7 +599,11 @@ class CiteChooser:
                 prompt,
                 CiteChoice,
                 policy=CITE_CHOOSE_POLICY,
-                check=lambda answer: choice_problems(answer, offer),
+                attempt_check=lambda answer, attempt: [
+                    problem
+                    for problem in choice_problems(answer, offer)
+                    if attempt == 1 or problem.loc[0] != "quals"
+                ],
             )
         except ConfigurationError:
             raise
@@ -572,7 +613,8 @@ class CiteChooser:
             return _fell_open(citation, "the budget guard refused the choice", refused)
         except DomainError as unavailable:
             return _fell_open(citation, "the model could not be asked", unavailable)
-        chosen, fields = apply_choice(citation, result.output, offer, prompt_version=self._prompt_version)
+        answer = _without_refused_quals(result.output, offer)
+        chosen, fields = apply_choice(citation, answer, offer, prompt_version=self._prompt_version)
         return ChoiceOutcome(citation=chosen, fields=fields, model=result.metadata)
 
 

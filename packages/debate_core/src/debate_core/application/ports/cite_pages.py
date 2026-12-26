@@ -1,4 +1,5 @@
-"""Pages read only for a cite: the page that states a source's cite when the source does not (v1-e09-t41).
+"""Pages read only for a cite: one that states a source's cite when the source does not (v1-e09-t41), and
+the page a source links to as its author's (v1-e09-t42).
 
 An arXiv paper's HTML or PDF copy names no author or date a rule can trust, and its abstract page does.
 :class:`~debate_core.application.citation_service.CitationService` reads that page through
@@ -28,6 +29,8 @@ class CitePage:
     content_type: str | None
     retrieved_at: datetime
     body: bytes
+    final_url: str | None = None
+    """The address that answered, after any redirect; None for a copy saved before it was recorded."""
 
     @property
     def sha256(self) -> str:
@@ -50,8 +53,9 @@ class CitePages(Protocol):
         """The saved copy of `url`, or None. An unreadable copy counts as none. Never fetches."""
         ...
 
-    async def fetch(self, url: str) -> CitePage:
-        """Request `url` under the rules every article fetch follows. Saves nothing.
+    async def fetch(self, url: str, *, once: bool = False) -> CitePage:
+        """Request `url` under the rules every article fetch follows. Saves nothing. With `once`, a page
+        that fails is not asked for again.
 
         Raises :class:`CitePageUnavailable` for a refusal, a failure, an error answer or an empty page.
         """

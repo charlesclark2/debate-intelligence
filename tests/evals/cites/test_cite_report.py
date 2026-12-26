@@ -88,7 +88,7 @@ def test_the_summary_is_each_fields_mean_and_the_mean_of_those(runs: list[CiteRu
         "title_exact": 2,
         "quals_scored": 2,
         "quals_present": 1,
-        "integrity": {"model_verified": 0, "model_unnamed": 0},
+        "integrity": {"model_verified": 0, "model_unnamed": 0, "quals_unstated": 0},
     }
 
 

@@ -29,8 +29,15 @@ entities.
 * the cards whose title is exact;
 * the cards with quals.
 
-It also has two integrity counts that must be 0: a field a model chose or wrote shown as verified, and
-such a field whose `raw` does not name its prompt.
+It also has three integrity counts that must be 0:
+
+* a field a model chose or wrote shown as verified;
+* such a field whose `raw` does not name its prompt;
+* quals a model wrote whose named page does not state them (`v1-e09-t42`).
+
+**The gold has changed since, on 2026-12-25, by the coach's rulings.** ld-017 accepts "staff reporter" as well as "staff
+writer". ld-015 accepts "reporter" as well as "writer". The second set's case 02 takes the role its page states. None
+of them changes a score of `v1-e09-t41`'s arm.
 
 ```sh
 uv run scripts/run_cite_eval.py --arm baseline --split all
@@ -190,7 +197,7 @@ ranks above it, so the score does not change until a step chooses between them.
 
 The step was built and tested offline on 2026-12-16, and recorded by the operator on 2026-12-17: dev's
 20 cards first, then held-out's 10 ([its result](#citechoose-100-recorded-ac2s-rule-passes)). Since
-ac2's rule passed, `models.cite_choose_version` is `1.0.0` in `config/profiles/dev.toml`, so dev's `cut`
+ac2's rule passed, `models.cite_choose_version` was set to `1.0.0` in `config/profiles/dev.toml`, so dev's `cut`
 asks it for every cite. Prod refuses the setting. The prompt is a draft (`prompts/cite/choose.md`), so
 prod's promotion manifest pins no version of it; its release and lock are the PM's.
 
@@ -413,3 +420,86 @@ No card's score falls. The cards that changed:
 
 **What is still missed:** case 11's publication, and its date at half marks; and quals on more than half the cards,
 which is `v1-e09-t42`'s work.
+
+## Credentials from what a page says about its author (`v1-e09-t42`)
+
+**Quals are present on 25 of the 30 golden cards, against 18,** and score 0.731, against 0.365. The operator recorded
+`cite.choose` 1.1.0 on 2026-12-25, for about $0.17. The rule below passed, so dev's `cut` now uses 1.1.0.
+Prod is unchanged.
+
+What changed:
+
+* **The model is shown what the source says about each author:** the byline, the bio wherever it stands, an "About the
+  author" section, and the page's JSON-LD entry for that person.
+* **When the article gives an author no role,** one more page may be read: the author's own page, which the article links
+  to on its own site, or a paper's full text, which its abstract page links to as HTML. At most 3 pages and 15
+  seconds a cut.
+* **The check is stricter.** Every word of a credential, small words and endings aside, must stand in the text about that
+  author which it cites. An institution alone is given as just that. A credential that still fails after one repair is
+  dropped by itself; the authors and the rest of the answer stay.
+* **The page's own byline** is one more author the model may pick, for a cite that has none or the wrong one.
+
+The eval reads the pages the operator saved, from `~/.debate-intelligence/author-pages/pages`, and counts any page a
+card wanted that is not there (`run.pages_not_saved`).
+
+**The result.** The baseline is `v1-e09-t41`'s arm with the model step, replayed from its own code (`7d41997`).
+
+| Golden, 30 cards, new gold | Before | After | Difference | 95% interval |
+|---|---|---|---|---|
+| **quals** (26 cards) | 0.365 | **0.731** | +0.365 | [+0.173, +0.558] |
+| author | 0.822 | 0.956 | +0.133 | [+0.033, +0.267] |
+| date, title, publication | | | 0 | [0, 0] |
+| cite score (mean of the five fields) | 0.756 | **0.856** | +0.100 | not computed |
+| cite score, each card's own | 0.768 | 0.858 | +0.090 | [+0.043, +0.140] |
+
+| Second set, 13 cards, new gold | Before | After | Difference | 95% interval |
+|---|---|---|---|---|
+| **quals** | 0.423 | **0.769** | +0.346 | [+0.077, +0.615] |
+| the other four fields | | | 0 | [0, 0] |
+| cite score | 0.862 | **0.931** | +0.069 | [+0.015, +0.123] |
+
+Quals are present on 11 of the second set's cards, against 8. The first author is right on 29 golden cards, against 25.
+Every integrity count is 0, nothing fell open, and no page a card wanted was missing.
+
+**The code's gain and the gold's, apart.** The older arm scores the same on both golds, so the code's gain is the one on
+the old gold:
+
+| Quals | Before, either gold | After, old gold | After, new gold | From the code | From the gold |
+|---|---|---|---|---|---|
+| Golden | 0.365 | 0.673 | 0.731 | +0.308 [+0.135, +0.500] | +0.058 |
+| Second set | 0.423 | 0.731 | 0.769 | +0.308 [+0.038, +0.577] | +0.038 |
+
+The rule passes on every one of these. The coach's ruling on ld-015 came with the recording's output, not before it. On the gold as
+it stood at the recording, the golden quals score is 0.692 and the rule passes too.
+
+**What got worse:** two cards lost a true word the model left out, and each falls from 1 to 0.5. pf-004 no longer says "Ambassador",
+which its author's printed name does. Case 08 gives the institution without "reporter".
+
+**What is still missed:** quals on 5 golden cards (ld-007, ld-009, pf-026, policy-003, policy-011) and 2 of the second set (03, 07).
+No page the source links to states them; ld-009 names no author.
+
+**pf-033 has a true credential and still scores 0.** Its quals give the author's current job and field, both stated in the page's bio. The
+gold wants the foundation the author is a member of, which the page also states and the model did not choose.
+
+**What the check does not catch:**
+
+* a past role written as a current one: "was a professor" on the page lets "professor" through;
+* a role joined to the wrong one of the author's own institutions, since each word is stated about them;
+* another person's role after "of" or "for" ("wrote a profile of Dana Pike, chief economist at ..."), or that of someone unnamed ("reports the
+  bank's chief economist agreed").
+
+The coach looks for the first two in the ten real cuts. Only the prompt guards against them.
+
+**After the recording,** two faults were fixed: text that made a cut hang, and another person's role in two more shapes. Nothing the model is
+shown changed on any of the 43 cards, and a replay of the saved answers gives the same scores.
+
+**Read the second set as the faults being fixed,** as before: its pages were picked for them, and the code was written while looking at both sets.
+
+```sh
+uv run scripts/run_cite_eval.py --rule credentials --compare \
+  tests/evals/baselines/cites/cite.choose-1.0.0-from-the-page-that-states-it__all.json \
+  tests/evals/baselines/cites/cite.choose-1.1.0__all.json
+```
+
+`--rule credentials` passes when the quals score rises with its paired interval above 0, quals are present on more cards, no
+other field's mean falls by more than 0.02, and every integrity count is 0.

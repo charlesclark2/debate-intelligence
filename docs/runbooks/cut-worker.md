@@ -921,4 +921,15 @@ This image holds `v1-e42-t03`, so it settles its jobs and reads the switch. It d
 For `v1-e42-t09`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line,
 and the read-back's three lines. Before cutting is turned on: the commit the worker runs, and the check's last line.
 
-Nothing is applied yet in either environment.
+**`v1-e42-t09`, dev, 2026-12-26,** from `57a7aa03`. The PM read the full plan before the apply.
+
+| What | Outcome |
+|---|---|
+| Plan | `Plan: 1 to add, 4 to change, 0 to destroy.`, the five changes expected and no other |
+| Apply | `1 added, 4 changed, 0 destroyed`, and the saved plan deleted |
+| The tub afterwards | `/healthz` answers `{"status":"ok"}` |
+| Read-back, as `TubAccounts` | `OK: the switch may be read`, `OK: a job's record is refused` |
+| The switch | `Cutting is off in dev.` Nobody is in the `card-cutting` group |
+
+**Prod is not applied yet.** It waits for the promotion that carries `v1-e42-t09`, and is done before prod's
+worker is deployed for `v1-e42-t11`.

@@ -218,3 +218,58 @@ releases:
       - {id: korsgaard, kind: criterion, side: both}
       - {id: kantian-ethics, kind: criterion, side: both}
       - {id: skepticism, kind: criterion, side: neg}
+  - topic_id: ld-2027-jan-feb-military-ai
+    taxonomy_version: 1.0.0
+    positions_digest: eec99f11e1ad7d165adb1f2591044896067b3bb6e8b1f8156b0bb3ce8c413e8a
+    positions:
+      - {id: escalation, kind: advantage, side: aff}
+      - {id: miscalculation, kind: advantage, side: aff}
+      - {id: instability, kind: advantage, side: aff}
+      - {id: alignment, kind: advantage, side: aff}
+      - {id: multilateralism, kind: advantage, side: aff}
+      - {id: international-law, kind: advantage, side: aff}
+      - {id: arms-race, kind: advantage, side: aff}
+      - {id: bioweapons, kind: advantage, side: aff}
+      - {id: cyberattacks, kind: advantage, side: aff}
+      - {id: bias, kind: contention, side: aff}
+      - {id: whole-resolution-aff, kind: aff, side: aff}
+      - {id: nuclear-ai-aff, kind: aff, side: aff}
+      - {id: slaughterbots-aff, kind: aff, side: aff}
+      - {id: russian-drones-aff, kind: aff, side: aff}
+      - {id: united-kingdom-aff, kind: aff, side: aff}
+      - {id: palestine-aff, kind: aff, side: aff}
+      - {id: polycrisis-aff, kind: aff, side: aff}
+      - {id: virtue-ethics-aff, kind: aff, side: aff}
+      - {id: religious-ethics-aff, kind: aff, side: aff}
+      - {id: wake-aff, kind: aff, side: aff}
+      - {id: colonialism-aff, kind: aff, side: aff}
+      - {id: scandals-aff, kind: aff, side: aff}
+      - {id: deterrence-da, kind: da, side: neg}
+      - {id: ukraine-da, kind: da, side: neg}
+      - {id: terrorism-da, kind: da, side: neg}
+      - {id: ai-bubble-da, kind: da, side: neg}
+      - {id: escalation-da, kind: da, side: neg}
+      - {id: nato-da, kind: da, side: neg}
+      - {id: regulations-cp, kind: cp, side: neg}
+      - {id: consult-researchers-cp, kind: cp, side: neg}
+      - {id: subsets-t, kind: t, side: neg}
+      - {id: immoral-t, kind: t, side: neg}
+      - {id: framework-t, kind: t, side: neg}
+      - {id: ld-security-k, kind: k, side: neg}
+      - {id: ld-cap-k, kind: k, side: neg}
+      - {id: disclosure-theory, kind: theory, side: both}
+      - {id: cyber-aff, kind: aff, side: aff}
+      - {id: innovation-da, kind: da, side: neg}
+      - {id: taiwan-da, kind: da, side: neg}
+      - {id: advantage-cp, kind: cp, side: neg}
+      - {id: icj-cp, kind: cp, side: neg}
+      - {id: ukraine-pic, kind: cp, side: neg}
+      - {id: spec-theory, kind: theory, side: neg}
+      - {id: disability-k, kind: k, side: neg}
+      - {id: afropessimism-k, kind: k, side: neg}
+      - {id: ld-settler-colonialism-k, kind: k, side: neg}
+      - {id: ld-util, kind: criterion, side: both}
+      - {id: contracts, kind: criterion, side: neg}
+      - {id: buddhism, kind: criterion, side: both}
+      - {id: kantian-ethics, kind: criterion, side: both}
+      - {id: skepticism, kind: criterion, side: neg}

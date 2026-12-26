@@ -1542,7 +1542,7 @@ class ServiceContainer:
         except StoreProfileNotConfigured as error:
             # The adapter names the `--profile` of the coach's `tub cutting`, which `usage` does not have.
             raise StoreProfileNotConfigured(
-                profile, hint="docs/runbooks/evidence-search.md has its setup"
+                profile, hint="set it up as docs/runbooks/evidence-search.md shows"
             ) from error
 
     def _usage_log_of(self, environment: Environment) -> UsageLog:

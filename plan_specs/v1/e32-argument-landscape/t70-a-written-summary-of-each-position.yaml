@@ -1,0 +1,148 @@
+# TASK v1-e32-t70-a-written-summary-of-each-position - A model writes a short summary of what teams argue on each position, and the coach judges it before any debater sees one
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t70-a-written-summary-of-each-position
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "A model writes a short summary of what teams argue on each position, and the coach judges it before any debater sees one"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's request of that day about the tub's landscape
+  # section. The coach approved it and data-use policy 1.28 that day. The policy must be on dev
+  # before any model call.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or call.** v1-e32-t69 prints a fixed line
+    about the kind of argument. This task writes one or two plain sentences on what teams argue
+    on this topic now: the claim, and why they say it matters. Where versions differ, the
+    summary may say so without naming or counting teams. There is one summary for each position
+    in the report, not one for each team.
+    **What the model reads.** Only text the platform already holds for the position: its
+    description, the most-read card tags after the name scrub, the scenario and link chain
+    labels, and the quoted plan, counterplan and alternative texts where the topic has them.
+    Never an evidence body, cite, school, team code, debater, tournament, round or file path. LD
+    has no quoted texts today, so its counterplans and kritiks rest on tags; the proposal says
+    whether that is enough. A position with too little behind it, to begin with fewer than two
+    teams or three different tags, gets no summary and the fixed line stands alone.
+    **What the code checks.** The model returns each sentence with the ids of the inputs that
+    support it. A sentence is refused when an id is unknown, when a number or proper name in it
+    is in none of its inputs, or when it copies a long run of words from a tag. After one
+    refused retry there is no summary. These checks cannot prove that a sentence is faithful,
+    which is why the coach reads a sample. The name scan runs over every saved answer and every
+    cassette as well as the bundle, and a hit blocks the stage.
+    **The label.** Every summary reads "Written by AI from what teams disclosed. Check the
+    files." and stands apart from the fixed line. **Reuse.** A summary is saved under a digest
+    of its inputs, the prompt version and the model, and is written again only when one changes.
+    The proposal says how much a normal week changes the inputs, and can choose a coarser rule,
+    so that a small change in counts does not rewrite the text. **Keeping and removing.** A
+    saved summary is derived from disclosed text, so the policy keeps it on the same clock as
+    its sources. The proposal says where summaries are kept, and how a removal and the yearly
+    purge reach one whose inputs are gone.
+    **The route and the test.** Calls go through the ModelRouter to Amazon Bedrock only. The
+    operator records about 20 positions, across every kind and both events, on Haiku 4.5 and
+    Sonnet 4.6. The coach marks each one right, wrong or unclear without seeing which model
+    wrote it. A model passes with no invented claim and at least 18 of 20 right. The PM's
+    estimate is under $1 for the test, and about $0.50 for one LD report and $1.15 for one
+    policy report on Sonnet 4.6; the proposal replaces it with measured figures. If neither
+    model passes, nothing ships and the fixed line stays.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.arguments
+      - debate_core.application
+      - debate_core.domain
+      - debate_cli
+      - prompts
+      - config
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code or a model call before the PM's ruling on the proposal"
+      - "A model call before policy 1.28 is on dev"
+      - "A provider other than Amazon Bedrock"
+      - "A summary shown to a debater before the coach's sample passes"
+      - "A school, team code, student name, tag or card text in the repository, a test or a report: tests use made-up text"
+      - "A live model call by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t69-a-report-says-what-each-position-argues
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t11-negative-analytic-texts
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t14-scenarios-and-link-chains
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t28-tags-in-the-tables-held-to-withholding
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the inputs held per kind of position in both events, the prompt,
+        the minimum evidence, the reuse rule and the measured cost, and is ruled on.
+    - id: ac2
+      description: >-
+        A summary with an unknown support id, a number or name not in its inputs, or a long
+        copied run is refused, and a position with too little evidence gets none, by tests
+        shown failing first.
+    - id: ac3
+      description: >-
+        A planted school or student name reaches no prompt, and one planted in a saved
+        answer blocks the stage, by tests shown failing first.
+    - id: ac4
+      description: >-
+        Unchanged inputs make no model call, a changed prompt version or model does, and a
+        run stops at its cost cap with the report still made, by tests.
+    - id: ac5
+      description: >-
+        The coach's blind marks on about 20 positions per model are recorded as counts, and
+        one model passes or the task closes with the stage off (operator).
+    - id: ac6
+      description: >-
+        If a model passed, a report made by hand carries labelled summaries after a clean
+        scan (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t70-a-written-summary-of-each-position-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    A checked, labelled, saved summary for each position, released only after the coach's blind
+    sample passes.
+  goalRef:
+    name: v1-e32-t70-a-written-summary-of-each-position
+  graph:
+    nodes:
+      - id: a-written-summary-of-each-position
+        kind: Task
+        name: Position summaries
+        description: >-
+          A checked, labelled, saved summary for each position, released only after the
+          coach's blind sample passes.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Position summaries checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, landscape and (summary or scan)]
+status:
+  phase: Pending

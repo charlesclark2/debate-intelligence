@@ -10,7 +10,8 @@ both ruled on by the PM on 2026-12-26. Neither ever verifies an author.
   person's, are dropped. The metadata's names stay among `cite.choose`'s candidates.
 * They share somebody, and the metadata names more: all of them stay, unverified, since our reading of the
   line may be cut short. Only somebody the page itself labels its editor is dropped.
-* They name the same people: nothing changes. "Editor" in a bio is a role, and drops nobody.
+* They name the same people, or a typed organization and the line are one body ("The Associated Press", "By
+  Associated Press"): nothing changes. "Editor" in a bio is a role, and drops nobody.
 
 Crossref's authors, and arXiv's abstract page's, are never set against a line.
 
@@ -20,6 +21,7 @@ anywhere (:mod:`debate_core.retrieval.own_statement`). :data:`ISSUER_NOTE` tells
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Final
 
@@ -46,6 +48,10 @@ def credit_the_author_line(
         return citation
     if stated.source is CitationFieldSource.CROSSREF:
         return citation
+    if citation.authors_are_organizations and any(
+        _is_the_same_body(body, name) for body in stated.value for name in line.names
+    ):
+        return citation
     left_out = [name for name in stated.value if not _is_one_of(name, line.names)]
     if citation.authors_are_organizations or len(left_out) == len(stated.value):
         return citation.evolve(
@@ -70,6 +76,12 @@ def credit_the_author_line(
 
 def _is_one_of(name: str, people: Sequence[str]) -> bool:
     return any(shares_a_person(name, other) for other in people)
+
+
+def _is_the_same_body(first: str, second: str) -> bool:
+    """Whether two names are one body's: "the" aside, all the words of one are in the other."""
+    mine, theirs = (set(re.findall(r"\w+", name.casefold())) - {"the"} for name in (first, second))
+    return bool(mine and theirs) and (mine <= theirs or theirs <= mine)
 
 
 def credit_the_issuer(citation: Citation, issuer: Issuer) -> Citation:

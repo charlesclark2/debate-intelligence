@@ -22,6 +22,7 @@ from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain import Article
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.models.prompt_registry import PromptRegistry
+from debate_core.retrieval.author_line import reads_as_a_person
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 REPOSITORY: Final = Path(__file__).resolve().parents[4]
@@ -160,10 +161,12 @@ RELATED: Final = '<div class="author">By Mara Quell</div>'
         pytest.param("Dana Pike", {"under": "<p>By Port Marsh Newsroom</p>"}, id="a newsroom"),
         pytest.param("Dana Pike", {"under": "<p>By Mara Quell2</p>"}, id="a footnote's number"),
         pytest.param("Dana Pike", {"under": "<p>By Mara Quell and Staff</p>"}, id="a person and staff"),
+        pytest.param("Dana Pike", {"under": "<p>By Associated Press</p>"}, id="a news agency"),
+        pytest.param("Dana Pike", {"under": "<p>By Mara Quell and Port Union</p>"}, id="a person and a body"),
         pytest.param("Dana Pike", {"under": "<p>By September 14, 2026</p>"}, id="a date"),
         pytest.param("Dana Pike", {"under": "<p>By Mara Quell View Profile</p>"}, id="a link's text"),
         pytest.param(
-            "Dana Pike", {"under": "<p>By Harbor Weekly</p>", "site": "Harbor Weekly"}, id="the site"
+            "Dana Pike", {"under": "<p>By Harbor Weekly</p>", "site": "The Harbor Weekly"}, id="the site"
         ),
         pytest.param(
             "Dana Pike", {"under": "<p>By Mara Quell, Fellow, Port Marsh</p>"}, id="a place after a role"
@@ -194,6 +197,46 @@ def test_a_line_that_may_not_name_the_articles_authors_leaves_the_metadata_stand
     named: str, arrangement: dict[str, str]
 ) -> None:
     assert credited(resolve(page(named=named, **arrangement))[0]) == ((named,), True)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Associated Press", "Canadian Press", "Agence France-Presse", "Al Jazeera", "Al Jazeera English"]
+    + ["Deutsche Welle", "Human Rights Watch", "Amnesty International", "Doctors Without Borders"]
+    + ["Médecins Sans Frontières", "American Red Cross", "World Bank", "Port Union", "Popular Demand"]
+    + ["Sponsored Content", "World Health Organization", "Washington Post", "Dow Jones"],
+)
+def test_a_body_whose_name_looks_like_a_persons_is_nobody(name: str) -> None:
+    assert not reads_as_a_person(name)
+
+
+@pytest.mark.parametrize("name", ["Al Marsh", "Jared Cross", "Ines Post", "Tobin Jones", "Mara World"])
+def test_a_person_who_shares_a_word_with_such_a_body_is_one(name: str) -> None:
+    assert reads_as_a_person(name)
+
+
+@pytest.mark.parametrize(
+    ("organization", "line", "expected"),
+    [
+        ("The Associated Press", "Associated Press", ("The Associated Press", True)),
+        ("Al Jazeera Media Network", "Al Jazeera", ("Al Jazeera Media Network", True)),
+        ("Human Rights Watch Inc", "Human Rights Watch", ("Human Rights Watch Inc", True)),
+        ("Saltmarsh Voices Inc", "Saltmarsh Voices", ("Saltmarsh Voices Inc", True)),
+        ("The Saltmarsh Voices", "Upper Saltmarsh Voices", ("The Saltmarsh Voices", True)),
+        (SITE, "Mara Quell", ("Mara Quell", False)),
+    ],
+    ids=["an agency", "a network", "a body", "a name we do not know", "the longer on the line", "a person"],
+)
+def test_a_typed_organization_gives_way_to_a_person_and_never_to_its_own_name(
+    organization: str, line: str, expected: tuple[str, bool]
+) -> None:
+    author = {"@type": "Article", "author": {"@type": "Organization", "name": organization}}
+    head = f'<script type="application/ld+json">{json.dumps(author)}</script>'
+
+    resolution, _ = resolve(page(named="", head=head, under=f"<p>By {line}</p>"))
+
+    assert credited(resolution) == ((expected[0],), expected[1])
+    assert resolution.citation.authors_are_organizations is expected[1]
 
 
 @pytest.mark.parametrize(
@@ -268,6 +311,10 @@ def test_crossref_and_arxivs_abstract_page_come_before_the_author_line() -> None
         pytest.param("HICE position on tides", "Harbor Institute for Coastal Energy", "", id="its initials"),
         pytest.param("Press Release: Statement by the Harbor Institute on Tides", SITE, "", id="by it"),
         pytest.param("Our Position on Tidal Power", SITE, published_by(SITE), id="our position"),
+        pytest.param("The HICE Position", "Harbor Institute for Coastal Energy", "", id="its position"),
+        pytest.param("Harbor Institute Open Letter on Tides", SITE, "", id="its name before a letter"),
+        pytest.param("Joint Open Letter on Tides", SITE, published_by(SITE), id="a neutral word before one"),
+        pytest.param("Open Letter to the Port Union from Harbor Institute", SITE, "", id="from it"),
     ],
 )  # fmt: skip
 def test_an_organizations_own_statement_is_cited_to_it_unverified(title: str, site: str, head: str) -> None:
@@ -297,7 +344,7 @@ LETTER: Final = "Open Letter on Tidal Power"
         pytest.param("HI Open Letter on Tides", {"head": ""}, id="two letters are no initials"),
         pytest.param("The Bank’s Statement Was a Mistake", {}, id="an article about a statement"),
         pytest.param("The Statement on Tides Misses the Point", {}, id="another"),
-        pytest.param("Why We Signed the Open Letter on Tides", {}, id="an article about a letter"),
+        pytest.param("Why We Signed the Open Letter", {}, id="an article about a letter"),
         pytest.param("Statement by Mara Quell on Tidal Power", {}, id="a person's, by"),
         pytest.param("Mara Quell: Statement on Tidal Power", {}, id="a person's, named first"),
         pytest.param("Statement of Senator Quell", {}, id="a person's, of"),
@@ -305,6 +352,25 @@ LETTER: Final = "Open Letter on Tidal Power"
         pytest.param("Port Union Statement on Tides", {}, id="another body's, named first"),
         pytest.param("Open Letter from the Port Union", {}, id="another body's, from"),
         pytest.param("Statement by Harbor Institute and Port Union", {}, id="shared with another body"),
+        pytest.param("Red Cross: Statement on Tides", {}, id="another body's, before a colon"),
+        pytest.param("Press Release: Statement by Port Union", {}, id="another body's, after a colon"),
+        pytest.param(
+            "Open Letter to the Harbor Institute from coastal scientists",
+            {},
+            id="a letter to it, from others",
+        ),
+        pytest.param("Open Letter to Our Friends at Harbor Institute", {}, id="a letter to it"),
+        pytest.param(
+            "Open Letter on Tides from coastal scientists", {}, id="others', from, in small letters"
+        ),
+        pytest.param("Statement on Tides, by coastal mayors", {}, id="others', by, in small letters"),
+        pytest.param("Scientists Open Letter on Tides", {}, id="others', before a letter"),
+        pytest.param("Port Union Open Letter", {}, id="another body's letter on nothing said"),
+        pytest.param("Coastal Mayors Open Letter", {}, id="others' letter on nothing said"),
+        pytest.param("Statement on Tides, Signed by 40 Mayors", {}, id="signed by others"),
+        pytest.param("Statement on Tides, Signed by Harbor Institute", {}, id="signed by it among others"),
+        pytest.param("Harbor Institute position for director", {}, id="a job"),
+        pytest.param("Harbor Institute position in the market", {}, id="a place in a market"),
         pytest.param("A Strong Position on Tidal Power", {}, id="any use of position"),
         pytest.param(LETTER, {"head": published_by(SITE, article="NewsArticle")}, id="a news article"),
         pytest.param(
@@ -325,7 +391,8 @@ def test_a_page_that_may_be_somebody_elses_is_not_cited_to_its_site(title: str, 
 
 @pytest.mark.parametrize(
     "ending",
-    ["Mara Quell", "— Mara Quell, Port Marsh", "Mara Quell is a hydrologist at Saltmarsh University."],
+    ["Mara Quell", "— Mara Quell, Port Marsh", "Mara Quell is a hydrologist at Saltmarsh University."]
+    + ["Human Rights Watch"],
 )
 def test_a_signed_statement_is_not_the_sites(ending: str) -> None:
     resolution, _ = resolve(

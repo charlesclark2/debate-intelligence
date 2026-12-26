@@ -16,7 +16,8 @@ organization is read as the author only when the page itself shows all of this (
 4. **It is not a news page**, by its typed data.
 
 When the title says whose statement it is ("by", "from", "of", a possessive, or a name before the word), that
-has to be this organization: a mayor's statement on a site is the mayor's.
+has to be this organization: a mayor's statement on a site is the mayor's. "By" and "from" are read anywhere
+in the title. A statement "signed by" anybody, and a letter to the organization, are not its own.
 
 **A signer is not an author.** :func:`signers` reads the names in a page's list of signers.
 """
@@ -28,7 +29,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, cast
 
-from debate_core.retrieval.author_line import reads_as_a_person
+from debate_core.retrieval.author_line import looks_like_a_persons_name, names_a_body
 from debate_core.retrieval.author_notes import has_an_author_heading, is_a_bio, states_an_office
 from debate_core.retrieval.citation_harvest import ORGANIZATION_TYPES, PageFacts, PageText, organization_name
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
@@ -57,7 +58,18 @@ _VERB: Final = re.compile(
     re.IGNORECASE,
 )
 _WHOSE: Final = re.compile(r"\s*(?:by|from|of)\s+(?:the\s+)?(?P<owner>.+)", re.IGNORECASE)
-_WHOSE_LATER: Final = re.compile(r"\b(?:by|from)\s+(?:the\s+)?(?P<owner>[A-ZÀ-Þ].*)")
+_BY_WHOM: Final = re.compile(
+    r"\b(?:by|from)\s+(?:the\s+)?(?P<owner>.+?)(?=\s+(?:by|from)\s|$)", re.IGNORECASE
+)
+_SIGNED_BY: Final = re.compile(r"\bsigned\s+by\b", re.IGNORECASE)
+_TO_WHOM: Final = re.compile(r"\bto\s+(?P<whom>.+?)(?=\s+(?:by|from)\s|$)", re.IGNORECASE)
+_WHAT_A_POSITION_IS_ON: Final = re.compile(r"\s*(?:$|(?:on|regarding|concerning)\b)", re.IGNORECASE)
+_PEOPLE: Final = re.compile(
+    r"\b(?:\w+(?:ists|ians|ers|ors|ents|ants|ees)|academics|alumni|citizens|experts|faculty|families|nurses|"
+    r"parents|people|women|youth)\b",
+    re.IGNORECASE,
+)
+"""Words for people who write a letter together: "Scientists", "Coastal Mayors"."""
 _AND_ANOTHER: Final = re.compile(r"\s*(?:,|and\b|&)", re.IGNORECASE)
 _POSSESSIVE: Final = re.compile(r"(?:['’]s|s['’])$")
 _ANYBODYS: Final = frozenset(
@@ -115,7 +127,7 @@ def _kind_in(part: str, names: Sequence[str]) -> re.Match[str] | None:
     if found["position"] is not None:
         before = found["before"].strip()
         ours = before.casefold() == "our" or any(_is_the_name(before, name) for name in names)
-        return found if ours else None
+        return found if ours and _WHAT_A_POSITION_IS_ON.match(found["after"]) is not None else None
     before = re.sub(r"^(?:the|an?)\s+", "", found["before"], flags=re.IGNORECASE).split()
     about_one = found["letter"] is not None and any(map(_ABOUT_A_LETTER.fullmatch, before))
     return None if about_one else found
@@ -124,20 +136,37 @@ def _kind_in(part: str, names: Sequence[str]) -> re.Match[str] | None:
 def _is_theirs(title: str, found: re.Match[str], part: str, names: Sequence[str]) -> bool:
     """Whether the title leaves the statement to the organization called `names`: it names no other."""
     before = found["before"].strip()
-    for other in _PARTS.split(title.partition(part)[0]):
+    if _SIGNED_BY.search(title) is not None:
+        return False
+    since = title.partition(part)
+    if any(_holds(to["whom"], names) for to in _TO_WHOM.finditer(found["after"] + since[2])):
+        return False
+    for other in _PARTS.split(since[0]):
         possessive = any(map(_POSSESSIVE.search, other.split()))
-        somebody = possessive or reads_as_a_person(other) or states_an_office(other)
+        somebody = possessive or looks_like_a_persons_name(other) or states_an_office(other)
         if somebody and not _holds(other, names):
             return False
-    owned = [word for word in before.split() if _POSSESSIVE.search(word)]
-    if owned or found["said"] is not None:
-        words = [word for word in before.split() if word.casefold() not in _ANYBODYS]
-        if words and not any(_is_the_name(before, name) for name in names):
-            return False
-    whose = _WHOSE.fullmatch(found["after"]) or _WHOSE_LATER.search(found["after"])
-    if whose is None:
-        return True
-    owner = whose["owner"]
+    words = [word for word in before.split() if word.casefold() not in _ANYBODYS]
+    if words and not any(_is_the_name(before, name) for name in names) and not _is_a_topic(before, found):
+        return False
+    of_whom = _WHOSE.fullmatch(found["after"])
+    owners = [whose["owner"] for whose in (*([of_whom] if of_whom else []), *_BY_WHOM.finditer(title))]
+    return all(_is_only(owner, names) for owner in owners)
+
+
+def _is_a_topic(before: str, found: re.Match[str]) -> bool:
+    """Whether the words before "open letter" say what it is about, and not whose it is: "Tidal Power Open
+    Letter", where nothing after the words says what it is on, and they name no people and no body."""
+    if found["letter"] is None or found["after"].strip():
+        return False
+    possessive = any(map(_POSSESSIVE.search, before.split()))
+    return not (
+        possessive or _PEOPLE.search(before) is not None or names_a_body(before) or states_an_office(before)
+    )
+
+
+def _is_only(owner: str, names: Sequence[str]) -> bool:
+    """Whether the words after "by", "from" or "of" name this organization, and nobody beside it."""
     mine = next((name for name in names if _starts_with(owner, name)), None)
     return mine is not None and _AND_ANOTHER.match(owner[len(mine) :]) is None
 
@@ -251,7 +280,7 @@ def _signer(line: str) -> str | None:
     if len(line) > _SIGNATURE_CHARS or line.rstrip().endswith(("!", "?", "”")):
         return None
     name = re.split(r"\s*[,(|;]\s*|\s+[-–—]\s+", line.strip(" \t•*–—-"), maxsplit=1)[0].strip()
-    return name if reads_as_a_person(name) else None
+    return name if looks_like_a_persons_name(name) else None
 
 
 def signers(lines: Sequence[str]) -> tuple[str, ...]:

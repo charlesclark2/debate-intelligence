@@ -10,8 +10,9 @@ lets it win over metadata that shares nobody with it. So a line is read only whe
   menus, sidebars and boxes about other articles, from the title to the first paragraph of text or the next
   article's title. An element classed "author" anywhere else is not read.
 * **Every name on it is a person's full name.** One that is not ("Staff", a date, a link's text, the site)
-  makes the whole line unreadable. A role or an institution after the names is no name ("By Mara Quell,
-  Staff Writer"), and ends them.
+  makes the whole line unreadable, and so does a body whose name looks like a person's ("Associated Press",
+  "Human Rights Watch": :func:`names_a_body`). A role or an institution after the names is no name ("By Mara
+  Quell, Staff Writer"), and ends them.
 * **Only the first such line counts.** A later "By ..." may be whoever introduces the article.
 
 :func:`labelled_editors` reads whom the page itself calls its editor: "Edited by ...", "Editor: ...". A bio
@@ -29,7 +30,15 @@ from debate_core.retrieval.author_names import is_link_text, is_one_full_name, n
 from debate_core.retrieval.author_notes import name_words, same_person, states_an_office, the_title_line
 from debate_core.retrieval.citation_harvest import PageLine
 
-__all__ = ["AuthorLine", "labelled_editors", "read_author_line", "reads_as_a_person", "shares_a_person"]
+__all__ = [
+    "AuthorLine",
+    "labelled_editors",
+    "looks_like_a_persons_name",
+    "names_a_body",
+    "read_author_line",
+    "reads_as_a_person",
+    "shares_a_person",
+]
 
 _LINES_READ: Final = 14
 """How far under the title the line is looked for."""
@@ -69,6 +78,17 @@ _NOBODY: Final = frozenset(
     + ("wednesday", "thursday", "friday", "saturday", "sunday")
 )
 """Words no person's name holds, and the names on a page that are not people hold."""
+_A_BODY: Final = re.compile(
+    r"\b(?:agence france[- ]presse|al (?:jazeera|arabiya|monitor|hurra)|deutsche welle|agencia efe|dow jones|"
+    r"radio free|human rights|doctors without|m[eé]decins sans|red (?:cross|crescent)|world vision|"
+    r"washington post|freedom house|consumer reports|business insider|defense one|global voices|pew research|"
+    r"press|watch|international|union|bank|borders|demand|content|federation|organi[sz]ation|government|"
+    r"club|fund)\b",
+    re.IGNORECASE,
+)
+"""News agencies and bodies whose names are shaped like a person's (the PM's review of 2026-12-26). A whole
+name wherever one of its words is also a surname, as in "Jared Cross" and "Tobin Jones"; no word alone here is
+a first name or surname of an author of the 43 cards or of the dev sources."""
 _MONTHS_LAST: Final = frozenset(("april", "may", "june", "july", "august"))
 """Months that are also first names: a date only at the end of what is read as a name."""
 _NO_FIRST_NAME: Final = frozenset(
@@ -95,7 +115,7 @@ def read_author_line(
     start = the_title_line([line.text for line in lines], title)
     if start is None:
         return None
-    not_people = {body.casefold() for body in bodies}
+    not_people = {_without_the(body) for body in bodies}
     under = lines[start + 1 : start + 1 + _LINES_READ]
     long_lines = 0
     for index, line in enumerate(under):
@@ -113,7 +133,7 @@ def read_author_line(
 
 def _line(opening: re.Match[str], listed: str, not_people: set[str]) -> AuthorLine:
     names = _people_on(listed)
-    if any(name.casefold() in not_people for name in names):
+    if any(_without_the(name) in not_people for name in names):
         names = ()
     return AuthorLine(f"{opening.string[: opening.start('rest')].strip()} {listed}".strip(), names)
 
@@ -162,8 +182,22 @@ def _holds_nobody(text: str) -> bool:
     return any(word.strip(".,'’()").casefold() in _NOBODY for word in text.split())
 
 
+def _without_the(body: str) -> str:
+    return body.casefold().removeprefix("the ")
+
+
+def names_a_body(text: str) -> bool:
+    """Whether `text` holds the name, or a telling word, of a body whose name looks like a person's."""
+    return _A_BODY.search(text) is not None
+
+
 def reads_as_a_person(name: str) -> bool:
-    """Whether `name` reads as one person's full name, and not as a desk, a date, a role or a link."""
+    """Whether `name` reads as one person's full name, and not as a body, a desk, a date, a role or a link."""
+    return looks_like_a_persons_name(name) and not names_a_body(name)
+
+
+def looks_like_a_persons_name(name: str) -> bool:
+    """:func:`reads_as_a_person`, but true too of a body whose name is shaped like a person's."""
     words = name.split()
     bare = [word.strip(".,'’()").casefold() for word in words]
     if not is_one_full_name(name) or len(words) > 6 or len(name_words(name)) < 2:

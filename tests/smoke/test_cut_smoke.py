@@ -11,8 +11,10 @@ check gives the build what a fetch and a recorded run would have left in its dat
   The card.select answer is written for each version a dev build may select with: the promoted one,
   and the one dev's profile names (`models.card_select_version`, 1.2.0 since v1-e09-t16). Those
   versions share their variables and their contract, so the committed answer answers either. The
-  card.markup answer names its words by number, for 2.0.0: the promoted version since v1-e09-t55, and
-  the one dev's profile names (`models.card_markup_version`).
+  card.markup answer names its words by number, and is written for the promoted version (2.0.0 since
+  v1-e09-t55) and for the one dev's profile names (`models.card_markup_version`, 2.2.0 since
+  v1-e09-t45), which share theirs too. A dev build then underlines the whole sentences those words are
+  in (`models.card_markup_whole_sentences`).
 
 Then the build cuts the card. Its prompt registry comes from the build itself: an installed build's
 bundled `prompts/` (`scripts/stamp_build.py`), and the checkout's console script the checkout's own. A
@@ -80,10 +82,13 @@ CARD_SELECT_VERSIONS: Final = tuple(
 DEV_MARKUP_VERSION: Final = tomllib.loads(DEV_PROFILE.read_text(encoding="utf-8"))["models"].get(
     "card_markup_version", CARD_MARKUP_VERSION
 )
-"""The card.markup version a dev build marks up with: 2.0.0 since v1-e09-t18."""
-PLANTED_CASSETTES: Final = len(CARD_SELECT_VERSIONS) + 2
-"""A card.select cassette for each of those versions, and the two committed card.markup answers for the
-article: about its passages left apart, as cards were cut before v1-e09-t43, and joined, as they are now."""
+"""The card.markup version a dev build marks up with: 2.2.0 since v1-e09-t45."""
+CARD_MARKUP_VERSIONS: Final = tuple(dict.fromkeys((CARD_MARKUP_VERSION, DEV_MARKUP_VERSION)))
+"""The card.markup versions a build may mark up with: the promoted one, and the one dev's profile names."""
+PLANTED_CASSETTES: Final = len(CARD_SELECT_VERSIONS) + 2 * len(CARD_MARKUP_VERSIONS)
+"""A card.select cassette for each of its versions, and for each card.markup version the two committed
+answers for the article: about its passages left apart, as cards were cut before v1-e09-t43, and joined, as
+they are now."""
 
 
 class _Now:
@@ -133,7 +138,7 @@ def _plant_cassettes(data_dir: Path) -> list[Path]:
             fixture: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
             if fixture["variables"]["research_need"] != f"{NEWS_ARGUMENT}: {NEWS_NEED}":
                 continue
-            versions = CARD_SELECT_VERSIONS if prompt_id == "card.select" else (fixture["prompt_version"],)
+            versions = CARD_SELECT_VERSIONS if prompt_id == "card.select" else CARD_MARKUP_VERSIONS
             for version in versions:
                 request = ModelRequest(
                     task_class=TaskClass.COMPLEX_REASONING,

@@ -389,6 +389,7 @@ async def _cut(
     card_seam: CardSeam | None,
     versions: PromptVersions,
     card_type: CardType | None = None,
+    whole_sentences: bool = False,
 ) -> CardRun:
     case = group.first
     text = load_text(case, snapshot_folder)
@@ -405,6 +406,7 @@ async def _cut(
             select_version=versions.select,
             markup_version=versions.markup,
             extend_version=versions.extend,
+            whole_sentences=whole_sentences,
         ),
         card_type,
     )
@@ -512,13 +514,15 @@ async def run_groups(
     card_seam: CardSeam | None = None,
     versions: PromptVersions | None = None,
     card_types: Mapping[tuple[str, ...], CardType] | None = None,
+    whole_sentences: bool = False,
 ) -> tuple[list[CardRun], list[CallRecord]]:
     """Cut and score every card in `groups`, one at a time; the runs, and every call made.
 
     `versions` are the `card.select`, `card.markup` and `model.repair` versions the cut asks for: by
     default the ones `CardSelector` and the guard are pinned to, which are what `cut` runs.
     `card_types` gives each card, by its case IDs, the type its selection is given; a card it does not
-    name, or every card when it is None, is given none.
+    name, or every card when it is None, is given none. `whole_sentences` grows each accepted answer's
+    underlining to whole sentences (v1-e09-t45).
 
     Raises :class:`~tests.evals.card_spans.corpus.SetupError` for a snapshot that is missing or whose
     digests differ, and lets the router's own errors through (an unrecorded call in replay, a budget
@@ -541,6 +545,7 @@ async def run_groups(
                 card_seam=card_seam,
                 versions=versions or PromptVersions(),
                 card_type=(card_types or {}).get(group.case_ids),
+                whole_sentences=whole_sentences,
             )
         )
     return runs, counting.calls

@@ -5,6 +5,9 @@
 models, more of what is underlined is the coach's, and more of the coach's underlining is left out. The two cancel: F1 is
 0.483 to 0.487, against 0.489.
 
+**What came after:** `v1-e09-t45` grew the Sonnet 5.6 arm's underlining to whole sentences in code. That passed on all 30 cards, and dev
+moved to it on 2026-12-25 ([the comparison](card-span-whole-sentences.md)).
+
 Recorded by `v1-e09-t26-a-markup-candidate-aimed-at-underline-recall` on 2026-12-24, on version 2 of the golden set. Every
 figure comes from offline replays of the operator's recordings, committed in `tests/evals/baselines/card_spans/` with
 `card.markup-2.2.0` in their names. This page holds scores and counts only.
@@ -110,5 +113,5 @@ Offline, from the committed reports, a few seconds:
 ```zsh
 D=tests/evals/baselines/card_spans
 A="card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+"
-uv run --frozen python -m tests.evals.card_spans.markup_choice_rule --split dev --arm "Sonnet 4.6" ${D}/${A}anthropic.claude-sonnet-4-6__dev__*.json --arm "Sonnet 5.5" ${D}/${A}claude-sonnet-5-5__dev__*.json --arm "Sonnet 5.6" ${D}/${A}claude-sonnet-5-6__dev__*.json
+uv run --frozen python -m tests.evals.card_spans.markup_choice_rule --split dev --arm "Sonnet 4.6" ${D}/${A}anthropic.claude-sonnet-4-6__dev__*.json --arm "Sonnet 5.5" ${D}/${A}claude-sonnet-5-5__dev__*.json --arm "Sonnet 5.6" ${D}/${A}claude-sonnet-5-6__dev__golden-2__sample-*.json
 ```

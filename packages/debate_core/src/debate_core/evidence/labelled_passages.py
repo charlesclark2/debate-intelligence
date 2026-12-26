@@ -30,11 +30,13 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from debate_core.domain import SpanStyle
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup, LabelledSpan
 from debate_core.evidence.numbered_snapshot import PARAGRAPH_SEPARATOR, NumberedSnapshot
 from debate_core.evidence.selection_contract import CardSelection, MarkupSpan, MarkupSuggestion
 from debate_core.evidence.selection_guard import GuardProblem, GuardProblemType, joined_ranges
 from debate_core.evidence.sentences import split_sentences, split_words
+from debate_core.evidence.span_merge import merge_same_style_spans
 
 __all__ = ["LabelledPassages", "ResolvedMarkup", "sentence_label"]
 
@@ -142,6 +144,41 @@ class LabelledPassages:
                 f"{sentence_label(span.paragraph, span.last_sentence)} word {last}"
             )
         return tuple(names)
+
+    def grown_to_sentences(self, markup: MarkupSuggestion) -> MarkupSuggestion:
+        """`markup` with each underline grown to the whole of every sentence it marks a word of (v1-e09-t45).
+
+        The rule, fixed before any held-out answer to it existed:
+
+        * An underline starts at the first word shown of its first sentence and ends at the last word shown
+          of its last, as if the model had named those sentences whole. The sentences are the ones the prompt
+          showed, so the prompt version's own rule splits them, and a sentence the cut's edge runs through
+          grows to that edge and no further.
+        * A phrase across two sentences grows to both. Two phrases in one sentence become one underline of
+          it. An underline that is whole already is unchanged. Two neighbouring sentences underlined apart
+          stay two underlines.
+        * Highlights are returned as they were given, and no text is read or changed: only offsets move.
+
+        `markup` is an answer to these passages that the guard accepted.
+        """
+
+        def grown(span: MarkupSpan) -> MarkupSpan:
+            if span.style is not SpanStyle.UNDERLINE:
+                return span
+            low, high = self._numbered.span_range(span)
+            words = [
+                word
+                for lines in self._lines
+                for paragraph, _, shown in lines
+                if paragraph == span.paragraph and any(a < high and low < b for a, b in shown.values())
+                for word in shown.values()
+            ]
+            return span.evolve(
+                start_offset=self._numbered.to_paragraph_offset(min(a for a, _ in words))[1],
+                end_offset=self._numbered.to_paragraph_offset(max(b for _, b in words))[1],
+            )
+
+        return merge_same_style_spans(markup.evolve(spans=tuple(grown(span) for span in markup.spans)))
 
     def _words(self, span: LabelledSpan) -> tuple[int, int]:
         """The numbers of the span's first and last words: those it names, else its sentences' own."""

@@ -197,28 +197,32 @@ def test_doctor_routing_file_row_as_a_person_sees_it(routing_file: Path) -> None
 
 
 # ------------------------------------------------------------------------------------------------
-# Dev's file: card.select's own route and its repair's (v1-e09-t14)
+# Dev's file: card.markup's and card.select's own routes and their repairs' (v1-e09-t14, v1-e09-t45)
 # ------------------------------------------------------------------------------------------------
 
 
-def dev_routes() -> tuple[dict[str, Any], dict[str, Any]]:
-    """card.select's prompt route and complex_reasoning's class route, read from dev's file as plain YAML."""
+def dev_routes() -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    """Each prompt route, in prompt order, and complex_reasoning's class route, read from dev's file."""
     document = yaml.safe_load(DEV_ROUTING_FILE.read_text(encoding="utf-8"))
-    return document["prompt_routes"]["card.select"], document["routes"]["complex_reasoning"]
+    return dict(sorted(document["prompt_routes"].items())), document["routes"]["complex_reasoning"]
 
 
-def test_doctor_routing_file_names_card_select_s_own_route_and_its_repair_s_on_dev_s_file(
+def test_doctor_routing_file_names_each_prompt_s_own_route_and_its_repair_s_on_dev_s_file(
     routing_file: Path,
 ) -> None:
     shutil.copyfile(DEV_ROUTING_FILE, routing_file)
-    select, complex_reasoning = dev_routes()
-    route = {
-        "provider": select["provider"],
-        "model_id": select["model_id"],
-        "effort": select.get("effort"),
-        "max_tokens": select["max_tokens"],
-        "task_class": "complex_reasoning",
-        "class_route": {"provider": complex_reasoning["provider"], "model_id": complex_reasoning["model_id"]},
+    own_routes, complex_reasoning = dev_routes()
+    class_route = {"provider": complex_reasoning["provider"], "model_id": complex_reasoning["model_id"]}
+    rows = {
+        prompt: {
+            "provider": own["provider"],
+            "model_id": own["model_id"],
+            "effort": own.get("effort"),
+            "max_tokens": own["max_tokens"],
+            "task_class": "complex_reasoning",
+            "class_route": class_route,
+        }
+        for prompt, own in own_routes.items()
     }
 
     exit_code, envelope = doctor("--routing-file")
@@ -227,26 +231,28 @@ def test_doctor_routing_file_names_card_select_s_own_route_and_its_repair_s_on_d
     found = envelope["data"]["routing_file"]
     assert (found["loads"], found["routes"]) == (True, EXAMPLE_ROUTES)
     assert found["prompt_routes"] == [
-        {"prompt": "card.select", "repair_of": None, **route},
-        {"prompt": "model.repair", "repair_of": "card.select", **route},
+        {"prompt": asked, "repair_of": repair_of, **row}
+        for prompt, row in rows.items()
+        for asked, repair_of in ((prompt, None), ("model.repair", prompt))
     ]
-    assert route["provider"] != route["class_route"]["provider"]
+    assert list(rows) == ["card.markup", "card.select"]
 
 
-def test_doctor_routing_file_rows_for_dev_s_prompt_route_as_a_person_sees_it(routing_file: Path) -> None:
+def test_doctor_routing_file_rows_for_dev_s_prompt_routes_as_a_person_sees_them(routing_file: Path) -> None:
     shutil.copyfile(DEV_ROUTING_FILE, routing_file)
-    select, complex_reasoning = dev_routes()
-    own = f"{select['provider']} {select['model_id']}, effort {select['effort']}"
+    own_routes, complex_reasoning = dev_routes()
 
     exit_code, text = as_a_person_sees_it("--routing-file")
 
     assert exit_code == ExitCode.OK, text
-    assert (
-        f"Prompt route card.select: {own}, in place of complex_reasoning's "
-        f"{complex_reasoning['provider']} {complex_reasoning['model_id']}"
-    ) in text
-    assert f"Prompt route card.select's repair (model.repair): on card.select's route, {own}" in text
-    assert text.count("Prompt route") == 2
+    for prompt, route in own_routes.items():
+        own = f"{route['provider']} {route['model_id']}, effort {route['effort']}"
+        assert (
+            f"Prompt route {prompt}: {own}, in place of complex_reasoning's "
+            f"{complex_reasoning['provider']} {complex_reasoning['model_id']}"
+        ) in text
+        assert f"Prompt route {prompt}'s repair (model.repair): on {prompt}'s route, {own}" in text
+    assert text.count("Prompt route") == 4
 
 
 def test_doctor_routing_file_row_for_model_repair_s_own_route(routing_file: Path) -> None:
@@ -281,7 +287,7 @@ def test_doctor_routing_file_on_a_build_with_no_prompts_names_the_route_and_no_c
 ) -> None:
     """A build that carries no prompts cannot say which class a prompt route replaces; it still passes."""
     shutil.copyfile(DEV_ROUTING_FILE, routing_file)
-    select, _ = dev_routes()
+    select = dev_routes()[0]["card.select"]
 
     def no_prompts() -> Path:
         raise ConfigurationError("no prompts/ directory", field="prompts")

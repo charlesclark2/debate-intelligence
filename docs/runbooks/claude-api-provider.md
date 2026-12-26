@@ -24,11 +24,11 @@ paste a key, a workspace id or an account id anywhere, and none of them goes int
 | `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in `~/.debate-research/dev.env` (since v1-e05-t25), a checkout's `.env` or the environment | Working. The key (created in the Default Workspace) lives in `~/.debate-research/dev.env` since v1-e05-t25, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
 | `claude_platform_aws` | The Marketplace subscription, a workspace id, and an IAM grant to the profile | The subscription is refused at the account level ("registration incomplete or revoked" in CloudTrail; the same calls worked on 2026-10-27). A support case is open. The IAM grant and the budget alarm's Marketplace filter are follow-up work. |
 
-Dev's class routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x models. Dev's card.select,
-and its repair, go to Sonnet 5.5 on this provider by a route of its own
+Dev's class routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x models. Dev's card.select
+goes to Sonnet 5.5 on this provider and its card.markup to Sonnet 5.6 (v1-e09-t45), each with its repair, by routes of their own
 ([prompt routes](#a-prompt-on-a-route-of-its-own-prompt_routes)). An evaluation reads the candidate routes
 by name (`--routing-file config/candidate_routing.claude-5-5.yaml`).
-`config/candidate_routing.claude-5-6.yaml` is dev's file with card.select on Claude Sonnet 5.6
+`config/candidate_routing.claude-5-6.yaml` is dev's file of 2026-12-22 with card.select on Claude Sonnet 5.6
 (v1-e09-t36). Name an effort on every Claude route: Sonnet 5.6's own default is medium where Sonnet
 5.5's is high, and `scripts/run_card_span_eval.py` refuses to record on a route that leaves it out.
 
@@ -233,11 +233,13 @@ Since v1-e09-t14 the checks read prompt routes too:
   and one for its repair; `--json` gives them under `routing_file.prompt_routes`. On dev's file:
 
   ```text
+  Prompt route   card.markup: anthropic_api claude-sonnet-5-6, effort medium, in place of complex_reasoning's bedrock anthropic.claude-sonnet-4-6
+  Prompt route   card.markup's repair (model.repair): on card.markup's route, anthropic_api claude-sonnet-5-6, effort medium
   Prompt route   card.select: anthropic_api claude-sonnet-5-5, effort high, in place of complex_reasoning's bedrock anthropic.claude-sonnet-4-6
   Prompt route   card.select's repair (model.repair): on card.select's route, anthropic_api claude-sonnet-5-5, effort high
   ```
 
-  A prompt on its class's route, card.markup and cite.choose on dev, has no row.
+  A prompt on its class's route, cite.choose on dev, has no row.
 * The first call above asks each prompt route's Claude model.
 * `doctor --claude` checks Claude Platform on AWS in a prompt route's region as well as a class route's.
 * The prompt-promotion check names prod's prompt routes, and fails one for a card prompt that the manifest

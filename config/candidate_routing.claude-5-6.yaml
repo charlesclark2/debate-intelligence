@@ -1,8 +1,9 @@
 # Candidate routing for measuring card.select on Claude Sonnet 5.6
-# (v1-e09-t36-card-select-measured-on-sonnet-5-6). It is config/model_routing.dev.yaml with one line
-# changed, card.select's model: card.markup, the repairs that follow it and every other class stay on
-# dev's routes, so a comparison with dev's Sonnet 5.5 differs in the selection model and its effort
-# alone. test_routing_policy.py holds it to dev's file.
+# (v1-e09-t36-card-select-measured-on-sonnet-5-6). It is config/model_routing.dev.yaml as it was on
+# 2026-12-22 with one line changed, card.select's model: card.markup and the repairs that follow it go on
+# Sonnet 4.6 with every other class, so a comparison with dev's Sonnet 5.5 of that day differs in the
+# selection model and its effort alone. Dev's card.markup has gone to Sonnet 5.6 on a route of its own since
+# (v1-e09-t45). test_routing_policy.py holds the rest to dev's file.
 #
 # Not an environment's routing file: no profile names it, and its name matches no
 # `model_routing.*.yaml` glob, so the build does not bundle it and the eval gate does not watch it. It

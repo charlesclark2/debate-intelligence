@@ -1039,6 +1039,66 @@ def test_a_cut_with_a_card_markup_version_set_marks_up_with_it_and_selects_as_be
     assert prompts_called(router)[:2] == ["card.select@1.1.0", "card.markup@1.3.0"]
 
 
+FIRST_SENTENCE_PHRASE: Final[dict[str, Any]] = {
+    "rationale": "The underline carries the warrant.",
+    "spans": [
+        {
+            "paragraph": 3,
+            "first_sentence": 1,
+            "last_sentence": 1,
+            "first_word": 9,
+            "last_word": 13,
+            "style": "underline",
+            "purpose": "claim",
+        }
+    ],
+}
+"""A card.markup 2.x answer that underlines five words of P3's first sentence."""
+
+
+@pytest.mark.parametrize(
+    ("whole_sentences", "underlined"),
+    [
+        ("false", ["the timeline was never realistic."]),
+        (
+            "true",
+            [
+                "Conservation biologists who have criticized the project said the timeline "
+                "was never realistic."
+            ],
+        ),
+    ],
+)
+def test_a_cut_underlines_the_whole_sentence_only_with_the_setting_on(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch, whole_sentences: str, underlined: list[str]
+) -> None:
+    """v1-e09-t45: `models.card_markup_whole_sentences` reaches the document a student gets."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "2.2.0")
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_WHOLE_SENTENCES", whole_sentences)
+    seams.router = ScriptedModelRouter([committed_selection(), FIRST_SENTENCE_PHRASE])
+
+    cut_news(out)
+
+    assert [text for paragraph in read_paragraphs(out) for text in paragraph.underlined] == underlined
+
+
+def test_whole_sentences_with_a_markup_version_that_names_none_is_refused_before_any_fetch_or_call(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.3.0")
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_WHOLE_SENTENCES", "true")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_markup_whole_sentences" in error["message"]
+    assert "card.markup@1.3.0" in error["message"]
+    assert (router.calls, seams.transport.requested) == ([], [])
+
+
 def test_a_card_markup_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
     seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

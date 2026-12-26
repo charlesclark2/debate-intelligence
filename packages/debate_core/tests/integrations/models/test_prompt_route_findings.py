@@ -77,51 +77,52 @@ def claude_route(model_id: str, effort: str | None = None) -> str:
 
 
 # ------------------------------------------------------------------------------------------------
-# Dev's committed file: card.select and its repair
+# Dev's committed file: card.select and card.markup, each with its repair
 # ------------------------------------------------------------------------------------------------
 
+DEV_PROMPTS = ("card.markup", "card.select")
+"""The prompts dev routes on their own: card.select (v1-e09-t12) and card.markup (v1-e09-t45)."""
 
-def test_dev_s_file_gives_card_select_s_own_route_and_its_repair_s_in_place_of_complex_reasoning_s() -> None:
+
+def dev_row(prompt: str) -> dict[str, Any]:
+    """What dev's file gives `prompt`, in place of complex_reasoning's route."""
     document = dev_document()
-    select = document["prompt_routes"]["card.select"]
-    complex_reasoning = document["routes"]["complex_reasoning"]
-    own: dict[str, Any] = {
-        "provider": select["provider"],
-        "model_id": select["model_id"],
-        "effort": select.get("effort"),
-        "max_tokens": select["max_tokens"],
+    own, complex_reasoning = document["prompt_routes"][prompt], document["routes"]["complex_reasoning"]
+    return {
+        "provider": own["provider"],
+        "model_id": own["model_id"],
+        "effort": own.get("effort"),
+        "max_tokens": own["max_tokens"],
         "task_class": "complex_reasoning",
         "class_provider": complex_reasoning["provider"],
         "class_model_id": complex_reasoning["model_id"],
     }
 
+
+def test_dev_s_file_gives_each_card_prompt_and_its_repair_a_route_in_place_of_complex_reasoning_s() -> None:
     found = prompt_route_findings(RoutingPolicy.load(DEV_ROUTING_FILE), CLASSES)
 
-    assert found == (
-        PromptRouteFinding(prompt="card.select", repair_of=None, **own),
-        PromptRouteFinding(prompt="model.repair", repair_of="card.select", **own),
+    assert found == tuple(
+        PromptRouteFinding(prompt=asked, repair_of=repair_of, **dev_row(prompt))
+        for prompt in DEV_PROMPTS
+        for asked, repair_of in ((prompt, None), ("model.repair", prompt))
     )
-    assert (found[0].provider, found[0].class_provider) == ("anthropic_api", "bedrock")
+    assert {(one.provider, one.class_provider) for one in found} == {("anthropic_api", "bedrock")}
 
 
 def test_dev_s_findings_as_doctor_s_json_reports_them() -> None:
-    document = dev_document()
-    select = document["prompt_routes"]["card.select"]
-    complex_reasoning = document["routes"]["complex_reasoning"]
-    shared = {
-        "provider": select["provider"],
-        "model_id": select["model_id"],
-        "effort": select.get("effort"),
-        "max_tokens": select["max_tokens"],
-        "task_class": "complex_reasoning",
-        "class_route": {"provider": complex_reasoning["provider"], "model_id": complex_reasoning["model_id"]},
-    }
+    def shared(prompt: str) -> dict[str, Any]:
+        row = dev_row(prompt)
+        return row | {
+            "class_route": {"provider": row.pop("class_provider"), "model_id": row.pop("class_model_id")}
+        }
 
     found = prompt_route_findings(RoutingPolicy.load(DEV_ROUTING_FILE), CLASSES)
 
     assert [one.as_json() for one in found] == [
-        {"prompt": "card.select", "repair_of": None, **shared},
-        {"prompt": "model.repair", "repair_of": "card.select", **shared},
+        {"prompt": asked, "repair_of": repair_of, **shared(prompt)}
+        for prompt in DEV_PROMPTS
+        for asked, repair_of in ((prompt, None), ("model.repair", prompt))
     ]
 
 

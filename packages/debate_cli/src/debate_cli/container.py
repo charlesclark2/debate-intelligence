@@ -733,6 +733,27 @@ def _card_markup_version(settings: Settings, registry: PromptRegistry) -> str:
     return configured
 
 
+def _whole_sentences(settings: Settings, markup_version: str) -> bool:
+    """Whether `cut` grows each underline to its whole sentence: dev's `models.card_markup_whole_sentences`,
+    which prod's settings refuse (`v1-e09-t45`).
+
+    With a `markup_version` that names no sentences there is nothing to grow by, which is refused here,
+    before anything is fetched or asked.
+    """
+    from debate_core.application.card_selection import markup_sentence_rule
+    from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID
+
+    whole_sentences = settings.models.card_markup_whole_sentences
+    if whole_sentences and markup_sentence_rule(markup_version) is None:
+        raise ConfigurationError(
+            "invalid configuration: models.card_markup_whole_sentences is on, and "
+            f"{CARD_MARKUP_PROMPT_ID}@{markup_version} names no sentences to grow the underlining to; set "
+            "models.card_markup_version to 2.0.0 or later, or turn it off",
+            field="models.card_markup_whole_sentences",
+        )
+    return whole_sentences
+
+
 class EvidenceStoreNotConfigured(ConfigurationError):
     """This environment names no evidence bucket, so there is nothing for `store` to talk to.
 
@@ -1926,14 +1947,16 @@ class ServiceContainer:
             transport=cast(Any, self._instances.get("crossref_transport")),
         )
         guard = StructuredOutputGuard(self._card_model_router(registry), registry)
+        markup_version = _card_markup_version(settings, registry)
         cards = CardService(
             articles=articles,
             snapshots=snapshots,
             selector=CardSelector(
                 guard,
                 select_version=_card_select_version(settings, registry),
-                markup_version=_card_markup_version(settings, registry),
+                markup_version=markup_version,
                 typed_select_version=_card_select_typed_version(settings, registry),
+                whole_sentences=_whole_sentences(settings, markup_version),
             ),
             citations=CitationService(
                 articles=articles,

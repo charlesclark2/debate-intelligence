@@ -857,11 +857,10 @@ def test_a_head_manifest_that_disagrees_with_the_prod_routing_file_fails() -> No
 
 # Prompt routes in prod's routing file (v1-e09-t14) -----------------------------------------------
 
-DEV_PROMPT_ROUTES: dict[str, Any] = yaml.safe_load(
+DEV_SELECT: dict[str, Any] = yaml.safe_load(
     (REPO_ROOT / "config" / "model_routing.dev.yaml").read_text(encoding="utf-8")
-)["prompt_routes"]
-"""Dev's committed prompt routes: card.select on a route of its own since v1-e09-t12."""
-DEV_SELECT = DEV_PROMPT_ROUTES["card.select"]
+)["prompt_routes"]["card.select"]
+"""Dev's committed route for card.select, on its own since v1-e09-t12."""
 
 
 def with_prompt_routes(prompt_routes: dict[str, Any], **route: Any) -> str:
@@ -884,7 +883,7 @@ def recorded(route: dict[str, Any]) -> dict[str, Any]:
 
 def test_dev_s_card_select_route_as_prod_s_is_named_and_fails_the_gate_unmatched() -> None:
     """The class-route report was never matched against card.select's own route, so it cannot pass it."""
-    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)})
+    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT})})
 
     result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
 
@@ -919,7 +918,9 @@ def test_a_card_report_that_records_the_same_prompt_route_is_not_failed_by_the_p
     alone, though the route it records sends card.select to another. And the head's manifest does not record
     the route.)"""
     report = invented_report() | {"prompt_routes": {"card.select": recorded(DEV_SELECT)}}
-    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES), CURRENT: report})
+    head = tree_files(
+        **{ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT}), CURRENT: report}
+    )
 
     result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
 
@@ -935,7 +936,9 @@ def test_a_card_report_recording_another_prompt_route_is_failed_naming_what_it_r
     field: str, value: Any
 ) -> None:
     report = invented_report() | {"prompt_routes": {"card.select": recorded(DEV_SELECT) | {field: value}}}
-    head = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES), CURRENT: report})
+    head = tree_files(
+        **{ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT}), CURRENT: report}
+    )
 
     result = gate(head, tree_files(), [ce.PROD_ROUTING_FILE])
 
@@ -946,7 +949,7 @@ def test_a_card_report_recording_another_prompt_route_is_failed_naming_what_it_r
 
 
 def test_a_prompt_route_main_already_has_is_said_to_be_the_same() -> None:
-    files = {ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)}
+    files = {ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT})}
 
     result = gate(tree_files(**files), tree_files(**files), [ce.PROD_ROUTING_FILE])
 
@@ -972,7 +975,7 @@ def test_a_route_of_its_own_for_another_prompt_is_named_and_gated_by_name_only()
 
 
 def test_a_prompt_route_main_had_and_the_head_drops_is_named() -> None:
-    main = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes(DEV_PROMPT_ROUTES)})
+    main = tree_files(**{ce.PROD_ROUTING_FILE: with_prompt_routes({"card.select": DEV_SELECT})})
 
     result = gate(tree_files(), main, [ce.PROD_ROUTING_FILE])
 

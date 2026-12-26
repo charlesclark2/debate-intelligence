@@ -95,10 +95,11 @@ the route, the cassettes root and the prompt versions.
 
 **The harness reads `config/model_routing.dev.yaml` unless told otherwise.** Since v1-e09-t12, dev
 gives `card.select` a route of its own: Sonnet 5.5 on the first-party Claude API, at effort high since
-v1-e09-t16 (dev cuts with card.select 1.2.0 on it, `config/profiles/dev.toml`). The harness takes the
+v1-e09-t16 (dev cuts with card.select 1.2.0 on it, `config/profiles/dev.toml`). Since v1-e09-t45, dev gives
+`card.markup` one too: Sonnet 5.6 at effort medium. The harness takes the
 card prompt versions from its own options, not from dev's profile: with none given it uses the versions
 `config/promoted.yaml` pins (card.select 1.1.0). So the commands below record and replay card.select
-1.1.0 on that route, at high; add `--select-version 1.2.0` to measure dev as it cuts, and replay the
+1.1.0 and card.markup 2.0.0 on those routes; add `--select-version 1.2.0 --markup-version 2.2.0 --whole-sentences` to measure dev as it cuts, and replay the
 committed 1.1.0 hybrid (effort medium) with `--as-recorded` and its report. A recording needs the Claude
 key, which dev reads from `~/.debate-research/dev.env` since v1-e05-t25, or from the `.env` of the checkout
 it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).

@@ -326,7 +326,8 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
     # The three budgets (v1-e05-t07, the month's v1-e05-t15) say how much may be spent, never whether
     # a call is made live. card_select_version (v1-e09-t16) and card_markup_version (v1-e09-t13) say which
     # card.select and card.markup versions dev's cut asks, card_select_typed_version (v1-e09-t17) which
-    # card.select version a typed cut asks, and cite_choose_version (v1-e09-t20) whether and
+    # card.select version a typed cut asks, card_markup_whole_sentences (v1-e09-t45) what code does with
+    # an accepted card.markup answer, and cite_choose_version (v1-e09-t20) whether and
     # at which version dev's cut asks cite.choose, never how any of them is answered.
     assert set(ModelSettings.model_fields) == {
         "provider",
@@ -339,6 +340,7 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
         "card_select_version",
         "card_select_typed_version",
         "card_markup_version",
+        "card_markup_whole_sentences",
         "cite_choose_version",
     }
     assert [key for key in every_setting if "mode" in key.rsplit(".", 1)[-1]] == []

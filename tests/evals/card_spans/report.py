@@ -122,6 +122,9 @@ class RunInfo:
     card_types: str | None = None
     """:data:`NO_CARD_TYPES` for a run that gave no type to a version that reads one (v1-e09-t34); any other
     run has no such key."""
+    whole_sentences: bool = False
+    """Whether code grew the underlining to whole sentences (v1-e09-t45); a run that did not has no such
+    key."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -279,6 +282,7 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
                 else {}
             ),
             **({"card_types": run.card_types} if run.card_types is not None else {}),
+            **({"whole_sentences": True} if run.whole_sentences else {}),
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
         "route": dict(run.route),

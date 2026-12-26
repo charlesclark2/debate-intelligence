@@ -275,3 +275,33 @@ def test_a_report_names_its_golden_set_and_a_labelled_run_its_sentence_rule(
     assert (run(OFFSETS_STEM)["golden_set"], run(LABELS_STEM)["golden_set"]) == (digest, digest)
     assert run(LABELS_STEM)["markup_sentence_rule"] == "1"
     assert "markup_sentence_rule" not in run(OFFSETS_STEM)
+
+
+def test_one_recording_is_scored_as_answered_and_with_its_underlining_grown_to_whole_sentences(
+    world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """v1-e09-t45. LD underlines 30 of its sentence's 63 scored characters, and PF 29 of 64 and 26 of 53."""
+    into = tmp_path / "labels"
+    _record(world, monkeypatch, [LD_LABELS, PF_LABELS], into, *LABELS, "--reuse", str(world.cassettes))
+    replay = ("--cassettes", str(into))
+    grown_stem = f"{LABELS_STEM}__whole-sentences"
+    assert harness.main(world.cli_arguments(*replay, *LABELS)) == 0
+    assert harness.main(world.cli_arguments(*replay, *LABELS, "--whole-sentences")) == 0
+
+    def counts(stem: str, name: str) -> list[int]:
+        report = json.loads((world.reports / f"{stem}.json").read_text(encoding="utf-8"))
+        assert report["run"].get("whole_sentences") == (True if stem == grown_stem else None)
+        return [row["counts"][name] for row in report["cards"]]
+
+    assert counts(LABELS_STEM, "underline_model") == [30, 55]
+    assert counts(grown_stem, "underline_model") == [63, 117]
+    assert counts(grown_stem, "highlight_model") == counts(LABELS_STEM, "highlight_model") == [12, 13]
+
+    capsys.readouterr()
+    for stem in (LABELS_STEM, grown_stem):
+        report = str(world.reports / f"{stem}.json")
+        assert harness.main(world.cli_arguments(*replay, "--as-recorded", report)) == 0
+        assert f"{stem}: this replay reproduces" in capsys.readouterr().out
+    as_answered = str(world.reports / f"{LABELS_STEM}.json")
+    assert harness.main(world.cli_arguments("--as-recorded", as_answered, "--whole-sentences")) == 2
+    assert "leave --whole-sentences out" in capsys.readouterr().err

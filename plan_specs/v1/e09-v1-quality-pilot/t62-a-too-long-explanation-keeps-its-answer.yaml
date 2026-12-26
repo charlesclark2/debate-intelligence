@@ -1,0 +1,160 @@
+# TASK v1-e09-t62-a-too-long-explanation-keeps-its-answer - An answer whose only fault is a too-long explanation is kept, and code shortens the explanation
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t62-a-too-long-explanation-keeps-its-answer
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "An answer whose only fault is a too-long explanation is kept, and code shortens the explanation"
+spec:
+  # Filed by the PM, 2026-12-26, from v1-e09-t56's recording of card.select 1.4.0. P2 and small. No
+  # proposal is needed. v1-e09-t26's and v1-e09-t24's reports named the same waste before.
+  description: >-
+    **The fault.** card.select and card.markup each answer with a short explanation,
+    `rationale`, which nothing scores. The schema allows 1,000 characters, and an answer over
+    that is refused and asked again by model.repair. The repair is a second full call that
+    chooses afresh. In v1-e09-t56's recording on Sonnet 4.6, 27 of 60 first answers were
+    repaired, for $0.84 of $2.32. In 24 the schema's one complaint was the explanation's length,
+    and 18 of the 27 repairs moved the cut. The repair that a real fault would need is then
+    already spent.
+    **The change.** When the explanation's length is the answer's only fault, the answer is kept
+    as the model gave it, passages, tag and spans untouched, and code shortens the explanation:
+    to the last whole sentence inside the 1,000 characters, or the last whole word where there
+    is none. No model is called. The position matcher already cuts its explanations to length in
+    code, by characters (debate_core.arguments.landscape.model_stage).
+    **Any other fault is repaired as today.** The checks that need the snapshot, copied article
+    text among them, have never run on such an answer, because the schema refused it first. So
+    they run now, **on the explanation as the model wrote it, before it is shortened**; copied
+    words are a fault even in the part that would be cut off. The 24 are therefore an upper
+    bound, and the report gives the real count. An answer cut off at the token limit is not this
+    case. A repair's own answer gets the same treatment, so a card is no longer lost for the
+    length alone.
+    **What was looked at before filing.** v1-e09-t26 has no code to reuse: its fix is a line in
+    the words of card.markup 2.2.0 and a counter,
+    tests/evals/card_spans/markup_first_answers.py. **card.markup needs the same rule.** It
+    shares the limit, and prod pins 2.0.0, whose words don't mention it: such explanations were
+    14 of 17 repairs in v1-e09-t24 and 9 of 17 first answers of 2.1.0 in v1-e09-t26. dev's 2.2.0
+    on Sonnet 5.6 needed no repair in 90 cards and should not change.
+    **The request stays as it is.** The schema the model is sent keeps its 1,000, and no prompt
+    changes. Otherwise every saved answer would lose its key, and no recording would replay.
+    **Replay needs care:** a saved refused answer holds both the answer and its recorded
+    problems, and replay raises those problems without judging the answer again. So the new rule
+    has to reach replay as well, for the one recorded problem of a too-long explanation, or the
+    check below would only repeat the old result. All other recorded problems replay as before.
+    **It is seen.** The kept selection or markup says that its explanation was shortened. The
+    evaluation report counts such answers and names the rule's revision, as it does for the snap
+    and merge, so the gate doesn't compare a report made with the rule to one made without it
+    unnoticed. Committed reports aren't edited.
+    **The check is a free replay of saved answers,** with no model call, on every card.select
+    version pinned today: 1.1.0 in prod, and 1.2.0 and 1.4.0 in dev, each on its own model, and
+    on v1-e09-t56's three samples of 1.4.0 on Sonnet 4.6. card.markup's pinned versions are
+    replayed on the cuts that did not move. The report lists each card and sample whose cut
+    changes, with paragraph numbers and selection F1 before and after for dev cards, and the
+    repairs and dollars saved. For held-out cards it prints counts and the two scores and opens
+    no text or answer. **It is not expected to raise scores:** in v1-e09-t56's reading the first
+    answers scored about 0.02 lower than the repaired ones over the 20 cards. The gain is cost,
+    time and a passage that doesn't move for a reason that has nothing to do with it.
+    **What a moved cut costs.** The saved underlining of a cut that moves no longer fits it, so
+    for those cards of prod's pinned state the underlining is recorded again. The session says
+    which cards, with the cap from the budget guard's worst case, and the operator records them
+    only after the PM has read the list. The PM rules on the list before this merges, and rules
+    again if a pinned state then falls below the gate's floors. A new named report for prod's
+    state moves with this change, by docs/runbooks/prompt-promotion.md.
+    **Order.** It touches the same files as v1-e09-t56, so it starts after that task's partial
+    pull request is on dev, and goes before v1-e09-t58, which adds a call in the same place.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.integrations
+      - packages/debate_core/tests
+      - scripts/run_card_span_eval.py
+      - scripts/compare_evals.py
+      - tests/scripts
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - config/promoted.yaml
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A passage, tag, span or word of evidence changed by this rule"
+      - "An answer with any other fault kept without its repair"
+      - "The limit in the schema the model is sent, or a prompt, changed"
+      - "The copied-text check run on the shortened explanation only"
+      - "A saved answer or a committed report edited"
+      - "A held-out card's text or answer opened"
+      - "A limit or a rule in code that refuses or shortens a card"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t26-a-markup-candidate-aimed-at-underline-recall
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        An answer of card.select or card.markup whose only fault is an explanation over the
+        limit is kept with everything else unchanged and its explanation shortened, with no
+        second call, by tests shown failing first.
+    - id: ac2
+      description: >-
+        An answer with any other fault as well, copied article text in the part cut off
+        included, is repaired as before, by tests shown failing first.
+    - id: ac3
+      description: >-
+        The request and its key are unchanged for every pinned prompt, by a test, and a
+        saved answer refused only for the length replays under the new rule.
+    - id: ac4
+      description: >-
+        The free replay of every pinned card.select version is in the report, with each cut
+        that changes, the repairs saved and the scores before and after, and the PM has
+        ruled on it before the merge.
+    - id: ac5
+      description: >-
+        Reports count shortened explanations and name the rule, prod's named report measures
+        its state under the rule, and the gate passes or the PM's ruling is recorded.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t62-a-too-long-explanation-keeps-its-answer-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    An answer refused only for an explanation over 1,000 characters is kept, and code shortens
+    the explanation instead of asking the model again.
+  goalRef:
+    name: v1-e09-t62-a-too-long-explanation-keeps-its-answer
+  graph:
+    nodes:
+      - id: a-too-long-explanation-keeps-its-answer
+        kind: Task
+        name: A long explanation keeps its answer
+        description: >-
+          An answer refused only for an explanation over 1,000 characters is kept, and
+          code shortens the explanation instead of asking the model again.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: A long explanation keeps its answer checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application, -k, structured or selection]
+status:
+  phase: Pending

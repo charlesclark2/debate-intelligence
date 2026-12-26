@@ -41,12 +41,13 @@ spec:
     `pf-014` back at the baseline's scores and nothing else changed, held-out would be about
     0.660, still short of 0.668.
     **The proposal compares three ways before any recording,** from saved dev answers and at no
-    cost, each with its cost a card, and says which to record. The third is the lead (PM ruling
-    2026-12-25):
+    cost, each with its cost a card, and says which to record. The third was the lead at
+    first (PM ruling 2026-12-25), and card.select 1.4.0 with card types came next, by the
+    ruling of 2026-12-26 below:
     (1) card.select 1.1.1 and the second look, with what it would have to do better than in
     v1-e09-t46.
-    (2) Worked examples in card.select, as v1-e09-t19 builds them. If that task has a dev result
-    by then, the proposal uses it. If this way is chosen, its recording waits for that build.
+    (2) Worked examples in card.select, as v1-e09-t19 built them. That way is closed: both
+    of its arms missed on dev on 2026-12-26, on Sonnet 5.5, and none is tried on Sonnet 4.6.
     (3) Prod's 1.1.0 cuts, joined as today and then trimmed at the ends. These cuts already pass
     the gate, since they are the baseline's: held-out 0.688, LD 0.718. A second question asks
     where in the joined cut the argument starts and stops, so it has only to make the long cuts
@@ -91,25 +92,61 @@ spec:
     **Its pass rule is the addendum's nine conditions, with one addition,** committed before any
     recording: in condition 6, `ld-013` and `pf-011`, which are right today, also lose at most
     0.10 of selection F1 in any one sample, since a student gets one answer and not an average.
-    The scores are read against version 2's labels, `ld-016`'s 1,096 words included.
-    **Order, caps and held-out.** The second look is recorded on dev before the trim, because it
-    is the likelier to miss and students need both. A miss stops the task for a ruling: nothing
-    more is recorded, the trim included. The caps are $18.50 in all: three samples of the look
-    at $2.00, the coach's own cuts once at $3.40, three samples of underlining at $1.50 and
-    held-out at $4.60. The trim's own dev caps stand beside them. Each step has its own go, and
-    its worst case is worked out again from the real cuts before its command is written.
-    Held-out is recorded once, with both steps on, and only after both have passed on dev and
-    the coach has read the dev cards from both, `ld-016` and `policy-014` among them. That one
-    recording takes the place of the trim's own. The pair is judged together by the gate: the
-    report may split the change by step for information, and neither step is promoted on the
-    strength of that split.
+    The scores are read against version 2's labels, `ld-016`'s 1,096 words included. The
+    result is in the next paragraph.
+    **The second look missed, and that plan has ended** (PM ruling 2026-12-26). It was recorded
+    on dev on Sonnet 4.6, three samples for $0.85, and read once. On the 12 cuts of one passage,
+    selection F1 rose by 0.068 where 0.10 was asked, precision fell by 0.136 where 0.05 was
+    allowed, and `pf-011`, right today, lost 0.278 on average. It did mend `ld-016`. Its rule
+    stays as committed and its result as read. There is no new wording of it and no further
+    recording. **The trim waits** and is not recorded: it was only ever half of what the coach
+    asked for. The caps set for the two steps end with that plan. Held-out was not opened for
+    either.
+    **What stays in the code.** card.extend and card.trim stay evaluation only, off and pinned
+    nowhere. In one answer the look wrote two ranges backwards ("11 to 8"), and code read them
+    as naming no paragraph, which made the result look better than it was. It misses on the same
+    conditions either way. The report counts such ranges over the 36 saved answers, at no cost,
+    and says that the reading must be mended before the step is ever used again.
+    **card.select 1.4.0 with card types was next, on prod's route,** Sonnet 4.6 on Bedrock (PM
+    ruling 2026-12-26). It had never been recorded there. On Sonnet 5.5 it brought dev selection
+    F1 to 0.706, where prod has 0.538, nearly all of it on the 12 cuts that are too short today.
+    The recording was dev only, cuts only, three samples on the 20 cards with their own types,
+    with no prompt changed, under a cap of $2.00 a sample. Its rule of nine conditions was
+    committed first, at cd4ddfd, and reads **both of the coach's faults apart,** the cards
+    joined today and the cards cut as one passage, since one average can hide one of them.
+    **It missed too** (read once, 2026-12-26, $2.32). It does not meet conditions 1, 3, 5 and 6,
+    nor the part of 7 that reads single samples, which it misses by 0.002 and which decides
+    nothing. All 20 cards: F1 0.538 to 0.592, where a rise of 0.09 was asked. The 12 cut as one
+    passage today: 0.506 to 0.621, which was enough, but 4 still hold less than half of the
+    coach's underlining, where 3 were allowed. The 8 joined today: F1 0.587 to 0.548, with 64%
+    less text outside the coach's cards, but the coach's underlining inside fell from 0.869 to
+    0.697. Ten cards got better, five did not change and five got worse. `pf-024` and `pf-026`
+    were cut in the wrong place in every sample, and `ld-009` in one. Every cut was one unbroken
+    passage and no card was refused. So card types help about half of the short cuts on this
+    model and spoil three of the joined ones.
+    **What follows** (PM ruling 2026-12-26). Nothing is pinned and held-out is not opened. **No
+    other card.select wording is tested on these 20 cards until v1-e09-t39 has changed the
+    labels,** so this task waits for it, and the trim waits too. The session ends with a partial
+    report and the task stays InProgress. How students' cuts go on from here is decided outside
+    this task, and this spec names no route. The coach read Bedrock's quotas on 2026-12-26:
+    Sonnet 5, 5.5 and 5.6 are all 0 in us-east-1, us-east-2 and us-west-2.
+    **What the recording showed about repairs.** 27 of the 60 first answers were refused and
+    asked again, for $0.84 of the $2.32. In 24 of them the schema's one complaint was an
+    explanation over 1,000 characters. A repair chooses the passage again, and 18 of the 27
+    moved the cut. The repairs did not cause the miss. v1-e09-t62 stops that waste in code.
+    **If a typed version ever passes here,** it is pinned beside 1.1.0 (v1-e09-t34), which stays
+    the untyped one. So a cut with no type, or of a kritik, would still be 1.1.0's, with both
+    faults. That is why the web page would then have to ask for a type (v1-e42-t04) and the cut
+    worker refuse a job without one (v1-e42-t11). v1-e09-t47 comes before any version that
+    guides kritik; 1.4.0 guides none.
     **The gate first.** Today a card prompt pinned in config/promoted.yaml that no named report
     measures is only listed, and passes. It must be refused, and that is built before any
     recording. v1-e09-t47 is another check in the same script: it refuses a typed version that
     guides a card type its report has no case for. This one asks whether a pinned card prompt
     was measured at all, and does not look at types. Whichever comes second syncs with the
     first.
-    **Smaller changes that could go with one of them:** a repair that keeps the passage the
+    **Smaller changes the first proposal weighed,** of which v1-e09-t62 now takes up the
+    repair in part: a repair that keeps the passage the
     first answer chose, since both of 1.1.1's held-out answers with several passages came from a
     repair; the line on several passages that 1.1.1 kept from 1.1.0, taken out; and new wording
     that says where an argument ends. No card is refused or cut down by a limit or a rule in
@@ -174,8 +211,9 @@ spec:
         shortened for its length, and stays one unbroken passage, by a test.
     - id: ac3
       description: >-
-        The ruled arms are recorded on Sonnet 4.6 (operator) and read once against the rule,
-        with the worst-case cost worked out before the cap.
+        The ruled arms are recorded on Sonnet 4.6 (operator) and read once against a rule
+        committed first, with the worst-case cost worked out before the cap. The misses of
+        the second look and of card.select 1.4.0 with card types are recorded as read.
     - id: ac4
       description: >-
         The PM's and the coach's decision is recorded with its date. If a selection passed,
@@ -188,12 +226,11 @@ spec:
         failing first.
     - id: ac6
       description: >-
-        The second look is built as ruled on 2026-12-26. Tests shown failing first cover
-        that it only lengthens, that code stops at the last part labelled argument or setup
-        when the numbers disagree, and that its committed rule holds the one-sample limit
-        for `ld-013` and `pf-011`. The report gives each step's dev result apart and one
-        held-out result for the pair, or says which step missed and that held-out was not
-        opened, so that v1-e42-t11 can see whether both faults are mended.
+        The second look was built as ruled on 2026-12-26, by tests shown failing first, and
+        stays off with its result and the count of its backwards ranges in the report. For
+        card.select 1.4.0 with card types, the report gives the joined cards and the short
+        cards apart, each against the rule, and says why held-out was not opened, so that
+        v1-e42-t11 can see that neither fault is mended.
 status:
   phase: Pending
 ---

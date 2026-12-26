@@ -927,7 +927,6 @@ spec:
       - t46
       - t54
       - t55
-      - t56
       - t19
       - t49
       acceptanceCriteria:
@@ -1381,5 +1380,47 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t60-the-tag-claims-no-more-than-the-cut
+    - id: t61
+      kind: Task
+      name: 'Three rules for where a card starts and stops are each tested alone in card.select'
+      description: >-
+        The coach's rule for answers cards, the line on length and the uniqueness paragraph
+        are each tested alone on the golden set's next version.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml
+        goalRef: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      dependsOn:
+      - t39
+      - t19
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+    - id: t62
+      kind: Task
+      name: 'An answer whose only fault is a too-long explanation is kept, and code shortens the explanation'
+      description: >-
+        An answer refused only for an explanation over 1,000 characters is kept, and code
+        shortens the explanation instead of asking the model again.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t62-a-too-long-explanation-keeps-its-answer.yaml
+        goalRef: v1-e09-t62-a-too-long-explanation-keeps-its-answer
+      dependsOn:
+      - t26
+      - t55
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t62-a-too-long-explanation-keeps-its-answer reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t62-a-too-long-explanation-keeps-its-answer
 status:
   phase: Pending

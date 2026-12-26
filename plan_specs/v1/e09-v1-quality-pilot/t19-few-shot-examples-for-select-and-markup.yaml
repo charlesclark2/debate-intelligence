@@ -104,6 +104,16 @@ spec:
     number only. Held-out is recorded once, for one arm. After it, and before dev moves, the
     coach reads about ten new real articles, each cut by 1.4.0 and by the winner, without being
     told which is which. **Sonnet 4.6 waits for v1-e09-t56's result.**
+    **The result: a miss, and this task closes with it** (PM ruling 2026-12-26). Both arms were
+    recorded on dev for $2.97 and read once. 1.7.0, the examples, misses conditions 1, 4, 5 and
+    8. 1.8.0, the examples and the line on length, meets every condition on the longer cards,
+    with their F1 up from 0.640 to 0.748, and misses 4 and 8: the shorter cards got worse on
+    both arms, and `policy-011` was cut too short. The uniqueness paragraph alone, 1.6.0, moved
+    `pf-027` off the coach's card in all three samples. So dev stays on 1.4.0. 1.6.0, 1.7.0 and
+    1.8.0 stay locked and pinned nowhere, and no markup, held-out or Sonnet 4.6 recording is
+    made. The coach's rule for answers cards still stands, and no prompt that is in use carries
+    it. v1-e09-t61 owns it now, with the line on length and the uniqueness paragraph, each to be
+    tested alone.
     **Underlining examples are not in this task.** (PM amendment 2026-12-25.) The first plan was
     three card.markup examples from OpenCaseList cards. The data-use policy does not allow text
     from the caselist to be republished, and this repository is public. v1-e09-t45 and

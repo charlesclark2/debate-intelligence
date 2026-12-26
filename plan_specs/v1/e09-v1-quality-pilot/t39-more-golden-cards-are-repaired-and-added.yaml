@@ -14,7 +14,8 @@ metadata:
   annotations:
     debate/title: "Four more weak golden cards are repaired, and the coach's own cuts are added"
 spec:
-  # Filed by the PM, 2026-12-22, from the golden card audit of that day. P3, for later: the coach
+  # Filed by the PM, 2026-12-22, from the golden card audit of that day. P2 since
+  # 2026-12-26, when three card.select tests came to wait for its labels. The coach
   # has not ruled on these four repairs or on any new card.
   description: >-
     The audit also found four weak cards on the dev split: ld-003, ld-013, pf-010 and pf-022. It
@@ -35,8 +36,8 @@ spec:
     v1-e09-t48: main's new baseline on version 2 of the golden set and the new card.select
     version, because scores are never compared across versions and the set must not change under
     them. The coach's rulings on the cards can be collected before then; no fixture changes. It
-    also waits for v1-e09-t45, v1-e09-t46, v1-e09-t54, v1-e09-t55, v1-e09-t56 and v1-e09-t19,
-    which compare their recordings with version 2 baselines.
+    also waits for v1-e09-t45, v1-e09-t46, v1-e09-t54, v1-e09-t55 and v1-e09-t19, which
+    compare their recordings with version 2 baselines.
     (PM amendment 2026-12-25.) **Three labels for the coach,** from v1-e09-t46, where they
     differ from the coach's own answers on where a card ends. `ld-003` and `ld-016` each run
     three paragraphs on, into text the tag does not claim. `ld-017` stops at 2,020 words, before
@@ -51,11 +52,29 @@ spec:
     v1-e09-t47's gate refuses a pin that guides a type with none. If v1-e09-t51 is done by then,
     the coach is asked whether its cards join this version, with the split and type fixed there
     before any score. This task does not wait for it.
+    (PM amendment 2026-12-26.) **Uniqueness cards first.** Version 2 has three, one on dev
+    (`pf-027`) and two held-out, of which `ld-019`'s label is a tool's cut of its whole article.
+    v1-e09-t19 could not tell from one card whether the coach's rule on where a uniqueness card
+    starts helps. So when the coach is asked for cards to add, uniqueness cards of the coach's
+    own come first, enough for at least four on dev and two more held-out if the coach has them.
+    The report says how many were found, and the version does not wait for more.
+    **What waits for these labels.** v1-e09-t61 tests on this version, each alone, the line on
+    length without v1-e09-t19's examples, the coach's uniqueness paragraph, and the coach's rule
+    for answers cards. For the last, the coach is shown each answers card whose label runs on
+    into more examples of a point already proved, and says whether the label should stop sooner,
+    before any score on the new version is seen. `ld-016`'s ruled end is written in the pass
+    rules of v1-e09-t19 and v1-e09-t56 as well: with the new label neither rule is run again,
+    and whatever still reads that end is retired with it.
+    **v1-e09-t56 now waits for this version, and not the other way round** (PM ruling
+    2026-12-26). It missed twice on version 2, and no other card.select wording is tested on the
+    20 dev cards until these labels have changed. It pins nothing before then. So the wait for
+    it is taken out here. The recordings still needed, prod's baseline on the new version first
+    among them, are listed as above.
     **Extraction.** Snapshots re-derived under a newer extractor, from v1-e09-t21 or v1-e09-t53,
     come into the golden set with this version and not before.
     Before the report and after any sync, run the whole affected set to the end (hard_stop.py
     600 affected_tests.py --run --slow).
-  priority: 3
+  priority: 2
   constraints:
     packages:
       - tests/fixtures/golden_cards
@@ -88,9 +107,6 @@ spec:
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
-      relation: dependsOn
-    - kind: TaskRef
-      name: v1-e09-t56-one-passage-selection-that-passes-on-prods-model
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t19-few-shot-examples-for-select-and-markup

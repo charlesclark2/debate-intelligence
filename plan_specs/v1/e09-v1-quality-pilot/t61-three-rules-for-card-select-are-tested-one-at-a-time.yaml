@@ -1,0 +1,138 @@
+# TASK v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time - Three rules for where a card starts and stops are each tested alone in card.select
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Three rules for where a card starts and stops are each tested alone in card.select"
+spec:
+  # Filed by the PM, 2026-12-26, from v1-e09-t19's miss of that day. P3, because it waits for the
+  # golden set's next version (v1-e09-t39). It owns the coach's rule for answers cards until a
+  # prompt in use carries it.
+  description: >-
+    **Stop at a proposal; the PM rules before any prompt, code or recording.** v1-e09-t19
+    changed several things at once in card.select, and both arms missed on dev. Its shorter
+    cards got worse, and the recording cannot say which change did that. Three of the changes
+    are worth a test of their own, on the golden set's next version, against the card.select
+    version dev uses by then.
+    **1. When an answers card stops** (the coach, 2026-12-26). It stops once its claim is
+    proved, even if more examples of the same proof follow. New reasons still go in. This is the
+    coach's rule and not a guess, so a miss sends the words back and not the rule. 1.4.0's
+    answers paragraph asks for every reason and piece of evidence. The coach has approved a
+    sentence in its place, locked in 1.7.0 and 1.8.0, but there it was never tried without the
+    examples. **It also pulls against the general rule,** which tells every card to run through
+    each reason, each piece of evidence and the consequence. v1-e09-t19 left that as it was. The
+    proposal says from its saved answers how far the two answers cards that ran on, `policy-003`
+    and `pf-026`, look like that conflict, and whether an answers card should be sent the
+    general rule in other words. No other type's text changes for it.
+    **2. The line on length, without the examples.** 1.4.0 says a card usually runs to 250 to
+    750 words, which fits half of the coach's dev cards. 1.8.0 replaced it, and with the
+    examples beside it the longer cards' F1 rose from 0.640 to 0.748, most of it from two impact
+    cards, while the shorter cards lost. The test shows what the line does alone. The coach's
+    ten real cuts under v1-e09-t42 say what to watch: six ran past the argument.
+    **3. Where a uniqueness card starts.** The coach's rule, in 1.6.0's paragraph, says it
+    starts where the first claim or warrant the card uses is made. On the one dev card it took
+    the cut to a later part of the article in all three samples. 1.6.0 differs from 1.4.0 in
+    nothing else, so it may need no new version. This part is recorded only if v1-e09-t39
+    brought at least four uniqueness cards to dev. If not, the report says that it still waits.
+    **The proposal** gives, for each of the three, the exact words, the version, the cards it
+    can change, what the saved answers already say, a pass rule and the cost, and says which to
+    record first. The rule reads the cards the change is for and, apart from them, the cards cut
+    right today, each with a limit in any one sample. Three samples, cuts only first. Arms that
+    pass alone are combined only in a recording of their own, since v1-e09-t19 showed that
+    changes don't add up. Held-out is recorded once, for one version, after the PM's go. The
+    coach reads any words not yet approved.
+    **Prod.** card.select 1.4.0 missed on prod's Sonnet 4.6 (v1-e09-t56), and that task tests no
+    other wording until v1-e09-t39's labels are in. The proposal says whether any of the three
+    is worth an arm there as well, since a rule can help on one model and not on the other.
+  priority: 3
+  constraints:
+    packages:
+      - prompts/card
+      - prompts/prompts.lock.json
+      - debate_core.application
+      - packages/debate_core/tests
+      - scripts/run_card_span_eval.py
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+      - config
+    forbidden:
+      - "A prompt, code or a recording before the PM's ruling on the proposal"
+      - "Two of the three changes in one arm before each has been read alone"
+      - "A score compared across versions of the golden set"
+      - "The pass rule changed after a recording"
+      - "A held-out card's text or answer opened, or words written from a held-out card's result"
+      - "A golden card's text or a close paraphrase of it in a prompt"
+      - "A limit or a rule in code that refuses or shortens a card"
+      - "A released prompt version changed, or a pin in config/promoted.yaml"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t39-more-golden-cards-are-repaired-and-added
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t19-few-shot-examples-for-select-and-markup
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives each change's words, version, pass rule and cost, says from saved
+        answers how the general rule and the coach's answers rule meet, and the PM rules
+        before anything is built.
+    - id: ac2
+      description: >-
+        Each ruled version differs from its base only in the text it tests, and other types
+        and a cut with no type render as before, by tests shown failing first.
+    - id: ac3
+      description: >-
+        Each ruled arm is recorded alone (operator) and read once against its committed
+        rule, with the paired result in docs/data, or the report says what it still waits
+        for.
+    - id: ac4
+      description: >-
+        The PM's ruling for each of the three is recorded. If none carries the coach's
+        answers rule into a prompt in use, the report says who owns that rule next.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The coach's rule for answers cards, the line on length and the uniqueness paragraph are each
+    tested alone on the golden set's next version.
+  goalRef:
+    name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+  graph:
+    nodes:
+      - id: three-rules-for-card-select-are-tested
+        kind: Task
+        name: Three rules tested alone
+        description: >-
+          The coach's rule for answers cards, the line on length and the uniqueness
+          paragraph are each tested alone on the golden set's next version.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Three rules tested alone checks pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, -k, select or selection]
+status:
+  phase: Pending

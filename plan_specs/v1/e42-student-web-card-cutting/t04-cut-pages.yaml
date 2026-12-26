@@ -78,6 +78,18 @@ spec:
     pinned. scripts/tub_deploy.sh does not ship that folder today; scripts/tub_cut_deploy.sh
     already does for the worker. This task makes tub_deploy.sh ship it, and its deploy refuses
     when the folder is missing.
+    (PM amendment 2026-12-26.) **Where types are offered, the student must choose one.**
+    card.select 1.4.0 and later cut by card type. 1.4.0 missed on prod's Sonnet 4.6 on
+    2026-12-26 (v1-e09-t56) and nothing typed is pinned there. If a typed version ever is, it
+    stands beside 1.1.0, and a cut with no type would still be 1.1.0's, which no student may
+    get. So where the environment has a typed version pinned, the type is no longer optional,
+    whatever the paragraphs above say: the form does not go without one, and the job service
+    refuses a request without one before any count or dollar is taken. The page says in a plain
+    line what each type proves, because a student may not know the words, and it never picks or
+    suggests one. Kritik is not offered until a pinned version guides it, and the page says that
+    such a card cannot be cut here yet. Where no typed version is pinned, as today, there is no
+    picker and nothing changes, so this task does not wait for v1-e09-t56 and tests cover both
+    cases.
     (PM amendment 2026-12-25, from the rulings on v1-e09-t44.) **Missing text.** After a cut,
     v1-e09-t44 compares the card's passage with the article's own page. It stores in the job
     record the kinds and counts of article text the card lacks, or that the card could not be
@@ -189,6 +201,12 @@ spec:
         card could not be or was not checked, and shows no warning for a card that lacks
         nothing. The copied and the downloaded card stay as they are. By tests shown failing
         first.
+    - id: ac9
+      description: >-
+        Where a typed version is pinned, a request with no type, or with one that is not
+        offered, is refused in plain words with nothing counted or charged, by the page and
+        by the job service, and each type offered has its plain line. Where none is pinned,
+        the page and the service behave as before. By tests shown failing first.
 status:
   phase: Pending
 ---

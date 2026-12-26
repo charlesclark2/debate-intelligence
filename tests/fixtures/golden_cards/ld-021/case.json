@@ -1,0 +1,30 @@
+{
+  "case_id": "ld-021",
+  "candidate_id": "ld-1d4a434ac3",
+  "event": "LD",
+  "season": "2025-26",
+  "source_type": "think tank",
+  "length_band": "short",
+  "omission_cut": true,
+  "coach_cut_and_reviewed_for_names": true,
+  "research_need": "Increases in government spending freaks out the Fed, triggering rate increases",
+  "source_link": "https://www.brookings.edu/blog/up-front/2017/01/26/the-hutchins-center-explains-fiscal-stimulus-and-the-fed/",
+  "parser_version": "2026.11.03-docx-9",
+  "imported_on": "2026-12-26",
+  "snapshot": {
+    "url": "https://www.brookings.edu/blog/up-front/2017/01/26/the-hutchins-center-explains-fiscal-stimulus-and-the-fed/",
+    "canonical_url": "https://www.brookings.edu/articles/the-hutchins-center-explains-fiscal-stimulus-and-the-fed/",
+    "final_url": "https://www.brookings.edu/articles/the-hutchins-center-explains-fiscal-stimulus-and-the-fed/",
+    "fetched_on": "2026-12-26",
+    "access_status": "ACCESSIBLE",
+    "provenance_mode": "PUBLISHER_RETRIEVED",
+    "raw_sha256": "a108387faa09aa65fc75831ce51921ad6471b5c7003ee2d7f0ec8231d242c98c",
+    "raw_byte_size": 197836,
+    "normalized_text_sha256": "2be12020b356bf1e3bb3b98c78883c2f746fd775b80ed167222995726f94ac0c",
+    "normalized_document_sha256": "e36c63ee6a3b8ef7b2633c45e3c67a6ad3d1e54b7dbe857a918fbdbf6cfca560",
+    "normalizer_version": "evidence-normalizer-v1",
+    "extractor_version": "trafilatura/html-2+trafilatura-2.3.1+readability-lxml-0.9+lxml-6.1.3",
+    "content_type": "text/html; charset=UTF-8",
+    "paragraph_count": 22
+  }
+}

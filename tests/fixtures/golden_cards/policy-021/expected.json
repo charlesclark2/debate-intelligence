@@ -1,0 +1,300 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "policy-021",
+  "tag": "No AFF Uniqueness – U.S. is acquiring Icebreakers from Finland ",
+  "cite": {
+    "short_cite": null,
+    "full_cite": "Malte Humpert. 6/30/2025 Senior Fellow and Founder of the Arctic Institute. High North News. “US Looking to Acquire ‘Fennica’ icebreaker from Finland, Order Several New Ones”. June 30, 2025. https://www.highnorthnews.com/en/us-looking-acquire-fennica-icebreaker-finland-order-several-new-ones"
+  },
+  "research_need": "No AFF Uniqueness – U.S. is acquiring Icebreakers from Finland ",
+  "segments": [
+    [
+      310,
+      2998
+    ]
+  ],
+  "spans": [
+    {
+      "start": 310,
+      "end": 319,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 310,
+      "end": 334,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 335,
+      "end": 342,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 335,
+      "end": 342,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 343,
+      "end": 383,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 343,
+      "end": 402,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 427,
+      "end": 458,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 465,
+      "end": 468,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 465,
+      "end": 480,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 481,
+      "end": 491,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 481,
+      "end": 500,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 501,
+      "end": 509,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 501,
+      "end": 535,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 536,
+      "end": 543,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 536,
+      "end": 543,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 544,
+      "end": 554,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 544,
+      "end": 555,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 568,
+      "end": 642,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 568,
+      "end": 643,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 920,
+      "end": 927,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 920,
+      "end": 927,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 994,
+      "end": 1010,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 994,
+      "end": 1018,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1019,
+      "end": 1026,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1019,
+      "end": 1026,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1027,
+      "end": 1037,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1027,
+      "end": 1045,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1046,
+      "end": 1100,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1046,
+      "end": 1106,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1107,
+      "end": 1138,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1107,
+      "end": 1139,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1433,
+      "end": 1515,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1516,
+      "end": 1571,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1626,
+      "end": 1687,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1756,
+      "end": 1837,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1839,
+      "end": 2020,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2394,
+      "end": 2399,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2394,
+      "end": 2399,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2400,
+      "end": 2410,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2400,
+      "end": 2447,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2448,
+      "end": 2490,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2448,
+      "end": 2490,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2491,
+      "end": 2516,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2491,
+      "end": 2516,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2517,
+      "end": 2536,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2517,
+      "end": 2569,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2590,
+      "end": 2694,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

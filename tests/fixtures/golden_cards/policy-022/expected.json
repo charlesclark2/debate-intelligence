@@ -1,0 +1,366 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "policy-022",
+  "tag": "ACA Subsidy cuts will be reversed - Dems will make a deal with Trump",
+  "cite": {
+    "short_cite": "Bell 11",
+    "full_cite": "Bell 11/10 - Allison Bell, Senior report at ThinkAdvisor and BenefitsPRO and former associate editor at National Underwriter Life & Health, \"Democrats Could Trade Drug Price Deal for ACA Subsidy Boost\", John & Rusty Report, November 11, 2026, https://jrreport.wordandbrown.com/2026/11/10/democrats-could-trade-drug-price-deal-for-aca-subsidy-boost/, Redacted"
+  },
+  "research_need": "ACA Subsidy cuts will be reversed - Dems will make a deal with Trump",
+  "segments": [
+    [
+      0,
+      2389
+    ]
+  ],
+  "spans": [
+    {
+      "start": 0,
+      "end": 98,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 160,
+      "end": 196,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 235,
+      "end": 266,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 269,
+      "end": 316,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 335,
+      "end": 434,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 453,
+      "end": 483,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 484,
+      "end": 505,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 484,
+      "end": 510,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 511,
+      "end": 523,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 511,
+      "end": 527,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 528,
+      "end": 537,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 528,
+      "end": 541,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 542,
+      "end": 548,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 542,
+      "end": 603,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 604,
+      "end": 615,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 604,
+      "end": 626,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 627,
+      "end": 644,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 627,
+      "end": 659,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 660,
+      "end": 664,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 660,
+      "end": 665,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 730,
+      "end": 821,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 822,
+      "end": 831,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 822,
+      "end": 848,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 849,
+      "end": 878,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 849,
+      "end": 879,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 894,
+      "end": 899,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 955,
+      "end": 1001,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1105,
+      "end": 1110,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1105,
+      "end": 1116,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1117,
+      "end": 1147,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1117,
+      "end": 1180,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1181,
+      "end": 1198,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1181,
+      "end": 1212,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1213,
+      "end": 1235,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1213,
+      "end": 1239,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1240,
+      "end": 1268,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1240,
+      "end": 1293,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1294,
+      "end": 1314,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1294,
+      "end": 1348,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1349,
+      "end": 1360,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1349,
+      "end": 1361,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1398,
+      "end": 1407,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1398,
+      "end": 1413,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1414,
+      "end": 1429,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1414,
+      "end": 1435,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1436,
+      "end": 1458,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1436,
+      "end": 1468,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1469,
+      "end": 1487,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1469,
+      "end": 1540,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1746,
+      "end": 1890,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1891,
+      "end": 1897,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1891,
+      "end": 1902,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1903,
+      "end": 1923,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1903,
+      "end": 2077,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2078,
+      "end": 2081,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2078,
+      "end": 2094,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2095,
+      "end": 2120,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2095,
+      "end": 2121,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

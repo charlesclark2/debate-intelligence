@@ -1,0 +1,168 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "policy-019",
+  "tag": "ACA Subsidies will return - insurance company perceptions prove",
+  "cite": {
+    "short_cite": "Schafer 11",
+    "full_cite": "Schafer 11/8 - Brett Schafer, Stock Market Analyst for Motley Fool covering consumer goods, financials, technology, and industrials, \"Obamacare Subsidies Lapsed. Here's Why Health Insurer Stocks Are Watching the New Congress\", Yahoo Finance, November 8, 2026, https://finance.yahoo.com/healthcare/articles/obamacare-subsidies-lapsed-heres-why-143500642.html?guccounter=1, Redacted"
+  },
+  "research_need": "ACA Subsidies will return - insurance company perceptions prove",
+  "segments": [
+    [
+      723,
+      1785
+    ]
+  ],
+  "spans": [
+    {
+      "start": 723,
+      "end": 734,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 735,
+      "end": 760,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 735,
+      "end": 768,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 879,
+      "end": 963,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1000,
+      "end": 1036,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1000,
+      "end": 1046,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1047,
+      "end": 1053,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1047,
+      "end": 1053,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1099,
+      "end": 1112,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1099,
+      "end": 1121,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1122,
+      "end": 1131,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1122,
+      "end": 1155,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1195,
+      "end": 1200,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1201,
+      "end": 1204,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1201,
+      "end": 1209,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1210,
+      "end": 1243,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1210,
+      "end": 1244,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1256,
+      "end": 1265,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1256,
+      "end": 1281,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1282,
+      "end": 1318,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1282,
+      "end": 1318,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1345,
+      "end": 1444,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1446,
+      "end": 1450,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1451,
+      "end": 1473,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1451,
+      "end": 1507,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

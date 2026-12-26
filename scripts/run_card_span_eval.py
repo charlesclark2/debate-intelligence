@@ -150,6 +150,12 @@ labelled `card.markup` version underlines to its whole sentence, after the answe
 the same, so one recording's answers are scored either way. The report is named `<name>__whole-sentences`
 before any sample's suffix, and its run says so (`run.whole_sentences`), which `--as-recorded` reads.
 
+**A look that labels what it passes** (`--extend-version 2.0.0`, v1-e09-t56) is given only to a cut
+`card.select` 1.1.0 named as one passage. With `--cuts-only`, `--from-coachs-cuts` gives it each dev card cut
+exactly where the coach cut it instead: `card.select` is not asked, and the report is `<name>__coachs-cuts`.
+Each of those cuts is right already, so whatever the look changes is harm.
+`python -m tests.evals.card_spans.short_cut_rule` judges both reports.
+
 **A trim of each joined cut** (`--trim-version V`, v1-e09-t56). A cut whose `card.select` 1.1.0 answer named
 several passages is shown to `card.trim`, which can only shorten it at its two ends; every other cut is left
 as it is and nothing is asked. All else is as for a second look: `--cuts-only`, `--reuse`, one step paid for
@@ -183,6 +189,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from functools import partial
 from pathlib import Path
 from typing import Any, Final
 
@@ -240,7 +247,7 @@ from tests.evals.card_spans.runner import (  # noqa: E402
     select_groups,
 )
 from tests.evals.card_spans.second_look import cuts_report, run_second_looks  # noqa: E402
-from tests.evals.card_spans.second_look_rule import CUTS_FORMAT  # noqa: E402
+from tests.evals.card_spans.second_look_rule import CUTS_FORMAT, THE_COACHS  # noqa: E402
 from tests.evals.card_spans.select_cuts import run_select_cuts, select_cuts_report  # noqa: E402
 from tests.evals.card_spans.select_cuts import summary as select_cuts_summary  # noqa: E402
 from tests.evals.card_spans.worked_examples_rule import SELECT_CUTS_FORMAT  # noqa: E402
@@ -248,7 +255,9 @@ from tests.evals.card_spans.worked_examples_rule import SELECT_CUTS_FORMAT  # no
 from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
     CARD_SELECT_VERSION,
+    EXTEND_LABELS_FROM_VERSION,
     SECOND_STEP_SELECT_VERSION,
+    labels_what_it_passes,
     markup_sentence_rule,
     markup_snap_and_merge_revision,
     takes_card_type,
@@ -320,6 +329,8 @@ WHOLE_SENTENCES_SUFFIX: Final = "__whole-sentences"
 """What the name of a report whose underlining code grew to whole sentences adds (v1-e09-t45)."""
 NO_CARD_TYPES_SUFFIX: Final = "__no-types"
 """What the name of a report cut with no card type, at a version that reads one, adds (v1-e09-t34)."""
+COACHS_CUTS_SUFFIX: Final = "__coachs-cuts"
+"""What the name of a report of looks at the coach's own cuts adds, in the same place (v1-e09-t56)."""
 CUTS_SUFFIX: Final = "__cuts"
 """What the name of a cuts report adds, after any sample's: `<name>__cuts` (v1-e09-t46)."""
 SAMPLE_SUFFIX: Final = "__sample-"
@@ -376,6 +387,12 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         metavar="CASE-ID",
         help="with --cuts-only and neither --extend-version nor --trim-version: cut this card alone, and "
         "name it in the report (v1-e09-t19); may be given more than once",
+    )
+    parser.add_argument(
+        "--from-coachs-cuts",
+        action="store_true",
+        help="with --cuts-only and an --extend-version that labels what it passes: look again at each dev "
+        "card cut where the coach cut it, and write <name>__coachs-cuts (v1-e09-t56)",
     )
     parser.add_argument(
         "--trim-version",
@@ -799,12 +816,16 @@ def _check_released(registry: PromptRegistry, prompt_id: str, version: str) -> N
         )
 
 
-def _prompt_ids(versions: PromptVersions, *, cuts_only: bool = False) -> tuple[str, ...]:
+def _prompt_ids(
+    versions: PromptVersions, *, cuts_only: bool = False, coachs_cuts: bool = False
+) -> tuple[str, ...]:
     """The prompts a run with `versions` may call, in the order a cut calls them."""
     select, markup, repair = PROMPT_IDS
     step = _step_of(versions.extend, versions.trim)
     if step is None:
         return (select, repair) if cuts_only else PROMPT_IDS
+    if coachs_cuts:
+        return (step, repair)
     return (select, step, repair) if cuts_only else (select, step, markup, repair)
 
 
@@ -817,7 +838,7 @@ def _step_of(extend: str | None, trim: str | None) -> str | None:
 
 
 def _prompts(
-    registry: PromptRegistry, versions: PromptVersions, *, cuts_only: bool = False
+    registry: PromptRegistry, versions: PromptVersions, *, cuts_only: bool = False, coachs_cuts: bool = False
 ) -> list[dict[str, str]]:
     """The prompts a run with `versions` cuts with, each named by the exact version it asks for.
 
@@ -833,7 +854,7 @@ def _prompts(
     }
     return [
         _prompt(registry, prompt_id, str(asked[prompt_id]))
-        for prompt_id in _prompt_ids(versions, cuts_only=cuts_only)
+        for prompt_id in _prompt_ids(versions, cuts_only=cuts_only, coachs_cuts=coachs_cuts)
     ]
 
 
@@ -1230,6 +1251,19 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             f"--trim-version is for the cuts of card.select {SECOND_STEP_SELECT_VERSION}, not "
             f"{arguments.select_version}"
         )
+    labelled = arguments.extend_version is not None and labels_what_it_passes(arguments.extend_version)
+    if labelled and arguments.select_version != SECOND_STEP_SELECT_VERSION:
+        raise SetupError(
+            f"--extend-version {arguments.extend_version} is for the cuts of card.select "
+            f"{SECOND_STEP_SELECT_VERSION}, not {arguments.select_version}"
+        )
+    if arguments.from_coachs_cuts and not (labelled and arguments.cuts_only):
+        raise SetupError(
+            "--from-coachs-cuts needs --cuts-only and an --extend-version from "
+            f"{EXTEND_LABELS_FROM_VERSION} on"
+        )
+    if arguments.from_coachs_cuts and arguments.split != splits.DEV:
+        raise SetupError(f"--from-coachs-cuts reads dev cards alone, not the {arguments.split} split")
     step = _step_of(arguments.extend_version, arguments.trim_version)
     if arguments.only_card and (not arguments.cuts_only or step is not None):
         raise SetupError("--only-card is for --cuts-only without --extend-version or --trim-version")
@@ -1269,8 +1303,10 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             extend=arguments.extend_version,
             trim=arguments.trim_version,
         )
-        prompts = _prompts(registry, versions, cuts_only=arguments.cuts_only)
-    prompt_ids = _prompt_ids(versions, cuts_only=arguments.cuts_only)
+        prompts = _prompts(
+            registry, versions, cuts_only=arguments.cuts_only, coachs_cuts=arguments.from_coachs_cuts
+        )
+    prompt_ids = _prompt_ids(versions, cuts_only=arguments.cuts_only, coachs_cuts=arguments.from_coachs_cuts)
     if as_recorded is not None:
         route = dict(as_recorded.route)
         prompt_routes = {prompt_id: dict(fields) for prompt_id, fields in as_recorded.prompt_routes.items()}
@@ -1320,8 +1356,13 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
 
     if arguments.cuts_only:
         select_alone = _step_of(versions.extend, versions.trim) is None
+        run_cuts = (
+            run_select_cuts
+            if select_alone
+            else partial(run_second_looks, from_the_coachs_cuts=arguments.from_coachs_cuts)
+        )
         rows, calls = asyncio.run(
-            (run_select_cuts if select_alone else run_second_looks)(
+            run_cuts(
                 groups,
                 assignments,
                 router=router,
@@ -1347,6 +1388,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
                 RUN_KEY: golden_set,
                 **({"card_types": NO_CARD_TYPES} if arguments.no_card_types else {}),
                 **({"only_cards": sorted(arguments.only_card)} if arguments.only_card else {}),
+                **({"first_cuts": THE_COACHS} if arguments.from_coachs_cuts else {}),
             },
             prompts=prompts,
             route=route,
@@ -1355,7 +1397,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         )
         model = stem_model(route, prompt_routes, prompt_ids)
         only = "".join(f"__{card}" for card in sorted(arguments.only_card))
-        stem = _stem(arguments, prompts, model, golden_set) + only + CUTS_SUFFIX
+        suffix = COACHS_CUTS_SUFFIX if arguments.from_coachs_cuts else CUTS_SUFFIX
+        stem = _stem(arguments, prompts, model, golden_set) + only + suffix
         return _write_cuts(arguments, detail_root / stem / RECORD_REPORT_NAME, stem, report, reusing)
 
     runs, calls = asyncio.run(
@@ -1542,10 +1585,17 @@ def _write_cuts(
             print(f"{stem}: {reusing.summary()}")
         return 0
     totals, cards = report["totals"], report["cards"]
-    trims = any("asked" in card for card in cards)
+    trims = any(prompt["prompt_id"] == CARD_TRIM_PROMPT_ID for prompt in report["prompts"])
     asked = sum(1 for card in cards if card.get("asked", True))
     changed = sum(1 for card in cards if card["paragraphs_before"] or card["paragraphs_after"])
-    change = f"{changed} of {asked} joined cuts shortened" if trims else f"{changed} lengthened"
+    if trims:
+        change = f"{changed} of {asked} joined cuts shortened"
+    elif any("stopped_at_a_label" in card for card in cards):
+        looked = "of the coach's own cuts" if "first_cuts" in report["run"] else "cuts of one passage"
+        stopped = sum(1 for card in cards if card["stopped_at_a_label"])
+        change = f"{changed} of {asked} {looked} lengthened, {stopped} stopped at a label"
+    else:
+        change = f"{changed} lengthened"
     cost = "unknown" if totals["cost_usd"] is None else f"${totals['cost_usd']:.4f}"
     print(
         f"{stem}: {totals['cards']} cards, {change}, "

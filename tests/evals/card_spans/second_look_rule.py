@@ -57,6 +57,7 @@ __all__ = [
     "CUTS_FORMAT",
     "LONGER",
     "SHORTER",
+    "THE_COACHS",
     "Condition",
     "CutFigures",
     "Figure",
@@ -70,6 +71,8 @@ __all__ = [
 ]
 
 CUTS_FORMAT: Final = "card-span-cuts-report/1"
+THE_COACHS: Final = "the coach's"
+"""What a cuts report's run names as its `first_cuts` when they were the coach's own (v1-e09-t56)."""
 
 LONGER: Final = frozenset(
     {

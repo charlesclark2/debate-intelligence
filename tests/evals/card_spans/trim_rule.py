@@ -31,18 +31,31 @@ Counts, scores and case ids only:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from statistics import fmean
-from typing import Any, Final
+from typing import Final
 
 from tests.evals.card_spans.corpus import SetupError
-from tests.evals.card_spans.golden_set import golden_set_of
-from tests.evals.card_spans.metrics import f1, ratio
-from tests.evals.card_spans.second_look_rule import CUTS_FORMAT, Condition, Figure
+from tests.evals.card_spans.cuts_reports import (
+    BASELINE,
+    SAMPLES,
+    MarkedFigures,
+    Report,
+    Row,
+    averaged,
+    card_of,
+    check_from_the_saved_cuts,
+    check_samples,
+    condition_table,
+    every_row,
+    f1_of,
+    inside_of,
+    marked_figures,
+    read_report,
+)
+from tests.evals.card_spans.second_look_rule import Condition, Figure
 
 __all__ = [
     "BASELINE",
@@ -57,29 +70,17 @@ __all__ = [
     "marked_figures",
 ]
 
-BASELINE: Final = (
-    Path(__file__).resolve().parents[1]
-    / "baselines"
-    / "card_spans"
-    / "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2.json"
-)
-"""The committed report of the saved cuts every sample starts from."""
-
 JOINED: Final = frozenset({"ld-006", "ld-009", "ld-017", "pf-008", "pf-024", "pf-026", "pf-027", "pf-033"})
 """The dev cards whose saved 1.1.0 answer names several passages: the only ones a trim is asked about."""
 
 HOLD_MOST_OF_THE_TEXT: Final = frozenset({"pf-027", "pf-033"})
 """The two joined cards the gain is also given without, and never judged without."""
 
-SAMPLES: Final = 3
 F1_RISE: Final = 0.03
 LD_F1_FALL: Final = 0.02
 OUTSIDE_LEFT: Final = 0.5
 INSIDE_FALL: Final = 0.05
 UNDERLINE_RECALL_FALL: Final = 0.02
-
-type Row = Mapping[str, Any]
-type Report = Mapping[str, Any]
 
 
 @dataclass(frozen=True)
@@ -92,15 +93,6 @@ class CutFigures:
     """Scored characters outside the coach's cards, summed over the joined cuts of one sample."""
     joined_inside: Figure
     broken_cuts: int
-
-
-@dataclass(frozen=True)
-class MarkedFigures:
-    """What the rest of 5, and 6, read once the cuts are marked up."""
-
-    underline_recall: Figure
-    refused_cards: int
-    unsupported_cards: int
 
 
 def judge_cuts(cuts: CutFigures) -> tuple[Condition, ...]:
@@ -157,133 +149,27 @@ def judge_marked(marked: MarkedFigures) -> tuple[Condition, ...]:
 # --------------------------------------------------------------------------------------------
 
 
-def _card(row: Row) -> str:
-    return "/".join(row["case_ids"])
-
-
-def _f1(counts: Mapping[str, int]) -> float:
-    both = counts["selection_both"]
-    return f1(ratio(both, counts["selection_model"]), ratio(both, counts["selection_coach"]))
-
-
-def _inside(counts: Mapping[str, int]) -> float:
-    return ratio(counts["underline_coach_in_selection"], counts["underline_coach"])
-
-
 def _outside(counts: Mapping[str, int]) -> int:
     return counts["selection_model"] - counts["selection_both"]
 
 
-def _dev_rows(report: Report) -> dict[str, Row]:
-    return {_card(row): row for row in report["cards"] if row["split"] == "dev"}
-
-
-def _samples(reports: Mapping[str, Report], what: str) -> None:
-    """Refuse anything but three recordings: one report given twice would be averaged as two samples."""
-    numbers = [report["run"].get("sample") for report in reports.values()]
-    if len(reports) != SAMPLES or None in numbers or len(set(numbers)) != SAMPLES:
-        raise SetupError(f"the rule reads {SAMPLES} {what} of different samples, not samples {numbers}")
-
-
-def _check_from_the_saved_cuts(baseline: Report, cuts: Mapping[str, Report]) -> None:
-    """Refuse a report that did not start from the saved cuts, on the same cards and golden set."""
-    saved = _dev_rows(baseline)
-    for name, report in cuts.items():
-        if report.get("format") != CUTS_FORMAT:
-            raise SetupError(f"{name} is not a cuts report")
-        if golden_set_of(report) != golden_set_of(baseline):
-            raise SetupError(f"{name} was scored on another golden set than the saved cuts")
-        rows = _dev_rows(report)
-        if rows.keys() != saved.keys():
-            raise SetupError(f"{name} does not hold every dev card")
-        moved = sorted(
-            card
-            for card, row in rows.items()
-            if any(
-                row["first_cut"][count] != saved[card]["counts"][count]
-                for count in ("selection_both", "selection_model", "underline_coach_in_selection")
-            )
-        )
-        if moved:
-            raise SetupError(f"{name} did not start from the saved cuts: {', '.join(moved)}")
-        asked = {card for card, row in rows.items() if row.get("asked")}
-        if asked != JOINED:
-            raise SetupError(
-                f"{name} asked about {', '.join(sorted(asked)) or 'no cut'}, not the "
-                f"{len(JOINED)} joined cuts"
-            )
-
-
-def _rows(cuts: Mapping[str, Report]) -> list[Row]:
-    return [row for report in cuts.values() for row in _dev_rows(report).values()]
-
-
-def _figure(
-    rows: Sequence[Row], score: Callable[[Mapping[str, int]], float], chosen: Callable[[Row], bool]
-) -> Figure:
-    held = [row for row in rows if chosen(row)]
-    return Figure(fmean(score(row["first_cut"]) for row in held), fmean(score(row["cut"]) for row in held))
-
-
 def _joined(row: Row) -> bool:
-    return _card(row) in JOINED
+    return card_of(row) in JOINED
 
 
 def cut_figures(baseline: Report, cuts: Mapping[str, Report]) -> CutFigures:
     """Three dev cuts reports, as what the conditions read."""
-    _samples(cuts, "cuts reports")
-    _check_from_the_saved_cuts(baseline, cuts)
-    rows = _rows(cuts)
-    outside = _figure(rows, _outside, _joined)
+    check_samples(cuts, "cuts reports")
+    check_from_the_saved_cuts(baseline, cuts, JOINED, "joined cuts")
+    rows = every_row(cuts)
+    outside = averaged(rows, _outside, _joined)
     return CutFigures(
-        f1=_figure(rows, _f1, lambda _: True),
-        ld_f1=_figure(rows, _f1, lambda row: row["event"] == "LD"),
+        f1=averaged(rows, f1_of, lambda _: True),
+        ld_f1=averaged(rows, f1_of, lambda row: row["event"] == "LD"),
         joined_outside=Figure(outside.before * len(JOINED), outside.after * len(JOINED)),
-        joined_inside=_figure(rows, _inside, _joined),
+        joined_inside=averaged(rows, inside_of, _joined),
         broken_cuts=sum(1 for row in rows if not row["one_passage"]),
     )
-
-
-def marked_figures(
-    marked_baseline: Report, cuts: Mapping[str, Report], marked: Mapping[str, Report]
-) -> MarkedFigures:
-    """The ordinary reports of the same three samples, which must mark up exactly the cuts trimmed."""
-    _samples(marked, "marked reports")
-    pinned = _markup(marked_baseline)
-    held = {
-        (report["run"]["sample"], card): row
-        for report in cuts.values()
-        for card, row in _dev_rows(report).items()
-    }
-    rows: dict[tuple[Any, str], Row] = {}
-    for name, report in marked.items():
-        if _markup(report) != pinned:
-            raise SetupError(f"{name} was marked up with card.markup {_markup(report)}, not {pinned}")
-        rows |= {(report["run"]["sample"], card): row for card, row in _dev_rows(report).items()}
-    other = sorted(
-        f"{card} sample {sample}"
-        for (sample, card), row in rows.items()
-        if (sample, card) not in held
-        or (
-            not row["refused"]
-            and row["counts"]["selection_model"] != held[sample, card]["cut"]["selection_model"]
-        )
-    )
-    if other or rows.keys() != held.keys():
-        raise SetupError(f"the marked reports are not of the cuts that were trimmed: {', '.join(other)}")
-    before = _dev_rows(marked_baseline).values()
-    return MarkedFigures(
-        underline_recall=Figure(
-            fmean(row["scores"]["underline_recall"] for row in before),
-            fmean(row["scores"]["underline_recall"] for row in rows.values()),
-        ),
-        refused_cards=sum(1 for row in rows.values() if row["refused"]),
-        unsupported_cards=sum(1 for row in rows.values() if row["unsupported"]),
-    )
-
-
-def _markup(report: Report) -> str:
-    return next(str(one["version"]) for one in report["prompts"] if one["prompt_id"] == "card.markup")
 
 
 # --------------------------------------------------------------------------------------------
@@ -294,24 +180,24 @@ def _markup(report: Report) -> str:
 def reported(cuts: Mapping[str, Report]) -> list[str]:
     """The gain with and without the two cards that hold most of the text, each joined card, and the answers
     that could not be used. None is judged."""
-    rows = _rows(cuts)
+    rows = every_row(cuts)
     named = " and ".join(sorted(HOLD_MOST_OF_THE_TEXT))
-    without = _figure(rows, _f1, lambda row: _card(row) not in HOLD_MOST_OF_THE_TEXT)
+    without = averaged(rows, f1_of, lambda row: card_of(row) not in HOLD_MOST_OF_THE_TEXT)
     lines = [
         "| Reported, not judged | Selection F1 |",
         "|---|---|",
-        f"| All 20 cards | {_figure(rows, _f1, lambda _: True)} |",
+        f"| All 20 cards | {averaged(rows, f1_of, lambda _: True)} |",
         f"| Without {named} | {without} |",
         "",
         "| Joined card | Words | Inside | F1 |",
         "|---|---|---|---|",
     ]
     for card in sorted(JOINED):
-        held = [row for row in rows if _card(row) == card]
+        held = [row for row in rows if card_of(row) == card]
         words = "/".join(str(row["cut"]["words"]) for row in held)
         lines.append(
             f"| `{card}` | {held[0]['first_cut']['words']} to {words} | "
-            f"{_figure(held, _inside, lambda _: True)} | {_figure(held, _f1, lambda _: True)} |"
+            f"{averaged(held, inside_of, lambda _: True)} | {averaged(held, f1_of, lambda _: True)} |"
         )
     asked = [row for row in rows if row["asked"]]
     unusable = sum(1 for row in asked if not row["usable"])
@@ -325,23 +211,6 @@ def reported(cuts: Mapping[str, Report]) -> list[str]:
     return lines
 
 
-def _table(conditions: Sequence[Condition]) -> str:
-    return "\n".join(
-        [
-            "| | Asks | Figure | Holds |",
-            "|---|---|---|---|",
-            *(
-                f"| {one.number} | {one.asks} | {one.figure} | {'yes' if one.holds else 'no'} |"
-                for one in conditions
-            ),
-        ]
-    )
-
-
-def _read(path: Path) -> dict[str, Any]:
-    return json.loads(path.expanduser().read_text(encoding="utf-8"))
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0] if __doc__ else None)
     parser.add_argument("--cuts", nargs="+", type=Path, required=True, metavar="CUTS-REPORT")
@@ -351,17 +220,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if bool(arguments.marked) != (arguments.marked_baseline is not None):
             raise SetupError("--marked and --marked-baseline are given together")
-        cuts = {str(path): _read(path) for path in arguments.cuts}
-        conditions = judge_cuts(cut_figures(_read(BASELINE), cuts))
+        cuts = {str(path): read_report(path) for path in arguments.cuts}
+        conditions = judge_cuts(cut_figures(read_report(BASELINE), cuts))
         if arguments.marked:
-            marked = {str(path): _read(path) for path in arguments.marked}
-            figures = marked_figures(_read(arguments.marked_baseline), cuts, marked)
+            marked = {str(path): read_report(path) for path in arguments.marked}
+            figures = marked_figures(read_report(arguments.marked_baseline), cuts, marked)
             conditions = (*conditions, *judge_marked(figures))
     except (OSError, SetupError, ValueError) as problem:
         print(f"trim_rule: {problem}", file=sys.stderr)
         return 2
     holds = "yes" if all(one.holds for one in conditions) else "no"
-    print(_table(conditions))
+    print(condition_table(conditions))
     print(f"\n{'Passes on dev' if arguments.marked else 'To be marked up'}: {holds}\n")
     print("\n".join(reported(cuts)))
     return 0

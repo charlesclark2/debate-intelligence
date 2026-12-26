@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t39-more-golden-cards-are-repaired-and-added.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t39-more-golden-cards-are-repaired-and-added.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t39-more-golden-cards-are-repaired-and-added` |
-| Session status | PARTIAL |
+| Session status | COMPLETE |
 
 ## Summary
 
@@ -14,28 +14,32 @@
 added, each on the coach's word. Dev has four uniqueness cards, up from one, and held-out has four, up from two. The
 split was committed before any score on the new cards. No model was called and nothing was recorded.
 
-Saved answers are scored again for the five cards whose labels alone changed, and the recordings still needed are priced
-by the guard: about $1.52 for dev's state on the dev split and $2.20 to $2.70 for prod's, three samples each. The PM approved both, with
-their caps, and ruled that they belong to this task.
+**Version 3's baselines are recorded and committed:** dev's state on the dev split and prod's on both, three samples each, for $3.51. Every replay reproduces,
+no card was refused, and no text was unsupported. [The results](#version-3s-results), [the proposed floors](#the-floors-proposed-for-version-3) and
+[the gate check](#the-gate-check) are below. No promoted report, floor, pin or prompt changed.
 
-**The task waits for the coach's two recordings.** The Goal stays InProgress. This branch merges only when the PM says, after `v1-e09-t58`'s six answers
-on version 2 are recorded and the next promotion to `main` has merged. [The cite check](#the-cite-check-the-pm-asked-for) found 12 public cites with a cutter's mark,
-which a separate pull request takes out.
+**A promotion that carries version 3 and changes no card prompt or pin passes the gate, once `main` holds dev's pins.** It fails against `main` as it is today, which
+is why this branch waits.
+
+**One finding for the PM: chance alone can fail the gate.** Prod's third sample fails against its first, with the same prompts and model.
+
+**This branch merges only when the PM says,** after `v1-e09-t58`'s six answers on version 2 are recorded and the next promotion to `main` has merged.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `more-golden-cards-are-repaired-and-added` | Done but for the recordings, which the PM rules on | Version 3 is listed, with its rescored figures and its recordings priced |
+| `more-golden-cards-are-repaired-and-added` | Done | Version 3 is listed, its saved answers are scored again, and its baselines are recorded |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's rulings and the list of cards, before any fixture changes | PASS | The four repairs and the cards to add were recorded in `47fefc7`, before any fixture changed. `ld-013`'s tag, the 14 questioned cards and the second round were each recorded before their own change. Every added card has the coach's own yes that the coach cut or re-cut it |
-| ac2: the repairs and cards are in the next version, and the tests pass | PASS | `import_golden_card.py check --snapshots` → snapshots verified 42 of 42, evidence reproduced 42 of 42, clean. `label_golden_card.py --render-expected --check` → 42 compared, differ 0. The split and type of each new card are in `split.json` and `card_types.json`; all eleven grade selection and underlining. Tests: the next row and the affected set |
-| ac3: the rescored figures and the recordings needed are in `docs/data` | PASS | [`docs/data/golden-set-versions.md`](../data/golden-set-versions.md#version-3) |
-| Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | PASS | `616 passed in 8.96s` |
+| ac1: the coach's rulings and the list of cards, before any fixture changes | PASS | The four repairs and the cards to add were recorded in a commit of their own ("Record the coach's rulings of 2026-12-26 on the golden cards, by case id"), before any fixture changed. `ld-013`'s tag, the 14 questioned cards and the second round were each recorded before their own change. Every added card has the coach's own yes that the coach cut or re-cut it |
+| ac2: the repairs and cards are in the next version, and the tests pass | PASS | `import_golden_card.py check --snapshots` → snapshots verified 42 of 42, evidence reproduced 42 of 42, clean. `label_golden_card.py --render-expected --check` → 42 compared, differ 0. The split and type of each new card are in `split.json` and `card_types.json`; all eleven grade selection and underlining. Tests: the last row and the affected set |
+| ac3: the rescored figures and the recordings needed are in `docs/data` | PASS | [`docs/data/golden-set-versions.md`](../data/golden-set-versions.md#version-3), with the recordings now made and [what is still needed](../data/golden-set-versions.md#what-version-3-still-needs) |
+| ac4: the key for pasted website lines refuses, by tests shown failing first, and the coach approved the lines | PASS | `test_a_website_line_is_not_removed` holds both refusals, and failed first against a version that refused nothing. `test_the_named_website_lines_come_out_and_the_marks_on_what_stays_do_not_move` compares the underlining and highlighting. The coach's yes to each card's exact lines was recorded in the commit "Record the coach's second-round answers", before the one that imported them |
+| Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | PASS | `@NODE@` |
 
 ## Files changed
 
@@ -48,7 +52,9 @@ which a separate pull request takes out.
 | `split.json`, `card_types.json`, `golden_sets/versions.json` in `tests/evals/card_spans/` | Version 3 |
 | `tests/evals/card_spans/label_effect.py` | Takes the two versions to compare; it read version 1's reports alone |
 | `second_look.py`, `worked_examples_rule.py` in `tests/evals/card_spans/` | `ld-016`'s old ruled end is retired |
-| `docs/data/golden-set-versions.md` | Version 3's changes, the labels' effect, and the recordings still needed |
+| Six reports in `tests/evals/baselines/card_spans/` | Version 3's baselines: dev's state, samples 4 to 6, and prod's, samples 1 to 3 |
+| `docs/data/golden-set-versions.md` | Version 3's changes, the labels' effect, the baselines, the proposed floors and the costs |
+| `docs/data/card-span-committed-reports.md`, `tests/evals/card_spans/test_card_span_runner.py` | The six reports are listed, and each reproduces |
 | `tests/fixtures/golden_cards/README.md` | Version 3 is current, what changed, and the two new repair keys |
 | `tests/golden/test_repair_golden_card.py`, `tests/evals/card_spans/test_golden_versions.py` | Their tests |
 | `tests/evals/card_spans/test_second_look_rule.py`, `tests/golden/test_docx_goldens.py` | Two tests that read a card the repairs changed |
@@ -82,14 +88,21 @@ the nine because the repair went through. After the refusals: 50 passed. Eight p
 card moved, an old card given another type, and the label-effect tool reading reports of every version. Three tests that pinned
 version 2 as current now name version 3, one of them the promotion check's: prod's baseline and floors are still version 2's.
 
-**The closing checks, 2026-12-26, on the branch as it is on dev that day:**
+**The six reports** needed no new test. They are six more rows of the table that three existing tests read, and the test that lists every committed report failed until
+they were in it.
+
+**The closing checks, 2026-12-26, on dev as it is at `3a7260a`:**
 
 | Check | Result |
 |---|---|
-| The affected set, `affected_tests.py --run --slow` | 168 test files, 5,681 passed in 184 s; 13 slow tests passed |
-| Left to the pull request's CI | 6 files, 29 tests: `tests/smoke` and the CLI's `bucket_mode` |
-| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | clean; 0 errors; 24 contracts kept |
-| `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | OK |
+| The affected set, `affected_tests.py --run --slow` | @AFF@ |
+| Left to the pull request's CI | @CI@ |
+| `tests/golden` and `tests/evals/card_spans`, whole | @GOLD@ |
+| `import_golden_card.py check --snapshots` | verified 42 of 42, reproduced 42 of 42, clean |
+| `label_golden_card.py --render-expected --check` | 42 compared, differ 0 |
+| Every report that should replay, from its saved answers | 41 of 41 reproduce |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | @LINT@ |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py` | @DOCS@ |
 
 ## Deviations from the spec
 
@@ -116,6 +129,7 @@ version 2 as current now name version 3, one of them the promotion check's: prod
    It now says that the baseline and floors are version 2's while version 3 is current.
 7. **`v1-e09-t46`'s three arms were not scored again.** The spec allows it at no cost, but that task is closed and the spec says that the figures could not
    be a pass.
+8. **`extend` adds words only after a card.** The amended spec also allows words directly before it. No repair needs that, so the key refuses it, and a test says so.
 
 ## Decisions and assumptions
 
@@ -183,17 +197,27 @@ run by a different session. What was done about them, and about the other scores
 
 * **The rows are gone from the branch.** `ls-remote`, GitHub's pull requests and GitHub's own lookup of the three commits all showed that the branch had never been
   pushed. Then I took the rows, and nothing else, out of each commit that held them. The tree at the tip is the same before and after (`b005957321f5`), and none of
-  the branch's 17 commits holds a row. `7621761` is now `5d1d53a`, `b138d68` is `d77645b` and `5c32847` is `070aa50`.
+  the branch's 17 commits holds a row. `7621761` is now `5d1d53a`, `b138d68` is `d77645b` and `5c32847` is `070aa50`. The sync onto dev has since given every commit here a new id.
 * **My price rehearsals had scored all 15 held-out cards,** in four scratch folders. They are deleted, and nobody opened them. The scratch file with `pf-001`'s rows
   is deleted too.
 * **From now on a price rehearsal never scores a held-out card.** Dev's price was taken again on the dev split alone.
 
-### The cite check the PM asked for
+### The sync, and the cutters' marks
+
+* **`v1-e09-t66` took the marks out on dev,** from 13 cards: the 12 below, and `ld-003`, whose cite ended in one my check did not find.
+* **The sync had the six conflicts the PM named and no other:** `expected.docx` and `team-card.docx` of `ld-003`, `pf-010` and `pf-026`. For those three cards all three
+  files are this branch's own. The PM's script then took the mark out of each, `ok True` three times, and the three documents were rendered again.
+* **No cite holds a mark now.** The importer's rule, as dev widened it, finds none in the 48 cites of both sets, the 11 new cards among them. Two of the new cards end
+  in `Redacted`.
+* **Version 3's two digests have not changed,** computed again from the files after the sync.
+* **A second, smaller sync** took in the PM's batch 2026-12-26j. It changes specs only, this task's among them.
+
+### The cite check that stopped the session
 
 A script read all 48 cites in the two golden sets, in both files that hold each one, and printed shapes and ids only. The words themselves are in no file and no message of mine.
 
 * **A mark after a comma: none.** The two found at import are already `Redacted`.
-* **Another shape: 10 cards, all public now.** Their cites end in a word or letters after the closing bracket or the link: `ld-006`, `ld-009`, `pf-004`,
+* **Another shape: 10 cards, all public then.** Their cites end in a word or letters after the closing bracket or the link: `ld-006`, `ld-009`, `pf-004`,
   `pf-008`, `pf-010`, `pf-011`, `pf-026`, `pf-027`, `pf-035` and `policy-015`. In `ld-009`, `pf-004`, `pf-011`, `pf-026` and `pf-027` the word is in the computer's
   list of names, though `ld-009`'s is an ordinary word too. `pf-008`'s stands behind `//`, the team's own form for a mark, and is longer than the importer's rule looks for.
 * **Two more to look at:** `pf-021` has two lower-case letters inside its closing bracket, and `pf-024` has a symbol there.
@@ -315,7 +339,7 @@ With `pf-027`, dev has three uniqueness cards and held-out has four.
 
 The coach's ruling on the two open types, 2026-12-26: `ld-0e49455ef4` and `ld-90da7f5266` are a kritik aff's
 answers to the negative's kritiks, so they are answers cards. Neither page could be saved, so neither joins, and
-version 3 has no kritik card.
+version 3 had no kritik card until the second round.
 
 ### New cards
 
@@ -353,7 +377,69 @@ answers, the rule is applied to all four answers cards together. A card whose pa
 out and the rule is applied to the rest, still before any score. `pf-5bf7ae539d` and `ld-90da7f5266` are
 the likeliest to drop out, judging by the site.
 
-### Recordings version 3 needs, priced by the guard
+### Version 3's results
+
+The operator recorded both blocks on 2026-12-26. Each figure is the mean per card. The full tables are in
+[`docs/data`](../data/golden-set-versions.md#version-3s-baselines). I read them from the committed reports, and opened no held-out card's text or answer.
+
+**Prod's state,** card.select 1.1.0 and card.markup 2.0.0 on Sonnet 4.6. The 27 cards that were not asked again hold one saved answer in all three samples, so they stand
+apart from the 14 that were. The two groups are different cards, so one is not compared with the other.
+
+| Split | Event | 27 cards, one answer: cards | Selection F1 | Underline recall | 14 cards, three answers: cards | Selection F1 | Underline recall |
+|---|---|---|---|---|---|---|---|
+| Dev | overall | 17 | 0.558 | 0.479 | 10 | 0.824 / 0.824 / 0.831 | 0.585 / 0.590 / 0.592 |
+| Dev | Policy | 5 | 0.550 | 0.493 | 3 | 0.905 / 0.905 / 0.905 | 0.617 / 0.583 / 0.683 |
+| Dev | LD | 4 | 0.776 | 0.500 | 6 | 0.800 / 0.800 / 0.811 | 0.569 / 0.595 / 0.548 |
+| Dev | PF | 8 | 0.454 | 0.459 | 1 | 0.727 / 0.727 / 0.727 | 0.584 / 0.584 / 0.584 |
+| Held-out | overall | 10 | 0.753 | 0.631 | 4 | 0.520 / 0.520 / 0.518 | 0.843 / 0.806 / 0.764 |
+| Held-out | Policy | 2 | 0.958 | 0.382 | 2 | 0.698 / 0.698 / 0.698 | 0.895 / 0.821 / 0.806 |
+| Held-out | LD | 3 | 0.730 | 0.753 | 2 | 0.342 / 0.342 / 0.339 | 0.791 / 0.791 / 0.721 |
+| Held-out | PF | 5 | 0.684 | 0.657 | none | | |
+
+Over all its cards, sample 1 has selection F1 0.657 and underline recall 0.518 on dev, and 0.686 and 0.692 on held-out.
+
+**Dev's state,** card.select 1.4.0 on Sonnet 5.5 at high and card.markup 2.2.0 on Sonnet 5.6 at medium with whole sentences, on the dev split alone:
+
+| Event | Cards | Selection F1, samples 4 / 5 / 6 | Underline recall, samples 4 / 5 / 6 |
+|---|---|---|---|
+| overall | 27 | 0.720 / 0.767 / 0.750 | 0.545 / 0.584 / 0.556 |
+| Policy | 8 | 0.768 / 0.867 / 0.854 | 0.666 / 0.695 / 0.665 |
+| LD | 10 | 0.702 / 0.722 / 0.729 | 0.429 / 0.482 / 0.434 |
+| PF | 9 | 0.697 / 0.729 / 0.680 | 0.568 / 0.600 / 0.594 |
+
+**What they cost:** $1.41 for dev's and $2.10 for prod's, $3.51 in all, against $1.52 and $2.20 to $2.70 expected. No sample came near its cap.
+
+### The floors proposed for version 3
+
+For the PM to rule on. Nothing is changed here, and `v1-e09-t67` puts the ruled floors in. The method is version 2's: prod's baseline for each event over both splits, less 5
+points, rounded down. The baseline is sample 1, which `v1-e09-t67`'s spec fixed.
+
+| Event | Selection F1: sample 1 → floor | Underline recall: sample 1 → floor |
+|---|---|---|
+| Policy | 0.731 → **0.68** | 0.573 → **0.52** |
+| LD | 0.719 → **0.66** | 0.617 → **0.56** |
+| PF | 0.555 → **0.50** | 0.539 → **0.48** |
+
+Prod's other two samples clear them too. The closest is Policy's underline recall in sample 2, 0.552 against 0.52.
+
+### The gate check
+
+I ran the gate's own code offline on this branch's committed files. Cases 3 and 4 change `config/promoted.yaml` and the floors in memory only, naming sample 1 and the floors above.
+
+| The promotion | Result |
+|---|---|
+| 1. Version 3, no card prompt or pin changed, with `main` holding dev's pins | **Passes.** It compares nothing, and says that no card change can be promoted until the baseline moves |
+| 2. Version 3, against `main` as it is today | **Fails.** `main` pins card.markup 1.1.0, so the pin is a card change, and the named report is on version 2 |
+| 3. `v1-e09-t67`'s baseline and floors in the same promotion as version 3 | **Passes** as a baseline-only one |
+| 4. The same, after version 3 is on `main` | **Passes** as a baseline-only one |
+
+Cases 3 and 4 passed with no label. The gate asks for `coach-approved` only when the thresholds change beside a card prompt or model.
+
+**Chance alone can fail the gate.** It lets held-out selection F1 and underline recall fall at most 2 points. I compared prod's three samples with each other under the proposed floors.
+With sample 1 as the baseline, sample 3 fails: held-out underline recall is 0.669 against 0.692, 2.3 points lower. The other five pairings pass. Only 4 of the 14 held-out cards were
+asked again, so two full runs probably differ by more. This matters most to `v1-e09-t63`, which has one held-out look.
+
+### How the recordings were priced, before they were made
 
 **How it was priced.** I ran the real recording command offline, on the branch as it is on dev today, with a stand-in for the model. It
 copied the saved answers as the real run will, and the guard's own `RoutePricing` priced each call that was left. Prod's are for
@@ -377,70 +463,18 @@ version 2 sample of that number. Prod's are 1 to 3, and the 27 cards not asked a
 
 ## Operator follow-ups
 
-**The PM approved both blocks on 2026-12-26,** the first on the dev split alone. Both call models and cost money. Each checks the AWS sign-in and dev's budget first,
-records three samples, replays each one free, and writes the reports into this worktree for me to commit.
+Both recordings are made. Nothing else is left for the operator in this task. The blocks that made them are in this file at the commit "Record the rulings on the stop and the rewrite of two unpushed commits".
 
-**1. Dev's state.** About 10 minutes and $1.52, with a cap of $1.60 a sample.
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
-H=${HOME}/.debate-intelligence
-T=${H}/t39-golden-3
-if env | grep -q '^DEBATE_'; then
-  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
-elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
-  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
-else
-  for N in 4 5 6; do
-    B=$(DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=1.60 else "short", f"{m:.2f}")')
-    if [ "${B%% *}" != ok ]; then echo "STOP before sample ${N}: dev has under 1.60 USD left [${B}]"; break; fi
-    O=${T}/dev-state/sample-${N}/cassettes
-    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
-    R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.2.0 --whole-sentences --sample ${N} --cassettes ${O} --detail ${T}/detail)
-    "${R[@]}" --model-mode record --max-cost 1.60 "${P[@]}" --reuse ${H}/t26-markup-2.2.0/sonnet-5-6-dev-sample-${N}/cassettes && "${R[@]}"
-    X=$?
-    echo "dev's state, dev split, sample ${N}: exit=${X}"
-    [ ${X} = 0 ] || break
-  done
-fi
-```
-
-**2. Prod's state.** About 10 minutes and $2.20 to $2.70, with a cap of $2.00 a sample. It runs on dev's account and budget.
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
-H=${HOME}/.debate-intelligence
-T=${H}/t39-golden-3
-if env | grep -q '^DEBATE_'; then
-  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
-elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
-  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
-else
-  for N in 1 2 3; do
-    B=$(DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=2.00 else "short", f"{m:.2f}")')
-    if [ "${B%% *}" != ok ]; then echo "STOP before sample ${N}: dev has under 2.00 USD left [${B}]"; break; fi
-    O=${T}/prod-state/sample-${N}/cassettes
-    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
-    R=(uv run --frozen scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.1.0 --markup-version 2.0.0 --sample ${N} --cassettes ${O} --detail ${T}/detail)
-    "${R[@]}" --model-mode record --max-cost 2.00 "${P[@]}" --reuse ${H}/t62-long-explanations/cassettes && "${R[@]}"
-    X=$?
-    echo "prod's state, sample ${N}: exit=${X}"
-    [ ${X} = 0 ] || break
-  done
-fi
-```
-
-Success is three lines ending in `exit=0`. Anything else, or a line that starts with `STOP`, comes back here.
+**This branch merges only when the PM says** (rulings 13 and 18).
 
 ## Follow-up work
 
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-* **`main`'s baseline and floors must move to version 3 before the next card change is promoted,** by the promotion runbook's own steps. The floors are the PM's
-  to set, after prod's samples are read.
-* **The importer's mark rule misses several shapes of mark.** The PM's own pull request to dev widens it, and takes the 12 marks out.
-* **The spec on dev still says that `ld-016` ends at about 808 words,** and does not list `scripts` and `tests/scripts`. The PM is amending both.
+* **`main`'s baseline and floors move to version 3 in `v1-e09-t67`,** before the next card change is promoted. The floors are the PM's to rule on.
+* **The gate's 2-point rule is narrower than the noise** between two runs of the same prompts. This is for the PM, before `v1-e09-t63` writes its pass rule. I propose no change to a threshold
+  or to which sample is the baseline: sample 1 was fixed before any score was seen.
 
 ## PM review
 

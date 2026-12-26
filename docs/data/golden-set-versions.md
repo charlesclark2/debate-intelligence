@@ -1,11 +1,11 @@
-<!-- docs-index: The golden set's three versions: what each repair changed, the labels' effect on saved answers, and the recordings version 3 still needs (v1-e09-t37, v1-e09-t39) -->
+<!-- docs-index: The golden set's three versions: what each repair changed, the labels' effect on saved answers, and version 3's baselines and proposed floors (v1-e09-t37, v1-e09-t39) -->
 # The golden set's versions, and the labels' effect
 
 **The golden set is at version 3 since 2026-12-26 (`v1-e09-t39`).** A new card span report is scored on it, holds
 `__golden-3` in its name, and is never compared with a report on version 1 or 2. Version 3 has 42 cases: 27 on dev and
 15 on held-out. How the versions are kept, and how to make the next one, is in the
-[corpus README](../../tests/fixtures/golden_cards/README.md#the-set-has-versions). Every score on this page comes from
-offline scoring of saved answers. No model was asked.
+[corpus README](../../tests/fixtures/golden_cards/README.md#the-set-has-versions). The labels' effect comes from
+offline scoring of saved answers, with no model asked. Version 3's baselines were recorded by the operator on 2026-12-26.
 
 ## Version 3
 
@@ -85,28 +85,107 @@ state's answers, dev's among them.
 .venv/bin/python -m tests.evals.card_spans.label_effect --card ld-016 --card ld-017 --card pf-010 --card pf-026
 ```
 
-### Recordings version 3 still needs
+### Version 3's baselines
 
-None is made yet. The PM approved both on 2026-12-26, with their caps, and the coach records. Prod's needs 14 cards: `ld-003`, `ld-013` and
-`pf-022`, whose tags are new, and the eleven added. Dev's needs the ten of them that are on dev. `--reuse` copies every other saved answer.
+Recorded on 2026-12-26, three samples each, and committed as six reports. No card was refused, no text was unsupported, and every replay reproduces its report.
+Each figure is the mean per card (macro). A pair of policy cases is one card, so prod's 42 cases are 41 cards.
 
-| Baseline | Samples | Expected | Cap a sample | Dearest single call, as the guard prices it |
+**Never average prod's three samples over the whole set.** The 27 cards that were not recorded again hold one saved answer, copied into each sample. Only the
+14 recorded cards have three answers of their own. So the two groups stand in separate tables below, and are different cards: do not compare one group with the other.
+
+#### Prod's state: card.select 1.1.0 and card.markup 2.0.0 on Sonnet 4.6
+
+What each sample's report says, over all its cards. This is what the promotion gate reads, one sample at a time.
+
+| Split | Event | Cards | Selection F1, samples 1 / 2 / 3 | Underline recall, samples 1 / 2 / 3 |
 |---|---|---|---|---|
-| Dev's: card.select 1.4.0 on Sonnet 5.5 at high, card.markup 2.2.0 on Sonnet 5.6 at medium, whole sentences | 3, on the dev split alone (numbered 4 to 6, as the saved answers they reuse) | about $0.51 a sample, $1.52 in all | $1.60 | $0.32 |
-| Prod's: card.select 1.1.0 and card.markup 2.0.0 on Sonnet 4.6 | 3, on both splits | about $0.74 a sample, or $0.90 with two repairs; $2.20 to $2.70 in all | $2.00 | $0.58 |
+| All | overall | 41 | 0.667 / 0.667 / 0.668 | 0.577 / 0.575 / 0.571 |
+| All | Policy | 12 | 0.731 / 0.731 / 0.731 | 0.573 / 0.552 / 0.574 |
+| All | LD | 15 | 0.719 / 0.719 / 0.722 | 0.617 / 0.628 / 0.599 |
+| All | PF | 14 | 0.555 / 0.555 / 0.555 | 0.539 / 0.539 / 0.539 |
+| Dev | overall | 27 | 0.657 / 0.657 / 0.659 | 0.518 / 0.520 / 0.521 |
+| Dev | Policy | 8 | 0.683 / 0.683 / 0.683 | 0.540 / 0.527 / 0.565 |
+| Dev | LD | 10 | 0.791 / 0.791 / 0.797 | 0.541 / 0.557 / 0.529 |
+| Dev | PF | 9 | 0.484 / 0.484 / 0.484 | 0.473 / 0.473 / 0.473 |
+| Held-out | overall | 14 | 0.686 / 0.686 / 0.686 | 0.692 / 0.681 / 0.669 |
+| Held-out | Policy | 4 | 0.828 / 0.828 / 0.828 | 0.639 / 0.601 / 0.594 |
+| Held-out | LD | 5 | 0.575 / 0.575 / 0.573 | 0.768 / 0.768 / 0.740 |
+| Held-out | PF | 5 | 0.684 / 0.684 / 0.684 | 0.657 / 0.657 / 0.657 |
 
-The expected costs come from the token counts of the saved answers, fitted to these cards' lengths. A dearest call is the repair of an
-underlining whose cut is the longest page of all, with every output token used: `pf-022`'s for dev's, and `ld-025`'s for prod's.
+**The 27 cards with one saved answer:**
+
+| Split | Event | Cards | Selection F1 | Underline recall |
+|---|---|---|---|---|
+| Dev | overall | 17 | 0.558 | 0.479 |
+| Dev | Policy | 5 | 0.550 | 0.493 |
+| Dev | LD | 4 | 0.776 | 0.500 |
+| Dev | PF | 8 | 0.454 | 0.459 |
+| Held-out | overall | 10 | 0.753 | 0.631 |
+| Held-out | Policy | 2 | 0.958 | 0.382 |
+| Held-out | LD | 3 | 0.730 | 0.753 |
+| Held-out | PF | 5 | 0.684 | 0.657 |
+
+**The 14 newly recorded cards, three answers each:**
+
+| Split | Event | Cards | Selection F1, samples 1 / 2 / 3 | Underline recall, samples 1 / 2 / 3 |
+|---|---|---|---|---|
+| Dev | overall | 10 | 0.824 / 0.824 / 0.831 | 0.585 / 0.590 / 0.592 |
+| Dev | Policy | 3 | 0.905 / 0.905 / 0.905 | 0.617 / 0.583 / 0.683 |
+| Dev | LD | 6 | 0.800 / 0.800 / 0.811 | 0.569 / 0.595 / 0.548 |
+| Dev | PF | 1 | 0.727 / 0.727 / 0.727 | 0.584 / 0.584 / 0.584 |
+| Held-out | overall | 4 | 0.520 / 0.520 / 0.518 | 0.843 / 0.806 / 0.764 |
+| Held-out | Policy | 2 | 0.698 / 0.698 / 0.698 | 0.895 / 0.821 / 0.806 |
+| Held-out | LD | 2 | 0.342 / 0.342 / 0.339 | 0.791 / 0.791 / 0.721 |
+
+No PF card on held-out was recorded again. An event here has one to six cards, so a figure can turn on a single card.
+
+#### Dev's state, on the dev split alone
+
+card.select 1.4.0 on Sonnet 5.5 at high, card.markup 2.2.0 on Sonnet 5.6 at medium, whole sentences. Every card has three answers of its own.
+
+| Event | Cards | Selection F1, samples 4 / 5 / 6 | Underline recall, samples 4 / 5 / 6 |
+|---|---|---|---|
+| overall | 27 | 0.720 / 0.767 / 0.750 | 0.545 / 0.584 / 0.556 |
+| Policy | 8 | 0.768 / 0.867 / 0.854 | 0.666 / 0.695 / 0.665 |
+| LD | 10 | 0.702 / 0.722 / 0.729 | 0.429 / 0.482 / 0.434 |
+| PF | 9 | 0.697 / 0.729 / 0.680 | 0.568 / 0.600 / 0.594 |
 
 **Dev's state has no held-out figures on version 3 until `v1-e09-t63` records them.** That task allows its candidate, which is dev's state, one
 held-out look, after its pass rule is committed. So nothing here scores dev's state on a held-out card.
 
-**In prod's three samples, the 27 cards not recorded again hold one saved answer, copied into each.** Only the 14 recorded cards have
-three answers of their own. So never average the three samples over the whole set, and never read their agreement on the 27 as a
-steady result: compare the 27 on one sample, and the 14 on three. In dev's state every dev card has three answers of its own.
+#### The floors proposed for version 3
 
-**Once version 3 is on `main`, no card change can be promoted until prod's baseline and its floors move to it too.** The gate refuses to compare across versions. The steps are
-in the [promotion runbook](../runbooks/prompt-promotion.md#moving-the-baseline-to-a-new-golden-set).
+**This is a proposal for the PM. `config/eval_thresholds.yaml` still holds version 2's floors,** and `v1-e09-t67` moves them after the PM rules.
+The rule is version 2's: prod's baseline for each event over both splits, less 5 points, rounded down. The baseline is sample 1, which `v1-e09-t67` names.
+
+| Event | Selection F1: sample 1 → floor | Underline recall: sample 1 → floor | Lowest underline recall of the three samples |
+|---|---|---|---|
+| Policy | 0.731 → **0.68** | 0.573 → **0.52** | 0.552 |
+| LD | 0.719 → **0.66** | 0.617 → **0.56** | 0.599 |
+| PF | 0.555 → **0.50** | 0.539 → **0.48** | 0.539 |
+
+All three samples of prod's state clear these floors. They are higher than version 2's because the cards changed, not because anything cuts better.
+
+#### Chance alone can fail the gate's 2-point rule
+
+The gate lets held-out selection F1 and underline recall fall at most 2 points below the baseline. **With sample 1 as the baseline and the same prompts and model, sample 3
+fails:** its held-out underline recall is 0.669 against 0.692, which is 2.3 points lower. Sample 2 passes. Only 4 of the 14 held-out cards were asked again,
+so the real spread between two runs is probably wider than this. Selection F1 hardly moves: 0.686 in all three.
+
+#### What the recordings cost
+
+| Baseline | Cards asked | New spend, samples in order | In all | Cap a sample |
+|---|---|---|---|---|
+| Dev's | 10 | $0.47, $0.47, $0.47 | $1.41 | $1.60 |
+| Prod's | 14 | $0.72, $0.67, $0.71 | $2.10 | $2.00 |
+
+A report's own cost is higher, about $1.38 for dev's and $2.47 for prod's, because it also counts the saved answers it reused.
+
+### What version 3 still needs
+
+* **Dev's state on held-out:** `v1-e09-t63`, one look.
+* **Prod's baseline and floors on `main`:** `v1-e09-t67`, with nothing to record. **Once version 3 is on `main`, no card change can be promoted until both move,** because the
+  gate refuses to compare across versions. The steps are in the [promotion runbook](../runbooks/prompt-promotion.md#moving-the-baseline-to-a-new-golden-set).
 
 ## Version 2
 

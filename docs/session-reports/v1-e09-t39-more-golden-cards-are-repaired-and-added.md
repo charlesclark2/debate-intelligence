@@ -13,10 +13,10 @@
 Version 2 of the golden set is frozen, the repair tool can run a card on unbroken, and all eight repairs the
 coach approved are in. The coach confirmed the 14 questioned cards, so none leaves.
 
-**The build has stopped for the PM.** Of the 13 pages for new cards, 8 were saved and 6 of those hold their
-card word for word. All four remaining uniqueness cards are among the six, but dev then has three, one short
-of the four the PM set. Version 3 is not listed, so three tests fail on this branch and it cannot merge yet.
-No model was called.
+Of the 13 pages for new cards, 8 were saved and 6 of those hold their card word for word. The PM then ruled one
+more short round for the coach, and a second new key in the repair tool. The key is built, the branch is on
+dev as of 2026-12-26, and **the build waits for the coach's 11 answers.** Version 3 is not listed, so three
+tests fail on this branch and it cannot merge yet. No model was called.
 
 ## Plan nodes
 
@@ -28,7 +28,7 @@ No model was called.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end | Recorded below before any fixture changed (`dbbb259`). `ld-013`'s tag and the 14 questioned cards were answered later the same day. The type of the two open cards was answered too |
+| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end | Recorded below before any fixture changed (`47fefc7`). `ld-013`'s tag and the 14 questioned cards were answered later the same day. The type of the two open cards was answered too |
 | ac2: the repairs and cards are in the next version, and the tests pass | NOT RUN | The eight repairs are in. The new cards wait |
 | ac3: the rescored figures and the recordings needed are in `docs/data` | NOT RUN | Waits for version 3 |
 | Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | NOT RUN | `pytest tests/golden tests/evals/card_spans tests/evals/cites` → 4 failed, 1292 passed; one of the four was then mended and its file passes. The three left hold the committed cards to the listed version, which is still 2 |
@@ -39,7 +39,7 @@ No model was called.
 |---|---|
 | `tests/evals/card_spans/golden_sets/version-2/` | Version 2, frozen before any card changed. Its digest and split digest are the listed ones |
 | `tests/evals/card_spans/corpus.py`, `golden_set.py` | A frozen case can say that its selection is a tool's cut |
-| `scripts/import_golden_card.py` | `repair` takes `extend` |
+| `scripts/import_golden_card.py` | `repair` takes `extend` and `website_lines` |
 | Eight cases in `tests/fixtures/golden_cards/`, and `INDEX.md` | The approved repairs |
 | `tests/fixtures/golden_cards/README.md` | Says that version 2 is frozen |
 | `tests/golden/test_repair_golden_card.py`, `tests/evals/card_spans/test_golden_versions.py` | Their tests |
@@ -51,7 +51,7 @@ The approved text is in `~/Documents/debate/golden-cards-version-3/`, outside th
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 9 cases: 6 for `extend`, 3 for the frozen version 2 | 0 | under 1 |
+| 19 cases: 6 for `extend`, 10 for `website_lines`, 3 for the frozen version 2 | 0 | about 1 |
 
 **Red run, before the code:** 7 failed, 53 passed. Six failed because `extend` was not a known key, and one
 because the frozen `ld-019` did not say that it is a tool's cut. After the code: 60 passed.
@@ -65,6 +65,9 @@ underline by a character used `ld-003`, whose first underline now starts at the 
 words are next to the card, words before the card allowed, the word count not checked, stale labels
 accepted, `append` and `extend` together, the added words underlined, the tool cut dropped from the frozen
 file, and one frozen byte changed.
+
+**`website_lines`:** against a version that took the lines out and refused nothing, 9 failed and 41 passed, each of
+the nine because the repair went through. After the refusals: 50 passed. Eight planted breaks, eight caught.
 
 ## Deviations from the spec
 
@@ -116,6 +119,16 @@ file, and one frozen byte changed.
    or re-cut. If dev then has fewer than four uniqueness cards, the PM is told first, and no card moves
    between splits.
 
+**On the short count and the website lines, later the same day:**
+
+7. One short round and no more: five or six uniqueness candidates, and two or three kritik cards or answers to
+   kritiks. Every card the coach confirms and whose page saves comes in, by the split rule. If no uniqueness card
+   does, version 3 goes on with three on dev. Only the coach labels a card kritik.
+8. A key that takes exact website lines out of a card, on written terms, used on `ld-1dc56bb5bd` and
+   `ld-4b1b2f9cb5` only after the coach approves the lines.
+9. One fetch of each page, with one retry for a server error. The split is committed before any score exists.
+   Then version 3 is listed and the guard prices the recordings on dev's current code. Nothing is recorded.
+
 ### What is built
 
 * **Version 2 is frozen.** Rendering version 1 again with the same code gives its committed file byte for
@@ -127,6 +140,18 @@ file, and one frozen byte changed.
   `pf-026`. Each has its approved word count, and every approved underline is there and no other. The other
   23 cards are unchanged. `import_golden_card.py check --snapshots`: 31 of 31 verified, 31 of 31 reproduced,
   `clean`. `label_golden_card.py --render-expected --check`: 31 compared, differ 0.
+
+* **`website_lines`** takes out lines given exactly, one by one. It refuses a line that is not in the card once, a
+  line that stands on the saved page, and a card that is not one unbroken passage of the page afterwards. I added
+  one refusal the PM did not name: a line at the card's start or end, because article words could go with it and
+  still leave a passage that matches. On scratch copies, both cards apply and match their pages.
+
+### The coach's second round
+
+The page is outside the repository. It has 11 questions: the exact lines for the two cards, six uniqueness cards
+(`ld-044a486c9e`, `pf-487d16d2d9`, `ld-2b5e951cea`, `ld-cd4fe9f98e`, `ld-6cd555bf04`, `ld-82055f7cdb`), and three
+from the kritik files (`ld-1bb06f5444`, `ld-db17368b84`, `policy-27ecacedbe`). I found no plain kritik card with a
+page that looks public outside the file and articles `v1-e09-t24` used.
 
 ### The pages, fetched by the operator on 2026-12-26
 
@@ -220,7 +245,7 @@ about $3.67 on top.
 
 ## Operator follow-ups
 
-**1. The coach's answer** on taking the pasted website lines out of `ld-1dc56bb5bd` and `ld-4b1b2f9cb5`.
+**1. The coach's 11 answers.** Then the pages of the cards confirmed are fetched once.
 
 **2. The name review,** after the PM's ruling: `import_golden_card.py import` asks for each card in the
 terminal.

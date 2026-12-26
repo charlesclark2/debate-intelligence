@@ -12,13 +12,18 @@ written out whole by hand, so a block in the wrong place, a changed paragraph an
 
 from __future__ import annotations
 
+import random
+import time
 from datetime import UTC, datetime
 from typing import Final
 
 import pytest
 
 from debate_core.integrations.html_extractor import TrafilaturaExtractor
+from debate_core.integrations.page_blocks import PageTextPassageCheck, put_back
+from debate_core.integrations.page_markup import parse_page
 from debate_core.retrieval.fetch_types import FetchResult
+from debate_core.retrieval.passage_check import TextKind
 
 OPENING: Final = (
     "The river district voted on Tuesday to rebuild its two oldest levees, after a study found that both "
@@ -87,6 +92,12 @@ KEPT: Final = {
         ),
         ("The night of the flood", *STORY),
     ),
+    # The one "Costs" the library kept is the section's. The sidebar's own would stand next before it with
+    # the same words, so it is not put in: `test_passage_check_extract.py` has it named.
+    "a sidebar with the next section's heading": (
+        article_with(f"<aside><h3>Costs</h3>{paragraphs_of(*STORY)}</aside><h2>Costs</h2>"),
+        (*STORY, "Costs"),
+    ),
     "an epigraph": (
         article_with(
             "<figure><p>\u201cA river is a promise that the hills keep to the sea.\u201d</p>"
@@ -99,10 +110,10 @@ KEPT: Final = {
     ),
     "a pull quote that says something new": (
         article_with(
-            '<aside class="pullquote"><blockquote>We are choosing which street to lose, and nobody wants '
-            "to say so out loud.</blockquote></aside>"
+            '<aside class="pullquote"><blockquote>You give a river room or it takes it, and today nobody '
+            "here will say so out loud.</blockquote></aside>"
         ),
-        ("We are choosing which street to lose, and nobody wants to say so out loud.",),
+        ("You give a river room or it takes it, and today nobody here will say so out loud.",),
     ),
     "a table, row by row": (
         article_with(
@@ -177,23 +188,53 @@ LEFT_OUT: Final = {
         "<div><ul><li><a href='#why'>Why the levees were built where they are</a></li>"
         "<li><a href='#who'>Who pays for the work, and when they pay</a></li></ul></div>"
     ),
+    "a printed report's empty page": "<div>This page intentionally left blank.</div>",
     "a byline": (
         '<div class="author-bio"><p>Dana Reyes has covered the river district and its council for the '
         "paper since the last flood.</p></div>"
     ),
 }
 
-_ASIDE: Final = f"<aside>{paragraphs_of(*STORY)}</aside>"
-NAMED_ONLY: Final = {
-    # Prose, so not plainly an advertisement, in a box its page calls a promotion.
-    "a box called a promotion": article_with(f'<aside class="promo-box">{paragraphs_of(*STORY)}</aside>'),
-    # Where a page sets its strip of other stories: last in one part, with the article going on in another.
-    "a box at the end of a part of the page": (
-        f"<main><article><h1>Levees</h1><div>{paragraphs_of(*OPENING)}{_ASIDE}</div>"
-        f"<div>{paragraphs_of(*CLOSING)}</div></article></main>"
+_STORY_PIECES: Final = tuple(len(text) for text in STORY)
+_FURNITURE_WITH_NO_NAME: Final = {
+    "an advertisement with no label": (
+        "Harbor Bank has served river towns for ninety years. Open an account today and get two hundred "
+        "dollars.",
+    ),
+    "a request for money": ("Our reporting is free because readers like you pay for it. Please give today.",),
+    "a request for tips": (
+        "Do you have a tip about the levees or the people who run them? Write to our reporters.",
+    ),
+    "a licence": ("This article is published under a Creative Commons licence and may be shared by anyone.",),
+    "a box about the author": (
+        "Dana Reyes covers the river district, its council and the people who live below the levees.",
+        "She joined the paper in 2009, a week before the flood, and has won two state prizes since.",
     ),
 }
-"""What may or may not be the article's: a person decides, so it is named and not put in."""
+NAMED_ONLY: Final = {
+    # Prose, so not plainly an advertisement, in a box its page calls a promotion.
+    "a box called a promotion": (
+        article_with(f'<aside class="promo-box">{paragraphs_of(*STORY)}</aside>'),
+        TextKind.UNCLEAR,
+        _STORY_PIECES,
+    ),
+    # Where a page sets its strip of other stories: last in one part, with the article going on in another.
+    "a box at the end of a part of the page": (
+        f"<main><article><h1>Levees</h1><div>{paragraphs_of(*OPENING)}<aside>{paragraphs_of(*STORY)}</aside>"
+        f"</div><div>{paragraphs_of(*CLOSING)}</div></article></main>",
+        TextKind.BOX,
+        _STORY_PIECES,
+    ),
+    **{
+        kind: (
+            article_with(f"<aside>{paragraphs_of(*texts)}</aside>"),
+            TextKind.UNCLEAR,
+            tuple(len(text) for text in texts),
+        )
+        for kind, texts in _FURNITURE_WITH_NO_NAME.items()
+    },
+}
+"""What may or may not be the article's, the kind it is named by, and each piece's length."""
 
 
 @pytest.mark.parametrize("kind", KEPT)
@@ -209,4 +250,49 @@ def test_extract_leaves_out_what_is_not_the_article(kind: str) -> None:
 
 @pytest.mark.parametrize("kind", NAMED_ONLY)
 def test_extract_does_not_put_in_a_block_that_may_not_be_the_article(kind: str) -> None:
-    assert extracted(NAMED_ONLY[kind]) == (*OPENING, *CLOSING)
+    assert extracted(NAMED_ONLY[kind][0]) == (*OPENING, *CLOSING)
+
+
+def answers(count: int) -> tuple[str, ...]:
+    choose = random.Random(1)
+    return tuple(choose.choice(("Yes, it is.", "No, not yet.", "Yes, in part.")) for _ in range(count))
+
+
+def test_extract_does_not_repeat_a_long_list_whose_items_are_alike() -> None:
+    items = answers(900)
+    listed = "".join(f"<li>{item}</li>" for item in items)
+    assert extracted(article_with(f"<ul>{listed}</ul>")) == (*OPENING, *items, *CLOSING)
+
+
+LONG_PAGES: Final = {
+    "a table with one cell a row": (
+        "<table>" + "<tr><td>One more row of the table</td></tr>" * 5000 + "</table>",
+        (),
+    ),
+    "a figure of many paragraphs": (
+        "<figure>" + "<p>One more line.</p>" * 5000 + "<img src='bank.jpg'></figure>",
+        (),
+    ),
+    "a paragraph of dots": (f"<p>{'.' * 60_000}end</p>", ()),
+    "a long class name": (f'<div class="{"a_" * 30_000}"><p>One small thing was said.</p></div>', ()),
+    "a long class name around many paragraphs": (
+        f'<div class="{"abc def " * 2000}">{"<p>One small thing was said.</p>" * 5000}</div>',
+        (),
+    ),
+    "words that repeat, with others among them": (
+        f"<p>{'yes no yes <span>perhaps</span> maybe ' * 400}</p>",
+        ("yes no yes maybe " * 400,),
+    ),
+}
+
+
+@pytest.mark.parametrize("shape", LONG_PAGES)
+def test_extract_and_check_read_a_long_page_quickly(shape: str) -> None:
+    # Processor time, so a busy machine does not fail it. Each took from 6 seconds to minutes.
+    block, kept_there = LONG_PAGES[shape]
+    page, kept = article_with(block), (*OPENING, *kept_there, *CLOSING)
+    text = "\n\n".join(kept)
+    started = time.process_time()
+    put_back(parse_page(page), kept)
+    PageTextPassageCheck().check(page.encode(), content_type="text/html", text=text, start=0, end=len(text))
+    assert time.process_time() - started < 4

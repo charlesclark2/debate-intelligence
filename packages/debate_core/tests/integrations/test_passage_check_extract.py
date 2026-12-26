@@ -11,7 +11,8 @@ from typing import Final
 import pytest
 from tests.fixtures.extraction.expected_output import sample_bytes
 
-from debate_core.integrations.page_blocks import PageTextPassageCheck
+from debate_core.integrations.page_blocks import PageTextPassageCheck, put_back
+from debate_core.integrations.page_markup import parse_page
 from debate_core.retrieval.passage_check import (
     MissingCount,
     PassageCheck,
@@ -27,7 +28,9 @@ from .test_html_extractor_set_off_text import (
     NAMED_ONLY,
     OPENING,
     STORY,
+    answers,
     article_with,
+    paragraphs_of,
 )
 
 KEPT_TEXT: Final = "\n\n".join((*OPENING, *CLOSING))
@@ -69,11 +72,27 @@ def test_what_is_not_the_article_is_never_named(kind: str) -> None:
     assert named(checked(article_with(LEFT_OUT[kind]))) == []
 
 
-@pytest.mark.parametrize(
-    ("kind", "called"), list(zip(NAMED_ONLY, (TextKind.UNCLEAR, TextKind.BOX), strict=True))
-)
-def test_what_the_extractor_would_not_decide_is_named_for_a_person_to(kind: str, called: TextKind) -> None:
-    assert named(checked(NAMED_ONLY[kind])) == [(called, len(piece)) for piece in STORY]
+@pytest.mark.parametrize("kind", NAMED_ONLY)
+def test_what_the_extractor_would_not_decide_is_named_for_a_person_to(kind: str) -> None:
+    page, called, pieces = NAMED_ONLY[kind]
+    assert named(checked(page)) == [(called, piece) for piece in pieces]
+
+
+def test_a_stretch_too_long_to_compare_is_not_put_in_and_its_passage_is_not_checked() -> None:
+    # The snapshot lacks the list's first and last items, so the 2,998 between them line up many ways.
+    items = answers(3000)
+    page = article_with("<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>")
+    kept = (*OPENING, *items[1:-1], *CLOSING)
+    assert put_back(parse_page(page), kept) == kept
+    text = "\n\n".join(kept)
+    assert checked(page, passage=text, text=text) == PassageCheck(uncheckable=Uncheckable.PAGE_DOES_NOT_MATCH)
+    assert named(checked(page, passage="\n\n".join(OPENING), text=text)) == []
+
+
+def test_a_heading_not_put_in_beside_its_like_is_named() -> None:
+    page = article_with(f"<aside><h3>Costs</h3>{paragraphs_of(*STORY)}</aside><h2>Costs</h2>")
+    text = "\n\n".join((*OPENING, *STORY, "Costs", *CLOSING))
+    assert named(checked(page, passage=text, text=text)) == [(TextKind.HEADING, len("Costs"))]
 
 
 def test_one_word_missing_inside_a_kept_paragraph_is_named() -> None:

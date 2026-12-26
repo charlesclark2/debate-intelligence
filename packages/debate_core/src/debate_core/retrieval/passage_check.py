@@ -13,14 +13,16 @@ from __future__ import annotations
 
 import bisect
 import difflib
+import itertools
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
 __all__ = [
+    "Alignment",
     "MissingCount",
     "MissingText",
     "PassageCheck",
@@ -147,8 +149,11 @@ _ANCHOR_WORDS: Final = 6
 """How many words in a row make an anchor: enough that two texts of one article share it on purpose."""
 _MOST_REPEATS: Final = 6
 """An anchor the page repeats more often than this says nothing about where it belongs."""
-_LARGEST_GAP: Final = 6_000_000
-"""Word pairs compared between two anchors; a larger gap stays unmatched, so it is reported missing."""
+_LOOKS_AT_LEAST: Final = 8
+"""How many looks a gap is reckoned to need, before one is taken."""
+_MOST_WORK: Final = 8_000_000
+"""Pairs of equal words one alignment may look at, all its gaps together: under a second's work. An
+article uses a few thousand; only words that repeat for pages use it up."""
 
 
 def words_of(text: str) -> list[str]:
@@ -159,12 +164,24 @@ def words_of(text: str) -> list[str]:
     return [match.group().casefold() for match in _WORD.finditer(text.replace(_SOFT_HYPHEN, ""))]
 
 
-def align_words(page: Sequence[str], kept: Sequence[str]) -> dict[int, int]:
-    """Each word of `page` that is a word of `kept`, both in order: page position to kept position.
+@dataclass(frozen=True, slots=True)
+class Alignment:
+    """Two texts of one article lined up, word by word."""
+
+    matched: dict[int, int]
+    """Each word of the page that is a word of the kept text, both in order: position to position."""
+    not_compared: tuple[tuple[range, range], ...] = ()
+    """Stretches of the page, each with the kept stretch it stands against, that took too long to compare.
+    A word unmatched in one of them says nothing: the kept text may hold it."""
+
+
+def align_words(page: Sequence[str], kept: Sequence[str]) -> Alignment:
+    """Line `page` up with `kept`.
 
     Runs of six words that `kept` holds once anchor the two texts, the longest rising chain of anchors
     wins, and the words between two anchors are matched by difflib. Order is never broken, so a page
-    that shows a sentence twice matches it once.
+    that shows a sentence twice matches it once. The work is bounded: the gaps that cost least go first,
+    and what is left when `_MOST_WORK` is used up is reported as not compared.
     """
     chain = _rising_chain(_anchors(page, kept))
     matched: dict[int, int] = {}
@@ -174,11 +191,16 @@ def align_words(page: Sequence[str], kept: Sequence[str]) -> dict[int, int]:
             if kept_start + step > last and page_start + step not in matched:
                 matched[page_start + step] = last = kept_start + step
     edges = [(-1, -1), *sorted(matched.items()), (len(page), len(kept))]
-    for (page_before, kept_before), (page_after, kept_after) in zip(edges, edges[1:], strict=False):
-        _match_between(
-            page, kept, range(page_before + 1, page_after), range(kept_before + 1, kept_after), matched
-        )
-    return matched
+    gaps = [
+        _Gap(page, kept, in_page, in_kept)
+        for (page_before, kept_before), (page_after, kept_after) in zip(edges, edges[1:], strict=False)
+        if (in_page := range(page_before + 1, page_after)) and (in_kept := range(kept_before + 1, kept_after))
+    ]
+    work_left = _MOST_WORK
+    not_compared: list[tuple[range, range]] = []
+    for gap in sorted(gaps, key=lambda gap: gap.work):
+        work_left -= gap.match(matched, not_compared, work_left)
+    return Alignment(matched, tuple(not_compared))
 
 
 def _anchors(page: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int]]:
@@ -223,17 +245,81 @@ def _rising_chain(pairs: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
     return chain[::-1]
 
 
-def _match_between(
-    page: Sequence[str], kept: Sequence[str], in_page: range, in_kept: range, matched: dict[int, int]
-) -> None:
-    if not in_page or not in_kept or len(in_page) * len(in_kept) > _LARGEST_GAP:
-        return
-    ours = [page[index] for index in in_page]
-    theirs = [kept[index] for index in in_kept]
-    small = min(len(ours), len(theirs)) <= _ANCHOR_WORDS
-    for block in difflib.SequenceMatcher(None, ours, theirs, autojunk=False).get_matching_blocks():
-        at_an_edge = block.a == 0 or block.a + block.size == len(ours)
-        # One or two common words inside a long gap match by chance; against an anchor they do not.
-        if block.size >= 3 or block.size == len(theirs) or small or at_an_edge:
-            for step in range(block.size):
-                matched[in_page[block.a + step]] = in_kept[block.b + step]
+class _Gap:
+    """The words between two anchors, on the page and in the kept text."""
+
+    def __init__(self, page: Sequence[str], kept: Sequence[str], in_page: range, in_kept: range) -> None:
+        self._in_page = in_page
+        self._in_kept = in_kept
+        self._ours = page[in_page.start : in_page.stop]
+        self._theirs = kept[in_kept.start : in_kept.stop]
+        held = Counter(self._theirs)
+        self._pairs = [0, *itertools.accumulate(held[word] for word in self._ours)]
+        """How many pairs of equal words the page's first n words make."""
+
+    @property
+    def work(self) -> int:
+        """What one look over the whole gap costs: its words, and its pairs of equal ones."""
+        return self._cost(0, len(self._ours))
+
+    def _cost(self, start: int, stop: int) -> int:
+        return stop - start + self._pairs[stop] - self._pairs[start]
+
+    def match(self, matched: dict[int, int], not_compared: list[tuple[range, range]], work_left: int) -> int:
+        """Match what `work_left` allows, report the rest as not compared, and return the work done."""
+        start, stop, kept_start, kept_stop = 0, len(self._ours), 0, len(self._theirs)
+        if self.work * _LOOKS_AT_LEAST > work_left:
+            # Too much to search. What both open and end with needs no search: often it is everything.
+            while start < stop and kept_start < kept_stop and self._ours[start] == self._theirs[kept_start]:
+                self._pair(matched, start, kept_start, 1)
+                start, kept_start = start + 1, kept_start + 1
+            while (
+                start < stop
+                and kept_start < kept_stop
+                and self._ours[stop - 1] == self._theirs[kept_stop - 1]
+            ):
+                stop, kept_stop = stop - 1, kept_stop - 1
+                self._pair(matched, stop, kept_stop, 1)
+        matcher = difflib.SequenceMatcher(None, self._ours, self._theirs, autojunk=False)
+        blocks: list[tuple[int, int, int]] = []
+        stretches = [(start, stop, kept_start, kept_stop)]
+        done = 0
+        while stretches:
+            start, stop, kept_start, kept_stop = stretches.pop()
+            if start == stop or kept_start == kept_stop or self._pairs[start] == self._pairs[stop]:
+                continue  # nothing left to match in it
+            cost = self._cost(start, stop)
+            if done + cost > work_left:
+                not_compared.append((self._in_page[start:stop], self._in_kept[kept_start:kept_stop]))
+                continue
+            done += cost
+            at, kept_at, size = matcher.find_longest_match(start, stop, kept_start, kept_stop)
+            if size:
+                blocks.append((at, kept_at, size))
+                stretches.append((start, at, kept_start, kept_at))
+                stretches.append((at + size, stop, kept_at + size, kept_stop))
+        small = min(len(self._ours), len(self._theirs)) <= _ANCHOR_WORDS
+        for at, kept_at, size in _joined(sorted(blocks)):
+            at_an_edge = at == 0 or at + size == len(self._ours)
+            # One or two common words inside a long gap match by chance; against an anchor they do not.
+            if size >= 3 or size == len(self._theirs) or small or at_an_edge:
+                self._pair(matched, at, kept_at, size)
+        return done
+
+    def _pair(self, matched: dict[int, int], at: int, kept_at: int, size: int) -> None:
+        for step in range(size):
+            matched[self._in_page[at + step]] = self._in_kept[kept_at + step]
+
+
+def _joined(blocks: Sequence[tuple[int, int, int]]) -> Iterator[tuple[int, int, int]]:
+    """Blocks that touch in both texts as one."""
+    at, kept_at, size = 0, 0, 0
+    for next_at, next_kept, next_size in blocks:
+        if (at + size, kept_at + size) == (next_at, next_kept):
+            size += next_size
+            continue
+        if size:
+            yield at, kept_at, size
+        at, kept_at, size = next_at, next_kept, next_size
+    if size:
+        yield at, kept_at, size

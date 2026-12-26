@@ -112,7 +112,7 @@ spec:
         stays passing. A test on the committed split and types says that every type
         card.select 1.4.0 guides has a held-out case.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

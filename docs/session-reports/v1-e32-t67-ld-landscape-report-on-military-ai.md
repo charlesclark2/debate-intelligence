@@ -51,7 +51,9 @@ by `topics.yaml`'s `check_words`, which are fewer words than the PM's counting s
 | `validate_specs.py`; `docs_index.py --check-descriptions` | OK, 749 tasks; 92 documents described |
 | `check_links.py`; `check_command_blocks.py --base origin/dev` | 4,939 links OK; 895 shell blocks OK |
 | The older-report block, as the runbook writes it, in zsh with a stand-in `aws` | 8 cases, each ending as it should; not run against the bucket |
-| Affected set, `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | Not finished yet: 485 files, waiting for another worktree's run |
+| Affected set, `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 485 files: 13,290 passed, 1 failed in 358 s; slow tests 42 passed. The failure is fixed, below; the set was not run a second time |
+| After the fix: every test file that names the landscape taxonomies, by name | 11 files and `tests/config`: 979 passed |
+| Left to the pull request's CI | `tests/smoke` and the CLI's `bucket_mode` tests |
 
 ## The coach's review
 
@@ -122,6 +124,10 @@ why. Evidence text, removals, access control and spending limits keep their thor
   annual purge both stop on a landscape directory that is not a date or on a file they do not know, so a
   directory named "saved" would block them. The caselist has no snapshot of that date. On a stand-in copy, the
   removal's own selection and the purge's own block both picked exactly its three files that name schools.
+* **The utilitarianism position's id is `ld-util`, not the draft's `util`.** The affected set found that the
+  search configuration has a `util` argument the coach reviewed, and an argument sharing a position's id must
+  say so there. That file is outside this task. The draft already gives `ld-` to ids another file uses
+  (`ld-cap-k`, `ld-security-k`). The label, side, description and aliases are as the coach approved them.
 * **The aliases.** Every alias is a heading at least two teams used in the PM's candidates file, or one the
   coach's approval covers. Nothing else from that file is in the repository.
 

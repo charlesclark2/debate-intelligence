@@ -306,7 +306,7 @@ positions:
     aliases: [settler colonialism k, set col k, k set col]
 
   # Frameworks read on this topic
-  - id: util
+  - id: ld-util
     label: Utilitarianism
     kind: criterion
     side: both

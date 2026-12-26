@@ -261,7 +261,7 @@ def measure(report, schools):
     before, after = pages(report, schools), pages(new_report, new_schools)
     print(f"bytes added: report.md {added[0]:,}, schools.md {added[1]:,}")
     print(f"heaviest page: a {after[0]} page, {after[1]:,} bytes with the lines, {before[1]:,} without")
-    print(f"page budget: {PAGE_BUDGET:,} bytes, {'kept' if after[1] < PAGE_BUDGET else 'PASSED'}")
+    print(f"page budget: {PAGE_BUDGET:,} bytes, {'kept' if after[1] < PAGE_BUDGET else 'OVER THE BUDGET'}")
 
 
 measure(stored("report.md"), stored("schools.md"))

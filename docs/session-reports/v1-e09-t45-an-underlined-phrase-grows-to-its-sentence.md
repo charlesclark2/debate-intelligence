@@ -6,17 +6,17 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t45-an-underlined-phrase-grows-to-its-sentence.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t45-an-underlined-phrase-grows-to-its-sentence.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t45-an-underlined-phrase-grows-to-its-sentence` |
-| Session status | PARTIAL, stopped for the PM: held-out samples 4 and 5 were recorded before the go <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL, waiting for held-out sample 6 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 **The rule is written and committed (`507aace`), and it meets all five dev conditions, two of them with no room to spare.** Held-out samples 4 and 5 were
-recorded [before the PM's go](#held-out-samples-4-and-5-ran-before-the-go). The step is off unless asked for, and dev and prod are unchanged.
+recorded [before the PM's go](#held-out-samples-4-and-5-ran-before-the-go), and the PM ruled that they stand. The step is off unless asked for, and dev and prod are unchanged.
 
 * **On dev,** precision goes from 0.473 to 0.519, recall from 0.606 to 0.567, F1 from 0.489 to 0.493 and the average share underlined from 0.574 to 0.489.
   These are v1-e09-t26's figures for the lead, as expected: the cards and answers are the same.
 * **The coach's rule is broken once in 60 marked cards.** `ld-009`, sample 4, has every word underlined after the step and 67% before it.
-* **Waiting for the PM:** whether those two samples stand, and sample 6.
+* **Waiting for:** sample 6. Then the seven conditions are read once.
 
 ## The rule
 
@@ -107,23 +107,25 @@ The budget guard refuses a call when what the run has spent, plus the most that 
 
 ## Held-out samples 4 and 5 ran before the go
 
-Charlie ran the block on 2026-12-25, from 21:24 to 21:29. The PM had not yet read the rule and the dev figures, so the go the spec asks for was missing. The session had
+Charlie ran the block on 2026-12-25, from 21:24 to 21:29. The PM had not yet read the rule and the dev figures, so the go the spec asks for came late. The session had
 put the runnable block in its message beside the warning to wait. It should have held the block back until the go.
 
-* **The rule is the committed one.** `507aace` is from 21:16, the first held-out answer from 21:24, and no code, test, prompt or config file has changed since.
+* **The rule is the committed one.** `507aace` was committed at 21:16:41 Central. The model gave its first held-out answer at 21:24:34, and that file is dated
+  21:24:45. No code, test, prompt or config file has changed since the commit.
 * **Recorded:** samples 4 and 5, ten cards each, `exit=0`, no repair, no refusal and no unsupported text. Sample 6 was not started: the block stopped because $3.96 was
   left, under its $4.25.
-* **Which block:** the second version, with a daily limit of $30 and the normal monthly one. Each sample's cap was $1.25, which the PM had not ruled on.
+* **Which block:** the second version, with a daily limit of $30 and the normal monthly one. Each sample's cap was $1.25, which the PM accepted afterwards.
 * **What has been seen:** the lines the block prints, which give each sample's selection F1, underline recall and read-text completeness, with and without the step. The
   session has not opened the reports or answers, compared them with the baseline, or worked out any condition.
 * **What this closes:** the rule can no longer change (the spec's forbidden list), so question 1's option A is gone for this test.
 
-**For the PM: do the two samples stand?**
+**The PM's ruling, 2026-12-25,** made from the rule and the dev figures, without having seen the held-out lines:
 
-* **A. They stand, and sample 6 is recorded with the same block.** Then the seven conditions are read once, on all 30 cards. Recommended: the rule was fixed before any
-  answer, and the late go changed nothing that was tested. The ruling should rest on the rule and the dev figures, not on the held-out lines already printed.
-* **B. Stop here.** Dev stays on 2.0.0 and the step is removed.
-* **Not an option:** throwing the two away and recording again. That would be a second try on held-out.
+* Samples 4 and 5 stand, on condition that the first held-out answer is dated after `507aace`. It is, by 7 minutes 53 seconds.
+* Sample 6 is recorded once. The cap is $1.25 for all three samples, because the worst likely run needs $1.11.
+* The rule stays exactly as committed. Every card with every word underlined is reported before and after the step, on dev and held-out, beside 2.0.0's. The PM weighs it
+  when ruling on dev, even if all seven conditions hold, because the coach's rule is that it must never happen.
+* ac1's last 12 replays are finished before the result is read.
 
 ## Questions for the PM, as asked at the first stop
 
@@ -143,7 +145,7 @@ put the runnable block in its message beside the warning to wait. It should have
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the rule is committed with tests shown failing first, before any held-out answer; its dev figures are here; with the step off every committed report still replays | Partly done | `507aace`. Red first: 6 of the 7 rule cases and the evaluation's test failed against a step that did nothing. "Already whole" passed, as it should. Dev figures above. The 12 committed reports that hold dev cards only each replayed as they did. **Not run yet:** the other 12 that replay also hold held-out cards, so they wait for the go |
+| ac1: the rule is committed with tests shown failing first, before any held-out answer; its dev figures are here; with the step off every committed report still replays | PASS | `507aace`. Red first: 6 of the 7 rule cases and the evaluation's test failed against a step that did nothing. "Already whole" passed, as it should. Dev figures above. All 24 committed reports that can be replayed did so with the step off, and each reproduced: the 12 with dev cards only before the first stop, and the 12 with held-out cards after the PM's go and before any condition was read |
 | ac2: the PM's go, three held-out samples, the seven conditions read once | NOT RUN | Two of three samples are recorded, before the go. No condition has been read |
 | ac3: the ruling on dev, or the step removed | NOT RUN | Waits for ac2 |
 | Node: `pytest tests/evals/card_spans packages/debate_core/tests/evidence -k "markup or sentence"` | NOT RUN | Run at the end. Both changed test files pass, and so does all of `tests/evals/card_spans` (644) |
@@ -177,24 +179,24 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 ## Deviations from the spec
 
-* **Held-out samples 4 and 5 were recorded before the PM's go.** [What happened, and the choice for the PM](#held-out-samples-4-and-5-ran-before-the-go).
+* **Held-out samples 4 and 5 were recorded before the PM's go,** because the session showed a runnable block beside the warning to wait. The PM ruled afterwards, from
+  the rule and the dev figures, that they stand. [What happened](#held-out-samples-4-and-5-ran-before-the-go).
 
 ## Decisions and assumptions
 
-* **The 12 committed reports with held-out cards were not replayed yet.** A replay loads those cards' text, and the PM asked for nothing held-out to be opened before the go.
+* **The 12 committed reports with held-out cards were replayed after the go.** A replay loads those cards' text, and the PM asked for nothing held-out to be opened before it.
 * **The held-out block scores the same answers twice,** with the step and then without it, because the spec asks for both. The second is for information.
 * **The three dev reports with the step on are not committed yet.** If the step is removed they could not be replayed. They take seconds to make again.
 
 ## Operator follow-ups
 
-### Held-out, Sonnet 5.6 at medium, after the PM's go only
+### Held-out sample 6, Sonnet 5.6 at medium
 
-**Samples 4 and 5 are done. Do not run this again before the PM rules.** Run after that, it reuses both and asks only for sample 6.
+**Samples 4 and 5 are done.** This records sample 6, once: about 3 minutes and $0.35, with a cap of $1.25. It starts only with $4.25 left, which keeps $3 for the coach, and
+writes only under `~/.debate-intelligence/t45-whole-sentences/`.
 
-About 10 minutes and $1.05 for all three samples, going by dev. Each sample is capped at $1.25, waiting on question 2, and starts only with $4.25 left, which keeps $3
-for the coach. **The limits:** Charlie allows up to $30 of model spend on 2026-12-25.
-On that date in Chicago the block sets a daily limit of $30 and a monthly one of $120 for its own usage check and recording. From midnight Central, and for a sample that
-starts after it, the normal $10 and $100 hold. No committed setting changes. It writes only under `~/.debate-intelligence/t45-whole-sentences/`.
+* **On 2026-12-25 in Chicago** it sets a daily limit of $30 and a monthly one of $120, for its own usage check and recording. No committed setting changes.
+* **From midnight Central** it uses the normal $10 and $100. The date check does not refuse it: $7.19 would be left in the month to date, going by the spending at 21:39.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
@@ -212,7 +214,7 @@ else
   cp ${W}/config/model_pricing.yaml ${F:h}/model_pricing.yaml
   cp ${W}/config/model_routing.dev.yaml ${F}
   printf '  card.markup:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-6\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: medium\n' >> ${F}
-  for N in 4 5 6; do
+  for N in 6; do
     C=${T}/cuts-sample-${N}/cassettes
     O=${T}/sample-${N}/cassettes
     if [ "$(grep -A5 '^  card.markup:' ${F} | grep -cxE '    model_id: claude-sonnet-5-6|    effort: medium')" != 2 ]; then
@@ -237,7 +239,7 @@ else
 fi
 ```
 
-**Success:** `held-out sample 4 exit=0`, then 5 and 6 the same, with no `STOP`. Paste back everything it prints.
+**Success:** `held-out sample 6 exit=0`, with no `STOP`. Paste back everything it prints.
 
 * **`STOP`** says why, and no further call is made.
 * **`exit=1`:** a card quoted text its source does not hold. Paste it, and stop.

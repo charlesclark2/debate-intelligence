@@ -193,8 +193,13 @@ underlining to `add`, `remove` or have `only`. A stretch is its own text, or its
 `from` and `through` words. Stretches are found in the comparison form labels are made in, as whole
 words, and must be found exactly once where they are asked for; `remove` looks only among underlined
 words. An `extend` that does not start at the page's next word after the card is refused, and its
-words are plain. Every word written comes from the card or from the stored page, never from the file, except
-the tag and a new case's cite. Highlighting is not touched.
+words are plain. `website_lines` takes out lines of the website that were pasted into a card (an ad, a
+related link), each given exactly and in full, in an entry of its own. It is refused if a line stands on
+the saved page or at the card's start or end, or if what is left is not one unbroken passage of the page;
+the marks on what stays do not move.
+
+Every word written comes from the card or from the stored page, never from the file, except the tag and a
+new case's cite. Highlighting is not touched.
 
 An entry with `new` in place of a `case_id` adds a case from a page already in the store, in the
 look of a `template` case, under the event's next unused number. It says where its selection came
@@ -220,6 +225,7 @@ from __future__ import annotations
 import argparse
 import copy
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -1635,6 +1641,9 @@ REPAIR_NOT_FOUND: Final = "a stretch is not in the text, whole words, where it i
 REPAIR_FOUND_TWICE: Final = "a stretch is in the text more than once, where it is asked for"
 REPAIR_NOT_IN_CARD: Final = "the selection is on the page but not whole in the card"
 REPAIR_NOT_ADJACENT: Final = "the added words are on the page but not directly after the card"
+REPAIR_LINE_ON_THE_PAGE: Final = "a line to remove is the article's own text on the page"
+REPAIR_LINE_AT_THE_EDGE: Final = "a line to remove is at the card's start or end"
+REPAIR_NOT_ONE_PASSAGE: Final = "without the lines, the card is not one unbroken passage of the page"
 REPAIR_WORD_COUNT: Final = "the selection or the added words do not have the approved number of words"
 REPAIR_ALREADY_WHOLE: Final = "the card already starts at its paragraph's first word"
 REPAIR_UNSPLITTABLE: Final = "a stretch ends inside a run that holds more than text"
@@ -1643,7 +1652,17 @@ REPAIR_CUTTER_MARK: Final = "the cite carries what looks like a cutter's mark"
 REPAIR_REREAD_DIFFERS: Final = "the repaired card does not re-read as approved"
 
 _REPAIR_KEYS: Final = frozenset(
-    {"case_id", "new", "tag", "selection", "start_at_paragraph", "append", "extend", "underline"}
+    {
+        "case_id",
+        "new",
+        "tag",
+        "selection",
+        "start_at_paragraph",
+        "append",
+        "extend",
+        "underline",
+        "website_lines",
+    }
 )
 #: The keys that add the page's words to a card: its labels must say where it stands on the page.
 _ADDING_KEYS: Final = frozenset({"start_at_paragraph", "append", "extend"})
@@ -1863,6 +1882,21 @@ class _CardBody:
                 parent.remove(paragraph)
                 self.paragraphs.remove(paragraph)
 
+    def drop(self, start: int, end: int) -> None:
+        """Take out the words from `start` to `end`, and the space that would be left doubled."""
+        text = self.text
+        while end < len(text) and text[end] == " " and (start == 0 or text[start - 1].isspace()):
+            end += 1
+        for run in self._runs_in(start, end):
+            holder = run.getparent()
+            assert holder is not None
+            holder.remove(run)
+            del self.state[run]
+            if holder.tag == _w("hyperlink") and not list(holder.iter(_w("r"))):
+                parent = holder.getparent()
+                assert parent is not None
+                parent.remove(holder)
+
     def _plain_run(self, text: str) -> etree._Element:
         run = _new_run(text, self.formats.get(False))
         for highlight in run.findall(f"{_w('rPr')}/{_w('highlight')}"):
@@ -1994,6 +2028,28 @@ class RepairedCase:
         return f"{self.case_id}: {', '.join(self.changed)}"
 
 
+def _remove_website_lines(case_id: str, lines: Sequence[str], body: _CardBody, page: str) -> None:
+    """Take `lines` out of the card, refusing any that could be the article's own words.
+
+    Three refusals make that hold. A line that stands on the page is the article's. What is left must be one
+    unbroken passage of the page, so no article words are missing inside it. And no line may be at the card's
+    start or end, where article words could go with it and leave a shorter passage that still matches.
+    """
+    text = body.text
+    ranges = sorted(_the_one(case_id, _occurrences(text, line)) for line in lines)
+    if any(following[0] < earlier[1] for earlier, following in itertools.pairwise(ranges)):
+        raise RepairRefused(case_id, REPAIR_MALFORMED)
+    if any(_occurrences(page, line) for line in lines):
+        raise RepairRefused(case_id, REPAIR_LINE_ON_THE_PAGE)
+    words = [match.start() for match in re.finditer(r"\S", text)]
+    if any(start <= edge < end for start, end in ranges for edge in (words[0], words[-1])):
+        raise RepairRefused(case_id, REPAIR_LINE_AT_THE_EDGE)
+    for start, end in reversed(ranges):
+        body.drop(start, end)
+    if len(_occurrences(page, body.text)) != 1:
+        raise RepairRefused(case_id, REPAIR_NOT_ONE_PASSAGE)
+
+
 def _repair_body(
     case_id: str, repair: Mapping[str, Any], body: _CardBody, page: str, segments: list[list[int]] | None
 ) -> list[str]:
@@ -2019,6 +2075,9 @@ def _repair_body(
             raise RepairRefused(case_id, REPAIR_ALREADY_WHOLE)
         body.prepend(page[paragraph:start])
         changed.append("starts at its paragraph")
+    if (lines := repair.get("website_lines")) is not None:
+        _remove_website_lines(case_id, lines, body, page)
+        changed.append(f"website lines removed ({len(lines)})")
     if (append := repair.get("append")) is not None:
         assert segments is not None
         start, end = _the_one(case_id, _ranges_of(page, append, start=segments[-1][1]))
@@ -2070,6 +2129,14 @@ def _well_formed(repair: Mapping[str, Any]) -> bool:
     if not isinstance(underline, dict) or set(underline) - {"add", "remove", "only"}:
         return False
     if ("only" in underline and len(underline) > 1) or (extends and "selection" in repair):
+        return False
+    lines = repair.get("website_lines")
+    if lines is not None and (
+        set(repair) != {"case_id", "website_lines"}
+        or not isinstance(lines, list)
+        or not lines
+        or not all(isinstance(line, str) and line.strip() for line in lines)
+    ):
         return False
     if {"append", "extend"} <= set(repair) or not isinstance(repair.get("extend", {}), dict):
         return False

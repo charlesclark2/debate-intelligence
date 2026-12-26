@@ -385,7 +385,11 @@ async def test_an_answer_saved_before_the_rule_is_kept_on_replay_and_its_file_is
     assert [path.read_bytes() for path in tmp_path.rglob("*.json")] == [before]
 
 
-CUT_OFF: Final = {"loc": [], "type": "unfinished_answer", "msg": "the model stopped with 'max_tokens'"}
+CUT_OFF: Final[dict[str, object]] = {
+    "loc": [],
+    "type": "unfinished_answer",
+    "msg": "the model stopped with 'max_tokens'",
+}
 
 
 @pytest.mark.parametrize("problems", [[CUT_OFF], [TOO_LONG, CUT_OFF]], ids=["alone", "beside-the-length"])

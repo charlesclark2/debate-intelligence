@@ -6,21 +6,20 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t56-one-passage-selection-that-passes-on-prods-model` |
-| Session status | IN PROGRESS: both steps are built, switched off, with their words locked and their rules committed; the PM has given the go for the second look's three dev samples, and the operator records them next <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: both steps are built, switched off, with their words locked and their rules committed; the second look missed its rule on dev, so everything stops for a ruling; the trim is built and not recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Nothing is recorded or pinned.** Every figure here comes from saved dev answers and committed scores, at no cost and with no
-model call.
+**The second look missed its rule on dev, so the task stops for the PM's ruling. Nothing is pinned.** It was recorded on 2026-12-26, three samples on Sonnet 4.6, for
+$0.85. It mends `ld-016`, but it makes `pf-011`, which is right today, far too long. [The result](#the-second-looks-result-on-dev) has every figure. All other
+figures here come from saved answers and committed scores.
 
 * **The gate fix is done.** A prompt pinned for card selection that no named report measures is now refused. Before, it was listed and passed.
 * **Both steps are built and switched off,** with their pass rules committed and their words released, locked and listed as `evaluation_only`:
   the trim, `card.trim` 1.0.0, for cuts that run too long, and the second look, `card.extend` 2.0.0, for cuts that are too short.
   The coach wants both fixed before students cut on the web.
-* **The second look is recorded first.** The PM gave the go for three dev samples on 2026-12-26, and [the block](#operator-follow-ups) is ready for the
-  operator. If any condition misses, I stop and report.
-* **Either step may miss on dev.** Sonnet 4.6 has never been asked the second look's question. Most of what the trim can gain is on two cards, and
-  Sonnet 4.6 has chosen the wrong half of one of them both times ([the main risk](#the-main-risk)).
+* **The trim is not recorded,** and may miss too. Most of what it can gain is on two cards, and Sonnet 4.6 has chosen the wrong half of one of them both
+  times ([the main risk](#the-main-risk)).
 * **Every dev score here that includes `ld-016` uses its committed label,** 1,096 words. The coach now ends that card at about 808, so a right cut of it
   scores lower than it should until `v1-e09-t39` changes the label. No score is adjusted.
 
@@ -451,6 +450,52 @@ from the same saved cuts:
 * **Reported, not judged:** `ld-016`, `policy-014` and `policy-003` by name, `ld-016` against the coach's 808-word end, how often an answer could not be
   used, how often the labels and not the model's number set an end, by kind, and cost.
 
+### The second look's result on dev
+
+**It misses.** Conditions 1, 3, 4 and both parts of 6 about the cuts that are right today do not hold. Three samples were recorded on 2026-12-26 on Sonnet 4.6, each
+replay reproduces its recording, and the committed rule was read once:
+
+| | Asks | Figure | Holds |
+|---|---|---|---|
+| 1 | The 12 cuts: F1 up by 0.10 or more | 0.506 to 0.574: +0.068 | no |
+| 2 | The 12 cuts: underlining inside up by 0.15 or more | 0.482 to 0.652: +0.170 | yes |
+| 3 | The 12 cuts: precision down by at most 0.05 | 0.808 to 0.672: -0.136 | no |
+| 4 | Without the card that gains most, F1 up by 0.05 or more | +0.016 | no |
+| 5 | At most 3 cuts with under half of the coach's underlining | 3 | yes |
+| 6, right today | ld-013 and pf-011: F1 down by at most 0.05 each | -0.278 at worst | no |
+| 6, one sample | The same two: F1 down by at most 0.10 in any one sample | -0.357 at worst | no |
+| 6, the others | Every other cut: F1 down by at most 0.10 | -0.081 at worst | yes |
+| 8, passages | Every cut one unbroken run of whole paragraphs that holds the first cut | 0 that are not | yes |
+
+Conditions 7 and 9 were not read, nor was the part of 8 that needs marked-up cards. No look was unusable and none was repaired.
+
+| Card, not judged | Words | Inside | F1 | F1 in each sample |
+|---|---|---|---|---|
+| **`ld-016`** | 114 to 858/688/808 | 0.085 to 0.611: +0.526 | 0.181 to 0.819: +0.639 | 0.866/0.754/0.837 |
+| **`policy-003`** | 577 to 645/645/645 | 0.650 to 0.809: +0.159 | 0.390 to 0.494: +0.104 | 0.494/0.494/0.494 |
+| **`policy-014`** | 91 to 124/326/124 | 0.470 to 0.586: +0.116 | 0.362 to 0.597: +0.236 | 0.451/0.890/0.451 |
+| `ld-003` | 191 to 191/191/191 | 0.219 to 0.219: +0.000 | 0.310 to 0.310: +0.000 | 0.310/0.310/0.310 |
+| `ld-013` | 234 to 234/234/234 | 1.000 to 1.000: +0.000 | 1.000 to 1.000: +0.000 | 1.000/1.000/1.000 |
+| `pf-004` | 378 to 470/378/378 | 0.714 to 0.714: +0.000 | 0.748 to 0.727: -0.021 | 0.685/0.748/0.748 |
+| `pf-010` | 126 to 239/126/239 | 0.000 to 0.000: +0.000 | 0.151 to 0.139: -0.012 | 0.133/0.151/0.133 |
+| `pf-011` | 442 to 975/975/573 | 1.000 to 1.000: +0.000 | 0.926 to 0.648: -0.278 | 0.569/0.569/0.806 |
+| `pf-022` | 76 to 495/503/209 | 0.000 to 0.000: +0.000 | 0.000 to 0.000: +0.000 | 0.000/0.000/0.000 |
+| `policy-006` | 200 to 729/729/607 | 0.711 to 0.969: +0.258 | 0.714 to 0.633: -0.081 | 0.651/0.651/0.598 |
+| `policy-011` | 144 to 252/252/252 | 0.535 to 0.914: +0.379 | 0.695 to 0.953: +0.258 | 0.953/0.953/0.953 |
+| `policy-015` | 111 to 670/670/670 | 0.399 to 1.000: +0.601 | 0.589 to 0.564: -0.025 | 0.564/0.564/0.564 |
+
+* **What it mended:** `ld-016` goes from 114 words to 688 to 858. Against the coach's new end, at 808 words, its F1 goes from 0.242 to 0.953, for information only.
+  `policy-011` goes from 0.695 to 0.953 in every sample.
+* **What it spoiled:** `pf-011` already held the coach's whole card at 442 words, and became 975, 975 and 573. `ld-013`, the other right cut, was left alone in all three.
+* **What it did not fix:** `ld-003` was left at 191 words of 1,072 every time, and `policy-014` at 124 of 412 in two samples of three.
+* **Why precision fell:** the model called the unwanted text part of the argument. Of the text it added from outside the coach's cards, about 62% was labelled
+  "argument" and 38% "setup". Of the 144 parts it labelled, 3 were "repeats". The stop worked wherever it was used, so the fault is in the labels, not in where the card ended.
+* **The labels set an end over the model's number once,** on `pf-011` in sample 3, and it was counted as "no label".
+
+**That one count comes from a flaw in my code.** In sample 3 the model wrote two ranges on `pf-011` backwards, 11 to 8 and 6 to 5, counting outwards from the cut. The code read
+them as naming no paragraph and kept the cut's own start, which made the result look better than the model's answer. Read as the model meant them, that card's F1 in sample 3
+is 0.552 and not 0.806, and the rule misses on the same conditions: F1 up by 0.061, precision down by 0.144. The code is unchanged, since a change after a recording is the PM's to rule.
+
 ### How the two steps go to held-out
 
 **I agree with one recording of both together, once each has passed on dev.** Each held-out card gets at most one of the two steps, so one run shows
@@ -507,7 +552,7 @@ All seven were answered on 2026-12-26 ([the rulings](#rulings)).
 
 | Node | Status | Notes |
 |---|---|---|
-| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, the trim and the second look, both switched off, with their words locked and their rules committed. Waiting: a go for each recording |
+| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, the trim and the second look, both switched off, with their words locked and their rules committed. The second look was recorded on dev and missed. Waiting: the PM's ruling |
 
 ## Acceptance criteria
 
@@ -515,9 +560,9 @@ All seven were answered on 2026-12-26 ([the rulings](#rulings)).
 |---|---|---|
 | ac1: the proposal, and a ruling before anything is built | PASS | [The proposal](#the-proposal), [the addendum](#addendum-the-cuts-that-are-too-short) and [the rulings](#rulings). Each step was built after its ruling |
 | ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing. `test_labelled_second_look.py`: 14 of 28 failed against one with no stop, no limit and no check of what it is asked about, and 5 of 31 against the narrower label rule the PM then widened. All pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and `card.extend` 2.0.0 and changes no entry. No pin moves |
-| ac3: recorded on Sonnet 4.6 and read once against the rule | NOT RUN | Needs the PM's go. Both rules are committed: `short_cut_rule.py` and `trim_rule.py` in `tests/evals/card_spans` |
+| ac3: recorded on Sonnet 4.6 and read once against the rule | FAIL for the second look, NOT RUN for the trim | [The result](#the-second-looks-result-on-dev): the second look misses conditions 1, 3, 4 and 6. The trim waits for the PM's word |
 | ac5: the gate refuses a pinned card prompt its class's named report did not measure, and today's manifest gets the same verdict | PASS | The `test_compare_evals*` files, with the cases for this shown failing first. The gate's verdict against `origin/main` is unchanged, a pass |
-| ac6: the second look built as ruled, its committed rule with the one-sample limit, and each step's dev result | NOT RUN | Built as ruled, with tests shown failing first, and the one-sample limit is in the rule. The results wait for the recordings |
+| ac6: the second look built as ruled, its committed rule with the one-sample limit, and each step's dev result | NOT RUN in part | Built, and its dev result is given: it missed, and held-out was not opened. The trim's dev result is still to come. The label rule misreads a range written backwards, as the result says |
 | ac4: the decision recorded, and the pins moved together if one passed | NOT RUN | Follows ac3 |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS so far | The whole folder was run: 724 passed in 20 s |
 
@@ -575,7 +620,7 @@ The widened label rule and its counts had 9 more, all caught.
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 62 (8 for the gate, 11 for the trim, 13 for its evaluation and rule, 13 for the second look, 17 for its evaluation and rule) | 0 | About 6 |
+| 61 (8 for the gate, 11 for the trim, 13 for its evaluation and rule, 12 for the second look, 17 for its evaluation and rule) | 0 | About 6 |
 
 More than 25, because the gate decides what production may send, the two steps decide what evidence text a card quotes, and a pass rule cannot be
 corrected after a recording.
@@ -608,20 +653,8 @@ the script the recordings run, so I synced again to `9dc5c3f`. Three files confl
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-**Ready to run, by the PM's go of 2026-12-26: the second look on dev, three samples.** One block runs them one after another. It asks 36 questions in all, with at
-most 36 repairs, stops at the first failure, and runs nothing if any sample already exists.
-
-* **Cap:** $2.05 a sample. **Worst case:** $2.02 a sample. **Expected:** about $0.67 in all.
-* **Success:** the last line is `SUCCESS: all three samples of the second look are recorded`.
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t56-one-passage-selection-that-passes-on-prods-model
-T=${HOME}/.debate-intelligence/t56-second-look; B=${HOME}/.debate-intelligence/prod-baseline-golden-2/cassettes
-if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif [ ! -d ${B} ]; then echo "STOP: the saved prod answers are not at ${B}"; elif [ -e ${T}/dev-sample-1 ] || [ -e ${T}/dev-sample-2 ] || [ -e ${T}/dev-sample-3 ]; then echo "STOP: a sample is already recorded, in part or whole, in ${T}; nothing was run"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; else DONE=0; for N in 1 2 3; do echo "== sample ${N} of 3"; if env DEBATE_MODELS__BUDGET_USD_DAILY=30 DEBATE_MODELS__BUDGET_USD_MONTHLY=120 uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 2.05 --split dev --sample ${N} --select-version 1.1.0 --extend-version 2.0.0 --cuts-only --routing-file config/model_routing.prod.yaml --reuse ${B} --cassettes ${T}/dev-sample-${N}/cassettes --detail ${T}/detail; then DONE=${N}; else echo "STOP: sample ${N} failed; no later sample was run. Paste everything above"; break; fi; done; if [ ${DONE} = 3 ]; then echo "SUCCESS: all three samples of the second look are recorded"; fi; fi
-```
-
-**The coach's own 20 cuts, once, are not ready to run.** I write that block only if conditions 1 to 6 and 8 hold on the three samples. Its cap is $3.45, against a worst
-case of $3.40.
+None. The three dev samples of the second look were recorded on 2026-12-26 for $0.8452 ($0.2788, $0.2834 and $0.2829), under a cap of $2.05 each. The answers are in
+`~/.debate-intelligence/t56-second-look`. The coach's own 20 cuts are not recorded, because the conditions before them did not hold.
 
 ## Follow-up work
 

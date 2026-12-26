@@ -6,20 +6,17 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t59-the-right-author-is-credited` |
-| Session status | IN PROGRESS: ruled on 2026-12-26, being built. |
+| Session status | IN PROGRESS: built and counted. ac5 waits for the operator's two recordings. |
 
 ## Summary
 
-**The article's page does name its two authors, in a line under the title. Our code cannot read that line's form,** so nothing contradicted
-the metadata, which names one other person. `cite.choose` was never shown the line either.
+**Built as ruled, and the counts are the proposal's: 3 of the 43 cards, with no final author changed, and 2, 1 and 7 of the 120 dev sources.**
+No right author changed.
 
-I propose to read that form, and to let a page's own author line win over its metadata, unverified. In a scratch copy this gives the
-article's card its two authors and shows the model both bios. No new prompt version is needed.
+**Both of the coach's cards now get the right author from their stored pages, unverified.** The article's card names its two authors, with both
+bios shown to the model. The open letter's card names its organization, with a note asking the coach to check it, if the model names nobody.
 
-**Both of the coach's cards would then be UNVERIFIED, with the right author.** The article's card is VERIFIED today, with the wrong one.
-The spec asks for this: an author is not verified where the page's own statements disagree.
-
-[Nine questions](#questions) need a ruling.
+Still open: the operator's [two blocks](#operator-follow-ups), which ac5 needs. Nobody has cut the two cards with this build yet.
 
 ## The PM's rulings, 2026-12-26
 
@@ -49,7 +46,55 @@ On the proposal below, as committed at `9f03d6a`. Where the two differ, these wi
 8. **The wording as written, and `cite.choose` stays at 1.1.0: yes.** "Author at" a site is not shown to the model and is refused as a credential.
 9. **Account names such as "admin": a separate task,** which the PM files. Not built here.
 
+## What was built
+
+| Rule | Where, in `debate_core` |
+|---|---|
+| The line under the title that names the authors, and whom the page labels its editor | `retrieval/author_line.py` (new) |
+| Whether a page is an organization's own statement, and who signs it | `retrieval/own_statement.py` (new) |
+| Which of them the cite takes, always unverified | `application/credited_authors.py` (new) |
+| The page's own lines, without menus, sidebars and boxes about other articles | `retrieval/citation_harvest.py` |
+| The title without the site's name; both of two authors in the short cite | `application/citation_service.py` |
+| "Author at" a site neither shown nor accepted; signers neither offered nor accepted | `retrieval/author_notes.py`, `application/cite_choice.py` |
+| "26 authors. Credentials are looked for only for the first three." | `application/card_service.py`, `debate_cli`'s `cut_presenter.py` |
+
+In `--json` that line is `credentials_limit`, with the number of authors and 3. The cite and the .docx never carry it.
+
+**The count found a fault the made-up pages had not.** On the article's real page, a linked heading naming the journal's issue stands between the
+title and the authors. The code took it for another article's title and stopped, so the editor stayed. A test now has that shape. It failed first.
+
+## The counts, with the final rules
+
+Measured offline on the stored pages, with yesterday's code against today's. No model was called.
+
+**Authors that differ from today:**
+
+| Rule | The 43 cards | The 120 dev sources |
+|---|---|---|
+| The author line, before the model step | ld-006, ld-017, policy-002 | `01MA6JC42PCHSW7VKBTM7Q4E2C`, `01MADYNYJMPGXXPWFGYFEYDTGK` |
+| An organization's own statement, if the model names nobody | none | `01MAGYE4K8X78J3C2FSYP45P2B` |
+
+* **On the three cards, today's final author is already right,** because the model corrects the metadata. The new rule gives that same author, the
+  coach's gold one, before the model is asked.
+* **The article's card and the open letter's card** also change, as the Summary says. Neither is one of the 120.
+
+**Titles that differ from today:** none of the 43. On the dev sources, 7, each losing only the site's name:
+`01MA37MJSR24FMP2HRC9FA5XSP`, `01MA38STDQ63NWW19ZMZ3F8Y9E`, `01MA7G9D80XPFR1182VMYP09TC`, `01MA7H2VPCG4S81HC8C49YR6GS`, `01MADXJQ6QWHY1MTSQ00XZAW7K`,
+`01MADYYKE9ZT20XC4SSEP89E33`, `01MAGY7YV30WGA4A067K88YDX1`. The open letter's title loses it too.
+
+**Changed, but not an author or a title:**
+
+* **The short cite names both of two authors** on cases 10 and 11 and on 12 dev sources.
+* **The line about the first three authors** would show on cases 09 and 13 and on 7 dev sources.
+* **What the model is shown** changes on ld-006, ld-017 and policy-002, and on none of the other 40 cards. So block A should make 3 calls. On the dev
+  sources it also changes for the two above and for `01MADYW6FB2Y63W09FF9RYFRD7`, whose metadata names nobody and whose author line is now offered.
+
+**The second set, replayed with the final code:** 0.931 as before, every field unchanged, integrity 0. The golden set cannot be replayed until block A
+has recorded its three answers.
+
 ## The proposal
+
+Written and ruled on before the build, and kept as it was ruled on.
 
 ### How it was measured
 
@@ -194,12 +239,152 @@ In `--json`: `"credentials_limit": {"authors": 26, "first": 3}`.
    The rules do it on 3 of the 120 (`01MA7FH9918R87AEZDX2JXC7NM`, `01MA7G8E4TVRXM5YH9MNSK4N09`, `01MADXVAXVXQ7356JPQ08QH6K1`); on the last two,
    the stored cards show that the model has since named people instead. A rule against one-word names would also unverify policy-014, whose author is right.
 
+## Plan nodes
+
+| Node | Status | Notes |
+|---|---|---|
+| `the-right-author-is-credited` | Built; ac5 open | The plan has this one node |
+
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the cause, the two rules, the counts, and a ruling | NOT RUN | The proposal is above. The ruling is open. |
-| ac2 to ac5, and the node's command | NOT RUN | No code before the ruling |
+| ac1: the cause, the two rules, the counts, and a ruling | PASS | [The proposal](#the-proposal) and [the rulings](#the-pms-rulings-2026-12-26) |
+| ac2: an editor in the metadata is not credited, and an author who edits stays | PASS | `test_credited_authors.py`, failing first |
+| ac3: an organization's own statement is its own; no site is credited for a missed byline; no signer is an author | PASS | `test_credited_authors.py`, failing first |
+| ac4: more than three authors is said, never in the cite or .docx; two authors are both named | PASS | `test_cut_command.py`, `test_citation_service.py`, failing first |
+| ac5: no author gets worse on the 43 cards, integrity 0, and the coach's two cards name the right author | NOT RUN | The second set: PASS, by replay. The golden cards wait for block A, and the two cards for block B. |
+| Node: `uv run pytest packages/debate_core/tests tests/evals -k "cite or citation or author"` | PASS | 1,962 passed, 2 expected failures, 16 s |
+
+## Files changed
+
+* **`packages/debate_core`:** the three new modules and the changes in the table above, with their tests.
+* **`packages/debate_cli`:** the "Authors" row, `credentials_limit` in `--json`, and two end-to-end tests.
+* **`tests/fixtures/citation`, `tests/integration`:** expected short cites that now name both of two authors, and one made-up press release's title
+  without its site's name.
+* **`test_export_service.py`:** the pinned hash of a whole exported bundle. I compared the old and new bytes: only two short cites, that same
+  title and the id made from them differ.
+* **`docs/data/cite-accuracy.md`:** a section on who a cite credits.
+
+## Tests added and removed
+
+| Tests added | Tests removed | Seconds added |
+|---|---|---|
+| 15 test functions, 78 cases: 62 in the new `test_credited_authors.py` | 0. No old test covered replaced behavior; expected values were updated. | About 6, on one process |
+
+More than 25 cases, because each limit in the rulings has its own page. A wrong author on a card is read aloud in a round.
+
+* **Failing first:** on yesterday's code 31 failed, each on its own assertion. The cases that must leave a cite alone passed there, as they should.
+* **Each limit switched off in turn:** 40 of 40 were caught by a failing assertion.
+
+## Deviations from the spec
+
+None from the spec. Five readings of the rulings, for the PM to check:
+
+1. **"Position" also counts straight after the organization's own name or initials,** as "our position" does. The ruling's examples do not
+   list it. Without it the one dev source would drop out, making the count 0 and not the proposal's 1.
+2. **A role after a name is not a name on the line.** "By Mara Quell, Staff Writer" still wins. policy-002 needs this.
+3. **The line also wins over a byline that today's reader found by its class, and over an organization typed as the author.** The first changes no
+   measured source.
+4. **One caption or one introductory line may stand between the title and the author line.**
+5. **Any sign of a writer keeps the organization out:** a bio, an "about the author" heading, one signature at the end, or a byline we cannot read.
+
+## Decisions and assumptions
+
+* **A list of signers** is names under a heading such as "Signed", or three or more names in a row.
+* **`cite.choose` stays at 1.1.0,** so prod and the prompt files do not change.
+
+## Operator follow-ups
+
+Both are for Charlie, on the Mac, in a new terminal window. Neither has been run. They do not depend on each other. Both make model calls, so both
+refuse on a Wednesday or when a `DEBATE_` variable is set.
+
+**Operator command, block A** (about 1 minute, $0.01 to $0.03, stopped at $0.10): records `cite.choose` 1.1.0 for the three changed cards.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t59-the-right-author-is-credited
+ANSWERS="$HOME/.debate-intelligence/t20-cite-choose/cite.choose"
+if [ "$(date +%A)" = "Wednesday" ]; then
+  echo "STOP: it is Wednesday, the cloud run's day; run this on another day"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: a DEBATE_ variable is set in this shell; open a new window"
+elif aws sso login --sso-session debate; then
+  BEFORE=$(find "$ANSWERS" -type f | wc -l)
+  uv run --frozen scripts/run_cite_eval.py --arm cite.choose-1.1.0-the-right-author --split all --choose 1.1.0 --model-mode fill --max-cost 0.10
+  echo "exit=$?, new answers: $(( $(find "$ANSWERS" -type f | wc -l) - BEFORE ))"
+fi
+```
+
+**It worked if** the last line is `exit=0, new answers: 3`, and the line above it shows author 0.956 or more, 30 cards and integrity 0. Send both lines
+back. More than 3 new answers, or `exit=1` or `exit=2`: stop and send what it printed.
+
+**Operator command, block B** (about 3 minutes, about $0.20, each cut stopped at $0.40): cuts the coach's two cards again from this checkout. It takes each
+link from the original .docx, and uses that card's tag as what the new card must say. If a stored page is too old, `cut` fetches it again.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t59-the-right-author-is-credited
+if [ "$(date +%A)" = "Wednesday" ]; then
+  echo "STOP: it is Wednesday, the cloud run's day; run this on another day"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: a DEBATE_ variable is set in this shell; open a new window"
+elif aws sso login --sso-session debate; then
+  uv run --frozen python - <<'PY'
+import json, os, subprocess, tempfile
+from pathlib import Path
+from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
+
+cuts = Path.home() / "Documents/debate/cuts"
+folder = Path(tempfile.mkdtemp(prefix="right-author-", dir=cuts))
+env = {**os.environ, "DEBATE_ENV": "dev", "DEBATE_MODEL_MODE": "live", "DEBATE_MODELS__BUDGET_USD_PER_RUN": "0.40"}
+
+def card(path):
+    return json.loads(read_embedded_manifest_bytes(path))["cards"][0]
+
+def spent():
+    asked = subprocess.run(["uv", "run", "--frozen", "debate-research", "--json", "usage"], env={**os.environ, "DEBATE_ENV": "dev"}, capture_output=True, text=True, check=True)
+    return json.loads(asked.stdout)["data"]["month"]["estimated_cost_usd"]
+
+before, made, unverified = spent(), 0, 0
+for name, pattern in (("the article's card", "PR10-*.docx"), ("the open letter's card", "TX10-*.docx")):
+    old = card(next((cuts / "credentials-check").glob(pattern)))
+    output = folder / f"{pattern[:4]}.docx"
+    print(f"\n{name}: cutting, about a minute", flush=True)
+    run = subprocess.run(["uv", "run", "--frozen", "debate-research", "cut", old["citation"]["canonical_url"]["value"], "--need", old["tag"], "--output", str(output)], env=env, capture_output=True, text=True)
+    if not output.exists():
+        print(f"  NOT CUT, exit {run.returncode}\n{run.stderr[-800:]}")
+        continue
+    new = card(output)
+    made += 1
+    unverified += new["verification_status"] == "UNVERIFIED"
+    print("  author:", "; ".join(new["citation"]["authors"]["value"] or ["none"]))
+    print("  title: ", new["citation"]["title"]["value"])
+    print("  status:", new["verification_status"], f"(exit {run.returncode})")
+print(f"\nSEND BACK ONLY THIS LINE: cut {made} of 2, UNVERIFIED {unverified} of 2, cost ${spent() - before:.2f}")
+print(f"The two .docx files are in {folder}")
+PY
+fi
+```
+
+**It worked if** the last lines say `cut 2 of 2, UNVERIFIED 2 of 2`, the article's card names its two authors, and the open letter's card names the
+organization and its title no longer ends in the site's name. **Send back only the line marked for it, and how many of the two authors are right.** The
+authors and titles stay in the terminal.
+
+**After both,** the session replays the golden set free, commits the scores and closes ac5.
+
+## Follow-up work
+
+* **Account names such as "admin":** the PM files this one (ruling 9).
+
+## Checks
+
+* **The affected set, run once:** 264 test files, 8,058 passed and 1 failed, 268 s; the slow tests, 12 passed, 22 s. The one failure was the pinned
+  bundle hash above. After the update that file passes, 25 of 25. I did not run the whole set again.
+* **Left to the pull request's CI:** 61 test files with 585 tests, `tests/smoke` and the CLI's `bucket_mode`.
+* **ruff, and pyright over the whole project:** clean.
+* **`validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev`:** OK.
+* **The two blocks** were run against stand-ins for `aws` and `uv`, so nothing was called: each refuses when a `DEBATE_` variable is set
+  or on a Wednesday, and block B reads the two .docx files and prints its lines.
+* **Private words:** no title, author or publication of the coach's cards is in the branch's commits or this report.
 
 ## PM review
 

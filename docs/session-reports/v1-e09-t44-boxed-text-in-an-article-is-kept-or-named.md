@@ -6,13 +6,13 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named` |
-| Session status | PARTIAL: everything is built and measured. Only Charlie's run of the list is open |
+| Session status | COMPLETE |
 
 ## Summary
 
 **All of it is built.** A new cut keeps boxed and set-off text in its place, compares each card with its page, and says in plain words
-when the card leaves something out. The Goal stays `InProgress` for one reason: ac4 asks that Charlie has the list of cards already
-cut, and Charlie has not run the [command](#operator-follow-ups) yet.
+when the card leaves something out. Charlie ran the [list of cards already cut](#operator-follow-ups) on 2026-12-25, which was the last
+open point, so every criterion passes and the Goal is `Succeeded`.
 
 * **The boxed story is back.** On the stored ar5iv page all nine boxes come back, in place, with no piece lacking.
 * **On the 126 web cards in the dev store,** 10 gain what they lacked, 22 blocks in all. I read all 22: none is an ad, a
@@ -281,7 +281,7 @@ That task is being built now, and these files already have changes in its worktr
 
 | Node | Status | Notes |
 |---|---|---|
-| `boxed-text-in-an-article-is-kept-or-nam` | Done | The node's command passes. ac4 waits for Charlie's run of the list |
+| `boxed-text-in-an-article-is-kept-or-nam` | Done | The node's command passes |
 
 ## Acceptance criteria
 
@@ -290,10 +290,10 @@ That task is being built now, and these files already have changes in its worktr
 | ac1: the cause, the counts, and the coach's list recorded | PASS | [The cause](#the-cause-on-the-page-where-it-was-seen), [the counts](#how-often-it-happens) and [Charlie's answers](#what-counts-as-the-article-charlies-answers) |
 | ac2: each kind on the list is kept in its place, the rest stays out, under a new version | PASS | `test_html_extractor_set_off_text.py`: each kind on the list is kept in its place, and what is not on it stays out. Shown failing first. Version `html-2` |
 | ac3: a card that passes over missing text says so when it is cut | PASS | `test_cut_command.py`: the terminal row, the JSON counts, nothing in the .docx, and "could not be compared". `test_cut_job_runner.py` and `test_cut_job_worker.py`: a web cut's record. All [shown failing first](#the-part-that-waited) |
-| ac4: extraction miss no worse, old cards verify, the 126 cards, the coach has his list | NOT RUN | [All measured](#measured-on-the-built-version) and met on the final build, except the list: Charlie has the [command](#operator-follow-ups), and has not run it yet |
+| ac4: extraction miss no worse, old cards verify, the 126 cards, the coach has his list | PASS | [All measured](#measured-on-the-built-version) and met on the final build. Charlie ran the list on 2026-12-25: 147 cards, 11 lack text, 21 could not be checked, 115 lack nothing, as I had measured |
 | Node command | PASS | `pytest packages/debate_core/tests/integrations packages/debate_core/tests/evidence -k "extract or paragraph"`: 707 passed, 1 expected failure that was there before |
 
-The Goal stays `InProgress`.
+The Goal is `Succeeded`.
 
 ## Tests added and removed
 
@@ -352,8 +352,8 @@ which passed at first can fail.
 
 ## Operator follow-ups
 
-**The coach's list: the one thing open.** It reads the store, changes nothing and takes under a minute. It prints three counts and the path of the
-list, which should say 11 cards lack text. Do not paste the list itself anywhere: it has the cards' tags.
+**The coach's list: done.** Charlie ran this on 2026-12-25: 147 cards, 11 lack text, 21 could not be checked, 115 lack nothing. It can be
+run again at any time: it reads the store and changes nothing. Do not paste the list itself anywhere: it has the cards' tags.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named

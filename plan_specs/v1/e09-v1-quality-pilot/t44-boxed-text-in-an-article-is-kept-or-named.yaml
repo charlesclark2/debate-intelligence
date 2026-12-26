@@ -121,7 +121,7 @@ spec:
         offline on a copy, with every block put inside a card's range read by hand, and reported
         as counts only.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

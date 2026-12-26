@@ -10,18 +10,59 @@
 
 ## Summary
 
-**Built up to the recording, and stopped for the PM.** When a card comes back with every word underlined, the
-same model can now be asked once more to mark it up. It is off everywhere: no profile sets it, and prod refuses
-it. No model was called.
+**The six second answers pass the rule, at its limit: five of the six leave words without underlining.** When a card
+comes back with every word underlined, the same model can now be asked once more to mark it up. It is off everywhere: no
+profile sets it, and prod refuses it. The operator made the six calls, for about $0.10. The session made none.
+
+* **`policy-015` went from 100% underlined to 39%,** and **`pf-010` from 100% to 87%** in two answers of three. The third underlined every word again.
+* **Next are the coach's view of the two cards and the PM's ruling on dev.**
 
 * **`ld-009` is fixed without a call.** Its sample 4, scored again from saved answers, is what it was before the
   whole-sentence step: 67% underlined, precision 0.528, recall 0.536.
 * **With the check off nothing moves.** All 35 committed reports that replay from dev still reproduce.
-* **The prompt is released as 1.0.0** and locked, on the PM's approval of 2026-12-26. The operator's recording is next.
 
-The phase stays `InProgress`: ac3 needs the recording, the coach and the PM, and ac4 comes after them.
+The phase stays `InProgress`: ac3 needs the coach and the PM, and ac4 comes after them.
 
-## For the PM to approve
+## The result: six second answers, 2026-12-26
+
+[`every_word_rule.py`](../../tests/evals/card_spans/every_word_rule.py) was run once on the six, and passed.
+
+| Condition | Result |
+|---|---|
+| No unsupported text | 0 of 6 cards have any |
+| Every kept answer passes the guard | 0 of 6 refused, and no answer needed a repair |
+| At least five of the six leave words without underlining | 5 of 6 |
+
+| Card | Answer | Underlined | Precision | Recall | Kept |
+|---|---|---|---|---|---|
+| `policy-015` | first | 100% | 0.545 | 0.399 | |
+| | second, 1 | 38.9% | 0.848 | 0.242 | yes |
+| | second, 2 | 38.9% | 0.848 | 0.242 | yes |
+| | second, 3 | 38.9% | 0.848 | 0.242 | yes |
+| `pf-010` | first | 100% | 0.113 | 0.508 | |
+| | second, 1 | 86.8% | 0.130 | 0.508 | yes |
+| | second, 2 | **100%** | 0.113 | 0.508 | no: the first is delivered whole, and `cut` says so |
+| | second, 3 | 86.8% | 0.130 | 0.508 | yes |
+
+**Above 90%, for the coach:** `pf-010`'s second answer 2, at 100%.
+
+What the numbers do not show on their own:
+
+* **There are two results here, not five.** The three answers on `policy-015` underline the same characters, and so do the two kept on `pf-010`.
+* **`policy-015` lost underlining the coach has.** The second answer leaves its first 467 characters bare and underlines all the rest. The coach underlined 55% of
+  the same text, some of it in the part left bare, so recall fell from 0.399 to 0.242.
+* **`pf-010` hardly changed.** The second answer leaves out one sentence, the last. The coach underlined 11% of the same text.
+* **Dev's own pair was not asked.** All six are card.markup 2.0.0 on Sonnet 4.6, which is prod's. Dev marks up with 2.2.0 on Sonnet 5.6. None of
+  that pair's 60 saved answers on the dev cards underlines every word, so there is none to ask about again.
+
+Each second answer cost $0.014 on `policy-015` and $0.020 on `pf-010`, about $0.10 for the six against the $3.30 cap. All six reports reproduce with
+`--as-recorded`.
+
+**The coach's page** is on the operator's Mac, because it holds the article text:
+`~/.debate-intelligence/t58-second-answers/coach-page/every-word-underlined-before-and-after.html`. For each card it shows the first answer, the second and the
+coach's own underlining of the same text, says which answer underlined everything again, and asks seven short questions.
+
+## What the PM approved
 
 ### 1. The note's words
 
@@ -59,7 +100,8 @@ card.markup 2.2.0 on Sonnet 5.6, all 20 dev cards replayed with the whole-senten
 | After the step, as committed | 100% | 0.420 | 0.634 |
 | With the check on | 67% | 0.528 | 0.536 |
 
-The other 19 cards score exactly as in the committed whole-sentence report, and no card needed a second question.
+The other 19 cards score exactly as in the committed whole-sentence report, and no card needed a second question. This run's report is not
+committed: its name would put it among `v1-e09-t45`'s samples, which other pages list by pattern.
 
 ### 4. The recording and its cap
 
@@ -71,8 +113,8 @@ Six runs, one second question each, on Sonnet 4.6. Every first answer is reused.
 | The budget guard's worst case: the question, then its one repair | $0.545 (`policy-015`), $0.547 (`pf-010`) | $3.28 |
 | **The cap asked for** | **$0.55** | **$3.30** |
 
-The worst case is all 16,384 output tokens on both calls, with ten long problems in the repair. The command is under
-[Operator follow-ups](#operator-follow-ups). Its six commands were run offline on the released prompt with a stand-in for the model: each finds its saved first answer and asks only `card.mark_again` 1.0.0.
+The worst case is all 16,384 output tokens on both calls, with ten long problems in the repair. The six cost
+about $0.10.
 
 ### 5. A cut on the web, against its $0.75
 
@@ -110,7 +152,7 @@ Prod's route and prompts, from the promoted report's 30 cards and the saved requ
 |---|---|---|
 | ac1: asked about once, for both formats; one word left is not asked; the first is delivered whole otherwise, and `cut` says so | PASS | `test_markup_every_word_underlined.py`, run before the code: 16 failed, 7 passed. Now 25 pass. `cut`'s row and JSON key: `test_a_card_still_wholly_underlined_after_the_second_question_is_written_and_says_so` |
 | ac2: the step is left off when it would fill the cut; a full answer is asked about first; `ld-009` scores as before the step; committed reports still replay | PASS | The same file, the [`ld-009` replay](#3-ld-009-sample-4-at-no-cost), and `--as-recorded` on every committed report that replays from dev: 35 of 35 reproduce |
-| ac3: wording and rule committed, six answers recorded and read once, the coach has seen both cards, the PM has ruled | NOT RUN | The wording and rule are committed. The rest needs the operator, the coach and the PM |
+| ac3: wording and rule committed, six answers recorded and read once, the coach has seen both cards, the PM has ruled | NOT RUN | Partly done. The wording and rule were committed first, the six recorded, and the rule run once: passed. The coach has not seen the cards, and the PM has not ruled on dev |
 | ac4: prod's report passes the gate with the saved answers reused, and the pin moves with it | NOT RUN | Comes after the PM's ruling on dev |
 | Node: `uv run pytest packages/debate_core/tests/application tests/evals/card_spans -k markup` | PASS | 400 passed in 36 s |
 
@@ -118,7 +160,9 @@ Other checks:
 
 | Check | Result |
 |---|---|
-| Affected set: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 18,465 passed in 470 s, then 42 slow tests passed in 45 s |
+| Affected set: `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 18,465 passed in 470 s, then 42 slow tests passed in 45 s. Run before the recording |
+| After the recording, the tests that read the committed reports: `tests/evals/card_spans`, `test_compare_evals.py`, `test_promotion_manifest.py`, `test_cut_command.py` | 911 and 302 passed |
+| The six new reports, `--as-recorded` from the operator's cassettes | 6 of 6 reproduce |
 | `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports`, `check_thin_handlers.py`, `validate_specs.py` | All pass |
 | 19 deliberate breaks of the new code, each run against the new tests | All 19 caught |
 | Left to CI | `tests/smoke`, the CLI's `bucket_mode` tests, and 273 test files that reach `settings.py` only through the root `conftest.py`. None is changed here |
@@ -140,6 +184,8 @@ Other checks:
   another prompt's schema; it and its repair take card.markup's route, in the router and the budget; the dev-only setting `models.card_mark_again_version`.
 * **`debate_cli`:** passes the setting on, and `cut` tells the coach with a table row and the JSON key `every_word_underlined`.
 * **`scripts/run_card_span_eval.py` and `tests/evals/card_spans`:** `--mark-again-version`, `--only-card` for a run that marks up, the counts in each report, and the pass rule.
+* **The six reports** in `tests/evals/baselines/card_spans`, their pins in `test_card_span_runner.py`, and their rows in
+  [`card-span-committed-reports.md`](../data/card-span-committed-reports.md).
 
 `cut` says: "Every word of this card is underlined, so nothing on it says what to read. Choose what you will read, and take the underline off the rest, before
 you use the card in a round."
@@ -164,42 +210,17 @@ check itself, 5 the setting, 4 routes and prices, and 4 the command. The one rem
 * **"Every word" means every letter and digit of the cut.** A full stop or a dash left alone does not count as a word left without underlining.
 * **One switch turns on both halves.** With it off, a step that fills a cut still does, so the committed reports replay.
 * **A recording stops if the budget or the provider refuses a second question.** `cut` delivers the first card then, but a report of it would score an answer no model gave.
-* **`ld-009`'s new report is not committed yet.** It belongs with the recording's reports.
-* **Golden set version 3 (`v1-e09-t39`) had not merged into dev** when I last checked, on 2026-12-26. The recording has to come before it does. `v1-e09-t66`, which cleaned 13 golden cites, had: it leaves the set at
+* **Golden set version 3 (`v1-e09-t39`) had not merged into dev** when the six were recorded, on 2026-12-26. `v1-e09-t66`, which cleaned 13 golden cites, had: it leaves the set at
   version 2 with the same digest, so it does not touch these answers.
 
 ## Operator follow-ups
 
-Approved by the PM on 2026-12-26, and ready to run. About three minutes. It needs the `debate-dev-bedrock` sign-in. Success is the last line, `SUCCESS: six second answers
-recorded`. Anything else goes back to the session as printed.
+* **Done, 2026-12-26:** the six recordings. The command is in this report at commit `b7a872b`.
+* **To do:** open the coach's page with the coach, and send the PM the text that its "Copy my answers" button copies. No sign-in is needed.
 
 ```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
-H="${HOME}/.debate-intelligence"
-D="${H}/t58-second-answers"
-if env | grep -q '^DEBATE_'; then
-  echo "STOP: a DEBATE_ variable is set in this shell; open a new one"
-elif [ -e "${D}" ]; then
-  echo "STOP: ${D} already exists; ask the session before recording again"
-elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
-  echo "STOP: run aws sso login --profile debate-dev-bedrock first"
-else
-  DONE=0
-  for N in 1 2 3; do
-    uv run --frozen scripts/run_card_span_eval.py --split dev --only-card policy-015 --routing-file config/model_routing.prod.yaml --select-version 1.1.0 --markup-version 2.0.0 --mark-again-version 1.0.0 --model-mode record --max-cost 0.55 --reuse "${H}/t62-long-explanations/cassettes" --cassettes "${D}/policy-015-${N}/cassettes" --detail "${D}/detail" --sample ${N} || break
-    DONE=$((DONE + 1))
-    uv run --frozen scripts/run_card_span_eval.py --split dev --only-card pf-010 --routing-file "${H}/t58-routing-of-pf-010/routing.yaml" --select-version 1.4.0 --markup-version 2.0.0 --mark-again-version 1.0.0 --model-mode record --max-cost 0.55 --reuse "${H}/t18-spans-by-id/labels-sample-4/cassettes" --cassettes "${D}/pf-010-${N}/cassettes" --detail "${D}/detail" --sample ${N} || break
-    DONE=$((DONE + 1))
-  done
-  if [ "${DONE}" -eq 6 ]; then
-    echo "SUCCESS: six second answers recorded"
-  else
-    echo "STOP: ${DONE} of 6 recorded; send the session everything above"
-  fi
-fi
+open "${HOME}/.debate-intelligence/t58-second-answers/coach-page/every-word-underlined-before-and-after.html"
 ```
-
-After it, the session replays the six at no cost, runs the rule once, and makes the coach's before-and-after of the two cards.
 
 ## Follow-up work
 

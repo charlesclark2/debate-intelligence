@@ -10,12 +10,15 @@
 
 ## Summary
 
-**Version 3 of the golden set is listed: 42 cases, 27 on dev and 15 on held-out.** Eight cards are repaired and eleven are
+**Version 3 of the golden set is listed: 41 cases, 27 on dev and 14 on held-out.** Eight cards are repaired and ten are
 added, each on the coach's word. Dev has four uniqueness cards, up from one, and held-out has four, up from two. The
 split was committed before any score on the new cards. This session called no model.
 
+**An eleventh card, `ld-025`, was imported and then taken out,** because its label left out article text between its two parts. The PM found it in review, and I had missed it.
+[What happened, and what follows from it](#ld-025-is-taken-out).
+
 **Version 3's baselines are recorded and committed:** dev's state on the dev split and prod's on both, three samples each, for $3.51. Every replay reproduces,
-no card was refused, and no text was unsupported. [The results](#version-3s-results), [the proposed floors](#the-floors-proposed-for-version-3) and
+no card was refused, and no text was unsupported. [The results](#version-3s-results), [the floors](#the-floors-for-version-3) and
 [the gate check](#the-gate-check) are below. No promoted report, floor, pin or prompt changed.
 
 **A promotion that carries version 3 and changes no card prompt or pin passes the gate, once `main` holds dev's pins.** It fails against `main` as it is today, which
@@ -36,7 +39,7 @@ is why this branch waits.
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the coach's rulings and the list of cards, before any fixture changes | PASS | The four repairs and the cards to add were recorded in a commit of their own ("Record the coach's rulings of 2026-12-26 on the golden cards, by case id"), before any fixture changed. `ld-013`'s tag, the 14 questioned cards and the second round were each recorded before their own change. Every added card has the coach's own yes that the coach cut or re-cut it |
-| ac2: the repairs and cards are in the next version, and the tests pass | PASS | `import_golden_card.py check --snapshots` → snapshots verified 42 of 42, evidence reproduced 42 of 42, clean. `label_golden_card.py --render-expected --check` → 42 compared, differ 0. The split and type of each new card are in `split.json` and `card_types.json`; all eleven grade selection and underlining. Tests: the last row and the affected set |
+| ac2: the repairs and cards are in the next version, and the tests pass | PASS | `import_golden_card.py check --snapshots` → snapshots verified 41 of 41, evidence reproduced 41 of 41, clean. `label_golden_card.py --render-expected --check` → 41 compared, differ 0. The split and type of each new card are in `split.json` and `card_types.json`; all ten grade selection and underlining. Tests: the last row and the affected set |
 | ac3: the rescored figures and the recordings needed are in `docs/data` | PASS | [`docs/data/golden-set-versions.md`](../data/golden-set-versions.md#version-3), with the recordings now made and [what is still needed](../data/golden-set-versions.md#what-version-3-still-needs) |
 | ac4: the key for pasted website lines refuses, by tests shown failing first, and the coach approved the lines | PASS | `test_a_website_line_is_not_removed` holds both refusals, and failed first against a version that refused nothing. `test_the_named_website_lines_come_out_and_the_marks_on_what_stays_do_not_move` compares the underlining and highlighting. The coach's yes to each card's exact lines was recorded in the commit "Record the coach's second-round answers", before the one that imported them |
 | Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | PASS | `659 passed in 17.56s` |
@@ -48,12 +51,12 @@ is why this branch waits.
 | `tests/evals/card_spans/golden_sets/version-2/` | Version 2, frozen before any card changed. Its digest and split digest are the listed ones |
 | `tests/evals/card_spans/corpus.py`, `golden_set.py` | A frozen case can say that its selection is a tool's cut |
 | `scripts/import_golden_card.py` | `repair` takes `extend` and `website_lines` |
-| Eight cases in `tests/fixtures/golden_cards/`, eleven new ones, and `INDEX.md` | The approved repairs and cards |
+| Eight cases in `tests/fixtures/golden_cards/`, ten new ones, and `INDEX.md` | The approved repairs and cards |
 | `split.json`, `card_types.json`, `golden_sets/versions.json` in `tests/evals/card_spans/` | Version 3 |
 | `tests/evals/card_spans/label_effect.py` | Takes the two versions to compare; it read version 1's reports alone |
 | `second_look.py`, `worked_examples_rule.py` in `tests/evals/card_spans/` | `ld-016`'s old ruled end is retired |
 | Six reports in `tests/evals/baselines/card_spans/` | Version 3's baselines: dev's state, samples 4 to 6, and prod's, samples 1 to 3 |
-| `docs/data/golden-set-versions.md` | Version 3's changes, the labels' effect, the baselines, the proposed floors and the costs |
+| `docs/data/golden-set-versions.md` | Version 3's changes, the labels' effect, the baselines, the floors, the costs and the labels with more than one part |
 | `docs/data/card-span-committed-reports.md`, `tests/evals/card_spans/test_card_span_runner.py` | The six reports are listed, and each reproduces |
 | `tests/fixtures/golden_cards/README.md` | Version 3 is current, what changed, and the two new repair keys |
 | `tests/golden/test_repair_golden_card.py`, `tests/evals/card_spans/test_golden_versions.py` | Their tests |
@@ -91,17 +94,19 @@ version 2 as current now name version 3, one of them the promotion check's: prod
 **The six reports** needed no new test. They are six more rows of the table that three existing tests read, and the test that lists every committed report failed until
 they were in it.
 
-**The closing checks, 2026-12-26, on dev as it is at `3a7260a`:**
+**Taking `ld-025` out** added no test. The tests that hold the split, the count of cases and what version 3 changed now say 14 held-out cases, 41 and ten.
+
+**The closing checks, 2026-12-26, after `ld-025` was taken out, on dev as it was at `3a7260a`:**
 
 | Check | Result |
 |---|---|
-| The affected set, `affected_tests.py --run --slow` | 193 test files, 6,909 passed and 2 expected failures in 249 s; 13 slow tests passed |
-| Left to the pull request's CI | 6 files, 29 tests: `tests/smoke` and the CLI's `bucket_mode` |
-| `tests/golden` and `tests/evals/card_spans`, whole | 1,364 passed: 461, 323 and 580, in three parts run together |
-| `import_golden_card.py check --snapshots` | verified 42 of 42, reproduced 42 of 42, clean |
-| `label_golden_card.py --render-expected --check` | 42 compared, differ 0 |
+| The affected set, `affected_tests.py --run --slow` | @AFF@ |
+| Left to the pull request's CI | @CI@: `tests/smoke` and the CLI's `bucket_mode` |
+| `tests/golden` and `tests/evals/card_spans`, whole | @GOLD@ |
+| `import_golden_card.py check --snapshots` | verified 41 of 41, reproduced 41 of 41, clean |
+| `label_golden_card.py --render-expected --check` | 41 compared, differ 0 |
 | Every report that should replay, from its saved answers | 41 of 41 reproduce |
-| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | clean; 0 errors; 24 contracts kept |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | @LINT@ |
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py` | OK |
 
 ## Deviations from the spec
@@ -198,7 +203,13 @@ The PM's rulings on `10792b5`, 2026-12-26:
 20. The gate's 2-point rule stays, and sample 1 stays the baseline. A miss still blocks a pin, and `v1-e09-t63` cannot excuse one afterwards. Its proposal prices measuring the
     noise first, by recording prod's state again on the ten held-out cards with one answer. The PM rules on that before any newer model's held-out card is recorded.
 21. Deviation 8 is accepted: the extension key adds words only after a card.
-22. `v1-e09-t67`'s spec is corrected by the PM: its floors need no `coach-approved` label.
+22. `v1-e09-t67`'s spec is corrected by the PM: its floors need no `coach-approved` label, unless a new file under `prompts/card` travels in the same promotion.
+
+The PM's ruling on `b3e2407`, 2026-12-26:
+
+23. `ld-025` leaves version 3 before it is ever merged. The coach chose this on 2026-12-26. Nothing replaces it, no other case moves between splits, and its number is not used
+    again. The six reports are made again from the saved answers. LD's floors become 0.70 / 0.53 if my figures agree with the PM's, and they do. This replaces LD's floors in
+    ruling 19 and the count in ruling 10. The labels with more than one part are listed and not changed.
 
 **This session saw three `pf-001` rows: dev's state, scored on version 3's label.** I made them for the labels' effect, before ruling 11. `v1-e09-t63` is
 run by a different session. What was done about them, and about the other scores of dev's state on version 3's held-out cards:
@@ -305,7 +316,7 @@ cases labelled, rendered and verified against their saved pages.
 | `ld-1dc56bb5bd` | `ld-022` | impact | held-out |
 | `ld-4b1b2f9cb5` | `ld-023` | link | dev |
 | `ld-82055f7cdb` | `ld-024` | uniqueness | dev |
-| `ld-db17368b84` | `ld-025` | kritik | held-out |
+| `ld-db17368b84` | `ld-025`, taken out later the same day | kritik | held-out |
 | `policy-2bcb13d1cf` | `policy-018` | answers | dev |
 | `policy-2ddb7f8a6c` | `policy-019` | uniqueness | dev |
 | `policy-5bb3265b0f` | `policy-020` | uniqueness | held-out |
@@ -385,26 +396,42 @@ answers, the rule is applied to all four answers cards together. A card whose pa
 out and the rule is applied to the rest, still before any score. `pf-5bf7ae539d` and `ld-90da7f5266` are
 the likeliest to drop out, judging by the site.
 
+### `ld-025` is taken out
+
+* **What was wrong.** Its label has two parts, 534 and 792 characters long, with 14,916 characters of the article between them. The coach's rule of 2026-12-23 is that no text
+  inside a card is ever left out, and `v1-e09-t43` makes every cut one unbroken passage. So no cut that follows the rule could score well on it.
+* **The reason is the rule, not the score.** For the record, prod's three answers had selection F1 0.147, 0.147 and 0.140 on it, with underline recall 1.0.
+* **How I missed it.** I called its page usable because the card's words are all on it, and did not ask whether they stand there unbroken. The importer did not ask either: the card
+  shows no omission mark, so `case.json` said `omission_cut` false, and the labels were made in two parts with no warning.
+* **What was done.** `import_golden_card.py retire` removed the case and keeps its number out of use. Its split and type entries are gone, and version 3 has new digests. Versions 1
+  and 2 are unchanged. The six reports were made again from the same saved answers, into a new detail folder, with no model call. No cassette or detail folder was deleted.
+* **What changed in the reports.** In dev's three, only the set and split they name and the commit they were made at. In prod's three, `ld-025`'s row is gone and every other card's row is the same as before.
+* **The PM's arithmetic and mine agree:** in sample 1, LD is 0.760 / 0.589 over both splits, and held-out is 0.728 / 0.668 overall.
+* **Version 3 now has one kritik card, `ld-020`, on dev,** and none on held-out.
+* **The other labels with more than one part** are 15 cases, which are 14 cards. They are listed with each gap in [`docs/data`](../data/golden-set-versions.md#labels-with-more-than-one-part). No
+  gap holds the article's own running text: they are ellipses, headings, footnotes, page headers, an illustration's credit and one paragraph break. I classed the held-out ones by script,
+  from where a block stands on the page, its type size and its HTML, and read none of their text.
+
 ### Version 3's results
 
 The operator recorded both blocks on 2026-12-26. Each figure is the mean per card. The full tables are in
 [`docs/data`](../data/golden-set-versions.md#version-3s-baselines). I read them from the committed reports, and opened no held-out card's text or answer.
 
 **Prod's state,** card.select 1.1.0 and card.markup 2.0.0 on Sonnet 4.6. The 27 cards that were not asked again hold one saved answer in all three samples, so they stand
-apart from the 14 that were. The two groups are different cards, so one is not compared with the other.
+apart from the 13 that were. The two groups are different cards, so one is not compared with the other.
 
-| Split | Event | 27 cards, one answer: cards | Selection F1 | Underline recall | 14 cards, three answers: cards | Selection F1 | Underline recall |
+| Split | Event | 27 cards, one answer: cards | Selection F1 | Underline recall | 13 cards, three answers: cards | Selection F1 | Underline recall |
 |---|---|---|---|---|---|---|---|
 | Dev | overall | 17 | 0.558 | 0.479 | 10 | 0.824 / 0.824 / 0.831 | 0.585 / 0.590 / 0.592 |
 | Dev | Policy | 5 | 0.550 | 0.493 | 3 | 0.905 / 0.905 / 0.905 | 0.617 / 0.583 / 0.683 |
 | Dev | LD | 4 | 0.776 | 0.500 | 6 | 0.800 / 0.800 / 0.811 | 0.569 / 0.595 / 0.548 |
 | Dev | PF | 8 | 0.454 | 0.459 | 1 | 0.727 / 0.727 / 0.727 | 0.584 / 0.584 / 0.584 |
-| Held-out | overall | 10 | 0.753 | 0.631 | 4 | 0.520 / 0.520 / 0.518 | 0.843 / 0.806 / 0.764 |
+| Held-out | overall | 10 | 0.753 | 0.631 | 3 | 0.644 / 0.644 / 0.644 | 0.791 / 0.741 / 0.685 |
 | Held-out | Policy | 2 | 0.958 | 0.382 | 2 | 0.698 / 0.698 / 0.698 | 0.895 / 0.821 / 0.806 |
-| Held-out | LD | 3 | 0.730 | 0.753 | 2 | 0.342 / 0.342 / 0.339 | 0.791 / 0.791 / 0.721 |
+| Held-out | LD | 3 | 0.730 | 0.753 | 1 | 0.537 / 0.537 / 0.537 | 0.583 / 0.583 / 0.441 |
 | Held-out | PF | 5 | 0.684 | 0.657 | none | | |
 
-Over all its cards, sample 1 has selection F1 0.657 and underline recall 0.518 on dev, and 0.686 and 0.692 on held-out.
+Over all its cards, sample 1 has selection F1 0.657 and underline recall 0.518 on dev, and 0.728 and 0.668 on held-out.
 
 **Dev's state,** card.select 1.4.0 on Sonnet 5.5 at high and card.markup 2.2.0 on Sonnet 5.6 at medium with whole sentences, on the dev split alone:
 
@@ -415,26 +442,26 @@ Over all its cards, sample 1 has selection F1 0.657 and underline recall 0.518 o
 | LD | 10 | 0.702 / 0.722 / 0.729 | 0.429 / 0.482 / 0.434 |
 | PF | 9 | 0.697 / 0.729 / 0.680 | 0.568 / 0.600 / 0.594 |
 
-**What they cost:** $1.41 for dev's and $2.10 for prod's, $3.51 in all, against $1.52 and $2.20 to $2.70 expected. No sample came near its cap.
+**What they cost:** $1.41 for dev's and $2.10 for prod's, $3.51 in all, against $1.52 and $2.20 to $2.70 expected. No sample came near its cap. `ld-025`'s $0.36 is in prod's.
 
-### Why held-out has 15 cases and 14 cards
+### Why held-out has one more case than cards
 
 The PM asked on 2026-12-26 which held-out case the tables leave out. **None is missing.** `policy-002` and `policy-016` are one card under two case ids: the same saved page and the
 same research need. The harness asks once and scores the pair as one row, on held-out, under Policy. It did the same on version 2, which has 31 cases and 30 cards.
 
-* **All three of prod's reports hold all 42 cases** in 41 rows, with none refused. Held-out is 14 rows and 15 cases.
+* **All three of prod's reports hold every case of version 3,** 41 cases in 40 rows, with none refused. Held-out is 13 rows and 14 cases. With `ld-025`, when the PM asked, it was 14 rows and 15 cases.
 * **The pair is among the ten held-out cards with one saved answer.** Neither case was asked again, because neither changed.
 * **The floors and the gate's held-out means count the pair once,** as version 2's do. The gate's check that a new baseline scores every case saw both ids and passed.
 
-### The floors proposed for version 3
+### The floors for version 3
 
-**Approved by the PM on 2026-12-26** (ruling 19). Nothing is changed here, and `v1-e09-t67` puts the floors in. The method is version 2's: prod's baseline for each event over both splits, less 5
+**Approved by the PM on 2026-12-26** (rulings 19 and 23). Nothing is changed here, and `v1-e09-t67` puts the floors in. The method is version 2's: prod's baseline for each event over both splits, less 5
 points, rounded down. The baseline is sample 1, which `v1-e09-t67`'s spec fixed.
 
 | Event | Selection F1: sample 1 → floor | Underline recall: sample 1 → floor |
 |---|---|---|
 | Policy | 0.731 → **0.68** | 0.573 → **0.52** |
-| LD | 0.719 → **0.66** | 0.617 → **0.56** |
+| LD | 0.760 → **0.70** | 0.589 → **0.53** |
 | PF | 0.555 → **0.50** | 0.539 → **0.48** |
 
 Prod's other two samples clear them too. The closest is Policy's underline recall in sample 2, 0.552 against 0.52.
@@ -450,17 +477,18 @@ I ran the gate's own code offline on this branch's committed files. Cases 3 and 
 | 3. `v1-e09-t67`'s baseline and floors in the same promotion as version 3 | **Passes** as a baseline-only one |
 | 4. The same, after version 3 is on `main` | **Passes** as a baseline-only one |
 
-Cases 3 and 4 passed with no label. The gate asks for `coach-approved` only when the thresholds change beside a card prompt or model.
+Cases 3 and 4 passed with no label. **The baseline's promotion needs no `coach-approved` label, unless a new file under `prompts/card`, such as `v1-e09-t58`'s, travels in the same promotion.**
+I ran case 3 again with such a file: it fails without the label and passes with it. All of this was run again after `ld-025` was taken out, with LD's new floors.
 
 **Chance alone can fail the gate.** It lets held-out selection F1 and underline recall fall at most 2 points. I compared prod's three samples with each other under the proposed floors.
-With sample 1 as the baseline, sample 3 fails: held-out underline recall is 0.669 against 0.692, 2.3 points lower. The other five pairings pass. Only 4 of the 14 held-out cards were
+With sample 1 as the baseline, sample 3 fails: held-out underline recall is 0.643 against 0.668, 2.4 points lower. The other five pairings pass. Only 3 of the 13 held-out cards were
 asked again, so two full runs probably differ by more. This matters most to `v1-e09-t63`, which has one held-out look.
 
 ### How the recordings were priced, before they were made
 
 **How it was priced.** I ran the real recording command offline, on the branch as it is on dev today, with a stand-in for the model. It
 copied the saved answers as the real run will, and the guard's own `RoutePricing` priced each call that was left. Prod's are for
-14 cards: `ld-003`, `ld-013`, `pf-022` and the eleven added. Dev's, on the dev split, are for the ten of those on dev.
+14 cards: `ld-003`, `ld-013`, `pf-022` and the eleven added then, `ld-025` among them. Dev's, on the dev split, are for the ten of those on dev.
 
 | Per sample | Dev's state, dev split | Prod's state, both splits |
 |---|---|---|
@@ -490,6 +518,8 @@ Both recordings are made. Nothing else is left for the operator in this task. Th
 The PM decides whether they become spec changes or new tasks. -->
 
 * **`main`'s baseline and floors move to version 3 in `v1-e09-t67`,** before the next card change is promoted. The PM has approved the floors.
+* **A card with text left out and no mark can still be imported and labelled without a warning.** `ld-025` came in that way, and `policy-018`'s two headings are the same case in small. A check that
+  prints each label's gaps at import would have caught it. It is for a task of its own.
 * **The gate's 2-point rule is narrower than the noise** between two runs of the same prompts. The rule stays (ruling 20), and `v1-e09-t63`'s proposal prices measuring the noise first.
 
 ## PM review

@@ -79,9 +79,10 @@ a score on another; every tool refuses.
 | `ld-017` | runs one section further, to 2,437 words |
 | `pf-010` | shorter, with the figure that proves its tag underlined |
 | `pf-001`, `pf-026` | shorter: they stop once the claim is proved |
-| `ld-020` to `ld-025`, `policy-018` to `policy-022` | eleven cards added, seven on dev and four held-out |
+| `ld-020` to `ld-024`, `policy-018` to `policy-022` | ten cards added, seven on dev and three held-out |
 
-No case moved between splits. Each added card is the coach's own cut or re-cut, confirmed one by one, so it
+`ld-025` was imported for version 3 and taken out before it was merged: its label left out article text between its two
+parts, and the coach's rule is that a card never does. No case moved between splits. Each added card is the coach's own cut or re-cut, confirmed one by one, so it
 grades selection as well as underlining. `ld-019` is still the only card whose selection is a tool's.
 
 **A coach's repair is applied by a command, never by hand:** `import_golden_card.py repair` reads the

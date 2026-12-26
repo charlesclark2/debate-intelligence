@@ -5,7 +5,7 @@ and the rule are each checked against what was ruled. Held-out cases are never u
 
 The ruling was on version 1 of the golden set, which is frozen (v1-e09-t37). Version 2's split is the same
 with `ld-011` retired and `ld-019`, its replacement, held-out by the PM's decision of 2026-12-22. Version 3
-adds eleven cards, split by the rule the PM approved on 2026-12-26 before any score on them (v1-e09-t39).
+adds ten cards, split by the rule the PM approved on 2026-12-26 before any score on them (v1-e09-t39).
 """
 
 from __future__ import annotations
@@ -119,7 +119,7 @@ def test_the_rule_gives_the_ruled_split_over_the_corpus_it_was_ruled_on() -> Non
 def test_every_case_in_the_corpus_is_in_exactly_one_split() -> None:
     case_ids = [case.case_id for case in _corpus()]
     check_covers(read_split(), case_ids)
-    assert len(case_ids) == len(set(case_ids)) == 42
+    assert len(case_ids) == len(set(case_ids)) == 41
 
 
 def test_a_new_case_with_no_split_fails() -> None:

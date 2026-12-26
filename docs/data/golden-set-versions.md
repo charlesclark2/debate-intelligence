@@ -1,15 +1,19 @@
-<!-- docs-index: The golden set's three versions: what each repair changed, the labels' effect on saved answers, and version 3's baselines and floors (v1-e09-t37, v1-e09-t39) -->
+<!-- docs-index: The golden set's three versions: what each repair changed, the labels' effect on saved answers, and version 3's baselines, floors and labels with more than one part (v1-e09-t37, v1-e09-t39) -->
 # The golden set's versions, and the labels' effect
 
 **The golden set is at version 3 since 2026-12-26 (`v1-e09-t39`).** A new card span report is scored on it, holds
-`__golden-3` in its name, and is never compared with a report on version 1 or 2. Version 3 has 42 cases: 27 on dev and
-15 on held-out. How the versions are kept, and how to make the next one, is in the
+`__golden-3` in its name, and is never compared with a report on version 1 or 2. Version 3 has 41 cases: 27 on dev and
+14 on held-out. How the versions are kept, and how to make the next one, is in the
 [corpus README](../../tests/fixtures/golden_cards/README.md#the-set-has-versions). The labels' effect comes from
 offline scoring of saved answers, with no model asked. Version 3's baselines were recorded by the operator on 2026-12-26.
 
 ## Version 3
 
-Eight cards are repaired and eleven are added, all by the coach's rulings of 2026-12-26. No case moved between splits.
+Eight cards are repaired and ten are added, all by the coach's rulings of 2026-12-26. No case moved between splits.
+
+**An eleventh card, `ld-025`, was taken out before the version was merged** (the coach's decision and the PM's ruling, 2026-12-26). Its label had two parts, 534 and 792
+characters long, with 14,916 characters of the article between them. The coach's rule of 2026-12-23 is that no text inside a card is left out. The reason is that rule,
+and not a score. Nothing replaces it, and its number is not used again. It was the only held-out kritik card, so held-out has none.
 
 | Card | Change | Asked again? |
 |---|---|---|
@@ -20,28 +24,27 @@ Eight cards are repaired and eleven are added, all by the coach's rulings of 202
 | `ld-017` | Runs to 2,437 words, not 2,020 | No: rescored below |
 | `pf-010` | 493 words; the figure that proves the tag is underlined | No: rescored below |
 | `pf-001`, `pf-026` | Stop once the claim is proved | No: rescored below |
-| `ld-020` to `ld-025`, `policy-018` to `policy-022` | Added | Yes, never recorded |
+| `ld-020` to `ld-024`, `policy-018` to `policy-022` | Added | Yes, never recorded |
 
 | Added card | Type | Split |
 |---|---|---|
 | `policy-019`, `policy-021`, `ld-024` | uniqueness | dev |
 | `policy-020`, `policy-022` | uniqueness | held-out |
 | `ld-020` | kritik | dev |
-| `ld-025` | kritik | held-out |
 | `ld-021`, `ld-023` | link | dev |
 | `ld-022` | impact | held-out |
 | `policy-018` | answers | dev |
 
-All eleven are the coach's own cuts or re-cuts, so each grades selection and underlining. The split was fixed by a rule, and
+All ten are the coach's own cuts or re-cuts, so each grades selection and underlining. The split was fixed by a rule, and
 committed, before any score on them.
 
 | Cases by type | Uniqueness | Link | Internal link | Impact | Answers | Kritik | All |
 |---|---|---|---|---|---|---|---|
 | Dev, version 2 → 3 | 1 → 4 | 4 → 6 | 3 → 3 | 4 → 4 | 8 → 9 | 0 → 1 | 20 → 27 |
-| Held-out, version 2 → 3 | 2 → 4 | 2 → 2 | 2 → 2 | 4 → 5 | 1 → 1 | 0 → 1 | 11 → 15 |
+| Held-out, version 2 → 3 | 2 → 4 | 2 → 2 | 2 → 2 | 4 → 5 | 1 → 1 | 0 → 0 | 11 → 14 |
 
-By event, dev has 10 LD, 9 PF and 8 Policy cases, and held-out has 5 of each. On dev, `ld-017` holds 17% of the coach's
-selected characters. On held-out the largest shares are `pf-003`'s 19% and `policy-002`'s 18%.
+By event, dev has 10 LD, 9 PF and 8 Policy cases, and held-out has 4 LD, 5 PF and 5 Policy. On dev, `ld-017` holds 17% of the coach's
+selected characters. On held-out the largest shares are `pf-003`'s 20% and `policy-002`'s 19%.
 
 ### The labels' effect, version 2 to version 3
 
@@ -89,10 +92,11 @@ state's answers, dev's among them.
 
 Recorded on 2026-12-26, three samples each, and committed as six reports. No card was refused, no text was unsupported, and every replay reproduces its report.
 Each figure is the mean per card (macro). `policy-002` and `policy-016`
-are one card under two case ids, asked and scored once. So prod's 42 cases are 41 cards, and the 15 held-out cases are 14.
+are one card under two case ids, asked and scored once. So prod's 41 cases are 40 cards, and the 14 held-out cases are 13. The six reports were made again from the same saved
+answers when `ld-025` was taken out, with no model call. Every other card's figures are the same as before.
 
 **Never average prod's three samples over the whole set.** The 27 cards that were not recorded again hold one saved answer, copied into each sample. Only the
-14 recorded cards have three answers of their own. So the two groups stand in separate tables below, and are different cards: do not compare one group with the other.
+13 recorded cards have three answers of their own. So the two groups stand in separate tables below, and are different cards: do not compare one group with the other.
 
 #### Prod's state: card.select 1.1.0 and card.markup 2.0.0 on Sonnet 4.6
 
@@ -100,17 +104,17 @@ What each sample's report says, over all its cards. This is what the promotion g
 
 | Split | Event | Cards | Selection F1, samples 1 / 2 / 3 | Underline recall, samples 1 / 2 / 3 |
 |---|---|---|---|---|
-| All | overall | 41 | 0.667 / 0.667 / 0.668 | 0.577 / 0.575 / 0.571 |
+| All | overall | 40 | 0.680 / 0.680 / 0.681 | 0.567 / 0.564 / 0.561 |
 | All | Policy | 12 | 0.731 / 0.731 / 0.731 | 0.573 / 0.552 / 0.574 |
-| All | LD | 15 | 0.719 / 0.719 / 0.722 | 0.617 / 0.628 / 0.599 |
+| All | LD | 14 | 0.760 / 0.760 / 0.764 | 0.589 / 0.601 / 0.571 |
 | All | PF | 14 | 0.555 / 0.555 / 0.555 | 0.539 / 0.539 / 0.539 |
 | Dev | overall | 27 | 0.657 / 0.657 / 0.659 | 0.518 / 0.520 / 0.521 |
 | Dev | Policy | 8 | 0.683 / 0.683 / 0.683 | 0.540 / 0.527 / 0.565 |
 | Dev | LD | 10 | 0.791 / 0.791 / 0.797 | 0.541 / 0.557 / 0.529 |
 | Dev | PF | 9 | 0.484 / 0.484 / 0.484 | 0.473 / 0.473 / 0.473 |
-| Held-out | overall | 14 | 0.686 / 0.686 / 0.686 | 0.692 / 0.681 / 0.669 |
+| Held-out | overall | 13 | 0.728 / 0.728 / 0.728 | 0.668 / 0.657 / 0.643 |
 | Held-out | Policy | 4 | 0.828 / 0.828 / 0.828 | 0.639 / 0.601 / 0.594 |
-| Held-out | LD | 5 | 0.575 / 0.575 / 0.573 | 0.768 / 0.768 / 0.740 |
+| Held-out | LD | 4 | 0.682 / 0.682 / 0.682 | 0.711 / 0.711 / 0.675 |
 | Held-out | PF | 5 | 0.684 / 0.684 / 0.684 | 0.657 / 0.657 / 0.657 |
 
 **The 27 cards with one saved answer:**
@@ -126,7 +130,7 @@ What each sample's report says, over all its cards. This is what the promotion g
 | Held-out | LD | 3 | 0.730 | 0.753 |
 | Held-out | PF | 5 | 0.684 | 0.657 |
 
-**The 14 newly recorded cards, three answers each:**
+**The 13 newly recorded cards, three answers each:**
 
 | Split | Event | Cards | Selection F1, samples 1 / 2 / 3 | Underline recall, samples 1 / 2 / 3 |
 |---|---|---|---|---|
@@ -134,9 +138,9 @@ What each sample's report says, over all its cards. This is what the promotion g
 | Dev | Policy | 3 | 0.905 / 0.905 / 0.905 | 0.617 / 0.583 / 0.683 |
 | Dev | LD | 6 | 0.800 / 0.800 / 0.811 | 0.569 / 0.595 / 0.548 |
 | Dev | PF | 1 | 0.727 / 0.727 / 0.727 | 0.584 / 0.584 / 0.584 |
-| Held-out | overall | 4 | 0.520 / 0.520 / 0.518 | 0.843 / 0.806 / 0.764 |
+| Held-out | overall | 3 | 0.644 / 0.644 / 0.644 | 0.791 / 0.741 / 0.685 |
 | Held-out | Policy | 2 | 0.698 / 0.698 / 0.698 | 0.895 / 0.821 / 0.806 |
-| Held-out | LD | 2 | 0.342 / 0.342 / 0.339 | 0.791 / 0.791 / 0.721 |
+| Held-out | LD | 1 | 0.537 / 0.537 / 0.537 | 0.583 / 0.583 / 0.441 |
 
 No PF card on held-out was recorded again. An event here has one to six cards, so a figure can turn on a single card.
 
@@ -154,15 +158,15 @@ card.select 1.4.0 on Sonnet 5.5 at high, card.markup 2.2.0 on Sonnet 5.6 at medi
 **Dev's state has no held-out figures on version 3 until `v1-e09-t63` records them.** That task allows its candidate, which is dev's state, one
 held-out look, after its pass rule is committed. So nothing here scores dev's state on a held-out card.
 
-#### The floors proposed for version 3
+#### The floors for version 3
 
-**The PM approved these on 2026-12-26. `config/eval_thresholds.yaml` still holds version 2's floors** until `v1-e09-t67` writes them.
+**The PM approved these on 2026-12-26,** LD's after `ld-025` was taken out. `config/eval_thresholds.yaml` still holds version 2's floors until `v1-e09-t67` writes them.
 The rule is version 2's: prod's baseline for each event over both splits, less 5 points, rounded down. The baseline is sample 1, which `v1-e09-t67` names.
 
 | Event | Selection F1: sample 1 → floor | Underline recall: sample 1 → floor | Lowest underline recall of the three samples |
 |---|---|---|---|
 | Policy | 0.731 → **0.68** | 0.573 → **0.52** | 0.552 |
-| LD | 0.719 → **0.66** | 0.617 → **0.56** | 0.599 |
+| LD | 0.760 → **0.70** | 0.589 → **0.53** | 0.571 |
 | PF | 0.555 → **0.50** | 0.539 → **0.48** | 0.539 |
 
 All three samples of prod's state clear these floors. They are higher than version 2's because the cards changed, not because anything cuts better.
@@ -170,8 +174,8 @@ All three samples of prod's state clear these floors. They are higher than versi
 #### Chance alone can fail the gate's 2-point rule
 
 The gate lets held-out selection F1 and underline recall fall at most 2 points below the baseline. **With sample 1 as the baseline and the same prompts and model, sample 3
-fails:** its held-out underline recall is 0.669 against 0.692, which is 2.3 points lower. Sample 2 passes. Only 4 of the 14 held-out cards were asked again,
-so the real spread between two runs is probably wider than this. Selection F1 hardly moves: 0.686 in all three.
+fails:** its held-out underline recall is 0.643 against 0.668, which is 2.4 points lower. Sample 2 passes. Only 3 of the 13 held-out cards were asked again,
+so the real spread between two runs is probably wider than this. Selection F1 hardly moves: 0.728 in all three.
 The PM kept the rule and sample 1 on 2026-12-26: a miss still blocks a pin.
 
 #### What the recordings cost
@@ -181,7 +185,32 @@ The PM kept the rule and sample 1 on 2026-12-26: a miss still blocks a pin.
 | Dev's | 10 | $0.47, $0.47, $0.47 | $1.41 | $1.60 |
 | Prod's | 14 | $0.72, $0.67, $0.71 | $2.10 | $2.00 |
 
-A report's own cost is higher, about $1.38 for dev's and $2.47 for prod's, because it also counts the saved answers it reused.
+These are what was spent, `ld-025`'s $0.36 included. A report's own cost is about $1.38 for dev's and $2.35 for prod's: it counts the saved answers it reused, and not `ld-025`.
+
+### Labels with more than one part
+
+A label has more than one part where the coach's card does not hold what the saved page has at that point. Version 3 has 15 such cases, which are 14 cards. **No gap holds the
+article's own running text.** Each is something the page puts between or inside its paragraphs, or the article's own ellipsis. None is changed: the PM rules on them later.
+
+| Case | Split | Gaps, in characters | What each gap is |
+|---|---|---|---|
+| `ld-007` | held-out | 359 | A footnote at the foot of a page, in two blocks of 86 and 267. The sentence goes on over the page |
+| `ld-009` | dev | 20, 3, 1, 1 | A page header; a full stop and a paragraph break; two ellipses |
+| `ld-015` | held-out | 2 | An ellipsis |
+| `ld-017` | dev | 29, 5 | An illustration's credit; an ellipsis |
+| `ld-021` | dev | 2, 1 | Two ellipses |
+| `pf-001` | held-out | 4 | An ellipsis |
+| `pf-003` | held-out | 36, 54, 3 | Two headings; an ellipsis |
+| `pf-004` | dev | 1, 2 | Two ellipses |
+| `pf-008` | dev | 3, 3 | Two ellipses |
+| `pf-014` | held-out | 23, 3, 215 | A page header; an ellipsis; footnotes in three blocks (69, 29 and 64) and the next page's header (43) |
+| `policy-002`, `policy-016` | held-out | 2 | An ellipsis |
+| `policy-003` | dev | 3 | An ellipsis |
+| `policy-006` | dev | 3 | An ellipsis |
+| `policy-018` | dev | 28, 42 | Two headings. Its card shows no mark there: `case.json` says `omission_cut` false |
+
+The held-out gaps were sorted by a script, and nobody read their text. It used where each block stands on the page, its type size, and the page's own HTML. The footnotes are in
+9 or 10 point type at the foot of a page whose body is 11 or 12. The page headers are the first line of a page. `pf-003`'s headings are short bold lines, each a paragraph of its own.
 
 ### What version 3 still needs
 

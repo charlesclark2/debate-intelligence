@@ -624,9 +624,19 @@ More than 25, mostly the edges of a rule that can't be corrected after a recordi
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
 **Notes:**
+
+It holds as a recorded miss. Dev stays on `card.select` 1.4.0 for typed cards, and nothing was marked up or recorded on held-out.
+
+* **The figures follow.** The committed rule, run again on the nine committed cuts reports, prints every table row in `docs/data/card-span-worked-examples.md`. The F1 averages, the two-card and one-card remarks and the $2.97 were also worked out apart from it. The three baseline reports hold the same cuts as `v1-e09-t45`'s. The replay from the saved answers was not repeated here: those answers are on the operator's Mac.
+* **The rule did not change.** `bf96ca0` has the same changes as `2b3b1cc`, committed 01:03, before the recording. After it only the folder of the three baseline reports changed.
+* **Nothing runs 1.6.0, 1.7.0 or 1.8.0.** No profile, promotion manifest, default or routing file names them. The prompt registry's lookup falls back to the newest released version when none is given, so it would now give 1.8.0, but every `card.select` call gives an exact version.
+* **No card text was found.** The examples are invented, the reports hold counts and case ids only, and no name, address or account id was added.
+* **The impact example's old wording stays in the earlier commits.** This repository merges with merge commits, so those commits do reach `dev`: the report's line about a squash merge does not apply. That is accepted. The words are invented, the shared run is four words, and joining the commits would lose the proof that the rule came first.
+* **Tests:** merged with today's `dev`, 4,843 related tests pass. The pull request's CI must be green before the merge: it runs `tests/smoke`, the `bucket_mode` tests and the whole type check.
+* **The next sync renames the commits again,** so the hashes in this report and review are the names before it.

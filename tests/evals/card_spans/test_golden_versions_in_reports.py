@@ -360,6 +360,7 @@ def _effects(versions: TwoVersions, **new: Any) -> list[label_effect.LabelEffect
         baselines=versions.world.reports,
         answers=versions.world.detail,
         snapshots=versions.world.snapshots,
+        scored_on=1,
     )
 
 

@@ -138,6 +138,24 @@ def test_version_2_is_version_1_with_five_held_out_cards_changed_and_no_case_mov
     assert read_card_types(second.card_types)["ld-019"].card_type == "uniqueness"
 
 
+def test_version_3_is_version_2_with_eight_cards_repaired_eleven_added_and_no_case_moved() -> None:
+    second, third = golden_set_files(2), golden_set_files(3)
+    before, after = read_split(second.split), read_split(third.split)
+    old = {case.case_id: case for case in second.cases()}
+    new = {case.case_id: case for case in third.cases()}
+    types_before, types_after = read_card_types(second.card_types), read_card_types(third.card_types)
+
+    assert {case_id: after[case_id] for case_id in before} == before
+    assert {case_id: types_after[case_id] for case_id in types_before} == types_before
+    assert len(set(new) - set(old)) == 11
+    assert all(new[case_id].selection_origin != TOOL_CUT for case_id in set(new) - set(old))
+    asked_again = {case_id for case_id in old if old[case_id].research_need != new[case_id].research_need}
+    relabelled = {case_id for case_id in old if old[case_id].coach != new[case_id].coach}
+    assert asked_again == {"ld-003", "ld-013", "pf-022"}
+    assert asked_again | relabelled == asked_again | {"ld-016", "ld-017", "pf-001", "pf-010", "pf-026"}
+    assert {case_id for case_id in old if old[case_id].record != new[case_id].record} == set()
+
+
 def test_every_committed_report_was_scored_on_a_listed_version_and_its_split() -> None:
     """What CI did not see before: a label changed with no new version leaves a report no set to replay on."""
     unlisted = []

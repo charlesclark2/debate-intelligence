@@ -6,12 +6,19 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling. No prompt, code or recording was made <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ruled GO on 2026-12-25 and built. It stops here for the PM to read the prompt. Nothing is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**I recommend recording one new step, a second look, on two models.** After the cut is chosen, a second question asks
-whether the argument starts earlier or goes on past it. It may only lengthen the cut.
+**The second look is built and switched off, and its pass rule is committed. The PM reads the prompt next.** After the cut is
+chosen, a second question asks whether the argument starts earlier or goes on past it. It may only lengthen the cut.
+
+* **To read:** [the prompt](#the-prompt), [how a request looks](#how-a-request-looks) and
+  [the recording commands](#operator-follow-ups).
+* **No live model call was made and nothing is recorded.** The prompt is a draft, and the script refuses to record a draft.
+* **No pin, route or default moved.** With the step off, the three baseline samples still replay figure for figure.
+
+What the proposal found:
 
 * **The cut is too short more than it is misplaced.** 36% of the coach's underlining on the ten longer cards is outside it. The best
   placed cut of the same length would still miss 29%.
@@ -26,7 +33,15 @@ whether the argument starts earlier or goes on past it. It may only lengthen the
 * **card.select is not the whole fault.** With every word the coach underlined inside the cut, underline F1 on the longer cards would go from 0.37
   to about 0.48, still under the shorter cards' 0.61. The rest is card.markup's.
 
-## What the PM is asked to rule on
+## The PM's ruling, 2026-12-25
+
+GO on all four questions below, on the proposal as of `6f0d309`. The recordings go in this order, $10 in all:
+
+1. The second look alone, both arms, three samples each on the 20 dev cards. Conditions 1 to 5 and the passage part of 6 are read on the cuts.
+2. Markup, only for an arm that meets those. Then condition 7 and the rest of 6.
+3. Held-out, only for the winning arm, and only after the PM has read the dev result.
+
+The questions as they were asked:
 
 | | Question | Recommendation |
 |---|---|---|
@@ -274,20 +289,116 @@ describes. The first answer is about consequences, so I have not stretched it to
 
 **The answers put no number in the code.** How long an aside may be is the prompt's judgement, so no limit refuses or shortens a card.
 
+## What was built
+
+| Part | Where |
+|---|---|
+| The prompt, `card.extend` 1.0.0, a draft | [`prompts/card/extend.md`](../../prompts/card/extend.md) |
+| The answer's schema, two paragraph numbers | [`selection_contract.py`](../../packages/debate_core/src/debate_core/evidence/selection_contract.py) |
+| The rule that a cut only grows | [`cut_extension.py`](../../packages/debate_core/src/debate_core/evidence/cut_extension.py) |
+| The step, off unless `CardSelector` is given an `extend_version` | [`card_selection.py`](../../packages/debate_core/src/debate_core/application/card_selection.py) |
+| The pass rule: seven conditions, the tie rule, the held-out conditions | [`second_look_rule.py`](../../tests/evals/card_spans/second_look_rule.py), committed in `482e9d4` |
+| The script's `--extend-version` and `--cuts-only` | [`run_card_span_eval.py`](../../scripts/run_card_span_eval.py), [`second_look.py`](../../tests/evals/card_spans/second_look.py) |
+
+**What holds, whatever the model answers.** A later start or an earlier end is ignored. An answer that names no real paragraph, or none of the cut,
+is repaired once, and then the first cut stands. An outage is an error, as it is for the first call.
+
+**What a recording may ask.** The cuts recording asks the model `card.extend` alone, and the markup recording `card.markup` alone, each with its
+repairs. If a saved first cut is missing, the run stops and does not pay for a new one.
+
+**Rehearsed offline on the 20 real dev cards,** samples 4 to 6, with a stand-in for the model:
+
+| Stand-in | What the rule said |
+|---|---|
+| Leaves every cut alone | Every figure is the baseline's (0.635, 0.944, 0.640, 0.782, 0.773). Fails 1, 3 and 5 |
+| Adds three paragraphs to the end of every cut | Longer cards' precision falls by 0.133 and shorter cards' F1 by 0.028. Fails 1 to 5 |
+
+### The prompt
+
+Its exact text. None of its runs of four words is in a golden card's article, tag or need, dev or held-out. The held-out check was a
+program's count, 0, and no held-out text was shown or read.
+
+```text
+<!-- system -->
+You help high school debaters cut evidence cards. A card is a quotation from a source that proves one claim. It is one unbroken run of whole paragraphs.
+
+A first cut of this source has already been chosen for the claim the research need asks for. You give that cut a second look. Does the argument for the claim start earlier than the cut does? Does it go on past the cut's end? You can keep the cut as it is or make it longer. You cannot make it shorter or move it.
+
+You never write evidence. The quotation is taken from the stored source afterwards, at the paragraphs you name.
+
+The source is shown one paragraph at a time. Each paragraph starts with its label, such as [P3], then one space, then the paragraph's text.
+
+Read the whole source, then judge each end of the cut on its own.
+
+Start earlier when the paragraphs before the cut hold:
+- setup a listener needs to follow the argument: who or what the claim is about, or the facts or the problem the author's reasoning starts from; or
+- a reason or a piece of evidence that the claim still needs and the cut leaves out.
+Do not start earlier for a headline, a byline, general background, or an argument for a different claim.
+
+End later when the paragraphs after the cut hold:
+- the rest of a reason or a piece of evidence that the cut breaks off;
+- a reason the claim still needs before it is proved; or
+- another consequence of the same claim. When the author sets out one consequence after another, the card holds all of them, section after section, however long that makes it.
+
+Know where the argument ends:
+- When the author turns to something the research need does not ask about, such as examples of other things, a different claim or what should be done, look at what follows. If new support for the claim comes back after a short aside, go on through the aside to that support. If none comes back, end before the author turns.
+- When support for the claim comes back only after a long stretch about something else, end before that stretch. The later part belongs in another card.
+- A closing line that only repeats the claim is not new support.
+- Once the claim is proved, further studies or examples that make the same point again are not a reason to go on. Further consequences are.
+- A heading, a caption, a picture credit, a page number or a list does not end an argument. Judge by what comes after it.
+
+Most first cuts are already right, and then the right answer is the cut's own two numbers. Never add paragraphs only to make a card longer or to be safe, and never stop only because a card is getting long.
+
+Answer with first_paragraph and last_paragraph, the numbers N in the [PN] labels of the first and the last paragraph of the whole card, the first cut included. For an end that is already right, give the cut's own number. Answer by calling the tool once.
+<!-- user -->
+Research need: {{ research_need }}
+
+{% if card_type %}Card type: {{ card_type }}
+
+{% endif -%}
+The first cut: paragraphs {{ first_paragraph }} to {{ last_paragraph }}
+
+The source:
+
+{{ numbered_snapshot }}
+```
+
+### How a request looks
+
+An invented article, with the first cut at paragraph 2. The system turn is the one above. The user turn:
+
+```text
+Research need: Orchard subsidies raise rural employment
+
+Card type: impact
+
+The first cut: paragraphs 2 to 2
+
+The source:
+
+[P1] Regional officials released the orchard report on Monday.
+
+[P2] The subsidy program added twelve hundred seasonal jobs across the valley.
+
+[P3] Critics said the figures ignored winter layoffs.
+```
+
+The answer is two whole numbers and nothing else: `{"first_paragraph": 2, "last_paragraph": 2}` leaves this cut as it is.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `longer-cards-hold-the-coachs-whole-argu` | In progress | The diagnosis and the proposal are done. Building waits for the ruling |
+| `longer-cards-hold-the-coachs-whole-argu` | In progress | Proposal, ruling and build are done. The recordings wait for the PM to read the prompt |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, then the PM's ruling | NOT RUN | The proposal is above: each longer card, the grouping's part, each fix's cost and the pass rule. The PM's ruling is open |
-| ac2: what is ruled in is a new version or step, with tests failing first | NOT RUN | Nothing may be built before the ruling |
-| ac3: the ruled arms are recorded and read once | NOT RUN | Needs the ruling, then the operator |
-| Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | NOT RUN for this task | It passes today, `218 passed in 5.97s`, but no test of this task exists yet |
+| ac1: the proposal, then the PM's ruling | PASS | The proposal is above, and the PM ruled GO on 2026-12-25, before anything was built |
+| ac2: a new version or step with tests failing first, no released version changed | PASS | Second look: 18 of 21 tests failed against a skeleton for lack of the step. Script: the first 17 of 20 all failed against bare options. Of the three added later, one failed first on a real bug, and planted breaks cover what the other two check. `git diff origin/dev -- prompts` shows one new file and no other change |
+| ac3: the ruled arms are recorded and read once | NOT RUN | The PM reads the prompt first, then the operator records |
+| Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | `218 passed in 6.79s` |
 
 **How the figures were checked**
 
@@ -297,23 +408,43 @@ describes. The first answer is about consequences, so I have not stretched it to
 | The spec's figures | Reproduced: 36% and 4% outside, underline F1 0.37 and 0.61 |
 | Model calls, network | None. Sockets were blocked in the replay |
 
+**Checks on the build**
+
+| Check | Result |
+|---|---|
+| `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | `8920 passed in 313.49s` over 273 of 912 test files, then the slow ones, `12 passed in 25.10s` |
+| `--as-recorded` replays of samples 4, 5 and 6 with the step off | Each reproduces its committed report |
+| Planted breaks | 42 of 42 caught: 9 in the step, 15 in the pass rule, 18 in the script |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` (24 contracts), `check_thin_handlers.py`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | Clean |
+| Left to the pull request's CI | `tests/smoke` and the command line's `bucket_mode` tests. No file in either changed |
+
 ## Files changed
 
-This report only.
+The files under [What was built](#what-was-built), their tests, the evaluation's `runner.py`, `report.py` and `reused_answers.py`, the spec's package list and this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 71: 21 for the step, 30 for the pass rule, 20 for the script | 0 | About 6 |
+
+Nothing was removed, because no behaviour was replaced.
 
 ## Deviations from the spec
+
+The first two were raised with the proposal. The rest are from the build.
 
 1. **"The fault is mostly card.select's" is only partly right.** If every cut held all of the coach's underlining and card.markup did as well
    as it does now, underline F1 would be about 0.48 on the longer cards and 0.63 on the shorter. That closes about 40% of the gap. Inside the cut,
    markup finds 66% of the coach's underlining on the longer cards and 82% on the shorter.
-2. **The spec's packages lack two places the recommended step needs** ([question 3](#what-the-pm-is-asked-to-rule-on)). A move of dev would also touch the command line's `container.py`, and one
-   of the web `debate_workers`. Neither is asked for now.
+2. **The spec's packages lack two places the recommended step needs** ([question 3](#the-pms-ruling-2026-12-25)). A move of dev would also touch the command line's `container.py`, and one
+   of the web `debate_workers`. Neither is asked for now. **Ruled:** both places are now in the spec's packages.
+3. **There is no dev setting,** though the proposal said "behind a dev setting". `container.py` is not to be touched, so nothing would read one. The step is
+   off because no caller passes `extend_version`. If dev moves, that is when it needs a setting.
+4. **The prompt is committed as a draft, not released.** A released prompt can never be edited, and the PM may want to change a word.
+   After the PM's yes I release and lock it, with the body unchanged.
+5. **One test, on its first failing run, reached for the real recording router.** The test suite's network block stopped it. No call left the machine and
+   nothing was logged. These tests now fail at once if that router is built.
 
 ## Decisions and assumptions
 
@@ -321,17 +452,110 @@ This report only.
   fourth, from `v1-e09-t17`'s discarded first day, agrees: 35% and 4% outside.
 * **The kind of text missed is my reading,** one reader, not the coach's.
 * **Held-out cards:** no text, label, cut or score was opened. One count of tokens averaged the usage figures of all 30 saved answers in a
-  recording, held-out ones among them. I counted again on dev alone, and only those figures are used.
-* **The analysis scripts are not committed,** because no code comes before the ruling.
+  recording, held-out ones among them. I counted again on dev alone, and only those figures are used. In the build, programs read held-out files twice: the
+  three whole-sample replays, whose detail I deleted unopened, and the count of shared words under [the prompt](#the-prompt).
+* **The proposal's analysis scripts are not committed.** The pass rule is, and it reproduces the baseline's figures.
 
 ## Operator follow-ups
 
-None. The recording blocks are written after the ruling.
+**Not yet: these wait for the PM's yes to [the prompt](#the-prompt).** Then I release and lock it, and the operator runs the two blocks, in either order.
+
+| | Expected cost | Cap |
+|---|---|---|
+| Sonnet 5.5 | $0.45 a sample, $1.35 in all | $0.90 a sample, $2.70 in all |
+| Sonnet 5.6 | $0.60 a sample, $1.80 in all | $1.10 a sample, $3.30 in all |
+| **Both** | **$3.15** | **$6.00** |
+
+* **They need the Claude API key** that dev cuts already use, and no AWS session.
+* **Time:** about 3 minutes a sample, 10 a block, estimated from the first cuts' saved answers (6 seconds a call).
+* **Success:** three lines ending `exit=0`, and for each sample "asked of the model: 20 (card.extend 20)", or a few more with repairs, and "this replay reproduces the recording".
+* **If a sample stops,** paste its output here before running it again. A rerun asks only what is missing, but it starts with a fresh cap.
+
+### 1. Dev cuts, Sonnet 5.5 at effort high
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+T=${HOME}/.debate-intelligence/t46-second-look
+Q=${HOME}/.debate-intelligence/t18-spans-by-id
+F=${T}/routing-sonnet-5-5/routing.yaml
+if env | grep '^DEBATE_' | grep -qvx 'DEBATE_MODELS__BUDGET_USD_DAILY=20'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vx 'DEBATE_MODELS__BUDGET_USD_DAILY=20' | grep -oE '^DEBATE_[A-Z_]*'
+else
+  mkdir -p ${F:h}
+  cp ${W}/config/model_pricing.yaml ${F:h}/model_pricing.yaml
+  cp ${W}/config/model_routing.dev.yaml ${F}
+  printf '  card.extend:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-5\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: high\n' >> ${F}
+  for N in 4 5 6; do
+    S=${T}/sonnet-5-5-dev-sample-${N}
+    O=${S}/cassettes
+    if [ "$(grep -A5 '^  card.extend:' ${F} | grep -cxE '    model_id: claude-sonnet-5-5|    effort: high')" != 2 ]; then
+      echo "STOP before sample ${N}: ${F} does not send card.extend to claude-sonnet-5-5 at effort high"; break
+    fi
+    B=$(DEBATE_ENV=dev DEBATE_MODELS__BUDGET_USD_DAILY=20 uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=0.90 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then
+      echo "STOP before sample ${N}: dev has under 0.90 USD left today or in the month to date [${B}]"; break
+    fi
+    echo "sonnet-5-5 sample ${N}: dev budget left ${B#* } USD"
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --extend-version 1.0.0 --cuts-only --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
+    DEBATE_MODELS__BUDGET_USD_DAILY=20 "${R[@]}" --model-mode record --max-cost 0.90 "${P[@]}" --reuse ${Q}/labels-sample-${N}/cassettes && "${R[@]}" --reports ${T}/reports-sonnet-5-5
+    X=$?
+    echo "sonnet-5-5 sample ${N} exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+### 2. Dev cuts, Sonnet 5.6 at effort high
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+T=${HOME}/.debate-intelligence/t46-second-look
+Q=${HOME}/.debate-intelligence/t18-spans-by-id
+F=${T}/routing-sonnet-5-6/routing.yaml
+if env | grep '^DEBATE_' | grep -qvx 'DEBATE_MODELS__BUDGET_USD_DAILY=20'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vx 'DEBATE_MODELS__BUDGET_USD_DAILY=20' | grep -oE '^DEBATE_[A-Z_]*'
+else
+  mkdir -p ${F:h}
+  cp ${W}/config/model_pricing.yaml ${F:h}/model_pricing.yaml
+  cp ${W}/config/model_routing.dev.yaml ${F}
+  printf '  card.extend:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-6\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: high\n' >> ${F}
+  for N in 4 5 6; do
+    S=${T}/sonnet-5-6-dev-sample-${N}
+    O=${S}/cassettes
+    if [ "$(grep -A5 '^  card.extend:' ${F} | grep -cxE '    model_id: claude-sonnet-5-6|    effort: high')" != 2 ]; then
+      echo "STOP before sample ${N}: ${F} does not send card.extend to claude-sonnet-5-6 at effort high"; break
+    fi
+    B=$(DEBATE_ENV=dev DEBATE_MODELS__BUDGET_USD_DAILY=20 uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=1.10 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then
+      echo "STOP before sample ${N}: dev has under 1.10 USD left today or in the month to date [${B}]"; break
+    fi
+    echo "sonnet-5-6 sample ${N}: dev budget left ${B#* } USD"
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --extend-version 1.0.0 --cuts-only --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
+    DEBATE_MODELS__BUDGET_USD_DAILY=20 "${R[@]}" --model-mode record --max-cost 1.10 "${P[@]}" --reuse ${Q}/labels-sample-${N}/cassettes && "${R[@]}" --reports ${T}/reports-sonnet-5-6
+    X=$?
+    echo "sonnet-5-6 sample ${N} exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+### 3. After that
+
+I read the six reports against the rule and commit them. The later commands are written then, with caps that keep the whole task under $10:
+
+| Step | When | Expected cost |
+|---|---|---|
+| Markup of the cuts that changed | Only for an arm that meets conditions 1 to 5 and the passage part of 6 | Up to $0.60 a sample |
+| Held-out, second look and then markup | Only the winning arm, after the PM has read the dev result | Under $2.50 |
 
 ## Follow-up work
 
 * **Three labels to ask Charlie about,** for `v1-e09-t39`, because they differ from the answers above. `ld-016` and `ld-003` run on into text the tag
-  does not claim, and `ld-017` stops before one more consequence. No label changes here.
+  does not claim, and `ld-017` stops before one more consequence. No label changes here, by the PM's ruling.
 * **card.markup on longer cards,** for the PM: it is the larger part of what is left there once the cut is right.
 
 ## PM review

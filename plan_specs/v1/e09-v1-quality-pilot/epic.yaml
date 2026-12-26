@@ -924,6 +924,7 @@ spec:
       - t37
       - t45
       - t46
+      - t54
       - t49
       acceptanceCriteria:
       - type: command_succeeds
@@ -1226,5 +1227,27 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t53-footnotes-come-out-of-pdf-passages
+    - id: t54
+      kind: Task
+      name: 'The next card.markup never underlines a whole cut, and finds more of the coach''s underlining on longer cards'
+      description: >-
+        A new card.markup version that chooses what to underline on every cut and finds more
+        of the coach's underlining on longer cards, tried under a rule fixed first.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t54-the-next-card-markup-chooses-on-every-card.yaml
+        goalRef: v1-e09-t54-the-next-card-markup-chooses-on-every-card
+      dependsOn:
+      - t45
+      - t46
+      - t49
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t54-the-next-card-markup-chooses-on-every-card reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t54-the-next-card-markup-chooses-on-every-card
 status:
   phase: Pending

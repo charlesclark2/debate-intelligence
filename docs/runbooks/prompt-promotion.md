@@ -234,7 +234,7 @@ The PM's ruling of 2026-12-24 (`v1-e09-t35`, question 6). Both run on Sonnet 4.6
 provider, key or policy, and they reach the command line and web cutting together.
 
 1. **After v1.1.0, prod's baseline moves to version 2 of the golden set,** promoted by itself
-   ([below](#moving-the-baseline-to-a-new-golden-set)).
+   ([below](#moving-the-baseline-to-a-new-golden-set)). **Done on 2026-12-25** (#1131).
 2. **Then card.select 1.1.1 is measured with card.markup 2.0.0.** 1.1.1 is 1.1.0 plus the rule that a card is one
    continuous passage. The same recordings serve the cut worker's newer card.select (`v1-e42-t11`), so they are made once.
    The dev split is recorded and read first, then held-out once, into one cassettes root, and a replay of `all` makes the
@@ -251,8 +251,9 @@ then cuts the cards whose type is known: `cut --type`, `search --auto-cut` for a
 web cut with a type chosen. Every other cut keeps the untyped pin. So does a cut of a type the version has no
 paragraph for, which for 1.4.0 is **kritik**.
 
-**What has to happen first.** `main`'s baseline is on version 1 of the golden set, and the set is at version 2.
-The check never compares the two, so today it refuses a typed pin. In this order:
+**What has to happen first.** The check never compares two versions of the golden set, so `main`'s baseline and floors
+have to be on the set's current version. Since 2026-12-25 both are on version 2 (`v1-e09-t48`, #1131), which meets steps 1
+and 2. In this order:
 
 1. The baseline moves to version 2, in a baseline-only promotion
    ([below](#moving-the-baseline-to-a-new-golden-set)). No typed pin may be on `dev` when that promotion is
@@ -310,13 +311,15 @@ apply to each alone.
 
 ## Moving the baseline to a new golden set
 
-**A card promotion first needs this.** `main`'s baseline was scored on version 1 of the golden set, and the set is at
-version 2 (v1-e09-t37, the PM's rulings of 2026-12-22). The check never compares two versions, so until the
-baseline moves it refuses every change to a card prompt, its route or its repair prompt. A promotion that changes none
-of them passes as before, and the summary says the baseline is version 1's.
+**Done for version 2 on 2026-12-25** (`v1-e09-t48`, #1131): `main`'s baseline and floors are version 2's, so a card
+promotion can be compared again. The steps stay here for the next version.
 
-**Version 2's recording is made** (`v1-e09-t48`, 2026-12-25). It cost **$1.78**: all 30 cards, one sample, card.select
-and card.markup 1.1.0 on Sonnet 4.6. `config/promoted.yaml` on `dev` names its report, so step 1 below is done and is not
+**When a card promotion needs this.** The check never compares two versions, so while `main`'s baseline is on an older
+version than the set, it refuses every change to a card prompt, its route or its repair prompt. A promotion that
+changes none of them passes, and the summary says which version the baseline is on.
+
+**Version 2's recording** (`v1-e09-t48`, 2026-12-25). It cost **$1.78**: all 30 cards, one sample, card.select
+and card.markup 1.1.0 on Sonnet 4.6. `config/promoted.yaml` names its report, so step 1 below is done and is not
 run again: a second recording would be a second sample. The saved version 1 answers could not be reused, because their
 repairs carried an answer schema that has changed since.
 
@@ -373,11 +376,10 @@ These are the PM's rulings of 2026-12-03, and of 2026-12-25 for the event floors
 * **LD's selection floor is close.** card.select 1.4.0 with card.markup 1.1.0 scored 0.707, 0.721 and 0.596 on LD in
   its three version 2 recordings, so the third is under 0.66. A candidate that fails on LD alone goes to the PM with its
   per-card scores. It is not recorded again in the hope of passing, and no floor is lowered to fit it.
-* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`: version 2 on `dev`. `main`
-  has version 1's, with no such key, until the baseline's promotion. Against
-  a report on another version the check shows them and does not apply them. It refuses a card change until `main`'s
-  floors are the current version's. The file records the PM's ruling on them:
-  `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
+* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`: version 2 on `dev` and
+  on `main` since 2026-12-25. Against a report on another version the check shows them and does not
+  apply them. It refuses a card change until `main`'s floors are the current version's. The file records the PM's ruling
+  on them: `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
 * **One held-out card is a tenth of the macro mean.** So a 2-point drop is one card losing 0.20 F1.
   The gate is meant to be conservative: a false fail is acceptable, a false pass is not.
 

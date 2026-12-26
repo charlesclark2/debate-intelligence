@@ -1550,8 +1550,8 @@ real run, in a window with no leftover `DEBATE_*` override.
    2026-11-03, on `docx-7`, with `docx-6` the newest there). These are the five versions, 20
    directories, of that dry run.
 11. **Step 12**, the request to school IT, with prod's hostnames only.
-12. **The coach creates the beta's prod accounts,** once `v1-e39-t38` has replaced prod's cookie
-    keys ([the section](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38)).
+12. **The coach creates the beta's prod accounts.** `v1-e39-t38` replaced prod's cookie keys on 2026-12-25,
+    which this waited for ([the section](#replacing-the-cookie-keys-and-keeping-them-out-of-terraform-state-v1-e39-t38)).
     The coach's own prod account was made on 2026-12-25, before that; no tester's is. The two debaters
     who used dev on 2026-10-22 get new prod accounts; dev accounts are never carried over.
 13. **Ask AWS for a higher Lambda bandwidth quota** for the prod function, as ADR-0019 (c) 7's
@@ -2619,6 +2619,9 @@ read-back with `debate-prod-tub` in both commands, expect the same two lines, an
 
 ## Replacing the cookie keys, and keeping them out of Terraform state (`v1-e39-t38`)
 
+**Done in dev and in prod on 2026-12-25** ([the record](#what-to-record)). Do not run it again: a later change of keys
+is [step 6](#step-6--put-the-cookie-keys)'s rotation. The rule below held until then.
+
 **From the merge of `v1-e39-t38` until dev's sitting below is done, nobody applies any other dev
 Terraform.** Until then every dev plan from an up-to-date checkout also holds this change, and applying
 it writes a placeholder over the live cookie keys. The same is true of prod from the promotion that
@@ -2643,8 +2646,8 @@ The old `current` key is **not** kept as `previous`. This is not
 **What comes first.**
 
 * **Dev:** the merge of `v1-e39-t38`. The cut worker's two applies are done (2026-12-24).
-* **Prod:** dev's sitting, then a promotion that carries `v1-e39-t38`, which the promotion of 2026-12-24 did
-  not. The coach sets the date. The cut worker's two applies, with
+* **Prod:** dev's sitting, then a promotion that carries `v1-e39-t38`, as #1131 did on 2026-12-25. The cut
+  worker's two applies, with
   [the function's storage](#raising-the-functions-temporary-storage-to-10240-mb-v1-e39-t37) in the first, are
   done (2026-12-25). No tester gets a prod account before prod's sitting.
 
@@ -3242,8 +3245,8 @@ for.
 | Landscape pages: the coach saw the hspolicy26 report and its school view; the `landscape-viewed` lines | | |
 | Temporary storage at 10,240 MB: the plan's last line, read by the PM; the apply's line and date | 2026-12-22: 0 to add, 1 to change, 0 to destroy; applied the same | 2026-12-25, in the cut worker's first apply: 17 to add, 4 to change, 0 to destroy, this setting the tub function's only change; applied the same |
 | Temporary storage at 10,240 MB: the read-back (`10240 2048 30 Successful`, `10`); on dev, a search with no season and one with `hspolicy25` returned results | `10240 2048 30 Successful`, `10`; both searches returned results | `10240`, `Successful`; the plan left the memory, timeout and concurrency unchanged |
-| Cookie keys replaced: the plan's lines, read by the PM; the sitting's date and its `OK` lines | | |
-| Cookie keys replaced: the old tab's `302`, a fresh sign-in, the state check's line, the saved plans deleted | | |
+| Cookie keys replaced: the plan's lines, read by the PM; the sitting's date and its `OK` lines | 2026-12-25: 0 to add, 1 to change, 0 to destroy, the cookie-keys parameter alone; `Finished`, the parameter at version 4 | 2026-12-25: 0 to add, 1 to change, 0 to destroy, the cookie-keys parameter alone; every line `OK`, then `Finished`, the parameter at version 4 |
+| Cookie keys replaced: the old tab's `302`, a fresh sign-in, the state check's line, the saved plans deleted | 2026-12-25: `302`; signed in from an Incognito window; no cookie key in the current state; the sitting's plan and the 14 older ones deleted | 2026-12-25: `302`; signed in from an Incognito window; no cookie key in the current state; the sitting's plan and `v1-promotion` deleted |
 
 ## Rolling back a deploy
 

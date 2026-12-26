@@ -403,3 +403,10 @@ Added by the PM. Nothing above is changed, and this section is not a review.
 
 Items 9, 11 and 12 are left. Item 12, the beta's prod accounts, now also waits for `v1-e39-t38`, which
 replaces prod's cookie keys, and the task depends on it. The Goal stays `InProgress`.
+
+## PM record, 2026-12-25: prod's cookie keys are replaced
+
+Added by the PM. Nothing above is changed, and this section is not a review.
+
+`v1-e39-t38` is `Succeeded`, so item 12, the beta's prod accounts, no longer waits for it. The task still waits for
+`v1-e39-t35`, and the Goal stays `InProgress`.

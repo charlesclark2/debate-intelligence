@@ -18,40 +18,77 @@ spec:
   # platform/card-cutting-accuracy-research.md, recommendation 6), approved by the coach 2026-12-14
   # as a P2 after Blake: start it once no other P1 or P2 is ready.
   description: >-
-    Neither card prompt shows an example. Add 2-3 select examples from the dev split only (the
-    article's chosen sentences, compact), and 3 markup examples from OpenCaseList cards (MIT-
-    licensed, check the licence and record it) picked by similarity to the need, showing real
-    underline density. Held-out cards never appear as examples. Measure with v1-e09-t15's paired
-    CI.
-    (PM amendment 2026-12-21, on the coach's word that day.) The markup examples are chosen and
-    judged for underlining. They keep the highlighting their source card has, so the model goes on
-    highlighting as it does now, but no example is picked or worded to improve it, and highlight
-    scores and read-text completeness are reported only, never a reason to pick, pass or reject a
-    candidate.
-    (PM amendment 2026-12-17, the coach's uniqueness rule from pf-014 in v1-e09-t17's recordings.)
-    This task also revises the uniqueness paragraph of v1-e09-t17's card-type block, in the next
-    version of the typed card.select prompt: a uniqueness card starts where the first claim or
-    warrant the card uses is made, with enough context before it to read on its own, and not
-    necessarily at the article's opening. The coach approves the paragraph's words before any
-    recording, a uniqueness example (if one is shown) follows the same rule, and the paired
-    comparison reports the uniqueness cards (pf-014 among them) apart. v1-e09-t25's move of a
-    cut's first passage to its paragraph's first word stays consistent with it: the paragraph is
-    the one where that first claim or warrant is made, never an earlier one.
+    **Stop at a proposal; the PM rules before any prompt, code or recording.** Neither card
+    prompt shows an example. This task gives card.select two or three short worked examples,
+    each showing where a card starts and ends in an article and why, picked by similarity to the
+    need.
+    (PM amendment 2026-12-25.) **Why now.** On the ten longer dev cards 36% of the coach's
+    underlining is outside the tool's cut. v1-e09-t46 tried a second look, card.extend, in three
+    arms. It brought in just over half of that text, but every arm missed the pass rule: the
+    longer cards' selection precision fell by 0.055 to 0.057, where 0.05 was allowed. So worked
+    examples are the main way not yet tried for longer cards.
+    **What the examples teach.** The coach's three answers in v1-e09-t46's report: a card holds
+    every consequence in a run of them; it stops where the author turns to examples the tag does
+    not mention, unless new support for the tag follows a short aside; and it never runs through
+    a long stretch about something else. Two faults that wording alone did not stop: starting
+    too far back, to take in more support for a point already proved (`policy-003`), and
+    crossing a long stretch to reach later support (`pf-027`). At least one example shows a card
+    that is rightly short, because two or three examples teach a length as much as a rule does.
+    **Where the examples come from.** From dev cards or invented articles, never from a held-out
+    card. A card is never shown an example made from itself or from its own article, and a test
+    holds that, because dev is also where the examples are scored. So `policy-003` and `pf-027`
+    can't teach their own faults when they are scored: another dev card, or an invented article,
+    shows the same thing. An example is compact: paragraph numbers, a few words on what each
+    paragraph does, and the right start and end, with no sentence quoted from a real article.
+    The coach reads every example before a recording.
+    **The proposal** also gives how the choice by similarity works and what it does when nothing
+    is similar, the added cost a card (v1-e09-t46 guessed $0.004 to $0.015), one or two arms,
+    and a pass rule. It starts from v1-e09-t46's committed rule and the same baseline,
+    card.select 1.4.0 on Sonnet 5.5 at effort high, and says what it changes and why. Three
+    samples an arm on the 20 dev cards, the cuts first, then card.markup only for an arm that
+    passes on the cuts, and then held-out once for the best arm. Several wordings have now been
+    fitted to the same 20 cards, so the proposal says how much a dev pass proves. A cap is
+    worked out from the budget guard's worst case for each call. It says too what the examples
+    would need on Sonnet 4.6 with card.select 1.1.x, because v1-e09-t56 looks for prod's
+    selection there.
+    **The uniqueness paragraph.** (PM amendment 2026-12-17, the coach's uniqueness rule from
+    pf-014 in v1-e09-t17's recordings.) This task also revises the uniqueness paragraph of
+    v1-e09-t17's card-type block, in the next version of the typed card.select prompt: a
+    uniqueness card starts where the first claim or warrant the card uses is made, with enough
+    context before it to read on its own, and not necessarily at the article's opening. The
+    coach approves the paragraph's words before any recording, a uniqueness example (if one is
+    shown) follows the same rule, and the paired comparison reports the uniqueness cards apart.
+    v1-e09-t25's move of a cut's first passage to its paragraph's first word stays consistent
+    with it. The proposal says how the paragraph's effect is told apart from the examples'.
+    **Underlining examples are not in this task.** (PM amendment 2026-12-25.) The first plan was
+    three card.markup examples from OpenCaseList cards. The data-use policy does not allow text
+    from the caselist to be republished, and this repository is public. v1-e09-t45 and
+    v1-e09-t54 are also working on underlining. So examples for card.markup are one of the ways
+    v1-e09-t54's proposal compares. Highlighting is out of scope, and its scores are reported
+    only.
   priority: 2
   constraints:
     packages:
       - prompts/card
+      - prompts/prompts.lock.json
       - debate_core.application
+      - debate_core.evidence
       - packages/debate_core/tests
+      - scripts/run_card_span_eval.py
       - tests/fixtures
       - tests/evals
       - docs/data
       - config
     forbidden:
-      - A live model call by a session (the operator records)
-      - A held-out card used as an example
-      - Evidence text from a source whose licence is not recorded
-      - Changing prod routing or config/promoted.yaml
+      - "A prompt, code or a recording before the PM's ruling on the proposal"
+      - "A live model call by a session (the operator records)"
+      - "A held-out card used as an example, or its text or answer opened before the held-out recording"
+      - "A card shown an example made from itself or from its own article"
+      - "Text from OpenCaseList or OpenEv, or from any source whose licence is not recorded, in an example"
+      - "The pass rule changed after a recording"
+      - "A limit or a rule in code that refuses or shortens a card"
+      - "A released prompt version changed, or a card.markup prompt changed"
+      - "Changing prod routing or a pin in config/promoted.yaml"
   context:
     - kind: TaskRef
       name: v1-e09-t16-card-select-reaches-where-the-coach-starts
@@ -63,15 +100,23 @@ spec:
     - kind: TaskRef
       name: v1-e09-t17-card-type-guidance-oracle-experiment
       relation: dependsOn
+    # PM ruling 2026-12-25: its pass rule, its recording of cuts alone and its result are used here.
+    - kind: TaskRef
+      name: v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The example store and its similarity choice hold by tests shown failing first, with
-        held-out cards refused.
+        The proposal gives the examples' words, how they are chosen, their cost a card, and
+        a pass rule. The coach has read the examples and the PM rules before anything is
+        built.
     - id: ac2
       description: >-
-        The paired comparison is in docs/data, and dev moves only on the ruled rule
-        (operator records).
+        The example store and its choice by similarity hold by tests shown failing first: a
+        held-out card is refused, and no card is shown an example from itself or its own
+        article. The ruled arms are recorded (operator) and read once against the rule,
+        longer and shorter cards apart, with the paired comparison in docs/data. Dev moves
+        only on the PM's ruling.
     - id: ac3
       description: >-
         (PM amendment 2026-12-17) The typed card.select's uniqueness paragraph carries the coach's

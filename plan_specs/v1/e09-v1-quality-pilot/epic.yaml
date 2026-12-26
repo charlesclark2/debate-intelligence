@@ -496,6 +496,7 @@ spec:
       - t17
       - t16
       - t13
+      - t46
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t19-few-shot-examples-for-select-and-markup reports phase Succeeded
@@ -927,6 +928,7 @@ spec:
       - t54
       - t55
       - t56
+      - t19
       - t49
       acceptanceCriteria:
       - type: command_succeeds
@@ -1276,7 +1278,7 @@ spec:
       name: 'A card is cut as one passage by a selection that passes the gate on prod''s model'
       description: >-
         A selection that cuts one passage is found and passes the promotion gate on Sonnet
-        4.6, the second look of v1-e09-t46 first.
+        4.6.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml
         goalRef: v1-e09-t56-one-passage-selection-that-passes-on-prods-model

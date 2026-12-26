@@ -36,10 +36,10 @@ spec:
     to the PM and the coach. Prod needs one promotion first, the one that carries those pins.
     **The worker refuses anything less than what passed.** It does not start when it would
     select with 1.1.0 or older, or with only a part of the selection v1-e09-t56 pinned, such as
-    card.select 1.1.1 without its second look, and it says why. So an old pin or an old build
-    cannot bring back the long cards, or the short ones that failed the gate.
+    a card.select version without the step pinned with it, and it says why. So an old pin or an
+    old build cannot bring back the long cards, or the short ones that failed the gate.
     **The budget of $0.75 a cut.** v1-e09-t56's report gives the dearest card's cost. The
-    session shows that a cut, its search, any second look and its repairs included, stays inside
+    session shows that a cut, its search, any added step and its repairs included, stays inside
     the $0.75, and names any golden card that would not. It works this out as the budget guard
     does, by each call's worst case and not by what calls usually cost, since the guard refuses
     a call that might not fit. In v1-e09-t49 `pf-014`, an article of 132,519 characters, cost

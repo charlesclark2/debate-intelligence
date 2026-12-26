@@ -25,29 +25,44 @@ spec:
     held-out selection F1 fell from 0.688 to 0.600, where 0.668 is needed, and LD came to 0.653,
     under its floor of 0.66. This task finds a selection that cuts one passage and passes, on
     Sonnet 4.6 on Bedrock, the only model students' cuts may use today.
-    **The lead: a second look.** v1-e09-t46 builds card.extend, which asks after the cut whether
-    the argument starts earlier or goes on past it, and can only lengthen the cut. Try it after
-    card.select 1.1.1. That task records it on Sonnet 5.5 and 5.6 on other cuts, so its dev
-    result says whether the idea works and not whether Sonnet 4.6 can do it. The proposal waits
-    for that result.
-    **What a second look can and can't repair.** By v1-e09-t49's scores, `ld-017` kept only the
-    first of seven passages, which more reading on could mend, and LD would then clear its
-    floor. On held-out, `pf-001` and `pf-014` lost text a longer cut could regain, but
-    `policy-005` lost by running one paragraph too long, which nothing that only adds can mend.
-    With `pf-001` and `pf-014` back at the baseline's scores and nothing else changed, held-out
-    would be about 0.660, still short of 0.668. So the second look must also gain somewhere
-    else, and the proposal says from the dev cards how likely that is.
-    **What else could work,** compared from saved answers at no cost, each with its cost a card:
-    a repair that keeps the passage the first answer chose, since both of 1.1.1's held-out
-    answers with several passages came from a repair; the line on several passages that 1.1.1
-    kept from 1.1.0, taken out; and new wording that says where an argument ends. If the second
-    look fails on v1-e09-t46's dev cards, the proposal leads with one of these. Shortening a
-    joined cut in code is not one of them: no card is cut down by a rule.
+    **The second look is a weaker lead than it was.** (PM amendment 2026-12-25.) v1-e09-t46
+    closed with its step, card.extend, switched off. After card.select 1.4.0 it was recorded in
+    three arms on Sonnet 5.5 and 5.6, and each missed the pass rule: the coach's underlining
+    inside the longer cards' cuts rose from 0.635 to between 0.82 and 0.84, but their selection
+    precision fell by 0.055 to 0.057 where 0.05 was allowed. Its faults are known. It starts too
+    far back, for more support of a point already proved (`policy-003`), and in one sample it
+    crossed a long stretch about something else (`pf-027`). A sentence added against the first
+    did not stop it. It was never tried on Sonnet 4.6 or after card.select 1.1.1, where the cuts
+    start out shorter, so that case is untested.
+    **What it can and can't repair here.** By v1-e09-t49's scores, `ld-017` kept only the first
+    of seven passages, which more reading on could mend, and LD would then clear its floor. On
+    held-out, `pf-001` and `pf-014` lost text a longer cut could regain, but `policy-005` lost
+    by running one paragraph too long, which nothing that only adds can mend. With `pf-001` and
+    `pf-014` back at the baseline's scores and nothing else changed, held-out would be about
+    0.660, still short of 0.668.
+    **The proposal compares three ways before any recording,** from saved dev answers and at no
+    cost, each with its cost a card, and says which to record. The third is the lead (PM ruling
+    2026-12-25):
+    (1) card.select 1.1.1 and the second look, with what it would have to do better than in
+    v1-e09-t46.
+    (2) Worked examples in card.select, as v1-e09-t19 builds them. If that task has a dev result
+    by then, the proposal uses it. If this way is chosen, its recording waits for that build.
+    (3) Prod's 1.1.0 cuts, joined as today and then trimmed at the ends. These cuts already pass
+    the gate, since they are the baseline's: held-out 0.688, LD 0.718. A second question asks
+    where in the joined cut the argument starts and stops, so it has only to make the long cuts
+    shorter without losing what the gate counts. The trim is the model's answer about the
+    argument. It may take whole paragraphs off the two ends and nothing out of the middle, it
+    has no target length, and an answer that can't be used leaves the cut whole.
+    **Smaller changes that could go with one of them:** a repair that keeps the passage the
+    first answer chose, since both of 1.1.1's held-out answers with several passages came from a
+    repair; the line on several passages that 1.1.1 kept from 1.1.0, taken out; and new wording
+    that says where an argument ends. No card is refused or cut down by a limit or a rule in
+    code.
     **The pass rule is fixed before any recording.** On dev: selection F1 for all cards and for
     LD, how many answers name several passages, how long the cuts get, no unsupported text and
     no more refusals. On held-out: the gate's own comparison against `main`'s baseline. The
-    recordings start from 1.1.1's saved dev cuts where the arm allows it. They use the
-    card.markup that prod pins by then, 2.0.0 if v1-e09-t55 has passed, because the gate
+    recordings start from the saved dev cuts of 1.1.1 or 1.1.0 where the arm allows it. They use
+    the card.markup that prod pins by then, 2.0.0 if v1-e09-t55 has passed, because the gate
     compares the whole state. The cap is worked out from the budget guard's worst case first, as
     in v1-e09-t55.
     **The held-out cards.** Their scores are known from two recordings, and the paragraphs above
@@ -93,14 +108,14 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The proposal gives v1-e09-t46's dev result, what the second look would have to gain
-        on Sonnet 4.6, the other ways with their cost a card, and a pass rule for dev and
-        held-out. The PM rules before anything is built.
+        The proposal compares the second look, worked examples and a trim of prod's
+        joined cuts, with what each would have to gain on Sonnet 4.6 and its cost a card,
+        and gives a pass rule for dev and held-out. The PM rules before anything is built.
     - id: ac2
       description: >-
         What is ruled in is a new version or step with tests shown failing first. No
-        released version changes, and a cut is never shortened or refused for its length, by
-        a test.
+        released version changes, and a cut is never refused, or
+        shortened for its length, and stays one unbroken passage, by a test.
     - id: ac3
       description: >-
         The ruled arms are recorded on Sonnet 4.6 (operator) and read once against the rule,
@@ -125,8 +140,7 @@ metadata:
     debate/epic: v1-e09-v1-quality-pilot
 spec:
   description: >-
-    A selection that cuts one passage is found and passes the promotion gate on Sonnet 4.6, the
-    second look of v1-e09-t46 first.
+    A selection that cuts one passage is found and passes the promotion gate on Sonnet 4.6.
   goalRef:
     name: v1-e09-t56-one-passage-selection-that-passes-on-prods-model
   graph:
@@ -136,7 +150,7 @@ spec:
         name: One-passage selection
         description: >-
           A selection that cuts one passage is found and passes the promotion gate on
-          Sonnet 4.6, the second look of v1-e09-t46 first.
+          Sonnet 4.6.
         estimatedEffort: 6h
         acceptanceCriteria:
           - type: test_passes

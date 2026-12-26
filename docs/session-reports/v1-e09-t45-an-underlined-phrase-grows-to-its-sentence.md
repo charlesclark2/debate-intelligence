@@ -6,17 +6,78 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t45-an-underlined-phrase-grows-to-its-sentence.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t45-an-underlined-phrase-grows-to-its-sentence.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t45-an-underlined-phrase-grows-to-its-sentence` |
-| Session status | PARTIAL, waiting for held-out sample 6 <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL, waiting for the PM's ruling on dev <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The rule is written and committed (`507aace`), and it meets all five dev conditions, two of them with no room to spare.** Held-out samples 4 and 5 were
-recorded [before the PM's go](#held-out-samples-4-and-5-ran-before-the-go), and the PM ruled that they stand. The step is off unless asked for, and dev and prod are unchanged.
+**All seven conditions hold on the 30 cards, read once.** The step stretches Sonnet 5.6's underlining to whole sentences. Against what dev uses now, underlining is more
+precise (0.484 to 0.542), a little less complete (recall 0.585 to 0.551) and covers 48% of a card instead of 55%.
 
-* **On dev,** precision goes from 0.473 to 0.519, recall from 0.606 to 0.567, F1 from 0.489 to 0.493 and the average share underlined from 0.574 to 0.489.
-  These are v1-e09-t26's figures for the lead, as expected: the cards and answers are the same.
-* **The coach's rule is broken once in 60 marked cards.** `ld-009`, sample 4, has every word underlined after the step and 67% before it.
-* **Waiting for:** sample 6. Then the seven conditions are read once.
+* **The coach's rule is broken once in 90 marked cards,** on dev: `ld-009`, sample 4. No held-out card has every word underlined. What dev uses now also does it once in
+  90 (`pf-010`, sample 4).
+* **Two results are close.** F1 is up by 0.006 with an interval that spans zero, and two cards are over three quarters underlined, which is the most condition 5 allows.
+* **Cost and time a card:** the markup costs about the same ($0.031 against $0.030) and takes 12.5 seconds instead of 7.1.
+* **Waiting for:** the [PM's ruling on dev](#question-for-the-pm-does-dev-move). The step is off, and dev and prod are unchanged.
+* **How held-out was run:** samples 4 and 5 were recorded [before the PM's go](#held-out-samples-4-and-5-ran-before-the-go), and the PM ruled that they stand.
+
+## The seven conditions, read once on all 30 cards
+
+Three samples a card: 20 dev cards and 10 held-out ones. "Now" is card.markup 2.0.0 on Sonnet 4.6, from the committed samples 4 to 6. "The step" is card.markup 2.2.0 on
+Sonnet 5.6 at effort medium with whole sentences. The brackets are 95% paired intervals.
+
+| | Condition | Now to the step | Holds |
+|---|---|---|---|
+| 1 | Underline precision is up, its interval above zero | 0.484 to 0.542: +0.057 (+0.019 to +0.097) | Yes |
+| 2 | Underline F1 is not below | 0.490 to 0.497: +0.006 (-0.020 to +0.032) | Yes |
+| 3 | Underline recall falls by at most 0.05 | 0.585 to 0.551: -0.034 (-0.070 to +0.004) | Yes |
+| 4 | Mean share 0.35 to 0.55, beside the coach's 0.50 | 0.477 | Yes |
+| 5 | At most 2 of 30 cards over three quarters underlined | 2, against 5 now | Yes, at the limit |
+| 6 | On held-out, neither precision nor F1 is below | Precision 0.508 to 0.587: +0.079 (+0.001 to +0.167). F1 0.492 to 0.505: +0.012 (-0.035 to +0.060) | Yes |
+| 7 | At most 3 cuts refused, and no unsupported text | 0 and 0 | Yes |
+
+The averages behind them. The rows without the step are for information only and were never a second candidate.
+
+| Cards | Underlining | Precision | Recall | F1 | Share underlined |
+|---|---|---|---|---|---|
+| Held-out, 10 | Now | 0.508 | 0.543 | 0.492 | 0.511 |
+| | **The step** | **0.587** | **0.519** | **0.505** | **0.454** |
+| | 5.6 without the step | 0.620 | 0.461 | 0.492 | 0.365 |
+| All 30 | Now | 0.484 | 0.585 | 0.490 | 0.553 |
+| | **The step** | **0.542** | **0.551** | **0.497** | **0.477** |
+| | 5.6 without the step | 0.582 | 0.493 | 0.487 | 0.389 |
+
+* **Held-out agrees with dev.** Precision and F1 are up and recall is down on both, so the idea was not only a fit to the 20 cards it was found on.
+* **What is shown and what is not.** The precision gain is clear of zero. The F1 gain is not, and ten held-out cards are few.
+* **Highlighting and the cuts are the same** with and without the step on all 90.
+
+## Every card with every word underlined
+
+Out of 90 marked cards for each: 30 cards, three samples.
+
+| Underlining | Dev | Held-out | Over 0.90 but not every word |
+|---|---|---|---|
+| 2.0.0, what dev uses now | `pf-010`, sample 4 | None | `ld-017` samples 4 and 5 (0.98, 0.95), `pf-033` sample 4 (0.97) |
+| Sonnet 5.6 before the step | None | None | None |
+| Sonnet 5.6 after the step | `ld-009`, sample 4 (0.67 before) | None | `policy-002/policy-016`, sample 5 (0.93) |
+
+2.0.0's 90 include one refused cut (`pf-024`, sample 6), which has no underlining to measure.
+
+Cards over three quarters underlined on average, which condition 5 counts:
+
+* **After the step:** `ld-009` (0.80) and `policy-002/policy-016` (0.86).
+* **2.0.0 now:** `ld-013` (0.76), `ld-017` (0.92), `pf-033` (0.83), `pf-003` (0.79) and `policy-002/policy-016` (0.84).
+
+## Cost and time a card
+
+| | 2.0.0 on Sonnet 4.6, now | 2.2.0 on Sonnet 5.6, with the step |
+|---|---|---|
+| Markup, repairs included | $0.0300 | $0.0308 |
+| Cut and markup together | $0.0581 | $0.0589 |
+| Time for the markup, repairs included | 7.1 s | 12.5 s |
+| Slowest first answer | 9.4 s | 21.9 s |
+| Repairs in 90 cards | 11 | 0 |
+
+The step runs in code and adds no model cost. The 30 held-out markups cost $0.95.
 
 ## The rule
 
@@ -56,9 +117,9 @@ In `LabelledPassages.grown_to_sentences`
 * **These cards cannot confirm the rule,** because the idea was found on them. Held-out decides.
 * **Checked on all 60:** the highlighting and the cut are the same with and without the step, and no underline got shorter. 57 of the 60 changed.
 
-## How much of each dev card is underlined
+## How much of each card is underlined
 
-By characters, spaces left out, as the conditions measure it. The averages are over three samples.
+By characters, spaces left out, as the conditions measure it. The averages are over three samples. Dev first:
 
 | Card | 2.0.0 now | 5.6 before the step | 5.6 after | After, samples 4, 5, 6 | Every word underlined |
 |---|---|---|---|---|---|
@@ -85,7 +146,22 @@ By characters, spaces left out, as the conditions measure it. The averages are o
 
 * **Before the step, no card has every word underlined.** After it, one does. In sample 4 the model marked a phrase in every sentence of `ld-009`.
 * **What dev uses now does it too:** `pf-010`, sample 4, on 2.0.0.
-* No other card is over 0.90 after the step.
+* No other dev card is over 0.90 after the step.
+
+Held-out, where no card has every word underlined in any column:
+
+| Card | 2.0.0 now | 5.6 before the step | 5.6 after | After, samples 4, 5, 6 |
+|---|---|---|---|---|
+| ld-007 | 0.41 | 0.18 | 0.22 | 0.22, 0.20, 0.23 |
+| ld-015 | 0.41 | 0.40 | 0.58 | 0.66, 0.57, 0.49 |
+| ld-019 | 0.46 | 0.38 | 0.41 | 0.46, 0.40, 0.38 |
+| pf-001 | 0.63 | 0.50 | 0.63 | 0.66, 0.65, 0.58 |
+| pf-003 | 0.79 | 0.53 | 0.67 | 0.67, 0.67, 0.67 |
+| pf-014 | 0.24 | 0.17 | 0.22 | 0.13, 0.33, 0.19 |
+| pf-021 | 0.43 | 0.19 | 0.25 | 0.25, 0.25, 0.25 |
+| pf-035 | 0.53 | 0.36 | 0.41 | 0.43, 0.39, 0.41 |
+| policy-002/policy-016 | 0.84 | 0.64 | 0.86 | 0.88, 0.93, 0.77 |
+| policy-005 | 0.36 | 0.30 | 0.31 | 0.31, 0.31, 0.31 |
 
 ## The held-out cap
 
@@ -101,7 +177,7 @@ The budget guard refuses a call when what the run has spent, plus the most that 
 
 * **$1.00 leaves room for a normal run.** It falls short only when every card is repaired and every answer is as long as the longest seen. No answer in 60 on dev
   needed a repair.
-* **Proposed: $1.25,** which covers that case too. The last row is not worth a cap: it is a broken run, and it should stop.
+* **Proposed, and accepted by the PM: $1.25,** which covers that case too. The last row is not worth a cap: it is a broken run, and it should stop.
 * **How it was worked out:** the guard's own prices, the 60 saved dev answers, v1-e09-t26's five Sonnet 5.5 repairs, and the held-out cut lengths already in the
   committed 2.0.0 reports. No held-out text was opened. The longest held-out cut is 8,849 characters and the longest on dev is 3,911, so its figure is an estimate.
 
@@ -115,9 +191,10 @@ put the runnable block in its message beside the warning to wait. It should have
 * **Recorded:** samples 4 and 5, ten cards each, `exit=0`, no repair, no refusal and no unsupported text. Sample 6 was not started: the block stopped because $3.96 was
   left, under its $4.25.
 * **Which block:** the second version, with a daily limit of $30 and the normal monthly one. Each sample's cap was $1.25, which the PM accepted afterwards.
-* **What has been seen:** the lines the block prints, which give each sample's selection F1, underline recall and read-text completeness, with and without the step. The
-  session has not opened the reports or answers, compared them with the baseline, or worked out any condition.
-* **What this closes:** the rule can no longer change (the spec's forbidden list), so question 1's option A is gone for this test.
+* **What the session had seen when the PM ruled:** the lines the block prints, which give each sample's selection F1, underline recall and read-text completeness, with
+  and without the step. It had not opened the reports or answers, compared them with the baseline, or worked out any condition.
+* **What this closed:** the rule could no longer change (the spec's forbidden list). That ended the session's proposal, made at the first stop, to leave a card's
+  underlining as the model put it when growing would underline every word.
 
 **The PM's ruling, 2026-12-25,** made from the rule and the dev figures, without having seen the held-out lines:
 
@@ -127,27 +204,33 @@ put the runnable block in its message beside the warning to wait. It should have
   when ruling on dev, even if all seven conditions hold, because the coach's rule is that it must never happen.
 * ac1's last 12 replays are finished before the result is read.
 
-## Questions for the PM, as asked at the first stop
+**Sample 6** was recorded after that ruling, once, from 21:44 to 21:46: `exit=0`, no repair, no refusal and no unsupported text. The conditions were read after it.
 
-1. **A card with every word underlined.** The rule cannot change once held-out is recorded, so this needs a ruling first.
-   * **A. Add one line to the rule now, and score dev again (free):** when growing would leave no word of the card bare, that card keeps the model's own
-     underlining. Recommended, because the coach's rule says never, and a line added after held-out would not have been tested. I have not scored it.
-   * **B. Keep the rule as it is,** and read the count on held-out beside the conditions. 2.0.0 does this too, so a check for both could be its own task.
-2. **The cap:** $1.25 a sample, in place of the spec's $1.00?
+## Question for the PM: does dev move?
+
+Moving means dev's `card.markup` goes from 2.0.0 on Sonnet 4.6 to 2.2.0 on Sonnet 5.6 at effort medium, with the step on. Prod does not move.
+
+* **A. Dev moves, and a check against underlining every word becomes its own task.** Recommended. All seven conditions hold, the cost is the same, and the coach's rule is
+  broken no more often than now. The check should cover any markup version, because 2.0.0 breaks the rule too.
+* **B. Dev moves only after that check exists.** Dev stays on 2.0.0 until then, which also breaks the rule once in 90.
+* **C. Dev stays on 2.0.0,** and the step is removed.
+
+The check cannot be added to this rule: the rule is closed since held-out was recorded. If it acted only on a card with every word underlined, it would change no held-out
+figure here, because no held-out card is in that state.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `an-underlined-phrase-grows-to-its-sente` | In progress | The rule, the switch and the dev figures are done. Held-out waits for the PM |
+| `an-underlined-phrase-grows-to-its-sente` | In progress | The rule, the switch, the dev figures and the held-out reading are done. What is left follows the PM's ruling |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1: the rule is committed with tests shown failing first, before any held-out answer; its dev figures are here; with the step off every committed report still replays | PASS | `507aace`. Red first: 6 of the 7 rule cases and the evaluation's test failed against a step that did nothing. "Already whole" passed, as it should. Dev figures above. All 24 committed reports that can be replayed did so with the step off, and each reproduced: the 12 with dev cards only before the first stop, and the 12 with held-out cards after the PM's go and before any condition was read |
-| ac2: the PM's go, three held-out samples, the seven conditions read once | NOT RUN | Two of three samples are recorded, before the go. No condition has been read |
-| ac3: the ruling on dev, or the step removed | NOT RUN | Waits for ac2 |
+| ac2: the PM's go, three held-out samples, the seven conditions read once | PASS | The PM's go and ruling are [recorded](#held-out-samples-4-and-5-ran-before-the-go), including that samples 4 and 5 came before it. Three samples, each `exit=0`. [The seven conditions](#the-seven-conditions-read-once-on-all-30-cards) were read once, with `tests.evals.card_spans.markup_choice_rule` unchanged |
+| ac3: the ruling on dev, or the step removed | PASS | All seven hold, so the report [asks for the ruling](#question-for-the-pm-does-dev-move), with the [cost and time a card](#cost-and-time-a-card). Dev is unchanged. The work the ruling brings is still to do, so the task stays InProgress |
 | Node: `pytest tests/evals/card_spans packages/debate_core/tests/evidence -k "markup or sentence"` | NOT RUN | Run at the end. Both changed test files pass, and so does all of `tests/evals/card_spans` (644) |
 
 ## Checks run so far
@@ -160,7 +243,8 @@ put the runnable block in its message beside the warning to wait. It should have
 | Planted breaks in the rule: highlights grown too, only the end grown, only the start grown, phrases not joined, whole paragraph | 5 of 5 caught, each at its own assertion |
 | The held-out block, rehearsed on dev with a one-cent cap | With no saved markup it is refused before any call. With the saved answers all three samples end `exit=0`, and every report equals the committed one or the dev replay |
 
-The affected set is left for the final report.
+The affected set, the node's own command and a sync with dev wait for the ruling, because it decides which code stays. v1-e09-t46 merged into dev on 2026-12-25. A trial merge shows
+conflicts in `card_selection.py`, `run_card_span_eval.py` and the evaluation's `runner.py`, where both tasks add an option in the same places.
 
 ## Files changed
 
@@ -186,73 +270,20 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 * **The 12 committed reports with held-out cards were replayed after the go.** A replay loads those cards' text, and the PM asked for nothing held-out to be opened before it.
 * **The held-out block scores the same answers twice,** with the step and then without it, because the spec asks for both. The second is for information.
-* **The three dev reports with the step on are not committed yet.** If the step is removed they could not be replayed. They take seconds to make again.
+* **The reports with the step on are not committed yet,** three on dev and three on held-out. If the step is removed they could not be replayed. If dev moves they are
+  committed with the pins that replay them. Until then the held-out ones are in `~/.debate-intelligence/t45-whole-sentences/reports/` on the operator's Mac.
 
 ## Operator follow-ups
 
-### Held-out sample 6, Sonnet 5.6 at medium
-
-**Samples 4 and 5 are done.** This records sample 6, once: about 3 minutes and $0.35, with a cap of $1.25. It starts only with $4.25 left, which keeps $3 for the coach, and
-writes only under `~/.debate-intelligence/t45-whole-sentences/`.
-
-* **On 2026-12-25 in Chicago** it sets a daily limit of $30 and a monthly one of $120, for its own usage check and recording. No committed setting changes.
-* **From midnight Central** it uses the normal $10 and $100. The date check does not refuse it: $7.19 would be left in the month to date, going by the spending at 21:39.
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
-W=${PWD}
-T=${HOME}/.debate-intelligence/t45-whole-sentences
-Q=${HOME}/.debate-intelligence/t18-spans-by-id
-F=${T}/routing-sonnet-5-6/routing.yaml
-A='DEBATE_MODELS__BUDGET_USD_DAILY=30|DEBATE_MODELS__BUDGET_USD_MONTHLY=120'
-if env | grep '^DEBATE_' | grep -qvxE "${A}"; then
-  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vxE "${A}" | grep -oE '^DEBATE_[A-Z_]*'
-elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
-  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
-else
-  mkdir -p ${F:h}
-  cp ${W}/config/model_pricing.yaml ${F:h}/model_pricing.yaml
-  cp ${W}/config/model_routing.dev.yaml ${F}
-  printf '  card.markup:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-6\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: medium\n' >> ${F}
-  for N in 6; do
-    C=${T}/cuts-sample-${N}/cassettes
-    O=${T}/sample-${N}/cassettes
-    if [ "$(grep -A5 '^  card.markup:' ${F} | grep -cxE '    model_id: claude-sonnet-5-6|    effort: medium')" != 2 ]; then
-      echo "STOP before sample ${N}: ${F} does not send card.markup to claude-sonnet-5-6 at effort medium"; break
-    fi
-    E=(env -u DEBATE_MODELS__BUDGET_USD_DAILY -u DEBATE_MODELS__BUDGET_USD_MONTHLY)
-    [ "$(TZ=America/Chicago date +%F)" = 2026-12-25 ] && E=(env DEBATE_MODELS__BUDGET_USD_DAILY=30 DEBATE_MODELS__BUDGET_USD_MONTHLY=120)
-    B=$("${E[@]}" DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.25 else "short", f"{m:.2f}")')
-    if [ "${B%% *}" != ok ]; then
-      echo "STOP before sample ${N}: dev has under 4.25 USD left today or in the month to date [${B}]"; break
-    fi
-    echo "held-out sample ${N}: dev budget left ${B#* } USD"
-    mkdir -p ${C}/complex_reasoning
-    cp -R ${Q}/labels-sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
-    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
-    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split held-out --select-version 1.4.0 --markup-version 2.2.0 --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
-    "${E[@]}" "${R[@]}" --whole-sentences --model-mode record --max-cost 1.25 "${P[@]}" --reuse ${C} && "${R[@]}" --whole-sentences --reports ${T}/reports && "${R[@]}" --reports ${T}/reports-as-answered
-    X=$?
-    echo "held-out sample ${N} exit=${X}"
-    [ ${X} = 0 ] || break
-  done
-fi
-```
-
-**Success:** `held-out sample 6 exit=0`, with no `STOP`. Paste back everything it prints.
-
-* **`STOP`** says why, and no further call is made.
-* **`exit=1`:** a card quoted text its source does not hold. Paste it, and stop.
-* **`exit=2`:** it stopped before scoring, and the line above says why. Paste it.
-* **If it is interrupted, or stops for budget,** run the same block again. Saved answers are reused, not paid for twice.
-* **`failed validation and was repaired`** is a warning, not a failure.
+None now. Sample 6 was the last recording, and its command was removed from this report so that it is not run twice.
 
 ## Follow-up work
 
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+* **A check that no card has every word underlined,** for any markup version (E09). The coach's rule is that it must never happen. It happens once in 90 both on 2.0.0 and
+  with the step.
 
 ## PM review
 

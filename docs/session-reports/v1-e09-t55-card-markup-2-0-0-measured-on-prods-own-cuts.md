@@ -10,9 +10,61 @@
 
 ## Summary
 
-**Nothing is recorded yet.** The rule is committed, the saved answers that can be reused are counted, and the cap is set
-from the budget guard's own worst case. The PM gave the go on 2026-12-25, and the
-operator records.
+**The gate passes on all 30 cards. Nothing is pinned.** `card.markup` 2.0.0 on prod's own cuts raises held-out underline recall
+from 0.425 to 0.579, and the cuts are the baseline's. The model underlined every word of one card, `policy-015`, a dev card. The
+coach reads nine dev cards next, and then the PM rules.
+
+## The result (2026-12-25)
+
+One recording, one sample: 38 answers reused, 28 `card.markup` calls and 2 repairs asked, exit 0. It cost **$0.96** against the
+$4.50 cap, in 3 minutes. The replay reproduces it with
+no call and made
+[the committed report](../../tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2.md).
+The gate was run once, by the committed rule.
+
+| Gate rule | Asks | Prod's baseline | 2.0.0 | Result |
+|---|---|---|---|---|
+| Unsupported text, and refused cards, 30 cards | 0, and no more | 0 and 0 | 0 and 0 | pass |
+| Selection F1, held-out | at most 0.020 lower | 0.688 | 0.688 | pass |
+| Underline recall, held-out | at most 0.020 lower | 0.425 | 0.579 | pass |
+| Policy selection F1, underline recall | 0.61, 0.36 or more | 0.667, 0.414 | 0.667, 0.462 | pass |
+| LD selection F1, underline recall | 0.66, 0.31 or more | 0.718, 0.364 | 0.718, 0.578 | pass |
+| PF selection F1, underline recall | 0.41, 0.27 or more | 0.465, 0.321 | 0.465, 0.495 | pass |
+
+Means per card; "→" goes from prod's baseline to 2.0.0.
+
+| | Dev, 20 cards | Held-out, 10 cards | All 30 |
+|---|---|---|---|
+| Underline recall | 0.321 → 0.478 | 0.425 → 0.579 | 0.356 → 0.512 |
+| Underline precision | 0.424 → 0.437 | 0.553 → 0.554 | 0.467 → 0.476 |
+| Share of a cut the model underlined | 0.396 → 0.549 | 0.303 → 0.407 | 0.365 → 0.502 |
+| The coach's share of those same cuts | 0.307 | 0.361 | 0.325 |
+| The coach's share of the coach's own cuts | 0.393 | 0.352 | 0.379 |
+| Cards underlined more than the coach underlined the same cut | 13 → 16 | 5 → 6 | 18 → 22 |
+| Cards over three quarters underlined | 2 → 5 | 0 → 0 | 2 → 5 |
+| **Cards with every word underlined** | 0 → 1 (`policy-015`) | 0 → 0 | 0 → 1 |
+| Cost of a card, average | $0.055 → $0.061 | $0.068 → $0.081 | $0.059 → $0.068 |
+| Cost of a card, dearest | $0.113 → $0.167 (`pf-033`) | $0.134 → $0.143 (`pf-014`) | $0.134 → $0.167 |
+
+* **`policy-015`:** the model underlined 100% of a 111-word cut, and the coach 55% of the same text. Prod's 1.1.0 underlined 49%.
+* **Policy gains least.** Its underline recall rose 0.048 and its precision fell from 0.633 to 0.547. On its two held-out cards
+  recall fell from 0.391 to 0.382, because `policy-002` fell from 0.306 to 0.202.
+
+## The coach's page
+
+It holds article text, so it stays on the operator's Mac. The committed rule chose its nine cards, all dev:
+
+| Card | Why it is in | Model's share of the cut | Coach's share of the same cut |
+|---|---|---|---|
+| `policy-015` | Every word underlined; Policy's highest share | 100% | 55% |
+| `policy-006` | Nearest Policy's median | 91% | 58% |
+| `ld-016` | LD's highest share | 76% | 31% |
+| `ld-006` | Nearest LD's median | 54% | 28% |
+| `ld-017` | One of the three longest dev cuts | 24% | 19% |
+| `pf-008` | PF's highest share | 78% | 26% |
+| `pf-026` | Nearest PF's median | 51% | 16% |
+| `pf-033` | One of the three longest dev cuts | 10% | 4% |
+| `pf-027` | One of the three longest dev cuts | 17% | 5% |
 
 ## The rule, before any recording
 
@@ -54,7 +106,8 @@ stops before the first call unless the day and the month to date each have $4.50
 it stops partway, the operator pastes the output before anything runs again, and the saved answers are kept.
 
 **The operator raised dev's $10 daily limit to $20 for this one command** (2026-12-25), so it may run that day. The PM had set
-2026-12-26 or later because the month-to-date allowance is tight. That allowance is unchanged, and the command still checks it.
+2026-12-26 or later because the month-to-date allowance is tight. That allowance is unchanged, and the command still checks it. The PM's own budget
+ruling for that evening arrived after the recording had finished, so it changed nothing here.
 
 **The cap is $4.50. The expected cost is $0.80 to $1.00.** The guard admits a call only when what is spent plus that call's
 worst case fits under the cap. Its worst case is the route's full 16,384 output tokens plus the call's size. "Needs" is the

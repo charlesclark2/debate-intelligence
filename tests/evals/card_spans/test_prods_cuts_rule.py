@@ -55,6 +55,18 @@ def test_a_failed_gate_moves_nothing_and_names_no_page(
     assert "PASSED the gate" not in printed
 
 
+def test_the_committed_report_is_on_the_cuts_of_prods_baseline() -> None:
+    """v1-e09-t55's ac2: card.select was not asked again, so only the underlining may differ."""
+    name = "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2.json"
+    baseline, committed = (
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in (rule.BASELINE, rule.BASELINE.with_name(name))
+    )
+
+    rule.check_on_prods_cuts(baseline, committed)
+    assert committed["run"]["mode"] == "replay"
+
+
 def _another_select(report: dict[str, Any], _: dict[str, Any]) -> None:
     report["prompts"][0]["version"] = "1.1.1"
 

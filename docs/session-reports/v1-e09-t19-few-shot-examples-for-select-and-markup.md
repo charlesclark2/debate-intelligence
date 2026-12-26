@@ -6,19 +6,73 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t19-few-shot-examples-for-select-and-markup` |
-| Session status | IN PROGRESS: the prompts are locked and the first recording step is with the operator <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: the cuts are recorded and read, neither arm passes, and the PM rules on closing <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Built, locked and ready for the first recording.** Nothing is recorded or pinned, and no model was called.
+**Neither arm passes the rule, so nothing is marked up and held-out is untouched.** Dev stays on `card.select` 1.4.0, and nothing is pinned.
 
-* **The held-out word count is 0.** It was 1. One line of the impact example was [reworded](#the-held-out-count), on the first of the two tries the PM allowed.
-* **Three prompt versions are released and locked:** 1.6.0 (the uniqueness paragraph), 1.7.0 (the examples and the answers rule) and 1.8.0 (the line on length).
-* **The pass rule is committed,** in `2b3b1cc`, before any recording, with the PM's three changes.
-* **The cuts can be measured alone,** and `ld-016` is counted on both ends. The baseline's three saved samples give the ruled figures exactly.
-* **The caps still come to $26.85.** The first step's nine recordings are capped at $10.65 and should cost about $3.
+* **1.7.0 (the examples) fails four conditions:** 1, 4, 5 and 8. It gains too little on the longer cards and makes the shorter ones worse.
+* **1.8.0 (the examples and the line on length) fails two:** 4 and 8. It meets every condition on the longer cards, but the shorter ones get worse and it cuts `policy-011` too short.
+* **The new uniqueness paragraph alone made its one dev card worse.** On 1.6.0, `pf-027` missed the coach's card completely in all three samples.
+* **The recording cost $2.97** of the $10.65 allowed. No answer was repaired or refused, and no sample reached its cap.
 
-Go to: [the PM's rulings](#the-pms-rulings-of-2026-12-26), [the held-out count](#the-held-out-count), [the second ruling](#the-pms-second-ruling-of-2026-12-26), [the examples](#the-examples), [how they are chosen](#how-the-examples-are-chosen), [the uniqueness paragraph](#the-uniqueness-paragraph), [the arms](#the-arms), [the pass rule](#the-pass-rule), [what a dev pass proves](#how-much-a-dev-pass-proves), [cost](#cost-and-caps), [Sonnet 4.6 and `v1-e09-t56`](#sonnet-46-and-v1-e09-t56).
+Go to: [the result](#the-result), [the PM's rulings](#the-pms-rulings-of-2026-12-26), [the held-out count](#the-held-out-count), [the second ruling](#the-pms-second-ruling-of-2026-12-26), [the examples](#the-examples), [how they are chosen](#how-the-examples-are-chosen), [the uniqueness paragraph](#the-uniqueness-paragraph), [the arms](#the-arms), [the pass rule](#the-pass-rule), [what a dev pass proves](#how-much-a-dev-pass-proves), [cost](#cost-and-caps), [Sonnet 4.6 and `v1-e09-t56`](#sonnet-46-and-v1-e09-t56).
+
+## The result
+
+Recorded by the operator on 2026-12-26 and replayed offline: all nine recordings replay to the same cuts and costs. The full tables, with intervals and every card, are in [`docs/data/card-span-worked-examples.md`](../data/card-span-worked-examples.md).
+
+| | Condition | Asks | 1.7.0 | 1.8.0 |
+|---|---|---|---|---|
+| 1 | Longer: the coach's underlining inside the cut | +0.10 | **+0.064, no** | +0.190, yes |
+| 1 | The same, `ld-016` at the ruled end | +0.10 | **+0.062, no** | +0.184, yes |
+| 2 | Longer: precision | -0.05 at most | +0.005, yes | -0.037, yes |
+| 3 | Longer: F1 | +0.05 | +0.053, yes | +0.108, yes |
+| 3 | The same, `ld-016` at the ruled end | +0.05 | +0.051, yes | +0.100, yes |
+| 4 | Shorter: precision | +0.08 | **-0.072, no** | **-0.024, no** |
+| 4 | Shorter: F1 | Not below | **-0.079, no** | **-0.063, no** |
+| 5 | Condition 1 without the card that gains most | +0.05 | **+0.041, no** | +0.117, yes |
+| 5 | The same, `ld-016` at the ruled end | +0.05 | **+0.039, no** | +0.111, yes |
+| 6 | Not one unbroken passage; refused | 0; 2 at most | 0; 0, yes | 0; 0, yes |
+| 8 | Six cards right today | Each -0.10 at most | **`ld-013` fails** | **`policy-011` fails** |
+
+Condition 7 needs markup, which neither arm reaches.
+
+**Condition 8, card by card.** F1 is the average of three samples, and "worst" is the lowest one:
+
+| Card | 1.4.0 | 1.7.0 (worst) | 1.8.0 (worst) |
+|---|---|---|---|
+| `ld-013` | 1.000 | **0.764 (0.764)** | 1.000 (1.000) |
+| `ld-016`, ruled end | 1.000 | 0.986 (0.958) | 0.958 (0.958) |
+| `pf-004` | 0.973 | 0.973 (0.973) | 0.973 (0.973) |
+| `pf-011` | 0.926 | 0.926 (0.926) | 0.926 (0.926) |
+| `policy-006` | 1.000 | 1.000 (1.000) | 1.000 (1.000) |
+| `policy-011` | 0.995 | 0.995 (0.995) | **0.762 (0.762)** |
+
+**Each group apart,** from 1.4.0 to each arm:
+
+| Cards | F1, 1.7.0 | F1, 1.8.0 | Precision, 1.7.0 | Precision, 1.8.0 |
+|---|---|---|---|---|
+| Longer (10) | 0.640 to 0.694 | 0.640 to 0.748 | 0.944 to 0.949 | 0.944 to 0.907 |
+| Shorter (10) | 0.773 to 0.693 | 0.773 to 0.710 | 0.782 to 0.710 | 0.782 to 0.758 |
+| Answers (8) | 0.756 to 0.706 | 0.756 to 0.684 | 0.777 to 0.765 | 0.777 to 0.736 |
+| Uniqueness (1) | 0.436 to 0.436 | 0.436 to 0.436 | 0.278 to 0.278 | 0.278 to 0.278 |
+| All (20) | 0.706 to 0.693 | 0.706 to 0.729 | 0.863 to 0.830 | 0.863 to 0.832 |
+
+* **Most of 1.8.0's gain is two impact cards.** `ld-017` gains 0.712 of F1 and `pf-024` gains 0.356. Without `ld-017`, the other nine longer cards gain 0.041 on average.
+* **The shorter cards' loss is not one card.** `pf-026` loses most, but without it the other nine still lose 0.048 on 1.7.0 and 0.043 on 1.8.0.
+* **Luck between samples does not explain it.** Three samples cut 11 of the 20 cards identically on 1.7.0 and 15 on 1.8.0, and both arms miss condition 4's precision by at least 0.10.
+
+**The uniqueness card, `pf-027`.** The coach's card is paragraph 1:
+
+| Version | Paragraph | Examples | Cut, all three samples | F1 |
+|---|---|---|---|---|
+| 1.4.0 | Old | No | 1 to 4 | 0.436 |
+| 1.6.0 | New | No | **15 to 20** | **0.000** |
+| 1.7.0 and 1.8.0 | New | Yes | 1 to 4 | 0.436 |
+
+The new paragraph alone moved the start to the wrong place, and the examples moved it back. It is one card, so it says nothing about uniqueness cards in general.
 
 ## The PM's rulings of 2026-12-26
 
@@ -29,9 +83,9 @@ Go to: [the PM's rulings](#the-pms-rulings-of-2026-12-26), [the held-out count](
 | 1d | The answers paragraph stops once the claim is answered | [The new sentence](#the-answers-sentence), in 1.7.0 and 1.8.0 |
 | 1e | "not a heading, a caption or a byline" goes back | In, as ["but not a heading, a caption or a byline"](#the-uniqueness-paragraph) |
 | 2 | Chosen by card type, none for a missing type or kritik | Held by tests |
-| 3, 4 | Both arms, and 1.8.0's line | Drafted |
+| 3, 4 | Both arms, and 1.8.0's line | [Recorded, neither passes](#the-result) |
 | 5, 6 | The rule with three changes, and `ld-016` on both ends | [Committed](#the-pass-rule) |
-| 7 | The coach's blind reading after held-out | Later |
+| 7 | The coach's blind reading after held-out | Not reached |
 | 8 | The held-out count, numbers only | [1 at first, now 0](#the-held-out-count) |
 | 9 | Caps of $26.85, a separate go for each step | [Worked out again](#cost-and-caps) |
 | 10 | Sonnet 4.6 waits | Nothing done |
@@ -45,9 +99,20 @@ Go to: [the PM's rulings](#the-pms-rulings-of-2026-12-26), [the held-out count](
 | 3 | "harbor", before the next count | Done first |
 | 4 | The answers sentence and the uniqueness paragraph approved | Locked as they stood |
 | 5 | "that then moved in" approved | Locked as it stood |
-| Go | The first recording step, if the count is 0, the versions are locked and tested, and the rule is unchanged | All three hold. The command is with the operator |
+| Go | The first recording step, if the count is 0, the versions are locked and tested, and the rule is unchanged | All three held. [Recorded and read](#the-result) |
 
-**The general rule pulls against the answers rule.** The prompt tells every card to run "through each reason, each piece of evidence and the consequence the author draws from them". The answers paragraph says to stop once the claim is answered. Both arms keep the general rule. After the recording, the answers cards that ran past the proof are named here.
+**The general rule pulls against the answers rule.** The prompt tells every card to run "through each reason, each piece of evidence and the consequence the author draws from them". The answers paragraph says to stop once the claim is answered. Both arms keep the general rule.
+
+**Two of the eight answers cards end after the coach's last paragraph:**
+
+| Card | Coach's card | 1.4.0 | 1.7.0 | 1.8.0 |
+|---|---|---|---|---|
+| `policy-003` | 41 to 47 | Past it in two samples | To 51 in one sample | To 51 in all three |
+| `pf-026` | 1 to 3 | 1 to 10 | 8 to 10 in all three | 8 to 10 in two, 1 to 10 in one |
+
+* **On `pf-026` the fault is worse than running on:** a cut of 8 to 10 holds none of the coach's card.
+* **`policy-011` went the other way on 1.8.0.** It stops at 6, and the coach's card runs to 9.
+* **I can't say the general rule caused these.** Both arms carry both sentences, so the recording can't tell them apart.
 
 **The rule since `2b3b1cc`.** No condition, threshold, card or figure has changed. `23011ec` changed the path where the file finds its three baseline cuts reports, and those reports moved without a byte changed.
 
@@ -282,7 +347,7 @@ This is a uniqueness card. It proves where things stand and where they are headi
 | 1.6.0 | New | No | The paragraph's effect |
 | 1.7.0 | New | Yes | The examples' effect |
 
-**The golden set can't show that this paragraph helps.** `pf-027` already starts in the right place in all three samples, so dev can only show harm. On held-out, the rule was written after `pf-014`, and `ld-019`'s label is a tool's cut of its whole article. Uniqueness cards are reported apart, with that said beside them.
+**The golden set can't show that this paragraph helps.** `pf-027` already starts in the right place in all three samples, so dev can only show harm, [and it did](#the-result). On held-out, the rule was written after `pf-014`, and `ld-019`'s label is a tool's cut of its whole article. Uniqueness cards are reported apart, with that said beside them.
 
 ### The arms
 
@@ -387,7 +452,7 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 * **The held-out figures use file sizes only,** which came out above the guard's own count on all 20 dev cards. The two markup rows are for 2.2.0 on Sonnet 5.6: every answer repaired and as long as the longest of 60 dev answers (3,519 tokens). Their caps leave about 20% and 35% more, because an arm's cuts may be longer.
 * **The guard does not count the prompt's own wording,** so the examples don't change its worst case.
 
-**When it can run:** December is open, by the PM's ruling. Each command raises the daily limit to $30 and the month's to $120 for itself only, and no config changes. Dev had recorded $77.70 when I proposed this, so the first step's caps would bring it to at most $88.35, before anything `v1-e09-t56` spends.
+**When it can run:** December is open, by the PM's ruling. Each command raises the daily limit to $30 and the month's to $120 for itself only, and no config changes. Dev had recorded $77.70 when I proposed this, so the first step's caps would bring it to at most $88.35, before anything `v1-e09-t56` spends. **The first step cost $2.97,** so the later steps' $16.20 in caps is unused.
 
 **The $400 a month.** Model spending is limited to $100 a month in each environment, $200 in all, and these recordings come out of dev's share. I can't see the rest of the project's bill, so the operator should confirm it is under $200.
 
@@ -418,16 +483,16 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 
 | Node | Status | Notes |
 |---|---|---|
-| `few-shot-examples-for-select-and-markup` | Built, not finished | Its tests pass and the prompts are locked. Nothing is recorded |
+| `few-shot-examples-for-select-and-markup` | Done, waiting for the PM's ruling | Its tests pass, and the arms are recorded and read. Neither passes |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal, the coach's reading and the PM's ruling before anything is built | PASS | The coach read the words and the PM ruled on 2026-12-26. The PM approved the changed answers sentence the same day |
-| ac2: the example store and its choice, by tests failing first, then the arms recorded and read once | NOT RUN | The tests half is done, failing first ([below](#tests-seen-failing)). The arms are with the operator |
-| ac3: the uniqueness paragraph with the coach's rule, approved in words, its cards reported apart | NOT RUN | The words are approved and locked. The paired result needs the recordings |
-| ac4 (new in the spec on dev): the answers rule in both arms, its cards apart, `ld-016` at its ruled end, and a loss over 0.20 in one sample refused | NOT RUN | All but the answers cards' result is done and tested |
+| ac2: the example store and its choice, by tests failing first, then the arms recorded and read once | PASS | Tests failed first ([below](#tests-seen-failing)). Both arms are recorded, read once against `2b3b1cc`'s rule, and [compared in `docs/data`](../data/card-span-worked-examples.md). Neither passes, and dev does not move |
+| ac3: the uniqueness paragraph with the coach's rule, approved in words, its cards reported apart | PASS | The words are approved and locked. `pf-027` is [reported apart](#the-result) |
+| ac4 (new in the spec on dev): the answers rule in both arms, its cards apart, `ld-016` at its ruled end, and a loss over 0.20 in one sample refused | PASS | Tests failed first, and the answers cards are [reported apart](#the-result) |
 | Node: `uv run pytest packages/debate_core/tests -k example` | PASS | 296 passed, 2 expected failures that were there before |
 
 ### Tests seen failing
@@ -453,6 +518,7 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 | Affected tests, once: `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 7,542 passed, 1 failed, in 264 s; slow tests 1 passed. The failure was mine: my baseline cuts reports were in the folder whose reports must replay as recorded. I moved them, and that file and my own now pass (408 tests). I did not run the whole set again. After the lock I ran the prompt, model and card-evaluation tests: 760 in the last run, all passing |
 | `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | Clean |
 | `lock_prompts.py --check`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py` | OK |
+| After the recording: the rule's, the measuring's and the examples' tests | 86 passed |
 | `tests/smoke` and the CLI's `bucket_mode` tests | Left to CI |
 
 **How the figures were checked**
@@ -469,6 +535,7 @@ The guard admits a call only if what is spent, plus that call's worst case, fits
 * **The rule:** `tests/evals/card_spans/worked_examples_rule.py` (new).
 * **The measuring:** `tests/evals/card_spans/select_cuts.py` (new), and `scripts/run_card_span_eval.py`: `--cuts-only` now works without a second look, `--only-card` cuts one card, and a draft `card.select` is refused.
 * **The baseline's cuts:** three reports in `tests/evals/baselines/card_cuts` (new folder), replayed from saved answers.
+* **The result:** nine cuts reports in the same folder, and `docs/data/card-span-worked-examples.md` (new).
 * **Tests:** three new files, and one case taken out of `test_second_look_recording.py`.
 
 Nothing in `card_selection.py` changed: it already sends the type.
@@ -484,7 +551,7 @@ More than 25, mostly the edges of a rule that can't be corrected after a recordi
 ## Deviations from the spec
 
 1. **"Similarity to the need" is read as the card type,** as the PM ruled. The spec on dev now says so.
-1. **This branch is not synced with dev's newest spec** (PM batch 26e). A sync rewrites the commits, and the PM named `2b3b1cc`, so I will sync after the recording is read. Nothing in dev's new commits is code.
+1. **This branch is not synced with dev's newest spec** (PM batch 26e). A sync rewrites the commits, and the PM named `2b3b1cc`, so the sync comes with the PM's closing ruling. When I last looked, on 2026-12-26, nothing in dev's new commits was code.
 2. **The second arm changes a line on length,** which the spec does not mention. The PM ruled yes.
 
 ## Decisions and assumptions
@@ -499,11 +566,7 @@ More than 25, mostly the edges of a rule that can't be corrected after a recordi
 
 ## Operator follow-ups
 
-**The first recording step has the PM's go of 2026-12-26.** The command is in the message that handed this over. Nine recordings, capped at $0.35 for each of 1.6.0's and $1.60 for each of the others, $10.65 in all.
-
-* **Not while `v1-e09-t56` is recording.** Both spend from the same month's allowance. The command also checks for another recording and stops if it finds one.
-* **The coach reads the reworded line first.** If the coach objects, nothing is recorded.
-* **A sample that stops at its cap is not run again with a higher one.** It comes back to the PM with what it had finished.
+**Nothing to run.** The first step is done, and no later step has a go.
 
 ## Follow-up work
 

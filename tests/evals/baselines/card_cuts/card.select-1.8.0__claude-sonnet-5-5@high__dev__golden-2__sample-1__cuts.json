@@ -1,0 +1,548 @@
+{
+  "format": "card-span-select-cuts-report/1",
+  "run": {
+    "mode": "replay",
+    "split": "dev",
+    "split_digest": "7b4716615bf5c2c0eb1fcc995addb62b7ffddff40257bf7861cdbd52cd8b9b4f",
+    "route_name": "complex_reasoning",
+    "date": "2026-12-26",
+    "commit": "077b3dd58b0653ab81f1f9f16e91f98d1f5489c4",
+    "sample": 1,
+    "repair_schemas": {},
+    "golden_set": "0000ac5592da3bb73bf688ac281e1334f4fa0f04e9e39d4d27e83ebb9bbc5212"
+  },
+  "prompts": [
+    {
+      "prompt_id": "card.select",
+      "version": "1.8.0",
+      "body_sha256": "e8a4afd99507a33ee2dda100b50cdb2325a4545cfac6935f23432ad833b64e00"
+    },
+    {
+      "prompt_id": "model.repair",
+      "version": "1.0.0",
+      "body_sha256": "62f84d9990009db70021ed0f1b6d6edebd9d6e64157afbea382e63e684654f10"
+    }
+  ],
+  "route": {
+    "model_id": "anthropic.claude-sonnet-4-6",
+    "inference_profile": "us.anthropic.claude-sonnet-4-6",
+    "region": "us-east-1",
+    "max_tokens": 16384,
+    "temperature": null,
+    "provider": "bedrock",
+    "effort": null
+  },
+  "prompt_routes": {
+    "card.select": {
+      "model_id": "claude-sonnet-5-5",
+      "inference_profile": null,
+      "region": null,
+      "max_tokens": 16384,
+      "temperature": null,
+      "provider": "anthropic_api",
+      "effort": "high"
+    }
+  },
+  "answered_by": [
+    "claude-sonnet-5-5"
+  ],
+  "totals": {
+    "cards": 20,
+    "calls": 20,
+    "repairs": 0,
+    "input_tokens": 183594,
+    "output_tokens": 10795,
+    "cost_usd": 0.475138
+  },
+  "cards": [
+    {
+      "case_ids": [
+        "ld-003"
+      ],
+      "event": "LD",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 191,
+        "words_outside": 0,
+        "selection_both": 1036,
+        "selection_model": 1036,
+        "selection_coach": 5638,
+        "underline_coach": 2581,
+        "underline_coach_in_selection": 564
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 6794,
+      "output_tokens": 763,
+      "cost_usd": 0.021218
+    },
+    {
+      "case_ids": [
+        "ld-006"
+      ],
+      "event": "LD",
+      "source_type": "news",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 495,
+        "words_outside": 0,
+        "selection_both": 2769,
+        "selection_model": 2769,
+        "selection_coach": 3486,
+        "underline_coach": 845,
+        "underline_coach_in_selection": 768
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 7820,
+      "output_tokens": 471,
+      "cost_usd": 0.02035
+    },
+    {
+      "case_ids": [
+        "ld-009"
+      ],
+      "event": "LD",
+      "source_type": "government",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 358,
+        "words_outside": 3,
+        "selection_both": 1876,
+        "selection_model": 1893,
+        "selection_coach": 1876,
+        "underline_coach": 786,
+        "underline_coach_in_selection": 786
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 14594,
+      "output_tokens": 676,
+      "cost_usd": 0.035948
+    },
+    {
+      "case_ids": [
+        "ld-013"
+      ],
+      "event": "LD",
+      "source_type": "unknown",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 234,
+        "words_outside": 0,
+        "selection_both": 1382,
+        "selection_model": 1382,
+        "selection_coach": 1382,
+        "underline_coach": 641,
+        "underline_coach_in_selection": 641
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 5581,
+      "output_tokens": 243,
+      "cost_usd": 0.013592
+    },
+    {
+      "case_ids": [
+        "ld-016"
+      ],
+      "event": "LD",
+      "source_type": "news",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 876,
+        "words_outside": 0,
+        "selection_both": 4233,
+        "selection_model": 4233,
+        "selection_coach": 5411,
+        "underline_coach": 1960,
+        "underline_coach_in_selection": 1343
+      },
+      "at_the_ruled_end": {
+        "words": 876,
+        "words_outside": 68,
+        "selection_both": 3893,
+        "selection_model": 4233,
+        "selection_coach": 3893,
+        "underline_coach": 1238,
+        "underline_coach_in_selection": 1238
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 7516,
+      "output_tokens": 266,
+      "cost_usd": 0.017692
+    },
+    {
+      "case_ids": [
+        "ld-017"
+      ],
+      "event": "LD",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 2441,
+        "words_outside": 421,
+        "selection_both": 10736,
+        "selection_model": 13012,
+        "selection_coach": 10736,
+        "underline_coach": 2420,
+        "underline_coach_in_selection": 2420
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 10760,
+      "output_tokens": 260,
+      "cost_usd": 0.024120000000000003
+    },
+    {
+      "case_ids": [
+        "pf-004"
+      ],
+      "event": "PF",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 663,
+        "words_outside": 38,
+        "selection_both": 3462,
+        "selection_model": 3655,
+        "selection_coach": 3462,
+        "underline_coach": 1432,
+        "underline_coach_in_selection": 1432
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 6501,
+      "output_tokens": 230,
+      "cost_usd": 0.015302000000000001
+    },
+    {
+      "case_ids": [
+        "pf-008"
+      ],
+      "event": "PF",
+      "source_type": "unknown",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 358,
+        "words_outside": 0,
+        "selection_both": 1884,
+        "selection_model": 1884,
+        "selection_coach": 4044,
+        "underline_coach": 691,
+        "underline_coach_in_selection": 547
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 7255,
+      "output_tokens": 641,
+      "cost_usd": 0.02092
+    },
+    {
+      "case_ids": [
+        "pf-010"
+      ],
+      "event": "PF",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 313,
+        "words_outside": 0,
+        "selection_both": 1709,
+        "selection_model": 1709,
+        "selection_coach": 3726,
+        "underline_coach": 179,
+        "underline_coach_in_selection": 179
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 6518,
+      "output_tokens": 957,
+      "cost_usd": 0.022606
+    },
+    {
+      "case_ids": [
+        "pf-011"
+      ],
+      "event": "PF",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 442,
+        "words_outside": 60,
+        "selection_both": 2171,
+        "selection_model": 2518,
+        "selection_coach": 2171,
+        "underline_coach": 685,
+        "underline_coach_in_selection": 685
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 7774,
+      "output_tokens": 731,
+      "cost_usd": 0.022858
+    },
+    {
+      "case_ids": [
+        "pf-022"
+      ],
+      "event": "PF",
+      "source_type": "unknown",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 168,
+        "words_outside": 0,
+        "selection_both": 974,
+        "selection_model": 974,
+        "selection_coach": 1019,
+        "underline_coach": 548,
+        "underline_coach_in_selection": 548
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 18868,
+      "output_tokens": 689,
+      "cost_usd": 0.044626000000000006
+    },
+    {
+      "case_ids": [
+        "pf-024"
+      ],
+      "event": "PF",
+      "source_type": "news",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 1229,
+        "words_outside": 14,
+        "selection_both": 6814,
+        "selection_model": 6889,
+        "selection_coach": 6814,
+        "underline_coach": 3173,
+        "underline_coach_in_selection": 3173
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 7437,
+      "output_tokens": 275,
+      "cost_usd": 0.017624
+    },
+    {
+      "case_ids": [
+        "pf-026"
+      ],
+      "event": "PF",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 237,
+        "words_outside": 237,
+        "selection_both": 0,
+        "selection_model": 1221,
+        "selection_coach": 642,
+        "underline_coach": 461,
+        "underline_coach_in_selection": 0
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 5826,
+      "output_tokens": 664,
+      "cost_usd": 0.018292000000000003
+    },
+    {
+      "case_ids": [
+        "pf-027"
+      ],
+      "event": "PF",
+      "source_type": "journal",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 489,
+        "words_outside": 348,
+        "selection_both": 766,
+        "selection_model": 2751,
+        "selection_coach": 766,
+        "underline_coach": 528,
+        "underline_coach_in_selection": 528
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 13057,
+      "output_tokens": 302,
+      "cost_usd": 0.029134
+    },
+    {
+      "case_ids": [
+        "pf-033"
+      ],
+      "event": "PF",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 339,
+        "words_outside": 74,
+        "selection_both": 1342,
+        "selection_model": 1717,
+        "selection_coach": 1826,
+        "underline_coach": 560,
+        "underline_coach_in_selection": 560
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 12053,
+      "output_tokens": 770,
+      "cost_usd": 0.031806
+    },
+    {
+      "case_ids": [
+        "policy-003"
+      ],
+      "event": "Policy",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 1363,
+        "words_outside": 865,
+        "selection_both": 2613,
+        "selection_model": 6988,
+        "selection_coach": 2613,
+        "underline_coach": 748,
+        "underline_coach_in_selection": 748
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 12100,
+      "output_tokens": 792,
+      "cost_usd": 0.032119999999999996
+    },
+    {
+      "case_ids": [
+        "policy-006"
+      ],
+      "event": "Policy",
+      "source_type": "unknown",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 365,
+        "words_outside": 1,
+        "selection_both": 1948,
+        "selection_model": 1949,
+        "selection_coach": 1948,
+        "underline_coach": 881,
+        "underline_coach_in_selection": 881
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 6360,
+      "output_tokens": 221,
+      "cost_usd": 0.01493
+    },
+    {
+      "case_ids": [
+        "policy-011"
+      ],
+      "event": "Policy",
+      "source_type": "news",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 173,
+        "words_outside": 2,
+        "selection_both": 978,
+        "selection_model": 993,
+        "selection_coach": 1573,
+        "underline_coach": 721,
+        "underline_coach_in_selection": 448
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 5331,
+      "output_tokens": 597,
+      "cost_usd": 0.016632
+    },
+    {
+      "case_ids": [
+        "policy-014"
+      ],
+      "event": "Policy",
+      "source_type": "unknown",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 124,
+        "words_outside": 0,
+        "selection_both": 610,
+        "selection_model": 610,
+        "selection_coach": 2093,
+        "underline_coach": 547,
+        "underline_coach_in_selection": 293
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 6224,
+      "output_tokens": 498,
+      "cost_usd": 0.017428000000000003
+    },
+    {
+      "case_ids": [
+        "policy-015"
+      ],
+      "event": "Policy",
+      "source_type": "think tank",
+      "split": "dev",
+      "refused": false,
+      "cut": {
+        "words": 670,
+        "words_outside": 424,
+        "selection_both": 1537,
+        "selection_model": 3911,
+        "selection_coach": 1537,
+        "underline_coach": 877,
+        "underline_coach_in_selection": 877
+      },
+      "one_passage": true,
+      "calls": 1,
+      "repairs": 0,
+      "input_tokens": 15225,
+      "output_tokens": 749,
+      "cost_usd": 0.037939999999999995
+    }
+  ]
+}

@@ -1109,6 +1109,10 @@ ONE_PASSAGE_PAIR_DEV: Final = (
     "card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-2.json"
 )
 """card.select 1.1.1 with card.markup 2.0.0 on prod's route, the 20 dev cards (v1-e09-t49)."""
+ONE_PASSAGE_PAIR_ALL: Final = (
+    "card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2.json"
+)
+"""The same pair on all 30 cards, dev and held-out, from the same cassettes (v1-e09-t49)."""
 PRODS_BASELINE_ON_GOLDEN_2: Final = f"{ROUND_ONE_SONNET_4_6}__golden-2.json"
 """config/promoted.yaml's report: the same prompts and route on version 2 (v1-e09-t48, 2026-12-25)."""
 ROUND_TWO_SONNET_4_6: Final = "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6"
@@ -1197,14 +1201,15 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     **dict.fromkeys((*RIGHT_SENTENCES_REPAIRED, *RIGHT_SENTENCES_NOT_REPAIRED), REPRODUCES),
     PRODS_BASELINE_ON_GOLDEN_2: REPRODUCES,
     ONE_PASSAGE_PAIR_DEV: REPRODUCES,
+    ONE_PASSAGE_PAIR_ALL: REPRODUCES,
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure: 23. All but two are on card.select 1.4.0 given
+* **Reproduces:** replayed and compared figure for figure: 24. All but three are on card.select 1.4.0 given
   the coach's type, whose prompt asks for one stretch of whole paragraphs: the three samples of
   v1-e09-t17's guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six and v1-e09-t26's nine. The others
   are prod's 1.1.0 on version 2 of the golden set (v1-e09-t48), recorded after v1-e09-t43 joined its cuts, and
-  1.1.1 on the dev cards (v1-e09-t49).
+  1.1.1 on the dev cards and on all 30 (v1-e09-t49).
 * **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
   rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
   `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
@@ -1326,6 +1331,7 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     **dict.fromkeys(RIGHT_SENTENCES_NOT_REPAIRED, {}),
     PRODS_BASELINE_ON_GOLDEN_2: {"card.markup": MARKUP_SCHEMA_SINCE_T13, "card.select": SELECTION_SCHEMA},
     ONE_PASSAGE_PAIR_DEV: {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA},
+    ONE_PASSAGE_PAIR_ALL: {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA},
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
 the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their
@@ -1378,7 +1384,7 @@ def test_each_committed_report_records_how_many_cards_it_cut_as_this_checkout_cu
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
     """13 for their markup repairs' schema, 7 for a cut partway through a paragraph, 5 for joined cuts
-    alone; the other 22 reproduce."""
+    alone; the other 24 reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY

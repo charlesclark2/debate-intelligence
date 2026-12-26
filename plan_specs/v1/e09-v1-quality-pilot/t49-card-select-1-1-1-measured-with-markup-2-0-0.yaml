@@ -117,7 +117,7 @@ spec:
         The PM's and the coach's decision is recorded with its date, and dev's pins,
         constants and named report have moved together or not at all.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -139,16 +139,21 @@ with its repairs. A call before that step which no folder answers stops the run,
 not be the baseline's. A `card.extend` version still a draft is not recorded: the PM reads it first.
 `python -m tests.evals.card_spans.second_look_rule` judges the reports.
 
-**`card.select`'s cuts alone** (`--cuts-only` with no `--extend-version`, v1-e09-t19). The run stops at the
-cuts `card.select` made, so a new version of it is judged before any markup is paid for
-(`tests/evals/card_spans/select_cuts.py`, and the rule in `worked_examples_rule.py`). `--only-card CASE-ID`
-cuts one card alone, for a version that changes one card's prompt, and the report is named for it. No
-recording, of cuts or of cards, is made with a draft `card.select`.
+**`card.select`'s cuts alone** (`--cuts-only` with neither `--extend-version` nor `--trim-version`,
+v1-e09-t19). The run stops at the cuts `card.select` made, so a new version of it is judged before any markup
+is paid for (`tests/evals/card_spans/select_cuts.py`, and the rule in `worked_examples_rule.py`).
+`--only-card CASE-ID` cuts one card alone, for a version that changes one card's prompt, and the report is
+named for it. No recording, of cuts or of cards, is made with a draft `card.select`.
 
 **Underlining grown to whole sentences** (`--whole-sentences`, v1-e09-t45). Code then grows each phrase a
 labelled `card.markup` version underlines to its whole sentence, after the answer is accepted. The calls are
 the same, so one recording's answers are scored either way. The report is named `<name>__whole-sentences`
 before any sample's suffix, and its run says so (`run.whole_sentences`), which `--as-recorded` reads.
+
+**A trim of each joined cut** (`--trim-version V`, v1-e09-t56). A cut whose `card.select` 1.1.0 answer named
+several passages is shown to `card.trim`, which can only shorten it at its two ends; every other cut is left
+as it is and nothing is asked. All else is as for a second look: `--cuts-only`, `--reuse`, one step paid for
+at a time, and no recording with a draft. `python -m tests.evals.card_spans.trim_rule` judges the reports.
 
 **The golden set, and its versions** (v1-e09-t37). Each report's run names the set it was scored on
 (`run.golden_set`, defined in `tests/evals/card_spans/golden_set.py`), card types included, and the
@@ -243,6 +248,7 @@ from tests.evals.card_spans.worked_examples_rule import SELECT_CUTS_FORMAT  # no
 from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
     CARD_SELECT_VERSION,
+    CARD_TRIM_SELECT_VERSION,
     markup_sentence_rule,
     markup_snap_and_merge_revision,
     takes_card_type,
@@ -262,7 +268,7 @@ from debate_core.evidence.card_types import CardType  # noqa: E402
 from debate_core.evidence.docx_renderer import render_cards_docx  # noqa: E402
 from debate_core.evidence.format_profile import load_format_profile  # noqa: E402
 from debate_core.evidence.manifest import MANIFEST_VERSION, CardManifest, SnapshotReference  # noqa: E402
-from debate_core.evidence.selection_contract import CARD_EXTEND_PROMPT_ID  # noqa: E402
+from debate_core.evidence.selection_contract import CARD_EXTEND_PROMPT_ID, CARD_TRIM_PROMPT_ID  # noqa: E402
 from debate_core.integrations.models.errors import UnknownPromptError  # noqa: E402
 from debate_core.integrations.models.model_mode import ModelMode  # noqa: E402
 from debate_core.integrations.models.prompt_registry import PromptRegistry  # noqa: E402
@@ -360,15 +366,22 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         "--cuts-only",
         action="store_true",
         help="stop at the cuts, before any markup, and write a cuts report, <name>__cuts: with "
-        "--extend-version the lengthened cuts, and without it card.select's own (v1-e09-t19)",
+        "--extend-version or --trim-version the cuts that step made, and with neither card.select's own "
+        "(v1-e09-t19)",
     )
     parser.add_argument(
         "--only-card",
         action="append",
         default=[],
         metavar="CASE-ID",
-        help="with --cuts-only and no --extend-version: cut this card alone, and name it in the report "
-        "(v1-e09-t19); may be given more than once",
+        help="with --cuts-only and neither --extend-version nor --trim-version: cut this card alone, and "
+        "name it in the report (v1-e09-t19); may be given more than once",
+    )
+    parser.add_argument(
+        "--trim-version",
+        help="ask this card.trim version where the argument starts and ends in each cut that joined several "
+        "passages, which can only shorten it (v1-e09-t56); default none, what cut runs; with "
+        "--as-recorded, the report's",
     )
     parser.add_argument("--routing-file", type=Path, default=DEFAULT_ROUTING_FILE)
     parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
@@ -651,6 +664,7 @@ def _versions_of(prompts: Sequence[Mapping[str, str]]) -> PromptVersions:
         markup=named["card.markup"],
         repair=named.get(REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION),
         extend=named.get(CARD_EXTEND_PROMPT_ID),
+        trim=named.get(CARD_TRIM_PROMPT_ID),
     )
 
 
@@ -729,8 +743,11 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
     if arguments.extend_version not in (None, versions.extend):
         named = "no second look" if versions.extend is None else f"card.extend {versions.extend}"
         raise SetupError(f"{report} records {named}: leave --extend-version out")
+    if arguments.trim_version not in (None, versions.trim):
+        named = "no trim" if versions.trim is None else f"card.trim {versions.trim}"
+        raise SetupError(f"{report} records {named}: leave --trim-version out")
     arguments.select_version, arguments.markup_version = versions.select, versions.markup
-    arguments.extend_version = versions.extend
+    arguments.extend_version, arguments.trim_version = versions.extend, versions.trim
     registry = PromptRegistry.load(REPO_ROOT / "prompts")
     try:
         checkout = [_prompt(registry, p["prompt_id"], p["version"]) for p in recorded.prompts]
@@ -785,13 +802,18 @@ def _check_released(registry: PromptRegistry, prompt_id: str, version: str) -> N
 def _prompt_ids(versions: PromptVersions, *, cuts_only: bool = False) -> tuple[str, ...]:
     """The prompts a run with `versions` may call, in the order a cut calls them."""
     select, markup, repair = PROMPT_IDS
-    if versions.extend is None:
+    step = _step_of(versions.extend, versions.trim)
+    if step is None:
         return (select, repair) if cuts_only else PROMPT_IDS
-    return (
-        (select, CARD_EXTEND_PROMPT_ID, repair)
-        if cuts_only
-        else (select, CARD_EXTEND_PROMPT_ID, markup, repair)
-    )
+    return (select, step, repair) if cuts_only else (select, step, markup, repair)
+
+
+def _step_of(extend: str | None, trim: str | None) -> str | None:
+    """The prompt asked about a cut between `card.select` and `card.markup`; None when neither is given.
+    A cutter given both is refused where it is built."""
+    if extend is not None:
+        return CARD_EXTEND_PROMPT_ID
+    return None if trim is None else CARD_TRIM_PROMPT_ID
 
 
 def _prompts(
@@ -805,6 +827,7 @@ def _prompts(
     asked = {
         "card.select": versions.select,
         CARD_EXTEND_PROMPT_ID: versions.extend,
+        CARD_TRIM_PROMPT_ID: versions.trim,
         "card.markup": versions.markup,
         REPAIR_PROMPT_ID: versions.repair,
     }
@@ -1200,12 +1223,19 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
     if arguments.reuse and not recording:
         raise SetupError("--reuse is for a recording: a replay reads --cassettes alone")
-    if arguments.only_card and (not arguments.cuts_only or arguments.extend_version is not None):
-        raise SetupError("--only-card is for --cuts-only without --extend-version")
-    if recording and arguments.extend_version is not None and not arguments.reuse:
+    if arguments.extend_version is not None and arguments.trim_version is not None:
+        raise SetupError("a cut is given --extend-version or --trim-version, not both")
+    if arguments.trim_version is not None and arguments.select_version != CARD_TRIM_SELECT_VERSION:
         raise SetupError(
-            "a recording with --extend-version needs --reuse, the recording whose cuts are looked at again"
+            f"--trim-version is for the cuts of card.select {CARD_TRIM_SELECT_VERSION}, not "
+            f"{arguments.select_version}"
         )
+    step = _step_of(arguments.extend_version, arguments.trim_version)
+    if arguments.only_card and (not arguments.cuts_only or step is not None):
+        raise SetupError("--only-card is for --cuts-only without --extend-version or --trim-version")
+    if recording and step is not None and not arguments.reuse:
+        option = "--trim-version" if step == CARD_TRIM_PROMPT_ID else "--extend-version"
+        raise SetupError(f"a recording with {option} needs --reuse, the recording whose cuts it starts from")
     snapshot_folder = outside_checkout(arguments.snapshots, "snapshot")
     cassette_root = outside_checkout(arguments.cassettes, "cassette")
     detail_root = outside_checkout(arguments.detail, "detail")
@@ -1237,6 +1267,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             select=arguments.select_version,
             markup=arguments.markup_version,
             extend=arguments.extend_version,
+            trim=arguments.trim_version,
         )
         prompts = _prompts(registry, versions, cuts_only=arguments.cuts_only)
     prompt_ids = _prompt_ids(versions, cuts_only=arguments.cuts_only)
@@ -1270,6 +1301,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         _check_released(registry, "card.select", versions.select)
         if versions.extend is not None:
             _check_released(registry, CARD_EXTEND_PROMPT_ID, versions.extend)
+        if versions.trim is not None:
+            _check_released(registry, CARD_TRIM_PROMPT_ID, versions.trim)
         _check_claude_routes_name_their_effort(arguments, route, prompt_routes)
         _check_folder_free_of_other_models(cassettes, route, prompt_routes)
         reused_from = [_reusable(folder, arguments.route, route, prompt_routes) for folder in arguments.reuse]
@@ -1286,7 +1319,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         router = RecordReplayModelRouter(None, mode=ModelMode.REPLAY, cassette_dir=cassettes)
 
     if arguments.cuts_only:
-        select_alone = versions.extend is None
+        select_alone = _step_of(versions.extend, versions.trim) is None
         rows, calls = asyncio.run(
             (run_select_cuts if select_alone else run_second_looks)(
                 groups,
@@ -1462,10 +1495,12 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
 
 
 def _step_paid_for(arguments: argparse.Namespace) -> frozenset[str] | None:
-    """What a recording with a second look may ask the model (v1-e09-t46); None, for any other, is all."""
-    if arguments.extend_version is None:
+    """What a recording with a second look or a trim may ask the model (v1-e09-t46 and t56); None, for any
+    other, is all."""
+    step = _step_of(arguments.extend_version, arguments.trim_version)
+    if step is None:
         return None
-    return frozenset({CARD_EXTEND_PROMPT_ID if arguments.cuts_only else "card.markup"})
+    return frozenset({step if arguments.cuts_only else "card.markup"})
 
 
 def _stem(
@@ -1507,13 +1542,17 @@ def _write_cuts(
             print(f"{stem}: {reusing.summary()}")
         return 0
     totals, cards = report["totals"], report["cards"]
-    lengthened = sum(1 for card in cards if card["paragraphs_before"] or card["paragraphs_after"])
+    trims = any("asked" in card for card in cards)
+    asked = sum(1 for card in cards if card.get("asked", True))
+    changed = sum(1 for card in cards if card["paragraphs_before"] or card["paragraphs_after"])
+    change = f"{changed} of {asked} joined cuts shortened" if trims else f"{changed} lengthened"
     cost = "unknown" if totals["cost_usd"] is None else f"${totals['cost_usd']:.4f}"
     print(
-        f"{stem}: {totals['cards']} cards, {lengthened} lengthened, "
-        f"{sum(1 for card in cards if not card['usable'])} looks unusable, "
+        f"{stem}: {totals['cards']} cards, {change}, "
+        f"{sum(1 for card in cards if not card['usable'])} {'answers' if trims else 'looks'} unusable, "
         f"{sum(1 for card in cards if not card['one_passage'])} not one unbroken passage; "
-        f"{totals['calls']} calls, {totals['repairs']} repairs; the looks cost {cost}"
+        f"{totals['calls']} calls, {totals['repairs']} repairs; "
+        f"the {'trims' if trims else 'looks'} cost {cost}"
     )
     if reusing is not None:
         print(f"{stem}: {reusing.summary()}")

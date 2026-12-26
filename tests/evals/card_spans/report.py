@@ -320,7 +320,7 @@ def exit_status(report: Mapping[str, Any]) -> int:
     return 1 if report["unsupported_text_rate"] > 0 or report["unsupported"]["cards"] > 0 else 0
 
 
-STEM_PROMPT_IDS: Final = ("card.select", "card.extend", "card.markup")
+STEM_PROMPT_IDS: Final = ("card.select", "card.extend", "card.trim", "card.markup")
 """The prompts a report's file name carries, those its run used. The report's `prompts` also names
 `model.repair` (v1-e09-t09), which the name leaves out, so a round's report is named as its cassette root
 is."""

@@ -1,4 +1,4 @@
-"""Measuring a second look at each cut on its own, before any markup is paid for (v1-e09-t46).
+"""Measuring a second look at each cut, or a trim of it, before any markup is paid for (v1-e09-t46, t56).
 
 The PM's ruling of 2026-12-25: `card.extend` is recorded alone, on the baseline's own cuts, and only an arm
 whose cuts meet the conditions (`second_look_rule.py`) is marked up. So this run cuts each card with the
@@ -10,6 +10,10 @@ holds counts, versions, the routes and the cost of the look: never a tag, an off
 URL or any text.
 
 :func:`one_unbroken_passage` checks each cut apart from the code that lengthened it.
+
+**A trim** (`card.trim`, v1-e09-t56) is measured the same way, by a run given a `trim_version` instead. Its
+report has every card too: one whose cut was one passage is not `asked`, and keeps its cut. Paragraphs taken
+off an end are counted below zero, and :func:`one_run_inside` is the check.
 """
 
 from __future__ import annotations
@@ -35,12 +39,17 @@ from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.structured_output import REPAIR_PROMPT_ID, StructuredOutputGuard
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
-from debate_core.evidence.selection_contract import CARD_EXTEND_PROMPT_ID, CardSelection, SelectedPassage
+from debate_core.evidence.selection_contract import (
+    CARD_EXTEND_PROMPT_ID,
+    CARD_TRIM_PROMPT_ID,
+    CardSelection,
+    SelectedPassage,
+)
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.usage import ModelPricing
 from debate_core.testing.fakes.clock_and_ids import SequentialIdGenerator
 
-__all__ = ["CUT_COUNTS", "cuts_report", "one_unbroken_passage", "run_second_looks"]
+__all__ = ["CUT_COUNTS", "cuts_report", "one_run_inside", "one_unbroken_passage", "run_second_looks"]
 
 CUT_COUNTS: Final = (
     "selection_both",
@@ -57,13 +66,30 @@ def one_unbroken_passage(final: CardSelection, answered: CardSelection, numbered
 
     `answered` is what `card.select` said, before the selector joined or moved anything, so nothing the
     selector or the second look did is taken on trust."""
+    if not _one_run_of_whole_paragraphs(final, numbered):
+        return False
+    start, end = numbered.passage_range(final.passages[0])
+    held = [numbered.passage_range(passage) for passage in answered.passages]
+    return start <= min(first for first, _ in held) and end >= max(last for _, last in held)
+
+
+def one_run_inside(final: CardSelection, answered: CardSelection, numbered: NumberedSnapshot) -> bool:
+    """Whether `final` is one passage of whole paragraphs, none before the first or after the last that
+    `answered`, what `card.select` said, names (v1-e09-t56)."""
+    if not _one_run_of_whole_paragraphs(final, numbered):
+        return False
+    cut = final.passages[0]
+    return cut.first_paragraph >= min(one.first_paragraph for one in answered.passages) and (
+        cut.last_paragraph <= max(one.last_paragraph for one in answered.passages)
+    )
+
+
+def _one_run_of_whole_paragraphs(final: CardSelection, numbered: NumberedSnapshot) -> bool:
     if len(final.passages) != 1:
         return False
     start, end = numbered.passage_range(final.passages[0])
     paragraphs = [numbered.paragraph(number) for number in range(1, numbered.paragraph_count + 1)]
-    whole = start in {one.start for one in paragraphs} and end in {one.end for one in paragraphs}
-    held = [numbered.passage_range(passage) for passage in answered.passages]
-    return whole and start <= min(first for first, _ in held) and end >= max(last for _, last in held)
+    return start in {one.start for one in paragraphs} and end in {one.end for one in paragraphs}
 
 
 def _counted(text: str, coach: Any, numbered: NumberedSnapshot, cut: SelectedPassage) -> dict[str, int]:
@@ -93,17 +119,23 @@ async def _look(
         StructuredOutputGuard(router, registry, repair_prompt_version=versions.repair),
         select_version=versions.select,
         extend_version=versions.extend,
+        trim_version=versions.trim,
     )
     first_call = len(router.calls)
     selected = await selector.select(await service.load(snapshot), case.research_need, card_type)
-    look = selected.second_look
-    assert look is not None, "a cuts report is of second looks"
-    calls = [
-        call for call in router.calls[first_call:] if CARD_EXTEND_PROMPT_ID in (call.prompt_id, call.repaired)
-    ]
+    trims = versions.trim is not None
+    look = selected.trim if trims else selected.second_look
+    assert look is not None or trims, "a cuts report is of second looks or of trims"
+    step = CARD_TRIM_PROMPT_ID if trims else CARD_EXTEND_PROMPT_ID
+    calls = [call for call in router.calls[first_call:] if step in (call.prompt_id, call.repaired)]
     numbered = NumberedSnapshot(text)
     cut = selected.selection.passages[0]
-    first = SelectedPassage(first_paragraph=look.first_paragraph, last_paragraph=look.last_paragraph)
+    first = (
+        cut
+        if look is None
+        else SelectedPassage(first_paragraph=look.first_paragraph, last_paragraph=look.last_paragraph)
+    )
+    in_one_run = one_run_inside if trims else one_unbroken_passage
     return {
         "case_ids": list(group.case_ids),
         "event": case.event,
@@ -111,10 +143,11 @@ async def _look(
         "split": split,
         "first_cut": _counted(text.text, case.coach, numbered, first),
         "cut": _counted(text.text, case.coach, numbered, cut),
-        "paragraphs_before": look.first_paragraph - cut.first_paragraph,
-        "paragraphs_after": cut.last_paragraph - look.last_paragraph,
-        "usable": look.metadata is not None,
-        "one_passage": one_unbroken_passage(selected.selection, router.selections[-1], numbered),
+        "paragraphs_before": first.first_paragraph - cut.first_paragraph,
+        "paragraphs_after": cut.last_paragraph - first.last_paragraph,
+        **({"asked": look is not None} if trims else {}),
+        "usable": look is None or look.metadata is not None,
+        "one_passage": in_one_run(selected.selection, router.selections[-1], numbered),
         "calls": len(calls),
         "repairs": sum(1 for call in calls if call.prompt_id == REPAIR_PROMPT_ID),
         "input_tokens": known_sum([call.input_tokens for call in calls]),
@@ -157,7 +190,7 @@ async def run_second_looks(
 
 
 def cuts_report(rows: Sequence[Mapping[str, Any]], run: Mapping[str, Any], **made: Any) -> dict[str, Any]:
-    """The report `second_look_rule.py` reads. `made` is how: the prompts, routes and models."""
+    """The report `second_look_rule.py` or `trim_rule.py` reads. `made` is how: prompts, routes, models."""
 
     def total(name: str) -> Any:
         return known_sum([row[name] for row in rows])

@@ -29,11 +29,20 @@ spec:
     both. While the two states are equal, one report serves both. Proposal first, before code:
     where the web's pins live, what ties each to its constant, and how the gate names the two
     reports. The PM rules. v1-e09-t47 comes first, since both change scripts/compare_evals.py.
-    The worker still refuses any provider but Bedrock. The new file is bundled with the wheel
+    The worker keeps its own rule on providers, whichever file it reads. The new file is
+    bundled with the wheel
     and in the worker's image, and it is among the files bedrock_access validates. Correct
     ADR-0021 (7) 1 and 4, docs/runbooks/prompt-promotion.md and docs/runbooks/cut-worker.md.
-    (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked until a route of the command
-    line is about to move: a card candidate off Bedrock has passed the gate's comparison.
+    (PM amendment 2026-12-26.) **The reason for this task has changed.** It was needed because
+    the web had to stay on Bedrock while the command line moved. The coach has since chosen to
+    let students' cuts use the newer model too. The data-use policy allows it from version 1.27,
+    so both move together on one file, one set of pins and one report (ADR-0023, amended), and
+    v1-e42-t14 teaches the worker which calls may leave Bedrock. So this task is not on the way
+    to students' cutting. It is for the day the command line and the web need different models
+    or prompts. Its rule on providers is the worker's own by then: only card.select, card.markup
+    and their repairs may leave Bedrock, to the one provider the policy names.
+    (Blocked, 2026-12-24; the condition changed by the PM, 2026-12-26.) Blocked until the
+    command line and the web are to run different models or prompts.
   priority: 3
   constraints:
     packages:
@@ -52,7 +61,7 @@ spec:
       - "Code before the PM's ruling on the proposal"
       - "A change of model, prompt version or threshold"
       - "A Terraform plan or apply by a session"
-      - "A web route on any provider but Bedrock"
+      - "A web route off Bedrock that the data-use policy in force does not allow"
   context:
     - kind: TaskRef
       name: v1-e09-t30-promotion-gate-matches-a-hybrid-report
@@ -76,8 +85,8 @@ spec:
         starts and cuts with the web's pins, by a test shown failing first.
     - id: ac2
       description: >-
-        The worker refuses the web's file when any route in it leaves Bedrock, by a test
-        shown failing first.
+        The worker refuses the web's file when a route in it leaves Bedrock that the
+        data-use policy does not allow, and names the call, by a test shown failing first.
     - id: ac3
       description: >-
         The gate fails when either state has no matching report or its report fails, and

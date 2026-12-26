@@ -1,0 +1,163 @@
+# TASK v1-e42-t14-the-cut-worker-reaches-the-newer-model - The cut worker may send the two card prompts to Claude through Anthropic, and nothing else
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t14-the-cut-worker-reaches-the-newer-model
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The cut worker may send the two card prompts to Claude through Anthropic, and nothing else"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's answer of that day and ADR-0023's amendment.
+  description: >-
+    **Proposal first; the PM rules before any code.** The cut worker is built with Bedrock alone
+    and refuses to start when any route in prod's file leaves it. This task lets it use a newer
+    model through Anthropic's own service for card.select, card.markup and their repairs. Every
+    other call stays on Bedrock, the reading of the student's sentence included, and any other
+    route off Bedrock is still refused by name. While prod's file has no such route, nothing
+    changes.
+    **How it signs in** is settled in order (ADR-0023, amended). Claude Platform on AWS is tried
+    once more: the worker's role gains the right to call one workspace, and no key exists. If it
+    is refused again, the fallback is a Claude API key in Parameter Store, made as v1-e42-t08's
+    two search keys are: a write-only value Terraform never reads back, stored by the coach with
+    a command that never shows it, read at the start of a job, and in no log. The proposal
+    builds for the one that is open to the account by then, and says from the documentation what
+    the AWS way needs, among it the account's sign-in federation switch and whether the call
+    leaves through the address rules of v1-e42-t07. The workspace's id and the account's stay
+    out of the repository.
+    **Limits.** The $0.75 a cut is held before each call at the provider's list prices, by the
+    budget guard's worst case, and the reservations of v1-e42-t03 are unchanged. Each
+    environment has its own workspace with a monthly limit of $30 in prod and $10 in dev, set by
+    the coach. The runbook gives the steps, and says that Anthropic's limit can lag and is the
+    second stop. The proposal says where the charge shows in v1-e05-t27's report and in the AWS
+    model budget, since a charge through AWS Marketplace may not be under the services that
+    budget watches, and it changes them if a call would be missed or counted twice.
+    **What the student sees when it goes wrong.** Anthropic's safety checks can decline a
+    request. That is an outcome of its own: the student reads in plain words that the AI
+    declined this request and can try another article or sentence, or ask the coach. It is
+    counted per account, and `tub cutting usage` shows the count and never the sentence. A spend
+    limit reached, a timeout or an outage has its own message too. **A failed call is never sent
+    to another provider or model,** because that one has not passed. Counts and dollars are
+    given back or kept as v1-e42-t03 rules for a failure after the reservation.
+    **What is never sent.** No username, account id, school or team code, in the prompt or in
+    any other field of the request, such as a user id for the provider's own tracking. A test
+    reads the whole request. No feedback is sent, since Anthropic keeps that for five years.
+    **Anthropic's own safeguards.** Its support told the coach on 2026-12-26 that its real-time
+    safeguards run on every API input and output by default, so the worker has nothing to switch
+    on. The proposal checks that this holds for the way of signing in that is used. It also said
+    that no Anthropic-provided child-safety system prompt is available for API customers, so
+    there is none to add and this point is closed. What protects students is what the tool
+    already has: the short sentence, one public article, the checks against the article's text,
+    and access the coach approves.
+    **The records.** ADR-0021 (5) and (7), its permission table, docs/runbooks/cut-worker.md and
+    the comments in config/cut_worker.toml say what is then true. (Blocked, 2026-12-26.) The
+    coach approved the data-use policy's version 1.27 that day. **Blocked on the sign-in
+    alone:** until Claude Platform on AWS has been tried once more and is open, or has been
+    refused again and a Claude API key is what we use. The build does not wait for a model to
+    pass, but no route moves here.
+  priority: 2
+  constraints:
+    packages:
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_core.application
+      - debate_core.integrations.models
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - config/cut_worker.toml
+      - infrastructure
+      - tests/infrastructure
+      - tests/docs
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A call other than card.select, card.markup and their repairs sent off Bedrock"
+      - "A route, pin, prompt or threshold changed"
+      - "A failed call sent again to another provider or to a model that has not passed"
+      - "A key created, read or printed by a session, or an account's or a workspace's id in the repository"
+      - "Anything that says who the student is in a request, or a student's sentence in a log or a usage report"
+      - "The $0.75 a cut, or any cap, raised"
+      - "A live model call, a deploy or a Terraform plan or apply by a session"
+      - "Web cutting turned on in prod, or given to a student in either environment"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t08-the-cut-worker-in-aws
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t03-spend-caps-and-rate-limits
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t09-the-coachs-cutting-commands
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The worker starts with card.select, card.markup and their repairs on the allowed
+        provider, and refuses by name any other call off Bedrock and any other provider, by
+        tests shown failing first.
+    - id: ac2
+      description: >-
+        The whole request carries nothing that says who asked, and the credential, if there
+        is one, is in no log, error, state or plan, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A declined request, a spend limit reached and an outage each end the job with their
+        own plain message, are never tried on another model, and settle the count and the
+        dollars as v1-e42-t03 rules; declined requests are counted per account without the
+        sentence. By tests shown failing first.
+    - id: ac4
+      description: >-
+        The worst case of each call is held to the $0.75 at the provider's prices, by a
+        test, and the report says where the spend shows in the month's report and in the AWS
+        budget.
+    - id: ac5
+      description: >-
+        The PM has read dev's plan, and after the operator's apply and deploy the runbook's
+        check shows that the worker can reach the workspace and that its other permissions
+        are as before (operator).
+status:
+  phase: Blocked
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t14-the-cut-worker-reaches-the-newer-model-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The cut worker may send card.select, card.markup and their repairs to Claude through
+    Anthropic's own service, and every other call stays on Bedrock.
+  goalRef:
+    name: v1-e42-t14-the-cut-worker-reaches-the-newer-model
+  graph:
+    nodes:
+      - id: the-cut-worker-reaches-the-newer-model
+        kind: Task
+        name: Worker reaches the newer model
+        description: >-
+          The cut worker may send card.select, card.markup and their repairs to Claude
+          through Anthropic's own service, and every other call stays on Bedrock.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Worker reaches the newer model checks pass
+            command: uv
+            args: [run, pytest, packages/debate_workers/tests]
+status:
+  phase: Pending

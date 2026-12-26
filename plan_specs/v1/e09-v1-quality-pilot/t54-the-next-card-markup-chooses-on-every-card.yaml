@@ -82,8 +82,9 @@ spec:
     **What it reaches.** Three samples an arm on dev, then the best arm on held-out, as in
     v1-e09-t26. Dev moves only on the PM's ruling. The proposal says what prod and students' web
     cuts, which run on Sonnet 4.6 on Bedrock, would need. **Highlighting is out of scope:** its
-    scores are reported and never pick, pass or fail a version. The golden set stays at version
-    2 until this is done, and v1-e09-t39 waits for it.
+    scores are reported and never pick, pass or fail a version. This task records on the
+    golden set's next version (PM ruling 2026-12-26). So it waits for v1-e09-t39, which
+    makes that version and dev's baseline on it. The proposal can be written before then.
   priority: 2
   constraints:
     packages:
@@ -118,6 +119,9 @@ spec:
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t39-more-golden-cards-are-repaired-and-added
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

@@ -925,7 +925,6 @@ spec:
       - t37
       - t45
       - t46
-      - t54
       - t55
       - t19
       - t49
@@ -1245,6 +1244,7 @@ spec:
       - t46
       - t55
       - t58
+      - t39
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t54-the-next-card-markup-chooses-on-every-card reports phase Succeeded
@@ -1422,5 +1422,29 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t62-a-too-long-explanation-keeps-its-answer
+    - id: t63
+      kind: Task
+      name: 'A newer model''s cuts and underlining pass the promotion gate, for students and for the coach in prod'
+      description: >-
+        A newer model's cuts and underlining are measured on the golden set's next version,
+        under a rule fixed first, against the promotion gate.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml
+        goalRef: v1-e09-t63-a-newer-models-cards-pass-for-students
+      dependsOn:
+      - t39
+      - t47
+      - t58
+      - t62
+      - t45
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t63-a-newer-models-cards-pass-for-students reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t63-a-newer-models-cards-pass-for-students
 status:
   phase: Pending

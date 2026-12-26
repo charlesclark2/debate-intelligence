@@ -63,8 +63,8 @@ only the entry's disclosures are on it. The map refuses an entry that would move
 topic's range already resolves, and two topics' entries covering one snapshot of a caselist. One entry
 may reach back: an early tournament's (`v1-e08-t30`), into only the range immediately before its own
 topic's first range on the caselist, ending before that first range begins. A tournament that debates
-the next topic early (Blake, 2026-12-19 to 2026-12-21) puts its disclosures in the older topic's last
-snapshots on the new topic, and every other disclosure there stays on the older one. A disclosure
+the next topic early puts its disclosures in the older topic's last snapshots on the new topic, and
+every other disclosure there stays on the older one. A disclosure
 the stored rounds carry no date for is matched by its tournament text and its snapshot, nothing else:
 the caselist's own paths are all there is to decide by.
 

@@ -45,6 +45,12 @@ the marker `caselist restore-run-state` writes in every copy it makes, is refuse
 `RESTORED_COPY_UNMARKED` before anything is read or locked (`v1-e40-t23`): restore the copy again with
 step 1.
 
+**Run it from the checkout until a newer build is installed** (`v1-e32-t67`). A build from before that
+task refuses the checkout's `topics.yaml`, whose military AI entries hold a key it does not know. So for
+every caselist, not only hsld26, put `cd "$CFG/../.."` in place of `cd "$HOME"` and `uv run debate-research`
+in place of `debate-research` in the blocks of steps 1 to 4, from the checkout pulled up to date on `dev`.
+Once the installed build carries `v1-e32-t67`, run them as written.
+
 **One caselist per pass, in one terminal window**, which keeps `CASELIST`, `COPY` and `CFG` from the first
 block to the last. The output files under `/tmp` hold counts, except the scan's lines, which can name a school
 or a team: those are for your terminal only, and the last block deletes the files.
@@ -157,7 +163,7 @@ those two caches for step 4 (a build before `v1-e32-t30` keeps none of it); the 
 fill took 551 s on 2026-10-24)
 Where: your Mac, in the same window
 ```bash
-if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && caffeinate -i env DEBATE_ENV=dev debate-research --json landscape report --caselist "$CASELIST" --restored-copy "$COPY" --config-dir "$CFG" --model-mode none --publish --dry-run > /tmp/landscape-dry-run.json; echo "exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; m = (d.get("classification") or {}).get("model") or {}; s = d.get("scan") or {}; print("code", (e.get("error") or {}).get("code")); print("snapshot", d.get("snapshot"), "parsed_version", d.get("parsed_version"), "stale", (d.get("staleness") or {}).get("stale")); print("sources", c.get("sources"), "cards", c.get("cards"), "counted", c.get("cards_counted"), "positions", c.get("positions")); print("would_ask", m.get("would_ask"), "held_back", m.get("held_back"), "model_calls", d.get("model_calls")); print("scan_hits", len(s.get("hits") or []), "not_yet_accepted", s.get("not_yet_accepted"), "digest", s.get("digest")); print("scan_exempted_lines", sum(one.get("lines") or 0 for one in s.get("exempted") or [])); print("planned", [one["action"] for one in (d.get("publish") or {}).get("planned") or []]); t = d.get("text_caches") or {}; print("text_caches_read", [(t.get(k) or {}).get("read") for k in ("plan_texts", "analytic_texts")]); p = d.get("pages") or {}; print("pages_checked", p.get("checked"), "pages_over_budget", len(p.get("over_budget") or []), "largest_page", (p.get("largest") or {}).get("kind"), (p.get("largest") or {}).get("bytes"), "largest_position_page", (p.get("largest_position") or {}).get("bytes"), "budget", p.get("budget"))' /tmp/landscape-dry-run.json; fi
+if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ ! -d "$COPY" ]; then echo "STOP: no copy at ${COPY}"; elif [ ! -f "$CFG/topics.yaml" ]; then echo "STOP: no topics.yaml in ${CFG}"; else aws sso login --profile debate-dev-evidence && cd "$HOME" && caffeinate -i env DEBATE_ENV=dev debate-research --json landscape report --caselist "$CASELIST" --restored-copy "$COPY" --config-dir "$CFG" --model-mode none --publish --dry-run > /tmp/landscape-dry-run.json; echo "exit $?"; python3 -I -c 'import json, sys; e = json.load(open(sys.argv[1])); d = e.get("data") or (e.get("error") or {}).get("details") or {}; c = d.get("counts") or {}; m = (d.get("classification") or {}).get("model") or {}; s = d.get("scan") or {}; print("code", (e.get("error") or {}).get("code")); print("snapshot", d.get("snapshot"), "parsed_version", d.get("parsed_version"), "stale", (d.get("staleness") or {}).get("stale")); print("sources", c.get("sources"), "cards", c.get("cards"), "counted", c.get("cards_counted"), "positions", c.get("positions")); print("would_ask", m.get("would_ask"), "held_back", m.get("held_back"), "model_calls", d.get("model_calls")); print("scan_hits", len(s.get("hits") or []), "not_yet_accepted", s.get("not_yet_accepted"), "digest", s.get("digest")); print("scan_exempted_lines", sum(one.get("lines") or 0 for one in s.get("exempted") or [])); print("planned", [one["action"] for one in (d.get("publish") or {}).get("planned") or []]); t = d.get("text_caches") or {}; print("text_caches_read", [(t.get(k) or {}).get("read") for k in ("plan_texts", "analytic_texts")]); print("topic", d.get("topic_id"), d.get("taxonomy_version"), "other_topic_files", d.get("other_topic_files")); p = d.get("pages") or {}; print("pages_checked", p.get("checked"), "pages_over_budget", len(p.get("over_budget") or []), "largest_page", (p.get("largest") or {}).get("kind"), (p.get("largest") or {}).get("bytes"), "largest_position_page", (p.get("largest_position") or {}).get("bytes"), "budget", p.get("budget"))' /tmp/landscape-dry-run.json; fi
 ```
 Success looks like:
 
@@ -173,6 +179,9 @@ Success looks like:
   `UPLOAD` or `UNCHANGED`;
 * `text_caches_read` two numbers, above zero the first time this build reports the caselist (`[None,
   None]` from a build before `v1-e32-t30`);
+* `topic` the topic you expect with its taxonomy version, and `other_topic_files` (`v1-e32-t67`): how many
+  files an early tournament's entry had read, set apart as the other topic's, or kept with both topics'
+  words or neither's. `None` for a caselist whose topic has no such entry;
 * `pages_checked` above zero and `pages_over_budget 0` (`v1-e32-t57`): no page the pilot cuts from
   `schools.md` reaches ADR-0019's `budget 153600` bytes. `largest_page` is the largest page's kind and
   bytes and `largest_position_page` the largest position page's bytes, which the PM records each week.
@@ -218,6 +227,33 @@ build nor a block run from `$HOME` can ask the model. Then `would_ask` is the nu
 publish would send to the model and
 `held_back` the number over `--max-model-items` left for a later run. The PM reads both before the
 publish block runs.
+
+## Before replacing a report on another topic
+
+A bundle is stored by caselist and snapshot, not by topic. When `topics.yaml` moves a snapshot to another
+topic, publishing it writes over the report the old topic had. hsld26's 2026-12-22 is one: the weekly run
+of 2026-12-23 may have published it on de-extinction, and `v1-e32-t67` puts it on military AI. Before the
+first publish on the new topic, this block says whether the dev bucket holds a report of that week and, if
+it does, saves the whole bundle. It only reads the bucket.
+
+**Where the saved copy goes.** In your dev data directory, as a bundle under a date the caselist has no
+snapshot of: here `reports/landscape/hsld26/2026-12-21/`, the old topic's last day. The copy names schools
+and team codes, so it stays out of the repository. A removal and the
+[annual purge](annual-purge.md#step-2--landscape-school-views) both read every bundle under
+`reports/landscape/` whose directory is a date, and delete its school views with the others. Do not rename
+the directory or add a file to it: either one stops both of them.
+
+**Operator command** (expected runtime under a minute; reads the bucket, writes only the saved copy)
+Where: your Mac, in the window that set `CASELIST`
+```bash
+OLD_WEEK=2026-12-22
+SAVED="$HOME/.debate-research/dev/reports/landscape/${CASELIST}/2026-12-21"
+BUCKET=debate-dev-evidence-a7508de8
+if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif [ -z "$CASELIST" ]; then echo "STOP: set CASELIST"; elif [ -e "$SAVED" ]; then echo "STOP: ${SAVED} exists already"; elif ! aws sso login --profile debate-dev-evidence; then echo "STOP: the sign-in failed"; elif ! FOUND=$(aws s3api list-objects-v2 --no-cli-pager --profile debate-dev-evidence --bucket "$BUCKET" --prefix "reports/landscape/${CASELIST}/${OLD_WEEK}/" --query 'length(Contents || `[]`)' --output text); then echo "STOP: the bucket could not be listed"; elif [ "$FOUND" = 0 ]; then echo "NO OLDER REPORT of ${OLD_WEEK}: nothing to save"; elif mkdir -p "$SAVED" && aws s3 cp --recursive --only-show-errors --profile debate-dev-evidence "s3://${BUCKET}/reports/landscape/${CASELIST}/${OLD_WEEK}/" "$SAVED/"; then echo "SAVED $(find "$SAVED" -type f | wc -l | tr -d ' ') of ${FOUND} file(s)"; grep -E '^\| (Topic|Taxonomy version|Snapshot) \|' "$SAVED/report.md"; else echo "STOP: the copy failed; delete ${SAVED} and run this again"; fi
+```
+Success is one of two endings. `NO OLDER REPORT` means there is nothing to save. `SAVED 8 of 8 file(s)`, the
+two numbers equal, is followed by the old report's snapshot, topic and taxonomy version. Send the PM the
+lines. On any `STOP`, or two different numbers, do not publish.
 
 ## 4. Publish
 

@@ -343,26 +343,48 @@ What the check refuses, naming the topics:
 
 List only spellings two or more schools use, and never one naming a school or a team.
 
-**A tournament that debates the next topic early** (`v1-e08-t30`, the PM's ruling of 2026-12-07). The
-Blake Tournament (December 19 to 21, 2026) debates the January-February 2027 military AI topic, while
-hsld26's range puts every December snapshot on de-extinction. Its entry may reach back into the older
-range on two conditions: the range it reaches into is the one immediately before its own topic's first
-range on that caselist, and the entry ends before that first range begins. So
-`ld-2027-jan-feb-military-ai` lists Blake for the 2026-12-22 to 2026-12-31 snapshots, ahead of its range
-from 2027-01-01:
+**A tournament that debates the next topic early** (`v1-e08-t30`, the PM's ruling of 2026-12-07) may be
+an entry of the next topic. Its entry may reach back into the older topic's range on two conditions: that
+range is the one immediately before its own topic's first range on the caselist, and the entry ends before
+that first range begins. An entry reaching further back, or past its own topic's start, is refused.
+
+The military AI topic's entries need no such reach (`v1-e32-t67`, the PM's rulings of 2026-12-26).
+De-extinction ends 2026-12-21 and military AI starts 2026-12-29, so the 2026-12-22 snapshot between them is
+on military AI through its three entries only, and its other disclosures are on no topic:
 
 ```yaml
     tournaments:
       - caselist: hsld26
-        name: The Blake Tournament
-        spellings: [blake]
+        name: College Prep LD Invitational
+        spellings: [collegeprep]
         from: 2026-12-22
-        to: 2026-12-31
+        to: 2026-12-28
+        earlier_topic_files_set_apart: true
 ```
 
-In those snapshots a Blake disclosure is on military AI and every other disclosure stays on
-de-extinction; the snapshot as a whole is still de-extinction's, and no snapshot before the entry
-moves. An entry reaching further back, or past its own topic's start, is still refused.
+### When one tournament debates both topics: files set apart
+
+College Prep's varsity rounds were on military AI and its novice rounds on de-extinction, under one name,
+so its entry alone would count de-extinction files as military AI. `earlier_topic_files_set_apart: true`
+sorts them by their words (`v1-e32-t67`). For a disclosure whose tournament holds the entry's spelling, in
+the entry's snapshots or any later one, the report reads the file's tags and headings:
+
+| They hold | The file is |
+|---|---|
+| One of the earlier topic's `check_words`, none of this topic's | On the other topic: in no position, team count or trend |
+| Both topics' words, only this topic's, or neither's | On this topic, as without the key |
+
+The report gives the group one line, even at 0 (these counts are invented):
+
+> **Other topic:** 7 of 900 files from this topic's early tournaments hold De-extinction's words in tags
+> and headings and none of this topic's, and are in no position, team count or trend here. Files holding
+> both topics' words (9) or neither's (240) stay on this topic.
+
+An early tournament's public name may be its host school's. So where an entry with the key covers a
+snapshot, the report says how many early tournaments there were and names none. The check refuses the key
+unless the caselist has an earlier topic and both topics have `check_words`. Changing either topic's
+`check_words` changes which files are set apart, so it needs the PM's word. An entry without the key,
+Florida Blue Key's, works as it always has.
 
 ### Files disclosed late from an earlier topic's tournaments
 
@@ -377,7 +399,7 @@ the PM's ruling of 2026-11-12 a range can put them on the earlier topic:
     caselists:
       - caselist: hsld26
         from: 2026-11-06
-        to: 2026-12-31
+        to: 2026-12-21
         late_disclosures_on_earlier_topic: true
 ```
 
@@ -400,7 +422,8 @@ The report says how many disclosures this was each week, beside "Part of a week"
 > files, 2 hold only this topic's words in tags and headings, and 277 only the earlier topic's.
 
 The second sentence is the check. It counts the files holding each topic's `check_words` in their tags
-and headings, matched by letters and digits without case. The words place no file. The line uses a
+and headings, matched by letters and digits without case. In this line the words place no file; only an
+entry with `earlier_topic_files_set_apart` decides by them. The line uses a
 topic's `label` for its name, or its id when it has none. A rising count of files holding only this
 topic's words means a new tournament is sharing an older one's spelling. Tell the PM.
 

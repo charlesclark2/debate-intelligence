@@ -32,7 +32,7 @@ spec:
     `johnedie`, since some schools wrote only its longer name), the College Prep LD Invitational
     (`collegeprep`) and the Strake Jesuit tournament (`strake`). A tournament's public name may
     be its host school's, as Blake's is; the file's comments say so and no longer say that Blake
-    is the only early one. **This list is not final.** College Prep's varsity rounds were on
+    is the only early one. **These entries are final.** College Prep's varsity rounds were on
     military AI and its novice rounds on de-extinction, under one tournament name.
     **Files on the other topic.** An entry can say, by a key of its own, that files on the
     earlier topic are set apart. For a disclosure whose tournament text holds such an entry's
@@ -43,14 +43,14 @@ spec:
     group "Other topic" and gives its count in one line, with the files that hold both topics'
     words or neither, which stay on this topic. No line names a tournament's school, a team or a
     file. An entry without the key, Florida Blue Key's among them, behaves as today.
-    **The count comes before the report** (PM ruling 2026-12-26). For each entry, counts only,
-    on the operator's Mac: its files in the 2026-12-22 snapshot, and how many are on this topic,
-    on the other, both, neither or not parsed. The PM reads them. `collegeprep` stays if at most
-    about 1 file in 10 is on the other topic; if more are, the PM rules on the entry. Until that
-    ruling is written in the session report, topics.yaml gives military AI no taxonomy_version,
-    and both `landscape report` and the weekly run refuse a topic without one, so nothing can be
-    published early. If a figure is already in from the PM when the task starts, it is used and
-    not counted again.
+    **The count comes before the report, and it is in** (2026-12-26). In the 2026-12-22 snapshot
+    6 of College Prep's 408 files are on the earlier topic, 1 holds both topics' words and 68
+    neither. The rule was that `collegeprep` stays if at most about 1 file in 10 is on the other
+    topic, so it stays, and the entries for all four spellings above are final (PM ruling
+    2026-12-26). The session writes the count and the ruling in its report and does not count
+    again. Until they and the coach's review are written there, topics.yaml gives military AI no
+    taxonomy_version, and both `landscape report` and the weekly run refuse a topic without one,
+    so nothing can be published early.
     **The taxonomy, 1.0.0,** in config/landscape/taxonomies/, by
     docs/guides/landscape-taxonomy.md. The PM gives the session a draft made from the first
     weekend's rounds. An alias is a heading at least two teams used, checked against the
@@ -60,6 +60,16 @@ spec:
     v1-e32-t52's guided review is not built and this does not wait for it or build any of it:
     the coach reads one short list, with labels, sides and descriptions and no heading that
     names a team. That task's design can learn from how the sitting went.
+    **The coach has reviewed the list** (2026-12-26) and accepted it with the PM's suggestions.
+    The PM's rulings on what was left, since a released id cannot be taken back: (1) **"Other
+    topic" is in code only.** The draft also has it as a position; that entry is dropped before
+    1.0.0 is committed, once the code sets the files apart, which leaves 50 of its 51. (2)
+    **Kant goes through generic.yaml.** The draft's Kant aliases join the kantian-ethics
+    position there, with the version changes the tests ask for, and the draft's own Kant
+    position is dropped, which leaves 49. If an alias collides with another position's, the
+    topic keeps its own Kant position, and the report says which alias and why. No kritikal-aff
+    or plan-text file is needed for this topic; without the first, the report has no breakdown
+    of kritikal affs, and says so.
     **Making the report.** By hand, with docs/runbooks/landscape-report-from-the-cloud-run.md
     for hsld26, `--model-mode none` and no spending. The setting apart is new code, so the
     blocks run `uv run debate-research` from the checkout on dev, as that runbook's model run

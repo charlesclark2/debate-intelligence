@@ -91,6 +91,9 @@ class GuardProblemType(StrEnum):
     OVERLAPPING_PASSAGES = "overlapping_passages"
     """Two passages that share a character."""
 
+    APART_FROM_THE_CUT = "apart_from_the_cut"
+    """A second look's answer that holds none of the cut it was shown (`card.extend`, v1-e09-t46)."""
+
     OUTSIDE_SELECTION = "outside_selection"
     """A markup span that is not wholly inside one selected passage."""
 

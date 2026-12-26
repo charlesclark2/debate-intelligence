@@ -301,6 +301,50 @@ def test_each_disagreement_with_the_lock_or_the_routing_file_is_a_problem_naming
     assert named in problems[0]
 
 
+# Prompts released for evaluation only (v1-e09-t46) ------------------------------------------------
+
+EVALUATION_ONLY = "evaluation_only: [card.look]\n"
+LOOK = {"card.look@1.0.0": LockedVersion("9" * 64, "x.Look", TaskClass.COMPLEX_REASONING)}
+
+
+def test_a_prompt_released_for_evaluation_only_needs_no_pin_and_is_not_promoted() -> None:
+    manifest = parse(INVENTED + EVALUATION_ONLY)
+
+    assert manifest.consistency_problems(lock=invented_lock(**LOOK), routing=invented_routing()) == ()
+    assert manifest.version_of("card.look") is None
+
+
+def test_the_list_excuses_only_the_prompt_it_names() -> None:
+    lock = invented_lock(
+        **LOOK, **{"search.rewrite@1.0.0": LockedVersion("f" * 64, "x.Rewrite", TaskClass.HIGH_VOLUME)}
+    )
+
+    [problem] = parse(INVENTED + EVALUATION_ONLY).consistency_problems(lock=lock, routing=invented_routing())
+
+    assert "search.rewrite" in problem
+
+
+def test_a_listed_prompt_the_lock_does_not_hold_is_a_problem() -> None:
+    """A misspelt name, or one whose prompt was never released, would otherwise excuse nothing and say so
+    nowhere."""
+    [problem] = parse(INVENTED + EVALUATION_ONLY).consistency_problems(
+        lock=invented_lock(), routing=invented_routing()
+    )
+
+    assert "card.look is listed under evaluation_only" in problem
+
+
+def test_a_prompt_both_pinned_and_listed_for_evaluation_only_is_refused() -> None:
+    """Production sends a pinned prompt, so the list would be untrue."""
+    with pytest.raises(PromptRegistryError, match=r"search\.expand is pinned under high_volume and listed"):
+        parse(INVENTED + "evaluation_only: [search.expand]\n")
+
+
+def test_the_committed_list_is_card_extend_alone(committed: PromotionManifest) -> None:
+    """Each name here is a prompt no production call may send, so adding one is a ruling."""
+    assert committed.evaluation_only == {"card.extend"}
+
+
 # A typed card.select version beside the untyped one (v1-e09-t34) ----------------------------------
 
 TYPED_PIN = "    typed_prompts:\n      card.select: 1.4.0\n"

@@ -415,9 +415,19 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
 **Notes:**
+
+* **Read:** `c5c59c5`. The task is complete although the pair failed: its criteria ask for a measurement, a decision with its date, and pins that move together or not at all.
+* **The failure is confirmed.** The PM ran `compare_evals.py compare` on the two committed reports and got the same two failures: held-out selection F1 0.688 to 0.600, and LD's selection F1 0.653 under its floor of 0.66. The PM worked out the means, lengths, shares and costs again from the reports, and they match this report and `docs/data`.
+* **Nothing moved.** No file under `config/` or in any package's source changed. `card.select` 1.1.1 is released and locked, no pin names it, and it differs from 1.1.0 in the one-passage rule alone.
+* **The pass rule** was committed in `cf527e2`, before the first recording, and has not changed since.
+* **The held-out recording's stop** on its $1.00 cap is recorded, with the PM's ruling to continue. Each question was asked once, and no card was scored before all ten were finished.
+* **The correction on `policy-005` is accepted.** Its recall stayed at 1.000 and its precision fell; nothing was lost there. The dev cards show the same loss as `ld-017`: `pf-024`, `pf-026`, `pf-027` and `pf-033` also kept less of the coach's text than 1.1.0 did.
+* **Tests:** 4,185 passed on a scratch merge with dev, the open PM batch and `v1-e09-t44`, with no conflict. The PM did not replay the recordings, which are on the operator's Mac.
+* **Privacy:** no card or article text is quoted. The coach's own remarks are.
+* **The follow-ups** are filed in the PM batch of 2026-12-26 (`v1-e09-t55` to `v1-e09-t57` and the changes to `v1-e42-t11`).

@@ -72,6 +72,11 @@ The goal is a short wait between opening a PR and being able to merge it into `d
   its share and `ci.yml`'s `coverage` job combines them (`v1-e01-t42`), so the push run waits only for
   its parts. A push part that takes over 8 minutes means one part more: a larger `MOST_PARTS`. Locally, ask for it:
   `uv run pytest --cov --cov-report=term-missing`.
+* **A test with a time limit must allow for coverage.** Measuring coverage can make the same work
+  about four times as slow, and a pull request does not measure it. So a tight limit passes there and
+  then fails on every push to `dev`, as a 4-second limit from `v1-e09-t44` did on 2026-12-25. Run such
+  a test once with `--cov` before the pull request, and give it a larger limit while coverage is
+  measured (`coverage.Coverage.current()` is then not `None`).
 * **What runs on every PR:** formatting and lint, type checks, fast unit and contract tests,
   import-boundary checks, spec validation, and on a pull request into `dev` the slow tests its
   affected set reaches (below). All offline: recorded fixtures and the fake/replay model router,

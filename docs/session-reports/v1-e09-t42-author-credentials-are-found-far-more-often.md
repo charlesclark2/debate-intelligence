@@ -488,3 +488,28 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **On a trial merge with dev at `c965bae`:** no conflict. The tests of `debate_core`'s application and retrieval code, the fetcher, `cut`, the cut worker and the cite eval pass, except one caselist test that fails in the PM's environment on dev alone too. The prompt gate gives the same answer with and without this branch, and prod's `cite.choose` does not move.
 
 **Next:** sync, merge `--partial`, then the coach's ten cuts on the dev build that merge makes. `v1-e09-t44` syncs after it.
+
+## PM record, 2026-12-25: the coach's ten cuts are read, and the task is Succeeded
+
+Added by the PM. Nothing above is changed, and this section is not a review. Dates are Chicago time. Counts only: the ten sources stay
+out of this repository.
+
+**ac4 passes.** The coach made ten real cuts on a dev build that has this task, and says that none of the credentials was added by hand.
+What `cut` prints when none is found was built and tested before the merge.
+
+The PM checked each cite against its source and the authors' own pages. The ten cards have 39 authors:
+
+| Credentials | Authors |
+|---|---|
+| Right and current | 3 |
+| Right but incomplete | 4 |
+| Right when published, now out of date | 6 |
+| Missing, though the source states them | 26, of whom 23 are on one card with 26 authors |
+| Naming a wrong institution | 0 |
+
+**Passing does not mean that the cites are finished.** The coach added nothing, and wants credentials as good as the tool can make them.
+
+* **One person credited is not an author:** a journal's editor. An open letter by an organization got no author, which left its card
+  unverified. Both are `v1-e09-t59-the-right-author-is-credited`.
+* **A card with many authors** gets credentials for its first three, as designed, so 23 of the 26 missing are by that rule.
+* **Six are true of the year of publication only.** `v1-e09-t52` takes that up, with the ones that are incomplete.

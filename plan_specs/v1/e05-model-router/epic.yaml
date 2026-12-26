@@ -618,5 +618,27 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e05-t26-card-calls-can-use-the-prompt-cache
+    - id: t27
+      kind: Task
+      name: 'The platform plans to spend at most $400 a month in all, and one report shows the month so far against it'
+      description: >-
+        The model limits, hosting's share and the AWS alarms add up to $400 a month, and
+        `usage --month` shows the month so far against it.
+      inputs:
+        specRef: plan_specs/v1/e05-model-router/t27-the-platform-spends-at-most-400-dollars-a-month.yaml
+        goalRef: v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month
+      dependsOn:
+      - t16
+      - t21
+      - t22
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month
 status:
   phase: Pending

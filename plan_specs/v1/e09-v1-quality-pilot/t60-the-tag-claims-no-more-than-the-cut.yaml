@@ -1,0 +1,159 @@
+# TASK v1-e09-t60-the-tag-claims-no-more-than-the-cut - A card's tag claims no more than its cut says
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t60-the-tag-claims-no-more-than-the-cut
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A card's tag claims no more than its cut says"
+spec:
+  # Filed by the PM, 2026-12-25, from the review of the coach's ten real cuts. P2: on six of the ten
+  # the tag went further than the source, and an opponent who reads the card can say so in the
+  # round.
+  description: >-
+    **Stop at a proposal; the PM rules before any prompt, code or recording.**
+    **The fault.** Six of ten tags claimed too much, in three ways. Four dropped the source's
+    own caution, so that "may", "could", "expect" or "highly likely" became "will", "make" or
+    "lets". One used a stronger word than anything in the cut. One compared the thing with
+    others where the cut makes no comparison, and left out a condition. The ten sources stay out
+    of the repository.
+    **Where the tag comes from.** card.select writes it, in the same answer that names the
+    passages. Nothing checks it afterwards but its length. Every version from 1.1.0 to 1.5.0 has
+    the same tag rule, so dev, prod and students' web cuts share the fault: one claim, 5 to 12
+    words, "stated as a fact, a prediction or a judgment". Nothing there says to keep the
+    source's caution or scope. The need the coach typed may add to it, when it claims more than
+    the article does. And the cut can still change after the tag is written, when passages are
+    joined or a step moves an end. card.markup is then told to underline what makes the tag's
+    claim, so a tag that claims too much can also mislead the underlining.
+    **The proposal compares three ways,** from saved dev answers and at no cost, with each one's
+    cost a card, and says which to record: (1) new wording of the tag rule in card.select, which
+    makes a new version whose cuts must be measured again; (2) a small question of its own,
+    asked once the cut is settled and before card.markup, that sees only the cut, the need and
+    the tag, and answers with the tag as it is or a narrower one; (3) a check that changes
+    nothing and only tells the coach. The PM leans to (2), because it works beside any
+    card.select version and leaves the cuts alone. The proposal also says how many of the saved
+    tags go too far, and how often the need already did.
+    **What a right tag is.** It keeps the source's caution and its scope: who, where, when, and
+    under what condition. It makes no comparison and draws no consequence that the cut does not.
+    It is still one short claim a debater wants to read. **A tag that is needlessly weak is a
+    fault too:** a flat statement in the source stays flat, and "could" is not added for safety.
+    The tag stays in the tool's own words, as today.
+    **What does not carry over.** No card is refused, and none turns UNVERIFIED, because of its
+    tag. An answer that cannot be used leaves the first tag, and `cut` says that the tag was not
+    checked. The coach's own edits of a tag are never touched.
+    **When the cut proves less than was asked.** One card left half of its need without support,
+    and nobody was told. card.select already answers whether the evidence meets the need
+    directly, in part or only near it, and nothing shows that answer. `cut` and its --json now
+    show it when it is not "direct", with the tag beside the need, as a note and not a failure.
+    If way (2) is chosen, its answer also names, in a few words of its own, the part of the need
+    the cut does not support. The function is shared, so v1-e09-t57's commands can show it.
+    **How it is measured.** The cases are the six cards' old tags beside the right ones, once
+    the coach has agreed those, with the other four cards as controls that should not change.
+    They stay with the operator, outside the repository, and reports give counts. Then the 20
+    dev cards: the coach reads old and new tags beside their cuts, in mixed order and without
+    being told which is which, and marks each as too strong, right or too weak. The rule is
+    fixed before any recording: at least five of the six mended, no control made worse, and on
+    dev fewer tags too strong with no more too weak. A model's own grading may sort the tags but
+    never decides. The six were read to file this task, so they show that a fault is mended and
+    not how often it happens. Held-out cards are not opened.
+    **What it moves.** Dev first, on the PM's ruling. A changed tag is a new question to
+    card.markup, so the proposal says which saved underlining can no longer be reused, and shows
+    on dev that underlining gets no worse. Prod and the web's worker follow through the
+    promotion gate, on Sonnet 4.6, with the added cost inside a cut's $0.75. The gate measures
+    cuts and underlining and not tags, so the proposal says what a report must show for this
+    one.
+  priority: 2
+  constraints:
+    packages:
+      - prompts/card
+      - prompts/prompts.lock.json
+      - config
+      - debate_core.application
+      - debate_core.evidence
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - scripts
+      - tests/scripts
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A prompt, code or a recording before the PM's ruling on the proposal"
+      - "A card refused, shortened or marked UNVERIFIED because of its tag"
+      - "A rule in code that rewrites a tag or adds a cautious word"
+      - "A model's grading used as the result"
+      - "The title, link, tag or text of one of the ten cards in the repository"
+      - "A held-out card's text or answer opened"
+      - "A released prompt version changed, or the rule changed after a recording"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal compares the three ways with their cost, counts from the saved dev
+        answers the tags that go too far and the needs that already did, gives the pass rule
+        and what the gate must show, and is ruled on.
+    - id: ac2
+      description: >-
+        What is ruled in is a new version or step with tests shown failing first. Tests also
+        show that an unusable answer leaves the first tag and says so, that no card's status
+        changes for its tag, and that the passages are the same with and without it.
+    - id: ac3
+      description: >-
+        `cut` and its --json say when the evidence meets the need only in part or not
+        directly, and add nothing when it is direct, by a test shown failing first.
+    - id: ac4
+      description: >-
+        The six cases, the four controls and the 20 dev cards are recorded (operator) and
+        read once against the rule, the coach's marks are given as counts, and dev moves
+        only on the PM's ruling.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t60-the-tag-claims-no-more-than-the-cut-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A card's tag keeps the source's caution and scope, and the coach is told when a cut supports
+    only part of the need.
+  goalRef:
+    name: v1-e09-t60-the-tag-claims-no-more-than-the-cut
+  graph:
+    nodes:
+      - id: the-tag-claims-no-more-than-the-cut
+        kind: Task
+        name: The tag
+        description: >-
+          A card's tag keeps the source's caution and scope, and the coach is told when a
+          cut supports only part of the need.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The tag checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application, packages/debate_cli/tests, tests/evals/card_spans, -k, tag or card_selection or cut_command]
+status:
+  phase: Pending

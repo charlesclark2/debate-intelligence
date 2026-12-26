@@ -36,6 +36,14 @@ spec:
     characters can say it, by the page's own text for it and never by a guess. One that they cannot
     say stays in its place in a form the snapshot marks as a formula. None is lost without a word.
     The verifier compares a card with its own snapshot, so older cards are not affected.
+    (PM amendment 2026-12-25, from the coach's ten real cuts.) **Footnote marks in web
+    articles.** Three of the ten had one of these or more, all cut on a build without
+    v1-e09-t44: the label "Footnote 12" standing in the text, a footnote's number stuck to the
+    end of a sentence ("ended.12"), and a section heading run into the sentence after it. First
+    extract those pages again with the current extractor, and report what is left. What is left
+    is put right here: a heading stands on its own line, and a footnote's label or number comes
+    out only where the page marks it as a link to a note. A number the author wrote is never
+    touched, and what is taken out is recorded, as v1-e09-t53 does for PDFs.
     **What the coach ruled there** settles two points above: headings are part of the article and
     captions are not, so no caption is left to label. PDFs are v1-e09-t53's.
     **Golden set version 2 keeps its snapshots** while v1-e09-t48 and v1-e09-t49 score on it. The
@@ -79,6 +87,11 @@ spec:
       description: >-
         A formula in a sentence reads as its page shows it, or is marked as a formula, and one on
         its own line is kept in its place, by tests on made-up pages shown failing first.
+    - id: ac4
+      description: >-
+        On made-up pages a footnote's label and number that the page marks as a note's link
+        are out of the text and recorded, a number in the author's own sentence stays, and a
+        heading never runs into the next sentence, by tests shown failing first.
 status:
   phase: Pending
 ---

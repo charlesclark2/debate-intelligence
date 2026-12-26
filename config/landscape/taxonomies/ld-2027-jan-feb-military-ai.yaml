@@ -1,0 +1,326 @@
+# The positions an LD landscape report counts on the January-February 2027 military AI topic.
+# docs/guides/landscape-taxonomy.md says how to add a position or an alias, retire or merge one, and
+# bump taxonomy_version. Never delete or reuse an id once released.
+# generic.yaml's LD positions are merged in when a report reads this file.
+#
+# The affirmative argues offensive military AI is immoral; the negative that it is not.
+#
+# 1.0.0 (2026-12-26, the coach's review of the same day, before any release): seeded from hsld26's
+# 2026-12-22 snapshot, headings two or more teams used. The coach approved the list: escalation,
+# miscalculation and instability stay three positions; ten common positions no single heading reached
+# two teams for are added by their usual names; the moral statements K is dropped and the Marx K is
+# the Cap K; bias, bioweapons, cyberattacks and arms control count under the affirmative argument
+# they answer; disclosure and spec theory are counted. Kant is generic.yaml's kantian-ethics.
+# A file on the earlier topic, de-extinction, is no position here: topics.yaml's entries set it apart.
+schema_version: 1
+topic_id: ld-2027-jan-feb-military-ai
+taxonomy_version: 1.0.0
+event: LD
+positions:
+
+  # Affirmative advantages and contentions
+  - id: escalation
+    label: Escalation
+    kind: advantage
+    side: aff
+    description: Military AI speeds up crises and causes wars that nobody meant to start.
+    aliases: [escalation, adv escalation, advantage escalation, escalation advantage]
+  - id: miscalculation
+    label: Miscalculation
+    kind: advantage
+    side: aff
+    description: AI errors and compressed decision time lead states to misread each other and go to war.
+    aliases: [miscalc, miscalculation, miscalc adv, adv miscalc, ai miscalc, miscalculation ai]
+  - id: instability
+    label: Strategic instability
+    kind: advantage
+    side: aff
+    description: AI erodes confidence in second-strike forces and so weakens nuclear stability between states.
+    aliases: [instability, advantage instability, adv instability, stability, adv stability, strategic stability, adv strategic stability, advantage strategic stability, strategic stability ai, nuclear stability, crisis instability, first strike, first strike ai]
+  - id: alignment
+    label: Alignment
+    kind: advantage
+    side: aff
+    description: Military use makes misaligned or uncontrolled AI more likely.
+    aliases: [alignment, advantage alignment, adv alignment, misalignment, agi]
+  - id: multilateralism
+    label: Multilateralism and governance
+    kind: advantage
+    side: aff
+    description: Rejecting offensive military AI strengthens cooperation, arms control and AI governance.
+    aliases: [multilateralism, adv multilateralism, advantage multilateralism, advantage multilaterialism, multilat, governance, adv governance, ai governance, cooperation, arms control]
+  - id: international-law
+    label: International law
+    kind: advantage
+    side: aff
+    description: Offensive military AI erodes the laws of war, and rejecting it strengthens them.
+    aliases: [advantage international law, international law, ihl adv]
+  - id: arms-race
+    label: Arms race
+    kind: advantage
+    side: aff
+    description: Offensive military AI drives a race between major powers that cuts safety.
+    aliases: [arms race, ai race]
+  - id: bioweapons
+    label: Bioweapons
+    kind: advantage
+    side: aff
+    description: Military AI makes biological weapons easier to build or use.
+    aliases: [bioweapons]
+  - id: cyberattacks
+    label: Cyberattacks
+    kind: advantage
+    side: aff
+    description: AI-enabled cyberattacks hit power grids or nuclear systems, or escalate below the level of open war.
+    aliases: [cyberattacks, cyberattacks ai, grey zone, grid]
+  - id: bias
+    label: Bias
+    kind: contention
+    side: aff
+    description: AI targeting carries human bias, or people trust the machine too much.
+    aliases: [bias, automation bias]
+
+  # Affirmative cases
+  - id: whole-resolution-aff
+    label: Whole resolution aff
+    kind: aff
+    side: aff
+    description: A stock case that defends the whole resolution.
+    aliases: [whole rez, stock, stock aff]
+  - id: nuclear-ai-aff
+    label: Nuclear AI aff
+    kind: aff
+    side: aff
+    description: A plan limited to AI in nuclear weapons or nuclear command systems.
+    aliases: [ai nuclear affirmative, nc3]
+  - id: slaughterbots-aff
+    label: Slaughterbots aff
+    kind: aff
+    side: aff
+    description: A plan limited to autonomous drones and similar weapons.
+    aliases: [slaughterbots ac]
+  - id: russian-drones-aff
+    label: Russian drones aff
+    kind: aff
+    side: aff
+    description: A plan limited to Russia's AI-enabled drones.
+    aliases: [russian drones, russian drones advantage]
+  - id: united-kingdom-aff
+    label: United kingdom aff
+    kind: aff
+    side: aff
+    description: A plan limited to the military of the United Kingdom.
+    aliases: [united kingdom]
+  - id: palestine-aff
+    label: Palestine aff
+    kind: aff
+    side: aff
+    description: A case about AI targeting in Gaza.
+    aliases: [jf26 gaza, palestine]
+  - id: polycrisis-aff
+    label: Polycrisis aff
+    kind: aff
+    side: aff
+    description: A case that treats military AI as one part of several linked global crises.
+    aliases: [polycrisis]
+  - id: virtue-ethics-aff
+    label: Virtue ethics aff
+    kind: aff
+    side: aff
+    description: Offensive military AI is incompatible with good character or human flourishing.
+    aliases: [virtue ethics aff 26 27]
+  - id: religious-ethics-aff
+    label: Religious ethics aff
+    kind: aff
+    side: aff
+    description: A religious ethic, such as Catholic teaching, forbids offensive military AI.
+    aliases: [god, catholicism]
+  - id: wake-aff
+    label: Wake aff
+    kind: aff
+    side: aff
+    description: A K aff that reads military AI as part of an American empire built on slavery.
+    aliases: [wake]
+  - id: colonialism-aff
+    label: Colonialism aff
+    kind: aff
+    side: aff
+    description: A K aff that reads military AI as an extension of colonial control.
+    aliases: [colonialism]
+  - id: scandals-aff
+    label: Scandals aff
+    kind: aff
+    side: aff
+    description: Calling some wars scandalous or immoral makes the rest of war look acceptable.
+    aliases: [scandalicious]
+
+  # Negative disadvantages
+  - id: deterrence-da
+    label: Deterrence DA
+    kind: da
+    side: neg
+    description: Offensive military AI keeps deterrence credible, and giving it up invites attack.
+    aliases: [deterrence da, da deterrence]
+  - id: ukraine-da
+    label: Ukraine DA
+    kind: da
+    side: neg
+    description: Ukraine needs AI-enabled weapons to hold off Russia.
+    aliases: [ukraine da, da ukraine]
+  - id: terrorism-da
+    label: Terrorism DA
+    kind: da
+    side: neg
+    description: AI makes counterterrorism operations effective.
+    aliases: [terrorism da, da terrorism, terror da, da terror]
+  - id: ai-bubble-da
+    label: AI economy DA
+    kind: da
+    side: neg
+    description: Military demand holds up the AI industry, and losing it causes an economic crisis.
+    aliases: [bubble da, econ da, economy da]
+  - id: escalation-da
+    label: Escalation DA
+    kind: da
+    side: neg
+    description: AI gives leaders time and information that prevent escalation.
+    aliases: [escalation da]
+  - id: nato-da
+    label: NATO DA
+    kind: da
+    side: neg
+    description: Giving up offensive military AI weakens NATO or trust in it.
+    aliases: [nato da]
+
+  # Negative counterplans, topicality and kritiks
+  - id: regulations-cp
+    label: Regulations CP
+    kind: cp
+    side: neg
+    description: Offensive military AI is moral when it is transparent, accountable and verified.
+    aliases: [regulations cp, regulations]
+  - id: consult-researchers-cp
+    label: Consult researchers CP
+    kind: cp
+    side: neg
+    description: Ask AI researchers first and follow their answer.
+    aliases: [consult researchers cp]
+  - id: subsets-t
+    label: T subsets
+    kind: t
+    side: neg
+    description: The affirmative must defend all AI in offensive military operations, not one kind or country.
+    aliases: [t subsets, subsets]
+  - id: immoral-t
+    label: T immoral
+    kind: t
+    side: neg
+    description: The affirmative's meaning of immoral is not the topic's.
+    aliases: [t immoral]
+  - id: framework-t
+    label: T framework
+    kind: t
+    side: neg
+    description: The affirmative must defend the resolution.
+    aliases: [t framework]
+  - id: ld-security-k
+    label: Security K
+    kind: k
+    side: neg
+    description: The affirmative's war scenarios are securitization that justifies violence.
+    aliases: [security k]
+  - id: ld-cap-k
+    label: Cap K
+    kind: k
+    side: neg
+    description: The affirmative leaves capitalism in place; the alternative rejects capitalism, often through Marxist politics.
+    aliases: [marx k, cap k, k cap, capitalism k, k capitalism]
+  - id: disclosure-theory
+    label: Disclosure theory
+    kind: theory
+    side: both
+    description: A debater must post the case, or send a new one, before the round.
+    aliases: [disclosure, disclosure theory, new affs bad, new affs bad theory]
+
+  # Common positions few teams wrote the same way, so no heading reached two teams. The names are
+  # ordinary ones, approved by the coach as aliases on 2026-12-26.
+  - id: cyber-aff
+    label: Cyber aff
+    kind: aff
+    side: aff
+    description: A plan limited to offensive cyber operations.
+    aliases: [cyber aff, cyber ac]
+  - id: innovation-da
+    label: Innovation DA
+    kind: da
+    side: neg
+    description: Military investment in AI drives wider innovation that solves other threats.
+    aliases: [innovation da, da innovation]
+  - id: taiwan-da
+    label: Taiwan DA
+    kind: da
+    side: neg
+    description: AI is needed to deter China from attacking Taiwan.
+    aliases: [taiwan da, da taiwan, china da]
+  - id: advantage-cp
+    label: Advantage CP
+    kind: cp
+    side: neg
+    description: Several planks solve the affirmative's impacts another way, such as safety standards and hotlines.
+    aliases: [advantage cp, adv cp, cp advantage]
+  - id: icj-cp
+    label: ICJ CP
+    kind: cp
+    side: neg
+    description: Ask the International Court of Justice first and follow its ruling.
+    aliases: [icj cp, cp icj, consult icj cp]
+  - id: ukraine-pic
+    label: Ukraine PIC
+    kind: cp
+    side: neg
+    description: Offensive military AI is immoral except when Ukraine uses it.
+    aliases: [ukraine pic, pic ukraine]
+  - id: spec-theory
+    label: Spec theory
+    kind: theory
+    side: neg
+    description: The affirmative must specify a term, such as AI or offensive military operations.
+    aliases: [spec ai, spec omos]
+  - id: disability-k
+    label: Disability K
+    kind: k
+    side: neg
+    description: The affirmative's language and extinction claims are ableist.
+    aliases: [disability k, k disability, ableism k]
+  - id: afropessimism-k
+    label: Afropessimism K
+    kind: k
+    side: neg
+    description: Intelligence and the human rest on antiblackness, which the affirmative repeats.
+    aliases: [afropess k, afropessimism k, k afropess]
+  - id: ld-settler-colonialism-k
+    label: Settler colonialism K
+    kind: k
+    side: neg
+    description: Military AI and the reform of it both extend settler colonialism.
+    aliases: [settler colonialism k, set col k, k set col]
+
+  # Frameworks read on this topic
+  - id: util
+    label: Utilitarianism
+    kind: criterion
+    side: both
+    description: The standard is maximizing expected well-being.
+    aliases: [util, util nc, util fw, utilitarianism]
+  - id: contracts
+    label: Contracts
+    kind: criterion
+    side: neg
+    description: Morality comes only from agreements, and states would not agree to give up these weapons.
+    aliases: [contracts nc]
+  - id: buddhism
+    label: Buddhism
+    kind: criterion
+    side: both
+    description: A Buddhist ethic of interdependence, read by both sides.
+    aliases: [buddhism]

@@ -48,7 +48,7 @@ TRIM: Final = ("--trim-version", "1.0.0")
 CUTS: Final = (*TRIM, "--cuts-only")
 ONE_MODEL: Final = "anthropic.claude-sonnet-4-6__dev__sample-1"
 CUTS_STEM: Final = f"card.select-1.1.0+card.trim-1.0.0__{ONE_MODEL}__cuts"
-MARKED_STEM: Final = f"card.select-1.1.0+card.trim-1.0.0+card.markup-1.1.0__{ONE_MODEL}"
+MARKED_STEM: Final = f"card.select-1.1.0+card.trim-1.0.0+card.markup-2.0.0__{ONE_MODEL}"
 
 
 def _card(first: int, last: int) -> dict[str, Any]:

@@ -106,7 +106,17 @@ def _card(first: int, last: int) -> dict[str, JsonValue]:
 
 
 MARKUP: Final[dict[str, JsonValue]] = {
-    "spans": [{"paragraph": 2, "start_offset": 0, "end_offset": 11, "style": "underline", "purpose": None}],
+    "spans": [
+        {
+            "paragraph": 2,
+            "first_sentence": 1,
+            "last_sentence": 1,
+            "first_word": 1,
+            "last_word": 2,
+            "style": "underline",
+            "purpose": None,
+        }
+    ],
     "rationale": "The marks keep the service itself.",
 }
 

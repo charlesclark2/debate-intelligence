@@ -97,6 +97,17 @@ outside the repository. It shows 8 dev cards and no held-out card:
 
 So 3 cards as they are, 5 after light trimming and none refused. The held-out cards wait for the PM's go.
 
+## The held-out recording stopped partway (2026-12-25)
+
+**It stopped on its own $1.00 cap, with $0.43 spent. Nothing has been run since, and no held-out card has been scored.**
+
+* **Saved:** 12 answers. `ld-007`, `ld-015`, `ld-019`, `pf-001` and `pf-003` are finished. `pf-014`'s first `card.select`
+  answer is saved too: its rationale ran past 1,000 characters, so it needs a repair.
+* **Not asked:** `pf-014`'s repair and markup, and all of `pf-021`, `pf-035`, `policy-002` and `policy-005`.
+* **Why:** the budget guard admits a call only when its worst case fits under the cap. `pf-014`'s article is 132,519
+  characters, so its repair could have cost up to $0.69, and $0.57 was left. The session proposed the $1.00 cap from the
+  expected cost and did not work out that worst case.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->

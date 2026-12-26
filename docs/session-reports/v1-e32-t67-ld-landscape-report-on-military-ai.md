@@ -268,9 +268,20 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Reviewed at `0805040`. Accepted as a partial: ac1 to ac4 hold, and ac5 is the operator's after the merge. The task stays InProgress until then.
+
+* **Dates.** De-extinction ends 2026-12-21 and military AI's range starts 2026-12-29. The snapshot of 2026-12-22 is on military AI only through the three early tournaments.
+* **Policy does not move.** `kantian-ethics` is the only entry of `generic.yaml` that changed, and it names LD only. **De-extinction's old reports stay as they are, but one made again would count more cards under Kant,** which is why it moves to 1.1.0.
+* **Files set apart** are sorted only for an entry that has the key. Without it the report's text is unchanged.
+* **The taxonomy** has 49 positions, 51 with the two shared LD ones, and no heading belongs to two of them.
+* **Names.** The change holds the three tournaments' public names and one spelling, which the topic map needs. No student, team code or account detail is in it. The report names no tournament.
+* **Checked by me:** the branch merges cleanly with dev at `ddb69bf`, and 3,332 related tests pass on the merged copy. The per-entry counts come from the operator's Mac and I did not count them again.
+* **Question 1:** publish with today's words, unless the dry run's `set_apart` is above 15. Then stop, and the PM rules on the words.
+* **Question 2:** yes, the report names none of the three tournaments.
+* **Question 3:** publish without the line on kritikal affs. The PM tells the coach when the report is handed over and files the line as a small task.
+* **Deviation accepted:** the coach's review came before the taxonomy, and its section here was written after it, on an unmerged branch.

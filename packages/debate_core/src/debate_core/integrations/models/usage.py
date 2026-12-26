@@ -37,6 +37,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from debate_core.application.budget import CalendarMonth, Spend, UnreadableUsageLog, local_day
+from debate_core.application.month_spending import ModelMonth
 from debate_core.application.settings import ConfigurationError
 from debate_core.domain.base import UtcDatetime
 
@@ -67,6 +68,9 @@ USAGE_DIRECTORY: Final = "usage"
 MONTH_FILE_MARGIN: Final = timedelta(days=1)
 """How far outside a month's dates its records can be filed. A file is named by the date in this
 machine's zone, and no zone's date is more than a day from Chicago's."""
+
+CLAUDE_API_MODEL_PREFIX: Final = "claude-"
+"""How a model id of the first-party Claude API starts. Bedrock's Claude ids start with `anthropic.`."""
 
 DOCUMENTS_PER_SEARCH_UNIT: Final = 100
 """How many documents one rerank search unit covers: one query over up to 100 documents."""
@@ -438,12 +442,7 @@ class UsageLog:
 
         Raises :class:`~debate_core.application.budget.UnreadableUsageLog` as :meth:`read` does.
         """
-        records = [
-            record
-            for path in self.month_paths(month)
-            for record in self._read_path(path)
-            if CalendarMonth.of(record.recorded_at) == month
-        ]
+        records = self._month_records(month)
         return MonthUsage(
             month=month,
             calls=len(records),
@@ -452,6 +451,33 @@ class UsageLog:
             estimated_cost_usd=sum((record.estimated_cost_usd or 0.0 for record in records), 0.0),
             unpriced_calls=sum(1 for record in records if record.estimated_cost_usd is None),
         )
+
+    def model_month(self, month: CalendarMonth) -> ModelMonth:
+        """`month`'s cost by who bills it: the Claude API's model ids start with `claude-`, Bedrock's do not.
+
+        A missing folder raises :class:`~debate_core.application.budget.UnreadableUsageLog`, unlike a
+        missing day's file: this machine then never logged a call for the environment, or keeps its log
+        somewhere else, and either way nothing here says what was spent (`v1-e05-t27`).
+        """
+        if not self.directory.is_dir():
+            raise UnreadableUsageLog(str(self.directory), "there is no such folder on this machine")
+        records = self._month_records(month)
+        usd = {True: 0.0, False: 0.0}
+        for record in records:
+            usd[record.model_id.startswith(CLAUDE_API_MODEL_PREFIX)] += record.estimated_cost_usd or 0.0
+        return ModelMonth(
+            bedrock_usd=usd[False],
+            claude_api_usd=usd[True],
+            unpriced_calls=sum(1 for record in records if record.estimated_cost_usd is None),
+        )
+
+    def _month_records(self, month: CalendarMonth) -> list[UsageRecord]:
+        return [
+            record
+            for path in self.month_paths(month)
+            for record in self._read_path(path)
+            if CalendarMonth.of(record.recorded_at) == month
+        ]
 
     def spent(self, run_id: str, day: date, month: CalendarMonth) -> Spend:
         """What `run_id`, `day` and `month` have spent, from the lines written so far.

@@ -4,8 +4,8 @@ v1-e02-t05 built the profile mechanism; v1-e01-t09 supplies what the dev and pro
 it. These tests pin three things:
 
 * the **committed** dev and prod profiles and routing files differ where the task spec says they
-  must (data directory, routing file), carry model budgets that make $10 a day and $100 a month with
-  web cuts' share (v1-e05-t21, v1-e05-t22, v1-e42-t09), and both keep the E34 `[caselist] api_enabled`
+  must (data directory, routing file), carry model budgets that make, with web cuts' share and hosting,
+  $400 a month (v1-e05-t27, v1-e42-t09), and both keep the E34 `[caselist] api_enabled`
   gate an operator recorded in them;
 * an installed build picks its environment from its **build channel** when `DEBATE_ENV` is unset,
   and an explicit choice still wins;
@@ -28,7 +28,9 @@ from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.application.settings import (
     BUILTIN_PROFILES,
     DAILY_BUDGET_BACKSTOP_USD,
+    HOSTING_MONTHLY_SHARE_USD,
     MONTHLY_MODEL_BUDGET_CEILING_USD,
+    PLATFORM_MONTHLY_LIMIT_USD,
     Environment,
     environment_for_build_channel,
     find_repository_root,
@@ -70,12 +72,11 @@ def no_dotenv(tmp_path: Path) -> Path:
 # ---------------------------------------------------------------------------------------------
 
 
-def test_the_daily_backstop_is_ten_dollars() -> None:
-    assert DAILY_BUDGET_BACKSTOP_USD == 10.0
-
-
-def test_the_coach_s_monthly_ceiling_is_one_hundred_dollars_in_each_profile() -> None:
-    assert MONTHLY_MODEL_BUDGET_CEILING_USD == 100.0
+def test_the_coach_s_split_of_the_month_and_each_environment_s_daily_backstop() -> None:
+    """Decided 2026-12-25 (v1-e05-t27), written by hand."""
+    assert MONTHLY_MODEL_BUDGET_CEILING_USD == {"dev": 250.0, "prod": 100.0}
+    assert DAILY_BUDGET_BACKSTOP_USD == {"dev": 30.0, "prod": 10.0}
+    assert (HOSTING_MONTHLY_SHARE_USD, PLATFORM_MONTHLY_LIMIT_USD) == (50.0, 400.0)
 
 
 def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and_set_their_budgets(
@@ -88,9 +89,9 @@ def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and
     assert production.storage.data_dir == Path("~/.debate-research/prod").expanduser().absolute()
     assert development.models.routing_file == CONFIG / "model_routing.dev.yaml"
     assert production.models.routing_file == CONFIG / "model_routing.prod.yaml"
-    # The command line's part of each environment's $10 a day and $100 a month: web cuts have the rest
-    # (ADR-0021 (2), v1-e42-t09).
-    assert (development.models.budget_usd_daily, development.models.budget_usd_monthly) == (8.0, 90.0)
+    # The command line's part of each environment's day and month: web cuts have the rest (ADR-0021 (2),
+    # v1-e42-t09).
+    assert (development.models.budget_usd_daily, development.models.budget_usd_monthly) == (28.0, 240.0)
     assert (production.models.budget_usd_daily, production.models.budget_usd_monthly) == (7.0, 70.0)
     assert development.field_sources["models.budget_usd_daily"] == "profile:config/profiles/dev.toml"
     assert development.field_sources["models.budget_usd_monthly"] == "profile:config/profiles/dev.toml"
@@ -99,22 +100,29 @@ def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and
     assert production.field_sources["models.routing_file"] == "profile:config/profiles/prod.toml"
 
 
-@pytest.mark.parametrize("environment", [Environment.DEV, Environment.PROD])
-def test_the_command_line_and_web_cuts_together_get_ten_dollars_a_day_and_a_hundred_a_month(
-    environment: Environment, no_dotenv: Path
+@pytest.mark.parametrize("source", ["committed", "built in"])
+def test_each_environment_s_shares_make_its_figure_and_all_of_them_with_hosting_exactly_400_dollars(
+    source: str, no_dotenv: Path
 ) -> None:
-    """Neither can see what the other spent, so the two fixed shares must add up (ADR-0021 (2))."""
-    committed = load_settings(environment=environment.value, env_file=no_dotenv).models
-    built_in = BUILTIN_PROFILES[environment]["models"]
-    web = WEB_CUT_CAPS[environment.value]
-    totals = (DAILY_BUDGET_BACKSTOP_USD, MONTHLY_MODEL_BUDGET_CEILING_USD)
-
-    for day, month in (
-        (committed.budget_usd_daily, committed.budget_usd_monthly),
-        (built_in["budget_usd_daily"], built_in["budget_usd_monthly"]),
-    ):
+    """The command line and web cuts cannot see what the other spent, so their fixed shares must add up to
+    the environment's day and month (ADR-0021 (2)), and the two months with hosting to the coach's $400."""
+    days: dict[str, float] = {}
+    months: dict[str, float] = {}
+    for environment in (Environment.DEV, Environment.PROD):
+        if source == "committed":
+            models = load_settings(environment=environment.value, env_file=no_dotenv).models
+            day, month = models.budget_usd_daily, models.budget_usd_monthly
+        else:
+            built_in = BUILTIN_PROFILES[environment]["models"]
+            day, month = built_in["budget_usd_daily"], built_in["budget_usd_monthly"]
         assert day is not None and month is not None
-        assert (day + web.team_day_microusd / 1e6, month + web.team_month_microusd / 1e6) == totals
+        web = WEB_CUT_CAPS[environment.value]
+        days[environment.value] = day + web.team_day_microusd / 1e6
+        months[environment.value] = month + web.team_month_microusd / 1e6
+
+    assert sum(months.values()) + HOSTING_MONTHLY_SHARE_USD == 400.0
+    assert months == MONTHLY_MODEL_BUDGET_CEILING_USD
+    assert days == DAILY_BUDGET_BACKSTOP_USD
 
 
 def test_the_daily_override_still_sets_the_backstop_and_the_month_still_accrues(
@@ -128,7 +136,7 @@ def test_the_daily_override_still_sets_the_backstop_and_the_month_still_accrues(
 
     assert settings.models.budget_usd_daily == 20.0
     assert settings.field_sources["models.budget_usd_daily"] == "env:DEBATE_MODELS__BUDGET_USD_DAILY"
-    assert (limits.per_day_usd, limits.per_month_usd) == (20.0, 90.0)
+    assert (limits.per_day_usd, limits.per_month_usd) == (20.0, 240.0)
 
 
 def test_both_routing_files_exist_and_load() -> None:

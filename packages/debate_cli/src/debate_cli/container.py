@@ -161,7 +161,7 @@ from debate_core.application.analytic_texts import AnalyticTextService
 from debate_core.application.article_fetch import ArticleFetch, Closeable
 from debate_core.application.article_service import ArticleService
 from debate_core.application.batch_cut_service import BatchCutService, SpendTally
-from debate_core.application.budget import BudgetRun, RunSpend
+from debate_core.application.budget import BudgetRun, CalendarMonth, RunSpend, UnreadableUsageLog
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.caselist.bucket_run import BucketRun
@@ -245,6 +245,7 @@ from debate_core.application.digest_templates import (
     load_digest_templates,
 )
 from debate_core.application.environment_data_dirs import profile_data_dir
+from debate_core.application.errors import StoreProfileNotConfigured
 from debate_core.application.evidence_profiles import (
     MODEL_PROFILE_SETTING,
     ConfiguredProfile,
@@ -281,11 +282,18 @@ from debate_core.application.landscape_model_stage import (
 )
 from debate_core.application.landscape_run import LandscapeModelMode, LandscapeRunService
 from debate_core.application.landscape_scan import ScanAcceptanceLog
+from debate_core.application.month_spending import (
+    AwsBillReader,
+    MonthNotice,
+    MonthSpendingService,
+    month_notice,
+)
 from debate_core.application.plan_texts import PlanTextService
 from debate_core.application.ports.archive import ArchiveEntry
 from debate_core.application.ports.caller_identity import CallerIdentity
 from debate_core.application.ports.card_edit_log import CardEditEntry
 from debate_core.application.ports.classification_store import NO_MODEL
+from debate_core.application.ports.cut_jobs import CutSpendReader
 from debate_core.application.ports.evidence_store import EvidenceObjectStore, ObjectKey
 from debate_core.application.ports.model_router import ModelRouter, RoutingConfigError
 from debate_core.application.ports.notifier import Notifier, NullNotifier
@@ -994,6 +1002,7 @@ class ServiceContainer:
     def __init__(self, *, settings_loader: Callable[[], Settings] | None = None) -> None:
         self._settings_loader = settings_loader
         self._instances: dict[str, object] = {}
+        self._paid_call_made = False
 
     @property
     def settings_configured(self) -> bool:
@@ -1471,20 +1480,83 @@ class ServiceContainer:
     def usage_log(self) -> UsageLog:
         """This machine's model usage log, `<data dir>/usage/` (`v1-e05-t07`): what `usage` reads, and
         what every real model call a command makes is recorded in and budgeted against. Each record's
-        cost also goes to :meth:`spend_tally`, which a batch of cuts reads per cut."""
+        cost also goes to :meth:`spend_tally`, which a batch of cuts reads per cut, and the first one is
+        why :meth:`month_notice` looks at the month when the command ends."""
         from debate_core.integrations.models.usage import UsageLog, UsageRecord
 
         tally = self.spend_tally()
+
+        container = self
 
         class _TallyingUsageLog(UsageLog):
             """The usage log, which also tells the spend tally what each call it records cost."""
 
             def append(self, record: UsageRecord) -> Path:
+                container._paid_call_made = True
                 written = super().append(record)
                 tally.record(record.estimated_cost_usd)
                 return written
 
         return _TallyingUsageLog.for_data_dir(self.settings.storage.data_dir)
+
+    def month_notice(self) -> MonthNotice | None:
+        """What a command that made a paid call warns of as it ends (`v1-e05-t27`): this environment's month
+        has reached 75% or 90% of its limit. `None` when the command paid for nothing, when no limit is set,
+        and when the log cannot be read, which the budget guard has already refused calls over."""
+        if not self._paid_call_made:
+            return None
+        try:
+            month = self.usage_log().month_usage(CalendarMonth.of(self.clock()()))
+        except UnreadableUsageLog:
+            return None
+        return month_notice(
+            self.settings.environment.value,
+            month.estimated_cost_usd,
+            self.settings.models.budget_usd_monthly,
+        )
+
+    def month_spending(self, aws_profile: str | None) -> MonthSpendingService:
+        """The month so far over both environments, for `usage --month` (`v1-e05-t27`).
+
+        Each environment's usage log is in its own data directory, by its own profile. An override in this
+        shell moves only the environment the command runs as. Cost Explorer is asked, under `aws_profile`,
+        only when one is given: it charges for each request.
+        """
+        return MonthSpendingService(
+            logs={
+                environment.value: functools.partial(self._usage_log_of, environment)
+                for environment in (Environment.DEV, Environment.PROD)
+            },
+            web_cuts={
+                name: functools.partial(self._web_cuts_of, name)
+                for name in (Environment.DEV.value, Environment.PROD.value)
+            },
+            bill=functools.partial(self.aws_bill, aws_profile) if aws_profile is not None else None,
+            clock=self.clock(),
+        )
+
+    def _web_cuts_of(self, environment: str) -> CutSpendReader:
+        profile = _tub_accounts_profile(environment, None)
+        try:
+            return self._tub_cut_jobs(environment, profile)
+        except StoreProfileNotConfigured as error:
+            # The adapter names the `--profile` of the coach's `tub cutting`, which `usage` does not have.
+            raise StoreProfileNotConfigured(
+                profile, hint="set it up as docs/runbooks/evidence-search.md shows"
+            ) from error
+
+    def _usage_log_of(self, environment: Environment) -> UsageLog:
+        from debate_core.integrations.models.usage import UsageLog
+
+        if environment is self.settings.environment:
+            return UsageLog.for_data_dir(self.settings.storage.data_dir)
+        return UsageLog.for_data_dir(profile_data_dir(environment, bundled_config_root=bundled_config_root()))
+
+    def aws_bill(self, aws_profile: str) -> AwsBillReader:
+        """The AWS bill, read under `aws_profile`. Building it asks for nothing; each reading costs $0.02."""
+        from debate_core.integrations.cost_explorer import CostExplorerBill, build_cost_explorer_client
+
+        return CostExplorerBill(build_cost_explorer_client(profile=aws_profile), profile=aws_profile)
 
     def budget_run(self) -> BudgetRun:
         """This command's one budget run (`v1-e08-t17`): every model router the container builds is given

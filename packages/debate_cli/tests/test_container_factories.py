@@ -199,6 +199,7 @@ def arguments(tmp_path: Path) -> dict[str, tuple[object, ...]]:
         "profile: ConfiguredProfile": (ConfiguredProfile("storage.s3.aws_profile", EVERYDAY_PROFILE),),
         "secret_id: str": ("planted-secret",),
         "aws_profile: str | None": (None, EVERYDAY_PROFILE),
+        "aws_profile: str": (EVERYDAY_PROFILE,),
         "backend: CaselistTokenBackend": tuple(CaselistTokenBackend),
         "environment: str": ("test",),
         "user_pool_id: str": ("us-east-1_planted",),

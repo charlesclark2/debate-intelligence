@@ -113,6 +113,7 @@ from datetime import timedelta
 from enum import StrEnum
 from fnmatch import fnmatchcase
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Final, cast
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -143,6 +144,9 @@ from debate_core.domain.prompt_spec import PromptVersion
 __all__ = [
     "BUILTIN_PROFILES",
     "DAILY_BUDGET_BACKSTOP_USD",
+    "HOSTING_MONTHLY_SHARE_USD",
+    "MONTHLY_MODEL_BUDGET_CEILING_USD",
+    "PLATFORM_MONTHLY_LIMIT_USD",
     "EVIDENCE_BUCKET_SUFFIX",
     "ENVIRONMENT_VARIABLE",
     "ENV_NESTED_DELIMITER",
@@ -281,11 +285,11 @@ OPENCASELIST_API_BASE_URL: Final = "https://api.opencaselist.com/v1"
 LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "localhost", "::1"})
 """The host names an endpoint on this machine may be spelled with."""
 
-DAILY_BUDGET_BACKSTOP_USD: Final = 10.0
-"""The most one environment's models may cost in a day, in USD: the command line and web cuts together.
+DAILY_BUDGET_BACKSTOP_USD: Final[Mapping[str, float]] = MappingProxyType({"dev": 30.0, "prod": 10.0})
+"""The most each environment's models may cost in a day, in USD: the command line and web cuts together.
 
 Neither can see what the other spent, so each has a fixed share (ADR-0021 (2), v1-e42-t09): web cuts'
-is `WEB_CUT_CAPS`, $2 in dev and $3 in prod, and the command line's is `models.budget_usd_daily`, $8 and
+is `WEB_CUT_CAPS`, $2 in dev and $3 in prod, and the command line's is `models.budget_usd_daily`, $28 and
 $7. `test_settings_environments.py` checks that the committed and built-in profiles make exactly this.
 
 A day may spend what its month has accrued (`models.budget_usd_monthly` x d / N, the BudgetGuard's
@@ -296,15 +300,27 @@ or a higher one, through `DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine,
 where it came from.
 """
 
-MONTHLY_MODEL_BUDGET_CEILING_USD: Final = 100.0
-"""The coach's ceiling on model spend in each environment, in USD a calendar month (2026-12-03).
+MONTHLY_MODEL_BUDGET_CEILING_USD: Final[Mapping[str, float]] = MappingProxyType({"dev": 250.0, "prod": 100.0})
+"""Each environment's part of :data:`PLATFORM_MONTHLY_LIMIT_USD` for models, in USD a calendar month.
 
 The command line and web cuts share it as they share the day (:data:`DAILY_BUDGET_BACKSTOP_USD`): web
-cuts have $10 of it in dev and $30 in prod, and `models.budget_usd_monthly` is the rest, $90 and $70.
+cuts have $10 of it in dev and $30 in prod, and `models.budget_usd_monthly` is the rest, $240 and $70.
 That setting holds a month to it, in America/Chicago (v1-e05-t15), and a day to what it has accrued by
-then (v1-e05-t22). The account's total is two environments' worth, $200, and that is what the AWS
-Budgets alarm (v1-e05-t16) watches: what AWS bills, which no one machine's usage log can see.
+then (v1-e05-t22). The two together, $350, are what the AWS Budgets model alarm (v1-e05-t16) watches:
+what AWS bills, which no one machine's usage log can see. Claude API charges are on no AWS bill.
 """
+
+HOSTING_MONTHLY_SHARE_USD: Final = 50.0
+"""What is kept of :data:`PLATFORM_MONTHLY_LIMIT_USD` for hosting on AWS, in USD a month (v1-e05-t27).
+
+A plan, not a stop: nothing refuses hosting. `usage --month --aws` shows the month so far against it. If
+hosting turns out dearer, dev's models get less and the $400 stays.
+"""
+
+PLATFORM_MONTHLY_LIMIT_USD: Final = 400.0
+"""The coach's limit on everything together, in USD a month (decided 2026-12-25, v1-e05-t27): both
+environments' models, web cuts included, and hosting. `test_settings_environments.py` checks that they
+make exactly this."""
 
 RESERVED_SETTING_PATTERNS: Final = ("providers.*_api_key", "providers.*_token")
 """Settings names this build keeps for settings a newer build may add (`v1-e41-t01`), as dotted globs.
@@ -1368,7 +1384,7 @@ class ModelSettings(SettingsGroup):
             "unset is no limit. Enforced by the BudgetGuard (debate_core.application.budget, "
             "v1-e05-t07) against the day's usage log, beside the month-to-date allowance that "
             "budget_usd_monthly sets: a day may spend what the month has accrued, but never more "
-            "than this (v1-e05-t22). Dev's is $8 and prod's $7. With a limit, a model with no price "
+            "than this (v1-e05-t22). Dev's is $28 and prod's $7. With a limit, a model with no price "
             "in config/model_pricing.yaml is refused rather than treated as free."
         ),
     )
@@ -1759,8 +1775,8 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             },
             "models": {
                 "routing_file": Path("config/model_routing.dev.yaml"),
-                "budget_usd_daily": 8.0,
-                "budget_usd_monthly": 90.0,
+                "budget_usd_daily": 28.0,
+                "budget_usd_monthly": 240.0,
             },
         },
         Environment.PROD: {

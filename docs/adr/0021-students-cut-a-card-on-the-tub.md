@@ -190,6 +190,10 @@ in dev, $8 and $90. The two can then never pass $10 and $100 together, though ne
 ledger. The month-to-date allowance does not apply to the web's slice: on the first of a month it would be
 about $1, enough for one job, and the $3 day already limits a runaway.
 
+*Amended 2026-12-26 (`v1-e05-t27`, the coach's decision of 2026-12-25).* The whole platform has $400 a month.
+Dev's figure is now $250 a month and $30 a day, so its command line has $240 and $28. The web's slices, the
+caps above and all of prod's figures stay as they are.
+
 **What a student sees:**
 
 | Situation | Message |

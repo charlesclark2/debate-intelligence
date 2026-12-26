@@ -1,12 +1,12 @@
-"""The model spend budget's plan check, run on synthetic plans (`v1-e05-t16`; $200 since `v1-e05-t21`).
+"""The budgets' plan check, run on synthetic plans (`v1-e05-t16`; the $400 month since `v1-e05-t27`).
 
 `docs/runbooks/aws-account-baseline.md` checks the organization root's plan in `terraform show
--json`'s shape before the PM reads it: `MODELBUDGETPLAN` prints `PLAN OK` only for one change, the
-budget updated in place (moved into `modules/model_spend_budget` the first time), with the coach's
-limit, notices and filter, and nothing else in the root changed, so no permission set or account
-assignment. The code is read out of the runbook, between its heredoc markers, and run as the
+-json`'s shape before the PM reads it: `MODELBUDGETPLAN` prints `PLAN OK` only for the model budget
+updated in place and the whole account's budget created, each with the coach's limit, notices and
+filter, both hosting budgets at $25, and nothing else in the root changed, so no permission set or
+account assignment. The code is read out of the runbook, between its heredoc markers, and run as the
 operator runs it (`python3 -I -` with the plan's JSON as its argument), so a change to the runbook is
-what is tested.
+what is tested. So is `HOSTINGFIGURES`, which sets the two hosting figures in the untracked tfvars.
 
 Every plan here is written by hand: no account, no real address, nothing from a real plan.
 """
@@ -26,15 +26,18 @@ import pytest
 
 RUNBOOK = Path(__file__).resolve().parents[2] / "docs" / "runbooks" / "aws-account-baseline.md"
 ADDRESS: Final = "module.model_spend_budget.aws_budgets_budget.model_spend"
+ACCOUNT: Final = "aws_budgets_budget.account_monthly"
+DEV: Final = 'aws_budgets_budget.environment_monthly["dev"]'
+PROD: Final = 'aws_budgets_budget.environment_monthly["prod"]'
 COACH: Final = ["coach@example.org"]
 
 Plan = dict[str, Any]
 
 
-def check_code() -> str:
-    """The Python between `<<'MODELBUDGETPLAN'` and its closing line in the runbook."""
+def check_code(marker: str = "MODELBUDGETPLAN") -> str:
+    """The Python between `<<'<marker>'` and its closing line in the runbook."""
     text = RUNBOOK.read_text(encoding="utf-8")
-    [found] = re.findall(r"<<'MODELBUDGETPLAN'\n(.*?)\nMODELBUDGETPLAN\n", text, flags=re.DOTALL)
+    [found] = re.findall(rf"<<'{marker}'\n(.*?)\n{marker}\n", text, flags=re.DOTALL)
     return found
 
 
@@ -73,7 +76,7 @@ def budget_after() -> dict[str, object]:
     return {
         "name": "debate-shared-bedrock-monthly",
         "budget_type": "COST",
-        "limit_amount": "200",
+        "limit_amount": "350",
         "limit_unit": "USD",
         "time_unit": "MONTHLY",
         "cost_filter": [
@@ -97,11 +100,31 @@ def budget_after() -> dict[str, object]:
             },
         ],
         "notification": [
-            notice("ACTUAL", 100),
-            notice("ACTUAL", 160),
-            notice("ACTUAL", 200),
-            notice("FORECASTED", 200),
+            notice("ACTUAL", 262.5),
+            notice("ACTUAL", 315),
+            notice("ACTUAL", 350),
+            notice("FORECASTED", 350),
         ],
+    }
+
+
+def account_after() -> dict[str, object]:
+    return {
+        "name": "debate-shared-account-monthly",
+        "budget_type": "COST",
+        "limit_amount": "400",
+        "limit_unit": "USD",
+        "time_unit": "MONTHLY",
+        "cost_filter": [],
+        "notification": [notice("ACTUAL", 300), notice("ACTUAL", 360), notice("FORECASTED", 400)],
+    }
+
+
+def hosting(address: str, limit: str, actions: list[str]) -> dict[str, object]:
+    return {
+        "address": address,
+        "type": "aws_budgets_budget",
+        "change": {"actions": actions, "after": {"limit_amount": limit}},
     }
 
 
@@ -109,17 +132,22 @@ def unchanged(address: str, resource_type: str) -> dict[str, object]:
     return {"address": address, "type": resource_type, "change": {"actions": ["no-op"]}}
 
 
-def first_apply_plan() -> Plan:
-    """The first apply: the v1-e29-t01 budget moved into the module and updated in place."""
+def the_plan() -> Plan:
+    """The apply of 2026-12: the model budget and prod's hosting updated, the account's budget created."""
     return {
         "resource_changes": [
             {
                 "address": ADDRESS,
-                "previous_address": "aws_budgets_budget.bedrock_monthly",
                 "type": "aws_budgets_budget",
                 "change": {"actions": ["update"], "before": {}, "after": budget_after()},
             },
-            unchanged('aws_budgets_budget.environment_monthly["dev"]', "aws_budgets_budget"),
+            {
+                "address": ACCOUNT,
+                "type": "aws_budgets_budget",
+                "change": {"actions": ["create"], "before": None, "after": account_after()},
+            },
+            hosting(DEV, "25", ["no-op"]),
+            hosting(PROD, "25", ["update"]),
             unchanged("aws_ssoadmin_permission_set.maintainer", "aws_ssoadmin_permission_set"),
             unchanged(
                 'aws_ssoadmin_account_assignment.maintainer["mock-maintainer"]',
@@ -134,14 +162,14 @@ def first_apply_plan() -> Plan:
     }
 
 
-def budget_change(plan: Plan) -> dict[str, Any]:
-    [change] = [c for c in plan["resource_changes"] if c["address"] == ADDRESS]
+def change_at(plan: Plan, address: str = ADDRESS) -> dict[str, Any]:
+    [change] = [c for c in plan["resource_changes"] if c["address"] == address]
     return change
 
 
-def edit_after(edit: Callable[[dict[str, Any]], None]) -> Callable[[Plan], None]:
+def edit_after(edit: Callable[[dict[str, Any]], None], address: str = ADDRESS) -> Callable[[Plan], None]:
     def mutate(plan: Plan) -> None:
-        edit(budget_change(plan)["change"]["after"])
+        edit(change_at(plan, address)["change"]["after"])
 
     return mutate
 
@@ -151,30 +179,19 @@ def edit_after(edit: Callable[[dict[str, Any]], None]) -> Callable[[Plan], None]
 # ------------------------------------------------------------------------------------------------
 
 
-def test_the_first_apply_s_plan_is_ok(tmp_path: Path) -> None:
-    assert run_check(first_apply_plan(), tmp_path) == (
-        "PLAN OK: one change, module.model_spend_budget.aws_budgets_budget.model_spend updated in place"
-        " (moved from aws_budgets_budget.bedrock_monthly); 200 USD a month; notices at 100, 160 and 200"
-        " actual and 200 forecast, to 1 address(es); filter of 4 services and 4 usage types;"
+def test_the_plan_is_ok(tmp_path: Path) -> None:
+    assert run_check(the_plan(), tmp_path) == (
+        "PLAN OK: the model budget updated in place, 350 USD a month, notices at 262.5, 315 and 350 actual"
+        " and 350 forecast; the account budget created, 400 USD a month with no filter, notices at 300 and"
+        " 360 actual and 400 forecast; both to 1 address(es); hosting 25 USD in dev and 25 in prod;"
         " permission set or assignment changes: 0"
     )
 
 
-def test_a_later_plan_with_the_budget_already_in_the_module_is_ok(tmp_path: Path) -> None:
-    plan = first_apply_plan()
-    del budget_change(plan)["previous_address"]
-
-    assert run_check(plan, tmp_path).startswith(
-        f"PLAN OK: one change, {ADDRESS} updated in place (already in the module);"
-    )
-
-
 def test_amounts_aws_writes_as_decimals_are_the_same_amounts(tmp_path: Path) -> None:
-    plan = first_apply_plan()
-    after = budget_change(plan)["change"]["after"]
-    after["limit_amount"] = "200.0"
-    for planned in after["notification"]:
-        planned["threshold"] = float(planned["threshold"])
+    plan = the_plan()
+    for address, amount in ((ADDRESS, "350.0"), (ACCOUNT, "400.0"), (DEV, "25.0"), (PROD, "25.0")):
+        change_at(plan, address)["change"]["after"]["limit_amount"] = amount
 
     assert run_check(plan, tmp_path).startswith("PLAN OK: ")
 
@@ -193,28 +210,11 @@ def add_change(address: str, resource_type: str, actions: list[str]) -> Callable
     return mutate
 
 
-def set_actions(actions: list[str]) -> Callable[[Plan], None]:
+def set_actions(actions: list[str], address: str = ADDRESS) -> Callable[[Plan], None]:
     def mutate(plan: Plan) -> None:
-        budget_change(plan)["change"]["actions"] = actions
+        change_at(plan, address)["change"]["actions"] = actions
 
     return mutate
-
-
-def created_and_old_destroyed(plan: Plan) -> None:
-    change = budget_change(plan)
-    del change["previous_address"]
-    change["change"]["actions"] = ["create"]
-    plan["resource_changes"].append(
-        {
-            "address": "aws_budgets_budget.bedrock_monthly",
-            "type": "aws_budgets_budget",
-            "change": {"actions": ["delete"]},
-        }
-    )
-
-
-def moved_from_elsewhere(plan: Plan) -> None:
-    budget_change(plan)["previous_address"] = 'aws_budgets_budget.environment_monthly["prod"]'
 
 
 def drop_forecast(after: dict[str, Any]) -> None:
@@ -222,8 +222,8 @@ def drop_forecast(after: dict[str, Any]) -> None:
 
 
 def the_old_notices(after: dict[str, Any]) -> None:
-    """The $100 budget's notices (v1-e05-t16): $50, $80 and $100 actual, $100 forecast."""
-    for planned, value in zip(after["notification"], (50, 80, 100, 100), strict=True):
+    """The $200 budget's notices (v1-e05-t21): $100, $160 and $200 actual, $200 forecast."""
+    for planned, value in zip(after["notification"], (100, 160, 200, 200), strict=True):
         planned["threshold"] = value
 
 
@@ -286,29 +286,47 @@ REFUSED: Final[dict[str, tuple[Callable[[Plan], None], str]]] = {
         'other changes: aws_ssoadmin_account_assignment.maintainer["someone"] create',
     ),
     "another budget changed": (
-        add_change('aws_budgets_budget.environment_monthly["prod"]', "aws_budgets_budget", ["update"]),
-        "other changes: ",
+        add_change("aws_budgets_budget.something_else", "aws_budgets_budget", ["update"]),
+        "other changes: aws_budgets_budget.something_else update",
     ),
-    "the budget replaced": (
+    "the model budget replaced": (
         set_actions(["delete", "create"]),
-        "the budget is delete/create, not updated in place",
+        "the model budget: delete/create, not update",
     ),
-    "the moved block missing": (
-        created_and_old_destroyed,
-        "other changes: aws_budgets_budget.bedrock_monthly delete",
+    "the account's budget not created": (
+        set_actions(["no-op"], ACCOUNT),
+        "the account budget: no-op, not create",
     ),
-    "the budget moved from another budget": (moved_from_elsewhere, "the budget moves from "),
+    "the account's budget at $350": (
+        edit_after(set_key("limit_amount", "350"), ACCOUNT),
+        "the account budget: the limit is 350, not 400",
+    ),
+    "the account's budget filtered to our tag": (
+        edit_after(project_tag_back, ACCOUNT),
+        "the account budget: the filter is ",
+    ),
+    "the account's $300 notice at $320": (
+        edit_after(threshold(0, 320), ACCOUNT),
+        "the account budget: the notices are ",
+    ),
+    "prod's hosting still at $50": (
+        edit_after(set_key("limit_amount", "50"), PROD),
+        'aws_budgets_budget.environment_monthly["prod"]: the limit is 50, not 25',
+    ),
+    "dev's hosting budget destroyed": (
+        set_actions(["delete"], DEV),
+        'aws_budgets_budget.environment_monthly["dev"] is delete',
+    ),
     "the budget renamed": (
         edit_after(set_key("name", "debate-shared-model-monthly")),
-        "the budget is named ",
+        "the model budget is named ",
     ),
     "a daily budget": (edit_after(set_key("time_unit", "DAILY")), "not a monthly cost budget"),
-    "the old $40 limit": (edit_after(set_key("limit_amount", "40")), "the limit is 40, not 200"),
-    "the old $100 limit": (edit_after(set_key("limit_amount", "100")), "the limit is 100, not 200"),
-    "the old notices at $50, $80 and $100": (edit_after(the_old_notices), "the notices are "),
+    "the old $200 limit": (edit_after(set_key("limit_amount", "200")), "the limit is 200, not 350"),
+    "the old notices at $100, $160 and $200": (edit_after(the_old_notices), "the notices are "),
     "the forecast notice dropped": (edit_after(drop_forecast), "the notices are "),
-    "the $160 notice at $150": (edit_after(threshold(1, 150)), "the notices are "),
-    "the forecast at $160": (edit_after(threshold(3, 160)), "the notices are "),
+    "the $315 notice at $300": (edit_after(threshold(1, 300)), "the notices are "),
+    "the forecast at $315": (edit_after(threshold(3, 315)), "the notices are "),
     "notices as percentages": (edit_after(as_percentages), "the notices are "),
     "a model service missing": (
         edit_after(filter_values("Service", lambda values: values[:-1])),
@@ -337,7 +355,7 @@ REFUSED: Final[dict[str, tuple[Callable[[Plan], None], str]]] = {
 def test_a_plan_that_differs_is_not_ok_and_says_why(
     mutate: Callable[[Plan], None], reason: str, tmp_path: Path
 ) -> None:
-    plan = copy.deepcopy(first_apply_plan())
+    plan = copy.deepcopy(the_plan())
     mutate(plan)
 
     line = run_check(plan, tmp_path)
@@ -347,17 +365,46 @@ def test_a_plan_that_differs_is_not_ok_and_says_why(
 
 
 def test_a_plan_without_the_budget_is_not_ok(tmp_path: Path) -> None:
-    plan = first_apply_plan()
+    plan = the_plan()
     plan["resource_changes"] = [c for c in plan["resource_changes"] if c["address"] != ADDRESS]
 
     assert run_check(plan, tmp_path) == (
-        "PLAN NOT OK: the budget is changed 0 times, not once | permission set or assignment changes: 0"
+        "PLAN NOT OK: the model budget: missing, not update | permission set or assignment changes: 0"
     )
 
 
 def test_the_check_prints_no_address(tmp_path: Path) -> None:
     for mutate, _ in [(lambda plan: None, ""), *REFUSED.values()]:
-        plan = copy.deepcopy(first_apply_plan())
+        plan = copy.deepcopy(the_plan())
         mutate(plan)
 
         assert "@" not in run_check(plan, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("before", "replaced"),
+    [
+        ('owner = "x"\nmonthly_budget_usd = {\n  dev  = 25\n  prod = 50\n}\naws_region = "r"\n', 1),
+        ('owner = "x"\nmonthly_budget_usd = { dev = 25, prod = 50 }\naws_region = "r"\n', 1),
+        ('owner = "x"\naws_region = "r"\n', 0),
+    ],
+    ids=["written over lines", "written on one line", "never set"],
+)
+def test_the_tfvars_block_leaves_one_25_and_25_and_every_other_line(
+    before: str, replaced: int, tmp_path: Path
+) -> None:
+    tfvars = tmp_path / "terraform.tfvars"
+    tfvars.write_text(before, encoding="utf-8")
+
+    ran = subprocess.run(
+        [sys.executable, "-I", "-", str(tfvars)],
+        input=check_code("HOSTINGFIGURES"),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert ran.stdout == f"monthly_budget_usd: {replaced} block(s) replaced by dev 25, prod 25\n"
+    assert tfvars.read_text(encoding="utf-8") == (
+        'owner = "x"\naws_region = "r"\n\nmonthly_budget_usd = {\n  dev  = 25\n  prod = 25\n}\n'
+    )

@@ -354,7 +354,7 @@ def test_version_does_not_load_settings(monkeypatch: pytest.MonkeyPatch) -> None
 
 @pytest.mark.parametrize(
     ("environment", "daily", "monthly"),
-    [("dev", 8.0, 90.0), ("prod", 7.0, 70.0)],
+    [("dev", 28.0, 240.0), ("prod", 7.0, 70.0)],
 )
 def test_the_committed_dev_and_prod_profiles_differ_in_config_show(
     environment: str, daily: float, monthly: float, monkeypatch: pytest.MonkeyPatch

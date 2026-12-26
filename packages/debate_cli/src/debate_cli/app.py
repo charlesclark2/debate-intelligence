@@ -35,6 +35,7 @@ from debate_cli.context import CliContext, command_name
 from debate_cli.exit_codes import ExitCode
 from debate_cli.installation import incomplete_installation_failure
 from debate_cli.output import CliOutput, CommandFailure, OutputMode
+from debate_cli.presenters.month_spending_presenter import month_notice_line
 from debate_core.application.errors import DomainError
 from debate_core.application.settings import (
     MISSING_WORKING_FOLDER_WARNING,
@@ -112,6 +113,8 @@ class DebateResearchGroup(TyperGroup):
             # path on this machine, so the traceback above is the only place it is printed
             # (v1-e01-t25, CommandFailure.from_exception).
             raise self._reported(ctx, exception) from exception
+        finally:
+            _note_the_month(ctx)
 
     def _incomplete_installation(
         self, ctx: Any, message: str, hint: str, details: dict[str, str]
@@ -251,6 +254,17 @@ def _cli_of(ctx: Any) -> CliContext | None:
     """The run's :class:`CliContext`, or `None` if the root callback has not built it yet."""
     obj = getattr(ctx, "obj", None)
     return obj if isinstance(obj, CliContext) else None
+
+
+def _note_the_month(ctx: Any) -> None:
+    """Warn on stderr, after a command that made a paid call, that the month is near its limit.
+
+    However the command ended, and never how: the exit code and `--json`'s stdout are already decided.
+    """
+    cli = _cli_of(ctx)
+    notice = cli.services.month_notice() if cli is not None else None
+    if cli is not None and notice is not None:
+        cli.output.note(month_notice_line(notice))
 
 
 def _output_of(ctx: Any) -> CliOutput:

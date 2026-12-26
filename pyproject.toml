@@ -180,6 +180,7 @@ type = "forbidden"
 # the PR that creates it. `integrations.bedrock` (v1-e05-t02-bedrock-adapter) is the other adapter
 # allowed the SDK, so it is not listed; it is on the httpx and lxml lists below instead. So are the
 # student search pilot's three (v1-e39-t05): `cognito`, `cloudwatch_audit` and `parameter_store`.
+# `cost_explorer` (v1-e05-t27) is allowed it too, for `usage --month --aws`.
 #
 # `debate_api` left this list in v1-e39-t05, as ADR-0019 (Where the code goes) decided: its
 # composition root builds the pilot's Cognito, audit and parameter adapters, so it is held to the
@@ -230,6 +231,7 @@ source_modules = [
     "debate_core.integrations.bedrock",
     "debate_core.integrations.cognito",
     "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.cost_explorer",
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
@@ -260,6 +262,7 @@ source_modules = [
     "debate_core.integrations.bedrock",
     "debate_core.integrations.cognito",
     "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.cost_explorer",
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
@@ -292,6 +295,7 @@ source_modules = [
     "debate_core.integrations.bedrock",
     "debate_core.integrations.cognito",
     "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.cost_explorer",
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
@@ -357,6 +361,7 @@ source_modules = [
     "debate_core.integrations.s3",
     "debate_core.integrations.cognito",
     "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.cost_explorer",
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
@@ -407,6 +412,7 @@ source_modules = [
     "debate_core.integrations.file_streaming",
     "debate_core.integrations.cognito",
     "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.cost_explorer",
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
@@ -478,6 +484,7 @@ source_modules = [
     "debate_core.integrations.bedrock",
     "debate_core.integrations.cognito",
     "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.cost_explorer",
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",
@@ -524,6 +531,7 @@ source_modules = [
     "debate_core.integrations.bedrock",
     "debate_core.integrations.cognito",
     "debate_core.integrations.cloudwatch_audit",
+    "debate_core.integrations.cost_explorer",
     "debate_core.integrations.parameter_store",
     "debate_core.integrations.secrets_manager",
     "debate_core.integrations.sns",

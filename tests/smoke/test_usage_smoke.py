@@ -97,8 +97,8 @@ def test_usage_adds_up_a_days_log_by_prompt_and_model(installed_cli: InstalledCl
 def test_usage_shows_the_dev_profile_s_backstop_and_what_the_month_had_accrued(
     installed_cli: InstalledCli,
 ) -> None:
-    """The bundled dev profile: $8 a day and $90 a month (v1-e42-t09). By the end of 17
-    September, day 17 of 30, $90 x 17/30 = $51 had accrued. It is a past day, so no remainder."""
+    """The bundled dev profile: $28 a day and $240 a month (v1-e05-t27). By the end of 17
+    September, day 17 of 30, $240 x 17/30 = $136 had accrued. It is a past day, so no remainder."""
     write_day(installed_cli)
 
     data = installed_cli.run("--json", "usage", "--date", DAY).envelope()["data"]
@@ -106,9 +106,9 @@ def test_usage_shows_the_dev_profile_s_backstop_and_what_the_month_had_accrued(
 
     assert isinstance(data, dict)
     assert data["limits"] == {
-        "daily_usd": 8.0,
-        "monthly_usd": 90.0,
-        "accrued_usd": pytest.approx(51.0),
+        "daily_usd": 28.0,
+        "monthly_usd": 240.0,
+        "accrued_usd": pytest.approx(136.0),
         "accrued_through": DAY,
         "daily_remaining_usd": None,
         "monthly_remaining_usd": None,
@@ -116,8 +116,29 @@ def test_usage_shows_the_dev_profile_s_backstop_and_what_the_month_had_accrued(
     }
     assert table.exit_code == 0, table.output
     rows = [" ".join(line.replace("│", " ").split()) for line in table.stdout.splitlines()]
-    assert "Daily backstop 8.0000" in rows
-    assert "Accrued by 2026-09-17 (day 17 of 30) 51.0000" in rows
+    assert "Daily backstop 28.0000" in rows
+    assert "Accrued by 2026-09-17 (day 17 of 30) 136.0000" in rows
+
+
+def test_usage_month_reads_what_this_machine_has_and_never_shows_the_rest_as_zero(
+    installed_cli: InstalledCli,
+) -> None:
+    """A scratch home as dev: its own log is there with nothing this month, prod's folder is not, no AWS
+    profile is set up, and the bill is not asked for."""
+    write_day(installed_cli)
+
+    run = installed_cli.run("--json", "usage", "--month", env={"DEBATE_ENV": "dev"})
+
+    assert run.exit_code == 0, run.output
+    data = run.envelope()["data"]
+    assert isinstance(data, dict)
+    assert (data["limit_usd"], data["total_usd"], data["complete"]) == (400.0, 0.0, False)
+    dev, prod = data["command_line"]
+    assert (dev["share_usd"], dev["claude_api_usd"], dev["not_read"]) == (240.0, 0.0, None)
+    assert (prod["share_usd"], prod["claude_api_usd"]) == (70.0, None)
+    assert "no such folder" in prod["not_read"]["reason"]
+    assert [part["spent_usd"] for part in data["web_cuts"]] == [None, None]
+    assert data["hosting"]["tagged_usd"] is None
 
 
 def test_usage_refuses_a_date_that_is_not_one(installed_cli: InstalledCli) -> None:

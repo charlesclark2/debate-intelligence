@@ -173,7 +173,7 @@ spec:
         --aws`. The report says whether hosting is inside $50 and whether billed and logged
         model spend agree, with no billed amount (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -117,17 +117,19 @@ uv run --frozen --project <worktree> <command>
 
 ## The Console spend limit
 
-The tool caps its own spend: the BudgetGuard refuses a call once `models.budget_usd_monthly` ($90 in dev,
-a calendar month in America/Chicago) or `models.budget_usd_daily` ($8 a day in dev) would be passed
+The tool caps its own spend: the BudgetGuard refuses a call once `models.budget_usd_monthly` ($240 in dev,
+a calendar month in America/Chicago) or `models.budget_usd_daily` ($28 a day in dev) would be passed
 ([how to raise the day's for one command](../process/branching-and-environments.md#the-v1-cli-channels-dev-pre-releases-and-stable-releases),
 under "Model spend"). Only dev's routes use this provider. On `anthropic_api` the Claude Console's spend limit is the second cap, the one that holds
 even if the tool's own were wrong.
 
-Set the Console's monthly spend limit, for the organization or the key's workspace, to **$90**, to
-match `budget_usd_monthly` in `config/profiles/dev.toml`. It was $100 until `v1-e42-t09` gave web cuts
-$10 of dev's month; web cuts run on Bedrock and never reach the Console. If the profile's figure changes, change
-the Console's in the same week. The AWS Budgets alarm does not see these charges, because the Claude
-API bills the Console account, not AWS.
+Set the Console's monthly spend limit, for the organization or the key's workspace, to **$240**, to
+match `budget_usd_monthly` in `config/profiles/dev.toml` (`v1-e05-t27`). That leaves out the $10 of dev's
+$250 month that web cuts have: they run on Bedrock and never reach the Console. The Console refuses calls
+above its own limit whatever the profile says. If the profile's figure changes, change
+the Console's in the same week. No AWS Budgets alarm sees these charges, the whole account's $400
+budget included, because the Claude API bills the Console account, not AWS. `debate-research usage --month`
+shows our own estimate of them; the Console holds the real figure.
 
 ## Prices
 

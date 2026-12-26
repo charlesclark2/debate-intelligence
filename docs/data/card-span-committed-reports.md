@@ -16,6 +16,11 @@ reproduced. None is compared with a version 2 report, whose name holds `__golden
 `tests/evals/card_spans/test_golden_versions.py` fails if a committed report names a set or a split that is
 not listed.
 
+**All 59 were made before long explanations were shortened** (v1-e09-t62). Such an answer was repaired then and is kept
+now. Each of these reports names no rule (`run.long_explanations`), so `--as-recorded` repairs those answers as its run
+did, and the 34 still reproduce. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
+when it kept any, and never writes over one of them.
+
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
 
 * **The schema is in the key.** A `model.repair` call carries the failed answer's whole JSON schema

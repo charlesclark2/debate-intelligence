@@ -143,6 +143,19 @@ answer"); that card then needs recording, under the held-out rule below.
 [`versions.json`](../../tests/evals/card_spans/golden_sets/versions.json) does not list, and never writes over
 a report of another version (v1-e09-t37).
 
+**A report says how it treated an answer that was only too long.** Since v1-e09-t62 an answer of `card.select` or
+`card.markup` whose one fault is an explanation over 1,000 characters is kept, and code shortens the explanation.
+Before, it was repaired: a second call that chose the evidence afresh.
+
+* The report's `run.long_explanations` names the rule's revision and counts those answers. A report with no such key was
+  made before the rule. Both are replayed as they were made by `--as-recorded`.
+* A report that kept any is named `<name>__explanations-shortened`, before any `__sample-N`. No replay writes over a
+  report made the other way.
+* **The comparison says so when its two reports differ in this,** with both counts, and when a report was not made with the
+  checkout's revision. It is a note under the table and fails nothing, so read it before crediting a prompt with a change in score.
+* Changing what the rule keeps or how it shortens raises `LONG_EXPLANATION_REVISION`, in
+  `debate_core/evidence/explanations.py` and in `scripts/compare_evals.py`. A test ties the two.
+
 Before committing, check that every string value in the report is an ID, enum, digest, version or
 date, as v1-e09-t03 did. Then commit the `.json` and the `.md`, and name the `.json` in
 `config/promoted.yaml`.

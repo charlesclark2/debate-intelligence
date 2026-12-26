@@ -385,17 +385,18 @@ async def test_an_answer_saved_before_the_rule_is_kept_on_replay_and_its_file_is
     assert [path.read_bytes() for path in tmp_path.rglob("*.json")] == [before]
 
 
+CUT_OFF: Final = {"loc": [], "type": "unfinished_answer", "msg": "the model stopped with 'max_tokens'"}
+
+
+@pytest.mark.parametrize("problems", [[CUT_OFF], [TOO_LONG, CUT_OFF]], ids=["alone", "beside-the-length"])
 async def test_a_saved_answer_cut_off_at_the_token_limit_still_goes_to_its_repair(
-    registry: PromptRegistry, loaded: LoadedSnapshot, tmp_path: Path
+    registry: PromptRegistry, loaded: LoadedSnapshot, tmp_path: Path, problems: list[Any]
 ) -> None:
-    """Its own problem is replayed as recorded, though its explanation is too long as well."""
-    saved = await _save_as_before_the_rule(
-        tmp_path, await _first_request(registry, loaded), _selection(rationale=LONG)
-    )
+    """Its recorded problems are replayed as recorded, though its explanation is too long as well."""
+    asked = await _first_request(registry, loaded)
+    saved = await _save_as_before_the_rule(tmp_path, asked, _selection(rationale=LONG))
     document = json.loads(saved.read_text(encoding="utf-8"))
-    document["response"]["problems"] = [
-        {"loc": [], "type": "unfinished_answer", "msg": "the model stopped with 'max_tokens'"}
-    ]
+    document["response"]["problems"] = problems
     saved.write_text(json.dumps(document), encoding="utf-8")
 
     with pytest.raises(MissingFixtureError, match="model.repair"):

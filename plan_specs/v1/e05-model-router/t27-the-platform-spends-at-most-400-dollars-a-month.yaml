@@ -1,0 +1,201 @@
+# TASK v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month - The platform plans to spend at most $400 a month in all, and one report shows the month so far against it
+# Epic: E05 Model Router & Structured LLM Contracts | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+  annotations:
+    debate/title: "The platform plans to spend at most $400 a month in all, and one report shows the month so far against it"
+spec:
+  # Filed by the PM, 2026-12-25, from the coach's decision of 2026-12-25: track the spending, and
+  # keep it at or under $400 a month in total. The PM reads "total" as all of the platform: model
+  # calls in dev and prod, through Bedrock and the Claude API, and the AWS bill.
+  description: >-
+    **The split adds up to $400.** Dev's models get $250 a month with a $30 daily backstop.
+    Prod's get $100 a month and keep $10 a day. $50 is kept for hosting on AWS. The
+    month-to-date rule (v1-e05-t22) and --max-cost stay as they are. Today one constant serves
+    both profiles; each now has its own month and backstop, hosting's $50 and the $400 are
+    constants beside them, and a test holds the two months plus hosting to exactly $400, over
+    the committed and the built-in profiles alike. If hosting turns out dearer, dev's share goes
+    down and the $400 stays.
+    **Why $50 for hosting.** Added up from the repository's own estimates, hosting is about $13
+    a month: the weekly run about $4.90, its landscape stage up to $1.35 and its larger memory
+    $0.37; the other environment's login key and secrets $2.05; the search tub about $0.40; the
+    cut worker under $0.50 in each environment; and three more encryption keys at about $1 each
+    (ADR-0019 (g), ADR-0020 (8), ADR-0021, v1-e40-t19, v1-e40-t30). No bill has been read
+    against that, so it is not relied on yet: **before the figures are committed, the operator
+    reads one real AWS bill,** the last full month's, by a read-only command the session writes,
+    with model charges and other projects' charges set apart. That month may be older than the
+    search tub and the cut worker in prod, so the report says which lines it could not test. The
+    rest of the $50 is room for tax, for charges that arrive late and for the gap between our
+    price estimates and what is billed. The PM rules on the split if the bill, with those lines
+    added, comes to more than $35.
+    **The web's share stays inside its environment's figure** (ADR-0021 (2)): $30 a month and $3
+    a day in prod, $10 and $2 in dev. v1-e42-t09, merged on 2026-12-26, took that share out of
+    the command line's limits, so today's figures are $90 a month and $8 a day in dev and $70
+    and $7 in prod. After this task the command line has $240 a month and $28 a day in dev, and
+    $70 and $7 in prod as before, and v1-e42-t09's test adds each pair up to its own
+    environment's new figure.
+    **Every place that states today's figures changes together:** both profiles and the comments
+    in both routing files; the constants, field texts and built-in profiles in settings; the
+    caps' docstring in cut_jobs/spending.py; .env.example;
+    docs/process/branching-and-environments.md; the Claude API and AWS baseline runbooks;
+    ADR-0021, by a dated amendment; the model budget module, its README and
+    infrastructure/README.md; and the tests that pin the figures. The session searches for the
+    rest and lists what it found.
+    **One report of the month: `debate-research usage --month`.** `usage` shows one
+    environment's day and month today. With --month it shows the calendar month so far for dev's
+    models, prod's models, the web's cuts and AWS hosting, each against its share, then the
+    total against $400. Dev and prod come from the two usage logs on this machine, with Bedrock
+    and the Claude API apart. The web's cuts come from the job table's counters, as `tub cutting
+    usage` reads them. AWS comes from Cost Explorer only when asked for with --aws, because each
+    request costs $0.01 and needs a sign-in; it runs under a profile the operator names and gets
+    no new grant. Hosting is the bill without the services and usage types model calls are
+    billed under, so no call is counted twice. Billed model spend is shown beside the logged
+    Bedrock and web spend, and the higher of the two counts toward the total. The account also
+    holds projects that are not ours: spend tagged with our environments is hosting, and
+    untagged spend is shown on its own line by service, never dropped. A part that could not be
+    read says so, and the total is then marked incomplete, never shown as if it were zero.
+    **Warnings before the limit.** The report warns at 75% ($300) and 90% ($360) of the total. A
+    command that made a paid call warns on stderr when its own environment's month has passed
+    75% or 90% of its limit, so nobody has to remember to look; exit codes and --json stay as
+    they are. On AWS, the model budget goes from $200 to $350, dev's and prod's months together,
+    with notices at 75%, 90% and 100% and a forecast. A new budget over the whole account, $400
+    with notices at $300 and $360 and a forecast, emails the coach. It has no filter, so it also
+    counts the account's other projects and errs early. The two environment budgets watch
+    hosting, since model charges carry no tag. They are $25 and $50 today, $75 together, and
+    become $15 in dev and $35 in prod, in the variable's default and the example file. All of
+    these notify and none stops spending. What refuses a call is our own monthly limit, and
+    hosting has no such stop.
+    **What no tool of ours sees, said in the report's help and in the process document.** Claude
+    API charges are not on the AWS bill or in any AWS alarm: our own log estimates them, and the
+    Claude Console holds the real figure. A usage log belongs to one machine, so calls from a
+    second computer or with another data folder are not in it. An override such as
+    DEBATE_MODELS__BUDGET_USD_MONTHLY for one command can take the total past $400, and the
+    report shows any that is set when it runs. AWS's figures can be a day late and use UTC
+    months, where ours use Chicago's. Subscriptions, the domain, the newsletter service and
+    anything else paid outside AWS and the Console are not counted.
+    **The steps that are the coach's.** The AWS plan and apply, after the PM has read the plan,
+    with the two environment figures in the untracked terraform.tfvars. The Claude Console's own
+    monthly limit, checked by the coach and set to dev's figure in the same week, since the
+    Console refuses calls above its own limit whatever the profile says. The reading of the last
+    full month's bill, before the figures are committed, and later the first `usage --month
+    --aws`. The report records which lines agreed and whether hosting is inside $50, not billed
+    amounts, because the repository is public.
+    **A short proposal first, for the report only:** its lines, the Cost Explorer requests and
+    how many there are, the profile it runs under, and how it finds the two logs. The new limits
+    need no proposal.
+  priority: 2
+  constraints:
+    packages:
+      - config
+      - debate_core.application
+      - debate_core.integrations
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - infrastructure/modules/model_spend_budget
+      - infrastructure/bootstrap/organization
+      - infrastructure/README.md
+      - tests/infrastructure
+      - tests/docs
+      - tests/smoke
+      - docs/process
+      - docs/runbooks
+      - docs/adr
+      - .env.example
+    forbidden:
+      - "Figures that add up to more than $400 a month"
+      - "A Terraform plan or apply, a Cost Explorer read or a live model call by a session"
+      - "A change to the month-to-date rule, to --max-cost, to a web cut's $0.75 or to the web's caps"
+      - "A new IAM grant"
+      - "A call counted twice, or a part that could not be read shown as zero"
+      - "An account id, an email address or a billed amount written into the repository"
+  context:
+    - kind: TaskRef
+      name: v1-e05-t16-bedrock-budget-alarm
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e05-t21-the-model-budget-is-100-dollars-a-month-in-each-profile
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e05-t22-the-day-may-spend-what-the-month-has-accrued
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Before the figures are committed, the operator has read the last full month's AWS
+        bill against the $13 estimate, and the report says whether hosting is inside it and
+        inside $50, which lines that month could not test, and no billed amount (operator).
+    - id: ac2
+      description: >-
+        Dev is held to $250 a month and $30 a day and prod to $100 and $10, committed and
+        built in alike, less the web's share, and a test shown failing first holds the two
+        months plus hosting to exactly $400. The budget guard's existing tests of the
+        month-to-date rule and --max-cost pass unchanged except for the figures.
+    - id: ac3
+      description: >-
+        No document, comment, help text or alarm still states an old figure as today's, and
+        the report lists every place that changed.
+    - id: ac4
+      description: >-
+        `debate-research usage --month` shows dev, prod, the web's cuts and, with --aws,
+        hosting against their shares and the total against $400, warns at 75% and 90%,
+        counts no call twice, and marks the total incomplete when a part was not read, by
+        tests over fake logs, counters and Cost Explorer answers shown failing first.
+    - id: ac5
+      description: >-
+        A command that made a paid call warns on stderr past 75% and 90% of its
+        environment's month, with its exit code and --json unchanged, by a test.
+    - id: ac6
+      description: >-
+        Terraform tests hold the $350 model budget, the $400 account budget and the two
+        environment figures with their notices. The PM reads the plan before the coach
+        applies it, and a read-back shows the budgets (operator).
+    - id: ac7
+      description: >-
+        The coach has set the Console's limit to dev's figure and run the first `usage
+        --month --aws`. The report says whether hosting is inside $50 and whether billed and
+        logged model spend agree, with no billed amount (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+spec:
+  description: >-
+    The model limits, hosting's share and the AWS alarms add up to $400 a month, and `usage
+    --month` shows the month so far against it.
+  goalRef:
+    name: v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month
+  graph:
+    nodes:
+      - id: the-platform-spends-at-most-400-dollars
+        kind: Task
+        name: The $400 month
+        description: >-
+          The model limits, hosting's share and the AWS alarms add up to $400 a month, and
+          `usage --month` shows the month so far against it.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The $400 month checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application, packages/debate_cli/tests/test_usage_command.py, tests/infrastructure, -k, budget or usage or environments]
+status:
+  phase: Pending

@@ -19,12 +19,34 @@ spec:
   description: >-
     **Stop at a proposal; the PM rules before any prompt, code or recording.** Two faults in
     what card.markup underlines, for one new version.
-    **1. A cut never has every word underlined.** That is the coach's rule. In v1-e09-t49's
-    recording of the 20 dev cards, card.markup 2.0.0 on Sonnet 4.6 underlined all of `pf-022`'s
-    cut. It did so on no other card, but 7 of the 20 were more than three quarters underlined,
-    and the average share was 0.639, against the coach's 0.321 of the same cuts. The coach read
-    8 of those cards and accepted the underlining for students' cuts, 3 as it was and 5 after
-    light trimming, so the aim is a choice on every card and not a lower share for its own sake.
+    **1. The model chooses on every card.** The coach's rule is that a cut never has every word
+    underlined. (PM amendment 2026-12-25.) v1-e09-t58 settles what happens when one does, for
+    any version: the model is asked once more. So this task no longer builds that. It aims at
+    the cause, so that the second question is seldom needed. Dev's new pair left 2 of 30 cards
+    over three quarters underlined, against 5 before (v1-e09-t45), and prod's cuts with 2.0.0
+    had 5 (v1-e09-t55), where the average share was 0.502 and the coach's of the same cuts
+    0.325. The coach has read two pages of such cards and accepted the underlining both times: 3
+    of 8 as they were and 5 after light trimming, then 5 of 9 as they were, 3 after light
+    trimming and 1 not at all because of its cut. So the aim is a choice on every card and not a
+    lower share for its own sake.
+    (PM amendment 2026-12-25.) **Heavy underlining short of every word belongs here too.** The
+    review of the coach's ten real cuts, marked up by 2.0.0, found three cards with 56%, 63% and
+    87% underlined where about 32%, 45% and 43% was right. Beside the amount, one card
+    underlined a sentence that hurts its own claim, two spent underlining on text off the tag,
+    and one missed the words its tag depends on. **What v1-e09-t45's step leaves:** on the 30
+    golden cards, averaged over three samples, 10 are at 56% or more, against 12 with 2.0.0, and
+    on 10 the tool underlines at least 20 points more of the cut than the coach did, against 15.
+    So the step helps with about a third of them and the rest is this task's. The proposal gives
+    both counts for each way it compares, and its pass rule holds the second. It also counts, on
+    dev, the underlined sentences that work against the tag or are off it. The coach has
+    accepted such cards after light trimming, so this is about which sentences are chosen, and
+    never a limit.
+    **A card left with no underlining.** On one of the ten, card.markup's answer was refused
+    twice as unfinished, and the card came out bare. In v1-e09-t45's three samples 2.0.0 on
+    Sonnet 4.6 needed 11 repairs in 90 and lost one card, and the new pair needed none, so dev
+    may be rid of it while prod and students are not. The proposal says from the usage logs and
+    saved answers why the answers stopped and how often, and whether a third try or a saved part
+    of the answer is worth having on Sonnet 4.6. If it is one card in ninety, it may say no.
     **2. Longer cards.** Inside the tool's cuts, card.markup 2.0.0 finds 66% of the coach's
     underlining on the ten longer dev cards and 82% on the ten shorter ones (v1-e09-t46). With
     every word the coach underlined inside the cut, underline F1 on the longer cards would still
@@ -37,10 +59,9 @@ spec:
     coach's words and chooses less. So the pass rule, proposed before any recording, holds
     precision and the average share as well as recall, scores the longer and the shorter cards
     apart, and asks that no recorded cut has every word underlined.
-    **The rule lives in the prompt and in the score, never in a limit.** A cut that comes back
-    with every word underlined is still a card: no code refuses it, shortens it or takes
-    underlining away from it. The proposal says how often it happens in the saved answers of
-    every version, on which cuts, and what a cut of one or two sentences should do.
+    **The aim lives in the prompt and in the score, never in a limit.** No code refuses a card,
+    shortens it or takes underlining away from it. The proposal says how often the saved answers
+    of each version underline a whole cut, and on which cuts.
     **The proposal, from saved answers and free.** For each longer dev card: which of the
     coach's underlined sentences inside the cut are missed, where they stand and what they are
     (claim, warrant, impact, setup), and whether the model tires towards the end of a long cut.
@@ -49,14 +70,15 @@ spec:
     allowed on that route. Examples were first planned for v1-e09-t19 from caselist cards, whose
     text may not go into this repository, so they would come from dev cards or be invented, and
     no card is shown one made from itself or its own article.
-    **What it starts from, and v1-e09-t45.** That task adds one step in code after card.markup
-    2.2.0 on Sonnet 5.6, and may change no prompt, so it can't carry this. The two meet in one
-    place: stretching phrases to whole sentences adds underlining and can fill a cut. So this
-    task waits for its result. If dev moves to that pair, the new version starts from it, with
-    the step on; if not, it starts from 2.0.0. It also waits for v1-e09-t46, which is closed
-    with its step off, so dev's cuts are as they were, and for v1-e09-t55, which decides whether
-    prod moves to 2.0.0 (v1-e09-t49's pair failed the gate on its cuts and pinned nothing). Its
-    cuts are those dev makes by then, and the baseline is marked up on the same cuts.
+    **What it starts from.** (PM ruling 2026-12-25.) Dev moves to card.markup 2.2.0 on Sonnet
+    5.6 at effort medium with phrases stretched to whole sentences, because v1-e09-t45 met all
+    seven conditions on the 30 cards: underline precision 0.484 to 0.542, recall 0.585 to 0.551,
+    mean share 0.477. That pair, with the step on and v1-e09-t58's second question, is the
+    baseline here, on the cuts dev makes by then. The figures for longer cards above are
+    2.0.0's, so the proposal counts them again for the new pair first. Its recall is lower, so
+    the gap may be wider. The stretching adds underlining and can fill a cut, so a new version
+    is scored after the step. v1-e09-t46 is closed with its step off, so dev's cuts are as they
+    were. Prod stays on Sonnet 4.6 and is pinned to card.markup 2.0.0 by v1-e09-t55.
     **What it reaches.** Three samples an arm on dev, then the best arm on held-out, as in
     v1-e09-t26. Dev moves only on the PM's ruling. The proposal says what prod and students' web
     cuts, which run on Sonnet 4.6 on Bedrock, would need. **Highlighting is out of scope:** its
@@ -94,6 +116,9 @@ spec:
     - kind: TaskRef
       name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
       relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -104,8 +129,8 @@ spec:
     - id: ac2
       description: >-
         What is ruled in is a new version or a step with tests shown failing first. No
-        released version changes, and a test shows that a cut answered with every word
-        underlined is still delivered whole, with its underlining.
+        released version changes, and a test shows that v1-e09-t58's second question still
+        works with it.
     - id: ac3
       description: >-
         The ruled arms are recorded (operator) and read once against the rule, for longer

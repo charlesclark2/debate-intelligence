@@ -1093,6 +1093,7 @@ spec:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t47-the-gate-refuses-a-card-type-nothing-measured.yaml
         goalRef: v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured
       dependsOn:
+      - t45
       - t34
       acceptanceCriteria:
       - type: command_succeeds
@@ -1244,6 +1245,7 @@ spec:
       - t45
       - t46
       - t55
+      - t58
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t54-the-next-card-markup-chooses-on-every-card reports phase Succeeded
@@ -1316,5 +1318,68 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t57-auto-cut-shows-the-warnings-cut-shows
+    - id: t58
+      kind: Task
+      name: 'A card that comes back with every word underlined is marked up once more by the model'
+      description: >-
+        A card with every word underlined is marked up once more by the model, and is never
+        refused, shortened or stripped of underlining.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t58-a-card-with-every-word-underlined-is-asked-again.yaml
+        goalRef: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      dependsOn:
+      - t45
+      - t55
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t58-a-card-with-every-word-underlined-is-asked-again reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+    - id: t59
+      kind: Task
+      name: 'A cite credits the people who wrote the source, or the organization that did'
+      description: >-
+        An editor is never credited as an author, and an organization's own statement is
+        cited to the organization.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml
+        goalRef: v1-e09-t59-the-right-author-is-credited
+      dependsOn:
+      - t41
+      - t42
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t59-the-right-author-is-credited reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t59-the-right-author-is-credited
+    - id: t60
+      kind: Task
+      name: 'A card''s tag claims no more than its cut says'
+      description: >-
+        A card's tag keeps the source's caution and scope, and the coach is told when a cut
+        supports only part of the need.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml
+        goalRef: v1-e09-t60-the-tag-claims-no-more-than-the-cut
+      dependsOn:
+      - t45
+      - t55
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t60-the-tag-claims-no-more-than-the-cut reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t60-the-tag-claims-no-more-than-the-cut
 status:
   phase: Pending

@@ -26,6 +26,13 @@ spec:
     to check, and below the table each such card is named by its rank and title with its
     warnings, in `cut`'s own words, from the same function, so the two cannot drift apart. A
     card with nothing to say adds no line. An UNVERIFIED card shows its warnings too.
+    (PM amendment 2026-12-25.) **A long cut is named whatever made it long.** Today `cut` says
+    so only when it joined several passages. On the coach's ten real cuts, three ran to 860,
+    1,071 and 1,315 words as one passage each, and nothing was said. `cut` now gives the number
+    of words when a card is over 750, the upper end of what card.select is told is usual, and
+    says that a shorter cut may do. When passages were joined too, it is one warning with both
+    numbers. These commands show it like the others. It is never a limit: some of the coach's
+    own cards are longer.
     **In the JSON output and the saved report,** each entry carries the same fields as `cut
     --json`: counts and names, never the missing words or any other article text. A report
     written by an older build still reads.
@@ -69,6 +76,11 @@ spec:
       description: >-
         Exit codes, card statuses, the .docx and the manifest are the same with and without
         warnings, by a test, and the README says that these commands show them.
+    - id: ac4
+      description: >-
+        `cut` warns once, with the number of words, for a card over 750 words whether or not
+        passages were joined, and says nothing at 750 or under unless joining alone warrants
+        it as today, by tests shown failing first.
 status:
   phase: Pending
 ---

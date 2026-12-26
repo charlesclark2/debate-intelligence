@@ -27,6 +27,11 @@ spec:
     date for it. The earlier fallback, a card.select setting of the worker's own if the baseline
     was late, is dropped: the baseline reached main on 2026-12-25, and what is missing now is a
     version that passes.
+    (PM, 2026-12-25, the coach's second answer that day.) **Both faults must be mended first:**
+    prod's cuts that run too long because passages were joined, and its cuts that are too short
+    to use. v1-e09-t56 works on both, a trim for the first and a second step for the other. Its
+    trim passing the gate is not enough to start this task. The coach was shown that a trim
+    alone would leave some cards too short, and chose to wait for both.
     The worker runs prod's routes and prompts in dev and in prod (ADR-0021 (7)), which is
     card.select 1.1.0 on Sonnet 4.6 until v1-e09-t56 moves the pins. 1.1.0 often answers with
     several passages, and since v1-e09-t43 the tool keeps everything between them, so a student
@@ -36,8 +41,9 @@ spec:
     to the PM and the coach. Prod needs one promotion first, the one that carries those pins.
     **The worker refuses anything less than what passed.** It does not start when it would
     select with 1.1.0 or older, or with only a part of the selection v1-e09-t56 pinned, such as
-    a card.select version without the step pinned with it, and it says why. So an old pin or an
-    old build cannot bring back the long cards, or the short ones that failed the gate.
+    a card.select version without a step pinned with it, or one of its two steps without the
+    other, and it says why. So an old pin or an old build cannot bring back the long cards, or
+    the short ones that failed the gate.
     **The budget of $0.75 a cut.** v1-e09-t56's report gives the dearest card's cost. The
     session shows that a cut, its search, any added step and its repairs included, stays inside
     the $0.75, and names any golden card that would not. It works this out as the budget guard

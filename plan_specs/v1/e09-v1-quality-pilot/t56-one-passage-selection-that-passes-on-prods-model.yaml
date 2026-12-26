@@ -53,6 +53,62 @@ spec:
     shorter without losing what the gate counts. The trim is the model's answer about the
     argument. It may take whole paragraphs off the two ends and nothing out of the middle, it
     has no target length, and an answer that can't be used leaves the cut whole.
+    (PM amendment 2026-12-25.) **A cut that is too short: `ld-016`.** On this dev card 1.1.0 cut
+    537 characters where the coach cut 5,411, and the coach, reading prod's cards for
+    v1-e09-t55, would not read it: "I would take the full coach cut because it just selects much
+    more context of the article." A trim cannot help it, since it only takes away. So the
+    proposal says, for each of the three ways, what it does for cuts far shorter than the
+    coach's, how many dev cards are like this one, and whether the lead needs something beside
+    it that lengthens. v1-e09-t55's reading is also the first evidence that the coach refuses a
+    short cut outright, so the pass rule counts such cuts apart from the average. (PM amendment
+    2026-12-26.) **The right end for this card is fixed:** the coach has ruled that it stops
+    before the paragraphs on other minerals, at about 808 words and not the label's 1,096. The
+    label changes only in the golden set's next version (v1-e09-t39). Until then a right cut of
+    this card scores lower than it should against the 1,096-word label, and the report says so
+    wherever it gives a score that `ld-016` is in. No score is adjusted by hand.
+    (PM ruling 2026-12-25, on this task's proposal.) **The trim is recorded, on joined cuts
+    only,** with the exact words, the pass rule and the caps the report gives, and a separate go
+    for each step. v1-e09-t55 has merged since, so nothing in that task holds a recording back.
+    **The coach decided the same day that students' web cutting waits for both faults,** the
+    cuts that run too long and the cuts that are too short. On 7 of the 20 dev cards prod's cut
+    holds less than half of the coach's underlining, and the trim leaves those as they are. So
+    this task also has a second step, for cuts of one passage that are too short. The two act on
+    different cards: the trim only where 1.1.0 named several passages, the second step only
+    where it named one.
+    (PM ruling 2026-12-26, on the report's addendum.) **The second step is a new second look,
+    card.extend 2.0.0, and is ruled in.** It works outwards from the cut, names what each part
+    it passes does, and stops on each side at the first part that repeats a proved point or is
+    about something else. That is what differs from v1-e09-t46's look, which missed its rule in
+    three arms. It only lengthens, has no target length, and leaves out what it is unsure of; an
+    answer that can't be used leaves the cut as it was. The words are the addendum's with its
+    "elsewhere" line changed: a stretch about something the need does not ask about, such as
+    another claim, other examples, background the argument does not use, a headline, a byline,
+    or what should be done. Before the prompt is locked, the session runs on the final words the
+    count of shared four-word runs it ran for the trim, held-out cards included, printing counts
+    only. **When the numbers and the labels disagree, code stops at the last part labelled
+    argument or setup** on that side. The card can then end up shorter than the numbers say and
+    never shorter than the first cut, and the report counts how often it happens.
+    **Its pass rule is the addendum's nine conditions, with one addition,** committed before any
+    recording: in condition 6, `ld-013` and `pf-011`, which are right today, also lose at most
+    0.10 of selection F1 in any one sample, since a student gets one answer and not an average.
+    The scores are read against version 2's labels, `ld-016`'s 1,096 words included.
+    **Order, caps and held-out.** The second look is recorded on dev before the trim, because it
+    is the likelier to miss and students need both. A miss stops the task for a ruling: nothing
+    more is recorded, the trim included. The caps are $18.50 in all: three samples of the look
+    at $2.00, the coach's own cuts once at $3.40, three samples of underlining at $1.50 and
+    held-out at $4.60. The trim's own dev caps stand beside them. Each step has its own go, and
+    its worst case is worked out again from the real cuts before its command is written.
+    Held-out is recorded once, with both steps on, and only after both have passed on dev and
+    the coach has read the dev cards from both, `ld-016` and `policy-014` among them. That one
+    recording takes the place of the trim's own. The pair is judged together by the gate: the
+    report may split the change by step for information, and neither step is promoted on the
+    strength of that split.
+    **The gate first.** Today a card prompt pinned in config/promoted.yaml that no named report
+    measures is only listed, and passes. It must be refused, and that is built before any
+    recording. v1-e09-t47 is another check in the same script: it refuses a typed version that
+    guides a card type its report has no case for. This one asks whether a pinned card prompt
+    was measured at all, and does not look at types. Whichever comes second syncs with the
+    first.
     **Smaller changes that could go with one of them:** a repair that keeps the passage the
     first answer chose, since both of 1.1.1's held-out answers with several passages came from a
     repair; the line on several passages that 1.1.1 kept from 1.1.0, taken out; and new wording
@@ -125,6 +181,19 @@ spec:
         The PM's and the coach's decision is recorded with its date. If a selection passed,
         its pins, constants and named report have moved together, and the report tells
         v1-e42-t11 what the worker must hold and the dearest card's cost.
+    - id: ac5
+      description: >-
+        The gate refuses a pinned card prompt that its class's named report did not measure,
+        naming it, and today's manifest gets the same verdict as before, by tests shown
+        failing first.
+    - id: ac6
+      description: >-
+        The second look is built as ruled on 2026-12-26. Tests shown failing first cover
+        that it only lengthens, that code stops at the last part labelled argument or setup
+        when the numbers disagree, and that its committed rule holds the one-sample limit
+        for `ld-013` and `pf-011`. The report gives each step's dev result apart and one
+        held-out result for the pair, or says which step missed and that held-out was not
+        opened, so that v1-e42-t11 can see whether both faults are mended.
 status:
   phase: Pending
 ---

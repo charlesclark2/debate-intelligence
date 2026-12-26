@@ -71,7 +71,7 @@ A prompt has to be released and locked before it is recorded, and every locked p
 production does not send yet has no pin to give, so it is named in `evaluation_only` (v1-e09-t46):
 
 ```yaml
-evaluation_only: [card.extend]
+evaluation_only: [card.extend, card.trim]
 ```
 
 * **A name on the list needs no pin,** in any of its versions. A locked prompt that is neither pinned nor listed still fails

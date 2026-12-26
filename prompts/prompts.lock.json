@@ -102,6 +102,13 @@
         "task_class": "complex_reasoning"
       }
     },
+    "card.trim": {
+      "1.0.0": {
+        "body_sha256": "5c52d10876c3ac25778f59c65598d618603513f40c51723385fe093381c94167",
+        "output_schema": "debate_core.evidence.selection_contract.CutTrim",
+        "task_class": "complex_reasoning"
+      }
+    },
     "landscape.classify_block": {
       "1.0.0": {
         "body_sha256": "8bbc40ed90db5c176aeda45cd45387b7702d300c586f3fac9ed12dc93fc5fd9c",

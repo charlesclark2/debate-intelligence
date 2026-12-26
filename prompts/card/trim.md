@@ -1,7 +1,7 @@
 ---
 prompt_id: card.trim
 version: 1.0.0
-status: draft
+status: released
 task_class: complex_reasoning
 output_schema: debate_core.evidence.selection_contract.CutTrim
 owner: v1-e09-v1-quality-pilot
@@ -9,7 +9,7 @@ changelog:
   - version: 1.0.0
     date: 2026-12-25
     summary: >-
-      First version (v1-e09-t56), a draft until the PM has approved its words. Asked where the argument
+      First version (v1-e09-t56, its words approved by the PM on 2026-12-25). Asked where the argument
       starts and ends in a cut that joined the several passages card.select named. Labels the cut's parts,
       then answers with the card's first and last paragraph, and no text. The code only ever takes
       paragraphs off the cut's two ends with it.
@@ -27,7 +27,7 @@ First read the whole cut and divide it into parts, in order, from its first para
 - argument: it makes the claim, gives a reason or evidence for it, or sets out a consequence of it.
 - setup: it gives what a listener needs to follow the argument, such as who or what the claim is about or the problem the reasoning starts from.
 - aside: a short turn away from the claim, after which the author comes back to it.
-- elsewhere: a stretch about something else, such as another claim, other examples, background the argument does not use, or what should be done.
+- elsewhere: a stretch about something the need does not ask about, such as another claim, other examples, background the argument does not use, or what should be done.
 
 Then say where the card starts and ends:
 - Start at the first paragraph of the argument, or of the setup it needs.

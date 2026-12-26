@@ -6,16 +6,18 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t56-one-passage-selection-that-passes-on-prods-model` |
-| Session status | IN PROGRESS: the trim is ruled in, but for its prompt's words; the addendum on short cuts waits for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: the trim is ready to record once `v1-e09-t55` is on dev and the PM says go; the addendum on short cuts waits for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Nothing is recorded, pinned or released.** Every figure here comes from saved dev answers and committed scores, at no cost and with no
+**Nothing is recorded or pinned.** Every figure here comes from saved dev answers and committed scores, at no cost and with no
 model call.
 
 * **The gate fix is done.** A prompt pinned for card selection that no named report measures is now refused. Before, it was listed and passed.
-* **The trim is ruled in** for cuts that run too long. Its code and its pass rule are written and tested, and it is switched off. Its
-  prompt is an unlocked draft, because the PM has not approved the words, and the recording command refuses a draft.
+* **The trim is ruled in** for cuts that run too long. Its code and its pass rule are written and tested, and it is switched off.
+  `card.trim` 1.0.0 is released and locked with the PM's one change to its words, and listed as `evaluation_only`.
+* **The trim may well miss its rule on dev.** Most of what it can gain is on two cards, and Sonnet 4.6 has chosen the wrong half of one of
+  them both times ([the main risk](#the-main-risk)). If it misses, I stop and report.
 * **The coach wants cuts that are too short fixed as well** before students cut on the web. [The addendum](#addendum-the-cuts-that-are-too-short)
   proposes a second look at the 12 dev cuts of one passage, with new words, and [ends with questions for the PM](#questions-on-the-addendum).
 
@@ -87,6 +89,15 @@ Two cheaper ideas are ruled out by scores already known:
 Sonnet 4.6's own judgement is the weak point. On `pf-027`, 1.1.1 and 1.2.0 both chose the later half, which holds none of the
 coach's card. On `ld-017`, 1.1.1 kept 218 words of 2,024. None of them was asked this question, so only a recording can settle it.
 
+#### The main risk
+
+**The trim's result rests on `pf-033` and `pf-027`.** Trimmed perfectly, they give about 0.083 of the 0.120 of dev F1 a trim can gain.
+
+* **Sonnet 4.6 chose the wrong half of `pf-027` in both of its saved answers.**
+* **Choosing it in two of the three samples fails condition 4,** the coach's underlining inside the joined cuts. That average falls from 0.869 to at
+  most 0.786, and the rule asks for 0.819. One sample of three leaves 0.827 at best, which passes only if the other seven cards lose almost nothing.
+* **The rule does not change for this.** If the trim misses on dev, I stop and report, and write no second wording without a ruling.
+
 ### The cards that are cut too short
 
 **A trim leaves them exactly as they are.** `ld-016` would still be 114 words where the coach cut 1,096.
@@ -122,8 +133,11 @@ are too short. If the coach says that is not good enough, this arm does not unbl
 
 ### The prompt, `card.trim` 1.0.0
 
-None of its runs of four words is in a dev card's article or need. For held-out I would run the same count by program, as
-`v1-e09-t46` did, and report only the number.
+Released and locked with the PM's change of 2026-12-25 to the "elsewhere" line. It read "a stretch about something else", so a card whose need asks
+for a solution could have had its own argument labelled "elsewhere".
+
+**None of its runs of four words is in a golden card's article, need, tag or cite, dev or held-out.** The held-out check was a program's count, 0. It
+printed no text and no card's name. Six of the prompt's own words, planted as a control, were found.
 
 ```text
 <!-- system -->
@@ -139,7 +153,7 @@ First read the whole cut and divide it into parts, in order, from its first para
 - argument: it makes the claim, gives a reason or evidence for it, or sets out a consequence of it.
 - setup: it gives what a listener needs to follow the argument, such as who or what the claim is about or the problem the reasoning starts from.
 - aside: a short turn away from the claim, after which the author comes back to it.
-- elsewhere: a stretch about something else, such as another claim, other examples, background the argument does not use, or what should be done.
+- elsewhere: a stretch about something the need does not ask about, such as another claim, other examples, background the argument does not use, or what should be done.
 
 Then say where the card starts and ends:
 - Start at the first paragraph of the argument, or of the setup it needs.
@@ -193,7 +207,8 @@ Committed before any recording and never changed after.
 **On held-out,** once, one sample: the gate's own comparison, against `v1-e09-t55`'s report even if `main` still names the older
 one. It asks for selection F1 of 0.668 and underline recall of 0.559, and every event floor.
 
-* **Only the 4 joined held-out cards can change.** Together they may lose 0.20 of F1. The other six repeat the baseline's answers.
+* **Only the 4 joined held-out cards can change.** 0.20 of F1 between them is the most they may lose and still pass. It is not the most they can
+  lose. The other six repeat the baseline's answers.
 * **If dev fails, nothing goes to held-out** and the figures come to the PM. There is no second wording without a new ruling.
 
 ### Cost, and the caps
@@ -252,6 +267,9 @@ The worst case is the budget guard's own pricing, run on every trim call with it
 | 2026-12-25 | PM | The gate fix belongs to this task, comes first, and is its own commit |
 | 2026-12-25 | Coach | Students' web cutting waits until cards that run too long and cards cut too short are both fixed |
 | 2026-12-25 | PM | An addendum for the short cuts, and a stop for a ruling before building it. This replaces the proposal's questions 2 and 3 |
+| 2026-12-25 | PM | `card.trim` 1.0.0's words are approved with one change, to the "elsewhere" line. It may be released and locked. This replaces "not approved yet" above |
+| 2026-12-25 | PM | The prompt is checked against held-out cards by program, which reports a count only |
+| 2026-12-25 | PM | If the trim misses on dev, stop and report. No second wording without a ruling, and no change to the rule for the risk on `pf-027` |
 
 ## Addendum: the cuts that are too short
 
@@ -374,6 +392,13 @@ The answer, for an invented cut of paragraphs 9 to 10:
  "first_paragraph": 6, "last_paragraph": 10}
 ```
 
+**One change to consider, after the PM's ruling on `card.trim`.** This "elsewhere" line has the same fault: a need that asks for a solution could have
+its own argument labelled "elsewhere", and the look would stop there. The block above is as first proposed. I recommend this line in its place:
+
+```text
+- elsewhere: a stretch about something the need does not ask about, such as another claim, other examples, general background, a headline, a byline, or what should be done.
+```
+
 ### Its pass rule
 
 Committed before any recording and never changed after. **On dev,** the average of three samples, all from the same saved cuts:
@@ -392,7 +417,7 @@ Committed before any recording and never changed after. **On dev,** the average 
 
 * **Condition 7 is there because two cards are too few to judge harm by.** The step is also given each of the 20 dev cards cut exactly where
   the coach cut it. Every one of those is right by definition, so the right answer is to leave it. One paragraph too many before every card would fail.
-* **The 0.05 in condition 6 comes from held-out,** which may lose 0.20 of F1 in total. Two of its cuts of one passage score 0.92 and 1.000 today, so
+* **The 0.05 in condition 6 comes from held-out,** where the cards may lose at most 0.20 of F1 between them and still pass. Two of its cuts of one passage score 0.92 and 1.000 today, so
   they could use half of that.
 * **Blunt lengthening does not pass.** I tried conditions 1 to 6 on 441 ways of adding 0 to 20 paragraphs at each end, and 168 word limits. None met them.
 * **They ask more than Sonnet 4.6 has shown.** Its 1.1.1 and 1.2.0 answers fail. The Sonnet 5.6 looks pass conditions 1 to 6.
@@ -439,7 +464,7 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 ### Questions on the addendum
 
 1. **The second look, asked only where 1.1.0 named one passage?** I recommend yes.
-2. **New words, `card.extend` 2.0.0, in place of 1.1.0?** I recommend yes, as written above.
+2. **New words, `card.extend` 2.0.0, in place of 1.1.0?** I recommend yes, with the "elsewhere" line changed as shown under the prompt.
 3. **The pass rule?** I recommend the nine conditions as written, with condition 7, the coach's own cuts, as the main guard against harm.
 4. **Held-out: one recording of both steps, on the three terms above?** I recommend yes, with the coach reading the dev cards first.
 5. **The caps?** I recommend $18.50 in all, a separate go for each step, and the held-out figure in place of the trim's $1.50.
@@ -452,14 +477,14 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 
 | Node | Status | Notes |
 |---|---|---|
-| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, and the trim, switched off. Waiting: the trim's words, the ruling on the addendum, `v1-e09-t55` on dev, then the recordings |
+| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, and the trim, switched off. The trim's prompt is released and locked. Waiting: the ruling on the addendum, `v1-e09-t55` on dev, then a go for each recording |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal, and a ruling before anything is built | PASS for the trim, NOT RUN for the short cuts | [The proposal](#the-proposal) and [the rulings](#rulings) of 2026-12-25. [The addendum](#addendum-the-cuts-that-are-too-short) waits for its ruling, and nothing in it is built |
-| ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS for the trim, NOT RUN for the short cuts | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing, and all pass now. `prompts.lock.json` and `config/` are unchanged from dev |
+| ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS for the trim, NOT RUN for the short cuts | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing, and all pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and changes no entry; `promoted.yaml` gains its name on `evaluation_only` and moves no pin |
 | ac3: recorded on Sonnet 4.6 and read once against the rule | NOT RUN | Needs the PM's go and `v1-e09-t55` on dev. The trim's rule is committed: `tests/evals/card_spans/trim_rule.py` |
 | ac4: the decision recorded, and the pins moved together if one passed | NOT RUN | Follows ac3 |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS so far | The whole folder was run: 724 passed in 20 s |
@@ -475,6 +500,14 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 | `validate_specs.py` | OK: 809 files, 744 tasks |
 | `compare_evals.py gate` against `origin/main`, after the gate fix | Pass: card selection's promoted state is unchanged |
 
+**After the prompt's release, the same day's ruling:**
+
+| Check | Result |
+|---|---|
+| `tests/evals/card_spans`, `debate_core`'s model tests, `test_cut_trim.py` and two of the `test_compare_evals*` files | 1,860 passed in 22 s |
+| The manifest's test, with the prompt locked and not yet listed | Failed as it should, then passed once listed |
+| `lock_prompts.py --check`, `ruff`, `lint-imports`, `pyright` on the whole project | Pass |
+
 **Not run yet:** the affected set, which runs once before the final report. `tests/smoke` and the CLI's `bucket_mode` tests are left to CI.
 
 **Planted breaks:** 11 in the gate, 12 in the trim and 8 in its evaluation, 31 in all. The tests caught 29 at first. The two they missed (a typed pin's
@@ -484,7 +517,8 @@ report beside a new step, and a broken cut left uncounted) each have a test now,
 
 * **The gate:** `scripts/compare_evals.py`, its two test files, and `docs/runbooks/prompt-promotion.md`.
 * **The trim, switched off:** `evidence/cut_trim.py` (new), `evidence/selection_contract.py`, `evidence/selection_guard.py` (one comment),
-  `application/card_selection.py`, `application/card_service.py`, `application/card_types.py`, and the draft `prompts/card/trim.md`.
+  `application/card_selection.py`, `application/card_service.py`, `application/card_types.py`, and `prompts/card/trim.md`
+  with its entries in `prompts/prompts.lock.json` and on `evaluation_only` in `config/promoted.yaml`.
 * **Its evaluation:** `scripts/run_card_span_eval.py` (`--trim-version`), and `runner.py`, `report.py`, `second_look.py` and `trim_rule.py` (new)
   in `tests/evals/card_spans`.
 

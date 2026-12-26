@@ -28,6 +28,7 @@ from tests.evals.card_spans.invented_corpus import (
 )
 from tests.evals.card_spans.second_look import one_run_inside
 
+from debate_core.domain.prompt_spec import PromptStatus
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import CardSelection
 from debate_core.integrations.models.model_mode import ModelMode
@@ -93,15 +94,9 @@ def _report(world: InventedWorld, stem: str) -> dict[str, Any]:
     return json.loads((world.reports / f"{stem}.json").read_text(encoding="utf-8"))
 
 
-def _released(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The trim's prompt counts as released, which it is not until the PM approves its words."""
-    monkeypatch.setattr(harness, "_check_released", lambda *_: None)
-
-
 def test_a_trim_is_asked_of_the_joined_cut_alone_then_marked_up_and_both_reports_replay(
     world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _released(monkeypatch)
     trims, marked = tmp_path / "trims", tmp_path / "marked"
 
     code, asked = _record(world, monkeypatch, [_card(2, 2)], trims, *CUTS, "--reuse", str(world.cassettes))
@@ -141,7 +136,6 @@ def test_a_trim_is_asked_of_the_joined_cut_alone_then_marked_up_and_both_reports
 def test_an_answer_that_cannot_be_used_is_counted_and_costs_its_repair(
     world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _released(monkeypatch)
     into = tmp_path / "trims"
 
     answers = [_card(3, 2), _card(3, 2)]
@@ -155,10 +149,20 @@ def test_an_answer_that_cannot_be_used_is_counted_and_costs_its_repair(
     assert row["cut"] == row["first_cut"]
 
 
-def test_the_trim_prompt_is_a_draft_and_is_not_recorded(
+def test_a_draft_trim_prompt_is_not_recorded(
     world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The PM has not approved its words. Releasing it is how that is said, and then this test goes."""
+    """A second wording is a draft until the PM has read it, and nothing is paid for with one."""
+    real = harness.PromptRegistry.get
+
+    def draft_trim(self: Any, prompt_id: str, *version: Any) -> Any:
+        prompt = real(self, prompt_id, *version)
+        if prompt_id != "card.trim":
+            return prompt
+        return replace(prompt, spec=prompt.spec.model_copy(update={"status": PromptStatus.DRAFT}))
+
+    monkeypatch.setattr(harness.PromptRegistry, "get", draft_trim)
+
     code, asked = _record(
         world, monkeypatch, [_card(2, 2)], tmp_path / "trims", *CUTS, "--reuse", str(world.cassettes)
     )

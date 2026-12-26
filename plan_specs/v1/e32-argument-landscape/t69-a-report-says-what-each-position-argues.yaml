@@ -67,7 +67,7 @@ spec:
         The report gives the bytes added to the newest policy report and its heaviest page,
         within the page budget.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

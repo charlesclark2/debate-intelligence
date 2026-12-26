@@ -49,6 +49,11 @@
         "output_schema": "debate_core.evidence.selection_contract.CardSelection",
         "task_class": "complex_reasoning"
       },
+      "1.1.1": {
+        "body_sha256": "2283364024f5ca89ce5a9080de0dc69d006d2c845ae90b257642156ca1d912f8",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
+      },
       "1.2.0": {
         "body_sha256": "9814f75386eadb8076312d9d1f2f684779630af9d87e15675b4bab74cc52742f",
         "output_schema": "debate_core.evidence.selection_contract.CardSelection",

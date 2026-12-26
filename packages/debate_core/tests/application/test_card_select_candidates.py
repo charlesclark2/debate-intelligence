@@ -26,8 +26,8 @@ from debate_core.integrations.models.prompt_registry import PromptRegistry
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[4]
 PROMPTS: Final = REPO_ROOT / "prompts"
-CANDIDATES: Final = ("1.3.0", "1.2.0")
-"""The card.select versions measured as candidates against the promoted 1.1.0, newest first."""
+CANDIDATES: Final = ("1.3.0", "1.2.0", "1.1.1")
+"""The card.select versions measured as candidates against the promoted 1.1.0, highest first."""
 
 
 @pytest.fixture(scope="module")

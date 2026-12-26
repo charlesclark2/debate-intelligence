@@ -299,7 +299,7 @@ The worst case is the budget guard's own pricing, run on every trim call with it
 | 2026-12-26 | PM | The go for its three dev samples, once, before `v1-e09-t19` settles the answers paragraph. The 8 answers cards and the 12 others are also reported apart, for information. Then stop: no held-out, pin, web page or prompt change without a new ruling, whether it passes or misses |
 | 2026-12-26 | PM | `card.select` 1.4.0's miss stands as read. No held-out recording and no pin |
 | 2026-12-26 | PM | `v1-e09-t19` closed as a recorded miss, so it has no wording to test. No more wording is tested on these 20 cards until `v1-e09-t39` changes the labels. The coach decides what students' cuts do next |
-| 2026-12-26 | PM | No prompt change for the 1,000-character limit. A separate task will have code shorten the explanation and keep the cut. It is not built here, and this report gives what it needs from the saved answers |
+| 2026-12-26 | PM | No prompt change for the 1,000-character limit. A separate task, filed since as `v1-e09-t62`, will have code shorten the explanation and keep the cut. It is not built here, and this report gives what it needs from the saved answers |
 | 2026-12-26 | PM | The trim keeps waiting |
 | 2026-12-26 | PM | This session closes as a PARTIAL, and the task stays `InProgress` |
 | 2026-12-26 | PM | Each recording command carries a daily limit of $30 and a monthly limit of $120 for that command only. No config changes |
@@ -580,7 +580,7 @@ reports that name both 1.4.0 and Sonnet 4.6 used Sonnet 4.6 for the underlining 
 
 ### Its pass rule
 
-It is `tests/evals/card_spans/typed_selection_rule.py`, committed in `cd4ddfd` before any recording. The last sync made that commit `695071d`, with the same content. Each figure is the average of three samples against 1.1.0's saved cuts on
+It is `tests/evals/card_spans/typed_selection_rule.py`, committed in `cd4ddfd` before any recording. The last sync made that commit `754dad4`, with the same content. Each figure is the average of three samples against 1.1.0's saved cuts on
 the same model. **All nine must hold:**
 
 | | Asks | Today | So it needs | Where the limit comes from |
@@ -742,11 +742,11 @@ where 1.1.0 had 4 of 20. The repairs cost $0.84 of the total.
 
 ### If a long explanation had not cost the cut
 
-This is for the PM's separate task, which will have code shorten a long explanation and keep the cut. It is worked out from the saved answers, with no new recording, and changes no verdict.
+This is for `v1-e09-t62`, which will have code shorten a long explanation and keep the cut. It is worked out from the saved answers, with no new recording, and changes no verdict.
 
 * **16 of the 24 length-only repairs moved the cut.** 10 of the 16 scored higher after the repair, 5 lower, and 1 the same. The other 8 gave the same cut again.
 * **The 24 explanations ran from 1,012 to 1,332 characters.** Their repairs cost $0.72 of the $2.32.
-* **5 of the 24 have a second fault that the length hid.** Their first 1,000 characters also copy the article's words, which is refused on its own: `pf-008` and `pf-024` in sample 1, and `pf-022`,
+* **5 of the 24 have a second fault that the length hid.** The explanation also copies the article's words, which is refused on its own, whether the whole text is checked or its first 1,000 characters: `pf-008` and `pf-024` in sample 1, and `pf-022`,
   `pf-024` and `policy-015` in sample 3. Shortening alone would keep 19 cuts, not 24.
 
 | | As recorded | All 24 first answers kept | The 19 that shortening alone would keep |
@@ -774,7 +774,7 @@ All three were answered on 2026-12-26 as recommended ([the rulings](#rulings)).
 
 ## What is off by default
 
-**No profile, routing file, default or pin uses the trim, `card.extend` or `card.select` 1.4.0 differently from dev at `81c202c`.** Against dev, this branch changes no file under `config/` but
+**No profile, routing file, default or pin uses the trim, `card.extend` or `card.select` 1.4.0 differently from dev at `c9234c2`.** Against dev, this branch changes no file under `config/` but
 `promoted.yaml`, where `card.trim` joins `card.extend` on the list of prompts no production call may send. Both containers build their cutter without either step.
 
 | What it shows | Test |
@@ -804,11 +804,11 @@ At five words, held-out still has none. Dev has two, and both are runs of digits
 |---|---|---|
 | ac1: the proposal, and a ruling before anything is built | PASS | [The proposal](#the-proposal), [the addendum](#addendum-the-cuts-that-are-too-short) and [the rulings](#rulings). Each step was built after its ruling |
 | ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing. `test_labelled_second_look.py`: 14 of 28 failed against one with no stop, no limit and no check of what it is asked about, and 5 of 31 against the narrower label rule the PM then widened. All pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and `card.extend` 2.0.0 and changes no entry. No pin moves |
-| ac3: recorded on Sonnet 4.6 and read once against the rule | FAIL for the second look and for `card.select` 1.4.0, NOT RUN for the trim | [The result](#the-second-looks-result-on-dev): the second look misses conditions 1, 3, 4 and 6. [`card.select` 1.4.0](#the-third-arms-result-on-dev) misses 1, 3, 5, 6 and one part of 7. The trim waits for the PM's word |
+| ac3: the ruled arms recorded on Sonnet 4.6 and read once against a rule committed first, with both misses recorded as read | PASS | [The second look](#the-second-looks-result-on-dev) misses conditions 1, 3, 4 and 6. [`card.select` 1.4.0](#the-third-arms-result-on-dev) misses 1, 3, 5, 6 and the one-sample part of 7. Each worst case was worked out before its cap. The trim is not recorded, by the PM's ruling |
 | ac5: the gate refuses a pinned card prompt its class's named report did not measure, and today's manifest gets the same verdict | PASS | The `test_compare_evals*` files, with the cases for this shown failing first. The gate's verdict against `origin/main` is unchanged, a pass |
-| ac6: the second look built as ruled, its committed rule with the one-sample limit, and each step's dev result | NOT RUN in part | Built, and its dev result is given: it missed, and held-out was not opened. The trim's dev result is still to come. The label rule misreads a range written backwards, as the result says |
-| ac4: the decision recorded, and the pins moved together if one passed | NOT RUN | Follows ac3 |
-| Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS so far | The whole folder was run: 724 passed in 20 s |
+| ac6: the second look off, with its result and its backwards ranges counted; the joined and the short cards apart for 1.4.0; why held-out was not opened | PASS | [The second look's result](#the-second-looks-result-on-dev) has 2 of 36 looks with a backwards range, unfixed. [1.4.0's result](#the-third-arms-result-on-dev) reads the 12 short and the 8 joined cards apart. **For `v1-e42-t11`: neither fault is mended.** Held-out was not opened, because it is used only after a pass on dev |
+| ac4: the PM's and the coach's decision, dated, and the pins moved together if a selection passed | NOT RUN in part | The PM's rulings are [recorded with their dates](#rulings). The coach's decision on what students' cuts do next is still to come. Nothing passed, so no pin moves |
+| Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | The whole folder was run, 818 passed, and again in the closing affected set |
 
 **Checks run on 2026-12-25:**
 
@@ -852,7 +852,7 @@ At five words, held-out still has none. Dev has two, and both are runs of digits
 | `compare_evals.py gate` against `origin/main` | Pass |
 | The new command, offline on the real dev cards with a stand-in for the model | Exit 0 for all three samples, and each replay reads back what was recorded |
 
-**The closing checks, 2026-12-26, on dev at `81c202c`:**
+**The closing checks, 2026-12-26.** The tests ran on dev at `81c202c`. The later sync to `c9234c2` brought specs only, so after it I ran the spec tests, 1.4.0's rule tests and the checks below again:
 
 | Check | Result |
 |---|---|
@@ -894,11 +894,9 @@ corrected after a recording.
 
 ## Deviations from the spec
 
-**The third arm is not in the spec yet.** The spec names two steps after 1.1.0's cut. The PM's ruling of 2026-12-26 puts `card.select` 1.4.0 next, and the PM adds it to the spec in the next batch.
+None left open. The PM's batch `2026-12-26f` added the third arm to the spec and ended the caps of the first two steps. The acceptance criteria are read as that batch words them.
 
-The spec still names the caps of $2.00, $3.40 and $18.50. The PM raised them on 2026-12-26 to $2.05, $3.45 and $18.70.
-
-**Synced three times on 2026-12-26.** The last, to `81c202c`, had no conflict and changed no commit. The first sync, to `42d6e46`, was the one the PM asked for. Dev then gained the PM's update of this spec and `v1-e09-t45`, which changes
+**Synced four times on 2026-12-26.** The third, to `81c202c`, and the last, to `c9234c2`, had no conflict and changed no code of this task. The last brought specs only. The first sync, to `42d6e46`, was the one the PM asked for. Dev then gained the PM's update of this spec and `v1-e09-t45`, which changes
 the script the recordings run, so I synced again to `9dc5c3f`. Three files conflicted, each because both tasks added an option in the same place, and both options are kept.
 
 ## Decisions and assumptions
@@ -930,8 +928,8 @@ None. The three dev samples of `card.select` 1.4.0 were recorded on 2026-12-26 f
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-* **A long explanation costs a second call and often moves the cut.** The PM is filing the task that has code shorten it.
-  [What it needs](#if-a-long-explanation-had-not-cost-the-cut) is above. It has to decide what happens when the explanation also copies the article, as 5 of the 24 do.
+* **A long explanation costs a second call and often moves the cut.** `v1-e09-t62` has code shorten it.
+  [What it needs](#if-a-long-explanation-had-not-cost-the-cut) is above: 19 of the 24 are faulty in length alone.
 * **The second look misreads a range written backwards, and this is not fixed.** 2 of its 36 looks have one, both on `pf-011`, with three such ranges: two labelled "setup" and one "argument".
   It is fixed, with a failing test first, only if the step is used again.
 * **Left open here:** the trim's dev samples, the held-out run and any pin. They wait for the coach's decision and `v1-e09-t39`'s labels.

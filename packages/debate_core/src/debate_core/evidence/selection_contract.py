@@ -63,9 +63,12 @@ __all__ = [
     "CutTrim",
     "GeneratedCardMarkup",
     "GeneratedCardSelection",
+    "LabelledCutExtension",
     "MarkupSpan",
     "MarkupSuggestion",
     "NeedAlignment",
+    "PassedPart",
+    "PassedPartKind",
     "SecondLook",
     "SelectedPassage",
     "TagSuggestion",
@@ -194,6 +197,51 @@ class CutExtension(DomainModel):
     last_paragraph: ParagraphNumber
 
 
+class PassedPartKind(StrEnum):
+    """What a part a second look passes does for the claim, as `card.extend` 2.0.0 labels it."""
+
+    ARGUMENT = "argument"
+    """It adds a reason, evidence or a consequence the cut lacks."""
+
+    SETUP = "setup"
+    """What a listener needs to follow the argument."""
+
+    ASIDE = "aside"
+    """A short turn away, with argument or setup right after it."""
+
+    REPEATS = "repeats"
+    """It makes again a point the cut already proves. The card stops before it."""
+
+    ELSEWHERE = "elsewhere"
+    """A stretch about something the need does not ask about. The card stops before it."""
+
+
+class PassedPart(DomainModel):
+    """A run of paragraphs outside a cut and what it does, labelled before the ends are chosen."""
+
+    first_paragraph: ParagraphNumber
+    last_paragraph: ParagraphNumber
+    does: PassedPartKind
+
+
+class LabelledCutExtension(DomainModel):
+    """The answer to `card.extend` from 2.0.0: the parts passed on each side of the cut, then the whole
+    card's first and last paragraph (v1-e09-t56). Numbers and labels only.
+
+    The card never takes in a part labelled as a repeat or as about something else, whatever the two numbers
+    say (:func:`~debate_core.evidence.cut_extension.read_labels`).
+    """
+
+    before: tuple[PassedPart, ...] = Field(
+        default=(), description="The parts before the cut, the nearest to it first; none when there are none."
+    )
+    after: tuple[PassedPart, ...] = Field(
+        default=(), description="The parts after the cut, the nearest to it first; none when there are none."
+    )
+    first_paragraph: ParagraphNumber
+    last_paragraph: ParagraphNumber
+
+
 class CutPartKind(StrEnum):
     """What a part of a joined cut does for the claim, as `card.trim` labels it."""
 
@@ -242,6 +290,11 @@ class SecondLook(DomainModel):
     last_paragraph: ParagraphNumber
     """The first cut's last paragraph."""
     metadata: SourcedArtifactMetadata | None = None
+    stopped_at_a_label: bool = Field(default=False, exclude_if=lambda stopped: not stopped)
+    """Whether the answer's numbers took in a part it had labelled as a repeat or as about something else, so
+    the cut was held short of them (v1-e09-t56)."""
+    differs_from_its_labels: bool = Field(default=False, exclude_if=lambda differs: not differs)
+    """Whether the answer's numbers were not where its own labels put the card's ends."""
 
 
 class TrimLook(DomainModel):

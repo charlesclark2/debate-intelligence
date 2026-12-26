@@ -248,7 +248,7 @@ from tests.evals.card_spans.worked_examples_rule import SELECT_CUTS_FORMAT  # no
 from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
     CARD_SELECT_VERSION,
-    CARD_TRIM_SELECT_VERSION,
+    SECOND_STEP_SELECT_VERSION,
     markup_sentence_rule,
     markup_snap_and_merge_revision,
     takes_card_type,
@@ -1225,9 +1225,9 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         raise SetupError("--reuse is for a recording: a replay reads --cassettes alone")
     if arguments.extend_version is not None and arguments.trim_version is not None:
         raise SetupError("a cut is given --extend-version or --trim-version, not both")
-    if arguments.trim_version is not None and arguments.select_version != CARD_TRIM_SELECT_VERSION:
+    if arguments.trim_version is not None and arguments.select_version != SECOND_STEP_SELECT_VERSION:
         raise SetupError(
-            f"--trim-version is for the cuts of card.select {CARD_TRIM_SELECT_VERSION}, not "
+            f"--trim-version is for the cuts of card.select {SECOND_STEP_SELECT_VERSION}, not "
             f"{arguments.select_version}"
         )
     step = _step_of(arguments.extend_version, arguments.trim_version)

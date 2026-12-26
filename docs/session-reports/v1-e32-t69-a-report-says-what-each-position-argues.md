@@ -539,9 +539,19 @@ hit in the terminal, and accept only if none names a team.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, complete. The code was read at `d330772`; everything after it, up to `f527143`, is the report, the guide and the Goal's phase.
+
+* **ac1:** with the new lines taken out, every file of the bundle is the same as before, and the CSVs do not change. `pages.py` is untouched, so a stored report renders as it did.
+* **ac2:** every new line is scanned for each school, team code, tournament and path, in `schools.md` too. The line's opening words can only add checking, so nothing can use them to pass the scan. A description is always written on one line, so no part of it can fall outside.
+* **ac3:** closed by the PM's ruling on the operator's figures of 2026-12-26. The heaviest page is 146,051 bytes of 153,600, and the heaviest report part is 103,098, inside the 25% headroom. The lines add 118 bytes to that heaviest page.
+* **Both of the report's operator blocks have been run, and neither needs running again.** The reviewer ran the ac3 block's first version with a stand-in for `aws`: it only read, and its added lines equalled the renderer's.
+* **Checked by the reviewer:** 2,340 landscape tests of `debate_core` pass, the type check of the changed code is clean, and the spec, link and command-block checks pass at `f527143`.
+
+**What to expect:** nothing shows until a weekly run image with this change is built and applied. The first hspolicy26 report from it will probably be held for 4 lines. The held-week steps cover it: accept them only if none names a team.
+
+**For later tasks:** position pages have 7,549 bytes left and need their own task before `v1-e32-t70`; the coach's 20 wordings; and `landscape_scan.py`'s docstring, which should say that a hit in one of these lines may also be accepted.

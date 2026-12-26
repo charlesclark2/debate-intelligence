@@ -124,9 +124,18 @@ None. Nothing is deployed, recorded or pinned for this task.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Read at aa94bab, on dev at 451cc54. Accepted as complete.
+
+* **The types a version guides.** I ran 24 made-up templates through the script's reading and through the card selector's own. The script never missed a type without refusing. A shape it does not read (`!=`, a filter, a loop, a set variable, the type on the right of `==`) is a refusal.
+* **What counts as measured.** A refused card, a card without a score and a card outside the split file do not count, and the typed pin's own report is the one read.
+* **The whole-sentence step.** The gate reads the head's `config/profiles/prod.toml`, not main's, and falls back to the settings' default, which a test ties to `load_settings`.
+* **Every pull request into main.** With main's own state as the head, and with this branch as the head, the new script passes and its summary is identical to the old script's. So it blocks nothing that main holds today.
+* **Unchanged.** `v1-e09-t62`'s note on long explanations is still only a note. No earlier gate test was edited. No prompt, pin, threshold, golden card or committed report changed.
+* **Tests.** In my copy every gate and card span test passes. 85 deploy and install script tests fail there, and the same 85 fail on dev without this change. CI must be green before the merge; it also covers `tests/smoke` and `bucket_mode`.
+
+**Ruling on the open question: A.** With no file under `prompts/card` at all, the gate passes with a line in the summary for now. `v1-e09-t65` makes that case a refusal and updates the fixture.

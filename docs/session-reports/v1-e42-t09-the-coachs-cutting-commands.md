@@ -171,9 +171,15 @@ which limit it is.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (partial)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-24
 
-**Notes:**
+**Notes:** Accepted as partial. The code and tests were read on the branch; the test results are the report's.
+
+* **ac3, ac4, ac5 and ac7 pass. ac8 is not run:** it is the operator's read-back after the dev apply.
+* **Questions:** Q1 A for now; v1-e42-t04 will make `tub cutting on` refuse without a flag that confirms the worker check. Q2 A, Q3 A, Q4 A.
+* **The delete deviation is accepted, with a known gap.** The policy refuses a delete that asks for the old item, but DynamoDB has no condition key for `ReturnValuesOnConditionCheckFailure`. A hand-written delete that fails its condition could return a job's sentence, only to someone holding the coach's credentials. No command does this. "It can read no cut" in the permission set's description is slightly too strong; the next PM batch files the correction.
+* **CI must be green before the merge.** The full affected run had 4 failures, which were fixed and rerun by name, but the whole set was not run again.
+* **Merge order:** after the promotion work and v1-e09-t26's recordings, because this lowers the command line's dev budget to $8 a day and $90 a month. Sync first.

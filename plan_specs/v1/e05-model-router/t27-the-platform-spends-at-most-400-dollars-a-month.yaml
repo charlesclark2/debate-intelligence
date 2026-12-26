@@ -60,9 +60,12 @@ spec:
     no new grant. Hosting is the bill without the services and usage types model calls are
     billed under, so no call is counted twice. Billed model spend is shown beside the logged
     Bedrock and web spend, and the higher of the two counts toward the total. The account also
-    holds projects that are not ours: spend tagged with our environments is hosting, and
-    untagged spend is shown on its own line by service, never dropped. A part that could not be
-    read says so, and the total is then marked incomplete, never shown as if it were zero.
+    holds projects that are not ours: (PM ruling 2026-12-26) hosting is the spend tagged with
+    our environments plus the untagged Fargate charge, which is the weekly run's and carries no
+    tag. Every other untagged charge that is not for models is listed by service beside the
+    total, never dropped, and neither counts toward the total nor sets off a warning. A part
+    that could not be read says so, and the total is then marked incomplete, never shown as if
+    it were zero.
     **Warnings before the limit.** The report warns at 75% ($300) and 90% ($360) of the total. A
     command that made a paid call warns on stderr when its own environment's month has passed
     75% or 90% of its limit, so nobody has to remember to look; exit codes and --json stay as
@@ -71,9 +74,10 @@ spec:
     with notices at $300 and $360 and a forecast, emails the coach. It has no filter, so it also
     counts the account's other projects and errs early. The two environment budgets watch
     hosting, since model charges carry no tag. They are $25 and $50 today, $75 together, and
-    become $15 in dev and $35 in prod, in the variable's default and the example file. All of
-    these notify and none stops spending. What refuses a call is our own monthly limit, and
-    hosting has no such stop.
+    become $25 in dev and $25 in prod (PM ruling 2026-12-26), in the variable's default and the
+    example file. They filter on the tag, so they do not see the untagged Fargate charge, and
+    the documents say so. All of these notify and none stops spending. What refuses a call is
+    our own monthly limit, and hosting has no such stop.
     **What no tool of ours sees, said in the report's help and in the process document.** Claude
     API charges are not on the AWS bill or in any AWS alarm: our own log estimates them, and the
     Claude Console holds the real figure. A usage log belongs to one machine, so calls from a
@@ -84,11 +88,11 @@ spec:
     anything else paid outside AWS and the Console are not counted.
     **The steps that are the coach's.** The AWS plan and apply, after the PM has read the plan,
     with the two environment figures in the untracked terraform.tfvars. The Claude Console's own
-    monthly limit, checked by the coach and set to dev's figure in the same week, since the
-    Console refuses calls above its own limit whatever the profile says. The reading of the last
-    full month's bill, before the figures are committed, and later the first `usage --month
-    --aws`. The report records which lines agreed and whether hosting is inside $50, not billed
-    amounts, because the repository is public.
+    monthly limit, checked by the coach and set to $240, the command line's month in dev, in the
+    same week, since the Console refuses calls above its own limit whatever the profile says.
+    The reading of the last full month's bill, before the figures are committed, and later the
+    first `usage --month --aws`. The report records which lines agreed and whether hosting is
+    inside $50, not billed amounts, because the repository is public.
     **A short proposal first, for the report only:** its lines, the Cost Explorer requests and
     how many there are, the profile it runs under, and how it finds the two logs. The new limits
     need no proposal.
@@ -102,6 +106,7 @@ spec:
       - packages/debate_core/tests
       - packages/debate_cli/tests
       - infrastructure/modules/model_spend_budget
+      - infrastructure/modules/static_site/variables.tf
       - infrastructure/bootstrap/organization
       - infrastructure/README.md
       - tests/infrastructure
@@ -109,6 +114,7 @@ spec:
       - tests/smoke
       - docs/process
       - docs/runbooks
+      - docs/guides/evidence-search-accounts.md
       - docs/adr
       - .env.example
     forbidden:
@@ -148,8 +154,10 @@ spec:
       description: >-
         `debate-research usage --month` shows dev, prod, the web's cuts and, with --aws,
         hosting against their shares and the total against $400, warns at 75% and 90%,
-        counts no call twice, and marks the total incomplete when a part was not read, by
-        tests over fake logs, counters and Cost Explorer answers shown failing first.
+        counts no call twice, counts the untagged Fargate charge as hosting and lists other
+        untagged charges outside the total and its warnings, and marks the total incomplete
+        when a part was not read, by tests over fake logs, counters and Cost Explorer
+        answers shown failing first.
     - id: ac5
       description: >-
         A command that made a paid call warns on stderr past 75% and 90% of its
@@ -161,9 +169,9 @@ spec:
         applies it, and a read-back shows the budgets (operator).
     - id: ac7
       description: >-
-        The coach has set the Console's limit to dev's figure and run the first `usage
-        --month --aws`. The report says whether hosting is inside $50 and whether billed and
-        logged model spend agree, with no billed amount (operator).
+        The coach has set the Console's limit to $240 and run the first `usage --month
+        --aws`. The report says whether hosting is inside $50 and whether billed and logged
+        model spend agree, with no billed amount (operator).
 status:
   phase: Pending
 ---

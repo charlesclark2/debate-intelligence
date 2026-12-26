@@ -558,6 +558,8 @@ All 60 looks were usable with no repair, and each recording replays. I read the 
 | After 1.0.0's lock: every test file that loads the prompts or their lock | `1 failed, 2529 passed in 54.58s`. The one was [deviation 5](#deviations-from-the-spec) |
 | After 1.1.0's lock and the evaluation-only list: the same, with the manifest's, the rule's and the promotion check's files | `2820 passed in 50.48s`, that one among them |
 | The affected set again, on this state | `11886 passed, 2 xfailed in 264.23s` over 368 of 912 test files, then the slow ones, `12 passed in 24.85s` |
+| After 1.1.0's reports were added, with no code changed since that run: the tests that read the committed reports, in two parts | `117 passed in 2.67s` and `515 passed in 28.00s` |
+| Merged with `origin/dev` at `9717555` in a scratch clone: the runner, the rules, the prompt lock and the manifest | No conflict, `434 passed in 20.08s` |
 | Planted breaks | 46 of 46 caught: 9 in the step, 15 in the pass rule, 18 in the script, 4 in the evaluation-only list |
 | `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` (24 contracts), `check_thin_handlers.py`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | Clean |
 | Left to the pull request's CI | `tests/smoke` and the command line's `bucket_mode` tests. No file in either changed |

@@ -105,10 +105,15 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 ## Deviations from the spec
 
-* **49 positions in the topic's file, not 50.** Ruling 4 leaves 50 and ruling 5 then moves Kant to
-  generic.yaml.
-* **"Delete the draft's entry in the same commit that makes the code work."** The draft was never committed, so
-  there was nothing to delete. The code is the commit before the taxonomy, and the entry is in neither.
+* **The coach's review was written here after `taxonomy_version` was set.** The spec as the PM amended it on
+  `dev` during this session asks for the counts, the ruling and the review in this report first. The counts and
+  the ruling were (`3771061`). The review itself came first, but its section here was written two commits after
+  the taxonomy. All of it is on one unmerged branch, so nothing could be published in between.
+* **The draft's "other topic" entry was never committed,** so no commit deletes it. The code is the commit
+  before the taxonomy, and the entry is in neither.
+* **The landscape report does not say that it has no breakdown of kritikal affs.** This topic has no
+  kritikal-aff file, so that section is left out, as it is for de-extinction. The amended spec says the report
+  "says so": question 3.
 
 ## Decisions and assumptions
 
@@ -246,6 +251,10 @@ copy kept (the PM's ruling of 2026-12-26). Skip block 2, whose saved copy exists
    roughly 1,000 files the difference is small, and changing the words also changes the late-disclosure check.
 2. **Is it right that the report names none of the three tournaments?** **Recommendation: yes.** It follows the
    spec's words, and the bundle scan would otherwise be likely to stop the publish on a school's name.
+3. **Should the landscape report itself say it has no breakdown of kritikal affs?** It leaves the section out
+   without a word. A line would also appear on every other topic with no such file, which ac2's "byte for byte"
+   rules out for an entry without the key. **Recommendation: publish without it, tell the coach in the message
+   that hands the report over, and file the line as a small task.**
 
 ## Follow-up work
 

@@ -11,7 +11,8 @@
 ## Summary
 
 **Nothing is recorded yet.** The rule is committed, the saved answers that can be reused are counted, and the cap is set
-from the budget guard's own worst case. The next step is the PM's go, then one recording by the operator.
+from the budget guard's own worst case. The PM gave the go on 2026-12-25; the operator records on
+2026-12-26 or later.
 
 ## The rule, before any recording
 
@@ -41,10 +42,16 @@ Counted offline on copies of the saved answers, with a stand-in for the model.
 
 **On 11 more cards `v1-e09-t49` marked up the same cut, but with another tag.** `card.markup` is sent the tag that
 `card.select` wrote, and 1.1.1 worded it differently from 1.1.0. So those answers are to another question, and a cassette's
-key covers the tag. The command asks these 11 again, on prod's own tags. The PM is asked to confirm this, since the spec
-speaks of "the very same cut".
+key covers the tag. The command asks these 11 again, on prod's own tags.
+
+**The PM ruled A on 2026-12-25: ask them again.** Another tag is another question, not a second sample. Only identical requests
+are reused: the 36 `card.select` answers and the 2 `card.markup` ones.
 
 ## The worst case, and the cap
+
+**The PM approved the $4.50 cap on 2026-12-25,** for one sample: 28 first calls and their repairs. The recording runs on
+2026-12-26 or later, and its command stops before the first call unless the day and the month to date each have $4.50 left. If
+it stops partway, the operator pastes the output before anything runs again, and the saved answers are kept.
 
 **The cap is $4.50. The expected cost is $0.80 to $1.00.** The guard admits a call only when what is spent plus that call's
 worst case fits under the cap. Its worst case is the route's full 16,384 output tokens plus the call's size. "Needs" is the
@@ -132,7 +139,8 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 ## Deviations from the spec
 
-None.
+* **"The very same cut" is read as the very same request** (the PM's ruling, 2026-12-25). The spec reuses `v1-e09-t49`'s answer
+  wherever it marked up the same cut. On 11 cards the cut is the same and the tag sent with it is not, so they are asked again.
 
 ## Decisions and assumptions
 

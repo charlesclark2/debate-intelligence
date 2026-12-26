@@ -113,6 +113,29 @@ _ACCESSED = "Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026]"
         # Inside the closing bracket (v1-e09-t24): the mark goes and the bracket stays.
         ("Okonkwo 26 [Okonkwo, https://x.org/a. // QZX MQ]", "Okonkwo 26 [Okonkwo, https://x.org/a.]"),
         ("Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026 QZXMQ- JQT]", _ACCESSED),
+        # A whole word, a handle or joined initials after the bracket that holds the link (v1-e09-t66).
+        ("Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026] quillon", _ACCESSED),
+        ("Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026] Quillon", _ACCESSED),
+        ("Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026] QZ + quillon", _ACCESSED),
+        (
+            "Okonkwo 26 (Okonkwo [writer], https://x.org/a) qzx-|mqj|",
+            "Okonkwo 26 (Okonkwo [writer], https://x.org/a)",
+        ),
+        ("Okonkwo 26 (Okonkwo, https://x.org/a) qzx", "Okonkwo 26 (Okonkwo, https://x.org/a)"),
+        # A long word, or a school and initials, right behind the slashes.
+        ("Okonkwo, https://x.org/a/ //quillonby", "Okonkwo, https://x.org/a/"),
+        (
+            "Okonkwo 26 (Okonkwo, https://x.org/a/)//quillonby-qz",
+            "Okonkwo 26 (Okonkwo, https://x.org/a/)",
+        ),
+        # A symbol goes with the mark it follows.
+        ("Okonkwo 26 [Okonkwo, https://x.org/a/ //qz \N{TULIP}]", "Okonkwo 26 [Okonkwo, https://x.org/a/]"),
+        ("Okonkwo 26 [Okonkwo, 2026] //QZ \N{TULIP}", "Okonkwo 26 [Okonkwo, 2026]"),
+        # After a comma, inside the closing bracket or with none.
+        ("Okonkwo 26 [Okonkwo, https://x.org/a/, qz + jx]", "Okonkwo 26 [Okonkwo, https://x.org/a/]"),
+        ("Okonkwo 26 [Okonkwo, https://x.org/a, QZX]", "Okonkwo 26 [Okonkwo, https://x.org/a]"),
+        ("Okonkwo 26, https://x.org/a?b=1, QZXMQ", "Okonkwo 26, https://x.org/a?b=1"),
+        ("Okonkwo 26 [Okonkwo, https://x.org/a], QZX MQ", "Okonkwo 26 [Okonkwo, https://x.org/a]"),
     ],
 )
 def test_a_cutter_mark_at_the_end_of_a_cite_is_removed(cite: str, kept: str) -> None:
@@ -131,6 +154,18 @@ def test_a_cutter_mark_at_the_end_of_a_cite_is_removed(cite: str, kept: str) -> 
         "Okonkwo 26 [Okonkwo, 2026] //2026",
         "Okonkwo 26 [Okonkwo, https://x.org/a accessed 7/12/2026]",
         "Okonkwo 26 [Okonkwo, 7/12/2026 PDF]",
+        "Okonkwo 26 [Okonkwo, https://x.org/a, Washington, DC]",
+        "Okonkwo 26 [https://x.org/a, Adaeze Okonkwo, JD, PhD]",
+        "Okonkwo 26 [https://x.org/a, Adaeze Okonkwo, MPH]",
+        "Okonkwo 26, https://x.org/a, UK",
+        "Okonkwo 26, https://x.org/a, MIT",
+        "Okonkwo 26, https://x.org/a, Redacted",
+        "Okonkwo 26 [Okonkwo, https://x.org/a] Redacted",
+        "Okonkwo 26 (https://x.org/a) Foreign Affairs",
+        "Okonkwo (2026) Reuters",
+        "Okonkwo 26, https://x.org//quillonby",
+        "Okonkwo 26 [Okonkwo, https://x.org/a.pdf .//. DOA: 7/12/26]",
+        "Okonkwo 26 [Okonkwo, https://x.org/a] \N{TULIP}",
     ],
 )
 def test_a_cite_that_ends_in_its_own_words_keeps_them(cite: str) -> None:

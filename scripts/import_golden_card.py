@@ -95,8 +95,11 @@ is left behind (headers and footers, comments, `people.xml`, custom XML, footnot
 extended properties, the settings part's template link and document variables). Then it is scrubbed:
 
 * **cutter marks**: initials or a school code trailing the cite (`//JS`, `\\\\AD`, `[QZX JS]`,
-  `(JS)`, `] -JS`, or two to four capitals after the cite's closing link or bracket), removed, unless
-  they are a file type, a wire, a country or an agency (`[PDF]`, `(AP)`, :data:`NOT_CUTTER_MARKS`);
+  `(JS)`, `] -JS`, two to four capitals after the cite's closing link or bracket, a word or joined
+  initials after the bracket that holds the link, or capitals after a comma), removed with the comma
+  before them and a symbol after them, unless they are a file type, a wire, a country or an
+  agency (`[PDF]`, `(AP)`, :data:`NOT_CUTTER_MARKS`), or, after a comma, a degree, a state or a
+  university;
 * **document metadata, comments and tracked-change authors**, by
   `scripts/scrub_docx_fixture.py`'s `scrub_package`: `docProps` author, `lastModifiedBy`, title and
   the rest blanked, comment markup removed, every `w:author` written `Redacted`;
@@ -221,6 +224,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -580,40 +584,105 @@ _CUTTER_MARKS: Final = (
 _MARK_AFTER_A_LINK: Final = re.compile(r"(?<=\S)\s+[A-Z]{2,4}\s*$")
 #: Capitals after the year that ends what a closing bracket holds: `[…, accessed 7/12/2026 QZXMQ- JQT]`.
 _MARK_AFTER_A_YEAR: Final = re.compile(r"(?<=\d{4})\s+[A-Z]{2,6}(?:\s*[-–—/ ]\s*[A-Z]{2,6}){0,2}\s*$")
+#: A longer word right behind the slashes, alone or joined to others: `/ //quillonby`, `)//quillon-qz`.
+#: It needs a space or a closing bracket before it, so a doubled slash inside a link is never one.
+_LONG_MARK_BEHIND_SLASHES: Final = re.compile(
+    r"(?:\s+|(?<=[\])]))(?://|\\\\)[A-Za-z]{1,20}(?:\s*[+|&-]\s*[A-Za-z]{1,20}){0,2}\s*$"
+)
+#: What may follow the bracket that holds the cite's link: one word of any case, or up to three joined
+#: by a sign: `] quillon`, `] QZ + quillon`, `) qzx-|mqj|`. Two plain words are a title, and stay.
+_MARK_AFTER_THE_LINKS_BRACKET: Final = re.compile(
+    r"\s*\|?[A-Za-z]{1,20}\|?(?:\s*[+|&/-]+\s*\|?[A-Za-z]{1,20}\|?){0,2}\s*"
+)
+#: Capitals, or words joined by a plus or a bar, after a comma: `…/a, QZX`, `…/a/, qz + jx`.
+_MARK_AFTER_A_COMMA: Final = re.compile(
+    r"\s*,\s*(?:[A-Z]{2,6}(?:[\s/+|&-]+[A-Z]{1,6}){0,2}|[A-Za-z]{1,12}(?:\s*[+|]\s*[A-Za-z]{1,12}){1,2})\s*$"
+)
 
 #: Capitals a cite ends with that are not anybody's initials: a file type, a country, a wire, an
 #: agency or a publisher's own abbreviation.
 NOT_CUTTER_MARKS: Final = frozenset(
     """
         PDF HTML DOI URL AP UPI AFP UN US USA EU UK NATO GAO CRS CBO EPA DOD DOE OECD IMF WHO CSIS
-        RAND AEI CFR NBER NYT WSJ BBC CNN NPR CNBC FT ABC CBS NBC
+        RAND AEI CFR NBER NYT WSJ BBC CNN NPR CNBC FT ABC CBS NBC REDACTED
+        """.split()  # noqa: SIM905 - a word list, kept readable
+)
+#: Capitals that can end a cite after a comma, besides those above: degrees, a company's form, the
+#: states and some universities.
+_NOT_MARKS_AFTER_A_COMMA: Final = NOT_CUTTER_MARKS | frozenset(
+    """
+        BA BS MA MS MD JD LLB LLM MBA MFA MPA MPH MPP MSC PHD DPHIL EDD RN ESQ JR SR II III IV
+        LLC LLP INC LTD PLC MIT UCLA USC NYU LSE UNC UVA CUNY SUNY
+        AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MI MN MO MT NE NV NH NJ NM NY NC
+        ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY
         """.split()  # noqa: SIM905 - a word list, kept readable
 )
 
 
-def _is_a_mark(text: str) -> bool:
+def _is_a_mark(text: str, words_of_its_own: frozenset[str] = NOT_CUTTER_MARKS) -> bool:
     words = re.findall(r"[A-Za-z]+", text)
-    return bool(words) and not all(word.upper() in NOT_CUTTER_MARKS for word in words)
+    return bool(words) and not all(word.upper() in words_of_its_own for word in words)
+
+
+def _without_symbols(text: str) -> str:
+    """`text` without the spaces and symbols, such as an emoji, that it ends in."""
+    end = len(text)
+    while end and (
+        text[end - 1].isspace() or unicodedata.category(text[end - 1]) in ("So", "Sk", "Mn", "Cf")
+    ):
+        end -= 1
+    return text[:end]
+
+
+def _links_bracket_end(cite: str) -> int | None:
+    """Just past the last closing bracket of `cite`, when what that bracket holds has a link in it."""
+    end = max(cite.rfind("]"), cite.rfind(")")) + 1
+    depth = 0
+    for position in range(end - 1, -1, -1):
+        depth += (cite[position] in "])") - (cite[position] in "[(")
+        if depth == 0:
+            return end if _URL.search(cite, position, end) else None
+    return None
 
 
 def _cutter_mark(cite: str) -> tuple[int, int] | None:
     """Where the cutter's mark at the end of `cite` is, or None. Inside a closing bracket, the bracket is
-    the cite's own (`v1-e09-t24`: the coach's cites end `. // QZX MQ]`)."""
-    for pattern in _CUTTER_MARKS:
-        match = pattern.search(cite)
+    the cite's own (`v1-e09-t24`: the coach's cites end `. // QZX MQ]`). A comma before a mark, and a
+    symbol after it, go with it (`v1-e09-t66`)."""
+    text = _without_symbols(cite)
+    comma = _MARK_AFTER_A_COMMA.search(text)
+    if comma:
+        if _is_a_mark(comma.group(0), _NOT_MARKS_AFTER_A_COMMA):
+            return comma.start(), len(cite)
+        return None
+    for pattern in (*_CUTTER_MARKS, _LONG_MARK_BEHIND_SLASHES):
+        match = pattern.search(text)
         if match and match.start() > 0 and _is_a_mark(match.group(0)):
             return match.start(), len(cite)
-    match = _MARK_AFTER_A_LINK.search(cite)
+    match = _MARK_AFTER_A_LINK.search(text)
     if match and _is_a_mark(match.group(0)):
-        before = cite[: match.start()].split()
+        before = text[: match.start()].split()
         if before and (before[-1].endswith(("]", ")")) or _URL.fullmatch(before[-1].rstrip(".,;:"))):
             return match.start(), len(cite)
-    inside = cite.rstrip().rstrip("])").rstrip()
-    if inside != cite.rstrip():
-        for pattern in (_CUTTER_MARKS[0], _MARK_AFTER_A_YEAR):
+    after = _links_bracket_end(text)
+    if (
+        after is not None
+        and _MARK_AFTER_THE_LINKS_BRACKET.fullmatch(text, after)
+        and _is_a_mark(text[after:])
+    ):
+        return after, len(cite)
+    held = cite.rstrip().rstrip("])").rstrip()
+    if held != cite.rstrip():
+        inside = _without_symbols(held)
+        comma = _MARK_AFTER_A_COMMA.search(inside)
+        if comma:
+            if _is_a_mark(comma.group(0), _NOT_MARKS_AFTER_A_COMMA):
+                return comma.start(), len(held)
+            return None
+        for pattern in (_CUTTER_MARKS[0], _LONG_MARK_BEHIND_SLASHES, _MARK_AFTER_A_YEAR):
             match = pattern.search(inside)
             if match and match.start() > 0 and _is_a_mark(match.group(0)):
-                return match.start(), len(inside)
+                return match.start(), len(held)
     return None
 
 

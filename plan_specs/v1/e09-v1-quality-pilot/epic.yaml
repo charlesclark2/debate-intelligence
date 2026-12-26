@@ -1466,5 +1466,24 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t64-an-account-name-is-not-a-verified-author
+    - id: t66
+      kind: Task
+      name: 'No golden card''s cite carries a cutter''s mark, and the importer knows the forms it missed'
+      description: >-
+        Take the marks out of the golden cites, and teach the importer the forms it missed.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t66-no-golden-cite-carries-a-cutters-mark.yaml
+        goalRef: v1-e09-t66-no-golden-cite-carries-a-cutters-mark
+      dependsOn:
+      - t24
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t66-no-golden-cite-carries-a-cutters-mark reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t66-no-golden-cite-carries-a-cutters-mark
 status:
   phase: Pending

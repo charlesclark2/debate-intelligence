@@ -139,6 +139,12 @@ with its repairs. A call before that step which no folder answers stops the run,
 not be the baseline's. A `card.extend` version still a draft is not recorded: the PM reads it first.
 `python -m tests.evals.card_spans.second_look_rule` judges the reports.
 
+**`card.select`'s cuts alone** (`--cuts-only` with no `--extend-version`, v1-e09-t19). The run stops at the
+cuts `card.select` made, so a new version of it is judged before any markup is paid for
+(`tests/evals/card_spans/select_cuts.py`, and the rule in `worked_examples_rule.py`). `--only-card CASE-ID`
+cuts one card alone, for a version that changes one card's prompt, and the report is named for it. No
+recording, of cuts or of cards, is made with a draft `card.select`.
+
 **Underlining grown to whole sentences** (`--whole-sentences`, v1-e09-t45). Code then grows each phrase a
 labelled `card.markup` version underlines to its whole sentence, after the answer is accepted. The calls are
 the same, so one recording's answers are scored either way. The report is named `<name>__whole-sentences`
@@ -230,6 +236,9 @@ from tests.evals.card_spans.runner import (  # noqa: E402
 )
 from tests.evals.card_spans.second_look import cuts_report, run_second_looks  # noqa: E402
 from tests.evals.card_spans.second_look_rule import CUTS_FORMAT  # noqa: E402
+from tests.evals.card_spans.select_cuts import run_select_cuts, select_cuts_report  # noqa: E402
+from tests.evals.card_spans.select_cuts import summary as select_cuts_summary  # noqa: E402
+from tests.evals.card_spans.worked_examples_rule import SELECT_CUTS_FORMAT  # noqa: E402
 
 from debate_core.application.card_selection import (  # noqa: E402
     CARD_MARKUP_VERSION,
@@ -350,8 +359,16 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--cuts-only",
         action="store_true",
-        help="with --extend-version: stop at the lengthened cuts, before any markup, and write a cuts "
-        "report, <name>__cuts",
+        help="stop at the cuts, before any markup, and write a cuts report, <name>__cuts: with "
+        "--extend-version the lengthened cuts, and without it card.select's own (v1-e09-t19)",
+    )
+    parser.add_argument(
+        "--only-card",
+        action="append",
+        default=[],
+        metavar="CASE-ID",
+        help="with --cuts-only and no --extend-version: cut this card alone, and name it in the report "
+        "(v1-e09-t19); may be given more than once",
     )
     parser.add_argument("--routing-file", type=Path, default=DEFAULT_ROUTING_FILE)
     parser.add_argument("--environment", default="dev", help="record: the settings profile (dev)")
@@ -767,9 +784,9 @@ def _check_released(registry: PromptRegistry, prompt_id: str, version: str) -> N
 
 def _prompt_ids(versions: PromptVersions, *, cuts_only: bool = False) -> tuple[str, ...]:
     """The prompts a run with `versions` may call, in the order a cut calls them."""
-    if versions.extend is None:
-        return PROMPT_IDS
     select, markup, repair = PROMPT_IDS
+    if versions.extend is None:
+        return (select, repair) if cuts_only else PROMPT_IDS
     return (
         (select, CARD_EXTEND_PROMPT_ID, repair)
         if cuts_only
@@ -1183,8 +1200,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
     if arguments.reuse and not recording:
         raise SetupError("--reuse is for a recording: a replay reads --cassettes alone")
-    if arguments.cuts_only and arguments.extend_version is None:
-        raise SetupError("--cuts-only needs --extend-version: it measures the cuts a second look lengthened")
+    if arguments.only_card and (not arguments.cuts_only or arguments.extend_version is not None):
+        raise SetupError("--only-card is for --cuts-only without --extend-version")
     if recording and arguments.extend_version is not None and not arguments.reuse:
         raise SetupError(
             "a recording with --extend-version needs --reuse, the recording whose cuts are looked at again"
@@ -1201,6 +1218,10 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     assignments = splits.read_split(arguments.split_file)
     splits.check_covers(assignments, [case.case_id for case in cases])
     groups = select_groups(group_cases(cases), assignments, arguments.split)
+    if arguments.only_card:
+        groups = [group for group in groups if not set(group.case_ids).isdisjoint(arguments.only_card)]
+        if len(groups) != len(set(arguments.only_card)):
+            raise SetupError(f"--only-card names a card the {arguments.split} split does not hold")
     if not groups:
         raise SetupError(f"the {arguments.split} split holds no case")
     golden_set = golden_set_digest(cases, read_card_types(arguments.card_types))
@@ -1246,6 +1267,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     )
     reusing: ReusingRouter | None = None
     if recording:
+        _check_released(registry, "card.select", versions.select)
         if versions.extend is not None:
             _check_released(registry, CARD_EXTEND_PROMPT_ID, versions.extend)
         _check_claude_routes_name_their_effort(arguments, route, prompt_routes)
@@ -1264,8 +1286,9 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         router = RecordReplayModelRouter(None, mode=ModelMode.REPLAY, cassette_dir=cassettes)
 
     if arguments.cuts_only:
+        select_alone = versions.extend is None
         rows, calls = asyncio.run(
-            run_second_looks(
+            (run_select_cuts if select_alone else run_second_looks)(
                 groups,
                 assignments,
                 router=router,
@@ -1277,7 +1300,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             )
         )
         _check_answered_by(calls, route, prompt_routes)
-        report = cuts_report(
+        report = (select_cuts_report if select_alone else cuts_report)(
             rows,
             {
                 "mode": arguments.model_mode,
@@ -1290,6 +1313,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
                 "repair_schemas": _repair_schemas(calls),
                 RUN_KEY: golden_set,
                 **({"card_types": NO_CARD_TYPES} if arguments.no_card_types else {}),
+                **({"only_cards": sorted(arguments.only_card)} if arguments.only_card else {}),
             },
             prompts=prompts,
             route=route,
@@ -1297,7 +1321,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             answered_by=sorted({call.model_id for call in calls if call.model_id}),
         )
         model = stem_model(route, prompt_routes, prompt_ids)
-        stem = _stem(arguments, prompts, model, golden_set) + CUTS_SUFFIX
+        only = "".join(f"__{card}" for card in sorted(arguments.only_card))
+        stem = _stem(arguments, prompts, model, golden_set) + only + CUTS_SUFFIX
         return _write_cuts(arguments, detail_root / stem / RECORD_REPORT_NAME, stem, report, reusing)
 
     runs, calls = asyncio.run(
@@ -1476,6 +1501,11 @@ def _write_cuts(
         print(f"{stem}: this replay reproduces the recording")
     written.parent.mkdir(parents=True, exist_ok=True)
     written.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if report["format"] == SELECT_CUTS_FORMAT:
+        print(select_cuts_summary(stem, report))
+        if reusing is not None:
+            print(f"{stem}: {reusing.summary()}")
+        return 0
     totals, cards = report["totals"], report["cards"]
     lengthened = sum(1 for card in cards if card["paragraphs_before"] or card["paragraphs_after"])
     cost = "unknown" if totals["cost_usd"] is None else f"${totals['cost_usd']:.4f}"

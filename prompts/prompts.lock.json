@@ -85,6 +85,21 @@
         "body_sha256": "310c7ced6ae68609075cdf5daaa9c2109db3cff96cd5b11c3a5e18fe0b519bfa",
         "output_schema": "debate_core.evidence.selection_contract.CardSelection",
         "task_class": "complex_reasoning"
+      },
+      "1.6.0": {
+        "body_sha256": "90ba6993854ab1fb27b046d03b363fe9dbd51bf5fc55ab867991360c211f6fa4",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
+      },
+      "1.7.0": {
+        "body_sha256": "cc1f3386a69eeff5ee2044dc2b7de7862fcc0816f9813df284b382c8cb25de6b",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
+      },
+      "1.8.0": {
+        "body_sha256": "e8a4afd99507a33ee2dda100b50cdb2325a4545cfac6935f23432ad833b64e00",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
       }
     },
     "landscape.classify_block": {

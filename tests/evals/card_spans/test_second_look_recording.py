@@ -293,11 +293,10 @@ def test_a_recording_pays_only_for_its_own_step(
 @pytest.mark.parametrize(
     ("options", "refusal"),
     [
-        (("--cuts-only",), "--cuts-only needs --extend-version"),
         (("--extend-version", "9.9.9"), "this checkout has no card.extend 9.9.9"),
         (("--model-mode", "record", "--max-cost", "1", *LOOK), "needs --reuse"),
     ],
-    ids=["cuts-of-nothing", "no-such-version", "a-new-first-cut"],
+    ids=["no-such-version", "a-new-first-cut"],
 )
 def test_options_that_would_measure_something_else_are_refused(
     options: tuple[str, ...], refusal: str, world: InventedWorld, capsys: pytest.CaptureFixture[str]

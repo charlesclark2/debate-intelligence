@@ -1,6 +1,13 @@
 {
   "format": 1,
   "prompts": {
+    "card.extend": {
+      "1.0.0": {
+        "body_sha256": "5895df58537f4957c3765bf279a83786f0992af93ccc41f0a598be55083caddd",
+        "output_schema": "debate_core.evidence.selection_contract.CutExtension",
+        "task_class": "complex_reasoning"
+      }
+    },
     "card.markup": {
       "1.0.0": {
         "body_sha256": "9f87420f74a69659fdbf2fad2d391252edcf0762f4aa1286fa333a7692c4b62a",

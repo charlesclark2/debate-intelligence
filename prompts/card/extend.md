@@ -1,7 +1,7 @@
 ---
 prompt_id: card.extend
 version: 1.0.0
-status: draft
+status: released
 task_class: complex_reasoning
 output_schema: debate_core.evidence.selection_contract.CutExtension
 owner: v1-e09-v1-quality-pilot

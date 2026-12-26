@@ -283,9 +283,17 @@ interrupt is run, and the interrupts in the operator's zsh too. Today's work add
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (partial)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
-**Notes:**
+**Notes:** This review covers what changed since the one of 2026-12-23, read on the branch at `f87d3a6`. Accepted for a `--partial` merge. ac4 (dev) and ac5 (prod) are the operator's, so the Goal stays InProgress.
+
+* **The sync is clean.** The accepted commits are unchanged by it, except for the "What to record" table, which keeps `dev`'s two filled-in rows and then the two on the cookie keys. The code, the blocks' functions and the first review are as accepted.
+* **The runbook's corrections are right:** what has been applied, prod's browser check with the coach's account, `to destroy` meaning a missing digest line, and commands that work in `dev-deploy`. So are the notes on `dev-preview`, the applied `caselist-new-image` plan, and the migration's plan still holding the old keys.
+* **The plans should hold the migration alone.** `dev` has no other Terraform change since the last applies in dev and in prod, and both owner files have their digest lines. This was read from the files, not from a plan.
+* **The order:** the merge, dev's sitting, the next promotion, then prod's sitting. From the merge until dev's sitting, nobody applies other dev Terraform. From the promotion until prod's sitting, nobody applies other prod Terraform. Neither sitting is on a Wednesday, and the PM reads each plan first.
+* **If dev's sitting cannot come before the promotion's checks,** the merge waits until after the promotion.
+* **Every checkout that applies is brought up to date after the merge:** `dev-deploy` and `caselist-credentials-dev` now, `prod-deploy` after the promotion.
+* **Not checked by the PM:** no test was run again, and no real plan, state or key was read. CI must be green before the merge.

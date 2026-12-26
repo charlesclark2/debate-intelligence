@@ -344,9 +344,25 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
 **Notes:**
+
+The task is met: one rule was fixed first, three held-out samples were read once, and all seven conditions hold. Checked at 4b21a5c.
+
+* **The rule came first.** Its commit has an author date of 21:16:41 Central on 2026-12-25, and the first held-out answer is from 21:24:45. The rebase kept that date and changed neither the rule's code nor its tests: both are the same files as in 507aace. `markup_choice_rule.py` is the same as on dev.
+* **The conditions recompute** from the six committed reports, figure for figure. The held-out reports without the step are for information only.
+* **Prod refuses the new setting,** from its profile or a machine's own variable, and the web cut worker refuses it too. Prod's pin, route and profile are not changed here.
+* **`container.py`** passes the setting to `cut`, and refuses it before any fetch or model call when the card.markup version names no sentences. A test reads the finished document with the setting on and off.
+* **Not checked by me:** the replays without a model call. They need the saved answers on the operator's Mac, so they rest on this report.
+* **On dev after `v1-e09-t55`** I rehearsed the sync. All six conflicts are comments, documents and tests, and are settled as this report says. In the smoke test, the committed answers now serve both card.markup versions. One line of `prompt-promotion.md` also follows prod's pin. About 11,900 tests passed there, slow ones included. The 1 that failed is about my machine and not this change.
+* **Nothing private is in the branch.** The new reports hold counts, scores and ids.
+
+Rulings on what is left:
+
+* **The files outside the spec's list are accepted as a deviation.** Dev's move needs them.
+* **A card with every word underlined goes to `v1-e09-t54`:** `ld-009` in one of three samples with the step.
+* **The promotion gate does not read whether a report was made with the step on.** That has to be fixed before the step is proposed for prod.

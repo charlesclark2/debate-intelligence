@@ -195,9 +195,21 @@ The first three follow the PM's rulings of 2026-12-26. `dev`'s copy of the spec 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
 **Notes:**
+
+Partial is right: the change is built, and ac6 and ac7 are the operator's.
+
+* **The $400 is exact.** Dev $250, prod $100 and hosting $50, over the committed and the built-in profiles, with web cuts inside dev's and prod's figures. In the month's total, web cuts count once: billed model charges are compared with everything logged on Bedrock, web cuts included, and only the excess is added.
+* **A part that cannot be read is never $0.** It shows `not read` with the reason, `null` in `--json`, and the total is marked incomplete. The warning goes to stderr after the command's result is settled, so the exit code and stdout stay as they are.
+* **The AWS budgets match the rulings:** models $350, the whole account $400 with no filter, hosting $25 and $25. The plan check stops on any destroy, any permission set or assignment change, and any other resource.
+* **The plan check does not compare the hosting budgets' filter or notices,** only their $25. The PM reads those lines in the plan's text before the apply.
+* **Deviations 1 to 5 are accepted,** `scripts/terraform_checks.sh` included.
+* **Tests:** merged with `dev` at `fce64ce` with no conflict, 907 related tests pass. The affected set stopped at its time limit at 94%, and the Terraform tests were not run in this review, so the pull request's CI must be green before the merge.
+* **One line of the bill reading is shortened** in the commits before they are pushed: it said more than this public repository needs.
+
+**Still open:** ac6 (the plan, the PM's reading, the apply, the read-back) and ac7 (the Console's $240 and the first `usage --month --aws`). Record limits and yes or no answers, never a billed amount.

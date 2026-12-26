@@ -170,9 +170,9 @@ None.
 ### Held-out, Sonnet 5.6 at medium, after the PM's go only
 
 About 10 minutes and $1.05 for all three samples, going by dev. Each sample is capped at $1.25, waiting on question 2, and starts only with $4.25 left, which keeps $3
-for the coach. **The daily limit:** Charlie raised it to $30 for 2026-12-25, for this block's own commands. On any other date the block
-uses the usual $10, and `config/profiles/dev.toml` is unchanged. **The month to date still holds:** $5.21 was left at 21:23 on 2026-12-25, shared with `v1-e09-t55`'s
-recording, and it gains $3.23 at midnight. It writes only under `~/.debate-intelligence/t45-whole-sentences/`.
+for the coach. **The limits:** Charlie allows up to $30 of model spend on 2026-12-25.
+On that date in Chicago the block sets a daily limit of $30 and a monthly one of $120 for its own usage check and recording. From midnight Central, and for a sample that
+starts after it, the normal $10 and $100 hold. No committed setting changes. It writes only under `~/.debate-intelligence/t45-whole-sentences/`.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t45-an-underlined-phrase-grows-to-its-sentence
@@ -180,9 +180,9 @@ W=${PWD}
 T=${HOME}/.debate-intelligence/t45-whole-sentences
 Q=${HOME}/.debate-intelligence/t18-spans-by-id
 F=${T}/routing-sonnet-5-6/routing.yaml
-L=10; [ "$(date +%F)" = 2026-12-25 ] && L=30
-if env | grep -q '^DEBATE_'; then
-  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
+A='DEBATE_MODELS__BUDGET_USD_DAILY=30|DEBATE_MODELS__BUDGET_USD_MONTHLY=120'
+if env | grep '^DEBATE_' | grep -qvxE "${A}"; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vxE "${A}" | grep -oE '^DEBATE_[A-Z_]*'
 elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
   echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
 else
@@ -196,7 +196,9 @@ else
     if [ "$(grep -A5 '^  card.markup:' ${F} | grep -cxE '    model_id: claude-sonnet-5-6|    effort: medium')" != 2 ]; then
       echo "STOP before sample ${N}: ${F} does not send card.markup to claude-sonnet-5-6 at effort medium"; break
     fi
-    B=$(DEBATE_ENV=dev DEBATE_MODELS__BUDGET_USD_DAILY=${L} uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.25 else "short", f"{m:.2f}")')
+    E=(env -u DEBATE_MODELS__BUDGET_USD_DAILY -u DEBATE_MODELS__BUDGET_USD_MONTHLY)
+    [ "$(TZ=America/Chicago date +%F)" = 2026-12-25 ] && E=(env DEBATE_MODELS__BUDGET_USD_DAILY=30 DEBATE_MODELS__BUDGET_USD_MONTHLY=120)
+    B=$("${E[@]}" DEBATE_ENV=dev uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=4.25 else "short", f"{m:.2f}")')
     if [ "${B%% *}" != ok ]; then
       echo "STOP before sample ${N}: dev has under 4.25 USD left today or in the month to date [${B}]"; break
     fi
@@ -205,7 +207,7 @@ else
     cp -R ${Q}/labels-sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
     P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
     R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split held-out --select-version 1.4.0 --markup-version 2.2.0 --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
-    DEBATE_MODELS__BUDGET_USD_DAILY=${L} "${R[@]}" --whole-sentences --model-mode record --max-cost 1.25 "${P[@]}" --reuse ${C} && "${R[@]}" --whole-sentences --reports ${T}/reports && "${R[@]}" --reports ${T}/reports-as-answered
+    "${E[@]}" "${R[@]}" --whole-sentences --model-mode record --max-cost 1.25 "${P[@]}" --reuse ${C} && "${R[@]}" --whole-sentences --reports ${T}/reports && "${R[@]}" --reports ${T}/reports-as-answered
     X=$?
     echo "held-out sample ${N} exit=${X}"
     [ ${X} = 0 ] || break

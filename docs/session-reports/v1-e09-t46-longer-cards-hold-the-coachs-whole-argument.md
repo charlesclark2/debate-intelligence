@@ -6,16 +6,19 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument` |
-| Session status | PARTIAL: built, and the prompt is approved, released and locked. The dev recordings wait for the operator <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the dev cuts are recorded and read. Neither arm meets the pass rule, and the PM rules on what follows <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The second look is built and switched off, its pass rule is committed, and the PM has approved its prompt. The operator records next.** After the cut is
-chosen, a second question asks whether the argument starts earlier or goes on past it. It may only lengthen the cut.
+**Neither arm meets the pass rule on dev, so nothing is marked up.** Sonnet 5.6 fails one condition, longer cards' precision, by 0.005. Sonnet 5.5 fails that
+one and the shorter cards' condition. Both put far more of the coach's underlining inside the longer cuts, 0.83 and 0.84 against 0.64.
+[The figures and what I recommend](#the-dev-cuts-recorded-and-read-on-2026-12-25).
+
+The step is a second question after the cut is chosen: does the argument start earlier, or go on past the cut? It may only lengthen the cut, and it is switched off.
 
 * **Where to look:** [the prompt](#the-prompt), [how a request looks](#how-a-request-looks) and
   [the recording commands](#operator-follow-ups).
-* **No live model call was made and nothing is recorded.** The script refuses to record a draft, and the prompt was one until the PM's yes.
+* **The session made no live model call.** The operator recorded both arms for $1.74 of the $10.
 * **No pin, route or default moved.** With the step off, the three baseline samples still replay figure for figure.
 
 What the proposal found:
@@ -388,11 +391,73 @@ The source:
 
 The answer is two whole numbers and nothing else: `{"first_paragraph": 2, "last_paragraph": 2}` leaves this cut as it is.
 
+## The dev cuts, recorded and read on 2026-12-25
+
+The operator recorded both arms, samples 4 to 6 on the 20 dev cards. All 120 looks were usable with no repair, and each recording replays. The six reports are in
+[`second_look/`](../../tests/evals/baselines/card_spans/second_look/), and I read them once against the rule committed in `482e9d4`.
+
+| | Condition | Sonnet 5.5 | | Sonnet 5.6 | |
+|---|---|---|---|---|---|
+| 1 | Longer: underlining inside, up by 0.10 or more | 0.635 to 0.834, +0.199 | Met | 0.635 to 0.842, +0.206 | Met |
+| 2 | Longer: precision, down by at most 0.05 | 0.944 to 0.889, -0.055 | **Not met** | 0.944 to 0.889, -0.055 | **Not met** |
+| 3 | Longer: F1, up by 0.05 or more | 0.640 to 0.773, +0.133 | Met | 0.640 to 0.781, +0.140 | Met |
+| 4 | Shorter: F1 down by at most 0.02, and precision by at most 0.03 | F1 -0.026, precision -0.039 | **Not met** | F1 -0.006, precision -0.007 | Met |
+| 5 | Without the card that gains most, inside still up by 0.05 or more | +0.127 | Met | +0.135 | Met |
+| 6, passages | Every cut one unbroken passage that holds the first cut | 0 of 60 broken | Met | 0 of 60 broken | Met |
+| | **Goes on to markup** | | **No** | | **No** |
+
+**Each longer card, before and after,** as the average of three samples. Words are samples 4, 5 and 6.
+
+| Card | First cut, words | Sonnet 5.5, words | Sonnet 5.6, words | Inside: first, 5.5, 5.6 | Precision: first, 5.5, 5.6 | F1: first, 5.5, 5.6 |
+|---|---|---|---|---|---|---|
+| `ld-017` | 218, 218, 218 | 2,441 in all three | 2,441 in all three | 0.157, 1.000, 1.000 | 1.000, 0.825, 0.825 | 0.192, 0.904, 0.904 |
+| `pf-024` | 603, 603, 532 | 1,229, 1,229, 1,158 | 1,229, 1,229, 1,158 | 0.607, 0.955, 0.955 | 1.000, 0.989, 0.989 | 0.639, 0.984, 0.984 |
+| `pf-010` | 141, 315, 241 | 319, 729, 729 | 616, 554, 616 | 0.339, 1.000, 1.000 | 1.000, 0.834, 0.924 | 0.493, 0.727, 0.854 |
+| `ld-006` | 495, 343, 306 | 495, 495, 495 | 622, 495, 495 | 0.794, 0.909, 0.939 | 1.000, 1.000, 1.000 | 0.753, 0.885, 0.924 |
+| `policy-003` | 645, 878, 499 | 645, 878, 952 | 1,363, 1,299, 1,299 | 0.936, 0.936, 1.000 | 0.671, 0.517, 0.386 | 0.742, 0.641, 0.557 |
+| `ld-016` | 808, 808, 808 | 808, 808, 876 | Unchanged | 0.632, 0.649, 0.632 | 1.000, 1.000, 1.000 | 0.837, 0.851, 0.837 |
+| `pf-008` | 358, 411, 172 | 411, 411, 172 | Unchanged | 0.672, 0.672, 0.672 | 0.959, 0.919, 0.959 | 0.536, 0.528, 0.536 |
+| `ld-003`, `pf-004`, `pf-011` | | Unchanged | Unchanged | | | |
+
+**Every shorter card that grew,** one in each arm:
+
+| Arm | Card | Words before | Words after | Precision | F1 |
+|---|---|---|---|---|---|
+| Sonnet 5.5 | `pf-022` | 264, 168, 168 | 353, 348, 348 | 0.874 to 0.479 | 0.903 to 0.642 |
+| Sonnet 5.6 | `policy-015` | 670, 670, 438 | 670, 670, 670 | 0.459 to 0.393 | 0.624 to 0.564 |
+
+### Where the precision went
+
+The longer cards' precision fell by 0.0548 on 5.6 and 0.0547 on 5.5. By card:
+
+| Card | Sonnet 5.5 | Sonnet 5.6 | What the step added |
+|---|---|---|---|
+| `policy-003` | 0.0155 | 0.0285 | On 5.6, six to nine paragraphs before a start that was already right in two samples. They are more support for the same point |
+| `ld-017` | 0.0175 | 0.0175 | One more consequence, past the coach's end. Charlie's first answer says the card should hold it, and the label ends before it |
+| `pf-010` | 0.0166 | 0.0076 | One or two paragraphs past the coach's end |
+| `pf-008`, `pf-024` | 0.0052 | 0.0011 | A paragraph or two |
+
+* **`policy-003` is a real fault, and the prompt has a gap there.** It says that once the claim is proved, more on the same point is no reason to *go on*. It never
+  says so about *starting earlier*.
+* **`ld-017` is partly the label's doing.** That does not change the verdict: labels stay as they are, and the rule was fixed before the recording.
+* **Leaving out either card's fall would put 5.6 inside the limit.** That is a look after the fact, not a pass.
+* **The change is not settled by ten cards.** On 5.6 the 95% interval for precision is -0.120 to -0.003, and for F1 -0.002 to +0.303.
+
+### What I recommend
+
+**One more wording, `card.extend` 1.1.0, on Sonnet 5.6 only.** It would apply the "already proved" line to the start of the cut as well as the end, and change nothing else.
+
+* **The same rule, baseline and three samples.** Expected cost $1.00, from this recording. Caps of $1.10 a sample, $3.30 in all.
+* **Last try.** If it misses any condition, the task closes with the step off.
+* **The risk** is fitting the wording to these 20 cards, since the fault was found on one of them. Held-out is there to catch that.
+* **Not Sonnet 5.5:** it fails two conditions, and on `pf-022` it overran in all three samples.
+* **Not a waiver of condition 2.** A miss of 0.005 is a miss under a rule fixed first.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `longer-cards-hold-the-coachs-whole-argu` | In progress | Proposal, rulings, build and lock are done. The recordings wait for the operator |
+| `longer-cards-hold-the-coachs-whole-argu` | In progress | Proposal, rulings, build, lock and the dev cuts are done. Neither arm passes, and the PM rules on what follows |
 
 ## Acceptance criteria
 
@@ -400,7 +465,7 @@ The answer is two whole numbers and nothing else: `{"first_paragraph": 2, "last_
 |---|---|---|
 | ac1: the proposal, then the PM's ruling | PASS | The proposal is above, and the PM ruled GO on 2026-12-25, before anything was built |
 | ac2: a new version or step with tests failing first, no released version changed | PASS | Second look: 18 of 21 tests failed against a skeleton for lack of the step. Script: the first 17 of 20 all failed against bare options. Of the three added later, one failed first on a real bug, and planted breaks cover what the other two check. `git diff origin/dev -- prompts` shows one new file and no other change |
-| ac3: the ruled arms are recorded and read once | NOT RUN | The prompt is approved. The operator records next |
+| ac3: the ruled arms are recorded and read once | NOT RUN | In part: both arms' dev cuts are recorded and read once, and neither passes. The PM rules whether the task ends here or another wording is recorded |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | `218 passed in 6.79s` |
 
 **How the figures were checked**
@@ -468,7 +533,7 @@ The first two were raised with the proposal. The rest are from the build.
 
 ## Operator follow-ups
 
-**Ready to run,** in either order. The PM approved both blocks, and neither has changed since.
+**Both blocks were run on 2026-12-25,** every sample `exit=0`. Sonnet 5.5 cost $0.73 and Sonnet 5.6 $1.00. They are kept here as the record.
 
 | | Expected cost | Cap |
 |---|---|---|
@@ -575,7 +640,7 @@ fi
 
 ### 3. After that
 
-I read the six reports against the rule and commit them. The later commands are written then, with caps that keep the whole task under $10:
+Neither arm goes on, so no later command is written. These steps stand for an arm that passes:
 
 | Step | When | Expected cost |
 |---|---|---|

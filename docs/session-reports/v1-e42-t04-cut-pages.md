@@ -486,9 +486,35 @@ Send the PM every block's output. Then ac5 passes, and the results go in the run
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** ACCEPTED as a partial merge at `ea899738`. ac5 is the operator's and stays open, so the Goal stays InProgress.
+
+* **Read:** the whole diff, with the pages, the service, the store, the Terraform and the operator's steps read line by line, and then the coach's
+  wording commit, which changes the two sentences, their tests and this report and nothing else.
+* **Who can open what.** Every `/cut` path needs the grant, and without it answers as a page that does not exist. The page of a job, its copy, its
+  download and its delete all go through one ownership check, so another student's job id answers as an unknown one. A coach sees only
+  their own cuts too. A grant taken away stops working within five minutes, as the rest of the site does. Posts need the
+  CSRF token and the site's own origin.
+* **What leaves the server.** Only a VERIFIED card with its one snapshot. Otherwise the page says the card is no longer available, and the log has the job's id alone. The copy or
+  download is recorded first, a failed record gives nothing, and the record holds no text. The schema gains the two names only.
+* **The delete.** The files go first and the record last, so a half-failed delete can be tried again. The two IAM deletes are scoped to the cut
+  table and to the cut bucket's `jobs/`.
+* **Escaping.** The page and the copied HTML escape every value, and the article's link can only be an http or https address.
+* **Company wording.** It follows the pinned route, and names Anthropic if either article prompt goes there, as policy 1.27 asks.
+* **Tests, in the PM's own copy:** 10,292 passed on `7f2b38f`, and 2,670 passed on `ea899738` merged with `dev` at `ee7198a7`. In each run
+  the same 2 failed. Both fail on `dev` alone in that container, and neither is in this task's code. The form's choices also loaded from an install that held only
+  the API's requirements and the image's files; the image itself was not built.
+* **Merges** cleanly with `dev`, `v1-e09-t39` and `v1-e09-t58` as they stand.
+
+For the operator's steps:
+
+1. **The new landscape image goes first,** through its apply, and then step 1 here. While its digest is in `owner.auto.tfvars` and not applied, step 1's plan
+   holds more than two changes and stops. In the other order, the image plan's own check stops on this task's two changes. Either stop is safe.
+2. **`git pull --ff-only` in step 1 does not work in a detached checkout,** which the one that applies dev is. Use
+   `git fetch origin dev && git switch --detach origin/dev` there.
+
+It can go in the next promotion with cutting off. Prod's tub answers `/cut` as a page that does not exist until prod's later apply gives it the cut settings.

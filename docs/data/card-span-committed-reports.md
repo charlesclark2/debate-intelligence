@@ -7,18 +7,18 @@ It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
 answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), on 2026-12-22 for
 v1-e09-t36's eight, on 2026-12-23 for v1-e09-t18's six, on 2026-12-24 for v1-e09-t26's nine and for the
-other 37 again (v1-e09-t43), and on 2026-12-25 for v1-e09-t48's one, v1-e09-t49's two, v1-e09-t55's one and v1-e09-t45's nine. **34 of the 59 reports reproduce; 25 are records**, for one or more of three reasons.
+other 37 again (v1-e09-t43), and on 2026-12-25 for v1-e09-t48's one, v1-e09-t49's two, v1-e09-t55's one and v1-e09-t45's nine, and on 2026-12-26 for v1-e09-t62's one. **35 of the 60 reports reproduce; 25 are records**, for one or more of three reasons.
 
-**The 28 with `__golden-2` in their name were scored on version 2 of the golden set, and the other 31 on version 1.** The set has been at version 2 since v1-e09-t37
+**The 29 with `__golden-2` in their name were scored on version 2 of the golden set, and the other 31 on version 1.** The set has been at version 2 since v1-e09-t37
 (2026-12-22, [golden-set-versions.md](golden-set-versions.md)). `--as-recorded` reads the version a report was
 scored on, so 6 of those 31 replay against version 1's frozen files. All 6 were replayed that way on 2026-12-24 and
 reproduced. None is compared with a version 2 report, whose name holds `__golden-2`. No report was edited.
 `tests/evals/card_spans/test_golden_versions.py` fails if a committed report names a set or a split that is
 not listed.
 
-**All 59 were made before long explanations were shortened** (v1-e09-t62). Such an answer was repaired then and is kept
-now. Each of these reports names no rule (`run.long_explanations`), so `--as-recorded` repairs those answers as its run
-did, and the 34 still reproduce. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
+**All but one were made before long explanations were shortened** (v1-e09-t62). Such an answer was repaired then and is kept
+now. Each of these 59 reports names no rule (`run.long_explanations`), so `--as-recorded` repairs those answers as its run
+did, and 34 of them still reproduce. The one made under the rule is `config/promoted.yaml`'s. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
 when it kept any, and never writes over one of them.
 
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
@@ -64,9 +64,9 @@ when it kept any, and never writes over one of them.
   (`run.cards_cut_as_several_passages`, absent for none), refused before a replay as in reason 2. The counts
   were added to the 25 reports from a replay of their card.select answers; no score changed.
 * **Five reports stop for this reason alone:** v1-e09-t36's five on card.select 1.2.0. All 20 that already
-  stopped have it too. Of the 34 that reproduce, 30 are on card.select 1.4.0, whose prompt asks for one stretch. The
+  stopped have it too. Of the 35 that reproduce, 30 are on card.select 1.4.0, whose prompt asks for one stretch. The
   others are v1-e09-t48's on 1.1.0: 12 of its 30 answers named several passages, and it was recorded with them joined. v1-e09-t49's two are on 1.1.1: the answer used named one passage on every dev card and two on 2 of the 10 held-out cards (`pf-021`, `policy-002`), which were recorded joined.
-  v1-e09-t55's is on v1-e09-t48's own cuts.
+  v1-e09-t55's is on v1-e09-t48's own cuts, and v1-e09-t62's is the same pair with long explanations shortened.
 
 What joining does to selection F1 is in
 [card-span-paragraph-edges.md](card-span-paragraph-edges.md#several-passages-joined-into-one).
@@ -95,7 +95,8 @@ cut as several passages.
 | `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2` (prod's baseline until v1-e09-t55, v1-e09-t48) | card.select, card.markup since t13 | 0 | 0 | reproduces |
 | `card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-2` (the one-passage pair, v1-e09-t49) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (the same pair on all 30 cards, v1-e09-t49) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
-| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (`config/promoted.yaml`'s: card.markup 2.0.0 on prod's own cuts, v1-e09-t55) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (card.markup 2.0.0 on prod's own cuts, `config/promoted.yaml`'s until v1-e09-t62, v1-e09-t55) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2__explanations-shortened` (`config/promoted.yaml`'s: the same pair with long explanations shortened, v1-e09-t62) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `…anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | 1 | 9 | record (reasons 1, 2, 3) |
 | `…anthropic.claude-sonnet-4-6__dev__replayed` | card.select, card.markup before t13 | 1 | 9 | record (reasons 1, 2, 3) |
 | `…anthropic.claude-sonnet-4-6__held-out` (snap-and-merge record) | card.select, card.markup before t13 | 1 | 7 | record (reasons 1, 2, 3) |
@@ -171,6 +172,6 @@ cut as several passages.
 
 Figures recorded before 2026-12-15 measured card.markup under the pre-v1-e09-t13 schema wording. The
 schema reaches the model with every markup call, not only with a repair. That is true of every report
-above except v1-e09-t13's candidate, v1-e09-t17's six samples, v1-e09-t36's eight reports, v1-e09-t18's six, v1-e09-t26's nine, v1-e09-t48's one, v1-e09-t49's two, v1-e09-t55's one and v1-e09-t45's nine. A first markup call's key covers the
+above except v1-e09-t13's candidate, v1-e09-t17's six samples, v1-e09-t36's eight reports, v1-e09-t18's six, v1-e09-t26's nine, v1-e09-t48's one, v1-e09-t49's two, v1-e09-t55's one, v1-e09-t62's one and v1-e09-t45's nine. A first markup call's key covers the
 schema's name, not its text, so such an answer can replay under today's wording without having been given
 under it.

@@ -596,10 +596,11 @@ def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
 
 CARD_PROMOTION_REPORT = (
     "tests/evals/baselines/card_spans/"
-    "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2.json"
+    "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2"
+    "__explanations-shortened.json"
 )
 """The replay of split all that measures card.markup 2.0.0 on card.select 1.1.0's cuts, on Sonnet 4.6 and
-version 2 of the golden set (v1-e09-t55)."""
+version 2 of the golden set, with long explanations shortened (v1-e09-t62)."""
 
 
 def test_card_select_1_1_0_and_card_markup_2_0_0_are_promoted_and_the_rest_of_the_card_class_is_unchanged(

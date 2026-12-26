@@ -106,7 +106,7 @@ dev F1 from 0.538 to 0.765, or to 0.885 with a perfect trim. I would not add it 
 * It could spoil the held-out cards that are right today. `policy-005` is at 1.000 and can only fall.
 * If both went to held-out together and failed, the trim would be lost with it.
 
-**So the coach has one question to answer first.** With the trim alone, students get no more over-long cards but still get some that
+**So the coach has one question to answer first.** With the trim alone, students get fewer over-long cards but still some that
 are too short. If the coach says that is not good enough, this arm does not unblock `v1-e42-t11` even if it passes.
 
 ### How the trim would work

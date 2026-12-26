@@ -10,28 +10,29 @@
 
 ## Summary
 
-Version 2 of the golden set is frozen, the repair tool can run a card on unbroken, and all eight repairs the
-coach approved are in. The coach confirmed the 14 questioned cards, so none leaves.
+**Version 3 of the golden set is listed: 42 cases, 27 on dev and 15 on held-out.** Eight cards are repaired and eleven are
+added, each on the coach's word. Dev has four uniqueness cards, up from one, and held-out has four, up from two. The
+split was committed before any score on the new cards. No model was called and nothing was recorded.
 
-Two rounds with the coach and one fetch of each page gave 11 new cards, 7 for dev and 4 for held-out. Their split
-is settled below, before any score. The website-lines key is built and the branch is on dev as of 2026-12-26.
-**The import waits for the coach's name review.** Version 3 is not listed, so three tests fail on this branch and
-it cannot merge yet. No model was called.
+Saved answers are scored again for the five cards whose labels alone changed, and the recordings still needed are priced
+by the guard: 14 cards, about $2.30 for dev's state and $2.20 to $2.70 for prod's, three samples each. Both approved caps hold.
+**The task waits for the PM to read the two recording blocks.** The Goal stays InProgress until the PM says whether the
+recordings belong to this task.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `more-golden-cards-are-repaired-and-added` | In progress | Version 2 frozen, the repair key built, the eight repairs in. The new cards and version 3 wait |
+| `more-golden-cards-are-repaired-and-added` | Done but for the recordings, which the PM rules on | Version 3 is listed, with its rescored figures and its recordings priced |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end, for the name review | Recorded below before any fixture changed (`47fefc7`). `ld-013`'s tag and the 14 questioned cards were answered later the same day. The type of the two open cards was answered too |
-| ac2: the repairs and cards are in the next version, and the tests pass | NOT RUN | The eight repairs are in. The new cards wait |
-| ac3: the rescored figures and the recordings needed are in `docs/data` | NOT RUN | Waits for version 3 |
-| Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | NOT RUN | `pytest tests/golden tests/evals/card_spans tests/evals/cites` → 4 failed, 1292 passed; one of the four was then mended and its file passes. The three left hold the committed cards to the listed version, which is still 2 |
+| ac1: the coach's rulings and the list of cards, before any fixture changes | PASS | The four repairs and the cards to add were recorded in `47fefc7`, before any fixture changed. `ld-013`'s tag, the 14 questioned cards and the second round were each recorded before their own change. Every added card has the coach's own yes that the coach cut or re-cut it |
+| ac2: the repairs and cards are in the next version, and the tests pass | PASS | `import_golden_card.py check --snapshots` → snapshots verified 42 of 42, evidence reproduced 42 of 42, clean. `label_golden_card.py --render-expected --check` → 42 compared, differ 0. The split and type of each new card are in `split.json` and `card_types.json`; all eleven grade selection and underlining. Tests: the next row and the affected set |
+| ac3: the rescored figures and the recordings needed are in `docs/data` | PASS | [`docs/data/golden-set-versions.md`](../data/golden-set-versions.md#version-3) |
+| Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | PASS | `616 passed in 8.96s` |
 
 ## Files changed
 
@@ -40,10 +41,15 @@ it cannot merge yet. No model was called.
 | `tests/evals/card_spans/golden_sets/version-2/` | Version 2, frozen before any card changed. Its digest and split digest are the listed ones |
 | `tests/evals/card_spans/corpus.py`, `golden_set.py` | A frozen case can say that its selection is a tool's cut |
 | `scripts/import_golden_card.py` | `repair` takes `extend` and `website_lines` |
-| Eight cases in `tests/fixtures/golden_cards/`, and `INDEX.md` | The approved repairs |
-| `tests/fixtures/golden_cards/README.md` | Says that version 2 is frozen |
+| Eight cases in `tests/fixtures/golden_cards/`, eleven new ones, and `INDEX.md` | The approved repairs and cards |
+| `split.json`, `card_types.json`, `golden_sets/versions.json` in `tests/evals/card_spans/` | Version 3 |
+| `tests/evals/card_spans/label_effect.py` | Takes the two versions to compare; it read version 1's reports alone |
+| `second_look.py`, `worked_examples_rule.py` in `tests/evals/card_spans/` | `ld-016`'s old ruled end is retired |
+| `docs/data/golden-set-versions.md` | Version 3's changes, the labels' effect, and the recordings still needed |
+| `tests/fixtures/golden_cards/README.md` | Version 3 is current, what changed, and the two new repair keys |
 | `tests/golden/test_repair_golden_card.py`, `tests/evals/card_spans/test_golden_versions.py` | Their tests |
 | `tests/evals/card_spans/test_second_look_rule.py`, `tests/golden/test_docx_goldens.py` | Two tests that read a card the repairs changed |
+| `test_split.py`, `test_golden_versions_in_reports.py`, `test_select_cuts_recording.py`, `tests/scripts/test_compare_evals_golden_versions.py` | Follow version 3 |
 
 The approved text is in `~/Documents/debate/golden-cards-version-3/`, outside the repository.
 
@@ -51,7 +57,7 @@ The approved text is in `~/Documents/debate/golden-cards-version-3/`, outside th
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 19 cases: 6 for `extend`, 10 for `website_lines`, 3 for the frozen version 2 | 0 | about 1 |
+| 20 cases: 6 for `extend`, 10 for `website_lines`, 3 for the frozen version 2, 1 for what version 3 changed | 0 | about 1 |
 
 **Red run, before the code:** 7 failed, 53 passed. Six failed because `extend` was not a known key, and one
 because the frozen `ld-019` did not say that it is a tool's cut. After the code: 60 passed.
@@ -68,6 +74,19 @@ file, and one frozen byte changed.
 
 **`website_lines`:** against a version that took the lines out and refused nothing, 9 failed and 41 passed, each of
 the nine because the repair went through. After the refusals: 50 passed. Eight planted breaks, eight caught.
+
+**Version 3:** the three tests that waited for it pass. Four planted breaks, four caught: a new held-out card moved to dev, an old
+card moved, an old card given another type, and the label-effect tool reading reports of every version. Three tests that pinned
+version 2 as current now name version 3, one of them the promotion check's: prod's baseline and floors are still version 2's.
+
+**The closing checks, 2026-12-26, on the branch as it is on dev that day:**
+
+| Check | Result |
+|---|---|
+| The affected set, `affected_tests.py --run --slow` | 168 test files, 5,681 passed in 184 s; 13 slow tests passed |
+| Left to the pull request's CI | 6 files, 29 tests: `tests/smoke` and the CLI's `bucket_mode` |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | clean; 0 errors; 24 contracts kept |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | OK |
 
 ## Deviations from the spec
 
@@ -87,6 +106,13 @@ the nine because the repair went through. After the refusals: 50 passed. Eight p
 4. **The frozen format gained one optional key, `selection_origin`.** Version 1's format has nowhere to say
    that a selection is a tool's cut. Without it, a replay of a version 2 report would lose the line that
    gives held-out selection F1 without `ld-019`. Version 1's files have not changed.
+5. **`ld-016`'s old ruled end is retired in two tables.** The spec retires whatever still reads it. `NEW_ENDS` and `RULED_ENDS` counted new
+   cuts reports against paragraph 16, which is not where version 3's label ends. Both are empty now. The version 2
+   reports hold their own counts, so their rules read as before.
+6. **One test under `tests/scripts` changed that is not about a repair key.** It said that the committed baseline is the current version's.
+   It now says that the baseline and floors are version 2's while version 3 is current.
+7. **`v1-e09-t46`'s three arms were not scored again.** The spec allows it at no cost, but that task is closed and the spec says that the figures could not
+   be a pass.
 
 ## Decisions and assumptions
 
@@ -193,6 +219,22 @@ held-out. If the coach leaves a card out at the name review, the rule is applied
 **Rehearsed on a scratch copy:** 11 imported, 11 pages recorded, both website-line repairs applied, and all 42
 cases labelled, rendered and verified against their saved pages.
 
+**Imported by the coach's own name review, 2026-12-26:** all 11 confirmed at the terminal, 0 refused.
+
+| Candidate | Case | Type | Split |
+|---|---|---|---|
+| `ld-1bb06f5444` | `ld-020` | kritik | dev |
+| `ld-1d4a434ac3` | `ld-021` | link | dev |
+| `ld-1dc56bb5bd` | `ld-022` | impact | held-out |
+| `ld-4b1b2f9cb5` | `ld-023` | link | dev |
+| `ld-82055f7cdb` | `ld-024` | uniqueness | dev |
+| `ld-db17368b84` | `ld-025` | kritik | held-out |
+| `policy-2bcb13d1cf` | `policy-018` | answers | dev |
+| `policy-2ddb7f8a6c` | `policy-019` | uniqueness | dev |
+| `policy-5bb3265b0f` | `policy-020` | uniqueness | held-out |
+| `policy-7fb8fbd7bf` | `policy-021` | uniqueness | dev |
+| `policy-a1480d4dea` | `policy-022` | uniqueness | held-out |
+
 **A cutter's mark the importer does not know.** `policy-2ddb7f8a6c` and `policy-a1480d4dea` end their cites with a
 comma and the coach's team mark, a form the importer's rule misses. The import names the mark in a one-line
 denylist outside the repository, which turns it into `Redacted`. The importer itself is unchanged.
@@ -266,44 +308,95 @@ answers, the rule is applied to all four answers cards together. A card whose pa
 out and the rule is applied to the rest, still before any score. `pf-5bf7ae539d` and `ld-90da7f5266` are
 the likeliest to drop out, judging by the site.
 
-### Recordings version 3 needs
+### Recordings version 3 needs, priced by the guard
 
-**After the second round:** 14 cards, the three with a new tag and 11 new. That is about $2.52 for dev's state and
-$2.86 for prod's, three samples each. What follows is the first estimate, for 16 cards.
+**How it was priced.** I ran the real recording command offline, on the branch as it is on dev today, with a stand-in for the model. It
+copied the saved answers as the real run will, and the guard's own `RoutePricing` priced each call that was left. In each of the
+four samples I ran, dev's three and one of prod's, those calls were for 14 cards: `ld-003`, `ld-013`, `pf-022` and the eleven added.
 
-Sixteen cards: the three with a new tag (`ld-003`, `ld-013`, `pf-022`) and the 13 new ones. `pf-010`,
-`ld-016`, `ld-017`, `pf-026` and `pf-001` change labels only and are scored again from saved answers.
-
-| State | Expected, three samples | If every call and repair ran to its limit |
+| Per sample | Dev's state | Prod's state |
 |---|---|---|
-| Dev's: `card.select` 1.4.0 and `card.markup` 2.2.0 | $2.88, at $0.18 a card | about $40 |
-| Prod's: `card.select` 1.1.0 and `card.markup` 2.0.0 | $3.26, at $0.204 a card | about $58 |
+| Expected spend, from the saved answers' token counts | $0.77 | $0.74, or $0.90 with two repairs |
+| Dearest call when the cut is about the coach's: `ld-025`'s selection | $0.31 | $0.46 |
+| Dearest call of all: the repair of an underlining over `ld-025`'s whole page | $0.39 | $0.58 |
+| Expected spend and the dearest call of all | $1.16 | $1.48 |
+| **Approved cap** | **$1.60** | **$2.00** |
+| The 28 first calls at their ceilings, no repair | $5.15 | $7.73 |
+| The same with every underlining repaired | $7.85 | $11.73 |
 
-The last column is an estimate: up to four calls a card and sample, each at 16,384 output tokens, with the
-new pages taken at the set's mean length of 21,500 characters. The guard's own pricing of each command can
-be run only when the new pages are saved. It refuses any call that could pass the cap, so the cap, and not
-this column, is the most a run can spend.
+**Both caps hold,** so neither needs the higher limit. The guard asks one call at a time and refuses any call whose ceiling could pass the
+cap, so the cap is the most a sample can spend: $4.80 and $6.00 for all three. The last two rows cannot be spent.
 
-Prod's state has only one sample on version 2. Three on the 27 other cards would need two more of each,
-about $3.67 on top.
+If a cap or an error stops a sample, the same block goes on from the answers already saved. Dev's samples are numbered 4 to 6, because each reuses the
+version 2 sample of that number. Prod's are 1 to 3, and the 27 cards not asked again hold the same saved answer in all three.
 
 ## Operator follow-ups
 
-**The name review.** The page `~/Documents/debate/golden-cards-version-3/name-review.md` shows the 11 cards as they
-would go in. The command asks about each one; only `yes` imports it.
+**Neither block runs before the PM approves it.** Both call models and cost money. Each checks the AWS sign-in and dev's budget first,
+records three samples, replays each one free, and writes the reports into this worktree for me to commit.
+
+**1. Dev's state.** About 15 minutes and $2.30, with a cap of $1.60 a sample.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
-G=${HOME}/Documents/debate/golden-cards-version-3
-.venv/bin/python scripts/import_golden_card.py import --shortlist ${G}/shortlist-all --denylist ${G}/cutter-marks-to-remove.txt --ids ld-1bb06f5444 ld-1d4a434ac3 ld-1dc56bb5bd ld-4b1b2f9cb5 ld-82055f7cdb ld-db17368b84 policy-2bcb13d1cf policy-2ddb7f8a6c policy-5bb3265b0f policy-7fb8fbd7bf policy-a1480d4dea
+H=${HOME}/.debate-intelligence
+T=${H}/t39-golden-3
+if env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
+else
+  for N in 4 5 6; do
+    B=$(DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=1.60 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then echo "STOP before sample ${N}: dev has under 1.60 USD left [${B}]"; break; fi
+    O=${T}/dev-state/sample-${N}/cassettes
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    R=(uv run --frozen scripts/run_card_span_eval.py --split all --select-version 1.4.0 --markup-version 2.2.0 --whole-sentences --sample ${N} --cassettes ${O} --detail ${T}/detail)
+    "${R[@]}" --model-mode record --max-cost 1.60 "${P[@]}" --reuse ${H}/t26-markup-2.2.0/sonnet-5-6-dev-sample-${N}/cassettes --reuse ${H}/t45-whole-sentences/sample-${N}/cassettes && "${R[@]}"
+    X=$?
+    echo "dev's state, sample ${N}: exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
 ```
+
+**2. Prod's state.** About 10 minutes and $2.20 to $2.70, with a cap of $2.00 a sample. It runs on dev's account and budget.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
+H=${HOME}/.debate-intelligence
+T=${H}/t39-golden-3
+if env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"
+else
+  for N in 1 2 3; do
+    B=$(DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=2.00 else "short", f"{m:.2f}")')
+    if [ "${B%% *}" != ok ]; then echo "STOP before sample ${N}: dev has under 2.00 USD left [${B}]"; break; fi
+    O=${T}/prod-state/sample-${N}/cassettes
+    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
+    R=(uv run --frozen scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.1.0 --markup-version 2.0.0 --sample ${N} --cassettes ${O} --detail ${T}/detail)
+    "${R[@]}" --model-mode record --max-cost 2.00 "${P[@]}" --reuse ${H}/t62-long-explanations/cassettes && "${R[@]}"
+    X=$?
+    echo "prod's state, sample ${N}: exit=${X}"
+    [ ${X} = 0 ] || break
+  done
+fi
+```
+
+Success is three lines ending in `exit=0`. Anything else, or a line that starts with `STOP`, comes back here.
 
 ## Follow-up work
 
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-None.
+* **`main`'s baseline and floors must move to version 3 before the next card change is promoted,** by the promotion runbook's own steps. The floors are the PM's
+  to set, after prod's samples are read.
+* **The importer's mark rule misses a team mark after a comma.** Two of these cites had one, and only a reading of all eleven found
+  it. A small change to the rule, with a test, would catch the next one.
+* **The spec on dev still says that `ld-016` ends at about 808 words,** and does not list `scripts` and `tests/scripts`. The PM is amending both.
 
 ## PM review
 

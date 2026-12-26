@@ -1,4 +1,4 @@
-<!-- docs-index: The golden set's three versions: what each repair changed, the labels' effect on saved answers, and version 3's baselines and proposed floors (v1-e09-t37, v1-e09-t39) -->
+<!-- docs-index: The golden set's three versions: what each repair changed, the labels' effect on saved answers, and version 3's baselines and floors (v1-e09-t37, v1-e09-t39) -->
 # The golden set's versions, and the labels' effect
 
 **The golden set is at version 3 since 2026-12-26 (`v1-e09-t39`).** A new card span report is scored on it, holds
@@ -88,7 +88,8 @@ state's answers, dev's among them.
 ### Version 3's baselines
 
 Recorded on 2026-12-26, three samples each, and committed as six reports. No card was refused, no text was unsupported, and every replay reproduces its report.
-Each figure is the mean per card (macro). A pair of policy cases is one card, so prod's 42 cases are 41 cards.
+Each figure is the mean per card (macro). `policy-002` and `policy-016`
+are one card under two case ids, asked and scored once. So prod's 42 cases are 41 cards, and the 15 held-out cases are 14.
 
 **Never average prod's three samples over the whole set.** The 27 cards that were not recorded again hold one saved answer, copied into each sample. Only the
 14 recorded cards have three answers of their own. So the two groups stand in separate tables below, and are different cards: do not compare one group with the other.
@@ -155,7 +156,7 @@ held-out look, after its pass rule is committed. So nothing here scores dev's st
 
 #### The floors proposed for version 3
 
-**This is a proposal for the PM. `config/eval_thresholds.yaml` still holds version 2's floors,** and `v1-e09-t67` moves them after the PM rules.
+**The PM approved these on 2026-12-26. `config/eval_thresholds.yaml` still holds version 2's floors** until `v1-e09-t67` writes them.
 The rule is version 2's: prod's baseline for each event over both splits, less 5 points, rounded down. The baseline is sample 1, which `v1-e09-t67` names.
 
 | Event | Selection F1: sample 1 → floor | Underline recall: sample 1 → floor | Lowest underline recall of the three samples |
@@ -171,6 +172,7 @@ All three samples of prod's state clear these floors. They are higher than versi
 The gate lets held-out selection F1 and underline recall fall at most 2 points below the baseline. **With sample 1 as the baseline and the same prompts and model, sample 3
 fails:** its held-out underline recall is 0.669 against 0.692, which is 2.3 points lower. Sample 2 passes. Only 4 of the 14 held-out cards were asked again,
 so the real spread between two runs is probably wider than this. Selection F1 hardly moves: 0.686 in all three.
+The PM kept the rule and sample 1 on 2026-12-26: a miss still blocks a pin.
 
 #### What the recordings cost
 

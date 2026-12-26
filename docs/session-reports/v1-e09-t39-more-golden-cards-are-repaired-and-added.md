@@ -192,6 +192,14 @@ The PM's rulings on the stop, 2026-12-26:
 18. This branch merges only after `v1-e09-t58`'s six answers are recorded and the next promotion from dev to main has merged. `main` pins card.markup
     1.1.0 and dev pins 2.0.0, and the gate cannot compare that change once version 3 is on dev.
 
+The PM's rulings on `10792b5`, 2026-12-26:
+
+19. The floors are approved as proposed: Policy 0.68 / 0.52, LD 0.66 / 0.56, PF 0.50 / 0.48 (selection F1 / underline recall). `v1-e09-t67` writes them.
+20. The gate's 2-point rule stays, and sample 1 stays the baseline. A miss still blocks a pin, and `v1-e09-t63` cannot excuse one afterwards. Its proposal prices measuring the
+    noise first, by recording prod's state again on the ten held-out cards with one answer. The PM rules on that before any newer model's held-out card is recorded.
+21. Deviation 8 is accepted: the extension key adds words only after a card.
+22. `v1-e09-t67`'s spec is corrected by the PM: its floors need no `coach-approved` label.
+
 **This session saw three `pf-001` rows: dev's state, scored on version 3's label.** I made them for the labels' effect, before ruling 11. `v1-e09-t63` is
 run by a different session. What was done about them, and about the other scores of dev's state on version 3's held-out cards:
 
@@ -409,9 +417,18 @@ Over all its cards, sample 1 has selection F1 0.657 and underline recall 0.518 o
 
 **What they cost:** $1.41 for dev's and $2.10 for prod's, $3.51 in all, against $1.52 and $2.20 to $2.70 expected. No sample came near its cap.
 
+### Why held-out has 15 cases and 14 cards
+
+The PM asked on 2026-12-26 which held-out case the tables leave out. **None is missing.** `policy-002` and `policy-016` are one card under two case ids: the same saved page and the
+same research need. The harness asks once and scores the pair as one row, on held-out, under Policy. It did the same on version 2, which has 31 cases and 30 cards.
+
+* **All three of prod's reports hold all 42 cases** in 41 rows, with none refused. Held-out is 14 rows and 15 cases.
+* **The pair is among the ten held-out cards with one saved answer.** Neither case was asked again, because neither changed.
+* **The floors and the gate's held-out means count the pair once,** as version 2's do. The gate's check that a new baseline scores every case saw both ids and passed.
+
 ### The floors proposed for version 3
 
-For the PM to rule on. Nothing is changed here, and `v1-e09-t67` puts the ruled floors in. The method is version 2's: prod's baseline for each event over both splits, less 5
+**Approved by the PM on 2026-12-26** (ruling 19). Nothing is changed here, and `v1-e09-t67` puts the floors in. The method is version 2's: prod's baseline for each event over both splits, less 5
 points, rounded down. The baseline is sample 1, which `v1-e09-t67`'s spec fixed.
 
 | Event | Selection F1: sample 1 → floor | Underline recall: sample 1 → floor |
@@ -472,9 +489,8 @@ Both recordings are made. Nothing else is left for the operator in this task. Th
 <!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
 The PM decides whether they become spec changes or new tasks. -->
 
-* **`main`'s baseline and floors move to version 3 in `v1-e09-t67`,** before the next card change is promoted. The floors are the PM's to rule on.
-* **The gate's 2-point rule is narrower than the noise** between two runs of the same prompts. This is for the PM, before `v1-e09-t63` writes its pass rule. I propose no change to a threshold
-  or to which sample is the baseline: sample 1 was fixed before any score was seen.
+* **`main`'s baseline and floors move to version 3 in `v1-e09-t67`,** before the next card change is promoted. The PM has approved the floors.
+* **The gate's 2-point rule is narrower than the noise** between two runs of the same prompts. The rule stays (ruling 20), and `v1-e09-t63`'s proposal prices measuring the noise first.
 
 ## PM review
 

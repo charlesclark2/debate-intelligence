@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t59-the-right-author-is-credited` |
-| Session status | IN PROGRESS: built, counted and recorded. ac5 waits for one of the coach's two cards to be cut again. |
+| Session status | COMPLETE: ready for the PM's review. |
 
 ## Summary
 
@@ -16,9 +16,8 @@ No right author changed.
 **Both of the coach's cards now get the right author from their stored pages, unverified.** The article's card names its two authors, with both
 bios shown to the model. The open letter's card names its organization, with a note asking the coach to check it, if the model names nobody.
 
-**The operator ran both blocks on 2026-12-26.** The golden set scores 0.856 as before, on every card, with integrity 0. The open letter's card, cut again,
-names its organization. The article's card was refused before any model call, because the cap I put on the cut was too low.
-[One block](#operator-follow-ups) cuts it again, and that is all that is left.
+**The operator recorded on 2026-12-26, and every criterion passes.** The golden set scores 0.856 as before, on every card, with integrity 0. Both of the
+coach's cards, cut again, name the right author and are UNVERIFIED, as ruled.
 
 ## The PM's rulings, 2026-12-26
 
@@ -245,7 +244,7 @@ In `--json`: `"credentials_limit": {"authors": 26, "first": 3}`.
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-right-author-is-credited` | Built; ac5 open | The plan has this one node |
+| `the-right-author-is-credited` | Done | The plan has this one node |
 
 ## Acceptance criteria
 
@@ -255,7 +254,7 @@ In `--json`: `"credentials_limit": {"authors": 26, "first": 3}`.
 | ac2: an editor in the metadata is not credited, and an author who edits stays | PASS | `test_credited_authors.py`, failing first |
 | ac3: an organization's own statement is its own; no site is credited for a missed byline; no signer is an author | PASS | `test_credited_authors.py`, failing first |
 | ac4: more than three authors is said, never in the cite or .docx; two authors are both named | PASS | `test_cut_command.py`, `test_citation_service.py`, failing first |
-| ac5: no author gets worse on the 43 cards, integrity 0, and the coach's two cards name the right author | NOT RUN | The 43 cards: PASS. The open letter's card: right. The article's card: still to be cut again. |
+| ac5: no author gets worse on the 43 cards, integrity 0, and the coach's two cards name the right author | PASS | [The recordings](#the-recordings-2026-12-26): no score changes on the 43 cards, and 2 of 2 cards are right |
 | Node: `uv run pytest packages/debate_core/tests tests/evals -k "cite or citation or author"` | PASS | 1,962 passed, 2 expected failures, 16 s |
 
 ## Files changed
@@ -313,59 +312,18 @@ unverified. The model chose the authors of 5 cards, against 8.
 
 `--compare` prints "ac2's rule fails" for this pair. That is `v1-e09-t20`'s rule, which asks for a rise. ac5 asks only that no author gets worse.
 
-**Block B, the coach's two cards: 1 of 2 cut, $0.06.**
+**The coach's two cards: 2 of 2 name the right author, $0.23 in all.**
 
-* **The open letter's card:** credited to its organization, UNVERIFIED, and its title no longer ends in the site's name.
-* **The article's card:** not cut, and nothing was spent. The budget holds each call's worst case, $0.50 for this long article, and I had capped
-  the cut at $0.40. The new cap is $1.00.
+* **The open letter's card, $0.06:** credited to its organization, UNVERIFIED, and its title no longer ends in the site's name.
+* **The article's card, $0.17:** credited to its two authors, UNVERIFIED. I compared the cite in the new .docx with the author line on the stored page: the
+  same two names. The credentials are the model's, unverified, with no "author at" and no mention of an editor.
+
+The article's card took two tries. The first was refused before any model call: the budget holds each call's worst case, $0.50 for this long article, and
+I had capped the cut at $0.40. At $1.00 it ran.
 
 ## Operator follow-ups
 
-**Operator command** (about 1 minute, about $0.10, stopped at $1.00): cuts the article's card again. Use a new terminal window on the Mac.
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t59-the-right-author-is-credited
-if [ "$(date +%A)" = "Wednesday" ]; then
-  echo "STOP: it is Wednesday, the cloud run's day; run this on another day"
-elif env | grep -q '^DEBATE_'; then
-  echo "STOP: a DEBATE_ variable is set in this shell; open a new window"
-elif aws sso login --sso-session debate; then
-  uv run --frozen python - <<'PY'
-import json, os, subprocess, tempfile
-from pathlib import Path
-from debate_core.evidence.docx_manifest_part import read_embedded_manifest_bytes
-
-cuts = Path.home() / "Documents/debate/cuts"
-output = Path(tempfile.mkdtemp(prefix="right-author-", dir=cuts)) / "PR10.docx"
-dev = {**os.environ, "DEBATE_ENV": "dev"}
-live = {**dev, "DEBATE_MODEL_MODE": "live", "DEBATE_MODELS__BUDGET_USD_PER_RUN": "1.00"}
-
-def card(path):
-    return json.loads(read_embedded_manifest_bytes(path))["cards"][0]
-
-def spent():
-    asked = subprocess.run(["uv", "run", "--frozen", "debate-research", "--json", "usage"], env=dev, capture_output=True, text=True, check=True)
-    return json.loads(asked.stdout)["data"]["month"]["estimated_cost_usd"]
-
-before = spent()
-old = card(next((cuts / "credentials-check").glob("PR10-*.docx")))
-print("the article's card: cutting, about a minute", flush=True)
-run = subprocess.run(["uv", "run", "--frozen", "debate-research", "cut", old["citation"]["canonical_url"]["value"], "--need", old["tag"], "--output", str(output)], env=live, capture_output=True, text=True)
-if output.exists():
-    new = card(output)
-    authors = new["citation"]["authors"]["value"] or []
-    print("  author:", "; ".join(authors) or "none")
-    print("  title: ", new["citation"]["title"]["value"])
-    print(f"  the .docx is {output}")
-    print(f"\nSEND BACK ONLY THIS LINE: cut 1 of 1, {new['verification_status']}, authors named {len(authors)}, exit {run.returncode}, cost ${spent() - before:.2f}")
-else:
-    print(f"\nNOT CUT, exit {run.returncode}. Send back what follows:\n{run.stderr[-1500:]}")
-PY
-fi
-```
-
-**It worked if** the marked line says `cut 1 of 1, UNVERIFIED, authors named 2, exit 4`, and the two names above it are the article's authors. **Send back only
-that line and whether both names are right.** `cut` exits 4 for any UNVERIFIED card, so that is expected here.
+None.
 
 ## Follow-up work
 

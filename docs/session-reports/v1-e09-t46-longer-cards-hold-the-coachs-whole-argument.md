@@ -6,22 +6,28 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t46-longer-cards-hold-the-coachs-whole-argument.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument` |
-| Session status | PARTIAL: neither arm of card.extend 1.0.0 meets the pass rule. The last wording, 1.1.0, is locked and waits for the operator to record it <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: neither wording of the second look meets the pass rule, so the task closes with the step off <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**One recording is left to run: `card.extend` 1.1.0 on Sonnet 5.6,** one sentence changed, by the PM's ruling. [The block](#operator-follow-ups) is ready. It is the last wording this
-task records.
+**No fix is adopted. The step stays switched off, and dev, prod and the web cut cards exactly as before.** Two wordings of a second look were recorded in three arms, and each
+missed the pass rule:
 
-**Neither arm of 1.0.0 meets the pass rule on dev, so nothing is marked up.** Sonnet 5.6 fails one condition, longer cards' precision, by 0.005. Sonnet 5.5 fails that
-one and the shorter cards' condition. Both put far more of the coach's underlining inside the longer cuts, 0.83 and 0.84 against 0.64.
-[The figures](#the-dev-cuts-recorded-and-read-on-2026-12-25).
+| Arm | Longer cards: underlining inside, from 0.635 | Longer cards: precision, from 0.944, at least 0.894 | Conditions missed |
+|---|---|---|---|
+| `card.extend` 1.0.0, Sonnet 5.5 | 0.834 | 0.889 | 2 and 4 |
+| `card.extend` 1.0.0, Sonnet 5.6 | 0.842 | 0.889 | 2 |
+| `card.extend` 1.1.0, Sonnet 5.6 | 0.822 | 0.887 | 2 |
+
+* **The second look finds most of the missing argument.** The share of the coach's underlining left outside falls from 36% to between 16% and 18%.
+* **It also takes in too much on a few cards,** and [the second wording did not stop that](#the-last-wording-cardextend-110).
+* **Nothing was marked up and no held-out card was recorded.** The recordings cost $2.74 of the $10.
 
 The step is a second question after the cut is chosen: does the argument start earlier, or go on past the cut? It may only lengthen the cut, and it is switched off.
 
-* **Where to look:** [the prompt](#the-prompt), [how a request looks](#how-a-request-looks) and
-  [the recording command](#operator-follow-ups).
-* **The session made no live model call.** The operator recorded both arms for $1.74 of the $10.
+* **Where to look:** [the prompt](#the-prompt), [1.0.0's figures](#the-dev-cuts-recorded-and-read-on-2026-12-25), [1.1.0's](#the-last-wording-cardextend-110) and
+  [follow-up work](#follow-up-work).
+* **The session made no live model call.** The operator ran the recordings.
 * **No pin, route or default moved.** With the step off, the three baseline samples still replay figure for figure.
 
 What the proposal found:
@@ -468,17 +474,63 @@ The longer cards' precision fell by 0.0548 on 5.6 and 0.0547 on 5.5. By card:
 | 1.0.0 | Do not start earlier for a headline, a byline, general background, or an argument for a different claim. |
 | 1.1.0 | Do not start earlier for a headline, a byline, general background, an argument for a different claim, or further studies or examples that make a point the cut already proves. |
 
-* **A dev pass would be weaker evidence than a first-try pass.** The sentence was drafted after seeing how 1.0.0 did on these same 20 cards, and it answers a fault found on one of them.
-  Held-out is the test that has not seen the cards.
+* **A dev pass would have been weaker evidence than a first-try pass.** The sentence was drafted after seeing how 1.0.0 did on these same 20 cards, and it answers a fault found on one of them.
+  It did not pass even so.
 * **The same test:** the rule in `482e9d4`, the same baseline, samples 4 to 6, the 20 dev cards, cuts only.
-* **Nothing from 1.0.0 is reused or overwritten.** The block writes to its own folder, reuses only the baseline's first cuts, and gives its reports names with 1.1.0 in them.
+* **Nothing from 1.0.0 was reused or overwritten.** The recording has its own folder, reused only the baseline's first cuts, and its reports have 1.1.0 in their names.
 * **Golden words:** none of its runs of four words is in a golden card's article, tag or need, dev or held-out. The held-out check was a program's count, 0.
+
+### Recorded and read on 2026-12-25
+
+All 60 looks were usable with no repair, and each recording replays. I read the three reports once, against the same rule.
+
+| | Condition | 1.0.0 on Sonnet 5.6 | 1.1.0 on Sonnet 5.6 | |
+|---|---|---|---|---|
+| 1 | Longer: underlining inside, up by 0.10 or more | +0.206 | 0.635 to 0.822, +0.187 | Met |
+| 2 | Longer: precision, down by at most 0.05 | -0.055 | 0.944 to 0.887, -0.057 | **Not met** |
+| 3 | Longer: F1, up by 0.05 or more | +0.140 | 0.640 to 0.761, +0.121 | Met |
+| 4 | Shorter: F1 down by at most 0.02, and precision by at most 0.03 | F1 -0.006, precision -0.007 | F1 -0.018, precision -0.014 | Met |
+| 5 | Without the card that gains most, inside still up by 0.05 or more | +0.135 | +0.114 | Met |
+| 6, passages | Every cut one unbroken passage that holds the first cut | 0 of 60 broken | 0 of 60 broken | Met |
+| | **Goes on to markup** | No | **No** | |
+
+**Each longer card whose cut changed.** Words are samples 4, 5 and 6. The rest are averages of the three.
+
+| Card | First cut, words | 1.1.0, words | Inside: first, 1.0.0, 1.1.0 | Precision: first, 1.0.0, 1.1.0 | F1: first, 1.0.0, 1.1.0 |
+|---|---|---|---|---|---|
+| `ld-017` | 218, 218, 218 | 2,441 in all three | 0.157, 1.000, 1.000 | 1.000, 0.825, 0.825 | 0.192, 0.904, 0.904 |
+| `pf-024` | 603, 603, 532 | 1,229, 1,229, 1,158 | 0.607, 0.955, 0.955 | 1.000, 0.989, 0.989 | 0.639, 0.984, 0.984 |
+| `pf-010` | 141, 315, 241 | 141, 616, 554 | 0.339, 1.000, 0.836 | 1.000, 0.924, 0.962 | 0.493, 0.854, 0.693 |
+| `ld-006` | 495, 343, 306 | 570, 495, 495 | 0.794, 0.939, 0.909 | 1.000, 1.000, 0.954 | 0.753, 0.924, 0.866 |
+| `policy-003` | 645, 878, 499 | 1,816, 1,299, 1,299 | 0.936, 1.000, 1.000 | 0.671, 0.386, 0.355 | 0.742, 0.557, 0.522 |
+| `pf-008` | 358, 411, 172 | 358, 580, 172 | 0.672, 0.672, 0.672 | 0.959, 0.959, 0.971 | 0.536, 0.536, 0.593 |
+
+`ld-003`, `ld-016`, `pf-004` and `pf-011` are unchanged in every sample.
+
+**Every shorter card that grew:**
+
+| Card | Words before | Words after | Precision | F1 |
+|---|---|---|---|---|
+| `pf-027` | 489, 489, 489 | 489, 489, 2,890 | 0.278 to 0.201 | 0.436 to 0.320 |
+| `policy-015` | 670, 670, 438 | 670, 670, 670 | 0.459 to 0.393 | 0.624 to 0.564 |
+
+**Why the new sentence did not work:**
+
+* **It did not stop the fault it was written for.** On `policy-003` two samples gave the same answer as under 1.0.0, and the third started nine paragraphs earlier still. That card alone costs 0.032 of
+  the 0.057.
+* **`pf-027` shows a second fault,** in one sample of three. The step crossed a long stretch about something else to reach later support for the tag. Charlie's third answer and the prompt both say not to.
+* **`ld-017` costs 0.018,** as before. The step takes in one more consequence, which Charlie's first answer says the card should hold, and the label ends before it.
+* **The other differences between the wordings may be chance.** On `pf-027` 1.1.0 was given the same first cut three times and answered differently once. With three samples each, I cannot tell a draw like
+  that from the wording's effect.
+* **Ten cards leave it uncertain.** The 95% interval for the longer cards' precision is -0.128 to -0.006, and for F1 -0.013 to +0.286.
+
+**So the task closes,** as the third ruling says. A step that asks a model where the argument ends finds the missing text, but wording alone has not made it stop in the right place.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `longer-cards-hold-the-coachs-whole-argu` | In progress | Proposal, rulings, build and 1.0.0's dev cuts are done, and neither arm passes. 1.1.0's dev cuts are still to be recorded |
+| `longer-cards-hold-the-coachs-whole-argu` | Done | Proposal, rulings, build, and three arms recorded and read. None passes, so the step stays off |
 
 ## Acceptance criteria
 
@@ -486,7 +538,7 @@ The longer cards' precision fell by 0.0548 on 5.6 and 0.0547 on 5.5. By card:
 |---|---|---|
 | ac1: the proposal, then the PM's ruling | PASS | The proposal is above, and the PM ruled GO on 2026-12-25, before anything was built |
 | ac2: a new version or step with tests failing first, no released version changed | PASS | Second look: 18 of 21 tests failed against a skeleton for lack of the step. Script: the first 17 of 20 all failed against bare options. Of the three added later, one failed first on a real bug, and planted breaks cover what the other two check. `prompts/` gains two files, `card.extend` 1.0.0 and 1.1.0, and their lock entries. No other prompt changes |
-| ac3: the ruled arms are recorded and read once | NOT RUN | In part: both arms of 1.0.0 are recorded and read once, and neither passes. 1.1.0 waits for the operator |
+| ac3: the ruled arms are recorded and read once | PASS | Three arms recorded by the operator, each read once with `python -m tests.evals.card_spans.second_look_rule`, longer and shorter cards apart. None passes. The rule file is unchanged since `482e9d4`, before any recording. Dev has not moved |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | `218 passed in 6.79s` |
 
 **How the figures were checked**
@@ -563,79 +615,24 @@ The first two were raised with the proposal. The rest are from the build.
 
 ## Operator follow-ups
 
-### Dev cuts, card.extend 1.1.0 on Sonnet 5.6 at effort high
+**None. No recording is left to run.** What ran, every sample `exit=0`:
 
-* **Expected cost** $0.34 a sample, $1.00 in all, from 1.0.0's recording. **Cap** $1.10 a sample, $3.30 in all. With the $1.74 already spent, the most this task can reach here is $5.04 of its $10.
-* **It needs** the Claude API key that dev cuts already use, and no AWS session.
-* **Time:** about 2 minutes a sample and 5 to 7 in all. 1.0.0's looks took 76 to 86 seconds a sample.
-* **Success,** for each sample: "asked of the model: 20 (card.extend 20)", or a few more with repairs, then "this replay reproduces the recording", then `exit=0`.
-* **If a sample stops,** paste its output here before running it again. A rerun asks only what is missing, but it starts with a fresh cap.
+| Arm | Spent | Cap | Commands, as run |
+|---|---|---|---|
+| `card.extend` 1.0.0, Sonnet 5.5 | $0.73 | $2.70 | This report as of `c61f57a` |
+| `card.extend` 1.0.0, Sonnet 5.6 | $1.00 | $3.30 | The same |
+| `card.extend` 1.1.0, Sonnet 5.6 | $1.00 | $3.30 | This report as of `f27af91` |
+| **In all** | **$2.74** | **$9.30** | |
 
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
-W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t46-longer-cards-hold-the-coachs-whole-argument
-T=${HOME}/.debate-intelligence/t46-second-look-1.1.0
-Q=${HOME}/.debate-intelligence/t18-spans-by-id
-F=${T}/routing-sonnet-5-6/routing.yaml
-if env | grep '^DEBATE_' | grep -qvx 'DEBATE_MODELS__BUDGET_USD_DAILY=20'; then
-  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep '^DEBATE_' | grep -vx 'DEBATE_MODELS__BUDGET_USD_DAILY=20' | grep -oE '^DEBATE_[A-Z_]*'
-else
-  mkdir -p ${F:h}
-  cp ${W}/config/model_pricing.yaml ${F:h}/model_pricing.yaml
-  cp ${W}/config/model_routing.dev.yaml ${F}
-  printf '  card.extend:\n    provider: anthropic_api\n    model_id: claude-sonnet-5-6\n    max_tokens: 16384\n    timeout_seconds: 600\n    effort: high\n' >> ${F}
-  for N in 4 5 6; do
-    S=${T}/sonnet-5-6-dev-sample-${N}
-    O=${S}/cassettes
-    if [ "$(grep -A5 '^  card.extend:' ${F} | grep -cxE '    model_id: claude-sonnet-5-6|    effort: high')" != 2 ]; then
-      echo "STOP before sample ${N}: ${F} does not send card.extend to claude-sonnet-5-6 at effort high"; break
-    fi
-    B=$(DEBATE_ENV=dev DEBATE_MODELS__BUDGET_USD_DAILY=20 uv run --frozen --project ${W} debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=1.10 else "short", f"{m:.2f}")')
-    if [ "${B%% *}" != ok ]; then
-      echo "STOP before sample ${N}: dev has under 1.10 USD left today or in the month to date [${B}]"; break
-    fi
-    echo "sonnet-5-6 sample ${N}: dev budget left ${B#* } USD"
-    P=(); [ -d ${O}/complex_reasoning ] && P=(--reuse ${O})
-    R=(uv run --frozen --project ${W} ${W}/scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --extend-version 1.1.0 --cuts-only --sample ${N} --routing-file ${F} --cassettes ${O} --detail ${T}/detail)
-    DEBATE_MODELS__BUDGET_USD_DAILY=20 "${R[@]}" --model-mode record --max-cost 1.10 "${P[@]}" --reuse ${Q}/labels-sample-${N}/cassettes && "${R[@]}" --reports ${T}/reports-sonnet-5-6
-    X=$?
-    echo "sonnet-5-6 sample ${N} exit=${X}"
-    [ ${X} = 0 ] || break
-  done
-fi
-```
-
-### The cap, against the guard's worst case
-
-The guard refuses a call when what the run has spent, plus the most that call could cost, is over the cap. I ran its own pricing on 1.1.0's requests and repairs for the 20 dev cards, in run order, with
-the sizes of 1.0.0's 60 recorded answers. The new sentence adds 70 characters, and moves no figure by a cent.
-
-| Cap needed, of $1.10 | |
-|---|---|
-| Answers as recorded, no repair | $0.55 |
-| Answers as recorded, the longest article repaired | $0.59 |
-| Answers as recorded, every card repaired | $0.94 |
-| Every answer as long as the longest seen, the five longest articles repaired | $0.91 |
-| Every answer as long as the longest seen, every card repaired | $1.25, refused |
-
-**So a normal run fits,** and 1.0.0 needed no repair in 120 looks. A refused run keeps its answers, and a rerun goes on from there.
-
-**Rehearsed offline:** the real script, lock, budget guard and usage log reach the first `card.extend` 1.1.0 call on the Claude API and stop there. With a stand-in for the model, the block runs through all
-three samples, and leaves every file of 1.0.0's and the baseline's as it was.
-
-### Already run
-
-1.0.0's two blocks ran on 2026-12-25, every sample `exit=0`: $0.73 on Sonnet 5.5 and $1.00 on Sonnet 5.6. Their text is in this report as of `c61f57a`.
-
-### After that
-
-| 1.1.0 on dev | What follows |
-|---|---|
-| Misses any of conditions 1 to 5 or the passage part of 6 | Nothing more is recorded. The task closes with the step off, and the final report is written |
-| Meets them all | The figures and a markup command with its worst-case cap go to the PM. Held-out waits until the PM has read the full dev result |
+Each cap was checked first against the budget guard's worst case, and no call was refused. Those checks are in the same two versions of this report.
 
 ## Follow-up work
 
+* **Longer cards still lose a third of the coach's underlining.** The way left untried in [the comparison](#the-ways-to-fix-it-compared) is worked examples, `v1-e09-t19`. The faults above are ones an
+  example could show and a rule did not fix: starting too far back on `policy-003`, and crossing a long stretch on `pf-027`.
+* **The step's code, both prompt versions and the reports stay,** switched off. `card.extend` stays on the `evaluation_only` list, because a released prompt stays in the lock.
+* **If `v1-e09-t39` changes `ld-017`'s label,** all three arms can be scored again from the saved answers at no cost. Without that card's fall both Sonnet 5.6 arms would be inside condition 2's limit, at -0.037 and -0.040. That is a
+  look after the fact and not a pass, and a new try would need cards these wordings have not been fitted to.
 * **Three labels to ask Charlie about,** for `v1-e09-t39`, because they differ from the answers above. `ld-016` and `ld-003` run on into text the tag
   does not claim, and `ld-017` stops before one more consequence. No label changes here. The PM will raise all three with Charlie.
 * **card.markup on longer cards,** for the PM: it is the larger part of what is left there once the cut is right.

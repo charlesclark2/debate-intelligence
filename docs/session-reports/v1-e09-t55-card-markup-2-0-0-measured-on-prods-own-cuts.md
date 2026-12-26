@@ -313,9 +313,26 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
 **Notes:**
+
+**ACCEPTED (complete).** Read at `3f2ec29`, after the coach's yes and the PM's ruling A of 2026-12-25.
+
+What I checked:
+
+* **The three moved together.** `config/promoted.yaml`'s pin, `CARD_MARKUP_VERSION` and the named report are the only things that change what prod does. In the source code that constant is the only line changed. `card.select`, the routes, the thresholds and the released prompts are as they were.
+* **The report is on prod's own cuts.** Its selection counts and scores equal `v1-e09-t48`'s on all 30 cards. I worked out the averages again: held-out underline recall 0.425 to 0.579, dev 0.321 to 0.478, nothing refused and no unsupported text. The gate passes against `main`. The replay needs the saved answers on the operator's Mac, so for that I rely on the session's run.
+* **The seven documents.** I wrote each one before and after the change and compared them part by part. The text is identical in all seven. In six the marking now takes in closing punctuation (a full stop, and a comma with its quotation mark). In the seventh, the bundle, only the recorded versions and the id made from them differ. The renderer did not change, so a 1.1.0 card is still written as before.
+* **The web cut worker** marks up with 2.0.0 from its next deploy, by the same constant, and a test of a whole cut job says so.
+* **Dev's `card_markup_version` line** names the pinned version and changes nothing. It may stay: `v1-e09-t45` sets it to 2.2.0 next.
+* **On today's dev (`7af5b9f`) it merges with no conflict.** 12,701 tests passed there. The 2 that failed are about my machine and not this change. The count corrected at the end is right: its file, the other integration tests and the cut smoke test pass, slow ones included.
+* **Nothing private is in the branch.** The new report holds counts, scores, ids and kinds of source.
+
+Rulings on what is left:
+
+* **The files outside the spec's list are accepted as a deviation,** as for `v1-e09-t11`. None should move out: each held an answer or a statement that the pin made wrong.
+* **`policy-015`, underlined whole, goes to `v1-e09-t54`,** and `ld-016`'s cut to `v1-e09-t56`.

@@ -4,7 +4,8 @@
 **The new format passes all six conditions fixed before the recording.** Underline F1 rises from 0.381 to 0.490, a gain
 of 0.110 (95% interval +0.075 to +0.146). The gain is in recall.
 
-**Dev marks up every cut with 2.0.0, by the PM's ruling of 2026-12-23.** Prod stayed on 1.1.0
+**Dev marked up every cut with 2.0.0 from the PM's ruling of 2026-12-23 until 2026-12-25,** when it moved to 2.2.0 on Sonnet 5.6
+([the comparison](card-span-whole-sentences.md)). Prod stayed on 1.1.0
 until 2026-12-25, when `config/promoted.yaml` pinned 2.0.0 after a measurement on prod's own cuts (`v1-e09-t55`).
 Two things come with that ruling:
 
@@ -110,16 +111,15 @@ The five are `ld-013`, `ld-017`, `pf-003`, `pf-033` and `policy-002`. The prompt
 
 ## Going back to 1.1.0
 
-In dev, set this line of `config/profiles/dev.toml`:
+Dev is no longer on 2.0.0. [Going back to it](card-span-whole-sentences.md#going-back-to-200) comes first. Then set this line of
+`config/profiles/dev.toml`:
 
 ```toml
 card_markup_version = "1.1.0"
 ```
 
-Deleting the line no longer goes back: dev would mark up with the version `config/promoted.yaml` pins, which is 2.0.0
-since `v1-e09-t55`. Prod goes back only by a promotion that pins 1.1.0. Two tests pin the setting and change with it:
-`test_card_markup_version_setting.py` and `test_dev_routing.py`. An installed dev build keeps the setting it was built
-with until a newer one is installed.
+Deleting the line does not go back to 1.1.0: dev would mark up with the version `config/promoted.yaml` pins, which is 2.0.0
+since `v1-e09-t55`. Prod goes back only by a promotion that pins 1.1.0.
 
 ## Limits
 

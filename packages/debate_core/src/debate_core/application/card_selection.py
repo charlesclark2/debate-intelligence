@@ -218,7 +218,8 @@ class CardSelector:
 
         `whole_sentences` grows each underline of an accepted markup answer to its whole sentence
         (:meth:`~debate_core.evidence.labelled_passages.LabelledPassages.grown_to_sentences`, v1-e09-t45).
-        Off, the default, changes nothing: no composition root turns it on. It needs a labelled
+        Off, the default, changes nothing: `debate_cli` turns it on for dev's
+        `models.card_markup_whole_sentences`, and prod's settings refuse that. It needs a labelled
         `markup_version`, whose sentence rule it grows by; any other raises `ValueError` here."""
         if typed_select_version is not None and not takes_card_type(typed_select_version):
             raise ValueError(_reads_no_card_type(typed_select_version))

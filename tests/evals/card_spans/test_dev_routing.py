@@ -21,7 +21,12 @@ stayed on 1.1.0 on Sonnet 4.6, with no card.markup route.
 
 v1-e09-t18's six conditions (markup_format_rule.py) held on 2026-12-23 for card.markup 2.0.0 on Sonnet 4.6
 against 1.1.0, over three samples of typed cuts, and the PM ruled that day that dev marks up every cut with
-2.0.0 (config/profiles/dev.toml). The route does not change.
+2.0.0 (config/profiles/dev.toml). The route did not change.
+
+v1-e09-t45's reading of v1-e09-t26's seven conditions (markup_choice_rule.py) held on 2026-12-25 for
+card.markup 2.2.0 on Sonnet 5.6 at effort medium, its underlining grown to whole sentences in code, against
+2.0.0 on Sonnet 4.6. The PM ruled that day that dev marks up every cut so, on a route of its own. Prod does
+not move.
 """
 
 from __future__ import annotations
@@ -102,7 +107,7 @@ def test_dev_routing_sends_card_selection_on_the_route_the_moved_candidate_was_m
     policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
     candidate = json.loads(DEV_SELECT_REPORT.read_text(encoding="utf-8"))
 
-    assert set(policy.prompt_routes) == {"card.select"}
+    assert set(policy.prompt_routes) == {"card.select", "card.markup"}
     select = policy.prompt_routes["card.select"]
     assert (select.provider, select.model_id, select.max_tokens, select.timeout_seconds, select.effort) == (
         ModelProvider.ANTHROPIC_API,
@@ -121,9 +126,9 @@ def test_dev_routing_sends_card_selection_on_the_route_the_moved_candidate_was_m
     }
 
 
-def test_card_select_s_repair_goes_on_card_select_s_route_and_markup_s_on_the_class_route() -> None:
+def test_each_card_prompt_s_repair_goes_on_that_prompt_s_own_route() -> None:
     """A repair goes on the route of the call it repairs (v1-e09-t16): card.select's repair is answered by
-    Sonnet 5.5, as card.select is; card.markup's by Sonnet 4.6, as the hybrid's five repairs were."""
+    Sonnet 5.5, as card.select is, and card.markup's by Sonnet 5.6, as card.markup is (v1-e09-t45)."""
     policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
     rendered = RenderedPrompt(user="the request")
     problem = [OutputProblem(loc=(), type="missing", msg="invented")]
@@ -136,21 +141,21 @@ def test_card_select_s_repair_goes_on_card_select_s_route_and_markup_s_on_the_cl
         return policy.for_prompt(routed).resolve(TaskClass.COMPLEX_REASONING).model_id
 
     assert repair_route("card.select") == "claude-sonnet-5-5"
-    assert repair_route("card.markup") == "anthropic.claude-sonnet-4-6"
+    assert repair_route("card.markup") == "claude-sonnet-5-6"
 
 
-def test_markup_and_repair_stay_on_the_class_route_the_hybrid_was_measured_on() -> None:
+def test_a_repair_with_no_route_of_its_own_and_the_class_stay_where_the_hybrid_was_measured() -> None:
+    """model.repair has no route of its own, and complex_reasoning's is still Sonnet 4.6 (v1-e09-t12)."""
     policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
+    route = policy.for_prompt("model.repair").resolve(TaskClass.COMPLEX_REASONING)
 
-    for prompt_id in ("card.markup", "model.repair"):
-        route = policy.for_prompt(prompt_id).resolve(TaskClass.COMPLEX_REASONING)
-        assert (route.provider, route.model_id, route.inference_profile, route.max_tokens, route.effort) == (
-            ModelProvider.BEDROCK,
-            "anthropic.claude-sonnet-4-6",
-            "us.anthropic.claude-sonnet-4-6",
-            16384,
-            None,
-        ), prompt_id
+    assert (route.provider, route.model_id, route.inference_profile, route.max_tokens, route.effort) == (
+        ModelProvider.BEDROCK,
+        "anthropic.claude-sonnet-4-6",
+        "us.anthropic.claude-sonnet-4-6",
+        16384,
+        None,
+    )
     for report in (HYBRID_REPORT, DEV_SELECT_REPORT):
         measured = json.loads(report.read_text(encoding="utf-8"))
         assert measured["route"]["model_id"] == "anthropic.claude-sonnet-4-6", report.name
@@ -197,30 +202,37 @@ def test_the_committed_held_out_figures_put_card_markup_1_3_0_in_case_m2() -> No
 
 
 HYBRID_MARKUP: Final = "anthropic.claude-sonnet-4-6"
-"""card.markup's and model.repair's model in dev, the Sonnet 4.6 half of the hybrid."""
-MARKUP_BY_NUMBER_SAMPLES: Final = tuple(
-    REPORTS / f"card.select-1.4.0+card.markup-2.0.0__claude-sonnet-5-5@high+{HYBRID_MARKUP}"
-    f"__golden-2__sample-{n}.json"
+"""card.markup's and model.repair's model in the hybrid, and in dev until v1-e09-t45."""
+WHOLE_SENTENCES_SAMPLES: Final = tuple(
+    REPORTS / "card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6"
+    f"__{split}__golden-2__whole-sentences__sample-{n}.json"
+    for split in ("dev", "held-out")
     for n in (4, 5, 6)
 )
-"""v1-e09-t18's new format, three samples, which the PM's ruling of 2026-12-23 was made on."""
+"""v1-e09-t45's three samples of the 30 golden cards, which the PM's ruling of 2026-12-25 was made on."""
 
 
-def test_dev_marks_up_with_the_version_and_route_the_markup_by_number_samples_were_measured_on() -> None:
-    """v1-e09-t18: card.markup 2.0.0 on Sonnet 4.6 by the class route, with no card.markup route."""
+def test_dev_marks_up_with_the_version_route_and_step_the_whole_sentence_samples_were_measured_on() -> None:
+    """v1-e09-t45: card.markup 2.2.0 on Sonnet 5.6 at medium, its underlining grown to whole sentences."""
     policy = RoutingPolicy.load(CONFIG / "model_routing.dev.yaml")
-    profile = tomllib.loads((CONFIG / "profiles" / "dev.toml").read_text(encoding="utf-8"))
-    route = policy.for_prompt("card.markup").resolve(TaskClass.COMPLEX_REASONING)
+    models = tomllib.loads((CONFIG / "profiles" / "dev.toml").read_text(encoding="utf-8"))["models"]
+    route = policy.prompt_routes["card.markup"]
 
-    assert "card.markup" not in policy.prompt_routes
-    for sample in MARKUP_BY_NUMBER_SAMPLES:
+    assert (route.model_id, route.effort, route.timeout_seconds) == ("claude-sonnet-5-6", Effort.MEDIUM, 600)
+    for sample in WHOLE_SENTENCES_SAMPLES:
         measured = json.loads(sample.read_text(encoding="utf-8"))
         versions = {prompt["prompt_id"]: prompt["version"] for prompt in measured["prompts"]}
-        assert profile["models"]["card_markup_version"] == versions["card.markup"] == "2.0.0", sample.name
-        assert (measured["route"]["provider"], measured["route"]["model_id"]) == (
-            route.provider.value,
-            route.model_id,
-        ), sample.name
+        assert models["card_markup_version"] == versions["card.markup"] == "2.2.0", sample.name
+        assert models["card_markup_whole_sentences"] is measured["run"]["whole_sentences"] is True, (
+            sample.name
+        )
+        recorded = measured["prompt_routes"]["card.markup"]
+        assert {name: recorded[name] for name in ("provider", "model_id", "max_tokens", "effort")} == {
+            "provider": route.provider.value,
+            "model_id": route.model_id,
+            "max_tokens": route.max_tokens,
+            "effort": Effort.MEDIUM.value,
+        }, sample.name
 
 
 TYPED_SAMPLES: Final = tuple(

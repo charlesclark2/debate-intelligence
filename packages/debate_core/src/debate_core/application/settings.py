@@ -1444,6 +1444,16 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    card_markup_whole_sentences: bool = Field(
+        default=False,
+        description=(
+            "Whether code grows each phrase card.markup underlines to its whole sentence before `cut` keeps "
+            "the card, in dev only (v1-e09-t45, the PM's ruling of 2026-12-25). It needs a "
+            "models.card_markup_version that names sentences, 2.0.0 or later. Highlighting does not move. "
+            "Prod refuses it."
+        ),
+    )
+
     cite_choose_version: PromptVersion | None = Field(
         default=None,
         description=(
@@ -2058,6 +2068,7 @@ def load_settings(
     _refuse_a_card_select_version_in_prod(settings, sources)
     _refuse_a_card_select_typed_version_in_prod(settings, sources)
     _refuse_a_card_markup_version_in_prod(settings, sources)
+    _refuse_whole_sentences_in_prod(settings, sources)
     _refuse_a_cite_choose_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
     return settings
@@ -2138,6 +2149,18 @@ def _refuse_a_card_markup_version_in_prod(settings: Settings, sources: Mapping[s
             sources,
             "prod marks up with the card.markup version config/promoted.yaml pins and no other",
             "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
+        )
+
+
+def _refuse_whole_sentences_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_markup_whole_sentences` in prod (`v1-e09-t45`): prod underlines what the promoted
+    card.markup version marked, and growing it to whole sentences is dev's until a promotion moves it."""
+    if settings.environment is Environment.PROD and settings.models.card_markup_whole_sentences:
+        raise _refused_setting(
+            "models.card_markup_whole_sentences",
+            sources,
+            "prod underlines what the card.markup version config/promoted.yaml pins marked, and no more",
+            "Whole sentences were measured with dev's card.markup version; prod moves only by a promotion",
         )
 
 

@@ -1172,6 +1172,18 @@ RIGHT_SENTENCES_NOT_REPAIRED: Final = tuple(
     )
 )
 """v1-e09-t26's nine dev reports, card.markup 2.2.0 on three models, recorded 2026-12-24."""
+WHOLE_SENTENCES: Final = tuple(
+    "card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6__"
+    f"{scored}__sample-{number}.json"
+    for scored in (
+        "dev__golden-2__whole-sentences",
+        "held-out__golden-2__whole-sentences",
+        "held-out__golden-2",
+    )
+    for number in (4, 5, 6)
+)
+"""v1-e09-t45's nine: v1-e09-t26's Sonnet 5.6 dev answers and three held-out samples recorded 2026-12-25,
+their underlining grown to whole sentences, and the held-out ones as answered too."""
 TYPE_GUIDANCE_SAMPLES: Final = tuple(
     f"{stem}{number}.json"
     for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)
@@ -1204,6 +1216,7 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     **{name: DOES_NOT_REPLAY if "card.select-1.2.0" in name else REPRODUCES for name in SONNET_5_6_MEASURED},
     **dict.fromkeys((*MARKUP_BY_OFFSET, *MARKUP_BY_NUMBER), REPRODUCES),
     **dict.fromkeys((*RIGHT_SENTENCES_REPAIRED, *RIGHT_SENTENCES_NOT_REPAIRED), REPRODUCES),
+    **dict.fromkeys(WHOLE_SENTENCES, REPRODUCES),
     PRODS_BASELINE_ON_GOLDEN_2: REPRODUCES,
     ONE_PASSAGE_PAIR_DEV: REPRODUCES,
     ONE_PASSAGE_PAIR_ALL: REPRODUCES,
@@ -1211,11 +1224,11 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure: 25. All but four are on card.select 1.4.0 given
-  the coach's type, whose prompt asks for one stretch of whole paragraphs: the three samples of
-  v1-e09-t17's guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six and v1-e09-t26's nine. The others
-  are prod's 1.1.0 on version 2 of the golden set (v1-e09-t48), recorded after v1-e09-t43 joined its cuts,
-  1.1.1 on the dev cards and on all 30 (v1-e09-t49), and prod's cuts marked up with 2.0.0 (v1-e09-t55).
+* **Reproduces:** replayed and compared figure for figure: 34. All but four are on card.select 1.4.0 given
+  the coach's type, whose prompt asks for one stretch of whole paragraphs: the three samples of v1-e09-t17's
+  guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six, v1-e09-t26's nine and v1-e09-t45's nine. The
+  others are prod's 1.1.0 on version 2 of the golden set (v1-e09-t48), recorded after v1-e09-t43 joined its
+  cuts, 1.1.1 on the dev cards and on all 30 (v1-e09-t49), and prod's cuts marked up with 2.0.0 (v1-e09-t55).
 * **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
   rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
   `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
@@ -1334,7 +1347,7 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     **dict.fromkeys(SONNET_5_6_MEASURED, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
     **dict.fromkeys(MARKUP_BY_OFFSET, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
     **dict.fromkeys((*MARKUP_BY_NUMBER, *RIGHT_SENTENCES_REPAIRED), {"card.markup": LABELLED_MARKUP_SCHEMA}),
-    **dict.fromkeys(RIGHT_SENTENCES_NOT_REPAIRED, {}),
+    **dict.fromkeys((*RIGHT_SENTENCES_NOT_REPAIRED, *WHOLE_SENTENCES), {}),
     PRODS_BASELINE_ON_GOLDEN_2: {"card.markup": MARKUP_SCHEMA_SINCE_T13, "card.select": SELECTION_SCHEMA},
     ONE_PASSAGE_PAIR_DEV: {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA},
     ONE_PASSAGE_PAIR_ALL: {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA},
@@ -1391,7 +1404,7 @@ def test_each_committed_report_records_how_many_cards_it_cut_as_this_checkout_cu
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
     """13 for their markup repairs' schema, 7 for a cut partway through a paragraph, 5 for joined cuts
-    alone; the other 25 reproduce."""
+    alone; the other 34 reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY

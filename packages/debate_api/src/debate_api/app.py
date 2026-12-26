@@ -56,7 +56,10 @@ def create_app(services: PilotServices) -> FastAPI:
         services=services,
         sealer=CookieSealer(services.cookie_keys),
         renderer=PageRenderer(
-            app_script=script, app_stylesheet=stylesheet, cart_cap=services.card_download.card_cap
+            app_script=script,
+            app_stylesheet=stylesheet,
+            cart_cap=services.card_download.card_cap,
+            may_cut=services.cutting.may_cut if services.cutting else lambda _session: False,
         ),
         app_script=script,
         app_stylesheet=stylesheet,

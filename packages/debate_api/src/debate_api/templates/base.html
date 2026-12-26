@@ -18,7 +18,8 @@
 <ul>
 {% if signed_in %}<li><a href="/">Search</a></li>
 <li><a href="/landscape">Landscape</a></li>
-<li><a href="/account">Your account</a></li>
+{% if may_cut %}<li><a href="/cut">Cut a card</a></li>
+{% endif %}<li><a href="/account">Your account</a></li>
 {% endif %}{% if role == "coach" and signed_in %}<li><a href="/coach">Coach</a></li>
 {% endif %}</ul>
 <form method="post" action="/auth/sign-out">

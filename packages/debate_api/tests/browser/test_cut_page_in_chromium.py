@@ -1,0 +1,112 @@
+"""The Cut a card pages in Chromium, at a Chromebook's sizes and a phone's (`v1-e42-t04`).
+
+What only a browser shows: the script sends the form and goes to the cut's page, that page follows the job
+and loads the card by itself, Copy card's write is allowed, the delete asks first, and every page passes the
+checks the search pages pass (the edge's CSP, no sideways scroll, axe). The browser and the app are
+`test_search_pages_in_chromium.py`'s. Everything on the pages is made up.
+
+Marked `slow`, as that file is.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any, Final
+
+import pytest
+from playwright.sync_api import Browser, expect, sync_playwright
+
+from debate_core.application.cut_jobs.choices import CutChoices
+from debate_core.application.cut_jobs.model_company import ModelCompany
+from debate_core.application.cut_jobs.record import CutStage
+from debate_core.domain import VerificationStatus
+from debate_core.evidence.card_types import CardType
+from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
+from debate_core.testing.builders import build_card
+
+from ..test_cut_job_routes import TOPICS, OpenCutting
+from .test_search_pages_in_chromium import VIEWPORTS, Pilot
+
+pytestmark = pytest.mark.slow
+expect.set_options(timeout=8_000)
+
+SENTENCE: Final = "Granite quarries close early in windy years"
+
+
+@pytest.fixture(scope="module")
+def chromium() -> Iterator[Browser]:
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chromium")
+        yield browser
+        browser.close()
+
+
+@pytest.mark.parametrize("viewport", list(VIEWPORTS))
+def test_a_student_cuts_watches_copies_and_deletes_on_the_cut_pages(
+    auth_world: Any, chromium: Browser, viewport: str
+) -> None:
+    cutting = OpenCutting(auth_world)
+    cutting.choices = CutChoices(
+        topics=TOPICS, card_types=(CardType.LINK, CardType.IMPACT), sent_to=ModelCompany.ANTHROPIC
+    )
+    pilot = Pilot(auth_world, chromium, dict(VIEWPORTS[viewport]))
+    page = pilot.page
+    page.set_default_timeout(8_000)
+    try:
+        pilot.sign_in_as_student("debater.one", "card-cutting")
+        page.goto(pilot.origin + "/account")
+        page.get_by_role("link", name="Cut a card").click()
+        pilot.check_page()
+
+        cut = page.locator("main").get_by_role("button", name="Cut a card")
+        page.get_by_label("Your sentence").fill(SENTENCE)
+        page.get_by_label("Topic").select_option(TOPICS[0].topic_id)
+        cut.click()
+        assert cutting.jobs.jobs == {}, "the form does not go without a type"
+        page.get_by_label("Impact").check()
+        cut.click()
+        page.wait_for_url("**/cut/*")
+        (job_id,) = cutting.jobs.jobs
+        progress = page.locator("[data-tub-cut-status]")
+        expect(progress).to_have_text("Waiting to start.")
+        pilot.check_page()
+
+        cutting.jobs.failing.add("read")
+        expect(progress).to_contain_text("could not be looked up")
+        cutting.jobs.failing.clear()
+        cutting.jobs.claim(job_id, claim_id="a-claim", now=auth_world.clock())
+        cutting.jobs.record_stage(job_id, claim_id="a-claim", stage=CutStage.CHECKING)
+        expect(progress).to_contain_text("Checking the card's words")
+
+        card = build_card(verification_status=VerificationStatus.VERIFIED)
+        cutting.end(job_id, card=card, passage=PassageCounts((MissingCount(TextKind.HEADING, 1, 30),)))
+        expect(page.get_by_role("heading", name=card.tag)).to_be_visible(timeout=8_000)
+        expect(page.get_by_text("This card is missing 1 section heading from the article.")).to_be_visible()
+        pilot.check_page()
+
+        page.get_by_role("button", name="Copy card").click()
+        expect(page.locator("[data-tub-copy-message]")).to_contain_text("Copied.")
+        assert pilot.read_clipboard()["text"].endswith(card.evidence_text)
+
+        asked: list[str] = []
+        answers = iter([False, True])
+
+        def answer(dialog: Any) -> None:
+            asked.append(dialog.message)
+            if next(answers):
+                dialog.accept()
+            else:
+                dialog.dismiss()
+
+        page.on("dialog", answer)
+        delete = page.get_by_role("button", name="Delete this cut")
+        delete.click()
+        assert job_id in cutting.jobs.jobs, "the student said no"
+        delete.click()
+        page.wait_for_url("**/cut?done=deleted")
+        assert asked == ["Delete this cut? It can't be undone."] * 2
+        assert cutting.jobs.jobs == {}
+        expect(page.get_by_text("Your cut is deleted.")).to_be_visible()
+        assert pilot.foreign == []
+    finally:
+        pilot.close()

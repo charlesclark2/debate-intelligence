@@ -17,6 +17,7 @@ v1-e39-t04's Terraform sets these on the function (`infrastructure/modules/evide
 | `TUB_DOWNLOAD_SOURCE_XML_BYTES` | optional: the most `document.xml` bytes one download parses, 20,000,000 |
 | `TUB_EARLIER_SEASONS` | optional: the earlier seasons a student may pick, comma-separated (`v1-e39-t18`) |
 | `TUB_CUT_TABLE`, `TUB_CUT_RESULT_BUCKET`, `TUB_CUT_WORKER_FUNCTION` | optional, together: web cutting |
+| `TUB_CUT_FILES` | optional: where the image keeps the files the cut form follows, `/opt/tub` unset |
 
 **Web cutting** (`v1-e42-t03`) exists only on a function told its table, its result bucket and its worker,
 which `v1-e42-t09`'s Terraform does, with the permissions they need. Without them, or with some of them,
@@ -53,6 +54,7 @@ import json
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Final
 from urllib.parse import urlsplit
 
@@ -82,6 +84,9 @@ _PASSAGE_SHARE_VARIABLE: Final = "TUB_PASSAGE_SHARE_PERCENT"
 _DOWNLOAD_CARD_CAP_VARIABLE: Final = "TUB_DOWNLOAD_CARD_CAP"
 _DOWNLOAD_SOURCE_XML_BYTES_VARIABLE: Final = "TUB_DOWNLOAD_SOURCE_XML_BYTES"
 _EARLIER_SEASONS_VARIABLE: Final = "TUB_EARLIER_SEASONS"
+_CUT_FILES_VARIABLE: Final = "TUB_CUT_FILES"
+_DEFAULT_CUT_FILES: Final = Path("/opt/tub")
+"""Where `packages/debate_api/Dockerfile` puts what `scripts/tub_deploy.sh` stages."""
 _CUT_VARIABLES: Final = ("TUB_CUT_TABLE", "TUB_CUT_RESULT_BUCKET", "TUB_CUT_WORKER_FUNCTION")
 _MOST_SOURCE_XML_BYTES: Final = 100_000_000
 """Far above anything the function could read and parse in a request: a bound on a typo, not a setting."""
@@ -174,6 +179,8 @@ class PilotConfiguration:
     """The backfile seasons a student may pick, in the order the search page offers them."""
     cut_jobs: CutJobResources | None = None
     """None while web cutting is not deployed."""
+    cut_files: Path = _DEFAULT_CUT_FILES
+    """The directory holding `prompts/` and `config/`, read when a cut page first asks."""
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str]) -> PilotConfiguration:
@@ -209,6 +216,7 @@ class PilotConfiguration:
             ),
             earlier_seasons=_seasons(environ.get(_EARLIER_SEASONS_VARIABLE, "")),
             cut_jobs=_cut_jobs(environ),
+            cut_files=Path(environ.get(_CUT_FILES_VARIABLE, "").strip() or _DEFAULT_CUT_FILES),
         )
         return configuration
 

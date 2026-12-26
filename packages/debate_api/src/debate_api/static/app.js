@@ -26,6 +26,12 @@
 // The pocket name (v1-e39-t24). Beside each download button is a field for the file's pocket name; a
 // download sends what it holds as `pocket`, unless it is blank, and the app gives the file's one
 // pocket that name, or "Team evidence search". A name the app refuses is answered with a message.
+//
+// Cut a card (v1-e42-t04). A running cut's page names its status path in [data-tub-cut-status]. The
+// script asks it every three seconds, shows what the cut is doing, and loads the page again when it is
+// over, so the card itself is written by the app alone. A form with data-tub-confirm asks that question
+// before it is sent. The cut form's hidden token makes a double click one cut; a form the browser kept
+// from before (Back, after a cut) would hold a token already used, so the page is loaded again.
 "use strict";
 
 (() => {
@@ -349,6 +355,44 @@
     }
   }
 
+  const CUT_STATUS_EVERY = 3000;
+
+  async function followCut(line) {
+    const path = line.getAttribute("data-tub-cut-status");
+    if (!isOwnPath(path)) {
+      return;
+    }
+    let said = "The site did not answer. Your cut carries on. Trying again…";
+    try {
+      const response = await fetch(path, { credentials: "same-origin", cache: "no-store", redirect: "error" });
+      const answer = await response.json();
+      if (answer.final === true || response.status === 404) {
+        window.location.reload();
+        return;
+      }
+      if (typeof answer.message === "string") {
+        said = answer.message;
+      }
+    } catch (error) {
+      // Said above, and asked again.
+    }
+    if (line.textContent !== said) {
+      line.textContent = said;
+    }
+    setTimeout(() => followCut(line), CUT_STATUS_EVERY);
+  }
+
+  const running = place("[data-tub-cut-status]");
+  if (running) {
+    setTimeout(() => followCut(running), CUT_STATUS_EVERY);
+  }
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && place("[data-tub-cut-form]")) {
+      window.location.reload();
+    }
+  });
+
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (form instanceof HTMLFormElement && form.method.toLowerCase() === "get") {
@@ -359,6 +403,10 @@
       return;
     }
     event.preventDefault();
+    const question = form.getAttribute("data-tub-confirm");
+    if (question && !window.confirm(question)) {
+      return;
+    }
     if (form.getAttribute("action") === "/auth/sign-out") {
       writeCart([]);
     }

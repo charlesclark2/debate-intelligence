@@ -14,6 +14,7 @@ refuses inline script: no page carries a `style` attribute or a `<style>` elemen
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.resources import files
 from typing import Final
@@ -73,10 +74,17 @@ def qr_code_svg(uri: str) -> str:
 
 class PageRenderer:
     """Renders a template with what every page needs: the script and stylesheet, who is signed in, how
-    many cards the download cart holds (`v1-e39-t08`), and the default and longest pocket name a
-    download takes (`v1-e39-t24`)."""
+    many cards the download cart holds (`v1-e39-t08`), the default and longest pocket name a
+    download takes (`v1-e39-t24`), and whether to link the Cut a card page (`v1-e42-t04`)."""
 
-    def __init__(self, *, app_script: StaticAsset, app_stylesheet: StaticAsset, cart_cap: int) -> None:
+    def __init__(
+        self,
+        *,
+        app_script: StaticAsset,
+        app_stylesheet: StaticAsset,
+        cart_cap: int,
+        may_cut: Callable[[Session], bool],
+    ) -> None:
         self._environment = jinja2.Environment(
             loader=jinja2.PackageLoader("debate_api", "templates"),
             autoescape=jinja2.select_autoescape(["html"]),
@@ -85,6 +93,7 @@ class PageRenderer:
         self._app_script = app_script
         self._app_stylesheet = app_stylesheet
         self._cart_cap = cart_cap
+        self._may_cut = may_cut
 
     def render(
         self,
@@ -101,6 +110,7 @@ class PageRenderer:
             username=holder.username if holder is not None else None,
             role=holder.role.value if holder is not None else None,
             signed_in=isinstance(holder, Session),
+            may_cut=isinstance(holder, Session) and self._may_cut(holder),
             cart_cap=self._cart_cap,
             pocket_default=DOWNLOAD_POCKET_DEFAULT,
             pocket_max_length=DOWNLOAD_POCKET_MAX_LENGTH,

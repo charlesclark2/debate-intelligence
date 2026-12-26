@@ -1,0 +1,467 @@
+"""The Cut a card page: the form, a job's own page, its card, Copy card, the Word file and the delete.
+
+`v1-e42-t04`. Every sentence, article and account is made up. The routes' gate, limits and refusals are
+`test_cut_job_routes.py`'s, and what a browser does is `browser/test_cut_page_in_chromium.py`'s.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+from datetime import timedelta
+from typing import Any, Final
+
+import pytest
+
+from debate_core.application.cut_jobs.choices import CutChoices, what_a_card_type_shows
+from debate_core.application.cut_jobs.finished_card import FinishedCard
+from debate_core.application.cut_jobs.model_company import ModelCompany
+from debate_core.application.cut_jobs.record import CutFailure, CutStage, failure_message
+from debate_core.domain import Card, VerificationStatus
+from debate_core.evidence.card_types import CardType
+from debate_core.evidence.manifest import SnapshotReference
+from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
+from debate_core.testing.builders import build_card, build_source_snapshot
+
+from .test_cut_job_routes import SENTENCE, TOPICS, UNTYPED, WORD_FILE, OpenCutting, as_answered
+
+HOSTILE: Final = "<script>alert(1)</script> \"quoted\" & 'more'"
+TYPED: Final = CutChoices(
+    topics=TOPICS, card_types=(CardType.LINK, CardType.IMPACT), sent_to=ModelCompany.AMAZON
+)
+BY_ANTHROPIC: Final = CutChoices(topics=TOPICS, card_types=(), sent_to=ModelCompany.ANTHROPIC)
+CARD_PATHS: Final = ("", "/status", "/copy", "/card.docx")
+
+
+@pytest.fixture
+def cutting(auth_world: Any) -> OpenCutting:
+    return OpenCutting(auth_world)
+
+
+def verified(**changes: Any) -> Card:
+    return build_card(verification_status=VerificationStatus.VERIFIED, **changes)
+
+
+def long_card() -> Card:
+    text = "\n".join(f"Paragraph {number} says quarries close early in windy years." for number in range(900))
+    return verified(evidence_text=text, evidence_end_offset=len(text))
+
+
+def markup(cutting: OpenCutting, path: str, status: int = 200) -> str:
+    answer = cutting.world.browser.get(path)
+    assert answer.status_code == status, answer.text
+    return str(answer.text)
+
+
+def words(page: str) -> str:
+    """What a page's `main` says, its tags gone and its white space one space each."""
+    main = page.split('<main id="main">', 1)[1].split("</main>", 1)[0]
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", main)).split()).replace(" .", ".")
+
+
+def finished(cutting: OpenCutting, card: Card | None = None, **end: Any) -> str:
+    """The path of a finished job of debater.one's, who is in the browser."""
+    job_id = cutting.submitted(cutting.student("debater.one"))
+    cutting.end(job_id, card=card or verified(), **end)
+    return f"/cut/{job_id}"
+
+
+# ------------------------------------------------------------------------------------------------
+# The form
+# ------------------------------------------------------------------------------------------------
+
+
+def test_the_cut_page_takes_a_sentence_a_link_and_a_topic_and_its_form_starts_a_job(
+    cutting: OpenCutting,
+) -> None:
+    session = cutting.student("debater.one")
+
+    page = markup(cutting, "/cut")
+
+    assert '<form method="post" action="/cut"' in page
+    names = re.findall(r'<(?:input|textarea|select)\b[^>]*\bname="([^"]+)"', page)
+    assert names == ["token", "sentence", "link", "topic"]
+    assert re.findall(r'<option value="([^"]*)"', page) == ["", *(topic.topic_id for topic in TOPICS)]
+    token = re.search(r'name="token" value="([^"]+)"', page)
+    assert token is not None
+    assert token[1] not in markup(cutting, "/cut"), "each form is a new cut"
+    assert cutting.submit(session, token=token[1]).status_code == 202
+
+
+def test_the_cut_page_says_what_the_ai_does_and_what_not_to_type(cutting: OpenCutting) -> None:
+    cutting.student("debater.one")
+
+    said = words(markup(cutting, "/cut"))
+
+    assert "An AI model chooses the passage and writes the tag." in said
+    assert "Check the card and its cite yourself before you use them." in said
+    assert "Don't type anyone's name, and don't paste another team's card." in said
+    assert "If a card looks wrong or upsets you, show it to your coach on your own screen." in said
+
+
+@pytest.mark.parametrize(
+    ("choices", "there", "not_there"),
+    [(UNTYPED, "Amazon", "Anthropic"), (BY_ANTHROPIC, "Anthropic", "Amazon")],
+    ids=["bedrock", "anthropic"],
+)
+def test_the_cut_page_names_the_company_of_the_route_in_force(
+    cutting: OpenCutting, choices: CutChoices, there: str, not_there: str
+) -> None:
+    cutting.student("debater.one")
+    cutting.choices = choices
+
+    said = words(markup(cutting, "/cut"))
+
+    assert f"Your sentence and the article are sent to {there}, which runs the AI" in said
+    assert ("keeps nothing" in said, "30 days" in said) == (there == "Amazon", there == "Anthropic")
+    assert not_there not in said
+
+
+def test_the_cut_page_has_no_type_picker_where_no_typed_prompt_is_pinned(cutting: OpenCutting) -> None:
+    cutting.student("debater.one")
+
+    page = markup(cutting, "/cut")
+
+    assert 'name="type"' not in page
+    assert "ritik" not in page and "type of card" not in page.lower()
+
+
+def test_the_cut_page_has_the_student_choose_a_type_where_types_are_offered(cutting: OpenCutting) -> None:
+    session = cutting.student("debater.one")
+    cutting.choices = TYPED
+
+    page = markup(cutting, "/cut")
+    radios = re.findall(r'<input\b[^>]*name="type"[^>]*>', page)
+
+    assert [re.search(r'value="([^"]+)"', radio)[1] for radio in radios] == ["link", "impact"]  # type: ignore[index]
+    assert all(" required" in radio and "checked" not in radio for radio in radios), "it suggests none"
+    said = words(page)
+    assert all(what_a_card_type_shows(offered) in said for offered in TYPED.card_types)
+    assert "These types can't be cut here yet: uniqueness, internal link, answers, kritik." in said
+
+    untyped = cutting.submit(session)
+    kritik = cutting.submit(session, type="kritik")
+    assert (untyped.status_code, untyped.json()) == (400, {"message": "Choose a card type."})
+    assert kritik.status_code == 400 and "can't be cut here yet" in kritik.json()["message"]
+    assert (cutting.jobs.jobs, cutting.jobs.submissions, cutting.jobs.tallies) == ({}, {}, {})
+    assert cutting.submit(session, type="link").status_code == 202
+
+
+@pytest.mark.parametrize(
+    ("cut", "said"),
+    [(0, "You have 2 cuts left today."), (1, "You have 1 cut left today.")],
+)
+def test_the_cut_page_counts_the_cuts_left_in_cuts(cutting: OpenCutting, cut: int, said: str) -> None:
+    session = cutting.student("debater.one")
+    for number in range(cut):
+        cutting.end(cutting.submitted(session, token=f"synthetic-token-{number:04}"), card=verified())
+
+    page = markup(cutting, "/cut")
+
+    assert said in words(page)
+    assert "$" not in page
+
+
+def test_the_cut_page_takes_no_sentence_when_no_cut_would_be_accepted(cutting: OpenCutting) -> None:
+    session = cutting.student("debater.one")
+
+    def closed_saying(text: str) -> None:
+        page = markup(cutting, "/cut")
+        assert text in words(page)
+        assert 'name="sentence"' not in page
+
+    first = cutting.submitted(session)
+    closed_saying("You have a cut running. Wait for it to finish before you start another.")
+    cutting.end(first, card=None, failure=CutFailure.NO_VERIFIED_CARD)
+    # Dead workers: each keeps its whole reservation.
+    cutting.world.clock.advance(timedelta(minutes=1))
+    for number in (2, 3):
+        cutting.submit(session, token=f"synthetic-token-000{number}")
+        cutting.world.clock.advance(timedelta(minutes=12))
+    cutting.student("debater.one")
+    closed_saying("You've used today's cuts. You can cut again tomorrow.")
+    cutting.jobs.on = False
+    closed_saying("Your coach has turned off card cutting for now.")
+
+
+def test_the_cut_page_lists_the_students_own_recent_cuts_and_nobody_elses(cutting: OpenCutting) -> None:
+    theirs = cutting.submitted(cutting.student("debater.two"), sentence="A+private+sentence")
+    session = cutting.student("debater.one")
+    failed = cutting.submitted(session, sentence="Basalt+is+cheap")
+    cutting.end(failed, failure=CutFailure.NO_ARTICLE_FOUND)
+    cutting.world.clock.advance(timedelta(minutes=1))
+    done = cutting.submitted(session, token="synthetic-token-0002", sentence="Slate+%3Cb%3E+lasts")
+    cutting.end(done, card=verified())
+
+    page = markup(cutting, "/cut")
+
+    assert re.findall(r'href="/cut/([0-9a-f]{32})"', page) == [done, failed]
+    assert "Slate &lt;b&gt; lasts" in page
+    assert "Card ready" in words(page) and "No card was cut" in words(page)
+    assert theirs not in page and "private" not in page
+
+
+def test_the_cut_page_is_linked_only_for_someone_who_may_cut(cutting: OpenCutting) -> None:
+    link = '<a href="/cut">Cut a card</a>'
+    cutting.student("debater.one")
+    assert link in cutting.world.browser.get("/account").text
+    cutting.student("debater.two", granted=False)
+    assert link not in cutting.world.browser.get("/account").text
+
+
+@pytest.mark.parametrize("broken", ["choices", "table"])
+def test_the_cut_page_that_cannot_be_built_says_to_try_again(cutting: OpenCutting, broken: str) -> None:
+    session = cutting.student("debater.one")
+    cutting.unreadable = broken == "choices"
+    if broken == "table":
+        cutting.jobs.failing.add("is_on")
+
+    assert "Card cutting can't be reached right now. Try again in a minute." in words(
+        markup(cutting, "/cut", 503)
+    )
+    assert cutting.submit(session).status_code == 503
+    assert cutting.world.browser.get("/account").status_code == 200
+
+
+# ------------------------------------------------------------------------------------------------
+# A job's own page: running, failed
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_running_jobs_cut_page_shows_its_progress_and_where_the_script_asks_again(
+    cutting: OpenCutting,
+) -> None:
+    job_id = cutting.submitted(cutting.student("debater.one"))
+    cutting.jobs.claim(job_id, claim_id="a-claim", now=cutting.world.clock())
+    cutting.jobs.record_stage(job_id, claim_id="a-claim", stage=CutStage.CHECKING)
+
+    page = markup(cutting, f"/cut/{job_id}")
+
+    assert f'data-tub-cut-status="/cut/{job_id}/status"' in page
+    assert "Checking the card's words against the article." in words(page)
+    assert SENTENCE in words(page)
+    assert "/delete" not in page, "a running cut cannot be deleted"
+
+
+@pytest.mark.parametrize("failure", [CutFailure.NO_ARTICLE_FOUND, CutFailure.MODEL_DECLINED])
+def test_a_failed_jobs_cut_page_says_why_in_plain_words(cutting: OpenCutting, failure: CutFailure) -> None:
+    job_id = cutting.submitted(cutting.student("debater.one"))
+    cutting.end(job_id, failure=failure)
+
+    page = markup(cutting, f"/cut/{job_id}")
+
+    assert failure_message(failure) in words(page)
+    assert failure.value not in page
+    assert "data-tub-cut-status" not in page and "data-tub-copy=" not in page
+    assert f'action="/cut/{job_id}/delete"' in page
+
+
+# ------------------------------------------------------------------------------------------------
+# The card
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_finished_jobs_cut_page_shows_the_card_and_the_article_it_came_from(cutting: OpenCutting) -> None:
+    card = verified()
+    article = build_source_snapshot(canonical_url="https://journal.example.org/methane?a=1&b=2")
+    path = finished(cutting, card, article=article, passage=PassageCounts())
+
+    page = markup(cutting, path)
+    said = words(page)
+    shown = FinishedCard.of(card, SnapshotReference.of(article))
+
+    assert "An AI model chose this passage and wrote the tag." in said
+    assert "The card's words were checked against the article." in said
+    assert "Check the cite yourself before you use this card." in said
+    for part in (shown.tag, shown.cite, shown.title, shown.publication, shown.authors, shown.published):
+        assert part is not None and " ".join(part.split()) in said
+    assert '<a href="https://journal.example.org/methane?a=1&amp;b=2" target="_blank" rel="noopener' in page
+    assert " ".join(shown.text.split()) in said
+    assert "Disclosed evidence" not in page
+    assert f'data-tub-copy="{path}/copy"' in page and f'href="{path}/card.docx"' in page
+
+
+def test_a_cut_page_says_so_where_the_article_named_no_author_or_date(cutting: OpenCutting) -> None:
+    from debate_core.domain import Citation
+
+    bare = verified().evolve(citation=Citation())
+    said = words(markup(cutting, finished(cutting, bare)))
+
+    assert said.count("Not found on the article's page") == 4
+
+
+@pytest.mark.parametrize(
+    ("passage", "said"),
+    [
+        (PassageCounts((MissingCount(TextKind.HEADING, 1, 30),)), "This card is missing 1 section heading"),
+        (PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE), "This card could not be checked"),
+        (None, "This card was not checked for missing text."),
+    ],
+    ids=["missing", "could-not-be-checked", "not-checked"],
+)
+def test_a_cut_page_warns_of_missing_text_above_the_buttons_and_the_card_still_copies(
+    cutting: OpenCutting, passage: PassageCounts | None, said: str
+) -> None:
+    path = finished(cutting, passage=passage)
+    warned = cutting.world.browser.get(path + "/copy").json()
+
+    page = markup(cutting, path)
+
+    warning, copy = page.index("data-tub-missing-text"), page.index("data-tub-copy=")
+    assert warning < page.index("Compare the card with the article before you use it.") < copy
+    assert copy < page.index("card.docx")
+    assert said in words(page)
+    assert cutting.world.browser.get(path + "/card.docx").content == WORD_FILE
+    whole = finished(OpenCutting(cutting.world), passage=PassageCounts())
+    assert cutting.world.browser.get(whole + "/copy").json() == warned, "the warning is on the page alone"
+
+
+def test_a_cut_page_has_no_warning_for_a_card_that_lacks_nothing(cutting: OpenCutting) -> None:
+    page = markup(cutting, finished(cutting, passage=PassageCounts()))
+
+    assert "data-tub-missing-text" not in page
+    assert "missing" not in words(page)
+
+
+def test_a_cut_pages_copy_and_file_hold_the_tag_the_cite_and_the_text_and_nothing_else(
+    cutting: OpenCutting,
+) -> None:
+    card = verified(tag=f"Methane {HOSTILE}")
+    path = finished(cutting, card)
+    shown = FinishedCard.of(card, SnapshotReference.of(build_source_snapshot()))
+
+    copied = cutting.world.browser.get(path + "/copy").json()
+    file = cutting.world.browser.get(path + "/card.docx")
+
+    assert copied.keys() == {"html", "text"}
+    assert copied["text"] == "\n".join((shown.tag, shown.cite, shown.text))
+    plain = html.unescape(re.sub(r"<[^>]+>", "", copied["html"].replace("<br>", "\n")))
+    assert plain == shown.tag + shown.cite + shown.text
+    assert "<script" not in copied["html"] and "<script>" not in markup(cutting, path)
+    assert "text-decoration:underline" in copied["html"]
+    assert (file.status_code, file.content) == (200, WORD_FILE)
+    assert file.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument")
+    assert re.fullmatch(r'attachment; filename="[a-z0-9-]+\.docx"', file.headers["content-disposition"])
+
+
+def test_a_long_card_is_whole_on_its_cut_page_and_in_its_copy(cutting: OpenCutting) -> None:
+    card = long_card()
+    path = finished(cutting, card)
+
+    page = markup(cutting, path)
+
+    shown = page.split('<div class="card-text">', 1)[1].split("</div>", 1)[0]
+    assert html.unescape(re.sub(r"<[^>]+>", "", shown.replace("<br>", "\n"))) == card.evidence_text
+    assert "<details" not in page
+    assert cutting.world.browser.get(path + "/copy").json()["text"].endswith(card.evidence_text)
+
+
+def test_an_unverified_cards_text_is_on_no_cut_page_and_in_no_file(cutting: OpenCutting) -> None:
+    card = build_card(verification_status=VerificationStatus.UNVERIFIED)
+    path = finished(cutting, card)
+
+    answers = [cutting.world.browser.get(path + more) for more in CARD_PATHS]
+
+    assert [answer.status_code for answer in answers] == [200, 200, 404, 404]
+    assert failure_message(CutFailure.RESULT_MISSING) in words(answers[0].text)
+    for answer in answers:
+        assert card.evidence_text[:40] not in answer.text and card.tag not in answer.text
+        assert WORD_FILE not in answer.content
+
+
+def test_a_card_that_cannot_be_opened_right_now_has_a_cut_page_that_says_so(cutting: OpenCutting) -> None:
+    path = finished(cutting)
+    cutting.results.failing = {"read_manifest", "read_document"}
+
+    page = markup(cutting, path, 503)
+
+    assert "Your card can't be opened right now. Try again in a minute." in words(page)
+    assert "data-tub-copy=" not in page and f'action="{path}/delete"' in page
+    copied = cutting.world.browser.get(path + "/copy")
+    assert (copied.status_code, copied.json()) == (
+        503,
+        {"message": "Your card can't be opened right now. Try again in a minute."},
+    )
+    markup(cutting, path + "/card.docx", 503)
+
+
+# ------------------------------------------------------------------------------------------------
+# Deleting, and other people's jobs
+# ------------------------------------------------------------------------------------------------
+
+
+def test_a_student_deletes_a_cut_from_its_page_and_it_is_gone(cutting: OpenCutting) -> None:
+    path = finished(cutting)
+    session = cutting.world.session_cookie()
+
+    answer = cutting.world.post(f"{path}/delete", {}, csrf_token=session.csrf_token)
+
+    assert (answer.status_code, answer.json()) == (200, {"location": "/cut?done=deleted"})
+    assert (cutting.jobs.jobs, cutting.results.manifests, cutting.results.documents) == ({}, {}, {})
+    assert "Your cut is deleted." in words(markup(cutting, "/cut?done=deleted"))
+    for more in CARD_PATHS:
+        assert as_answered(cutting.world.browser.get(path + more)) == as_answered(
+            cutting.world.browser.get("/no-such-page")
+        )
+    assert "synthetic" not in words(markup(cutting, "/cut?done=synthetic")), "a notice is one of ours"
+
+
+def test_a_running_cut_and_a_store_that_does_not_answer_delete_nothing_and_say_so(
+    cutting: OpenCutting,
+) -> None:
+    session = cutting.student("debater.one")
+    job_id = cutting.submitted(session)
+    path = f"/cut/{job_id}/delete"
+
+    running = cutting.world.post(path, {}, csrf_token=session.csrf_token)
+    cutting.end(job_id, card=verified())
+    cutting.results.failing = {"delete"}
+    broken = cutting.world.post(path, {}, csrf_token=session.csrf_token)
+
+    assert (running.status_code, running.json()) == (
+        409,
+        {"message": "This cut is still running. You can delete it once it finishes."},
+    )
+    assert (broken.status_code, broken.json()) == (
+        503,
+        {"message": "The cut could not be deleted right now. Try again in a minute."},
+    )
+    assert job_id in cutting.jobs.jobs
+
+
+@pytest.mark.parametrize(
+    ("choices", "held"), [(UNTYPED, False), (BY_ANTHROPIC, True)], ids=["bedrock", "anthropic"]
+)
+def test_a_cut_page_says_beside_the_delete_what_it_leaves_with_the_company_that_cut_it(
+    cutting: OpenCutting, choices: CutChoices, held: bool
+) -> None:
+    cutting.choices = choices
+    path = finished(cutting)
+    cutting.choices = BY_ANTHROPIC if choices is UNTYPED else UNTYPED
+
+    said = words(markup(cutting, path))
+
+    assert "This erases your sentence, the card and its file from this site." in said
+    assert "It doesn't give you a cut back." in said
+    assert ("It does not delete the copy Anthropic may hold" in said) is held
+
+
+@pytest.mark.parametrize("reader", ["student", "coach"])
+def test_someone_elses_cut_page_card_file_and_delete_answer_as_if_there_were_none(
+    cutting: OpenCutting, reader: str
+) -> None:
+    path = finished(cutting)
+    cutting.world.login.add_account("another.one", reader)
+    session = cutting.student("another.one")
+    cutting.results.calls.clear()
+
+    nothing = as_answered(cutting.world.browser.get("/no-such-page"))
+    for more in CARD_PATHS:
+        assert as_answered(cutting.world.browser.get(path + more)) == nothing, more
+    theirs = cutting.world.post(f"{path}/delete", {}, csrf_token=session.csrf_token)
+    nobodys = cutting.world.post(f"/cut/{'0' * 32}/delete", {}, csrf_token=session.csrf_token)
+
+    assert as_answered(theirs) == as_answered(nobodys)
+    assert theirs.status_code == 404
+    assert cutting.results.calls == [], "another student's files are never touched"
+    assert path.removeprefix("/cut/") in cutting.jobs.jobs

@@ -29,6 +29,8 @@ from debate_api.access import SESSION_FREE_PATHS, Access, RouteAccess
 from debate_api.configuration import CookieKeys
 from debate_api.cookies import SESSION_COOKIE, SIGN_IN_COOKIE, CookieSealer
 from debate_api.routes import ROUTE_ACCESS
+from debate_core.domain import VerificationStatus
+from debate_core.testing.builders import build_card
 from debate_core.testing.contracts.cut_job_store import a_cut_job
 
 from .test_cut_job_routes import FORM, OpenCutting
@@ -90,7 +92,12 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     ),
     RouteRequest("GET", "/coach", "/coach"),
     RouteRequest("POST", "/cut", "/cut", {"sentence": "synthetic"}),
+    RouteRequest("GET", "/cut", "/cut"),
+    RouteRequest("GET", "/cut/{job_id}", "/cut/0123456789abcdef0123456789abcdef"),
     RouteRequest("GET", "/cut/{job_id}/status", "/cut/0123456789abcdef0123456789abcdef/status"),
+    RouteRequest("GET", "/cut/{job_id}/copy", "/cut/0123456789abcdef0123456789abcdef/copy"),
+    RouteRequest("GET", "/cut/{job_id}/card.docx", "/cut/0123456789abcdef0123456789abcdef/card.docx"),
+    RouteRequest("POST", "/cut/{job_id}/delete", "/cut/0123456789abcdef0123456789abcdef/delete", {}),
 ]
 
 SESSION_FREE = {"/healthz", "/static/{digest}/{name}", "/auth/callback", "/signed-out"}
@@ -266,7 +273,9 @@ class OpenToSomeone:
         subject = world.login.accounts[self.username].subject
         job = a_cut_job("0123456789abcdef0123456789abcdef", owner=subject, created_at=world.clock())
         self.cutting.jobs.jobs[job.job_id] = job
-        asked = replace(route, data=FORM) if route.method == "POST" else route
+        self.cutting.end(job.job_id, card=build_card(verification_status=VerificationStatus.VERIFIED))
+        self.cutting.jobs.calls.clear()
+        asked = replace(route, data=FORM) if route.path == "/cut" and route.method == "POST" else route
         return send(world, asked, csrf_token)
 
 

@@ -25,7 +25,9 @@ from typing import Any, Final
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
+from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.coach import CuttingControl
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
 from debate_core.application.cut_jobs.service import CutJobService, CutRequest
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
@@ -317,6 +319,7 @@ def cut_job_records(sink: Sink) -> None:
         audit=sink,
         clock=lambda: NOW,
         caps=WEB_CUT_CAPS["dev"],
+        choices=lambda: CutChoices(topics=(), card_types=(), sent_to=ModelCompany.AMAZON),
     )
     asked = CutRequest(
         submission_token="synthetic-token-0001", sentence=CARD_TEXT, topic_id="ld-2027", link=URL

@@ -477,7 +477,7 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 
 **Not run yet:** the affected set, which runs once before the final report. `tests/smoke` and the CLI's `bucket_mode` tests are left to CI.
 
-**Planted breaks:** 11 in the gate, 12 in the trim and 9 in its evaluation, 32 in all. The tests caught 30 at first. The two they missed (a typed pin's
+**Planted breaks:** 11 in the gate, 12 in the trim and 8 in its evaluation, 31 in all. The tests caught 29 at first. The two they missed (a typed pin's
 report beside a new step, and a broken cut left uncounted) each have a test now, and both are caught.
 
 ## Files changed

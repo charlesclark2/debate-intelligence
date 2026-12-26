@@ -365,13 +365,16 @@ LETTER: Final = "Open Letter on Tidal Power"
         ),
         pytest.param("Statement on Tides, by coastal mayors", {}, id="others', by, in small letters"),
         pytest.param("Scientists Open Letter on Tides", {}, id="others', before a letter"),
+        pytest.param(
+            "Saltmarsh Voices Open Letter on Tides", {}, id="a body's we do not know, before a letter"
+        ),
         pytest.param("Port Union Open Letter", {}, id="another body's letter on nothing said"),
-        pytest.param("Coastal Mayors Open Letter", {}, id="others' letter on nothing said"),
+        pytest.param("Ferry Workers Open Letter", {}, id="others' letter on nothing said"),
         pytest.param("Statement on Tides, Signed by 40 Mayors", {}, id="signed by others"),
         pytest.param("Statement on Tides, Signed by Harbor Institute", {}, id="signed by it among others"),
         pytest.param("Harbor Institute position for director", {}, id="a job"),
         pytest.param("Harbor Institute position in the market", {}, id="a place in a market"),
-        pytest.param("A Strong Position on Tidal Power", {}, id="any use of position"),
+        pytest.param("The Position on Tidal Power", {}, id="any use of position"),
         pytest.param(LETTER, {"head": published_by(SITE, article="NewsArticle")}, id="a news article"),
         pytest.param(
             LETTER, {"head": published_by(SITE, kind="NewsMediaOrganization")}, id="a news publisher"

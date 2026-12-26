@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t59-the-right-author-is-credited` |
-| Session status | COMPLETE: ready for the PM's review. |
+| Session status | COMPLETE: the review's two fixes are in, ready for the PM. |
 
 ## Summary
 
@@ -92,6 +92,59 @@ Measured offline on the stored pages, with yesterday's code against today's. No 
 
 **The second set, replayed with the final code:** 0.931 as before, every field unchanged, integrity 0. The golden set is under
 [the recordings](#the-recordings-2026-12-26).
+
+## The PM's review at `40a8ec7`, and its two fixes
+
+The review found two ways a cite still credited the wrong author. Both are fixed, test-first, and **nothing moved on the stored pages**.
+
+**One choice for the PM: the letter rule has an exception that the review did not ask for.** The review says that words before "open letter" that are neither
+neutral nor the organization's name make the letter somebody else's. As worded, that takes the author away from the coach's own open letter's card, whose
+title puts its topic there. I tried it on the stored page. So such words are read as a topic, as in "Tidal Power Open Letter", but only when the title
+says nothing after "open letter" in that part, and the words name no people and no body.
+
+* **It refuses every title in the review,** and also "Port Union Open Letter" and "Ferry Workers Open Letter".
+* **What it can still miss:** a body whose name gives no sign of being one, with nothing after it, such as "Saltmarsh Voices Open Letter".
+* **The alternative** is the rule as worded. Then the open letter's card has no author, and the coach adds it by hand.
+
+**1. An organization's byline is not a person's.**
+
+* When the metadata's author is a typed organization and the line gives the same one, nothing changes, and it stays verified. "The" is ignored, and one
+  name's words may all stand inside the other's.
+* A line that names a body is not an author line. The code refuses the names and words the review lists, and more of the same kind: "Washington Post", "Dow
+  Jones", "Radio Free ...", and the words federation, organization, government, club and fund.
+* A real person on the line still wins over a typed organization.
+* **No word added is an author's first name or surname** on the 43 cards, the 120 dev sources or the Mac's other dev cards. One author's metadata has a news
+  agency after the name, and that cite does not change. "Red Cross" and "Dow Jones" are whole names, since Cross and Jones are surnames.
+* The organization rule still counts such a body as somebody. Otherwise "Red Cross: Statement on Tides" on another site would newly have been credited
+  to that site.
+
+**2. A site is not credited for somebody else's statement.**
+
+* "By" and "from" count in any case and anywhere in the title. That also closes "Press Release: Statement by Port Union", which the review did not list.
+* "Signed by" anybody keeps the organization out, and so does a letter "to" it.
+* "Position" counts only before "on", "regarding", "concerning" or nothing. This applies to "our position" too.
+* **The cost:** some of an organization's own statements now stay without an author, such as one "on Recovering from Floods".
+
+**The five readings, accepted by the PM with these limits:**
+
+1. "Position" straight after the organization's own name or initials counts, only when followed as above.
+2. A role after a name is not a name on the line. A body after a name, as in "By Mara Quell and Port Union", makes the line unreadable.
+3. The line wins over a byline that today's reader found by its class, and over a typed organization only when it names a person.
+4. One caption or one introductory line may stand between the title and the author line.
+5. Any sign of a writer keeps the organization out, a body's lone signature included.
+
+| Checked again, offline | Result |
+|---|---|
+| The 43 cards | 3, 0 and 0, as before |
+| The 120 dev sources | 2, 1 and 7, as before |
+| The coach's two cards, from their stored pages | The same authors as in the recordings, unverified |
+| Every stored cite and request against `40a8ec7` | Identical |
+| Golden set, second set, replayed | 0.856 and 0.931, integrity 0, no answer missing |
+
+**Tests:** 50 more cases, 3 of them new functions. On the reviewed code 37 failed, each on its own assertion. The other 13 guard what must not change.
+@@MUT@@
+
+@@AFF@@
 
 ## The proposal
 
@@ -271,7 +324,7 @@ In `--json`: `"credentials_limit": {"authors": 26, "first": 3}`.
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 15 test functions, 78 cases: 62 in the new `test_credited_authors.py` | 0. No old test covered replaced behavior; expected values were updated. | About 6, on one process |
+| 18 test functions, 128 cases: 112 in the new `test_credited_authors.py`, 50 of them for the review | 0. No old test covered replaced behavior; expected values were updated. | About 6, on one process |
 
 More than 25 cases, because each limit in the rulings has its own page. A wrong author on a card is read aloud in a round.
 
@@ -280,7 +333,8 @@ More than 25 cases, because each limit in the rulings has its own page. A wrong 
 
 ## Deviations from the spec
 
-None from the spec. Five readings of the rulings, for the PM to check:
+None from the spec. Five readings of the rulings, which the PM accepted with
+[limits](#the-pms-review-at-40a8ec7-and-its-two-fixes):
 
 1. **"Position" also counts straight after the organization's own name or initials,** as "our position" does. The ruling's examples do not
    list it. Without it the one dev source would drop out, making the count 0 and not the proposal's 1.

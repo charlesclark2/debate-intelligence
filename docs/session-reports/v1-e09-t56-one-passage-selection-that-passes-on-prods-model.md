@@ -14,7 +14,8 @@
 model call.
 
 * **The gate fix is done.** A prompt pinned for card selection that no named report measures is now refused. Before, it was listed and passed.
-* **The trim is ruled in** for cuts that run too long. Its prompt's words are still with the PM.
+* **The trim is ruled in** for cuts that run too long. Its code and its pass rule are written and tested, and it is switched off. Its
+  prompt is an unlocked draft, because the PM has not approved the words, and the recording command refuses a draft.
 * **The coach wants cuts that are too short fixed as well** before students cut on the web. [The addendum](#addendum-the-cuts-that-are-too-short)
   proposes a second look at the 12 dev cuts of one passage, with new words, and [ends with questions for the PM](#questions-on-the-addendum).
 
@@ -215,7 +216,7 @@ The worst case is the budget guard's own pricing, run on every trim call with it
 
 | Where | What changes |
 |---|---|
-| `scripts/compare_evals.py` | Today it refuses a report that records any third card prompt. If `card.trim` were pinned without a measured report, it would only name it and pass. It must require the step in the report exactly when it is pinned, at the same version and body, and count a change to it as a card change |
+| `scripts/compare_evals.py` | **Done in this task.** A step pinned for card selection must be in every report the manifest names, at the same version and body, and a change to it is a card change. Before, it was only named and passed |
 | `config/promoted.yaml` | On `evaluation_only` while it is recorded. If it wins: pinned under `complex_reasoning`, listed in `golden_evaluation.prompts`, and the new report named |
 | `CardSelector` | A constant that ties the trim to `card.select` 1.1.0, the version it was measured with. Prod's command line and the worker then get it with no wiring, and dev's 1.2.0 and 1.4.0 do not |
 | The evaluation | An option for the step, and the step's version in the report. Older 1.1.0 reports still replay without it |
@@ -449,32 +450,52 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, and the trim, switched off. Waiting: the trim's words, the ruling on the addendum, `v1-e09-t55` on dev, then the recordings |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: the proposal, and a ruling before anything is built | PASS for the trim, NOT RUN for the short cuts | [The proposal](#the-proposal) and [the rulings](#rulings) of 2026-12-25. [The addendum](#addendum-the-cuts-that-are-too-short) waits for its ruling, and nothing in it is built |
+| ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS for the trim, NOT RUN for the short cuts | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing, and all pass now. `prompts.lock.json` and `config/` are unchanged from dev |
+| ac3: recorded on Sonnet 4.6 and read once against the rule | NOT RUN | Needs the PM's go and `v1-e09-t55` on dev. The trim's rule is committed: `tests/evals/card_spans/trim_rule.py` |
+| ac4: the decision recorded, and the pins moved together if one passed | NOT RUN | Follows ac3 |
+| Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS so far | The whole folder was run: 724 passed in 20 s |
+
+**Checks run on 2026-12-25:**
+
+| Check | Result |
+|---|---|
+| The three `test_compare_evals*` files | 216 passed |
+| `debate_core`'s card, selection and model tests | 1,469 passed |
+| `ruff check`, `ruff format --check`, `lint-imports`, `check_thin_handlers.py` | Pass |
+| `pyright`, whole project | 0 errors |
+| `validate_specs.py` | OK: 809 files, 744 tasks |
+| `compare_evals.py gate` against `origin/main`, after the gate fix | Pass: card selection's promoted state is unchanged |
+
+**Not run yet:** the affected set, which runs once before the final report. `tests/smoke` and the CLI's `bucket_mode` tests are left to CI.
+
+**Planted breaks:** 11 in the gate, 12 in the trim and 9 in its evaluation, 32 in all. The tests caught 30 at first. The two they missed (a typed pin's
+report beside a new step, and a broken cut left uncounted) each have a test now, and both are caught.
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **The gate:** `scripts/compare_evals.py`, its two test files, and `docs/runbooks/prompt-promotion.md`.
+* **The trim, switched off:** `evidence/cut_trim.py` (new), `evidence/selection_contract.py`, `evidence/selection_guard.py` (one comment),
+  `application/card_selection.py`, `application/card_service.py`, `application/card_types.py`, and the draft `prompts/card/trim.md`.
+* **Its evaluation:** `scripts/run_card_span_eval.py` (`--trim-version`), and `runner.py`, `report.py`, `second_look.py` and `trim_rule.py` (new)
+  in `tests/evals/card_spans`.
 
 ## Tests added and removed
 
-<!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying
-why. Evidence text, removals, access control and spending limits keep their thorough tests. -->
-
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| | | |
+| 32 (8 for the gate, 11 for the trim, 13 for its evaluation and rule) | 0 | About 3 |
+
+More than 25, because the gate decides what production may send, the trim decides what evidence text a card quotes, and the pass rule cannot be
+corrected after a recording.
 
 ## Deviations from the spec
 
@@ -485,14 +506,22 @@ None.
 <!-- Choices the spec left open, with the reasoning. -->
 
 * **Held-out cards:** only committed scores and counts were used. The replay loaded the 20 dev cards alone, with the network blocked.
-* **The analysis scripts are not committed.** The pass rule will be, if it is ruled in, and it must give the same figures for today's cuts.
+* **The analysis scripts are not committed.** The trim's pass rule is, and it gives the proposal's figures for today's cuts: F1 0.538, LD 0.713,
+  28,748 characters outside and 0.869 inside.
+* **"Up by at least 0.03" is read from the unrounded score,** so the trim needs 0.5683, not 0.5680.
+* **An answer cut off at the token limit gets the one repair any unusable answer gets.** The cut stays whole when that fails too. The two are counted
+  together.
+* **Beside a typed `card.select` pin, both named reports must record a pinned step.** Production has no typed pin today. If `v1-e09-t45` brings one,
+  its cuts are not trimmed, so the gate would refuse the pair until someone rules on it. I chose the refusal over letting an unmeasured step pass.
+* **The trim cannot run beside a second look yet.** A cutter given both is refused, because nothing has measured the two together. If the addendum is
+  ruled in, that changes with it.
 
 ## Operator follow-ups
 
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-None.
+None yet. The recording commands come one at a time, each after the PM's go.
 
 ## Follow-up work
 

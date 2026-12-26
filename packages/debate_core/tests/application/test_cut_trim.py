@@ -122,7 +122,7 @@ MARKUP: Final[dict[str, JsonValue]] = {
 
 
 def _selector(
-    registry: PromptRegistry, answers: list[Any], trim_version: str | None = TRIM, **versions: str
+    registry: PromptRegistry, answers: list[Any], trim_version: str | None = TRIM, **versions: Any
 ) -> tuple[CardSelector, ScriptedModelRouter]:
     router = ScriptedModelRouter(answers)
     guard = StructuredOutputGuard(router, registry)

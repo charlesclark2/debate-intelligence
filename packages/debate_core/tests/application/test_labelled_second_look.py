@@ -121,7 +121,7 @@ UNCHANGED: Final = _card(*FIRST_CUT, [(4, 4, "elsewhere")], [(7, 7, "elsewhere")
 
 
 def _selector(
-    registry: PromptRegistry, answers: list[Any], **versions: str
+    registry: PromptRegistry, answers: list[Any], **versions: Any
 ) -> tuple[CardSelector, ScriptedModelRouter]:
     router = ScriptedModelRouter(answers)
     guard = StructuredOutputGuard(router, registry)

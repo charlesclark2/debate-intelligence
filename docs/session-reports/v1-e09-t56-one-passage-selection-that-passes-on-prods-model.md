@@ -21,6 +21,9 @@ model call.
   If it misses its rule, I stop and report.
 * **Either step may miss on dev.** Sonnet 4.6 has never been asked the second look's question. Most of what the trim can gain is on two cards, and
   Sonnet 4.6 has chosen the wrong half of one of them both times ([the main risk](#the-main-risk)).
+* **Every dev score here that includes `ld-016` uses its committed label,** 1,096 words. The coach now ends that card at about 808, so a right cut of it
+  scores lower than it should until `v1-e09-t39` changes the label. No score is adjusted.
+* **One question is open,** and it needs an answer before anything is recorded: [when a label overrules the model's numbers](#one-question-before-the-first-recording).
 
 ## The proposal
 
@@ -418,7 +421,7 @@ The answer, for an invented cut of paragraphs 9 to 10:
 
 ### Its pass rule
 
-Committed before any recording (`tests/evals/card_spans/short_cut_rule.py`, in `a6f2d5d`) and never changed after. **On dev,** the average of three samples, all
+Committed before any recording (`tests/evals/card_spans/short_cut_rule.py`) and never changed after. **On dev,** the average of three samples, all
 from the same saved cuts:
 
 | | Condition | Today | Asks |
@@ -442,6 +445,21 @@ from the same saved cuts:
 * **The figures were set after seeing those stand-ins,** on these same cards. Held-out is the real test.
 * **Reported, not judged:** `ld-016`, `policy-014` and `policy-003` by name, `ld-016` against the coach's 808-word end, how often an answer could not be
   used, how often a label stopped the card short of the model's own numbers, how often the two disagree at all, and cost.
+
+### One question before the first recording
+
+**The PM's ruling and the amended spec differ on when a label overrules the model's two numbers.**
+
+| | Code stops at the last argument or setup part when |
+|---|---|
+| The ruling on the addendum, which is what is built | The numbers take in a part labelled "repeats" or "elsewhere" |
+| The spec, as amended on dev the same day, and its new ac6 | The numbers and the labels disagree |
+
+The two differ on answers that take in an "aside" at the end, or paragraphs with no label at all. As built, those numbers stand and the answer is counted. Under the
+spec, the card would end at the last part labelled argument or setup, and an answer that lengthened the cut and labelled nothing would leave it as it was.
+
+**I recommend the spec's reading.** The prompt already tells the model to end the card there, so nothing is added that it did not call argument or setup. It is a small
+change with its tests. It has to be settled first, because changing it after a recording would be choosing on the result.
 
 ### How the two steps go to held-out
 
@@ -468,8 +486,8 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 
 * **The first two worst cases are the budget guard's own pricing,** with the 2,048-token limit. I ran the finished commands offline on the saved cuts, with a
   stand-in for the model. They assume that every answer fails, that every repair lists ten of the longest error messages, and that each call costs its limit.
-* **The first is $0.018 over its cap,** where I had estimated $1.97. With the errors a bad answer really gives, it is $1.96, and the coach's cuts $3.31. I would keep
-  the $2.00. At the very worst the guard refuses a last call and the run stops, and what it has paid for is reused.
+* **Both are a little over their caps,** by $0.018 a sample, where I had estimated $1.97, and by $0.0005 for the coach's cuts. With the errors a bad answer really
+  gives, they are $1.96 and $3.31. I would keep both caps. At the very worst the guard refuses a last call and the run stops, and what it has paid for is reused.
 * **The other two are estimates.** I work them out again from the real cuts and article sizes before writing each command.
 * **Each step stops the ones after it if it fails.** `ld-013` is not asked twice, because the coach's cut and prod's are the same there.
 
@@ -509,6 +527,8 @@ All seven were answered on 2026-12-26 ([the rulings](#rulings)).
 | ac1: the proposal, and a ruling before anything is built | PASS | [The proposal](#the-proposal), [the addendum](#addendum-the-cuts-that-are-too-short) and [the rulings](#rulings). Each step was built after its ruling |
 | ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing. `test_labelled_second_look.py`: 14 of 28 failed against one with no stop, no limit and no check of what it is asked about. All pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and `card.extend` 2.0.0 and changes no entry. No pin moves |
 | ac3: recorded on Sonnet 4.6 and read once against the rule | NOT RUN | Needs the PM's go. Both rules are committed: `short_cut_rule.py` and `trim_rule.py` in `tests/evals/card_spans` |
+| ac5: the gate refuses a pinned card prompt its class's named report did not measure, and today's manifest gets the same verdict | PASS | The `test_compare_evals*` files, with the cases for this shown failing first. The gate's verdict against `origin/main` is unchanged, a pass |
+| ac6: the second look built as ruled, its committed rule with the one-sample limit, and each step's dev result | NOT RUN | Built, with tests shown failing first, and the one-sample limit is in the rule. Open: [which disagreements a label settles](#one-question-before-the-first-recording), and every result |
 | ac4: the decision recorded, and the pins moved together if one passed | NOT RUN | Follows ac3 |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS so far | The whole folder was run: 724 passed in 20 s |
 
@@ -531,16 +551,15 @@ All seven were answered on 2026-12-26 ([the rulings](#rulings)).
 | The manifest's test, with the prompt locked and not yet listed | Failed as it should, then passed once listed |
 | `lock_prompts.py --check`, `ruff`, `lint-imports`, `pyright` on the whole project | Pass |
 
-**After the second look was built, 2026-12-26, on dev at `42d6e46`:**
+**After the second look was built, 2026-12-26, on dev at `9dc5c3f`:**
 
 | Check | Result |
 |---|---|
-| `tests/evals/card_spans`, the three `test_compare_evals*` files and the three second-step test files | 1,058 passed in 21 s |
-| `debate_core`'s card, selection and model tests | @CORE@ |
+| `tests/evals/card_spans`, the three `test_compare_evals*` files, and `debate_core`'s card, selection, cut and model tests | 2,499 passed in 27 s |
 | `ruff check`, `ruff format --check`, `lint-imports` (24 contracts), `check_thin_handlers.py`, `lock_prompts.py --check` | Pass |
 | `pyright`, whole project | 0 errors |
-| `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | @DOCS@ |
-| `compare_evals.py gate` against `origin/main` | @GATE@ |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | Pass; 813 files, 748 tasks |
+| `compare_evals.py gate` against `origin/main` | Pass |
 | Both recording commands, offline on the real saved cuts with a stand-in for the model | Exit 0, and each replay reads back what was recorded |
 
 **Not run yet:** the affected set, which runs once before the final report. `tests/smoke` and the CLI's `bucket_mode` tests are left to CI.
@@ -566,14 +585,17 @@ The tests caught 18 at first. The miss was a coach's passage that runs past `ld-
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 62 (8 for the gate, 11 for the trim, 13 for its evaluation and rule, 13 for the second look, 17 for its evaluation and rule) | 0 | @SECS@ |
+| 62 (8 for the gate, 11 for the trim, 13 for its evaluation and rule, 13 for the second look, 17 for its evaluation and rule) | 0 | About 6 |
 
 More than 25, because the gate decides what production may send, the two steps decide what evidence text a card quotes, and a pass rule cannot be
 corrected after a recording.
 
 ## Deviations from the spec
 
-None.
+None in what is built. [One question](#one-question-before-the-first-recording) is open, where the spec and the PM's ruling differ.
+
+**Synced twice on 2026-12-26.** The first sync, to `42d6e46`, was the one the PM asked for. Dev then gained the PM's update of this spec and `v1-e09-t45`, which changes
+the script the recordings run, so I synced again to `9dc5c3f`. Three files conflicted, each because both tasks added an option in the same place, and both options are kept.
 
 ## Decisions and assumptions
 

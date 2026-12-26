@@ -120,6 +120,27 @@ def test_usage_shows_the_dev_profile_s_backstop_and_what_the_month_had_accrued(
     assert "Accrued by 2026-09-17 (day 17 of 30) 136.0000" in rows
 
 
+def test_usage_month_reads_what_this_machine_has_and_never_shows_the_rest_as_zero(
+    installed_cli: InstalledCli,
+) -> None:
+    """A scratch home as dev: its own log is there with nothing this month, prod's folder is not, no AWS
+    profile is set up, and the bill is not asked for."""
+    write_day(installed_cli)
+
+    run = installed_cli.run("--json", "usage", "--month", env={"DEBATE_ENV": "dev"})
+
+    assert run.exit_code == 0, run.output
+    data = run.envelope()["data"]
+    assert isinstance(data, dict)
+    assert (data["limit_usd"], data["total_usd"], data["complete"]) == (400.0, 0.0, False)
+    dev, prod = data["command_line"]
+    assert (dev["share_usd"], dev["claude_api_usd"], dev["not_read"]) == (240.0, 0.0, None)
+    assert (prod["share_usd"], prod["claude_api_usd"]) == (70.0, None)
+    assert "no such folder" in prod["not_read"]["reason"]
+    assert [part["spent_usd"] for part in data["web_cuts"]] == [None, None]
+    assert data["hosting"]["tagged_usd"] is None
+
+
 def test_usage_refuses_a_date_that_is_not_one(installed_cli: InstalledCli) -> None:
     run = installed_cli.run("usage", "--date", "2026-02-30")
 

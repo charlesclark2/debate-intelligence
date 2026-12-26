@@ -29,7 +29,7 @@ from tests.smoke.installed_build import InstalledCli
 
 RELEASE_REPOSITORY = os.environ.get("DEBATE_RELEASE_REPO", "charlesclark2/debate-intelligence")
 DAILY_BUDGET_BACKSTOP_USD = 30.0
-"""Dev's daily backstop, the larger of the two (v1-e05-t27), a copy: the installed build is what is checked."""
+"""Dev's daily backstop, the larger of the two (v1-e05-t27), a copy: the installed build is checked."""
 
 HEAD_REQUEST = """
 import sys

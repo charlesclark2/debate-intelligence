@@ -1,4 +1,4 @@
-"""`debate-research usage`: one day's model calls, tokens and estimated cost (v1-e05-t07-usage-telemetry).
+"""`debate-research usage`: a day's model calls and cost, or the platform's month so far (v1-e05-t07).
 
 ::
 
@@ -21,6 +21,13 @@ today, and only today, each limit is followed by what remains of it, never less 
 another date the month's spend includes days after it, so a remainder would mislead, and `--json`
 gives `null`. An unset limit shows as `none`.
 
+**`usage --month` is another report** (`v1-e05-t27`): the calendar month so far for the whole platform, dev
+and prod together, against the coach's $400. :mod:`debate_core.application.month_spending` reads it and
+:mod:`debate_cli.presenters.month_spending_presenter` shows it::
+
+    debate-research usage --month              # the usage logs on this machine, and web cuts
+    debate-research usage --month --aws        # with hosting, from Cost Explorer ($0.02)
+
 The records and their summary are `debate_core.integrations.models.usage`'s; this is the rendering.
 """
 
@@ -33,6 +40,12 @@ import typer
 
 from debate_cli.context import cli_context, command_name
 from debate_cli.output import JsonValue, TableSpec
+from debate_cli.presenters.month_spending_presenter import (
+    LimitOverride,
+    month_payload,
+    month_text,
+    month_warning,
+)
 from debate_core.application.budget import (
     BUDGET_MONTH_ZONE,
     CalendarMonth,
@@ -40,8 +53,17 @@ from debate_core.application.budget import (
     local_day,
     month_to_date_allowance,
 )
+from debate_core.application.month_spending import (
+    ENVIRONMENTS,
+    command_line_day_usd,
+    command_line_share_usd,
+)
+from debate_core.application.settings import Settings
 
 __all__ = ["usage"]
+
+BILL_PROFILE: Final = "debate-dev"
+"""The profile `--aws` signs with: the operator's everyday one, which may already read Cost Explorer."""
 
 NO_PROMPT: Final = "-"
 """What the prompt column says for an embedding or rerank call, which runs no prompt."""
@@ -63,8 +85,43 @@ def usage(
         str | None,
         typer.Option("--date", metavar="YYYY-MM-DD", help="The local day to summarize. Default: today."),
     ] = None,
+    month_so_far: Annotated[
+        bool,
+        typer.Option(
+            "--month", help="Show the platform's whole month so far instead, against its $400: see above."
+        ),
+    ] = False,
+    aws: Annotated[
+        bool,
+        typer.Option(
+            "--aws", help="With --month: read hosting from the AWS bill. Two requests, $0.02, and a sign-in."
+        ),
+    ] = False,
+    aws_profile: Annotated[
+        str | None,
+        typer.Option(
+            "--aws-profile",
+            metavar="NAME",
+            help=f"With --aws: the AWS profile that reads the bill. Default: {BILL_PROFILE}.",
+        ),
+    ] = None,
 ) -> None:
-    """Show one day's model calls, tokens and estimated cost, by prompt and model."""
+    """Show one day's model calls, tokens and estimated cost, by prompt and model.
+
+    With --month, show the calendar month so far for the whole platform against its $400: dev's and prod's
+    models, web cuts, and with --aws, hosting. It warns at 75% and 90%. A part that cannot be read says so,
+    and the total is then marked incomplete.
+
+    What --month cannot see: Claude API charges are on no AWS bill or alarm, so theirs is our own estimate
+    and the Claude Console holds the real figure. A usage log belongs to one machine, so calls from a second
+    computer or another data folder are missing. A limit set for one command, such as
+    DEBATE_MODELS__BUDGET_USD_MONTHLY, can take the total past $400; any that is set now is shown. AWS's
+    figures can be a day late and use UTC months, where ours use Chicago's. Subscriptions, the domain, the
+    newsletter service and anything else paid outside AWS and the Console are not counted.
+    """
+    if _wants_the_month(day, month_so_far, aws, aws_profile):
+        _show_month(ctx, (aws_profile or BILL_PROFILE) if aws else None)
+        return
     cli = cli_context(ctx)
     services = cli.services
     log = services.usage_log()
@@ -178,6 +235,47 @@ def usage(
             caption=_caption(summary.calls, summary.unpriced_calls),
         ),
     )
+
+
+def _wants_the_month(day: str | None, month: bool, aws: bool, aws_profile: str | None) -> bool:
+    """Whether `--month` was asked for, refusing the options that do not go together."""
+    if month and day is not None:
+        raise typer.BadParameter(
+            "--month is always the month so far, so it takes no --date", param_hint="--date"
+        )
+    if aws and not month:
+        raise typer.BadParameter("--aws goes with --month", param_hint="--aws")
+    if aws_profile is not None and not aws:
+        raise typer.BadParameter("--aws-profile goes with --month --aws", param_hint="--aws-profile")
+    return month
+
+
+def _show_month(ctx: typer.Context, aws_profile: str | None) -> None:
+    cli = cli_context(ctx)
+    spending = cli.services.month_spending(aws_profile).so_far()
+    overrides = _overrides(cli.services.settings)
+    cli.output.success(
+        command_name(ctx), month_payload(spending, overrides), display=month_text(spending, overrides)
+    )
+    warning = month_warning(spending)
+    if warning is not None:
+        cli.output.note(warning)
+
+
+def _overrides(settings: Settings) -> list[LimitOverride]:
+    """The day's and the month's limits, when something other than the environment's profile set them."""
+    environment = settings.environment.value
+    ours = environment in ENVIRONMENTS
+    figures = (
+        ("models.budget_usd_daily", settings.models.budget_usd_daily, command_line_day_usd),
+        ("models.budget_usd_monthly", settings.models.budget_usd_monthly, command_line_share_usd),
+    )
+    sources = settings.field_sources
+    return [
+        LimitOverride(setting, value, sources[setting], normally(environment) if ours else None)
+        for setting, value, normally in figures
+        if not sources[setting].startswith(("profile:", "built-in:", "default"))
+    ]
 
 
 def _parse_day(value: str) -> date:

@@ -5,6 +5,9 @@ directory is the test's own. The day's usage log is written by hand below, line 
 expected group and total is added up by hand from those lines. The month's spend and the limits
 beside the day's are v1-e05-t15's (ac3); the month-to-date allowance, the backstop and what remains
 under each, v1-e05-t22's. Every allowance and remainder is worked by hand beside it.
+
+`usage --month` (v1-e05-t27 ac4) runs as dev in a home folder of its own, over hand-written logs, tallies and
+bill; and a command that makes a paid call warns near its month's limit (ac5).
 """
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -23,12 +26,16 @@ from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
+from debate_cli.context import cli_context, command_name
 from debate_cli.exit_codes import ExitCode
 from debate_cli.options.budget import MaxCost, with_max_cost
 from debate_core.application.budget import BudgetLimits
+from debate_core.application.cut_jobs.spending import Tally
+from debate_core.application.errors import NotFound, StoreCredentialsExpired
+from debate_core.application.month_spending import AwsBill
 from debate_core.application.settings import Settings, load_settings
 from debate_core.integrations.models.factory import budget_limits
-from debate_core.integrations.models.usage import UsageLog
+from debate_core.integrations.models.usage import UsageLog, UsageRecord
 from debate_core.testing.fakes.clock_and_ids import FixedClock
 
 runner = CliRunner()
@@ -536,3 +543,212 @@ def test_the_router_s_budget_guard_is_built_with_the_monthly_limit(settings: Set
     )
 
     assert budget_limits(monthly).per_month_usd == 50.0
+
+
+# ---------------------------------------------------------------------------------------------
+# usage --month: the whole platform's month so far (v1-e05-t27)
+# ---------------------------------------------------------------------------------------------
+
+
+class HandTallies:
+    """One environment's web cuts: so many microdollars on 2 September, and nothing on any other day."""
+
+    def __init__(self, microusd: int) -> None:
+        self._microusd = microusd
+
+    def account_day(self, account: str, day: date) -> Tally:
+        raise AssertionError("the month is the team's")
+
+    def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
+        return Tally(committed_microusd=self._microusd if day == date(2026, 9, 2) else 0), frozenset()
+
+
+class HandBill:
+    def bill(self, first: date, end: date) -> AwsBill:
+        return AwsBill(
+            models_usd=70.0,
+            hosting_tagged_usd=12.0,
+            hosting_fargate_usd=3.0,
+            others=(("Amazon DynamoDB", 5.0),),
+        )
+
+
+def cost_line(model_id: str, cost: float, recorded_at: str = "2026-09-02T15:00:00Z") -> str:
+    line = DAY_LINES[0] | {"model_id": model_id, "estimated_cost_usd": cost, "recorded_at": recorded_at}
+    return json.dumps(line) + "\n"
+
+
+@pytest.fixture
+def dev_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """The dev environment in a home folder of its own, on 17 September in Chicago: dev's log has $40 on
+    Bedrock and $60 on the Claude API, prod's $20, web cuts cost $0.50 and $3.50."""
+    for name in list(os.environ):
+        if name.startswith("DEBATE_"):
+            monkeypatch.delenv(name, raising=False)
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("DEBATE_ENV", "dev")
+    monkeypatch.chdir(tmp_path)
+    write_day(
+        home / ".debate-research" / "dev",
+        "2026-09-02.jsonl",
+        cost_line("anthropic.claude-sonnet-4-6", 40.0) + cost_line("claude-sonnet-5-5", 60.0),
+    )
+    write_day(
+        home / ".debate-research" / "prod",
+        "2026-09-02.jsonl",
+        # August's $9 in the same file is not September's.
+        cost_line("amazon.titan-embed-text-v2:0", 20.0)
+        + cost_line("claude-sonnet-5-5", 9.0, "2026-09-01T04:00:00Z"),
+    )
+    monkeypatch.setattr(ServiceContainer, "clock", lambda self: FixedClock(LATE_EVENING).now)
+    monkeypatch.setattr(
+        ServiceContainer,
+        "_tub_cut_jobs",
+        lambda self, environment, profile: HandTallies({"dev": 500_000, "prod": 3_500_000}[environment]),
+    )
+    monkeypatch.setattr(ServiceContainer, "aws_bill", lambda self, aws_profile: HandBill())
+    return home / ".debate-research"
+
+
+def test_usage_month_shows_every_part_against_its_share_and_the_total_against_400(dev_home: Path) -> None:
+    result = invoke("usage", "--month", "--aws")
+
+    assert result.exit_code == 0, result.output
+    rows = [" ".join(line.split()) for line in result.stdout.splitlines()]
+    # 100 + 20 + 4 web + 15 hosting, and 6 of AWS's 70 for models that the 40 + 20 + 4 logged is short of.
+    for row in (
+        "Dev, command line 100.00 240.00",
+        "Bedrock 40.00",
+        "Claude API, our estimate 60.00",
+        "Prod, command line 20.00 70.00",
+        "Web cuts, dev 0.50 10.00",
+        "Web cuts, prod 3.50 30.00",
+        "AWS hosting 15.00 50.00",
+        "Tagged as ours 12.00",
+        "Fargate, matched and not proved 3.00",
+        "AWS model charges above what we logged 6.00",
+        "Total 145.00 400.00 36%",
+        "Amazon DynamoDB 5.00",
+    ):
+        assert row in rows
+    assert "another project using ARM Fargate" in result.stdout
+    assert "Override" not in result.stdout
+    assert result.stderr == ""
+
+
+def test_usage_month_says_which_parts_were_not_read_and_marks_the_total_incomplete(
+    dev_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def signed_out(self: ServiceContainer, environment: str, profile: str) -> HandTallies:
+        raise StoreCredentialsExpired(hint=f"aws sso login --profile {profile}")
+
+    monkeypatch.setattr(ServiceContainer, "_tub_cut_jobs", signed_out)
+    (dev_home / "prod" / "usage" / "2026-09-02.jsonl").unlink()
+    (dev_home / "prod" / "usage").rmdir()
+
+    text = invoke("usage", "--month")
+    data = as_json("usage", "--month")
+
+    assert text.exit_code == 0
+    rows = [" ".join(line.split()) for line in text.stdout.splitlines()]
+    assert "Total at least 100.00 400.00 25% INCOMPLETE: 4 part(s) not read" in rows
+    assert "Prod, command line not read 70.00" in rows
+    assert any("aws sso login --profile debate-prod-tub-accounts" in row for row in rows)
+    assert "AWS hosting not read 50.00" in rows
+    assert (data["complete"], data["total_usd"]) == (False, 100.0)
+    assert data["command_line"][1]["bedrock_usd"] is None
+    assert data["web_cuts"][0]["spent_usd"] is None
+    assert data["hosting"]["tagged_usd"] is None
+    assert data["hosting"]["not_read"]["reason"].startswith("the AWS bill is read only with --aws")
+
+
+def test_usage_month_warns_on_stderr_and_shows_an_override_set_now(
+    dev_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """$180 more in dev: 145 + 180 = $325, past 75% of $400 and short of 90%."""
+    write_day(dev_home / "dev", "2026-09-03.jsonl", cost_line("claude-sonnet-5-5", 180.0))
+    monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "60")
+
+    result = invoke("usage", "--month", "--aws")
+    quiet = invoke("--json", "usage", "--month", "--aws")
+
+    warning = "warning: the platform has spent $325.00 this month, past 75% of its $400.00.\n"
+    assert (result.exit_code, result.stderr) == (0, warning)
+    assert (quiet.exit_code, quiet.stderr) == (0, warning)
+    data = json.loads(quiet.stdout)["data"]
+    assert (data["complete"], data["warning_percent"]) == (True, 75)
+    assert (
+        "Override set now: models.budget_usd_daily = 60.00 (normally 28.00),"
+        " from env:DEBATE_MODELS__BUDGET_USD_DAILY"
+    ) in result.stdout
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [("--month", "--date", "2026-09-17"), ("--aws",), ("--month", "--aws-profile", "debate-admin")],
+)
+def test_usage_refuses_month_options_that_do_not_go_together(
+    dev_home: Path, arguments: tuple[str, ...]
+) -> None:
+    assert invoke("usage", *arguments).exit_code == ExitCode.USAGE_ERROR
+
+
+# ---------------------------------------------------------------------------------------------
+# The warning after a paid call (v1-e05-t27 ac5)
+# ---------------------------------------------------------------------------------------------
+
+
+def paying_app() -> typer.Typer:
+    """The real application, with a command that logs one paid call as a model router does."""
+    app = create_app()
+
+    @app.command("pay")
+    def pay(ctx: typer.Context, cost: float, fail: bool = False) -> None:  # pyright: ignore[reportUnusedFunction]
+        cli = cli_context(ctx)
+        line = json.loads(cost_line("claude-sonnet-5-5", cost))
+        cli.services.usage_log().append(UsageRecord.model_validate(line))
+        if fail:
+            raise NotFound("Card", "c1")
+        cli.output.success(command_name(ctx), {"cost": cost}, display="paid")
+
+    return app
+
+
+@pytest.mark.parametrize(
+    ("cost", "percent"),
+    [
+        (79.99, None),  # 100 + 79.99 of dev's $240: a cent short of 75%, $180
+        (80.0, 75),
+        (116.0, 90),  # $216
+    ],
+)
+@pytest.mark.parametrize("fail", [False, True], ids=["succeeds", "fails"])
+def test_usage_near_the_months_limit_is_a_warning_after_a_paid_call_and_nothing_else_changes(
+    cost: float, percent: int | None, fail: bool, dev_home: Path
+) -> None:
+    arguments = ["--json", "pay", str(cost), *(["--fail"] if fail else [])]
+
+    result = runner.invoke(paying_app(), arguments)
+
+    warnings = [line for line in result.stderr.splitlines() if line.startswith("warning: ")]
+    expected = (
+        []
+        if percent is None
+        else [
+            f"warning: dev's command line has spent ${100 + cost:.2f} on models this month, past {percent}%"
+            " of its $240.00. `debate-research usage --month` shows the whole platform's."
+        ]
+    )
+    assert warnings == expected
+    assert result.exit_code == (ExitCode.DOMAIN_FAILURE if fail else ExitCode.OK)
+    [envelope] = [json.loads(line) for line in result.stdout.splitlines()]
+    assert envelope["status"] == ("error" if fail else "ok")
+
+
+def test_a_command_that_paid_for_nothing_says_nothing_of_its_usage(dev_home: Path) -> None:
+    write_day(dev_home / "dev", "2026-09-03.jsonl", cost_line("claude-sonnet-5-5", 130.0))
+
+    result = invoke("usage")
+
+    assert (result.exit_code, result.stderr) == (0, "")

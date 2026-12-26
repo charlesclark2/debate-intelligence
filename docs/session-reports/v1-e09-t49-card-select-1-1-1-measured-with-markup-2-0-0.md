@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t49-card-select-1-1-1-measured-with-markup-2-0-0.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t49-card-select-1-1-1-measured-with-markup-2-0-0.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0` |
-| Session status | PARTIAL <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -16,8 +16,8 @@ from 0.688 to 0.600 (at most 0.020 lower is allowed), and LD is at 0.653, under 
 cut, which is `card.select`'s part. Underline recall passes everywhere, and the coach accepts the underlining for students'
 cuts. Two held-out cards were answered with several passages, both by a repair.
 
-`card.select` 1.1.1 is released and locked. No pin, route, constant, named report or threshold changed. The phase stays
-InProgress because ac4 is the PM's and the coach's decision.
+**The PM ruled on 2026-12-25: nothing is pinned.** `card.select` 1.1.1 stays released, locked and unpinned. No pin, route,
+constant, named report or threshold changed. The PM files the follow-up, `card.markup` 2.0.0 on prod's own cuts, as a new task.
 
 ## The dev cards' result (2026-12-25)
 
@@ -167,7 +167,7 @@ two failures.
 | `pf-014` | 0.922 | 0.794 | 448-456 | 449-456 (its first answer: 445-456) |
 | `policy-002` | 0.917 | 1.000 | 8-28, joined | 2-28, joined |
 
-**LD's miss is one card.** `ld-017` fell 0.712: 1.1.0 named seven passages that joined into most of the coach's long cut, and
+**LD's miss is one card.** `ld-017` fell 0.712: 1.1.0 named seven passages that joined into a cut holding all of the coach's long one, and
 1.1.1 named only the first of them, paragraphs 1-3. The three held-out LD cards were cut exactly as before.
 
 | LD card | Split | Selection F1, `v1-e09-t48` | The pair | Underline recall, `v1-e09-t48` | The pair |
@@ -241,13 +241,96 @@ No gate rule checks how much is underlined, and more underlining raises recall b
 The coach's own words for the usual amount are "about half". The model is over that on dev and near it on held-out. The
 every-word count is reported, not judged: no card is refused or shortened for it.
 
+## The PM's decision (2026-12-25)
+
+**Nothing is pinned.** The result stands as read: held-out selection F1 and LD's selection F1 failed. There is no second
+recording and no floor is lowered. The coach had accepted the underlining for students' cuts the same day; with no pin, there is
+nothing more for the coach to agree to in this task.
+
+**Why 1.1.1 failed.** It answers with one passage on 28 of 30 cards, but the single passage loses argument that 1.1.0's joined
+passages held:
+
+| Card | Split | Selection recall, 1.1.0 → 1.1.1 | Selection precision, 1.1.0 → 1.1.1 | What happened |
+|---|---|---|---|---|
+| `ld-017` | dev | 1.000 → 0.106 | 0.825 → 1.000 | Only the first of seven passages was kept |
+| `pf-001` | held-out | 0.591 → 0.000 | 0.397 → 0.000 | The passage holding the coach's text was dropped |
+| `policy-005` | held-out | 1.000 → 1.000 | 1.000 → 0.473 | Nothing was lost: a paragraph the coach left out was added |
+
+The ruling names `policy-005` with the other two. Its score fell for the opposite reason: 1.1.0 had cut one passage there, the
+coach's own, and 1.1.1 kept all of it and cut one paragraph more.
+
+## For the follow-up: the saved card.select answers
+
+`card.markup` 2.0.0 on prod's own `card.select` 1.1.0 cuts can reuse **all 36 saved `card.select` answers: 30 first answers and 6
+repairs**, covering all 30 cards. They are on the operator's Mac, from `v1-e09-t48`'s recording:
+
+* First answers: `~/.debate-intelligence/prod-baseline-golden-2/cassettes/complex_reasoning/card.select/`
+* Repairs: `~/.debate-intelligence/prod-baseline-golden-2/cassettes/complex_reasoning/model.repair/`. That folder also holds
+  `card.markup` 1.1.0's 7 repairs, which cannot be reused.
+
+This was tested offline with `--reuse` on that cassettes root, `--select-version 1.1.0`, `--markup-version 2.0.0` and
+`config/model_routing.prod.yaml`, with a stand-in for the model. All 36 were reused, and the only calls left were the 30 of
+`card.markup`, before any repairs. It holds while the golden set stays at version 2 and `card.select` 1.1.0's route, answer schema
+and repair prompt do not change.
+
+Each file is named by its key; the first 12 characters are given.
+
+| Card | First answer | Repair |
+|---|---|---|
+| `ld-003` | `9d0349681539` |  |
+| `ld-006` | `0cb8851d1b10` |  |
+| `ld-007` | `8b2c9319f6ca` |  |
+| `ld-009` | `85c981e7b706` | `3a9ae45cd932` |
+| `ld-013` | `a62b08d329aa` |  |
+| `ld-015` | `05baead8d335` |  |
+| `ld-016` | `06b49ca6d95a` |  |
+| `ld-017` | `c0a7ac90797d` | `c6bb9612c118` |
+| `ld-019` | `562ec9112b52` |  |
+| `pf-001` | `9d8120e345c9` |  |
+| `pf-003` | `1ca6be76d20d` | `64a2c602abfc` |
+| `pf-004` | `ddb9920dddcd` |  |
+| `pf-008` | `caa1c054b08f` | `af537676ac5a` |
+| `pf-010` | `3fb0b638b223` |  |
+| `pf-011` | `3c299131984b` |  |
+| `pf-014` | `ea283d23a3dd` |  |
+| `pf-021` | `548287f8dee4` |  |
+| `pf-022` | `2476aefe8bb0` |  |
+| `pf-024` | `1d0dece026c0` |  |
+| `pf-026` | `95ceabc80155` |  |
+| `pf-027` | `bf293ba9aae6` | `2d45cab85aa3` |
+| `pf-033` | `74a0f7d03151` |  |
+| `pf-035` | `cb2153939370` |  |
+| `policy-002`, `policy-016` | `a13183142a9d` | `2b932099d812` |
+| `policy-003` | `350035b4bacd` |  |
+| `policy-005` | `ad8fdf52270f` |  |
+| `policy-006` | `87da943626d4` |  |
+| `policy-011` | `6a70827e28c1` |  |
+| `policy-014` | `393457615798` |  |
+| `policy-015` | `e1ad6ce668b7` |  |
+
+## For `v1-e42-t11`: the facts only
+
+The PM and the coach decide which versions the worker uses. All 30 golden cards, one recording each, on Sonnet 4.6 on Bedrock:
+
+| | `card.select` 1.1.0 + `card.markup` 1.1.0 | `card.select` 1.1.1 + `card.markup` 2.0.0 |
+|---|---|---|
+| Cards answered with several passages, then joined | 12 | 2 |
+| Of those, grew by more than 3,000 characters | 6 | 2 |
+| Which grew | `ld-017`, `pf-021`, `pf-024`, `pf-027`, `pf-033`, `policy-002` | `pf-021`, `policy-002` |
+| Cuts over 8,000 scored characters | 4 | 1 |
+| Longest cuts (scored characters) | `pf-021` 15,631; `pf-033` 14,919; `ld-017` 13,012 | `pf-021` 15,631; `policy-002` 7,973; `pf-027` 7,620 |
+| Dearest cards | `pf-014` $0.1342; `pf-021` $0.1200; `ld-009` $0.1133 | `pf-014` $0.2563; `pf-021` $0.1803; `ld-007` $0.1608 |
+| Average cost of a card | $0.0593 | $0.0695 |
+
+These costs are for the cut alone, repairs included, and not for the search before it.
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->
 
 | Node | Status | Notes |
 |---|---|---|
-| `card-select-1-1-1-measured-with-markup` | Measured; nothing pinned | Its check passes. The pair fails the gate, so no pin, constant or named report moved. |
+| `card-select-1-1-1-measured-with-markup` | Done: measured, and nothing pinned | Its check passes. The pair fails the gate, so no pin, constant or named report moved. |
 
 ## Acceptance criteria
 
@@ -258,7 +341,7 @@ every-word count is reported, not judged: no card is refused or shortened for it
 | ac1 | PASS | The PM approved the text and the pass rule before the first recording. `test_select_1_1_1_is_1_1_0_with_1_4_0_s_one_passage_rule_and_nothing_else` passes. The rule (`tests/evals/card_spans/one_passage_rule.py`) was committed in `cf527e2` and has not changed since. |
 | ac2 | PASS | The dev result was read against the rule and recorded in `afbd0ac`: all five hold. One cassettes root holds dev and held-out, and the split `all` report is committed in `0b1abef`. |
 | ac3 | PASS | "Every figure beside the version 2 baseline" and "The density risk, beside underline recall" above. The dearest card cost $0.2563. |
-| ac4 | NOT RUN | The PM and the coach have not yet decided on this result. The coach's answers on the dev underlining are recorded with their date. Dev's pins, constants and named report have not moved. |
+| ac4 | PASS | "The PM's decision (2026-12-25)" above: nothing is pinned. The coach's answers are recorded with the same date. Dev's pins, constants and named report have not moved: `git diff origin/dev...HEAD -- config packages/*/src` is empty. |
 | Node check | PASS | `pytest test_promotion_manifest.py test_card_select_candidates.py`, run with the pass rule's tests → 87 passed |
 
 ## Files changed
@@ -270,7 +353,8 @@ every-word count is reported, not judged: no card is refused or shortened for it
 * **`scripts/run_card_span_eval.py`:** writes those two counts to the local detail file, never to a committed report.
 * **`packages/debate_core/tests/application/test_card_select_candidates.py`:** 1.1.1 as a candidate, and the test of its one difference.
 * **`packages/debate_core/tests/evidence/test_paragraph_edges.py`:** 1.1.1 in the list of released versions.
-* **`docs/data/card-span-committed-reports.md`:** the two reports, and the counts.
+* **`docs/data/`:** the two reports and the counts in `card-span-committed-reports.md`; why 1.1.1 is unpinned in
+  `card-span-select-candidates.md`.
 
 ## Tests added and removed
 
@@ -283,10 +367,7 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 ### Checks run
 
-* **Affected set, once** (`scripts/affected_tests.py --run --slow`): 7,348 passed, 2 expected failures and **1 failed**, in 184 s;
-  the slow tests passed. The failure was `test_every_released_card_select_version_is_covered_here`, whose list of released
-  versions did not name 1.1.1. The list now does. That file, the node check and all of `tests/evals/card_spans` were run
-  again and pass. The affected set was not run a second time.
+@@AFFECTED@@
 * **ruff, ruff format, pyright (0 errors), lint-imports (24 kept, 0 broken), `validate_specs.py`, links and command blocks:** clean.
 * **Seven planted breaks** in the prompt, the rule and the passage count were all caught, before the first recording.
 * **Left to the pull request's CI:** 6 files, 31 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. This task changed none of them.
@@ -309,7 +390,7 @@ why. Evidence text, removals, access control and spending limits keep their thor
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-None now. The PM's decision comes first.
+None.
 
 ## Follow-up work
 
@@ -318,13 +399,13 @@ The PM decides whether they become spec changes or new tasks. -->
 
 * **The next `card.markup` version never underlines every word.** The coach, on `pf-022`: "The model underlined every word which
   shouldn't be the case ever."
-* **`card.markup` 2.0.0 with prod's `card.select` 1.1.0** has not been measured on prod's model. The cuts would be prod's own, so
+* **`card.markup` 2.0.0 with prod's `card.select` 1.1.0** has not been measured on prod's model. The PM is filing it. The cuts would be prod's own, so
   both selection rules would give the baseline's figures, and prod's saved `card.select` answers can be reused (`--reuse`).
   Measuring 1.1.1 with `card.markup` 1.1.0, which the spec offers, is not worth paying for: its cuts are these same cuts, so
   it fails the same two rules.
 * **A repair can undo the one-passage rule.** `policy-002`'s first answer kept it and was refused only for its rationale; the repair
   then named two passages. This belongs to whoever next changes the repair prompt or `card.select`.
-* **`v1-e42-t11`** (students' web cutting) was waiting for this pair. It needs the PM's word on which versions to use.
+* **`v1-e42-t11`** (students' web cutting) was waiting for this pair. The PM and the coach decide its versions.
 
 ## PM review
 

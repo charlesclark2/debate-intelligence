@@ -18,6 +18,7 @@ from typing import Protocol
 
 import pytest
 
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     QUEUED_LIMIT,
     UNKNOWN_COST,
@@ -88,6 +89,7 @@ def a_cut_job(
     link: str | None = None,
     card_type: CardType | None = None,
     created_at: datetime = CREATED_AT,
+    sent_to: ModelCompany | None = None,
 ) -> CutJob:
     """A queued job, as the tub writes one."""
     return CutJob(
@@ -99,6 +101,7 @@ def a_cut_job(
         created_at=created_at,
         link=link,
         card_type=card_type,
+        sent_to=sent_to,
     )
 
 
@@ -112,6 +115,7 @@ class CutJobStoreContract:
             owner=OTHER_ACCOUNT,
             link="https://example.org/a?b=1",
             card_type=next(iter(CardType)),
+            sent_to=ModelCompany.ANTHROPIC,
         )
 
         reserve(store, plain)

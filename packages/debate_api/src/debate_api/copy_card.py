@@ -42,11 +42,11 @@ card and is unchanged.
 from __future__ import annotations
 
 import html
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Protocol
 
-from debate_core.domain.evidence_search import Card, CardRun
+from debate_core.domain.evidence_search import CardRun
 from debate_core.domain.style_profile import RunEmphasis
 
 __all__ = [
@@ -55,6 +55,7 @@ __all__ = [
     "HIGHLIGHT_STYLES",
     "TAG_STYLE",
     "CopiedCard",
+    "CopyableCard",
     "copied_card",
     "font_size_style",
 ]
@@ -123,7 +124,23 @@ class CopiedCard:
     text: str
 
 
-def copied_card(card: Card) -> CopiedCard:
+class CopyableCard(Protocol):
+    """What of a card is copied: a disclosed card's (:class:`~debate_core.domain.evidence_search.Card`) or
+    a web cut's (:class:`~debate_core.application.cut_jobs.finished_card.FinishedCard`), alike."""
+
+    @property
+    def tag(self) -> str | None: ...
+    @property
+    def short_cite(self) -> str | None: ...
+    @property
+    def cite(self) -> str: ...
+    @property
+    def runs(self) -> Sequence[CardRun]: ...
+    @property
+    def text(self) -> str: ...
+
+
+def copied_card(card: CopyableCard) -> CopiedCard:
     """The card's tag, cite and formatted text, and no provenance line (policy 1.11)."""
     paragraphs: list[str] = []
     if card.tag:
@@ -139,7 +156,7 @@ def _escaped(text: str) -> str:
     return "<br>".join(html.escape(line, quote=True) for line in text.split("\n"))
 
 
-def _cite(card: Card) -> str:
+def _cite(card: CopyableCard) -> str:
     short = card.short_cite
     if short and card.cite.startswith(short):
         rest = card.cite[len(short) :]

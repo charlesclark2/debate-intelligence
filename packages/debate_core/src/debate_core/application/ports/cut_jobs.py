@@ -29,6 +29,8 @@ __all__ = [
     "CutSwitch",
     "CutWorkerNotStarted",
     "CutWorkerStarter",
+    "StudentCutJobs",
+    "StudentCutResults",
 ]
 
 
@@ -155,6 +157,33 @@ class CutResultStore(Protocol):
 
     def read_manifest(self, job_id: str) -> bytes | None:
         """The card's manifest, or None when there is none."""
+        ...
+
+
+class StudentCutJobs(CutJobStore, Protocol):
+    """The job table as the tub has it: a student's jobs can be counted, listed and deleted (`v1-e42-t04`).
+
+    `jobs_of` gives ids alone. Whoever shows or deletes a job reads it first and checks whose it is.
+    """
+
+    def account_day(self, account: str, day: date) -> Tally:
+        """One account's day; an empty tally when it asked for nothing."""
+        ...
+
+    def jobs_of(self, account: str) -> Sequence[str]:
+        """The ids of every job the account asked for that is still kept, oldest first."""
+        ...
+
+    def delete_job(self, job_id: str) -> None:
+        """Delete the job's record; nothing if it is gone. What it spent stays counted."""
+        ...
+
+
+class StudentCutResults(CutResultStore, CutResultRemover, Protocol):
+    """The result bucket as the tub has it: a student's card can be downloaded and deleted (`v1-e42-t04`)."""
+
+    def read_document(self, job_id: str) -> bytes | None:
+        """The card's .docx, or None when there is none."""
         ...
 
 

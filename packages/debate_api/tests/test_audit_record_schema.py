@@ -17,6 +17,7 @@ import dataclasses
 import json
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
@@ -25,7 +26,10 @@ from typing import Any, Final
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 
+from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.coach import CuttingControl
+from debate_core.application.cut_jobs.model_company import ModelCompany
+from debate_core.application.cut_jobs.record import CutCost, CutJobEnd
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
 from debate_core.application.cut_jobs.service import CutJobService, CutRequest
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
@@ -41,7 +45,15 @@ from debate_core.application.tub.audit import (
 from debate_core.application.tub.identity import Role, TemporaryPassword
 from debate_core.application.tub.removal import AccountRemoval
 from debate_core.application.tub.sessions import Session
+from debate_core.domain import VerificationStatus
 from debate_core.domain.landscape_pages import LandscapePage
+from debate_core.evidence.manifest import (
+    MANIFEST_VERSION,
+    CardManifest,
+    SnapshotReference,
+    serialize_manifest,
+)
+from debate_core.testing.builders import build_card, build_citation, build_source_snapshot
 from debate_core.testing.fakes.cut_jobs import (
     InMemoryCutJobStore,
     InMemoryCutResultStore,
@@ -79,6 +91,8 @@ ACTIONS: Final = (
     "landscape-viewed",
     "cut-requested",
     "cut-finished",
+    "cut-copied",
+    "cut-downloaded",
 )
 FIELDS: Final = {
     "format_version",
@@ -307,16 +321,18 @@ def every_action() -> dict[str, AuditRecord]:
 
 
 def cut_job_records(sink: Sink) -> None:
-    """A cut asked for with a sentence and a link, and finished: the tub's record and the worker's."""
-    jobs, worker = InMemoryCutJobStore(), RecordingCutWorkerStarter()
+    """A cut asked for with a sentence and a link, and finished: the tub's record and the worker's. Then one
+    whose card, article and request all hold what a record may not, copied and downloaded."""
+    jobs, results, worker = InMemoryCutJobStore(), InMemoryCutResultStore(), RecordingCutWorkerStarter()
     jobs.on = True
     service = CutJobService(
         jobs=jobs,
-        results=InMemoryCutResultStore(),
+        results=results,
         worker=worker,
         audit=sink,
         clock=lambda: NOW,
         caps=WEB_CUT_CAPS["dev"],
+        choices=lambda: CutChoices(topics=(), card_types=(), sent_to=ModelCompany.AMAZON),
     )
     asked = CutRequest(
         submission_token="synthetic-token-0001", sentence=CARD_TEXT, topic_id="ld-2027", link=URL
@@ -336,6 +352,29 @@ def cut_job_records(sink: Sink) -> None:
         open_pipeline=refuses_to_open,
     )
     asyncio.run(runner.run(worker.started[0]))
+
+    job_id = service.submit(
+        replace(asked, submission_token="synthetic-token-0002"), subject=SUBJECT, role=Role.STUDENT
+    )
+    card = build_card(
+        verification_status=VerificationStatus.VERIFIED,
+        tag=CARD_TEXT,
+        evidence_text=CARD_TEXT,
+        evidence_end_offset=len(CARD_TEXT),
+        citation=build_citation(title=CARD_TEXT, canonical_url=URL),
+    )
+    manifest = CardManifest(
+        manifest_version=MANIFEST_VERSION,
+        generated_at=NOW,
+        cards=(card,),
+        snapshots=(SnapshotReference.of(build_source_snapshot(canonical_url=URL)),),
+    )
+    results.write(job_id, manifest=serialize_manifest(manifest), document=CARD_TEXT.encode())
+    jobs.claim(job_id, claim_id="a-claim", now=NOW)
+    jobs.finish(jobs.jobs[job_id], claim_id="a-claim", end=CutJobEnd(at=NOW, cost=CutCost(104_000)))
+    copied = service.copy(job_id, subject=SUBJECT, role=Role.STUDENT)
+    assert copied is not None and copied.text == CARD_TEXT
+    assert service.document(job_id, subject=SUBJECT, role=Role.STUDENT) == CARD_TEXT.encode()
 
 
 EVERY_ACTION: Final = every_action()
@@ -369,7 +408,7 @@ def test_audit_every_actions_record_meets_the_schema_and_holds_no_forbidden_valu
 
 
 def test_audit_the_access_records_carry_exactly_their_fields() -> None:
-    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-7:]}
+    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-9:]}
 
     common = {"format_version", "time", "action", "actor_role", "actor_subject"}
     assert shapes == {
@@ -379,7 +418,10 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
         "cards-downloaded": common | {"cards"},
         "landscape-viewed": common | {"caselist", "snapshot", "page"},
         "cut-requested": common | {"cut_job", "cut_input"},
-        "cut-finished": common | {"cut_job", "cut_input", "cut_outcome", "cut_cost_microusd"},
+        **dict.fromkeys(
+            ("cut-finished", "cut-copied", "cut-downloaded"),
+            common | {"cut_job", "cut_input", "cut_outcome", "cut_cost_microusd"},
+        ),
     }
     assert json.loads(EVERY_ACTION["landscape-viewed"].to_json())["page"] == "school"
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)

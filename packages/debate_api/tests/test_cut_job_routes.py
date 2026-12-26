@@ -1,4 +1,7 @@
-"""The cut job's routes, closed as they are deployed and open as `v1-e42-t09` will deploy them."""
+"""The cut job's routes, closed as on a function without their settings, and open.
+
+The pages are `test_cut_page.py`'s.
+"""
 
 from __future__ import annotations
 
@@ -21,18 +24,22 @@ from debate_api.cookies import SESSION_COOKIE, session_payload
 from debate_api.cutting import Cutting, may_cut
 from debate_api.routes import ROUTE_ACCESS
 from debate_api.state import PilotServices
+from debate_core.application.cut_jobs.choices import CutChoices, TopicChoice
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutStage, CutState
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
+from debate_core.application.errors import StoreUnavailable
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
-from debate_core.domain import Card, VerificationStatus
+from debate_core.domain import Card, SourceSnapshot, VerificationStatus
 from debate_core.evidence.manifest import (
     MANIFEST_VERSION,
     CardManifest,
     SnapshotReference,
     serialize_manifest,
 )
+from debate_core.retrieval.passage_check import PassageCounts
 from debate_core.testing.builders import build_card, build_source_snapshot
 from debate_core.testing.fakes.cut_jobs import (
     InMemoryCutJobStore,
@@ -42,12 +49,19 @@ from debate_core.testing.fakes.cut_jobs import (
 
 from .test_search_pages_seasons import REQUIRED_ENVIRONMENT
 
+REPOSITORY: Final = Path(__file__).resolve().parents[3]
 SENTENCE: Final = "Autonomous weapons lower the threshold for war"
 FORM: Final = {
     "token": "synthetic-token-0001",
     "sentence": SENTENCE.replace(" ", "+"),
     "topic": "ld-2027-jan-feb-military-ai",
 }
+TOPICS: Final = (
+    TopicChoice("ld-2027-jan-feb-military-ai", "LD: autonomous weapons"),
+    TopicChoice("policy-2026-27-nhi", "Policy: national health insurance"),
+)
+UNTYPED: Final = CutChoices(topics=TOPICS, card_types=(), sent_to=ModelCompany.AMAZON)
+WORD_FILE: Final = b"PK-a-synthetic-word-file"
 CUT_PATHS: Final = [
     "/cut",
     "/cut/",
@@ -74,6 +88,9 @@ class OpenCutting:
     """Cutting deployed over the fakes, and turned on, with prod's caps."""
 
     world: Any
+    choices: CutChoices = UNTYPED
+    """What the form offers. A test sets a typed version, or the other company."""
+    unreadable: bool = False
 
     def __post_init__(self) -> None:
         self.jobs = InMemoryCutJobStore()
@@ -87,8 +104,9 @@ class OpenCutting:
             audit=self.world.audit,
             clock=self.world.clock,
             caps=WEB_CUT_CAPS["prod"],
+            choices=self._choices,
         )
-        cutting = Cutting(jobs=service, may_cut=may_cut)
+        cutting = Cutting(jobs=service, may_cut=may_cut, choices=self._choices)
         self.world.services = replace(self.world.services, cutting=cutting)
         self.world.app = create_app(self.world.services)
         self.world.browser = self.world.new_browser()
@@ -103,6 +121,37 @@ class OpenCutting:
 
     def submit(self, session: Session, **changes: str) -> Any:
         return self.world.post("/cut", {**FORM, **changes}, csrf_token=session.csrf_token)
+
+    def submitted(self, session: Session, **changes: str) -> str:
+        """The id of a job the form just started."""
+        return self.submit(session, **changes).json()["location"].removeprefix("/cut/")
+
+    def end(
+        self,
+        job_id: str,
+        *,
+        card: Card | None = None,
+        failure: CutFailure | None = None,
+        passage: PassageCounts | None = None,
+        article: SourceSnapshot | None = None,
+    ) -> None:
+        """What the worker does last: `card` cut from `article`, or `failure`."""
+        if card is not None:
+            manifest = CardManifest(
+                manifest_version=MANIFEST_VERSION,
+                generated_at=self.world.clock(),
+                cards=(card,),
+                snapshots=(SnapshotReference.of(article or build_source_snapshot()),),
+            )
+            self.results.write(job_id, manifest=serialize_manifest(manifest), document=WORD_FILE)
+        self.jobs.claim(job_id, claim_id="a-claim", now=self.world.clock())
+        end = CutJobEnd(at=self.world.clock(), cost=CutCost(1), failure=failure, passage=passage)
+        self.jobs.finish(self.jobs.jobs[job_id], claim_id="a-claim", end=end)
+
+    def _choices(self) -> CutChoices:
+        if self.unreadable:
+            raise StoreUnavailable("read", "prompts", "synthetic")
+        return self.choices
 
 
 @pytest.fixture
@@ -239,6 +288,15 @@ def test_a_web_cut_needs_all_three_settings_and_one_missing_stops_nothing_else(
     )
 
 
+def test_the_cut_form_follows_the_files_the_image_was_built_with(
+    deployed: Callable[..., PilotServices],
+) -> None:
+    cutting = deployed(**RESOURCES, TUB_CUT_FILES=str(REPOSITORY)).cutting
+
+    assert cutting is not None
+    assert (cutting.choices().sent_to, bool(cutting.choices().topics)) == (ModelCompany.AMAZON, True)
+
+
 def test_no_other_environment_variable_opens_cut_jobs(deployed: Callable[..., PilotServices]) -> None:
     named = ("TUB_CUTTING", "TUB_CUT", "TUB_CUT_ENABLED", "DEBATE_CUTTING")
 
@@ -272,7 +330,14 @@ def test_every_cut_job_route_says_so(world: Any) -> None:
         if isinstance(route, APIRoute) and route.path.startswith("/cut")
     }
 
-    assert under_cut == {"/cut", "/cut/{job_id}/status"}
+    assert under_cut == {
+        "/cut",
+        "/cut/{job_id}",
+        "/cut/{job_id}/status",
+        "/cut/{job_id}/copy",
+        "/cut/{job_id}/card.docx",
+        "/cut/{job_id}/delete",
+    }
     assert {path for path, access in ROUTE_ACCESS.items() if access is Access.CUTTING} == under_cut
 
 
@@ -301,8 +366,9 @@ def test_a_cut_job_is_queued_for_the_student_who_asked(cutting: OpenCutting) -> 
     answer = cutting.submit(session, link="https%3A%2F%2Fexample.org%2Fa%3Fb%3D1")
 
     assert answer.status_code == 202
-    job_id = answer.json()["job"]
-    assert answer.json() == {"job": job_id}
+    location = answer.json()["location"]
+    assert answer.json() == {"location": location}
+    job_id = location.removeprefix("/cut/")
     job = cutting.jobs.jobs[job_id]
     assert (job.owner, job.owner_role) == (session.subject, Role.STUDENT)
     assert (job.sentence, job.link, job.topic_id) == (SENTENCE, "https://example.org/a?b=1", FORM["topic"])
@@ -455,60 +521,19 @@ def test_a_cut_job_that_cannot_be_started_says_to_try_again(cutting: OpenCutting
 # ------------------------------------------------------------------------------------------------
 
 
-def test_a_cut_jobs_status_follows_it_to_its_end(cutting: OpenCutting) -> None:
+def test_a_cut_jobs_status_follows_it_to_its_end_and_never_carries_a_card(cutting: OpenCutting) -> None:
     session = cutting.student("debater.one")
-    job_id = cutting.submit(session).json()["job"]
+    job_id = cutting.submitted(session)
     status = f"/cut/{job_id}/status"
-    known = {"job": job_id, "input": "sentence"}
 
-    assert cutting.world.browser.get(status).json() == {**known, "state": "QUEUED"}
+    assert cutting.world.browser.get(status).json() == {"final": False, "message": "Waiting to start."}
 
     cutting.jobs.claim(job_id, claim_id="a-claim", now=cutting.world.clock())
     cutting.jobs.record_stage(job_id, claim_id="a-claim", stage=CutStage.SEARCHING)
-    assert cutting.world.browser.get(status).json() == {
-        **known,
-        "state": "RUNNING",
-        "stage": CutStage.SEARCHING.value,
-    }
+    assert cutting.world.browser.get(status).json() == {"final": False, "message": "Searching for articles."}
 
-    end = CutJobEnd(at=cutting.world.clock(), cost=CutCost(1), failure=CutFailure.NO_ARTICLE_FOUND)
-    cutting.jobs.finish(cutting.jobs.jobs[job_id], claim_id="a-claim", end=end)
-    ended = cutting.world.browser.get(status).json()
-    assert (ended["state"], ended["failure"]) == ("FAILED", "NO_ARTICLE_FOUND")
-    assert ended["message"]
-    assert SENTENCE not in json.dumps(ended)
-
-
-@pytest.mark.parametrize("verified", [True, False])
-def test_a_finished_cut_jobs_status_carries_its_card_only_when_it_is_verified(
-    cutting: OpenCutting, verified: bool
-) -> None:
-    job_id = cutting.submit(cutting.student("debater.one")).json()["job"]
-    card = build_card(
-        verification_status=VerificationStatus.VERIFIED if verified else VerificationStatus.UNVERIFIED
-    )
-    manifest = serialize_manifest(
-        CardManifest(
-            manifest_version=MANIFEST_VERSION,
-            generated_at=cutting.world.clock(),
-            cards=(card,),
-            snapshots=(SnapshotReference.of(build_source_snapshot()),),
-        )
-    )
-    cutting.results.write(job_id, manifest=manifest, document=b"PK")
-    cutting.jobs.claim(job_id, claim_id="a-claim", now=cutting.world.clock())
-    end = CutJobEnd(at=cutting.world.clock(), cost=CutCost(1))
-    cutting.jobs.finish(cutting.jobs.jobs[job_id], claim_id="a-claim", end=end)
-
-    answer = cutting.world.browser.get(f"/cut/{job_id}/status").json()
-
-    if verified:
-        assert answer["state"] == "DONE"
-        assert Card.model_validate(answer["card"]) == card
-    else:
-        assert (answer["state"], answer["failure"]) == ("FAILED", CutFailure.RESULT_MISSING.value)
-        assert "card" not in answer
-        assert card.evidence_text not in json.dumps(answer)
+    cutting.end(job_id, card=build_card(verification_status=VerificationStatus.VERIFIED))
+    assert cutting.world.browser.get(status).json() == {"final": True}
 
 
 def test_no_answer_about_a_cut_job_is_ever_stored(cutting: OpenCutting) -> None:
@@ -516,7 +541,7 @@ def test_no_answer_about_a_cut_job_is_ever_stored(cutting: OpenCutting) -> None:
     session = cutting.student("debater.one")
     queued = cutting.submit(session)
     refused = cutting.submit(session, token="synthetic-token-0003", sentence="")
-    status = cutting.world.browser.get(f"/cut/{queued.json()['job']}/status")
+    status = cutting.world.browser.get(f"{queued.json()['location']}/status")
     unknown = cutting.world.browser.get("/cut/0123456789abcdef0123456789abcdef/status")
     running = cutting.submit(session, token="synthetic-token-0002")
     cutting.starter.refuses = True
@@ -531,7 +556,7 @@ def test_no_answer_about_a_cut_job_is_ever_stored(cutting: OpenCutting) -> None:
 def test_someone_elses_cut_job_answers_exactly_as_one_that_does_not_exist(
     cutting: OpenCutting, reader: str
 ) -> None:
-    job_id = cutting.submit(cutting.student("debater.one")).json()["job"]
+    job_id = cutting.submitted(cutting.student("debater.one"))
     cutting.world.login.add_account("another.one", reader)
     cutting.student("another.one")
 
@@ -544,7 +569,7 @@ def test_someone_elses_cut_job_answers_exactly_as_one_that_does_not_exist(
 
 
 def test_a_cut_job_past_its_seven_days_answers_as_one_that_does_not_exist(cutting: OpenCutting) -> None:
-    job_id = cutting.submit(cutting.student("debater.one")).json()["job"]
+    job_id = cutting.submitted(cutting.student("debater.one"))
     status = f"/cut/{job_id}/status"
 
     cutting.world.clock.advance(timedelta(days=7) - timedelta(seconds=1))
@@ -559,7 +584,7 @@ def test_a_cut_job_past_its_seven_days_answers_as_one_that_does_not_exist(cuttin
 
 
 def test_a_cut_job_that_cannot_be_read_is_not_called_missing(cutting: OpenCutting) -> None:
-    job_id = cutting.submit(cutting.student("debater.one")).json()["job"]
+    job_id = cutting.submitted(cutting.student("debater.one"))
     cutting.jobs.failing.add("read")
 
     answer = cutting.world.browser.get(f"/cut/{job_id}/status")

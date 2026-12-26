@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -34,6 +36,16 @@ POOL = "us-east-1_SyntheticPool"
 NAME = "debater.one"
 DAY = datetime(2026, 12, 21, 18, 0, tzinfo=UTC)
 SENTENCE = "Autonomous weapons lower the threshold for war"
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+SAYS_WHAT_THE_COACH_READS = (
+    "docs/adr/0021-students-cut-a-card-on-the-tub.md",
+    "docs/guides/evidence-search-accounts.md",
+    "docs/runbooks/cut-worker.md",
+    "infrastructure/modules/evidence_search/README.md",
+    "infrastructure/modules/evidence_search/pilot_access.tf",
+    "packages/debate_cli/src/debate_cli/commands/tub_cutting.py",
+)
 
 runner = CliRunner()
 
@@ -131,7 +143,8 @@ def data(result: Result) -> dict[str, Any]:
 
 
 def test_cutting_is_off_until_it_is_turned_on_and_each_turn_is_recorded(pilot: Pilot) -> None:
-    said = [data(tub("cutting", *words, "--env", "dev"))["cutting"] for words in (["status"], ["on"])]
+    turns = (["status"], ["on", "--worker-checked"])
+    said = [data(tub("cutting", *words, "--env", "dev"))["cutting"] for words in turns]
     assert (said, pilot.jobs.on) == (["off", "on"], True)
 
     said = [data(tub("cutting", *words, "--env", "dev"))["cutting"] for words in (["status"], ["off"])]
@@ -140,12 +153,41 @@ def test_cutting_is_off_until_it_is_turned_on_and_each_turn_is_recorded(pilot: P
     assert [record.action.value for record in pilot.records] == ["cutting-turned-on", "cutting-turned-off"]
 
 
-def test_turning_cutting_on_reminds_the_coach_to_check_the_deployed_worker(pilot: Pilot) -> None:
-    on, off = (tub("cutting", word, "--env", "dev", json_output=False) for word in ("on", "off"))
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+def test_cutting_is_not_turned_on_until_the_coach_says_the_worker_was_checked(
+    pilot: Pilot, environment: str
+) -> None:
+    result = tub("cutting", "on", "--env", environment, "--profile", "another profile")
 
-    for part in ("v1-e42-t03", "docs/runbooks/cut-worker.md", "turn cutting off until you have"):
-        assert part in on.stdout
-        assert part not in off.stdout
+    assert result.exit_code == ExitCode.USAGE_ERROR
+    assert (pilot.jobs.on, pilot.records, pilot.reached) == (False, [], [])
+    message = json.loads(result.stdout)["error"]["message"]
+    for part in (
+        "nothing was changed",
+        "docs/runbooks/cut-worker.md, 'Which commit the deployed worker is from'",
+        "v1-e42-t03",
+        "v1-e09-t43",
+        "In prod, or before any student has cutting, it must also select as v1-e42-t11 requires, "
+        "never with card.select 1.1.0",
+    ):
+        assert part in message
+    assert message.endswith(
+        f"debate-research tub cutting on --env {environment} --profile 'another profile' --worker-checked"
+    )
+
+
+def test_no_text_says_that_the_coachs_credentials_cannot_read_a_cut() -> None:
+    """The commands never read one, but a delete written by hand could return one (ADR-0021)."""
+    claims = re.compile(
+        r"(read no|reads no|not read a|not read any) (job|cut|sentence)|tallies but no sentence",
+        re.IGNORECASE,
+    )
+    texts = {
+        name: " ".join((REPO_ROOT / name).read_text("utf-8").split()) for name in SAYS_WHAT_THE_COACH_READS
+    }
+
+    assert {name: claims.findall(text) for name, text in texts.items() if claims.search(text)} == {}
+    assert [name for name, text in texts.items() if "written by hand could return" not in text] == []
 
 
 def test_the_cutting_commands_reach_their_own_environment_as_its_accounts_profile(pilot: Pilot) -> None:

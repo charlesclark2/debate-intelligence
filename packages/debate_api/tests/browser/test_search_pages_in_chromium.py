@@ -218,8 +218,8 @@ class Pilot:
         self.context.route("**/*", self._serve)
         self.page: Page = self.context.new_page()
 
-    def sign_in_as_student(self, username: str = "debater.one") -> None:
-        self.world.login.add_account(username, "student")
+    def sign_in_as_student(self, username: str = "debater.one", *groups: str) -> None:
+        self.world.login.add_account(username, "student", *groups)
         sealed = self.world.sealed_session(self.world.session_for(username))
         self.context.add_cookies(
             [

@@ -1,0 +1,125 @@
+"""What the Cut a card page says about a running job, its missing text and who holds what was sent."""
+
+from __future__ import annotations
+
+import pytest
+
+from debate_core.application.cut_jobs.model_company import ModelCompany
+from debate_core.application.cut_jobs.page_words import (
+    cite_check_words,
+    missing_text_words,
+    progress_words,
+    what_deleting_leaves,
+    where_the_text_goes,
+)
+from debate_core.application.cut_jobs.record import CutStage, CutState
+from debate_core.domain.citation import CITATION_FIELD_NAMES
+from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
+
+
+def lacking(**pieces: int) -> PassageCounts:
+    return PassageCounts(
+        tuple(MissingCount(kind, pieces[kind.name], 987) for kind in TextKind if kind.name in pieces)
+    )
+
+
+@pytest.mark.parametrize(
+    ("passage", "said"),
+    [
+        (PassageCounts(), ()),
+        (lacking(HEADING=1), ("This card is missing 1 section heading from the article.",)),
+        (
+            lacking(TABLE=2, HEADING=1, PARAGRAPH=3),
+            ("This card is missing 2 tables, 1 section heading and 3 paragraphs from the article.",),
+        ),
+        (
+            lacking(UNCLEAR=1),
+            (
+                "The article's page has 1 more piece of text inside this passage. "
+                "It may or may not be part of the article.",
+            ),
+        ),
+        (
+            lacking(BOX=1, UNCLEAR=2),
+            (
+                "This card is missing 1 box of text from the article.",
+                "The article's page has 2 more pieces of text inside this passage. "
+                "They may or may not be part of the article.",
+            ),
+        ),
+        (None, ("This card was not checked for missing text.",)),
+        (
+            PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE),
+            ("This card could not be checked for missing text, because the article is not a web page.",),
+        ),
+    ],
+)
+def test_the_cut_page_names_what_a_card_lacks_by_kind_and_count(
+    passage: PassageCounts | None, said: tuple[str, ...]
+) -> None:
+    assert missing_text_words(passage) == said
+
+
+@pytest.mark.parametrize("kind", list(TextKind))
+def test_the_cut_page_has_words_for_every_kind_of_missing_text(kind: TextKind) -> None:
+    (one,) = missing_text_words(lacking(**{kind.name: 1}))
+    (two,) = missing_text_words(lacking(**{kind.name: 2}))
+
+    assert "1 " in one and "2 " in two
+    assert "987" not in one, "a student is told how many pieces, not how many letters"
+
+
+@pytest.mark.parametrize("reason", list(Uncheckable))
+def test_the_cut_page_says_why_a_card_could_not_be_checked(reason: Uncheckable) -> None:
+    (said,) = missing_text_words(PassageCounts(uncheckable=reason))
+
+    assert said.startswith("This card could not be checked for missing text, because ")
+    assert reason.value not in said
+
+
+def test_the_cut_page_says_what_a_running_job_is_doing() -> None:
+    said = [progress_words(CutState.QUEUED, None), progress_words(CutState.RUNNING, None)]
+    said += [progress_words(CutState.RUNNING, stage) for stage in CutStage]
+
+    assert len(set(said)) == len(said)
+    assert all(words.endswith(".") for words in said)
+    assert progress_words(CutState.RUNNING, CutStage.READING_ARTICLE) == "Reading an article."
+
+
+def test_the_cut_page_says_which_company_gets_the_text_and_how_long_it_keeps_it() -> None:
+    assert where_the_text_goes(ModelCompany.AMAZON) == (
+        "Your sentence and the article are sent to Amazon, which runs the AI and keeps nothing."
+    )
+    assert where_the_text_goes(ModelCompany.ANTHROPIC) == (
+        "Your sentence and the article are sent to Anthropic, which runs the AI. Anthropic keeps them for "
+        "up to 30 days, or longer if its safety checks flag them."
+    )
+
+
+def test_deleting_a_cut_says_what_anthropic_may_still_hold_and_nothing_of_the_kind_for_amazon() -> None:
+    assert what_deleting_leaves(ModelCompany.ANTHROPIC) == (
+        "It does not delete the copy Anthropic may hold, which Anthropic keeps for up to 30 days, or longer "
+        "if its safety checks flagged it."
+    )
+    assert what_deleting_leaves(ModelCompany.AMAZON) is None
+    assert what_deleting_leaves(None) is None, "every job from before the company was kept was Amazon's"
+
+
+@pytest.mark.parametrize(
+    ("fields", "said"),
+    [
+        ((), None),
+        (("authors",), "Check the author. This site could not confirm it."),
+        (("author_credentials",), "Check the author's credentials. This site could not confirm them."),
+        (("authors", "published_at"), "Check the author and the date. This site could not confirm them."),
+        (
+            CITATION_FIELD_NAMES,
+            "Check the author, the author's credentials, the title, the publication, the date, the link and "
+            "the accessed date. This site could not confirm them.",
+        ),
+    ],
+)
+def test_the_cut_page_names_each_part_of_the_cite_nobody_confirmed(
+    fields: tuple[str, ...], said: str | None
+) -> None:
+    assert cite_check_words(fields) == said

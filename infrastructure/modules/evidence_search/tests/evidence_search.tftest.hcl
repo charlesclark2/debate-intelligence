@@ -24,7 +24,7 @@
 # cut worker, entry by entry. The worker's own role is in ../../tub_cut/tests.
 #
 # v1-e42-t09's ac7: what TubAccounts gains for the coach's cutting commands, statement by statement, and
-# that the tub function's role still deletes nothing.
+# what the tub function's role may delete: v1-e42-t04's ac4, a job's record and its files, and nothing else.
 #
 # No real student name, username or email appears here (task spec: forbidden). The account id,
 # user names and addresses below are invented.
@@ -247,6 +247,9 @@ variables {
     "lambda:InvokeFunction" = ["arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"]
     # The check of the coach's switch inside a submission's transaction: v1-e42-t09.
     "dynamodb:ConditionCheckItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
+    # A student's own delete: v1-e42-t04.
+    "dynamodb:DeleteItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
+    "s3:DeleteObject"     = ["arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*"]
     "s3:ListBucket" = [
       "arn:aws:s3:::debate-dev-evidence-a7508de8",
     ]
@@ -319,8 +322,8 @@ run "function_role_is_the_adr_role_table_entry_by_entry" {
     condition = toset(flatten([
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
       [for action in flatten([statement.Action]) : action if startswith(action, "s3:")]
-    ])) == toset(["s3:GetObject", "s3:ListBucket"])
-    error_message = "The role's only S3 actions are GetObject and ListBucket: no GetObjectVersion, no ListBucketVersions and no write in the evidence bucket."
+    ])) == toset(["s3:GetObject", "s3:ListBucket", "s3:DeleteObject"])
+    error_message = "The role's only S3 actions are GetObject, ListBucket and a cut's DeleteObject: no GetObjectVersion, no ListBucketVersions and no write in the evidence bucket."
   }
 
   assert {
@@ -432,20 +435,27 @@ run "function_role_starts_the_cut_worker_and_calls_no_model" {
     condition = toset(flatten([
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
       [for action in flatten([statement.Action]) : action if startswith(action, "dynamodb:")]
-    ])) == toset(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem", "dynamodb:Query"])
-    error_message = "The function may read, create and update a job, check the coach's switch and query the owner index. It may not scan, and it deletes nothing until v1-e42-t04."
+    ])) == toset(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem", "dynamodb:Query", "dynamodb:DeleteItem"])
+    error_message = "The function may read, create, update and delete a job, check the coach's switch and query the owner index. It may not scan."
   }
 }
 
-run "function_role_deletes_nothing" {
-  # v1-e42-t09 ac7. The coach's removal deletes as TubAccounts, never as the function on the internet.
+run "function_role_deletes_a_students_cut_and_nothing_else" {
+  # v1-e42-t04 ac4: two statements, one action each, each on its own resource. Whose job it is, is the app's
+  # to check before it asks (CutJobService.delete): the role serves every student.
   assert {
     condition = [
-      for action in flatten([
-        for statement in jsondecode(aws_iam_role_policy.function.policy).Statement : flatten([statement.Action])
-      ]) : action if strcontains(lower(action), "delete") || strcontains(lower(action), "batchwrite") || strcontains(lower(action), "partiql")
-    ] == []
-    error_message = "The function's role holds no delete of any kind: not a job, not a result, not a log and not an account."
+      for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
+      [flatten([statement.Action]), flatten([statement.Resource])]
+      if anytrue([
+        for action in flatten([statement.Action]) :
+        strcontains(lower(action), "delete") || strcontains(lower(action), "batchwrite") || strcontains(lower(action), "partiql")
+      ])
+      ] == [
+      [["dynamodb:DeleteItem"], ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]],
+      [["s3:DeleteObject"], ["arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*"]],
+    ]
+    error_message = "The function's role deletes a job's record in the job table and a job's files under jobs/, each in a statement of its own, and nothing else: not an object of evidence, not a log and not an account."
   }
 }
 
@@ -1432,6 +1442,16 @@ run "accounts_reaches_the_cut_jobs_by_the_keys_its_commands_use" {
   assert {
     condition     = length(aws_ssoadmin_permission_set.accounts[0].description) <= 700 && strcontains(aws_ssoadmin_permission_set.accounts[0].description, "ADR-0021")
     error_message = "The set's description says what it does for cutting, within Identity Center's 700 characters."
+  }
+
+  assert {
+    # v1-e42-t04 ac6. DynamoDB can answer a refused conditional delete with the item, and no condition key
+    # forbids it, so the set must not claim that these credentials cannot see a cut.
+    condition = (
+      !can(regex("can read no|cannot read|reads no", aws_ssoadmin_permission_set.accounts[0].description))
+      && strcontains(aws_ssoadmin_permission_set.accounts[0].description, "Its commands never read a cut, but a delete written by hand could return one")
+    )
+    error_message = "The set's description says that its commands never read a cut, and what these credentials could still be used for."
   }
 }
 

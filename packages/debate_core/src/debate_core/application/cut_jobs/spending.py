@@ -75,6 +75,17 @@ class CutCaps:
     team_day_microusd: int
     team_month_microusd: int
 
+    def cuts_left(self, spent: Tally) -> int:
+        """How many more cuts an account that has `spent` this today is sure of.
+
+        The fewer of the cuts it has left and the whole reservations its dollars still cover, so it is 0
+        exactly when the account's own caps would refuse the next one. A cut that ends costs less than it
+        reserved, so the number may stay the same after one.
+        """
+        by_count = self.account_day_cuts - spent.cuts
+        by_dollars = (self.account_day_microusd - spent.committed_microusd) // RESERVED_MICROUSD
+        return max(0, min(by_count, by_dollars))
+
 
 WEB_CUT_CAPS: Final[Mapping[str, CutCaps]] = MappingProxyType(
     {

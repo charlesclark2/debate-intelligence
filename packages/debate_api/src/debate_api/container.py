@@ -17,7 +17,8 @@ configuration offers (`v1-e39-t18`) each get a holder of their own, built when a
 that season, reading the season's pointer under the same grant, into a directory of its own under
 `/tmp`, and re-reading the same suppression list; :class:`~debate_core.application.season_indexes.
 SeasonIndexes` keeps one at a time. Web cutting
-(`v1-e42-t03`) is built only on a function that was given its table, bucket and worker. Routes
+(`v1-e42-t03`) is built only on a function that was given its table, bucket and worker; the prompts and
+routing its form follows are read from the image the first time a cut page asks (`v1-e42-t04`). Routes
 ask `app.state.pilot` for the use cases and never import an adapter (the import contracts and
 `scripts/check_thin_handlers.py` hold them to that).
 
@@ -85,6 +86,7 @@ from debate_core.integrations.cut_jobs import (
     build_lambda_client,
     build_result_bucket_client,
 )
+from debate_core.integrations.cut_jobs.choice_files import CutChoiceFiles
 from debate_core.integrations.docx_file_writer.base_template import load_base_template
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
 from debate_core.integrations.docx_parser.package import declared_document_bytes
@@ -248,7 +250,7 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
     names, caps = configuration.cut_jobs, WEB_CUT_CAPS.get(configuration.environment)
     if names is None or caps is None:
         return None
-    region = configuration.region
+    region, choices = configuration.region, CutChoiceFiles(configuration.cut_files)
     service = CutJobService(
         jobs=DynamoDbCutJobStore(build_dynamodb_client(region=region), table=names.table),
         results=S3CutResultStore(build_result_bucket_client(region=region), bucket=names.result_bucket),
@@ -256,8 +258,9 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
         audit=audit,
         clock=_now,
         caps=caps,
+        choices=choices,
     )
-    return Cutting(jobs=service, may_cut=may_cut)
+    return Cutting(jobs=service, may_cut=may_cut, choices=choices)
 
 
 def _open_index(path: Path, index_id: str) -> SqliteSearchIndexReader:

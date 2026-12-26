@@ -1,0 +1,213 @@
+"""The Cut a card pages: the form, a job's own page, its card's copy and file (`v1-e42-t04`, ADR-0021 (6)).
+
+`GET /cut` is the form with the student's recent cuts. `GET /cut/{job_id}` is one job: its progress while it
+runs, why it failed, or its card with the article it came from. `cut.js` asks for the job's status every
+three seconds and loads the page again when the job is over, so the card is written in one place.
+
+A web card's page is not a disclosed card's. It never says "Disclosed evidence": it says that an AI model
+chose the passage and wrote the tag, that the words were checked against the article, and that the student
+checks the cite, and it names each part of the cite nobody confirmed. What the check for missing text found
+is a warning above Copy card and the download. Both are on the page alone: the copy holds the tag, the cite
+and the text, and the file is the one the worker wrote.
+The whole card is always shown and copied, whatever its length. A copy and a download are each recorded
+before the card or the file is sent, and one that cannot be recorded is not sent.
+
+The sentences that change with the route, the card or its failure are `debate_core`'s
+(:mod:`~debate_core.application.cut_jobs.page_words`), and the rest are the templates'.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Final, cast
+
+from fastapi import Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from debate_api.copy_card import copied_card
+from debate_api.cutting import open_cutting
+from debate_api.download import DOCX_MEDIA_TYPE
+from debate_api.not_found import not_found
+from debate_api.state import pilot_state
+from debate_core.application.budget import BUDGET_MONTH_ZONE
+from debate_core.application.cut_jobs.choices import card_type_name, what_a_card_type_shows
+from debate_core.application.cut_jobs.finished_card import FinishedCard
+from debate_core.application.cut_jobs.page_words import (
+    cite_check_words,
+    missing_text_words,
+    progress_words,
+    what_deleting_leaves,
+    where_the_text_goes,
+)
+from debate_core.application.cut_jobs.record import (
+    MAX_LINK_CHARACTERS,
+    MAX_SENTENCE_CHARACTERS,
+    CutState,
+    failure_message,
+)
+from debate_core.application.cut_jobs.service import CutDesk
+from debate_core.application.cut_jobs.spending import CutRefusal, refusal_message
+from debate_core.application.errors import StoreError
+from debate_core.application.tub.access_audit import AccessNotRecorded
+from debate_core.application.tub.sessions import Session
+from debate_core.domain.search_card_html import render_card_html
+
+__all__ = ["CUT_NOTICES", "cut_card_copy", "cut_card_file", "cut_form", "cut_job_page"]
+
+CUT_NOTICES: Final = {"deleted": "Your cut is deleted."}
+"""The form's notices, chosen by a fixed key: the page never repeats what a URL says."""
+
+_UNREACHABLE_HEADING: Final = "Card cutting can't be reached"
+_UNREACHABLE: Final = "Card cutting can't be reached right now. Try again in a minute."
+_CARD_UNREADABLE: Final = "Your card can't be opened right now. Try again in a minute."
+_FILE_NAME: Final = "cut-card.docx"
+
+_STATES: Final = {
+    CutState.QUEUED: "Running",
+    CutState.RUNNING: "Running",
+    CutState.DONE: "Card ready",
+    CutState.FAILED: "No card was cut",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class RecentCut:
+    """One line of the student's list."""
+
+    href: str
+    sentence: str = field(repr=False)
+    state: str
+    asked: str
+
+
+def cut_form(request: Request) -> HTMLResponse:
+    """The form, how many cuts are left today, and the student's own cuts of the last seven days."""
+    session = _session(request)
+    cutting = open_cutting(request)
+    try:
+        choices = cutting.choices()
+        desk = cutting.jobs.desk(subject=session.subject)
+    except StoreError:
+        return _unreachable(request, _UNREACHABLE)
+    return pilot_state(request).renderer.render(
+        "cut.html",
+        holder=session,
+        notice=CUT_NOTICES.get(request.query_params.get("done", "")),
+        closed=_why_closed(desk, pilot_state(request).services.clock()),
+        running=f"/cut/{desk.running.job_id}" if desk.running else None,
+        cuts_left=desk.cuts_left,
+        token=secrets.token_urlsafe(24),
+        topics=choices.topics,
+        card_types=[
+            (one.value, card_type_name(one), what_a_card_type_shows(one)) for one in choices.card_types
+        ],
+        types_not_offered=", ".join(card_type_name(one).lower() for one in choices.types_not_offered),
+        where_the_text_goes=where_the_text_goes(choices.sent_to),
+        sentence_limit=MAX_SENTENCE_CHARACTERS,
+        link_limit=MAX_LINK_CHARACTERS,
+        recent=[
+            RecentCut(f"/cut/{cut.job_id}", cut.sentence, _STATES[cut.state], _chicago(cut.created_at))
+            for cut in desk.recent
+        ],
+    )
+
+
+def cut_job_page(job_id: str, request: Request) -> Response:
+    """The reader's own job. Any other id is a page that does not exist."""
+    session = _session(request)
+    try:
+        job = open_cutting(request).jobs.view(job_id, subject=session.subject)
+    except StoreError:
+        return _unreachable(request, _UNREACHABLE)
+    if job is None:
+        return not_found()
+    card = job.card
+    problem = failure_message(job.failure) if job.failure else None
+    return pilot_state(request).renderer.render(
+        "cut_job.html",
+        holder=session,
+        status_code=503 if job.card_unreadable else 200,
+        job=job,
+        path=f"/cut/{job.job_id}",
+        progress=None if job.state.is_final else progress_words(job.state, job.stage),
+        problem=_CARD_UNREADABLE if job.card_unreadable else problem,
+        card=card,
+        card_html=render_card_html(card.runs) if card else None,
+        article=_article_facts(card) if card else (),
+        cite_check=cite_check_words(card.unconfirmed) if card else None,
+        missing_text=missing_text_words(job.passage) if card else (),
+        deleting_leaves=what_deleting_leaves(job.sent_to),
+    )
+
+
+def cut_card_copy(job_id: str, request: Request) -> JSONResponse:
+    """The reader's own VERIFIED card as Copy card writes it to the clipboard."""
+    session = _session(request)
+    try:
+        card = open_cutting(request).jobs.copy(job_id, subject=session.subject, role=session.role)
+    except (StoreError, AccessNotRecorded):
+        return JSONResponse({"message": _CARD_UNREADABLE}, status_code=503)
+    if card is None:
+        return not_found()
+    copied = copied_card(card)
+    return JSONResponse({"html": copied.html, "text": copied.text})
+
+
+def cut_card_file(job_id: str, request: Request) -> Response:
+    """The Word file the worker wrote for the reader's own VERIFIED card, byte for byte."""
+    session = _session(request)
+    try:
+        document = open_cutting(request).jobs.document(job_id, subject=session.subject, role=session.role)
+    except (StoreError, AccessNotRecorded):
+        return _unreachable(request, _CARD_UNREADABLE)
+    if document is None:
+        return not_found()
+    return Response(
+        document,
+        media_type=DOCX_MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{_FILE_NAME}"'},
+    )
+
+
+def _why_closed(desk: CutDesk, now: datetime) -> str | None:
+    """Why the form is not shown: a cut asked for now would only be refused."""
+    if not desk.is_on:
+        return refusal_message(CutRefusal.TURNED_OFF, now)
+    if desk.running is not None:
+        return "You have a cut running. Wait for it to finish before you start another."
+    if desk.cuts_left == 0:
+        return refusal_message(CutRefusal.ACCOUNT_DAY, now)
+    return None
+
+
+def _article_facts(card: FinishedCard) -> tuple[tuple[str, str | None], ...]:
+    """The article's own facts beside its link; None for one its page did not give."""
+    return (
+        ("Title", card.title),
+        ("Publication", card.publication),
+        ("Author", card.authors),
+        ("Date", card.published),
+        ("Fetched on", f"{card.fetched_on:%B} {card.fetched_on.day}, {card.fetched_on.year}"),
+    )
+
+
+def _chicago(moment: datetime) -> str:
+    """`Dec 22, 9:05 AM`, in Chicago."""
+    local = moment.astimezone(BUDGET_MONTH_ZONE)
+    return f"{local:%b} {local.day}, {local:%I:%M %p}".replace(", 0", ", ")
+
+
+def _unreachable(request: Request, message: str) -> HTMLResponse:
+    return pilot_state(request).renderer.render(
+        "refused.html",
+        holder=_session(request),
+        status_code=503,
+        heading=_UNREACHABLE_HEADING,
+        message=message,
+    )
+
+
+def _session(request: Request) -> Session:
+    return cast(Session, request.state.holder)

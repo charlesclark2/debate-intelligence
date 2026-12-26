@@ -43,14 +43,17 @@ account no longer had a second factor it may sign in with (PM ruling, 2026-10-20
   cut whose record cannot be written is not started.
 * `cut-finished`: written by the cut worker when its job ends, with `DONE` or the failure's code, and the
   cost in millionths of a dollar or `cut_cost_unknown`.
+* `cut-copied` and `cut-downloaded` (`v1-e42-t04`, the PM's ruling of 2026-12-26): written by the tub before a
+  student's own card goes to their clipboard or its Word file to them, with the job's outcome and cost as
+  `cut-finished` has them. A record that cannot be written stops the card, as `card-copied` does.
 
 * `card-cutting-allowed` and `card-cutting-withdrawn` (`v1-e42-t09`): the coach gave one account cutting, or
   took it back, with the account's subject.
 * `cutting-turned-on` and `cutting-turned-off` (`v1-e42-t09`): the coach's switch, which is every account's,
   so the record names none.
 
-`cut-requested` and `cut-finished` name the job by its id and say whether it was asked with a sentence or
-a link. No record has a field the sentence, the link, a title or a word of the card could go into.
+The four records of a cut name the job by its id and say whether it was asked with a sentence or a link.
+No record has a field the sentence, the link, a title or a word of the card could go into.
 
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.
@@ -137,10 +140,19 @@ class AuditAction(StrEnum):
     LANDSCAPE_VIEWED = "landscape-viewed"
     CUT_REQUESTED = "cut-requested"
     CUT_FINISHED = "cut-finished"
+    CUT_COPIED = "cut-copied"
+    CUT_DOWNLOADED = "cut-downloaded"
 
 
 _ONE_CARD: Final = frozenset({AuditAction.CARD_VIEWED, AuditAction.CARD_COPIED})
-_CUTS: Final = frozenset({AuditAction.CUT_REQUESTED, AuditAction.CUT_FINISHED})
+_CUTS: Final = frozenset(
+    {
+        AuditAction.CUT_REQUESTED,
+        AuditAction.CUT_FINISHED,
+        AuditAction.CUT_COPIED,
+        AuditAction.CUT_DOWNLOADED,
+    }
+)
 _JOB_ID: Final = re.compile(CUT_JOB_ID_PATTERN)
 _OUTCOME: Final = re.compile(CUT_OUTCOME_PATTERN)
 

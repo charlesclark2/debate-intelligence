@@ -1,0 +1,140 @@
+"""A web cut's verified card, as its page shows it and Copy card copies it (`v1-e42-t04`).
+
+The card's words are :attr:`~debate_core.domain.card.Card.evidence_text` and nothing else, cut into runs
+by :func:`~debate_core.evidence.run_segmentation.lay_out_evidence`, the function the Word file is written
+with. So the page, the copy and the file agree on every character and every mark. Nothing is shortened,
+whatever the card's length.
+
+The look is the team's format, `config/format_profiles/team-default.yaml`, which the cut worker renders
+every web card in. The tub's image does not hold that file, so its four values are here, and a test holds
+the two together.
+
+**Where the card came from** is for the page alone (ADR-0021 (6)); neither the copy nor the file has it.
+The link is the address that was fetched. The cite's own link is what the article's page says about itself,
+so it is shown as text and never followed.
+
+**What to check in the cite** is for the page alone too (the PM's ruling of 2026-12-26):
+:attr:`FinishedCard.unconfirmed` names the fields the coach's Word files mark `[... unverified]`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Final
+
+from debate_core.application.budget import BUDGET_MONTH_ZONE
+from debate_core.application.citation_service import format_cite, stated_day
+from debate_core.domain.card import Card
+from debate_core.domain.citation import (
+    CITATION_FIELD_NAMES,
+    REQUIRED_CITATION_FIELDS,
+    Citation,
+    CitationField,
+)
+from debate_core.domain.enums import DatePrecision, SpanStyle
+from debate_core.domain.evidence_search import CardRun
+from debate_core.domain.style_profile import RunEmphasis
+from debate_core.evidence.manifest import SnapshotReference
+from debate_core.evidence.run_segmentation import (
+    EvidencePiece,
+    EvidenceRun,
+    InterpolationMark,
+    OmissionMark,
+    lay_out_evidence,
+)
+
+__all__ = [
+    "CONDENSED_HALF_POINTS",
+    "HIGHLIGHT_COLOR",
+    "OMISSION_MARKER",
+    "READ_HALF_POINTS",
+    "FinishedCard",
+]
+
+READ_HALF_POINTS: Final = 22
+CONDENSED_HALF_POINTS: Final = 16
+HIGHLIGHT_COLOR: Final = "cyan"
+OMISSION_MARKER: Final = " … "
+"""The team format's size for text that is read and text that is not, its highlight and its cut mark."""
+
+
+@dataclass(frozen=True, slots=True)
+class FinishedCard:
+    """A card and the article it was cut from. Its `repr` leaves the card's words out."""
+
+    tag: str = field(repr=False)
+    short_cite: str = field(repr=False)
+    cite: str = field(repr=False)
+    """The whole cite, which begins with :attr:`short_cite`."""
+    runs: tuple[CardRun, ...] = field(repr=False)
+    link: str = field(repr=False)
+    """The article's address, as it was fetched."""
+    fetched_on: date
+    title: str | None = field(default=None, repr=False)
+    publication: str | None = field(default=None, repr=False)
+    authors: str | None = field(default=None, repr=False)
+    published: str | None = None
+    """The article's date, as far as its page states it."""
+    unconfirmed: tuple[str, ...] = ()
+    """The cite's fields nobody confirmed, in cite order: ones it shows, and ones it needs and lacks."""
+
+    @classmethod
+    def of(cls, card: Card, article: SnapshotReference) -> FinishedCard:
+        cite = format_cite(card.citation, provenance_mode=card.provenance_mode)
+        names = card.citation.authors.value
+        return cls(
+            tag=card.tag,
+            short_cite=cite.short_cite,
+            cite=cite.full_cite,
+            runs=tuple(_run(piece, card.evidence_text) for piece in lay_out_evidence(card)),
+            link=article.canonical_url,
+            fetched_on=article.retrieved_at.astimezone(BUDGET_MONTH_ZONE).date(),
+            title=card.citation.title.value,
+            publication=card.citation.publication.value,
+            authors=", ".join(names) if names else None,
+            published=_published(card.citation),
+            unconfirmed=_unconfirmed(card.citation),
+        )
+
+    @property
+    def text(self) -> str:
+        return "".join(run.text for run in self.runs)
+
+
+def _run(piece: EvidencePiece, evidence: str) -> CardRun:
+    match piece:
+        case EvidenceRun(start=start, end=end, styles=styles):
+            lit = SpanStyle.HIGHLIGHT in styles
+            emphases = (RunEmphasis.UNDERLINE,) if SpanStyle.UNDERLINE in styles else ()
+            return CardRun(
+                evidence[start:end],
+                (*emphases, RunEmphasis.HIGHLIGHT) if lit else emphases,
+                (HIGHLIGHT_COLOR,) if lit else (),
+                (CONDENSED_HALF_POINTS if piece.condensed else READ_HALF_POINTS,),
+            )
+        case OmissionMark():
+            return CardRun(OMISSION_MARKER, font_sizes=(READ_HALF_POINTS,))
+        case InterpolationMark(interpolation=added):
+            return CardRun(added.rendered, font_sizes=(READ_HALF_POINTS,))
+
+
+def _unconfirmed(citation: Citation) -> tuple[str, ...]:
+    """The fields :func:`~debate_core.evidence.card_rendering.cite_marks` marks unverified in a Word file."""
+
+    def is_named(name: str) -> bool:
+        stated: CitationField[object] = getattr(citation, name)
+        return not stated.verified and (stated.is_present or name in REQUIRED_CITATION_FIELDS)
+
+    return tuple(name for name in CITATION_FIELD_NAMES if is_named(name))
+
+
+def _published(citation: Citation) -> str | None:
+    day = stated_day(citation.published_at)
+    if day is None:
+        return None
+    if citation.published_at_precision is DatePrecision.YEAR:
+        return f"{day.year}"
+    if citation.published_at_precision is DatePrecision.MONTH:
+        return f"{day:%B %Y}"
+    return f"{day:%B} {day.day}, {day.year}"

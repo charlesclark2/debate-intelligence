@@ -68,7 +68,11 @@ CONCRETE_PATHS: Final = {
     ],
     "/coach": ["/coach"],
     "/cut": ["/cut"],
+    "/cut/{job_id}": ["/cut/0123456789abcdef0123456789abcdef"],
     "/cut/{job_id}/status": ["/cut/0123456789abcdef0123456789abcdef/status"],
+    "/cut/{job_id}/copy": ["/cut/0123456789abcdef0123456789abcdef/copy"],
+    "/cut/{job_id}/card.docx": ["/cut/0123456789abcdef0123456789abcdef/card.docx"],
+    "/cut/{job_id}/delete": ["/cut/0123456789abcdef0123456789abcdef/delete"],
 }
 """At least one real path for every route in `ROUTE_ACCESS`, including the ones that answer an error."""
 

@@ -1,4 +1,4 @@
-<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, which commit is deployed, later deploys and rollback -->
+<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the student's delete, which commit is deployed, a trial cut in dev, later deploys and rollback -->
 # Runbook: the tub's cut worker
 
 **No step here redeploys the tub's own function, `debate-<env>-tub`.** `dev` carries the search index's
@@ -17,8 +17,8 @@ Module: [`infrastructure/modules/tub_cut`](../../infrastructure/modules/tub_cut/
 an operator's: CI has no AWS credentials, and an agent session never plans, applies or deploys.
 
 No student can start a cut after this runbook. The `/cut` route stays closed until `v1-e42-t09` is applied
-([its section](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09)), and the coach's switch is off
-until it is set.
+([its section](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09)), the coach's switch is off
+until it is set, and nobody sees the page without the coach's grant.
 
 **Before cutting is ever turned on, the deployed worker must come from a build that has `v1-e42-t03`**
 ([how to check](#which-commit-the-deployed-worker-is-from)). An older image does not read the switch, and it
@@ -61,7 +61,9 @@ repository. The deploy script pushes the image, and a second apply creates the f
 | [7](#step-7--read-it-back) | The read-back, the settings and the roles | both |
 | [Prod](#prod) | The same seven steps, after the promotion, from a `main` worktree | |
 | [The coach's cutting permissions](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) | Later, once each in dev and prod: one plan the PM reads, its apply and its read-back | `debate-admin`, then `debate-<env>-tub-accounts` |
+| [The student's delete](#the-students-delete-v1-e42-t04) | Later, once in dev: one plan the PM reads, its apply and its read-back. Prod gets it with the row above | `debate-admin` |
 | [Which commit is deployed](#which-commit-the-deployed-worker-is-from) | Before cutting is turned on, every time | `debate-admin` |
+| [A trial cut in dev](#a-trial-cut-in-dev) | The coach cuts one card, turns cutting off, and deletes it | the coach, `debate-admin` |
 
 ## Before you start
 
@@ -340,7 +342,9 @@ check_cut_worker_roles() {
   decide allowed "$tub" lambda:InvokeFunction "arn:aws:lambda:us-east-1:${account}:function:debate-${env}-tub-cut"
   decide implicitDeny "$tub" dynamodb:Query "$table"
   decide implicitDeny "$tub" dynamodb:Scan "$table"
-  decide implicitDeny "$tub" dynamodb:DeleteItem "$table"
+  decide allowed "$tub" dynamodb:DeleteItem "$table"
+  decide allowed "$tub" s3:DeleteObject "arn:aws:s3:::debate-${env}-tub-cuts-a7508de8/jobs/example/card.json"
+  decide implicitDeny "$tub" s3:DeleteObject "${evidence}/raw/example/file.docx"
   decide implicitDeny "$tub" bedrock:InvokeModel '*'
   decide allowed "$worker" dynamodb:UpdateItem "$table"
   decide allowed "$worker" logs:PutLogEvents "arn:aws:logs:us-east-1:${account}:log-group:debate-${env}-tub-audit:log-stream:example"
@@ -352,8 +356,10 @@ check_cut_worker_roles() {
 }
 check_cut_worker_roles dev
 ```
-Success looks like fourteen lines that start `ok`. A line that starts `WRONG` means a role is wider or
-narrower than ADR-0021's: stop, and tell the PM.
+Success looks like sixteen lines that start `ok`. A line that starts `WRONG` means a role is wider or
+narrower than ADR-0021's: stop, and tell the PM. One case is expected: until
+[the student's delete](#the-students-delete-v1-e42-t04) is applied in that environment, the tub's two `allowed`
+deletes say `WRONG` and `implicitDeny`.
 
 Dev is done. Record it in [What to record](#what-to-record).
 
@@ -528,7 +534,9 @@ check_cut_worker_roles() {
   decide allowed "$tub" lambda:InvokeFunction "arn:aws:lambda:us-east-1:${account}:function:debate-${env}-tub-cut"
   decide implicitDeny "$tub" dynamodb:Query "$table"
   decide implicitDeny "$tub" dynamodb:Scan "$table"
-  decide implicitDeny "$tub" dynamodb:DeleteItem "$table"
+  decide allowed "$tub" dynamodb:DeleteItem "$table"
+  decide allowed "$tub" s3:DeleteObject "arn:aws:s3:::debate-${env}-tub-cuts-a7508de8/jobs/example/card.json"
+  decide implicitDeny "$tub" s3:DeleteObject "${evidence}/raw/example/file.docx"
   decide implicitDeny "$tub" bedrock:InvokeModel '*'
   decide allowed "$worker" dynamodb:UpdateItem "$table"
   decide allowed "$worker" logs:PutLogEvents "arn:aws:logs:us-east-1:${account}:log-group:debate-${env}-tub-audit:log-stream:example"
@@ -540,7 +548,7 @@ check_cut_worker_roles() {
 }
 check_cut_worker_roles prod
 ```
-Success looks like fourteen lines that start `ok`.
+Success looks like sixteen lines that start `ok`, with the same exception as dev's.
 
 ## The coach's cutting commands, and their permissions (`v1-e42-t09`)
 
@@ -791,14 +799,128 @@ uv run debate-research tub cutting status --env prod
 ```
 Success looks like `Cutting is off in prod.`
 
+**Prod's apply carries the student's delete too,** if the promotion holds `v1-e42-t04`: both environments use one
+module. The plan's lines are the same, because both tasks change the same function policy and the same description. Then
+paste [prod's role check](#prod) again: sixteen `ok` lines.
+
+## The student's delete (`v1-e42-t04`)
+
+One apply, in dev. It lets the tub's function delete a cut job and that job's two files, when the student who asked
+for it presses *Delete this cut*. It also corrects a sentence in the `TubAccounts` permission set's description. It changes
+no other permission and **turns nothing on**.
+
+`v1-e42-t04` is merged first, and [the coach's permissions](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) are
+applied in dev. **Never on a Wednesday**, the plan included. The tub's pages do not need this apply to open, but until it is
+done a student's delete says that it did not work.
+
+Paste each function once in a new terminal. They work as `v1-e42-t09`'s two do: the saved plan holds secrets, only your user
+can read it, and it is deleted unless it is exactly the one expected.
+
+**Operator command** (expected runtime seconds)
+Where: your Mac, the terminal the blocks below use
+```bash
+student_delete_plan() (
+  set -o pipefail
+  umask 077
+  root="infrastructure/envs/dev"
+  saved="${root}/student-delete.tfplan"
+  text="/tmp/student-delete-dev-plan.txt"
+  keep_it=no
+  ended() { trap '' INT TERM HUP; [ "$keep_it" = yes ] || rm -f "$saved"; }
+  trap ended EXIT
+  trap 'echo "STOP: interrupted. Nothing has changed, and no saved plan is kept." >&2; exit 130' INT TERM HUP
+  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; plan tomorrow"; exit 1; fi
+  if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; exit 1; fi
+  if ! grep -q '"DeleteACutJob"' infrastructure/modules/evidence_search/main.tf; then echo "STOP: this checkout does not hold v1-e42-t04"; exit 1; fi
+  if [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' "${root}/owner.auto.tfvars")" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; exit 1; fi
+  if [ "$(grep -cE '^tub_cut_image_digest += "sha256:[0-9a-f]{64}"$' "${root}/owner.auto.tfvars")" != 1 ]; then echo "STOP: owner.auto.tfvars does not hold the cut worker's digest line once"; exit 1; fi
+  rm -f "$saved" "$text"
+  AWS_PROFILE=debate-admin terraform "-chdir=${root}" init -input=false > /dev/null || { echo "STOP: terraform init failed"; exit 1; }
+  AWS_PROFILE=debate-admin terraform "-chdir=${root}" plan -input=false -no-color -out=student-delete.tfplan > "$text" || { echo "STOP: the plan failed"; exit 1; }
+  grep -E '^(Plan:|No changes)' "$text"
+  held=$(AWS_PROFILE=debate-admin terraform "-chdir=${root}" show -json student-delete.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))"' | LC_ALL=C sort) || { echo "STOP: the saved plan could not be read"; exit 1; }
+  echo "$held"
+  expected='update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description'
+  if [ "$held" != "$expected" ]; then echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
+  keep_it=yes
+  echo "OK: the two changes expected and no other. Send the PM these lines and ${text}"
+)
+```
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```bash
+student_delete_apply() (
+  root="infrastructure/envs/dev"
+  saved="${root}/student-delete.tfplan"
+  text="/tmp/student-delete-dev-plan.txt"
+  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day; apply tomorrow"; exit 1; fi
+  if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; exit 1; fi
+  if ! [ -f "$saved" ]; then echo "STOP: there is no saved plan. Make one, and have the PM read it"; exit 1; fi
+  trap 'rm -f "$saved" "$text"' EXIT
+  trap 'exit 130' INT TERM HUP
+  if AWS_PROFILE=debate-admin terraform "-chdir=${root}" apply -input=false student-delete.tfplan; then echo "OK: applied. The saved plan is deleted."; else echo "STOP: the apply did not finish. The saved plan is deleted: plan again, and send the PM what it prints"; exit 1; fi
+)
+```
+
+### The plan
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$WT`, on `dev`, not on a Wednesday
+```bash
+cd "$WT"
+git pull --ff-only
+aws sso login --sso-session debate
+student_delete_plan
+```
+Success looks like exactly this:
+
+```text
+Plan: 0 to add, 2 to change, 0 to destroy.
+update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
+OK: the two changes expected and no other. Send the PM these lines and /tmp/student-delete-dev-plan.txt
+```
+
+**Stop here. Send the PM those lines and that file, and wait for the PM's word.** Never send the saved plan. If the PM
+refuses the plan, delete it:
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+rm -f infrastructure/envs/dev/student-delete.tfplan /tmp/student-delete-dev-plan.txt
+```
+Success prints nothing.
+
+### The apply
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`, the terminal that holds the functions, after the PM's word and not on a Wednesday
+```bash
+cd "$WT"
+student_delete_apply
+```
+Success looks like `Apply complete! Resources: 0 added, 2 changed, 0 destroyed.` and `OK: applied. The saved plan is
+deleted.` At `STOP:`, do not apply again: make a new plan, and send it to the PM.
+
+Then paste [the role check](#step-7--read-it-back), the block that ends `check_cut_worker_roles dev`, again. Success looks like
+sixteen lines that start `ok`.
+
 ## Which commit the deployed worker is from
 
-`debate-research tub cutting on` reminds you of this check. Do it **before** you turn cutting on, in each
-environment, and again after any rollback. An image from before `v1-e42-t03` does not read the switch, so `off`
-would not stop its running cuts, and every cut would count at the full $0.75.
+`debate-research tub cutting on` changes nothing until you say, with `--worker-checked`, that you made this check. Do it
+**before** you turn cutting on, in each environment, and again after any deploy or rollback. The build must hold:
+
+- **`v1-e42-t03`.** An older image does not read the switch, so `off` would not stop its running cuts, and every
+  cut would count at the full $0.75.
+- **`v1-e09-t43`.** An older image can leave text out of a card's middle.
+- **In prod, and in dev before any student has cutting, what `v1-e42-t11` requires,** never `card.select` 1.1.0.
+  The block below does not check this one. No build has it yet, so the answer today is no.
 
 The deploy script tags each image with the commit it was built from. This reads the digest the function runs,
-finds its tag, and looks in that commit for the code `v1-e42-t03` added.
+finds its tag, and looks in that commit for the code the first two added.
 
 **Operator command** (expected runtime seconds; read-only)
 Where: any checkout of this repository
@@ -812,19 +934,27 @@ cut_worker_commit() (
   if ! printf '%s' "$built_from" | grep -qE '^[0-9a-f]{40}$'; then echo "STOP: that is not a commit alone, so what it holds is not known. Deploy the worker again from a clean checkout"; exit 1; fi
   if ! git cat-file -e "${built_from}^{commit}" 2> /dev/null; then echo "STOP: this checkout does not have that commit. Run git fetch origin, then paste this again"; exit 1; fi
   if git cat-file -e "${built_from}:packages/debate_core/src/debate_core/application/cut_jobs/spending.py" 2> /dev/null; then echo "OK: that commit holds v1-e42-t03"; else echo "STOP: that commit is older than v1-e42-t03. Deploy the worker again before cutting is turned on"; exit 1; fi
+  if git grep -q 'def join_passages' "$built_from" -- packages/debate_core/src/debate_core/evidence/paragraph_edges.py 2> /dev/null; then echo "OK: that commit holds v1-e09-t43"; else echo "STOP: that commit is older than v1-e09-t43. Deploy the worker again before cutting is turned on"; exit 1; fi
 )
 cut_worker_commit dev
 ```
-Success looks like `debate-dev-tub-cut runs an image built from <commit>` and `OK: that commit holds v1-e42-t03`.
-For prod, run `cut_worker_commit prod` in the same terminal.
+Success looks like `debate-dev-tub-cut runs an image built from <commit>`, `OK: that commit holds v1-e42-t03` and
+`OK: that commit holds v1-e09-t43`. For prod, run `cut_worker_commit prod` in the same terminal.
 
 At `STOP: that commit is older`, deploy the worker again ([A new image, later](#a-new-image-later)) and check
-again. Dev's first image, from step 4, may already hold it.
+again. Dev's first image, from `d17cd2cc`, holds `v1-e42-t03` and not `v1-e09-t43`.
 
 ## Turning cutting on and off
 
 **Nobody turns cutting on until the PM says so.** The check above, the apply above, the student pages
 (`v1-e42-t04`) and a deploy of the tub all come first.
+
+**`tub cutting on` refuses without `--worker-checked`,** and then nothing changes and nothing is recorded. The refusal
+lists what the build must hold. `off` and `status` never ask.
+
+These commands never read a cut. The coach's `TubAccounts` credentials could still show one: a delete written by
+hand could return the job it was aimed at, with what the student typed
+([ADR-0021](../adr/0021-students-cut-a-card-on-the-tub.md)). So never write one.
 
 The commands are in the coach's guide:
 [web cutting](../guides/evidence-search-accounts.md#web-cutting-the-switch-the-spend-and-who-may-cut). **To stop every
@@ -836,6 +966,83 @@ Where: any checkout that holds `v1-e42-t09`
 uv run debate-research tub cutting off --env prod
 ```
 Success looks like `Cutting is off in prod. No new cut starts, and a running one stops before its next article.`
+
+## A trial cut in dev
+
+The coach cuts one card on the dev tub, turns cutting off, and deletes the card. It is `v1-e42-t04`'s ac5, and it is a check,
+not a card to use. Nobody is in the `card-cutting` group while it runs. **Not on a Wednesday.**
+
+First, in this order: [the student's delete](#the-students-delete-v1-e42-t04) is applied; the worker is deployed
+([A new image, later](#a-new-image-later)); the tub is deployed from a commit that holds `v1-e42-t04`, by
+[its own runbook](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront); and
+[the commit check](#which-commit-the-deployed-worker-is-from) prints its two `OK:` lines.
+
+**It costs about $0.10,** ADR-0021's planning figure, and can never cost more than the $0.75 it reserves.
+
+**1. Turn cutting on, in dev.**
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the weekly run's day"; else uv run debate-research tub cutting on --env dev --worker-checked; fi
+```
+Success looks like `Cutting is on in dev, for you and for the accounts you gave it to.`
+
+**2. Cut one card.** Sign in to `https://tub.dev.wfbdebate.com/cut` as the coach. Type one sentence of your own, with no name in
+it, and paste the link of a public article you chose. Press *Cut a card* and wait on the page, a minute or two and
+fifteen at the most. If it fails with a reason, that still counts as the one job: go on.
+
+**3. Turn cutting off,** as soon as the page says the cut is finished or has failed. Before that, `off` can end it.
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+uv run debate-research tub cutting off --env dev
+```
+Success looks like `Cutting is off in dev. No new cut starts, and a running one stops before its next article.`
+
+**4. See that the job is there.** `JOB` is the 32 letters and digits at the end of the card page's address. The block
+prints the job's key and its files' names, never the sentence or the card.
+
+**Operator command** (expected runtime seconds; read-only)
+Where: your Mac, one terminal for this step and step 6
+```bash
+what_a_job_left_in_dev() (
+  if ! printf '%s' "$1" | grep -qE '^[0-9a-f]{32}$'; then echo "STOP: that is not a job id"; exit 1; fi
+  row=$(aws dynamodb get-item --profile debate-admin --region us-east-1 --no-cli-pager --table-name debate-dev-tub-cut --consistent-read --key "{\"pk\":{\"S\":\"JOB#$1\"},\"sk\":{\"S\":\"JOB\"}}" --projection-expression pk --query 'Item.pk.S' --output text) || { echo "STOP: the table could not be read"; exit 1; }
+  files=$(aws s3api list-objects-v2 --profile debate-admin --region us-east-1 --no-cli-pager --bucket debate-dev-tub-cuts-a7508de8 --prefix "jobs/$1/" --query 'length(Contents || `[]`)' --output text) || { echo "STOP: the bucket could not be read"; exit 1; }
+  if [ "$row" = None ] && [ "$files" = 0 ]; then echo "GONE: no row in the table and no file in the bucket"; else echo "THERE: row ${row}, files ${files}"; fi
+)
+JOB=put-the-job-id-here
+what_a_job_left_in_dev "$JOB"
+```
+Success looks like `THERE: row JOB#<the id>, files 2`, or `files 0` for a cut that failed. `GONE` here means the id is
+wrong, because nothing has been deleted yet.
+
+**5. Delete it.** On the card's page, press *Delete this cut*, and then *OK*. Success looks like the form with *Your cut is deleted.*
+
+**6. See that it is gone.**
+
+**Operator command** (expected runtime seconds; read-only)
+Where: the same terminal
+```bash
+what_a_job_left_in_dev "$JOB"
+```
+Success looks like `GONE: no row in the table and no file in the bucket`.
+
+**7. What it cost, and that cutting is off.**
+
+**Operator command** (expected runtime seconds; read-only)
+Where: `$WT`
+```bash
+cd "$WT"
+uv run debate-research tub cutting usage --env dev
+uv run debate-research tub cutting status --env dev
+```
+Success looks like one cut in the total, at about $0.10 and never over $0.75, and `Cutting is off in dev.` Deleting a cut does
+not take it out of the figures.
 
 ## A new image, later
 
@@ -852,7 +1059,9 @@ scripts/tub_cut_deploy.sh dev
 Success looks like `Deployed <commit> to dev's cut worker.` and the digest the function runs. For prod, give
 `prod`, from `$MAIN_WT`.
 
-A change to `config/cut_worker.toml`, the routing file or a prompt reaches the worker only this way. A
+A change to `config/cut_worker.toml`, the routing file or a prompt reaches the worker only this way. The tub's
+*Cut a card* page follows the same files from its own image, so turn cutting off, deploy both, and check
+[which commit the worker is from](#which-commit-the-deployed-worker-is-from) before it goes on again. A
 routing file that names another model changes the worker's role too, so plan and apply before you deploy.
 
 ## Rolling back
@@ -919,7 +1128,9 @@ This image holds `v1-e42-t03`, so it settles its jobs and reads the switch. It d
 `v1-e09-t43`, so it is replaced before cutting is ever turned on.
 
 For `v1-e42-t09`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line,
-and the read-back's three lines. Before cutting is turned on: the commit the worker runs, and the check's last line.
+and the read-back's three lines. Before cutting is turned on: the commit the worker runs, and the check's two `OK:` lines.
+For `v1-e42-t04`, in dev: the date, the plan's `Plan:` line and who read it, the apply's last line, the count of `ok` lines, the
+commits the worker and the tub run, and the trial cut's cost, its `THERE:` line and its `GONE:` line.
 
 **`v1-e42-t09`, dev, 2026-12-26,** from `57a7aa03`. The PM read the full plan before the apply.
 

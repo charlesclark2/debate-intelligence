@@ -227,7 +227,7 @@ spec:
         message; and where the text went to Anthropic, the delete button says what it does
         not delete. By tests for both routes shown failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

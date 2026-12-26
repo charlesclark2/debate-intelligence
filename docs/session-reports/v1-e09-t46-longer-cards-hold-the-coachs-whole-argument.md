@@ -19,7 +19,7 @@ missed the pass rule:
 | `card.extend` 1.0.0, Sonnet 5.6 | 0.842 | 0.889 | 2 |
 | `card.extend` 1.1.0, Sonnet 5.6 | 0.822 | 0.887 | 2 |
 
-* **The second look finds most of the missing argument.** The share of the coach's underlining left outside falls from 36% to between 16% and 18%.
+* **The second look finds just over half of the missing underlining.** The share of the coach's underlining left outside falls from 36% to between 16% and 18%.
 * **It also takes in too much on a few cards,** and [the second wording did not stop that](#the-last-wording-cardextend-110).
 * **Nothing was marked up and no held-out card was recorded.** The recordings cost $2.74 of the $10.
 
@@ -524,7 +524,7 @@ All 60 looks were usable with no repair, and each recording replays. I read the 
   that from the wording's effect.
 * **Ten cards leave it uncertain.** The 95% interval for the longer cards' precision is -0.128 to -0.006, and for F1 -0.013 to +0.286.
 
-**So the task closes,** as the third ruling says. A step that asks a model where the argument ends finds the missing text, but wording alone has not made it stop in the right place.
+**So the task closes,** as the third ruling says. A step that asks a model where the argument ends finds much of the missing text, but wording alone has not made it stop in the right place.
 
 ## Plan nodes
 

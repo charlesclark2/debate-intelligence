@@ -161,10 +161,6 @@ several passages is shown to `card.trim`, which can only shorten it at its two e
 as it is and nothing is asked. All else is as for a second look: `--cuts-only`, `--reuse`, one step paid for
 at a time, and no recording with a draft. `python -m tests.evals.card_spans.trim_rule` judges the reports.
 
-**A selection alone** (`--cuts-only` with neither step, v1-e09-t56). The run stops at `card.select`'s cuts,
-so a new selection is judged before any markup is paid for. It starts from no other recording's cuts and needs
-no `--reuse`. `python -m tests.evals.card_spans.typed_selection_rule` judges 1.4.0's on Sonnet 4.6.
-
 **The golden set, and its versions** (v1-e09-t37). Each report's run names the set it was scored on
 (`run.golden_set`, defined in `tests/evals/card_spans/golden_set.py`), card types included, and the
 comparison refuses reports of two sets. `golden_sets/versions.json` lists the versions. A run is scored on
@@ -1564,20 +1560,6 @@ def _stem(
     return stem
 
 
-def _print_selection(stem: str, report: Mapping[str, Any], reusing: ReusingRouter | None) -> None:
-    totals, cards = report["totals"], report["cards"]
-    cost = "unknown" if totals["cost_usd"] is None else f"${totals['cost_usd']:.4f}"
-    print(
-        f"{stem}: {totals['cards']} cards, "
-        f"{sum(1 for card in cards if card['passages_named'] > 1)} answers named several passages, "
-        f"{sum(1 for card in cards if card['refused'])} refused, "
-        f"{sum(1 for card in cards if not card['one_passage'])} not one unbroken passage; "
-        f"{totals['calls']} calls, {totals['repairs']} repairs; the selection cost {cost}"
-    )
-    if reusing is not None:
-        print(f"{stem}: {reusing.summary()}")
-
-
 def _write_cuts(
     arguments: argparse.Namespace,
     recorded: Path,
@@ -1603,9 +1585,6 @@ def _write_cuts(
             print(f"{stem}: {reusing.summary()}")
         return 0
     totals, cards = report["totals"], report["cards"]
-    if any("passages_named" in card for card in cards):
-        _print_selection(stem, report, reusing)
-        return 0
     trims = any(prompt["prompt_id"] == CARD_TRIM_PROMPT_ID for prompt in report["prompts"])
     asked = sum(1 for card in cards if card.get("asked", True))
     changed = sum(1 for card in cards if card["paragraphs_before"] or card["paragraphs_after"])

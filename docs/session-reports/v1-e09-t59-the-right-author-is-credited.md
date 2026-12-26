@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t59-the-right-author-is-credited` |
-| Session status | IN PROGRESS: the proposal is written and waits for the PM's ruling. No code is written. |
+| Session status | IN PROGRESS: ruled on 2026-12-26, being built. |
 
 ## Summary
 
@@ -20,6 +20,34 @@ article's card its two authors and shows the model both bios. No new prompt vers
 The spec asks for this: an author is not verified where the page's own statements disagree.
 
 [Nine questions](#questions) need a ruling.
+
+## The PM's rulings, 2026-12-26
+
+On the proposal below, as committed at `9f03d6a`. Where the two differ, these win.
+
+1. **The author line wins when it and the metadata share nobody: yes, unverified,** with these limits.
+   * The line sits with the article's own title, before its text. An element classed "author" elsewhere, such as a related article's or a
+     sidebar's, is not an author line for this rule, even where today's byline reader takes it.
+   * Every name on it reads as a full name of a person. If one does not ("Staff", a date, a link's text), the line does not win and today's
+     result stands.
+   * The same surname in both counts as sharing somebody, so a nickname or an initial never makes them look like two people.
+   * Crossref and arXiv's abstract page still come first.
+2. **The article's card becomes UNVERIFIED: yes.**
+3. **Metadata names more people than the line: yes,** keep them all, unverified, and drop only one the page itself labels as editor.
+4. **An organization as author: yes to the four conditions, never verified,** with three additions.
+   * The rule fires only when `cite.choose` was asked, gave a usable answer and named nobody. Where the step is off or fails, as on the web
+     worker today, the author stays empty as now.
+   * If the title says whose statement it is ("by", "from", "of", or a possessive), that has to be this organization. A person's statement or
+     another body's statement on this site is never credited to the site.
+   * "Position" counts only as a kind of document, such as "position paper", "position statement" or "our position", not as any use of the
+     word. A publisher typed as a news organization makes it a news page.
+5. **The title or initials may tie the organization to its statement: yes,** but the title is read after the site's name has been dropped from
+   its end. Otherwise every "Title | Site" would pass. Initials are three or more capitals standing as their own word.
+6. **Drop the site's name from the end of a title: yes,** only when what follows the last separator is exactly the cite's publication, the
+   separator is "|", "·" or a dash with a space on each side (never a colon or a hyphen inside a word), and something is left. `raw` keeps the whole.
+7. **Leave the journal's name and the letter's date to the coach: yes.**
+8. **The wording as written, and `cite.choose` stays at 1.1.0: yes.** "Author at" a site is not shown to the model and is refused as a credential.
+9. **Account names such as "admin": a separate task,** which the PM files. Not built here.
 
 ## The proposal
 

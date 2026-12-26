@@ -44,6 +44,14 @@ class that pins it, since that route and not the class's answers its calls and t
             max_tokens: 16384
             effort: high
 
+A prompt that is released so that it can be recorded, and that no production call sends, is named in a list
+beside the classes (v1-e09-t46)::
+
+    evaluation_only: [card.extend]
+
+It then needs no pin, and may have none. Every other released prompt must be pinned. The key is optional, as
+the two above are.
+
 `golden_evaluation.report` names the committed replay report that measures the promoted state. At a
 promotion the head's manifest names the candidate and main's names the baseline.
 """
@@ -136,6 +144,7 @@ class _ManifestDocument(BaseModel):
 
     format: Literal[1]
     task_classes: dict[TaskClass, PromotedClass]
+    evaluation_only: frozenset[PromptId] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +152,8 @@ class PromotionManifest:
     """The promoted model and prompt versions of each task class."""
 
     classes: Mapping[TaskClass, PromotedClass]
+    evaluation_only: frozenset[str] = frozenset()
+    """The prompts released for an evaluation, which no production call sends and no class pins."""
 
     @classmethod
     def read(cls, path: Path) -> PromotionManifest:
@@ -169,7 +180,7 @@ class PromotionManifest:
         except ValidationError as error:
             problems = "; ".join(_describe(problem) for problem in error.errors())
             raise PromptRegistryError(f"{source}: {problems}", source=source) from error
-        manifest = cls(dict(parsed.task_classes))
+        manifest = cls(dict(parsed.task_classes), parsed.evaluation_only)
         problems = manifest._shape_problems()
         if problems:
             raise PromptRegistryError(f"{source}: {'; '.join(problems)}", source=source)
@@ -209,7 +220,8 @@ class PromotionManifest:
 
         * Each pin, typed or not, is a released version in the lock, declared for the class it is pinned
           under. A typed pin's version reads a card type.
-        * Each prompt the lock holds is pinned, so a call site's prompt is never left unpromoted.
+        * Each prompt the lock holds is pinned, so a call site's prompt is never left unpromoted, or is
+          named in `evaluation_only`, which names no prompt the lock does not hold.
         * The classes are exactly the ones `routing` routes, each with the model and `max_tokens` it
           routes them to.
         * The prompts recorded on a route of their own are exactly the ones `routing` gives one, each with
@@ -236,9 +248,15 @@ class PromotionManifest:
                 and not (prompt_id == CARD_SELECT_PROMPT_ID and takes_card_type(version))
             )
         locked_ids = {prompt_id for prompt_id, _ in lock.versions}
-        for prompt_id in sorted(locked_ids - self.pins.keys()):
+        for prompt_id in sorted(self.evaluation_only - locked_ids):
             problems.append(
-                f"{prompt_id} is released in prompts/prompts.lock.json but no class pins a version of it"
+                f"{prompt_id} is listed under evaluation_only but prompts/prompts.lock.json holds no version "
+                "of it"
+            )
+        for prompt_id in sorted(locked_ids - self.pins.keys() - self.evaluation_only):
+            problems.append(
+                f"{prompt_id} is released in prompts/prompts.lock.json but no class pins a version of it, "
+                "and evaluation_only does not list it"
             )
         for task_class in sorted(routing.routes.keys() - self.classes.keys()):
             problems.append(f"the routing file routes {task_class.value}, which the manifest does not record")
@@ -319,6 +337,11 @@ class PromotionManifest:
             if len(classes) > 1:
                 problems.append(
                     f"{prompt_id} is pinned under {' and '.join(classes)}; a prompt has one class"
+                )
+            if prompt_id in self.evaluation_only:
+                problems.append(
+                    f"{prompt_id} is pinned under {' and '.join(classes)} and listed under evaluation_only, "
+                    "which names prompts production does not send"
                 )
         return problems
 

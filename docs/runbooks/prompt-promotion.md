@@ -60,8 +60,29 @@ that measures the promoted state.
   manifest's, in one pull request. For a card prompt it also names a report recorded on that route
   ([below](#promoting-a-card-prompt-route)).
 
+* **Releasing a prompt for an evaluation only** is its name in `evaluation_only`, a list beside the classes
+  ([below](#prompts-released-for-evaluation-only)).
 * **Pinning a typed version** is `typed_prompts`, `golden_evaluation.typed_report` and the constant
   `CARD_SELECT_TYPED_VERSION`, in one pull request ([below](#promoting-a-typed-cardselect-version)).
+
+### Prompts released for evaluation only
+
+A prompt has to be released and locked before it is recorded, and every locked prompt has to be pinned. A new prompt that
+production does not send yet has no pin to give, so it is named in `evaluation_only` (v1-e09-t46):
+
+```yaml
+evaluation_only: [card.extend]
+```
+
+* **A name on the list needs no pin,** in any of its versions. A locked prompt that is neither pinned nor listed still fails
+  `test_promotion_manifest.py`.
+* **It cannot be pinned as well.** The manifest is refused, because production sends what is pinned.
+* **The lock must hold it.** A misspelt name fails.
+* **`PromptRegistry.get(prompt_id, PROMOTED)` refuses it,** as it does any prompt with no pin.
+* **The `prompt-promotion` check does not read the list.** Adding a name moves nothing in production, so the check compares
+  nothing and names nothing. A copy of the file on `main` without the key is read as before.
+* **Adding a name needs the PM's ruling,** and a test holds the committed list. Promoting the prompt is a pin, and the same
+  pull request takes its name off the list.
 
 ## Making the candidate's report
 

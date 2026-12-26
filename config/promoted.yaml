@@ -20,10 +20,16 @@
 # compares two versions, so it reaches main in a promotion that changes no card pin, route or repair prompt:
 # the runbook's "Moving the baseline to a new golden set".
 #
+# evaluation_only names each prompt that is released only so that an evaluation can record it. No production
+# call sends it and no class pins it. card.extend is v1-e09-t46's second look at a cut, listed by the PM's
+# ruling of 2026-12-25. Promoting one is a pin, and takes its name off this list.
+#
 # Classes without a golden evaluation are pinned here and gated by name only: the check names each
 # change in its summary and passes it.
 
 format: 1
+
+evaluation_only: [card.extend]
 
 task_classes:
   complex_reasoning:

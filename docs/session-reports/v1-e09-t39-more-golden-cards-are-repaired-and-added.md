@@ -28,7 +28,7 @@ No model was called.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end | Recorded below before any fixture changed (`dbbb259`). `ld-013`'s tag and the 14 questioned cards were answered later the same day. Open: the type of `ld-0e49455ef4`, if its page can be saved |
+| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end | Recorded below before any fixture changed (`dbbb259`). `ld-013`'s tag and the 14 questioned cards were answered later the same day. The type of the two open cards was answered too |
 | ac2: the repairs and cards are in the next version, and the tests pass | NOT RUN | The eight repairs are in. The new cards wait |
 | ac3: the rescored figures and the recordings needed are in `docs/data` | NOT RUN | Waits for version 3 |
 | Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | NOT RUN | `pytest tests/golden tests/evals/card_spans tests/evals/cites` → 4 failed, 1292 passed; one of the four was then mended and its file passes. The three left hold the committed cards to the listed version, which is still 2 |
@@ -137,9 +137,9 @@ file, and one frozen byte changed.
 | `policy-2bcb13d1cf` | answers | saved | yes |
 | `ld-1dc56bb5bd` | impact | saved | not yet: the card holds a "read more" link from the website |
 | `ld-4b1b2f9cb5` | link | saved | not yet: the card holds two sign-up lines from the website |
-| `ld-0e49455ef4` | kritik or answers | the server answered 500 | one retry |
-| `ld-597ce17ea6` | link | 33 characters extracted | one retry, unlikely to help |
-| `ld-90da7f5266` | kritik or answers | blocked, 403 | no |
+| `ld-0e49455ef4` | answers | the server answered 500, twice | no |
+| `ld-597ce17ea6` | link | 33 characters extracted, twice | no |
+| `ld-90da7f5266` | answers | blocked, 403 | no |
 | `pf-5bf7ae539d` | uniqueness | paywalled | no |
 | `policy-373aac0bc8` | answers | paywalled | no |
 
@@ -154,10 +154,12 @@ out of the middle of a card.
 | link and impact, 1 | none | `ld-1d4a434ac3` |
 | link and impact, 3, if the website lines may come out | `ld-1dc56bb5bd` | `ld-1d4a434ac3`, `ld-4b1b2f9cb5` |
 | answers, 1 | none | `policy-2bcb13d1cf` |
-| kritik, 1, if the retry works | none | `ld-0e49455ef4` |
 
-With `pf-027`, dev has three uniqueness cards and held-out has four. If the coach calls `ld-0e49455ef4` an
-answers card, the two answers cards are split together: `policy-2bcb13d1cf` held-out and `ld-0e49455ef4` dev.
+With `pf-027`, dev has three uniqueness cards and held-out has four.
+
+The coach's ruling on the two open types, 2026-12-26: `ld-0e49455ef4` and `ld-90da7f5266` are a kritik aff's
+answers to the negative's kritiks, so they are answers cards. Neither page could be saved, so neither joins, and
+version 3 has no kritik card.
 
 ### New cards
 
@@ -173,8 +175,8 @@ The split below is the one first proposed. The one after the fetch is above.
 | `policy-7fb8fbd7bf` | uniqueness | dev |
 | `policy-2ddb7f8a6c` | uniqueness | dev |
 | `pf-5bf7ae539d` | uniqueness | dev |
-| `ld-90da7f5266` | kritik or answers (open) | held-out |
-| `ld-0e49455ef4` | kritik or answers (open) | dev |
+| `ld-90da7f5266` | answers, by the coach's later ruling | held-out |
+| `ld-0e49455ef4` | answers, by the coach's later ruling | dev |
 | `ld-1dc56bb5bd` | impact | held-out |
 | `ld-1d4a434ac3` | link | dev |
 | `ld-4b1b2f9cb5` | link | dev |
@@ -198,8 +200,7 @@ the likeliest to drop out, judging by the site.
 ### Recordings version 3 needs
 
 **After the fetch:** 9 cards, the three with a new tag and 6 new. That is about $1.62 for dev's state and $1.84
-for prod's, three samples each. It rises to 12 cards, $2.16 and $2.45, if the two "not yet" cards and one retry
-come in. What follows is the estimate for all 16.
+for prod's, three samples each. It rises to 11 cards, $1.98 and $2.24, if the two "not yet" cards come in. What follows is the estimate for all 16.
 
 Sixteen cards: the three with a new tag (`ld-003`, `ld-013`, `pf-022`) and the 13 new ones. `pf-010`,
 `ld-016`, `ld-017`, `pf-026` and `pf-001` change labels only and are scored again from saved answers.
@@ -219,15 +220,7 @@ about $3.67 on top.
 
 ## Operator follow-ups
 
-**1. Try the two failed pages once more.** Under a minute, and the links are outside the repository.
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
-G=${HOME}/Documents/debate/golden-cards-version-3
-grep -E '^(ld-0e49455ef4|ld-597ce17ea6)' ${G}/pages-to-fetch.tsv | while IFS=$'\t' read -r id link; do env -u DEBATE_STORAGE__DATA_DIR DEBATE_ENV=dev .venv/bin/debate-research fetch "${link}" --json > ${G}/fetches/${id}.json < /dev/null; echo "${id} exit $?"; done
-```
-
-`exit 0` is a saved page. `exit 3` again means the card is dropped.
+**1. The coach's answer** on taking the pasted website lines out of `ld-1dc56bb5bd` and `ld-4b1b2f9cb5`.
 
 **2. The name review,** after the PM's ruling: `import_golden_card.py import` asks for each card in the
 terminal.

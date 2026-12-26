@@ -6,62 +6,280 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml`](../../plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t69-a-report-says-what-each-position-argues` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL (ac3 waits for the operator's read-only block) |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+A landscape report now says in one line what each position argues: `What it argues: <the position's
+description>`. In `report.md` the line is once under the position's first heading; in the school view it
+opens the position's page. The text comes from the taxonomy the report was counted with, and nothing else
+in the bundle changes, the CSVs included. The bundle scan reads every new line, and a school named in a
+description stops the publish.
+
+**ac3 is open**, so the Goal stays `InProgress`. Its operator block is below, for the PM to read before
+the coach runs it.
+
+**The PM should look first at three things:**
+
+1. **The scan had a gap, now closed.** It reads `schools.md` for file paths only, because that file names
+   schools on purpose. A CP, topicality or theory position can have its line in `schools.md` alone, so a
+   school named there would have been published. That line is now read for every name.
+2. **The first weekly run with these lines may be held.** Every line is new to the scan, so an ordinary
+   word or acronym in a description that is also a caselist's team code, school or tournament is a hit no
+   acceptance covers. I can't count those from here (question 1 under Follow-up work).
+3. **20 descriptions read badly to a debater**, listed below for the coach. None was changed.
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `a-report-says-what-each-position-argues` (Position lines) | Done | Its command passes: 398 passed. ac3's real figure waits for the operator |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1: each position entry in `report.md` and each position page carries its description once, one without a description carries no line, nothing else changes, by tests shown failing first | PASS | `test_render_position_lines.py`, 3 tests. Red before the code: **3 failed**, each at its assertion (no line in `report.md`, none on a page, `report.md` unchanged). Then **3 passed**. The first test removes only the new lines from the new bundle and gets the old one, all eight files, byte for byte |
+| ac2: the scan reads the new lines, and a planted school name stops the publish, by a test shown failing first | PASS | `test_a_school_named_in_a_positions_description_stops_the_publish`, 2 cases. Red before the code: **2 failed**. Red again with the lines printed and the scan as it was: **2 failed**, the CP case with no hit at all. Then **2 passed**: refused with `SCAN_HITS_NOT_ACCEPTED`, and the bucket empty |
+| ac3: the bytes added to the newest policy report and its heaviest page, within the budget | NOT RUN | No session can read the bucket. The made-up figures are below, and the operator block is under Operator follow-ups |
+| Node: `pytest packages/debate_core/tests -k "landscape and (render or report or scan)"` | PASS | `hard_stop.py 115 .venv/bin/python -m pytest -n 4 -q …` → **398 passed** in 36.5 s |
+| An older stored report renders as it does now | PASS | `test_landscape_pages_golden.py` passes. No golden page or golden bundle file changed, and `pages.py` was not touched |
+
+**Other checks.** The affected set, once, after the last code change: `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` → 358 of 944 test files, **10,493 passed**, then **45 slow tests passed**, exit 0. It left 61 files (585 tests, `tests/smoke` and `bucket_mode`) to the pull request's CI; I changed none of them. `ruff check` and `ruff format --check` on the whole
+repository, `pyright packages/debate_core` (0 errors), `lint-imports` (every contract kept) and
+`scripts/validate_specs.py` pass.
+
+## Where the line goes in report.md
+
+Every place `report.md` gives a position a heading of its own, in the order it prints them:
+
+| Place | Heading | Kinds |
+|---|---|---|
+| Impact cards, under each kind's table, on whichever side the position is | `**Label** (id)`, with or without a labelled card | Advantages, DAs |
+| Advantages by affirmative | `### Label (id)`, or `####` for a mechanism | Affs whose assigned rounds read an advantage |
+| Counterplan texts | `**Label** (id)` | CPs with a quoted text |
+| Kritik alternatives | `**Label** (id)` | Ks with a quoted alternative |
+| Roles of the ballot | `**Label** (id)` | Ks with a quoted role of the ballot |
+| Counterplan planks | `**Label** (id)` | CPs with a plank |
+
+A position with several headings has the line at the first: a K with an alternative and a role of the
+ballot has it under the alternative, and a CP with a text and planks under the text.
+
+**Kritikal affirmatives** is a section heading, not a position's entry, so I left it alone. Its first
+sentence already defines the kind, and `v1-e32-t68` works there. `kritikal-aff` gets the line if it has an
+entry under Advantages by affirmative, and always on its page.
+
+**Positions with only a table row** get their line on their page in the school view and no new heading:
+
+| Topic (with the generic positions merged in) | Kinds that never have a heading | Positions |
+|---|---|---|
+| Policy, NHI | Topicality 8, theory 7 | 15 of 106 |
+| LD, de-extinction | Contentions 9, criteria 3, topicality 1, aff 1 | 14 of 17 |
+| LD, military AI | Criteria 5, topicality 3, theory 2, contention 1 | 11 of 51 |
+
+De-extinction's one aff has none because its taxonomy has no advantage, so the report has no Advantages by
+affirmative section. On that topic only `plants-pic` and the two Ks can have the line in `report.md`. In a
+given week, an aff with no advantage read, a CP with no text or plank shown, and a K with no alternative
+or role of the ballot shown are also rows only.
+
+## The bytes added, on made-up bundles
+
+Invented schools, teams, tags and texts, counted against the real taxonomies with every position read, so
+each figure is close to the most the lines can add. The Policy bundle has 185 schools, 564 teams, about
+15,400 round lines and 355 rows on its largest position page.
+
+| Topic | Added to `report.md` | Added to `schools.md` |
+|---|---|---|
+| Policy, NHI | 8,706 bytes, 80 lines | 10,206 bytes, 94 lines |
+| LD, military AI | 3,492 bytes, 40 lines | 4,449 bytes, 51 lines |
+| LD, de-extinction | 282 bytes, 3 lines | 1,643 bytes, 17 lines |
+
+Heaviest page of each kind on the Policy bundle, with the 28,672 bytes allowed for the frame, against the
+budget of 153,600:
+
+| Page | Without the lines | With them |
+|---|---|---|
+| Report, Negative part | 130,944 | 136,790 |
+| Report, Affirmative part | 81,754 | 85,094 |
+| Position | 118,635 | 118,761 |
+| School, team, front page of the view, Neither side | 57,876 or less | the same |
+
+A position page gains one line, at most about 230 bytes. The page to watch is the report's Negative part.
+The made-up one is heavy on purpose: every CP and K shows its full set of texts.
+
+## For the coach: descriptions that would read badly to a debater
+
+I read all 172. Nothing here is changed. Any wording you approve is a taxonomy change of its own.
+
+| Position | File | Today's words | Suggested | Why |
+|---|---|---|---|---|
+| `generic-k` | `generic` | A card clearly related to a kritik that does not fall under any of the named kritiks in this list. | A kritik other than the ones this report names on their own. | Speaks of a card and "this list", which a debater can't see |
+| `generic-theory` | `generic` | A theory argument about the rules of debate that fits no listed theory position, read by either side. | A theory argument about the rules of debate, other than the ones this report names on their own. | Same: "no listed theory position" |
+| `colonialism-k` | `generic` | The affirmative reproduces colonial relations between nations or peoples, beyond the settler state. | The affirmative reproduces colonial relations between nations or peoples. | "Beyond the settler state" is there to separate two positions, not to explain one |
+| `trade` | `ld-2026-nov-dec-de-extinction` | Trade advantage which likely indicates that de-extinction efforts result in animal trade. | De-extinction leads to a trade in the animals it brings back. | A guess about how the heading is used ("likely indicates"), not a claim |
+| `jurassic-park-aff` | `ld-2026-nov-dec-de-extinction` | A Jurassic Park aff about the negative effects of de-extinction. | Bringing back extinct species has harmful effects, argued through Jurassic Park. | Repeats the name and says what the case is about, not what it claims |
+| `woolly-mammoth` | `ld-2026-nov-dec-de-extinction` | The woolly mammoth case for de-extinction, such as restoring tundra grassland. | Bringing back the woolly mammoth does good, such as restoring tundra grassland. | No claim: "the woolly mammoth case for de-extinction" |
+| `psychoanalysis-k` | `ld-2026-nov-dec-de-extinction` | The wish to undo extinction is driven by desire, read through psychoanalysis; the alternative is psychoanalysis. | The wish to undo extinction is driven by desire; the alternative is psychoanalysis. | Says psychoanalysis twice |
+| `korsgaard` | `ld-2026-nov-dec-de-extinction` | Korsgaard's constitutivist ethics as the standard, read on this topic by both sides. | Korsgaard's constitutivist ethics is the standard the round is weighed by. | "Read on this topic by both sides" is a filing note |
+| `buddhism` | `ld-2027-jan-feb-military-ai` | A Buddhist ethic of interdependence, read by both sides. | A Buddhist ethic of interdependence is the standard the round is weighed by. | "Read by both sides" is a filing note |
+| `palestine-aff` | `ld-2027-jan-feb-military-ai` | A case about AI targeting in Gaza. | AI targeting in Gaza shows that offensive military AI is immoral. | Names a subject, not a claim. Please check this is what the case argues |
+| `single-payer-aff` | `policy-2026-27-nhi` | A plan for one public insurer that pays for everyone's care, with no narrower mechanism named. | A plan for one public insurer that pays for everyone's care. | "No narrower mechanism named" is the rule for filing a round here |
+| `nhi-aff` | `policy-2026-27-nhi` | A plan that enacts the resolution's national health insurance as worded, with no narrower mechanism. | A plan that enacts national health insurance in the resolution's own words. | Same filing rule |
+| `kritikal-aff` | `policy-2026-27-nhi` | An affirmative with a role of the ballot, an advocacy statement or a method and no plan text. | An affirmative that defends an advocacy or a method instead of a plan. | Reads as the test for finding one |
+| `health-profiteering-advantage` | `policy-2026-27-nhi` | The plan ends profiteering in health care, read against teams that run the capitalism kritik. | The plan ends profiteering in health care. | Who to read it against is advice, not the claim |
+| `pharma-advantage` | `policy-2026-27-nhi` | The plan lowers drug prices or changes the drug industry, as a benefit of the plan. | The plan lowers drug prices or changes the drug industry for the better. | "As a benefit of the plan" says nothing |
+| `access-advantage` | `policy-2026-27-nhi` | The plan improves access to care, such as rural hospitals, clinics and providers. | The plan improves access to care, for example at rural hospitals and clinics. | "Access to care, such as rural hospitals" does not follow |
+| `ai-da` | `policy-2026-27-nhi` | A politics-style DA: passing the plan costs the political capital or floor time Congress needs for AI regulation. | Passing the plan costs the political capital or floor time Congress needs for AI regulation. | "A politics-style DA" is a label, not the claim |
+| `trump-k` | `policy-2026-27-nhi` | The affirmative's faith in a return to normal after Trump is the link: the US is consolidating into competitive authoritarianism, so clinging to the old system's rules is a catastrophic failure to plan. | Expecting a return to normal after Trump ignores that the US is becoming a competitive authoritarian state, so relying on the old system's rules is a failure to plan. | The longest, at 202 characters, and it explains its own link |
+| `prescription-drug-coverage-aff` | `policy-2026-27-nhi` | A single payer plan centred on covering prescription drugs. | A single payer plan focused on covering prescription drugs. | British spelling ("centred") |
+| `growth-advantage` | `policy-2026-27-nhi` | The plan raises the rate of economic growth, through productivity, entrepreneurship or labour mobility. | The plan raises the rate of economic growth, through productivity, entrepreneurship or labor mobility. | British spelling ("labour") |
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+- `debate_core/domain`: `Position.description`'s field text corrected; `LandscapeReport` carries
+  `position_descriptions`, by id.
+- `debate_core/application`: the report service fills it from the taxonomy it counted with; the bundle
+  scan reads the new lines in `schools.md` for every name.
+- `debate_core/arguments/landscape/render.py`: the lines.
+- `docs/guides/landscape-taxonomy.md`: a section, "What each position argues", and the field's row.
+- Tests: one new file, and one test in `test_landscape_run.py`.
 
 ## Tests added and removed
 
-<!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying
-why. Evidence text, removals, access control and spending limits keep their thorough tests. -->
-
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| | | |
+| 4 functions, 5 cases | 0 | about 1.5 |
+
+A mutant that repeats the line at every heading fails the "once, under its first heading" test.
 
 ## Deviations from the spec
 
-None.
+1. **The scan is not where the PM's list says.** `arguments/landscape/scan_hits.py` is the model stage's
+   name scan. The bundle's is `application/landscape_scan.py`, and that is the one changed.
+2. **The text is on the report, by position id, not on the position rows.** A CP can have quoted texts and
+   no row, and an aff can have a heading through its mechanism's rounds and no row. A field on the row
+   would have left both without a line. The test covers both.
+
+The PM's other findings held: 172 descriptions, none empty, the longest 202 characters (`trump-k`), and no
+position deprecated.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+- The line's opening words, `What it argues: `, are the same in both files. The scan knows the line in
+  `schools.md` by them, and no other line of that file opens with them.
+- No line in `report.md` explains the new lines, since nothing else in the bundle may change. The guide
+  says the sentence is the platform's own.
+
+**When it shows.** The lines reach the website only after a new weekly run image is built and applied. Dev
+runs `v1.2.0-dev.42` now, which does not hold this. No image is asked for here. Published reports are not
+made again.
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
+**For the PM to read before the coach runs it (ac3).** The block reads the two stored files of hspolicy26,
+2026-12-15, from the dev bucket into memory, adds the lines there, and measures the pages with the
+website's own code. It prints three lines: the bytes added, the heaviest page by kind (never its name) and
+the budget. It writes nothing to the bucket or the disk. It stops on a Wednesday, on a failed sign-in or
+read, and if the stored report was counted with another taxonomy version than this checkout's. Run here
+against a stand-in for `aws` and the made-up Policy bundle, it took 8 seconds and printed the figures
+above, and its added lines equalled the renderer's byte for byte.
 
-None.
+**Operator command** (expected runtime under a minute, after the sign-in)
+Where: your Mac, in a new terminal window
+```bash
+WORKTREE="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e32-t69-a-report-says-what-each-position-argues"
+if [ "$(date +%u)" = 3 ]; then echo "STOP: it is Wednesday, the cloud run's day"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif ! cd "$WORKTREE"; then echo "STOP: no worktree at ${WORKTREE}"; elif ! aws sso login --profile debate-dev-evidence; then echo "STOP: the sign-in failed"; else .venv/bin/python - <<'PY'
+import re
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+
+
+def stop(why):
+    print(f"STOP: {why}")
+    sys.exit(1)
+
+
+sys.excepthook = lambda kind, *_: print(f"STOP: {kind.__name__}")
+
+from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.arguments.landscape.pages import render_report
+from debate_core.arguments.landscape.render import ARGUES_LEAD, _argues_lines
+from debate_core.domain.landscape_pages import PAGE_BUDGET, PAGE_FRAME_ALLOWANCE
+from debate_core.integrations.landscape.yaml_taxonomy_repository import YamlTaxonomyRepository
+
+IN_REPORT = re.compile(r"(?:\*\*|#{3,4} ).*?\(`([a-z0-9-]+)`\)(?:: no labelled impact card\.|, a mechanism of .*)?(?:\*\*)?")
+IN_SCHOOLS = re.compile(r"#### `([a-z0-9-]+)`")
+
+
+def stored(name):
+    key = f"s3://debate-dev-evidence-a7508de8/reports/landscape/hspolicy26/2026-12-15/{name}"
+    read = subprocess.run(
+        ["aws", "s3", "cp", "--only-show-errors", "--profile", "debate-dev-evidence", key, "-"],
+        capture_output=True,
+    )
+    if read.returncode or not read.stdout:
+        stop(f"{name} could not be read")
+    return read.stdout.decode("utf-8")
+
+
+def with_lines(text, heading, described):
+    waiting, out, due = dict(described), [], None
+    for line in text.split("\n"):
+        out.append(line)
+        if due is not None:
+            out += _argues_lines(due)
+            due = None
+        elif found := heading.fullmatch(line):
+            due = waiting.pop(found[1], None)
+    return "\n".join(out)
+
+
+def pages(report, schools):
+    shown = render_report(report, "hspolicy26")
+    sizes = [("report front page", len(shown.front_html.encode()) + PAGE_FRAME_ALLOWANCE)]
+    sizes += [("report part", len(one.body_html.encode()) + PAGE_FRAME_ALLOWANCE) for one in shown.parts]
+    sizes += [(one.kind.value, one.bytes) for one in measure_school_view(schools, "hspolicy26").pages]
+    return max(sizes, key=lambda one: one[1])
+
+
+def measure(report, schools):
+    resolved = YamlTaxonomyRepository.load(Path("config/landscape")).resolve("hspolicy26", date(2026, 12, 15))
+    taxonomy = resolved.taxonomy
+    for fact in (f"| Topic | {taxonomy.topic_id} |", f"| Taxonomy version | {taxonomy.taxonomy_version} |"):
+        if fact not in report.split("\n"):
+            stop("the stored report was counted with another taxonomy than this checkout's")
+    if any(line.startswith(ARGUES_LEAD) for line in f"{report}\n{schools}".split("\n")):
+        stop("the stored report has the lines already")
+    described = {one.id: one.description for one in taxonomy.active_positions if one.description.strip()}
+    new_report = with_lines(report, IN_REPORT, described)
+    new_schools = with_lines(schools, IN_SCHOOLS, described)
+    added = [len(new.encode()) - len(old.encode()) for new, old in ((new_report, report), (new_schools, schools))]
+    if not all(added):
+        stop("no line was added, so the stored report is not in the shape expected")
+    before, after = pages(report, schools), pages(new_report, new_schools)
+    print(f"bytes added: report.md {added[0]:,}, schools.md {added[1]:,}")
+    print(f"heaviest page: a {after[0]} page, {after[1]:,} bytes with the lines, {before[1]:,} without")
+    print(f"page budget: {PAGE_BUDGET:,} bytes, {'kept' if after[1] < PAGE_BUDGET else 'PASSED'}")
+
+
+measure(stored("report.md"), stored("schools.md"))
+PY
+fi
+```
+Success looks like three lines, `bytes added`, `heaviest page` and `page budget … kept`. Send the PM all
+three. On a line starting `STOP`, send that instead.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
+1. **Question for the PM: count the likely scan hits before the image is built?** A read-only block could
+   print, for each caselist, only how many of the new lines hold a team code, school or tournament, with no
+   name. I recommend it, because the alternative is finding out from a held weekly report. It is not in the
+   block above, which prints only what you listed.
+2. **The coach's wordings above** would be one taxonomy change. The descriptions are also in the model
+   stage's prompt, so that task should check what a new wording does to its recorded answers.
 
-None.
 
 ## PM review
 

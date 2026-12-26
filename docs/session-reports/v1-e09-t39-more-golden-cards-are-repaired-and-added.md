@@ -18,9 +18,9 @@ Saved answers are scored again for the five cards whose labels alone changed, an
 by the guard: about $1.52 for dev's state on the dev split and $2.20 to $2.70 for prod's, three samples each. The PM approved both, with
 their caps, and ruled that they belong to this task.
 
-**The session stopped for the PM on 2026-12-26: cards that are already public may carry a person's name or a cutter's mark in their
-cites.** See [the cite check](#the-cite-check-the-pm-asked-for). The Goal stays InProgress. This branch does not merge until
-`v1-e09-t58`'s six answers on version 2 are recorded, and the PM says when.
+**The task waits for the coach's two recordings.** The Goal stays InProgress. This branch merges only when the PM says, after `v1-e09-t58`'s six answers
+on version 2 are recorded and the next promotion to `main` has merged. [The cite check](#the-cite-check-the-pm-asked-for) found 12 public cites with a cutter's mark,
+which a separate pull request takes out.
 
 ## Plan nodes
 
@@ -169,13 +169,24 @@ The PM's rulings on `b138d68`, 2026-12-26:
 14. The importer's rule for marks goes to another task. Every cite in the golden cards is checked first, and a mark found in a public card
     stops the session.
 
-**Scores of dev's state on version 3's held-out cards that were made before ruling 11:**
+The PM's rulings on the stop, 2026-12-26:
 
-* **`pf-001`, three saved answers.** I scored them for the labels' effect, and the three rows were in `docs/data` from `7621761` to `b138d68`. I had seen
-  them. They are out of the page now, but not out of the branch's history, which has not been pushed.
-* **All 15 held-out cards, in files nobody has opened.** My price rehearsals ran `--split all` with a stand-in for the model, and the script scored the
-  whole run. The saved answers for the unchanged cards are real, and those for the new ones are not. The files are in four folders in this session's scratch
-  folder, with one more file that holds the `pf-001` rows for every report. None is in the repository.
+15. The 12 cites come out in a pull request of their own to dev, with the importer's rule widened there. This branch takes the fix in when it syncs, and
+    checks then that version 3 lists the same digests.
+16. The coach runs both recording blocks now.
+17. The scores named below are deleted, and the commits that held three of them are rewritten.
+18. This branch merges only after `v1-e09-t58`'s six answers are recorded and the next promotion from dev to main has merged. `main` pins card.markup
+    1.1.0 and dev pins 2.0.0, and the gate cannot compare that change once version 3 is on dev.
+
+**This session saw three `pf-001` rows: dev's state, scored on version 3's label.** I made them for the labels' effect, before ruling 11. `v1-e09-t63` is
+run by a different session. What was done about them, and about the other scores of dev's state on version 3's held-out cards:
+
+* **The rows are gone from the branch.** `ls-remote`, GitHub's pull requests and GitHub's own lookup of the three commits all showed that the branch had never been
+  pushed. Then I took the rows, and nothing else, out of each commit that held them. The tree at the tip is the same before and after (`b005957321f5`), and none of
+  the branch's 17 commits holds a row. `7621761` is now `5d1d53a`, `b138d68` is `d77645b` and `5c32847` is `070aa50`.
+* **My price rehearsals had scored all 15 held-out cards,** in four scratch folders. They are deleted, and nobody opened them. The scratch file with `pf-001`'s rows
+  is deleted too.
+* **From now on a price rehearsal never scores a held-out card.** Dev's price was taken again on the dev split alone.
 
 ### The cite check the PM asked for
 
@@ -186,7 +197,7 @@ A script read all 48 cites in the two golden sets, in both files that hold each 
   `pf-008`, `pf-010`, `pf-011`, `pf-026`, `pf-027`, `pf-035` and `policy-015`. In `ld-009`, `pf-004`, `pf-011`, `pf-026` and `pf-027` the word is in the computer's
   list of names, though `ld-009`'s is an ordinary word too. `pf-008`'s stands behind `//`, the team's own form for a mark, and is longer than the importer's rule looks for.
 * **Two more to look at:** `pf-021` has two lower-case letters inside its closing bracket, and `pf-024` has a symbol there.
-* **Only the coach can say what each one is.** I judged them by shape and by word lists.
+* **All 12 are cutters' marks.** I had only shapes and word lists; the PM read the 12 cites on 2026-12-26.
 * **No score depends on a cite,** so correcting one changes neither version 3's digest nor a recording.
 
 ### What is built
@@ -428,8 +439,7 @@ The PM decides whether they become spec changes or new tasks. -->
 
 * **`main`'s baseline and floors must move to version 3 before the next card change is promoted,** by the promotion runbook's own steps. The floors are the PM's
   to set, after prod's samples are read.
-* **The importer's mark rule misses a team mark after a comma.** Two of these cites had one, and only a reading of all eleven found
-  it. A small change to the rule, with a test, would catch the next one.
+* **The importer's mark rule misses several shapes of mark.** The PM's own pull request to dev widens it, and takes the 12 marks out.
 * **The spec on dev still says that `ld-016` ends at about 808 words,** and does not list `scripts` and `tests/scripts`. The PM is amending both.
 
 ## PM review

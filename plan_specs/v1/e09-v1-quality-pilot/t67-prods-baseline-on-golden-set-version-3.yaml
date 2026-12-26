@@ -1,0 +1,108 @@
+# TASK v1-e09-t67-prods-baseline-on-golden-set-version-3 - Prod's baseline and event floors move to version 3 of the golden set
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t67-prods-baseline-on-golden-set-version-3
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Prod's baseline and event floors move to version 3 of the golden set"
+spec:
+  # Filed by the PM, 2026-12-26, from v1-e09-t39's follow-up. v1-e09-t48 did the same for version 2.
+  description: >-
+    The promotion gate never compares two versions of the golden set. So once version 3 is on
+    dev, it refuses every change to a card prompt, route or repair prompt until main's baseline
+    and floors are version 3's. Follow docs/runbooks/prompt-promotion.md, "Moving the baseline
+    to a new golden set".
+    **Nothing is recorded here.** v1-e09-t39 records prod's state, card.select 1.1.0 and
+    card.markup 2.0.0 on config/model_routing.prod.yaml, on all 42 cases. The report named under
+    golden_evaluation.report is its **sample 1**, fixed here before any score is seen, so that
+    no sample is chosen for its scores. v1-e09-t39's report proposes the event floors, by the
+    rule that made the present ones (the baseline less 5 points, rounded down), and the PM rules
+    on them.
+    **What comes first.** The gate passes a new baseline only in a promotion that changes no
+    card, and only when the report matches main's own pins. Main still pins card.markup 1.1.0,
+    and dev pins 2.0.0 (v1-e09-t55). So **a promotion that carries v1-e09-t55's pin reaches main
+    while the golden set on dev is still version 2,** that is before v1-e09-t39 merges. If
+    version 3 were on dev first, that pin could not be compared, and this baseline could not
+    travel beside it. The session checks main's pins before anything else, and stops for the PM
+    if main does not hold them.
+    **What waits.** No other card change is on dev when this baseline is promoted: not the
+    second question of v1-e09-t58 pinned for prod, and no typed pin. Either travels before
+    version 3 or after this. The promotion needs the coach-approved label for its new floors,
+    and only the coach applies it. If the report has a refused, missing or unsupported card, the
+    gate refuses it, and the task comes back to the PM.
+  priority: 2
+  constraints:
+    packages:
+      - config
+      - tests/scripts
+      - docs/runbooks
+      - docs/data
+    forbidden:
+      - "A live model call"
+      - "A sample other than the first named as the baseline, or another one recorded for its scores"
+      - "A card pin, a route, the repair prompt or a prompt changed"
+      - "Event floors the PM has not ruled on"
+      - "A committed report edited"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t39-more-golden-cards-are-repaired-and-added
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        config/promoted.yaml names sample 1 of v1-e09-t39's recording of prod's state on all
+        42 cases, and main's pins match it.
+    - id: ac2
+      description: >-
+        The PM's event floors are in config/eval_thresholds.yaml with golden_set_version 3,
+        who ruled and the date, and the runbook's thresholds and baseline sections say
+        version 3.
+    - id: ac3
+      description: >-
+        The gate passes the promotion as a baseline-only one, and the report and floors are
+        on main (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t67-prods-baseline-on-golden-set-version-3-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Prod's baseline and floors are version 3's, so that a card change can be promoted again.
+  goalRef:
+    name: v1-e09-t67-prods-baseline-on-golden-set-version-3
+  graph:
+    nodes:
+      - id: prods-baseline-on-golden-set-version-3
+        kind: Task
+        name: Prod's version 3 baseline
+        description: >-
+          Prod's baseline and floors are version 3's, so that a card change can be
+          promoted again.
+        estimatedEffort: 2h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Prod's version 3 baseline checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, compare_evals]
+status:
+  phase: Pending

@@ -85,18 +85,33 @@ spec:
     first pull request that pins a typed version also rewords the two texts in settings.py that
     say prod selects with one version "whatever the card's type". v1-e09-t47 comes before any
     pin that guides kritik, and 1.4.0 does not guide it.
+    (PM ruling 2026-12-26, on v1-e42-t04.) **The downloaded file and Copy card are the same
+    card.** The code that writes the Word file puts a mark such as "[credentials unverified]"
+    inside the cite when a field is not confirmed, and Copy card has none. No web card's file
+    carries one today, because the worker writes no credentials yet; they would start with
+    v1-e42-t10. So this goes in before that task's cards do. The worker stops writing those
+    marks into a web card's Word file. The coach's command line cards keep them, and so does
+    every other file the tool writes. A card's banner, its status and the flags in its record do
+    not change, so what is not confirmed is still known.
+    **The card's page names each cite field that is not confirmed** instead, which v1-e42-t04
+    builds. It too shows nothing until v1-e42-t10. If that task finds that it needs something
+    from the worker for this, its report says what is missing, and this task supplies it. Both
+    are in place in an environment before any student has the grant there.
   priority: 2
   constraints:
     packages:
       - debate_workers
       - packages/debate_workers/tests
       - debate_core.application
+      # PM ruling, 2026-12-26: the Word file's cite marks are written here.
+      - debate_core.evidence
       - packages/debate_core/tests
       - docs/adr
       - docs/runbooks
     forbidden:
       - "A recording, or a prompt version, pin or route changed"
       - "A cap that refuses or shortens a long card"
+      - "The cite marks removed from the command line's cards, or a cite field's unverified flag dropped or changed"
       - "The budget of $0.75 a cut raised"
       - "A card type guessed by the model"
       - "A call sent off Bedrock that v1-e42-t14 does not allow"
@@ -142,6 +157,13 @@ spec:
         is refused before any model call and never cut with the untyped version, by tests
         shown failing first. If an untyped version passed instead, the report says so and
         this is not built.
+    - id: ac5
+      description: >-
+        A web card's Word file has the same cite as Copy card, with no "[... unverified]"
+        mark, when a cite field is not confirmed, by a test shown failing first. The same
+        card from the command line keeps its marks, its file unchanged, and the stored card
+        still says which fields are not confirmed. The report says what v1-e42-t04 asked
+        the worker for, or that it asked for nothing.
 status:
   phase: Pending
 ---

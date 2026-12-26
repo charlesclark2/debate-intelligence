@@ -15,7 +15,7 @@ coach approved are in. The coach confirmed the 14 questioned cards, so none leav
 
 Of the 13 pages for new cards, 8 were saved and 6 of those hold their card word for word. The PM then ruled one
 more short round for the coach, and a second new key in the repair tool. The key is built, the branch is on
-dev as of 2026-12-26, and **the build waits for the coach's 11 answers.** Version 3 is not listed, so three
+dev as of 2026-12-26, and **the build waits for the operator's fetch of 5 more pages.** Version 3 is not listed, so three
 tests fail on this branch and it cannot merge yet. No model was called.
 
 ## Plan nodes
@@ -153,6 +153,20 @@ The page is outside the repository. It has 11 questions: the exact lines for the
 from the kritik files (`ld-1bb06f5444`, `ld-db17368b84`, `policy-27ecacedbe`). I found no plain kritik card with a
 page that looks public outside the file and articles `v1-e09-t24` used.
 
+**The coach's answers, 2026-12-26:**
+
+| Card | Answer |
+|---|---|
+| `ld-1dc56bb5bd`, `ld-4b1b2f9cb5` | The exact website lines may come out |
+| `pf-487d16d2d9`, `ld-82055f7cdb` | Yes: the coach's cut, uniqueness, may be public |
+| `ld-044a486c9e` | No: not the coach's cut |
+| `ld-2b5e951cea`, `ld-cd4fe9f98e`, `ld-6cd555bf04` | No |
+| `ld-1bb06f5444`, `ld-db17368b84` | Yes: "a Kritik affirmative solvency card" |
+| `policy-27ecacedbe` | Yes: a "perm solvency card against a Settler Colonialism Kritik" |
+
+I read the last three as `kritik`, `kritik` and `answers`, by the set's own definitions, and have asked the coach to
+confirm. No label is written before that.
+
 ### The pages, fetched by the operator on 2026-12-26
 
 | Card | Kind | Page | Usable |
@@ -245,9 +259,17 @@ about $3.67 on top.
 
 ## Operator follow-ups
 
-**1. The coach's 11 answers.** Then the pages of the cards confirmed are fetched once.
+**1. The coach confirms the types** of `ld-1bb06f5444`, `ld-db17368b84` and `policy-27ecacedbe`.
 
-**2. The name review,** after the PM's ruling: `import_golden_card.py import` asks for each card in the
+**2. Save the five pages.** Live requests, under a minute.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
+G=${HOME}/Documents/debate/golden-cards-version-3
+while IFS=$'\t' read -r id link; do env -u DEBATE_STORAGE__DATA_DIR DEBATE_ENV=dev .venv/bin/debate-research fetch "${link}" --json > ${G}/fetches/${id}.json < /dev/null; echo "${id} exit $?"; done < ${G}/pages-to-fetch-round-2.tsv
+```
+
+**3. The name review,** after the PM's ruling: `import_golden_card.py import` asks for each card in the
 terminal.
 
 ## Follow-up work

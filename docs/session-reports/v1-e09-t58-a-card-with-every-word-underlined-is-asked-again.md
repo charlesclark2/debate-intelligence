@@ -15,13 +15,13 @@ comes back with every word underlined, the same model can now be asked once more
 profile sets it, and prod refuses it. The operator made the six calls, for about $0.10. The session made none.
 
 * **`policy-015` went from 100% underlined to 39%,** and **`pf-010` from 100% to 87%** in two answers of three. The third underlined every word again.
-* **Next are the coach's view of the two cards and the PM's ruling on dev.**
-
+* **The coach says yes to asking again.** They would read `policy-015`'s second answer as it is, and see no difference on `pf-010`.
+* **Next is the PM's ruling on dev.**
 * **`ld-009` is fixed without a call.** Its sample 4, scored again from saved answers, is what it was before the
   whole-sentence step: 67% underlined, precision 0.528, recall 0.536.
 * **With the check off nothing moves.** All 35 committed reports that replay from dev still reproduce.
 
-The phase stays `InProgress`: ac3 needs the coach and the PM, and ac4 comes after them.
+The phase stays `InProgress`: ac3 needs the PM's ruling on dev, and ac4 comes after it.
 
 ## The result: six second answers, 2026-12-26
 
@@ -61,6 +61,16 @@ Each second answer cost $0.014 on `policy-015` and $0.020 on `pf-010`, about $0.
 **The coach's page** is on the operator's Mac, because it holds the article text:
 `~/.debate-intelligence/t58-second-answers/coach-page/every-word-underlined-before-and-after.html`. For each card it shows the first answer, the second and the
 coach's own underlining of the same text, says which answer underlined everything again, and asks seven short questions.
+
+### The coach's answers, 2026-12-26
+
+| Question | `policy-015` | `pf-010` |
+|---|---|---|
+| Would you read the first answer's underlining in a round? | After light trimming | After light trimming |
+| Would you read the second answer's? | **As it is** | After light trimming |
+| Which would you rather a student got? | **The second** | No difference |
+
+"When every word of a card is underlined, should the tool ask the model once more?" **Yes.** They added no notes.
 
 ## What the PM approved
 
@@ -152,7 +162,7 @@ Prod's route and prompts, from the promoted report's 30 cards and the saved requ
 |---|---|---|
 | ac1: asked about once, for both formats; one word left is not asked; the first is delivered whole otherwise, and `cut` says so | PASS | `test_markup_every_word_underlined.py`, run before the code: 16 failed, 7 passed. Now 25 pass. `cut`'s row and JSON key: `test_a_card_still_wholly_underlined_after_the_second_question_is_written_and_says_so` |
 | ac2: the step is left off when it would fill the cut; a full answer is asked about first; `ld-009` scores as before the step; committed reports still replay | PASS | The same file, the [`ld-009` replay](#3-ld-009-sample-4-at-no-cost), and `--as-recorded` on every committed report that replays from dev: 35 of 35 reproduce |
-| ac3: wording and rule committed, six answers recorded and read once, the coach has seen both cards, the PM has ruled | NOT RUN | Partly done. The wording and rule were committed first, the six recorded, and the rule run once: passed. The coach has not seen the cards, and the PM has not ruled on dev |
+| ac3: wording and rule committed, six answers recorded and read once, the coach has seen both cards, the PM has ruled | NOT RUN | Partly done. The wording and rule were committed first, the six recorded, and the rule run once: passed. [The coach has answered on both cards](#the-coachs-answers-2026-12-26). The PM has not ruled on dev |
 | ac4: prod's report passes the gate with the saved answers reused, and the pin moves with it | NOT RUN | Comes after the PM's ruling on dev |
 | Node: `uv run pytest packages/debate_core/tests/application tests/evals/card_spans -k markup` | PASS | 400 passed in 36 s |
 
@@ -216,11 +226,8 @@ check itself, 5 the setting, 4 routes and prices, and 4 the command. The one rem
 ## Operator follow-ups
 
 * **Done, 2026-12-26:** the six recordings. The command is in this report at commit `b7a872b`.
-* **To do:** open the coach's page with the coach, and send the PM the text that its "Copy my answers" button copies. No sign-in is needed.
-
-```zsh
-open "${HOME}/.debate-intelligence/t58-second-answers/coach-page/every-word-underlined-before-and-after.html"
-```
+* **Done, 2026-12-26:** the coach's page, answered.
+* Nothing else until the PM rules on dev.
 
 ## Follow-up work
 

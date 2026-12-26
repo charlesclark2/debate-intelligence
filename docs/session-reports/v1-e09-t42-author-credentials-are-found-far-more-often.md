@@ -473,9 +473,18 @@ The Goal stays `InProgress`.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED (partial)
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-25
 
-**Notes:**
+**Notes:** Read at `e1d606d`, after a first reading at `146e5f9` that asked for fixes. Merge with `--partial`: only ac4's ten real cuts are open, and the Goal stays `InProgress`.
+
+* **No page I tried makes a cut hang.** The three lines that ran past 40 seconds now take about 0.1 s through the whole cite. I ran 34 more long, awkward inputs through the module and 31 of them through the cite. The slowest took 5 s (20,000 paragraphs that each open with a bio); an unlikely one, 40 mentions each followed by 1,200 characters of punctuation, took 2 to 5 s. No ordinary page has either shape, so neither blocks this.
+* **The caps are sensible.** 40 mentions in a paragraph, 100 of a work's names and 50 notes a page are far above what a real article has.
+* **Another person's role is refused in both shapes.** The rule cuts a passage short and keeps what the bio said before. It can lose a later credential, when a sentence between names somebody the author met or studied under, or says "that story". The report shows no loss on the 43 cards or the 120 dev sources, so this stands. The coach's ten cuts will show it as "none were found", or as a short credential, where the page states more.
+* **Still open, and accepted:** another person after "of" or "for", or someone unnamed, as the report says. "Quell covers Dana Pike. She is chief economist ..." also still passes. Only the prompt guards against these.
+* **pf-033** is explained, and the gold stays. The committed baseline gives 0.731 for quals and 0 for every integrity count, as the report says. I did not rerun the replay, because the saved pages and answers are on the coach's Mac.
+* **On a trial merge with dev at `c965bae`:** no conflict. The tests of `debate_core`'s application and retrieval code, the fetcher, `cut`, the cut worker and the cite eval pass, except one caselist test that fails in the PM's environment on dev alone too. The prompt gate gives the same answer with and without this branch, and prod's `cite.choose` does not move.
+
+**Next:** sync, merge `--partial`, then the coach's ten cuts on the dev build that merge makes. `v1-e09-t44` syncs after it.

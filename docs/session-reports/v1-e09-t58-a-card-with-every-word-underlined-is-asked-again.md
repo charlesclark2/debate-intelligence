@@ -17,8 +17,7 @@ it. No model was called.
 * **`ld-009` is fixed without a call.** Its sample 4, scored again from saved answers, is what it was before the
   whole-sentence step: 67% underlined, precision 0.528, recall 0.536.
 * **With the check off nothing moves.** All 35 committed reports that replay from dev still reproduce.
-* **The prompt is still a draft**, so the evaluation refuses to record with it. The PM's approval of the note is
-  what releases it.
+* **The prompt is released as 1.0.0** and locked, on the PM's approval of 2026-12-26. The operator's recording is next.
 
 The phase stays `InProgress`: ac3 needs the recording, the coach and the PM, and ac4 comes after them.
 
@@ -73,7 +72,7 @@ Six runs, one second question each, on Sonnet 4.6. Every first answer is reused.
 | **The cap asked for** | **$0.55** | **$3.30** |
 
 The worst case is all 16,384 output tokens on both calls, with ten long problems in the repair. The command is under
-[Operator follow-ups](#operator-follow-ups). It refuses to record until the prompt is released.
+[Operator follow-ups](#operator-follow-ups). Its six commands were run offline on the released prompt with a stand-in for the model: each finds its saved first answer and asks only `card.mark_again` 1.0.0.
 
 ### 5. A cut on the web, against its $0.75
 
@@ -90,14 +89,14 @@ Prod's route and prompts, from the promoted report's 30 cards and the saved requ
 * **With three articles in a job, an extra call can crowd out a later one.** That needs several fully underlined, dear cards in one job. The
   measured rate on prod's cuts is 1 card in 30.
 
-## Questions for the PM
+## The PM's rulings of 2026-12-26
 
-1. **May the note, the rule and the $0.55 cap stand?** I recommend yes to all three.
-2. **May `card.mark_again` join `evaluation_only` in `config/promoted.yaml`?** Releasing the prompt needs it there until it is pinned, and
-   each name on that list is a ruling. I recommend yes.
-3. **Before the web gets this: what if a job runs out of time during the second question?** The rulings name the budget and the
-   provider. A web job stops model calls at minute 14 with an error of its own, so the finished first card would be lost with it. I recommend
-   delivering the first card then too, as a small change with ac4. Nothing is affected today.
+1. **The note, the rule and the cap of $0.55 a run ($3.30 for the six) stand as written above.** None changes after the first recording.
+2. **`card.mark_again` is in `evaluation_only`** in `config/promoted.yaml`. No pin, named report or dev setting changed.
+3. **When a job's time runs out during the second question or its repair, the finished first card is delivered whole** and the coach is told that every word is
+   underlined. A web job stops model calls at minute 14 with an error of its own, and as built that error would lose the card. This is built with ac4, tests failing
+   first, and must be in before prod's pin or the web uses this prompt. It is not built yet.
+4. **The six are reported with each one's underlined share,** and any above 90% is named for the coach, since the rule passes an answer with a single word left.
 
 ## Plan nodes
 
@@ -136,7 +135,7 @@ Other checks:
 
 ## Files changed
 
-* **`prompts/card/mark_again.md`:** the note, as a draft.
+* **`prompts/card/mark_again.md`,** its lock, and `config/promoted.yaml`: the note, released, for the evaluation alone.
 * **`debate_core`:** the second question in `card_selection.py`; the every-word check in `underline_share.py`; the guard lets this one prompt answer in
   another prompt's schema; it and its repair take card.markup's route, in the router and the budget; the dev-only setting `models.card_mark_again_version`.
 * **`debate_cli`:** passes the setting on, and `cut` tells the coach with a table row and the JSON key `every_word_underlined`.
@@ -165,13 +164,13 @@ check itself, 5 the setting, 4 routes and prices, and 4 the command. The one rem
 * **"Every word" means every letter and digit of the cut.** A full stop or a dash left alone does not count as a word left without underlining.
 * **One switch turns on both halves.** With it off, a step that fills a cut still does, so the committed reports replay.
 * **A recording stops if the budget or the provider refuses a second question.** `cut` delivers the first card then, but a report of it would score an answer no model gave.
-* **`ld-009`'s new report is not committed.** It names the draft's version, and belongs with the recording once the note is approved.
+* **`ld-009`'s new report is not committed yet.** It belongs with the recording's reports.
 * **Golden set version 3 (`v1-e09-t39`) had not merged into dev** when I last checked, on 2026-12-26. The recording has to come before it does. `v1-e09-t66`, which cleaned 13 golden cites, had: it leaves the set at
   version 2 with the same digest, so it does not touch these answers.
 
 ## Operator follow-ups
 
-**Not before the PM approves and the session has committed the released prompt.** About three minutes. It needs the `debate-dev-bedrock` sign-in. Success is the last line, `SUCCESS: six second answers
+Approved by the PM on 2026-12-26, and ready to run. About three minutes. It needs the `debate-dev-bedrock` sign-in. Success is the last line, `SUCCESS: six second answers
 recorded`. Anything else goes back to the session as printed.
 
 ```zsh
@@ -204,7 +203,7 @@ After it, the session replays the six at no cost, runs the rule once, and makes 
 
 ## Follow-up work
 
-* **The question on the web and time** (question 3), with ac4.
+* **The first card when a web job runs out of time** (ruling 3), with ac4.
 * **Two more saved dev answers underline every word,** beside the three the spec names: `pf-022` on card.select 1.1.1's cuts, and `ld-009` in sample 4 of
   card.markup 2.2.0 on Sonnet 4.6. Neither pair is in use. They could be asked about later, at about $0.02 each.
 

@@ -20,6 +20,10 @@ passage, so its report says which cards were `asked`, and why its labels and not
 the card, one kind for each such end (`overruled`, by `OverruledNumber`'s names). A card in :data:`NEW_ENDS`
 is also counted against the coach's later ruling on where it ends, which no score reads.
 
+**A selection alone** (v1-e09-t56). With neither step, the run stops at `card.select`'s cut. Each row says how
+many passages the accepted answer named before they were joined (`passages_named`). A card whose answer and
+repair were both unusable is `refused`: it has no cut, so it scores nothing and is never left out.
+
 **The coach's own cuts.** Such a look can be given each card cut exactly where the coach cut it, in place of
 `card.select`'s cut (`from_the_coachs_cuts`). Every one is right already, so what it changes is harm.
 """
@@ -43,6 +47,7 @@ from tests.evals.card_spans.runner import (
 from tests.evals.card_spans.second_look_rule import CUTS_FORMAT
 
 from debate_core.application.card_selection import CardSelector, labels_what_it_passes
+from debate_core.application.model_errors import ModelOutputError
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.structured_output import REPAIR_PROMPT_ID, StructuredOutputGuard
 from debate_core.evidence.card_types import CardType
@@ -144,10 +149,85 @@ def _ending_at(coach: CoachMarks, end: int) -> CoachMarks:
     return CoachMarks(kept(coach.segments), kept(coach.underline), kept(coach.highlight))
 
 
-def _counted(text: str, coach: Any, numbered: NumberedSnapshot, cut: SelectedPassage) -> dict[str, int]:
+def _counted(
+    text: str, coach: Any, numbered: NumberedSnapshot, cut: SelectedPassage | None
+) -> dict[str, int]:
+    """`cut` counted against the coach's marks; None, a refused card's, holds nothing."""
+    if cut is None:
+        nothing = count_case(text, coach, None)
+        return {"words": 0, **{name: getattr(nothing, name) for name in CUT_COUNTS}}
     start, end = numbered.passage_range(cut)
     counts = count_case(text, coach, ModelMarks(((start, end),), (), (), ""))
     return {"words": len(text[start:end].split()), **{name: getattr(counts, name) for name in CUT_COUNTS}}
+
+
+def _selector(router: CountingRouter, registry: PromptRegistry, versions: PromptVersions) -> CardSelector:
+    return CardSelector(
+        StructuredOutputGuard(router, registry, repair_prompt_version=versions.repair),
+        select_version=versions.select,
+        extend_version=versions.extend,
+        trim_version=versions.trim,
+    )
+
+
+async def _select_alone(
+    group: CardGroup,
+    number: int,
+    split: str,
+    *,
+    router: CountingRouter,
+    registry: PromptRegistry,
+    snapshot_folder: Path,
+    pricing: ModelPricing | None,
+    versions: PromptVersions,
+    card_type: CardType | None,
+) -> dict[str, Any]:
+    """One card's cut by `card.select` and nothing after it."""
+    case = group.first
+    text = load_text(case, snapshot_folder)
+    snapshot, _, service = await snapshot_in_memory(
+        case, number, snapshot_folder / case.case_id, SequentialIdGenerator("CARD", start=number * 1000)
+    )
+    loaded, numbered = await service.load(snapshot), NumberedSnapshot(text)
+    first_call = len(router.calls)
+    cut: SelectedPassage | None = None
+    named, in_one_run = 0, True
+    try:
+        selected = await _selector(router, registry, versions).select(loaded, case.research_need, card_type)
+    except ModelOutputError:
+        pass
+    else:
+        answered, [cut] = router.selections[-1], selected.selection.passages
+        named = len(answered.passages)
+        in_one_run = one_unbroken_passage(selected.selection, answered, numbered)
+    calls = router.calls[first_call:]
+    new_end = NEW_ENDS.get(case.case_id)
+    said: dict[str, Any] = {}
+    if new_end is not None:
+        coach = _ending_at(case.coach, numbered.paragraph(new_end).end)
+        said["at_the_coachs_new_end"] = _counted(text.text, coach, numbered, cut)
+    return {
+        "case_ids": list(group.case_ids),
+        "event": case.event,
+        "source_type": case.source_type,
+        "split": split,
+        "cut": _counted(text.text, case.coach, numbered, cut),
+        **said,
+        "passages_named": named,
+        "refused": cut is None,
+        "one_passage": in_one_run,
+        **_spent(calls, pricing),
+    }
+
+
+def _spent(calls: Sequence[CallRecord], pricing: ModelPricing | None) -> dict[str, Any]:
+    return {
+        "calls": len(calls),
+        "repairs": sum(1 for call in calls if call.prompt_id == REPAIR_PROMPT_ID),
+        "input_tokens": known_sum([call.input_tokens for call in calls]),
+        "output_tokens": known_sum([call.output_tokens for call in calls]),
+        "cost_usd": cost_of(calls, pricing),
+    }
 
 
 async def _look(
@@ -168,12 +248,7 @@ async def _look(
     snapshot, _, service = await snapshot_in_memory(
         case, number, snapshot_folder / case.case_id, SequentialIdGenerator("CARD", start=number * 1000)
     )
-    selector = CardSelector(
-        StructuredOutputGuard(router, registry, repair_prompt_version=versions.repair),
-        select_version=versions.select,
-        extend_version=versions.extend,
-        trim_version=versions.trim,
-    )
+    selector = _selector(router, registry, versions)
     first_call = len(router.calls)
     loaded, numbered = await service.load(snapshot), NumberedSnapshot(text)
     trims = versions.trim is not None
@@ -219,11 +294,7 @@ async def _look(
         **said,
         "usable": look is None or look.metadata is not None,
         "one_passage": in_one_run(final, answered, numbered),
-        "calls": len(calls),
-        "repairs": sum(1 for call in calls if call.prompt_id == REPAIR_PROMPT_ID),
-        "input_tokens": known_sum([call.input_tokens for call in calls]),
-        "output_tokens": known_sum([call.output_tokens for call in calls]),
-        "cost_usd": cost_of(calls, pricing),
+        **_spent(calls, pricing),
     }
 
 
@@ -239,12 +310,29 @@ async def run_second_looks(
     card_types: Mapping[tuple[str, ...], CardType] | None = None,
     from_the_coachs_cuts: bool = False,
 ) -> tuple[list[dict[str, Any]], list[CallRecord]]:
-    """Cut every card in `groups` and look again at each cut, one card at a time; the report's rows, and
-    every call made. `from_the_coachs_cuts` looks at the coach's cut of each card and asks `card.select`
-    nothing. Raises as :func:`~tests.evals.card_spans.runner.run_groups` does."""
+    """Cut every card in `groups` and look again at each cut, one card at a time, or stop at the cut when
+    `versions` has no second step; the report's rows, and every call made. `from_the_coachs_cuts` looks at the
+    coach's cut of each card and asks `card.select` nothing.
+    Raises as :func:`~tests.evals.card_spans.runner.run_groups` does."""
     for group in groups:
         load_text(group.first, snapshot_folder)
     counting = CountingRouter(router)
+    if versions.extend is None and versions.trim is None:
+        alone = [
+            await _select_alone(
+                group,
+                number,
+                splits[group.first.case_id],
+                router=counting,
+                registry=registry,
+                snapshot_folder=snapshot_folder,
+                pricing=pricing,
+                versions=versions,
+                card_type=(card_types or {}).get(group.case_ids),
+            )
+            for number, group in enumerate(groups, start=1)
+        ]
+        return alone, counting.calls
     rows = [
         await _look(
             group,
@@ -264,7 +352,7 @@ async def run_second_looks(
 
 
 def cuts_report(rows: Sequence[Mapping[str, Any]], run: Mapping[str, Any], **made: Any) -> dict[str, Any]:
-    """The report `second_look_rule.py` or `trim_rule.py` reads. `made` is how: prompts, routes, models."""
+    """The report `second_look_rule.py` and later rules read. `made` is how: prompts, routes, models."""
 
     def total(name: str) -> Any:
         return known_sum([row[name] for row in rows])

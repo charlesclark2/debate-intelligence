@@ -87,10 +87,10 @@ cut as several passages.
 | `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0` | card.select only | 10 | 2 | record (reasons 2, 3) |
 | `card.select-1.0.0+card.markup-1.0.0__anthropic.claude-sonnet-4-6` | card.select, card.markup before t13 | 10 | 20 | record (reasons 1, 2, 3) |
 | `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6` (promoted by v1-e09-t11, on version 1) | card.select, card.markup before t13 | 2 | 16 | record (reasons 1, 2, 3) |
-| `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2` (`config/promoted.yaml`'s, v1-e09-t48) | card.select, card.markup since t13 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2` (prod's baseline until v1-e09-t55, v1-e09-t48) | card.select, card.markup since t13 | 0 | 0 | reproduces |
 | `card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-2` (the one-passage pair, v1-e09-t49) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (the same pair on all 30 cards, v1-e09-t49) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
-| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (card.markup 2.0.0 on prod's own cuts, v1-e09-t55) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (`config/promoted.yaml`'s: card.markup 2.0.0 on prod's own cuts, v1-e09-t55) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `…anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | 1 | 9 | record (reasons 1, 2, 3) |
 | `…anthropic.claude-sonnet-4-6__dev__replayed` | card.select, card.markup before t13 | 1 | 9 | record (reasons 1, 2, 3) |
 | `…anthropic.claude-sonnet-4-6__held-out` (snap-and-merge record) | card.select, card.markup before t13 | 1 | 7 | record (reasons 1, 2, 3) |

@@ -64,8 +64,8 @@ LOOK: Final = ("--extend-version", "1.0.0")
 CUTS: Final = (*LOOK, "--cuts-only")
 ONE_MODEL: Final = "anthropic.claude-sonnet-4-6__dev__sample-4"
 CUTS_STEM: Final = f"card.select-1.1.0+card.extend-1.0.0__{ONE_MODEL}__cuts"
-MARKED_STEM: Final = f"card.select-1.1.0+card.extend-1.0.0+card.markup-1.1.0__{ONE_MODEL}"
-BASELINE_STEM: Final = f"card.select-1.1.0+card.markup-1.1.0__{ONE_MODEL}"
+MARKED_STEM: Final = f"card.select-1.1.0+card.extend-1.0.0+card.markup-2.0.0__{ONE_MODEL}"
+BASELINE_STEM: Final = f"card.select-1.1.0+card.markup-2.0.0__{ONE_MODEL}"
 
 GOES_ON: Final = {"first_paragraph": 2, "last_paragraph": 3}
 """LD's cut is paragraph 2, so this lengthens it by one."""

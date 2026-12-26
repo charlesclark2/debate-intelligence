@@ -30,7 +30,7 @@ from tests.evals.card_spans.invented_corpus import (
     build_invented_world,
 )
 
-from debate_core.evidence.selection_contract import MarkupSuggestion
+from debate_core.evidence.labelled_markup_contract import LabelledMarkup
 
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -41,6 +41,8 @@ SELECTION_SCHEMA: Final = "d2012ad0437ec219d840e5c1c2ffb3ec80d5c2080f0b988329151
 """`CardSelection`'s schema as a repair carries it: unchanged since v1-e05-t06 (2026-10-25)."""
 MARKUP_SCHEMA_SINCE_T13: Final = "cb8da6363a675bc395f8d83aceead8674c3242b143adfa81d706e762e6e24007"
 """`MarkupSuggestion`'s schema as a repair carries it since v1-e09-t13 (`97363ab`, 2026-12-15)."""
+LABELLED_MARKUP_SCHEMA: Final = "df5e1bb631b6881181d1465d24eae945bd20732df65ab6ddb796979e972e5e0b"
+"""`LabelledMarkup`'s, the promoted card.markup 2.0.0's answer (v1-e09-t18), read off the recorded repairs."""
 MARKUP_SCHEMA_BEFORE_T13: Final = "c55a434a52fc27e1684afb38c985399f42505941d9c652a0ac339f0bddff74b3"
 """`MarkupSuggestion`'s schema as a repair carried it from v1-e05-t06 until v1-e09-t13."""
 
@@ -76,9 +78,9 @@ def test_a_run_whose_markup_was_repaired_records_the_schema_the_repair_carried(
 
     report = _report(world)
     assert _repairs(report) == {"ld-901": 0, "pf-901": 1}
-    assert report["run"].get("repair_schemas") == {"card.markup": MARKUP_SCHEMA_SINCE_T13}
+    assert report["run"].get("repair_schemas") == {"card.markup": LABELLED_MARKUP_SCHEMA}
     assert (
-        f"{DEV_STEM}: its repairs carried card.markup's answer schema {MARKUP_SCHEMA_SINCE_T13}"
+        f"{DEV_STEM}: its repairs carried card.markup's answer schema {LABELLED_MARKUP_SCHEMA}"
         in capsys.readouterr().out
     )
 
@@ -105,7 +107,7 @@ def test_a_run_that_repaired_both_prompts_records_both_schemas(tmp_path: Path) -
     report = _report(world)
     assert _repairs(report) == {"ld-901": 0, "pf-901": 2}
     assert report["run"].get("repair_schemas") == {
-        "card.markup": MARKUP_SCHEMA_SINCE_T13,
+        "card.markup": LABELLED_MARKUP_SCHEMA,
         "card.select": SELECTION_SCHEMA,
     }
 
@@ -130,7 +132,7 @@ def test_a_repair_whose_answer_was_refused_still_records_the_schema_it_carried(t
     report = _report(world)
     assert _repairs(report) == {"ld-901": 0, "pf-901": 1}
     assert report["aggregates"]["all"]["overall"]["refused"] == 1
-    assert report["run"].get("repair_schemas") == {"card.markup": MARKUP_SCHEMA_SINCE_T13}
+    assert report["run"].get("repair_schemas") == {"card.markup": LABELLED_MARKUP_SCHEMA}
 
 
 def test_a_run_with_no_repair_records_no_repair_schemas(
@@ -179,7 +181,7 @@ def test_a_report_whose_markup_repairs_carried_the_schema_before_t13_is_refused_
     assert f"{report} does not replay from this checkout" in err
     assert (
         f"its card.markup repairs carried the answer schema {MARKUP_SCHEMA_BEFORE_T13}, and this checkout's "
-        f"carry {MARKUP_SCHEMA_SINCE_T13}"
+        f"carry {LABELLED_MARKUP_SCHEMA}"
     ) in err
     assert not detail.exists(), "refused before the replay wrote its detail"
 
@@ -205,18 +207,18 @@ def test_a_schema_changed_since_the_recording_is_refused_before_the_replay_reach
     """A planted change to the markup answer's schema: v1-e09-t13's kind. Without the check the replay
     stops part-way, at its first markup repair, with MissingFixtureError."""
     world, report = _recorded(tmp_path, repair_markup=True)
-    unchanged = MarkupSuggestion.model_json_schema()
+    unchanged = LabelledMarkup.model_json_schema()
 
     def changed(*_: object, **__: object) -> dict[str, Any]:
         return {**unchanged, "description": "a markup answer, reworded"}
 
-    monkeypatch.setattr(MarkupSuggestion, "model_json_schema", changed)
+    monkeypatch.setattr(LabelledMarkup, "model_json_schema", changed)
     capsys.readouterr()
 
     assert harness.main(world.cli_arguments("--as-recorded", str(report))) == 2
     err = capsys.readouterr().err
     assert f"{report} does not replay from this checkout" in err
-    assert f"its card.markup repairs carried the answer schema {MARKUP_SCHEMA_SINCE_T13}" in err
+    assert f"its card.markup repairs carried the answer schema {LABELLED_MARKUP_SCHEMA}" in err
     assert "MissingFixtureError" not in err
 
 

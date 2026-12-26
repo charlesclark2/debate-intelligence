@@ -134,7 +134,7 @@ def test_a_cut_job_of_a_guided_card_type_selects_with_the_promoted_typed_version
     cut_world.queue(link=NEWS_PAGE, card_type=CardType.LINK)
 
     assert cut_world.run().state is CutState.DONE
-    assert [call.prompt for call in cut_world.bedrock.calls] == ["card.select@1.4.0", "card.markup@1.1.0"]
+    assert [call.prompt for call in cut_world.bedrock.calls] == ["card.select@1.4.0", "card.markup@2.0.0"]
 
 
 def test_a_cut_jobs_document_holds_the_card_its_manifest_names(cut_world: CutWorkerWorld) -> None:

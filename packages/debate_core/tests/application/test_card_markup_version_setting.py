@@ -2,8 +2,7 @@
 
 The PM's ruling (2026-12-15, Q7): a dev-only setting names the card.markup version, in v1-e09-t16's pattern
 for card.select. Dev's profile names 2.0.0 by the PM's ruling of 2026-12-23 (v1-e09-t18). Prod's and test's
-leave it unset, prod refuses it, and the promotion manifest's pin and the constant pinned with it stay at
-1.1.0.
+leave it unset and prod refuses it. The promotion manifest pins 2.0.0 too, with its constant (v1-e09-t55).
 """
 
 from __future__ import annotations
@@ -87,7 +86,7 @@ def test_prod_still_refuses_a_card_select_version_when_both_are_set(
     assert refused.value.field == "models.card_select_version"
 
 
-def test_the_promotion_manifest_still_pins_card_markup_at_1_1_0_with_the_cut_s_default() -> None:
+def test_the_promotion_manifest_pins_card_markup_at_2_0_0_with_the_cut_s_default() -> None:
     manifest = PromotionManifest.read(REPOSITORY_ROOT / PROMOTION_MANIFEST_PATH)
 
-    assert manifest.version_of("card.markup") == CARD_MARKUP_VERSION == "1.1.0"
+    assert manifest.version_of("card.markup") == CARD_MARKUP_VERSION == "2.0.0"

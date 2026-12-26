@@ -98,9 +98,9 @@ CARD_SELECT_TYPED_VERSION: Final[str | None] = None
 :data:`CARD_SELECT_VERSION`, or None: no typed version is promoted, and such a cut selects as any other
 (v1-e09-t34). It is `config/promoted.yaml`'s `typed_prompts` pin, and a test refuses either changed alone."""
 
-CARD_MARKUP_VERSION: Final = "1.1.0"
+CARD_MARKUP_VERSION: Final = "2.0.0"
 """The version of `card.markup` a selector runs unless it is built with another: the promoted one
-(`config/promoted.yaml`, v1-e09-t11)."""
+(`config/promoted.yaml`, v1-e09-t55)."""
 
 SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 """The first `card.select` version whose passages are widened to whole words (v1-e09-t09).

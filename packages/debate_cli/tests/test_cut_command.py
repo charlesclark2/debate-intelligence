@@ -111,10 +111,11 @@ EVIDENCE: Final = (
 )
 UNDERLINED: Final = [
     "failed attempts to grow edited elephant embryos to term",
-    "the timeline was never realistic",
-    "the money raised for it is money that did not go to elephants that are alive now",
+    "the timeline was never realistic.",
+    "the money raised for it is money that did not go to elephants that are alive now,”",
 ]
-"""P2 31-86, P3 61-93 and P3 119-199 of the committed `card.markup` answer, read off t04's paragraphs."""
+"""P2 31-86, P3 61-94 and P3 119-201: the words the committed `card.markup` answer numbers, with their
+punctuation, read off t04's paragraphs."""
 EVIDENCE_WORD: Final = "surrogate"
 """A word of the evidence that is in neither the tag nor the cite: no stdout may contain it."""
 
@@ -122,7 +123,15 @@ STAGES: Final = ["fetch", "extract", "select", "verify", "export"]
 
 REFUSED_MARKUP: Final[dict[str, Any]] = {
     "spans": [
-        {"paragraph": 3, "start_offset": 119, "end_offset": 199, "style": "highlight", "purpose": "impact"}
+        {
+            "paragraph": 3,
+            "first_sentence": 2,
+            "last_sentence": 2,
+            "first_word": 5,
+            "last_word": 21,
+            "style": "highlight",
+            "purpose": "impact",
+        }
     ],
     "rationale": "The highlight carries the lost funding.",
 }
@@ -475,11 +484,19 @@ JOURNAL_SELECTION: Final[dict[str, Any]] = {
 }
 JOURNAL_MARKUP: Final[dict[str, Any]] = {
     "spans": [
-        {"paragraph": 13, "start_offset": 0, "end_offset": 50, "style": "underline", "purpose": "claim"}
+        {
+            "paragraph": 13,
+            "first_sentence": 1,
+            "last_sentence": 1,
+            "first_word": 1,
+            "last_word": 7,
+            "style": "underline",
+            "purpose": "claim",
+        }
     ],
     "rationale": "The underline is the conclusion.",
 }
-"""P13 whole, underlined 0-50: "De-extinction is not a substitute for conservation", t04's paragraph."""
+"""P13 whole, underlined by its seven words: "De-extinction is not a substitute for conservation."."""
 
 
 def test_a_journal_pdf_is_cited_from_crossref_through_the_file_cache_and_asked_once(
@@ -497,7 +514,7 @@ def test_a_journal_pdf_is_cited_from_crossref_through_the_file_cache_and_asked_o
         paragraphs = read_paragraphs(path)
         assert (paragraphs[1].text, paragraphs[2].underlined) == (
             JOURNAL_FULL_CITE,
-            ["De-extinction is not a substitute for conservation"],
+            ["De-extinction is not a substitute for conservation."],
         )
     assert [path.name for path in (data_dir / "crossref").iterdir()] != [], "the answer is kept on disk"
 
@@ -528,7 +545,15 @@ ARXIV_SELECTION: Final[dict[str, Any]] = {
 }
 ARXIV_MARKUP: Final[dict[str, Any]] = {
     "spans": [
-        {"paragraph": 2, "start_offset": 0, "end_offset": 47, "style": "underline", "purpose": "claim"}
+        {
+            "paragraph": 2,
+            "first_sentence": 1,
+            "last_sentence": 1,
+            "first_word": 1,
+            "last_word": 8,
+            "style": "underline",
+            "purpose": "claim",
+        }
     ],
     "rationale": "The underline is the finding.",
 }
@@ -652,7 +677,7 @@ def test_an_unverified_card_exit_code_is_4_with_each_reason_printed_and_the_bann
     assert result.exit_code == ExitCode.CARD_UNVERIFIED, result.output
     for code in ("MODEL_OUTPUT_INVALID", "EVIDENCE_UNVERIFIED", "CARD_INCOMPLETE"):
         assert code in result.stderr
-    assert "card.markup@1.1.0 was refused" in result.stderr
+    assert "card.markup@2.0.0 was refused" in result.stderr
     paragraphs = read_paragraphs(out)
     assert UNVERIFIED_BANNER in [p.text for p in paragraphs]
     [card] = stored_cards(data_dir)
@@ -776,7 +801,7 @@ def test_a_cut_with_no_card_select_version_set_selects_with_the_promoted_1_1_0(
 
     cut_news(out)
 
-    assert prompts_called(router)[:2] == ["card.select@1.1.0", "card.markup@1.1.0"]
+    assert prompts_called(router)[:2] == ["card.select@1.1.0", "card.markup@2.0.0"]
 
 
 def test_a_cut_with_a_card_select_version_set_selects_with_it_and_marks_up_as_before(
@@ -788,7 +813,7 @@ def test_a_cut_with_a_card_select_version_set_selects_with_it_and_marks_up_as_be
 
     cut_news(out)
 
-    assert prompts_called(router)[:2] == ["card.select@1.3.0", "card.markup@1.1.0"]
+    assert prompts_called(router)[:2] == ["card.select@1.3.0", "card.markup@2.0.0"]
 
 
 def test_a_card_select_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
@@ -990,7 +1015,7 @@ def test_a_card_select_typed_version_that_cannot_select_a_typed_card_is_refused_
 # --------------------------------------------------------------------------------------------
 
 
-def test_a_cut_with_no_card_markup_version_set_marks_up_with_the_promoted_1_1_0(
+def test_a_cut_with_no_card_markup_version_set_marks_up_with_the_promoted_2_0_0(
     seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_VERSION", "1.2.0")
@@ -999,7 +1024,7 @@ def test_a_cut_with_no_card_markup_version_set_marks_up_with_the_promoted_1_1_0(
 
     cut_news(out)
 
-    assert prompts_called(router)[:2] == ["card.select@1.2.0", "card.markup@1.1.0"]
+    assert prompts_called(router)[:2] == ["card.select@1.2.0", "card.markup@2.0.0"]
 
 
 def test_a_cut_with_a_card_markup_version_set_marks_up_with_it_and_selects_as_before(
@@ -1062,7 +1087,7 @@ def test_a_cut_with_a_cite_choose_version_set_asks_it_for_the_cite_after_the_mar
 
     assert prompts_called(router) == [
         "card.select@1.1.0",
-        "card.markup@1.1.0",
+        "card.markup@2.0.0",
         "model.repair@1.0.0",
         "cite.choose@1.1.0",
     ]

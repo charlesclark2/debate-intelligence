@@ -84,17 +84,18 @@ LD_COUNTS: Final = {
 
 #: The coach takes paragraph 2 (64); the model paragraphs 2 and 3 (64 + 53 = 117). The coach
 #: underlines "the channel narrows and cargo vessels must wait offshore" (48); the model "cargo
-#: vessels must wait offshore" (28) and "approved a new dredging budget" (26). No coach highlight.
+#: vessels must wait offshore." (28, and its stop, which a numbered word holds) and "approved a new
+#: dredging budget" (26). No coach highlight.
 PF_COUNTS: Final = {
     "selection_both": 64,
     "selection_model": 117,
     "selection_coach": 64,
     "underline_both": 28,
-    "underline_model": 54,
+    "underline_model": 55,
     "underline_coach": 48,
     "underline_coach_in_selection": 48,
     "highlight_both": 0,
-    "highlight_model": 12,
+    "highlight_model": 13,
     "highlight_coach": 0,
     "read_stretches": 0,
     "read_stretches_covered": 0,
@@ -185,12 +186,12 @@ def test_the_report_records_versions_route_and_split_and_has_markdown_beside_it(
     report = _report(world)
     assert [(prompt["prompt_id"], prompt["version"]) for prompt in report["prompts"]] == [
         ("card.select", "1.1.0"),
-        ("card.markup", "1.1.0"),
+        ("card.markup", "2.0.0"),
         ("model.repair", "1.0.0"),
     ]
     assert [prompt["body_sha256"] for prompt in report["prompts"]] == [
         LOCKED["card.select"]["1.1.0"],
-        LOCKED["card.markup"]["1.1.0"],
+        LOCKED["card.markup"]["2.0.0"],
         LOCKED["model.repair"]["1.0.0"],
     ]
     assert report["route"]["model_id"] == "anthropic.claude-sonnet-4-6"
@@ -543,9 +544,9 @@ def test_each_committed_baseline_names_what_its_replay_needs_from_this_checkout(
     assert recorded.prompts[:2] == harness.checkout_prompts(*versions)[:2], "released here, same bodies"
     assert [(p["prompt_id"], p["version"]) for p in harness.checkout_prompts()] == [
         ("card.select", "1.1.0"),
-        ("card.markup", "1.1.0"),
+        ("card.markup", "2.0.0"),
         ("model.repair", "1.0.0"),
-    ], "a run naming no version cuts with the promoted prompts (v1-e09-t11)"
+    ], "a run naming no version cuts with the promoted prompts (v1-e09-t55)"
     assert harness.report_stem(recorded.prompts, model_id, recorded.split) + ".json" == name
 
 
@@ -1116,9 +1117,9 @@ ONE_PASSAGE_PAIR_ALL: Final = (
 MARKUP_BY_NUMBER_ON_PRODS_CUTS: Final = (
     "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2.json"
 )
-"""card.markup 2.0.0 on prod's own card.select 1.1.0 cuts and route, all 30 cards (v1-e09-t55)."""
+"""config/promoted.yaml's report: card.markup 2.0.0 on prod's own card.select 1.1.0 cuts (v1-e09-t55)."""
 PRODS_BASELINE_ON_GOLDEN_2: Final = f"{ROUND_ONE_SONNET_4_6}__golden-2.json"
-"""config/promoted.yaml's report: the same prompts and route on version 2 (v1-e09-t48, 2026-12-25)."""
+"""main's baseline when card.markup 2.0.0 was pinned: 1.1.0 of both on version 2 (v1-e09-t48, 2026-12-25)."""
 ROUND_TWO_SONNET_4_6: Final = "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6"
 HYBRID_MARKUP: Final = "+anthropic.claude-sonnet-4-6"
 """What a hybrid's stem adds for card.markup and its repairs on Sonnet 4.6."""
@@ -1493,7 +1494,7 @@ def test_a_candidate_routing_files_provider_and_effort_are_in_the_report_as_the_
     assert report["answered_by"] == ["claude-sonnet-5-5"]
     headline = (world.reports / f"{stem}.md").read_text(encoding="utf-8").splitlines()[2]
     assert headline.startswith(
-        "card.select 1.1.0, card.markup 1.1.0, model.repair 1.0.0 on `claude-sonnet-5-5` (provider "
+        "card.select 1.1.0, card.markup 2.0.0, model.repair 1.0.0 on `claude-sonnet-5-5` (provider "
         "`anthropic_api`, route `complex_reasoning`, max_tokens 16384, effort low, temperature the "
         "route's default)."
     )
@@ -1780,7 +1781,8 @@ def test_a_hybrid_report_replays_as_recorded_with_its_prompt_routes(tmp_path: Pa
 
 def test_the_committed_hybrid_report_names_each_prompt_s_route_and_both_models() -> None:
     """Offline, with no cassette: what an `--as-recorded` replay of the hybrid's split-all report uses."""
-    path = harness.DEFAULT_REPORTS / f"{HYBRID_STEM}.json"
+    stem = f"card.select-1.1.0+card.markup-1.1.0__{SONNET_5_5}+{SONNET_4_6}"
+    path = harness.DEFAULT_REPORTS / f"{stem}.json"
     report = json.loads(path.read_text(encoding="utf-8"))
     recorded = harness.recorded_replay(path)
 

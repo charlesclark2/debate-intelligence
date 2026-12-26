@@ -259,7 +259,9 @@ provider, key or policy, and they reach the command line and web cutting togethe
 2. **card.select 1.1.1 with card.markup 2.0.0 failed the gate on 2026-12-25** (`v1-e09-t49`), and nothing is pinned.
    Held-out selection F1 fell from 0.688 to 0.600, and LD came to 0.653, under its floor of 0.66. Both are the cut's.
    Underline recall passed everywhere.
-3. **card.markup 2.0.0 is measured on prod's own card.select 1.1.0 cuts** (`v1-e09-t55`). It could be pinned by itself.
+3. **card.markup 2.0.0 is pinned by itself, on prod's own card.select 1.1.0 cuts** (`v1-e09-t55`, 2026-12-25). It
+   passed the gate on all 30 cards, the coach accepted the underlining and the PM ruled for the pin. It reaches the
+   coach's prod command line at the next promotion and build, and the cut worker at its next deploy in dev or prod.
 4. **A card.select that cuts one passage and passes on Sonnet 4.6** is looked for (`v1-e09-t56`). The cut worker, and so
    students' web cutting, waits for it (`v1-e42-t11`).
 
@@ -294,13 +296,13 @@ gives each golden card its type. The recording calls the model. Nobody has recor
 about $2, which is what 1.1.0 cost there for the same 30 cards.
 
 ```zsh
-uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 1.1.0 --model-mode record --max-cost 4 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 2.0.0 --model-mode record --max-cost 4 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
 ```
 
 The replay makes no calls, and writes the report to commit:
 
 ```zsh
-uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 1.1.0 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 2.0.0 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
 ```
 
 **Then one pull request into `dev`** with three things: the two keys below, `CARD_SELECT_TYPED_VERSION` in
@@ -346,7 +348,7 @@ version than the set, it refuses every change to a card prompt, its route or its
 changes none of them passes, and the summary says which version the baseline is on.
 
 **Version 2's recording** (`v1-e09-t48`, 2026-12-25). It cost **$1.78**: all 30 cards, one sample, card.select
-and card.markup 1.1.0 on Sonnet 4.6. `config/promoted.yaml` names its report, so step 1 below is done and is not
+and card.markup 1.1.0 on Sonnet 4.6. It is `main`'s baseline until a promotion carries `v1-e09-t55`'s pin, so step 1 below is done and is not
 run again: a second recording would be a second sample. The saved version 1 answers could not be reused, because their
 repairs carried an answer schema that has changed since.
 
@@ -355,8 +357,8 @@ cut's passages into one before card.markup sees them, so a recording made withou
 ones the tool now asks.
 
 1. **The operator records what `main` runs,** on `main`'s pins and prod's routing file, into a new cassettes root,
-   on any day. The commands below are for the state pinned today; check the versions against
-   `config/promoted.yaml` first. Use a checkout that has v1-e09-t43. It joins a selection's passages into one, which
+   on any day. The commands below are version 2's, for card.markup 1.1.0; put in the versions `main`'s
+   `config/promoted.yaml` pins, and a new cassettes root. Use a checkout that has v1-e09-t43. It joins a selection's passages into one, which
    changes what `card.markup` is asked, so a baseline recorded without it would not replay.
 
 ```zsh

@@ -316,20 +316,20 @@ NEWS_SPANS: Final = [
         "failed attempts to grow edited elephant embryos to term",
     ),
     (31, 46, SpanStyle.HIGHLIGHT, SpanPurpose.WARRANT, "failed attempts"),
-    (271, 303, SpanStyle.UNDERLINE, SpanPurpose.CLAIM, "the timeline was never realistic"),
+    (271, 304, SpanStyle.UNDERLINE, SpanPurpose.CLAIM, "the timeline was never realistic."),
     (
         329,
-        409,
+        411,
         SpanStyle.UNDERLINE,
         SpanPurpose.IMPACT,
-        "the money raised for it is money that did not go to elephants that are alive now",
+        "the money raised for it is money that did not go to elephants that are alive now,\u201d",
     ),
     (
         356,
-        409,
+        411,
         SpanStyle.HIGHLIGHT,
         SpanPurpose.IMPACT,
-        "money that did not go to elephants that are alive now",
+        "money that did not go to elephants that are alive now,\u201d",
     ),
 ]
 
@@ -460,7 +460,7 @@ async def test_the_verified_card_records_the_model_prompt_and_parameters_of_both
     assert stored.generated_by == result.metadata
     assert [(m.prompt_id, m.prompt_version) for m in stored.generated_by] == [
         ("card.select", "1.1.0"),
-        ("card.markup", "1.1.0"),
+        ("card.markup", "2.0.0"),
     ]
     for metadata in stored.generated_by:
         assert metadata.model_id == "fake-fixture-model"
@@ -574,7 +574,15 @@ PAST_THE_LAST_PARAGRAPH: Final[dict[str, JsonValue]] = {
 
 HIGHLIGHT_NOT_UNDERLINED: Final[dict[str, JsonValue]] = {
     "spans": [
-        {"paragraph": 3, "start_offset": 119, "end_offset": 199, "style": "highlight", "purpose": "impact"}
+        {
+            "paragraph": 3,
+            "first_sentence": 2,
+            "last_sentence": 2,
+            "first_word": 5,
+            "last_word": 21,
+            "style": "highlight",
+            "purpose": "impact",
+        }
     ],
     "rationale": "The highlight carries the lost funding.",
 }
@@ -640,7 +648,7 @@ async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapsh
         (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
     ]
     assert result.reasons[0].detail == (
-        "card.markup@1.1.0 was refused after 2 attempt(s): highlight_not_underlined"
+        "card.markup@2.0.0 was refused after 2 attempt(s): highlight_not_underlined"
     )
     assert card.evidence_text == SEGMENT_ONE + BETWEEN + SEGMENT_TWO
     assert (card.spans, card.tag) == ((), NEWS_TAG)
@@ -957,8 +965,24 @@ PDF_SELECTION: Final[dict[str, JsonValue]] = {
 }
 PDF_MARKUP: Final[dict[str, JsonValue]] = {
     "spans": [
-        {"paragraph": 5, "start_offset": 133, "end_offset": 215, "style": "underline", "purpose": "warrant"},
-        {"paragraph": 5, "start_offset": 162, "end_offset": 215, "style": "highlight", "purpose": "impact"},
+        {
+            "paragraph": 5,
+            "first_sentence": 2,
+            "last_sentence": 2,
+            "first_word": 10,
+            "last_word": 22,
+            "style": "underline",
+            "purpose": "warrant",
+        },
+        {
+            "paragraph": 5,
+            "first_sentence": 2,
+            "last_sentence": 2,
+            "first_word": 15,
+            "last_word": 22,
+            "style": "highlight",
+            "purpose": "impact",
+        },
     ],
     "rationale": "The underline is the hazard; the highlight is its consequence.",
 }
@@ -1005,7 +1029,15 @@ GOVERNMENT_SELECTION: Final[dict[str, JsonValue]] = {
 }
 GOVERNMENT_MARKUP: Final[dict[str, JsonValue]] = {
     "spans": [
-        {"paragraph": 1, "start_offset": 0, "end_offset": 20, "style": "underline", "purpose": "claim"}
+        {
+            "paragraph": 1,
+            "first_sentence": 1,
+            "last_sentence": 1,
+            "first_word": 1,
+            "last_word": 4,
+            "style": "underline",
+            "purpose": "claim",
+        }
     ],
     "rationale": "The underline is the announcement.",
 }

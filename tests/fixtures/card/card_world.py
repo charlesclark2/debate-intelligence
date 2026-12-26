@@ -7,7 +7,7 @@ CitationService, through `CitationWorld` (Crossref answered by respx).
 
 The selector is the production `CardSelector` behind the production structured-output guard. Its
 router is `FakeModelRouter` over `tests/fixtures/model_outputs/`, whose `card.select` and
-`card.markup` answers for the news article were written by hand, offsets only; a test may hand in
+`card.markup` answers for the news article were written by hand, numbers only; a test may hand in
 `ScriptedModelRouter` answers instead. Either is wrapped in :class:`CountingRouter`, so a test can
 say how many model calls were made, and that none were.
 

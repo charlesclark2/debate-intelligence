@@ -125,8 +125,8 @@ card_select_typed_version = "1.4.0"
 # (v1-e09-t18): against 1.1.0 on the 30 golden cards, three samples each, underline F1 rose 0.381 to 0.490
 # and all six conditions fixed before the recording held (docs/data/card-span-markup-by-number.md). Only
 # typed cuts were measured. It underlines more than the coach does, which v1-e09-t26 takes on.
-# To go back: delete the line below. Dev then marks up with 1.1.0, the version config/promoted.yaml pins,
-# as prod does. Prod's settings refuse this setting.
+# Since v1-e09-t55 (2026-12-25) config/promoted.yaml pins 2.0.0 too, so prod marks up with it and deleting the
+# line below changes nothing. To go back to 1.1.0 in dev: set "1.1.0". Prod's settings refuse this setting.
 card_markup_version = "2.0.0"
 # cite_choose_version: the cite.choose version `cut` asks to choose a cite's author and date among those
 # harvested and write its quals (v1-e09-t20, the PM's ruling of 2026-12-15, Q8). Prod's settings refuse it.

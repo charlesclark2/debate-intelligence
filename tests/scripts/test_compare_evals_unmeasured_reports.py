@@ -197,7 +197,9 @@ def test_a_typed_pin_whose_types_cannot_be_listed_is_refused(files: dict[str, An
 
 def test_a_repository_with_no_prompt_text_at_all_is_said_to_be_unchecked() -> None:
     """The earlier typed tests' invented repository has none, and those tests are not edited."""
-    result = gate(typed_head(**{TEXT_FILE: None}), on_2_already(), CHANGES)
+    without_text = {path: text for path, text in typed_head().items() if path != TEXT_FILE}
+
+    result = gate(without_text, on_2_already(), CHANGES)
 
     assert result.passed, result.summary
     assert "the card types the typed version guides were not checked" in summary_of(result)
@@ -237,7 +239,8 @@ def test_the_gate_reads_the_types_the_selector_does_from_each_committed_version(
         '{% if card_type == "link" %}\n{% else %}{% endif %}\n',
         '{% if card_type == "link" %}A.{% elif card_type in ["impact"] %}B.{% else %}A.{% endif %}\n',
         "{# {% if card_type == \"kritik\" %} #}{%- if card_type == 'link' -%} A {%- endif -%}\n",
-        "{% if card_type == \"link\" %}{{ 'x' }}{% endif %}{% if card_type == 'impact' %}{{ card_type }}{% endif %}\n",
+        "{% if card_type == \"link\" %}{{ 'x' }}{% endif %}"
+        "{% if card_type == 'impact' %}{{ card_type }}{% endif %}\n",
     ],
     ids=["a-kritik-paragraph", "nested", "white-space", "same-text-as-none", "comments", "expressions"],
 )

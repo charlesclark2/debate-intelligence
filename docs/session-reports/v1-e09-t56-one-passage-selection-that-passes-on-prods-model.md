@@ -939,9 +939,18 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Reviewed at `4220ac8`. Accepted as complete and closed as a recorded miss, by the PM's ruling of 2026-12-26. That replaces this report's PARTIAL and its InProgress status, and the session corrects both before the pull request.
+
+* **Nothing changes for any cut.** Neither container passes a trim or an extend version to its cutter, and neither container is in the diff. Under `config/` only the `evaluation_only` list moves. `card.trim` 1.0.0 and `card.extend` 2.0.0 are locked, listed there and pinned nowhere.
+* **The verdicts follow from the committed reports.** I ran both rules again. The second look misses conditions 1, 3, 4 and 6. `card.select` 1.4.0 on Sonnet 4.6 misses 1, 3, 5, 6 and the one-sample part of 7, with F1 0.538 to 0.592 where 0.628 was needed.
+* **1.4.0's rule was fixed first.** It was committed at 01:26 and the go is recorded at 01:34. `typed_selection_rule.py` is the same file in `cd4ddfd` and today.
+* **Not checked by me:** the split of the 27 repairs into 24 and 3, the 16 that moved the cut, the 19, and the table of first answers kept. They come from saved answers on the operator's Mac. The committed reports do confirm 27 repairs, $2.3170 and a repair on each of the five cards named as copying the article.
+* **The gate fix is sound.** A pinned step of the card class that a named report did not measure is refused, and today's manifest still passes against `main`.
+* **No card text** is in the diff or the commit messages.
+* **Criterion 4 is answered.** On 2026-12-26 the coach chose to let students' web cuts use a newer model outside Amazon once one passes the gate, and approved the data-use policy's version 1.27 the same day. `v1-e09-t63` takes the goal over. Neither fault is mended on prod's model.
+* **Before the pull request:** `v1-e09-t19` is on dev and also made `--cuts-only` work with no second step, in its own report format. The two are joined in the sync, and the PM reads that change before the pull request opens.

@@ -12,7 +12,7 @@
 
 **The gate passes on all 30 cards. Nothing is pinned.** `card.markup` 2.0.0 on prod's own cuts raises held-out underline recall
 from 0.425 to 0.579, and the cuts are the baseline's. The model underlined every word of one card, `policy-015`, a dev card. The
-coach reads nine dev cards next, and then the PM rules.
+coach read nine dev cards and accepts the underlining for the cuts prod makes today. The PM's ruling is next.
 
 ## The result (2026-12-25)
 
@@ -65,6 +65,30 @@ It holds article text, so it stays on the operator's Mac. The committed rule cho
 | `pf-026` | Nearest PF's median | 51% | 16% |
 | `pf-033` | One of the three longest dev cuts | 10% | 4% |
 | `pf-027` | One of the three longest dev cuts | 17% | 5% |
+
+### The coach's answers, as given (2026-12-25)
+
+**"Is this underlining acceptable for the cuts prod makes today, yes or no?" Yes.**
+
+"Would you read this underlining in a round as it is, after light trimming, or not at all?"
+
+| Card | Answer | Note |
+|---|---|---|
+| `policy-015` | After light trimming | |
+| `policy-006` | After light trimming | |
+| `ld-016` | Not at all | "I would take the full coach cut because it just selects much more context of the article." |
+| `ld-006` | As it is | |
+| `ld-017` | As it is | |
+| `pf-008` | After light trimming | |
+| `pf-026` | As it is | |
+| `pf-033` | As it is | |
+| `pf-027` | As it is | |
+
+So 5 cards as they are, 3 after light trimming and 1 not at all.
+
+* **`ld-016`'s note is about the cut,** which `card.select` 1.1.0 makes and this task does not change: 537 scored characters, where the
+  coach cut 5,411. Prod makes the same cut today.
+* **`policy-015`,** the card with every word underlined, was named at the top of the page. The coach would trim it lightly.
 
 ## The rule, before any recording
 

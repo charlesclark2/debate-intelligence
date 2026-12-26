@@ -247,7 +247,7 @@ locals {
         ]
       },
       # ADR-0021's additions for a student's cut (v1-e42-t08), whole. No model permission: the worker
-      # calls the models. No delete: that is v1-e42-t04's, with the code that uses it.
+      # calls the models.
       # ConditionCheckItem reads nothing back: a submission's transaction checks the coach's switch
       # without writing it (v1-e42-t09).
       {
@@ -279,6 +279,20 @@ locals {
         Effect   = "Allow"
         Action   = "lambda:InvokeFunction"
         Resource = var.cut_worker.function_arn
+      },
+      # A student's own delete (v1-e42-t04): the job's record, and its files under jobs/. The app checks
+      # whose job it is first. No limit on what the delete returns, because this role reads jobs already.
+      {
+        Sid      = "DeleteACutJob"
+        Effect   = "Allow"
+        Action   = "dynamodb:DeleteItem"
+        Resource = var.cut_worker.job_table_arn
+      },
+      {
+        Sid      = "DeleteACutsFiles"
+        Effect   = "Allow"
+        Action   = "s3:DeleteObject"
+        Resource = var.cut_worker.job_objects_arn
       },
     ]
   })

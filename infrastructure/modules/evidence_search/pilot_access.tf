@@ -120,8 +120,9 @@ locals {
       # The coach's cutting commands and an account's removal (v1-e42-t09). The job table keeps four
       # kinds of item, told apart by their partition key: SWITCH, SPEND#, HOLD# (an account's one place)
       # and JOB#, which holds the sentence a student typed. So each statement names the keys its command
-      # uses, and the coach's credentials can read no sentence and change no counter. ForAllValues is
-      # also true of a request with no key at all, which the Null test refuses.
+      # uses: no command reads a job, and these credentials change no counter. They could still return a
+      # sentence, by the delete below. ForAllValues is also true of a request with no key at all, which the
+      # Null test refuses.
       {
         Sid      = "ReadTheCuttingSwitchCountersAndPlaces"
         Effect   = "Allow"
@@ -150,7 +151,10 @@ locals {
         Resource = var.cut_worker.owner_index_arn
       },
       {
-        # A delete can answer with the item it deleted, sentence and all, so it must ask for nothing back.
+        # A delete can answer with the item it deleted, sentence and all, so it must ask for nothing back. A
+        # delete whose condition fails can still answer with the item (ReturnValuesOnConditionCheckFailure),
+        # and DynamoDB has no condition key for that: no command here sends one, but someone using these
+        # credentials could write it by hand (v1-e42-t04).
         Sid      = "DeleteARemovedAccountsCutJobs"
         Effect   = "Allow"
         Action   = "dynamodb:DeleteItem"
@@ -194,7 +198,7 @@ resource "aws_ssoadmin_permission_set" "accounts" {
   count = local.create_permission_sets ? 1 : 0
 
   name             = local.accounts_permission_set_name
-  description      = "The coach's tub users commands for the ${var.environment} pilot: manage accounts in its pool and record each change in its audit log (ADR-0019). For web cutting: set the switch, read the spend, and delete a removed account's cuts; it can read no cut and change no counter (ADR-0021)."
+  description      = "The coach's tub users commands for the ${var.environment} pilot: manage accounts in its pool and record each change in its audit log (ADR-0019). For web cutting: set the switch, read the spend, and delete a removed account's cuts; it can change no counter. Its commands never read a cut, but a delete written by hand could return one (ADR-0021)."
   instance_arn     = var.identity_center_instance_arn
   session_duration = "PT1H"
 }

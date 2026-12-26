@@ -34,7 +34,7 @@
 <h2>What you asked for</h2>
 <p>{{ job.sentence }}</p>
 {% if job.link %}<p class="help">From the link you gave: {{ job.link }}</p>
-{% endif %}<p class="help">If something here looks wrong or upsets you, show this page to your coach on your own screen. Your coach can't open it from another account.</p>
+{% endif %}<p class="help">If something here looks wrong or upsets you, show this page to your coach on your own screen. This site shows it only to you.</p>
 {% if not progress %}<h2>Delete this cut</h2>
 <p>This erases your sentence, the card and its file from this site. It can't be undone. It doesn't give you a cut back.{% if deleting_leaves %} {{ deleting_leaves }}{% endif %}</p>
 <form method="post" action="{{ path }}/delete" data-tub-confirm="Delete this cut? It can't be undone.">

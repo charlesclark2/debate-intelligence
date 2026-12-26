@@ -367,7 +367,10 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 ### Checks run
 
-@@AFFECTED@@
+* **Affected set** (`scripts/affected_tests.py --run --slow`), on `b1f0c5b`: **7,349 passed, 0 failed, 2 expected failures** in 181 s,
+  and the slow tests, 1 passed in 21 s. Only this section of the report changed after it.
+* **An earlier run**, on `0b1abef`, had 1 failure: `test_every_released_card_select_version_is_covered_here`, whose list of released
+  versions did not name 1.1.1. The list now does.
 * **ruff, ruff format, pyright (0 errors), lint-imports (24 kept, 0 broken), `validate_specs.py`, links and command blocks:** clean.
 * **Seven planted breaks** in the prompt, the rule and the passage count were all caught, before the first recording.
 * **Left to the pull request's CI:** 6 files, 31 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. This task changed none of them.

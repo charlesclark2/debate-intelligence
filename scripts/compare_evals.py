@@ -21,6 +21,11 @@ PyYAML and nothing of the workspace, so the job installs nothing else.
 * each event's macro on `all` at or above its floor.
 Without a baseline (a first promotion), only the absolute rules gate and the table says so.
 
+**Long explanations** (v1-e09-t62). A report names the revision of the rule that keeps an answer whose only
+fault is a too-long explanation, and counts those answers (`run.long_explanations`; none is a report made
+before the rule, whose run repaired them). When the two reports differ in it, or either is not made with this
+checkout's revision, the comparison says so and gives both counts. It is a note and fails nothing.
+
 **The golden set's versions** (v1-e09-t37, the PM's rulings of 2026-12-22). A repaired card changes every
 score taken from it, so a report names the set it was scored on (`run.golden_set`; none is version 1), and
 `tests/evals/card_spans/golden_sets/versions.json` lists each version and which is current.
@@ -122,6 +127,9 @@ CARD_TYPE_FROM_VERSION: Final = "1.4.0"
 a second time because this script imports nothing of the workspace; a test ties the two."""
 NO_CARD_TYPES: Final = "none"
 """`run.card_types` of a report whose cards were cut with no type by a version that reads one."""
+LONG_EXPLANATION_REVISION: Final = "1"
+"""The revision of the rule that keeps an answer whose only fault is a long explanation, as this checkout's
+cuts run it (v1-e09-t62): the card selector's own constant, held a second time; a test ties the two."""
 CARD_TYPES_FILE: Final = "tests/evals/card_spans/card_types.json"
 REPAIR_PROMPT: Final = "model.repair"
 
@@ -610,6 +618,7 @@ def compare(
             f"{metric} on {split} ({kind}) fell from {_shown(before)} to {_shown(now)}, "
             f"more than {drop:.3f} below the baseline",
         )
+    notes += _long_explanation_notes(baseline, candidate)
     if baseline is None:
         notes.append(
             "There is no baseline on main, so the relative rules (the drop on "
@@ -661,6 +670,33 @@ def compare(
             )
         )
     return Comparison(rows=gated + shown, problems=problems, notes=notes)
+
+
+def _long_explanation_notes(baseline: Mapping[str, Any] | None, candidate: Mapping[str, Any]) -> list[str]:
+    """What the comparison says of the rule for long explanations, unless every report was made with this
+    checkout's revision of it (v1-e09-t62)."""
+
+    def rule(report: Mapping[str, Any]) -> str | None:
+        named = (report.get("run") or {}).get("long_explanations")
+        return None if named is None else str(named.get("rule"))
+
+    def made(report: Mapping[str, Any]) -> str:
+        named = (report.get("run") or {}).get("long_explanations")
+        if named is None:
+            return "made without the rule: such answers were repaired"
+        return f"made with revision {named.get('rule')}: {named.get('shortened')} such answers kept"
+
+    reports = {"baseline": baseline, "candidate": candidate}
+    present = {name: report for name, report in reports.items() if report is not None}
+    if all(rule(report) == LONG_EXPLANATION_REVISION for report in present.values()):
+        return []
+    differ = len({rule(report) for report in present.values()}) > 1
+    return [
+        "Answers whose only fault is a too-long explanation"
+        + (", **which these two reports treat differently**. " if differ else ". ")
+        + " ".join(f"The {name} was {made(report)}." for name, report in present.items())
+        + f" This checkout's cuts run revision {LONG_EXPLANATION_REVISION} of the rule."
+    ]
 
 
 def _shown(value: float | None) -> str:

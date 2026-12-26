@@ -347,6 +347,22 @@ def test_with_no_baseline_the_absolute_rules_gate_and_the_relative_ones_are_said
     assert not unsupported.passed
 
 
+def test_two_reports_that_treat_long_explanations_differently_are_said_to() -> None:
+    """A note, not a rule: the first report made with the rule is compared with one made before it."""
+    before, after = invented_report(), invented_report()
+    after["run"]["long_explanations"] = {"rule": "1", "shortened": 4}
+
+    crossed = ce.compare(before, after, thresholds())
+    [note] = [note for note in crossed.notes if "too-long explanation" in note]
+
+    assert crossed.passed
+    assert "**which these two reports treat differently**" in note
+    assert "The baseline was made without the rule" in note
+    assert "The candidate was made with revision 1: 4 such answers kept." in note
+    assert note in ce.render_comparison(crossed)
+    assert not [n for n in ce.compare(after, after, thresholds()).notes if "too-long explanation" in n]
+
+
 def test_a_gated_metric_missing_from_the_candidate_fails_rather_than_crashing() -> None:
     candidate = invented_report()
     del candidate["aggregates"]["held-out"]["overall"]["macro"]["underline_recall"]

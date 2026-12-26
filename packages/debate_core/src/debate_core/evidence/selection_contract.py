@@ -379,6 +379,13 @@ class GeneratedCardSelection(DomainModel):
         ge=0,
         description="How many characters lay between the answer's passages and were taken into the cut.",
     )
+    rationale_shortened_from: int | None = Field(
+        default=None,
+        gt=MAX_RATIONALE_CHARACTERS,
+        exclude_if=lambda characters: characters is None,
+        description="How many characters the model's rationale had before code shortened it to the limit, or "
+        "None when it is kept as the model wrote it.",
+    )
     second_look: SecondLook | None = Field(
         default=None,
         exclude_if=lambda look: look is None,
@@ -408,6 +415,13 @@ class GeneratedCardMarkup(DomainModel):
     markup: MarkupSuggestion = Field(description="The model's answer, as the guard accepted it.")
     metadata: SourcedArtifactMetadata = Field(
         description="The call's provenance and the inputs it was given."
+    )
+    rationale_shortened_from: int | None = Field(
+        default=None,
+        gt=MAX_RATIONALE_CHARACTERS,
+        exclude_if=lambda characters: characters is None,
+        description="How many characters the model's rationale had before code shortened it to the limit, or "
+        "None when it is kept as the model wrote it.",
     )
 
     @model_validator(mode="after")

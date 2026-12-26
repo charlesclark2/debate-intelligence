@@ -32,6 +32,7 @@ from tests.scripts.test_compare_evals import (
 from tests.scripts.test_compare_evals_golden_versions import head_tree, main_tree, on_version_2
 
 from debate_core.application import card_selection
+from debate_core.evidence.explanations import LONG_EXPLANATION_REVISION
 
 TYPED = "1.4.0"
 TYPED_DIGEST = "7" * 64
@@ -324,3 +325,8 @@ def test_the_gate_refuses_a_typed_pin_without_what_it_needs(promoted: str, named
 def test_the_gate_reads_types_from_the_version_the_selector_does() -> None:
     """The script imports nothing of the workspace, so it holds the version a second time."""
     assert ce.CARD_TYPE_FROM_VERSION == card_selection.CARD_TYPE_FROM_VERSION
+
+
+def test_the_gate_names_the_long_explanation_rule_the_selector_runs() -> None:
+    """Held twice as the version above is: a report of another revision is said to be one."""
+    assert ce.LONG_EXPLANATION_REVISION == LONG_EXPLANATION_REVISION

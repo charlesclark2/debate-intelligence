@@ -170,6 +170,13 @@ a new version. A report on version 2 is named `<name>__golden-2`, before a sampl
 files, and no replay writes over a report of another set. `--fixtures`, `--split-file` or `--card-types`
 given by hand are read as given.
 
+**An answer that is only too long** (v1-e09-t62). An answer of `card.select` or `card.markup` whose one fault
+is an explanation over 1,000 characters is kept and its explanation shortened, where every run before
+repaired it. A report's run names the rule's revision and counts those answers (`run.long_explanations`),
+and a report with any is named `<name>__explanations-shortened`, before a sample's suffix. A report that names
+no revision was made without the rule: `--as-recorded` replays it without, so it still reproduces, and no
+replay writes over it. `--repair-long-explanations` replays any other saved answers as before the rule.
+
 The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
 replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
 five cards with the lowest selection F1 rendered as DOCX beside the case's `expected.docx`: how the
@@ -233,6 +240,8 @@ from tests.evals.card_spans.report import (  # noqa: E402
     RunInfo,
     build_report,
     exit_status,
+    long_explanation_rule,
+    long_explanations,
     measurements,
     render_markdown,
     report_stem,
@@ -275,6 +284,7 @@ from debate_core.domain.model_contracts import ModelPrompt, TaskClass  # noqa: E
 from debate_core.evidence.card_rendering import CardToRender, CiteText, RenderRefused  # noqa: E402
 from debate_core.evidence.card_types import CardType  # noqa: E402
 from debate_core.evidence.docx_renderer import render_cards_docx  # noqa: E402
+from debate_core.evidence.explanations import LONG_EXPLANATION_REVISION  # noqa: E402
 from debate_core.evidence.format_profile import load_format_profile  # noqa: E402
 from debate_core.evidence.manifest import MANIFEST_VERSION, CardManifest, SnapshotReference  # noqa: E402
 from debate_core.evidence.selection_contract import CARD_EXTEND_PROMPT_ID, CARD_TRIM_PROMPT_ID  # noqa: E402
@@ -329,6 +339,8 @@ WHOLE_SENTENCES_SUFFIX: Final = "__whole-sentences"
 """What the name of a report whose underlining code grew to whole sentences adds (v1-e09-t45)."""
 NO_CARD_TYPES_SUFFIX: Final = "__no-types"
 """What the name of a report cut with no card type, at a version that reads one, adds (v1-e09-t34)."""
+LONG_EXPLANATIONS_SUFFIX: Final = "__explanations-shortened"
+"""What the name of a report with an answer whose explanation code shortened adds (v1-e09-t62)."""
 COACHS_CUTS_SUFFIX: Final = "__coachs-cuts"
 """What the name of a report of looks at the coach's own cuts adds, in the same place (v1-e09-t56)."""
 CUTS_SUFFIX: Final = "__cuts"
@@ -423,6 +435,11 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         "sentences; names the report <name>__whole-sentences",
     )
     parser.add_argument(
+        "--repair-long-explanations",
+        action="store_true",
+        help="replay as before v1-e09-t62: an answer whose only fault is a long explanation is repaired",
+    )
+    parser.add_argument(
         "--sample",
         type=int,
         metavar="N",
@@ -504,6 +521,9 @@ class RecordedReplay:
     (v1-e09-t43); 0 for a report that names no count."""
     whole_sentences: bool = False
     """Whether the run's underlining was grown to whole sentences (v1-e09-t45)."""
+    long_explanations: str | None = None
+    """The revision of the rule for long explanations the run was made with; None for none, as before
+    v1-e09-t62: its replay repairs such answers, as the run did."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -531,6 +551,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
             cards_cut_partway=int(run.get("cards_cut_partway_through_a_paragraph") or 0),
             cards_cut_as_several_passages=int(run.get("cards_cut_as_several_passages") or 0),
             whole_sentences=run.get("whole_sentences") is True,
+            long_explanations=long_explanation_rule(document),
         )
         cuts = document.get("format") == CUTS_FORMAT
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -622,6 +643,14 @@ def _why_it_does_not_replay(recorded: RecordedReplay) -> list[tuple[str, str]]:
                 carried,
                 "A repair's cassette key covers the schema it carries, so its model.repair cassettes answer "
                 "none of this checkout's repairs.",
+            )
+        )
+    if recorded.long_explanations not in (None, LONG_EXPLANATION_REVISION):
+        reasons.append(
+            (
+                f"its run kept long explanations by revision {recorded.long_explanations} of the rule, and "
+                f"this checkout's is revision {LONG_EXPLANATION_REVISION}",
+                "Another revision may keep other answers.",
             )
         )
     cuts = [
@@ -746,6 +775,11 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
     if arguments.whole_sentences and not recorded.whole_sentences:
         raise SetupError(f"{report} was not grown to whole sentences: leave --whole-sentences out")
     arguments.whole_sentences = recorded.whole_sentences
+    if arguments.repair_long_explanations and recorded.long_explanations is not None:
+        raise SetupError(
+            f"{report} was made with the rule for long explanations: leave --repair-long-explanations out"
+        )
+    arguments.repair_long_explanations = recorded.long_explanations is None
     try:
         versions = _versions_of(recorded.prompts)
     except KeyError as error:
@@ -1242,6 +1276,9 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     recording = arguments.model_mode == "record"
     if recording and arguments.max_cost is None:
         raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
+    if recording and arguments.repair_long_explanations:
+        raise SetupError("--repair-long-explanations is for a replay: a recording keeps such answers")
+    long_rule = None if arguments.repair_long_explanations else LONG_EXPLANATION_REVISION
     if arguments.reuse and not recording:
         raise SetupError("--reuse is for a recording: a replay reads --cassettes alone")
     if arguments.extend_version is not None and arguments.trim_version is not None:
@@ -1371,8 +1408,10 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
                 pricing=pricing,
                 versions=versions,
                 card_types=card_types,
+                shortens_explanations=long_rule is not None,
             )
         )
+        shortened = sum(row.get("explanations_shortened", 0) for row in rows)
         _check_answered_by(calls, route, prompt_routes)
         report = (select_cuts_report if select_alone else cuts_report)(
             rows,
@@ -1389,6 +1428,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
                 **({"card_types": NO_CARD_TYPES} if arguments.no_card_types else {}),
                 **({"only_cards": sorted(arguments.only_card)} if arguments.only_card else {}),
                 **({"first_cuts": THE_COACHS} if arguments.from_coachs_cuts else {}),
+                **long_explanations(long_rule, shortened),
             },
             prompts=prompts,
             route=route,
@@ -1398,7 +1438,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         model = stem_model(route, prompt_routes, prompt_ids)
         only = "".join(f"__{card}" for card in sorted(arguments.only_card))
         suffix = COACHS_CUTS_SUFFIX if arguments.from_coachs_cuts else CUTS_SUFFIX
-        stem = _stem(arguments, prompts, model, golden_set) + only + suffix
+        stem = _stem(arguments, prompts, model, golden_set, shortened) + only + suffix
         return _write_cuts(arguments, detail_root / stem / RECORD_REPORT_NAME, stem, report, reusing)
 
     runs, calls = asyncio.run(
@@ -1413,6 +1453,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             versions=versions,
             card_types=card_types,
             whole_sentences=arguments.whole_sentences,
+            shortens_explanations=long_rule is not None,
         )
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
@@ -1440,9 +1481,11 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         markup_sentence_rule=markup_sentence_rule(versions.markup),
         card_types=NO_CARD_TYPES if arguments.no_card_types else None,
         whole_sentences=arguments.whole_sentences,
+        long_explanations=long_rule,
     )
+    shortened = sum(run.result.explanations_shortened for run in runs)
     report = build_report([run.result for run in runs], info)
-    stem = _stem(arguments, prompts, stem_model(route, prompt_routes, prompt_ids), golden_set)
+    stem = _stem(arguments, prompts, stem_model(route, prompt_routes, prompt_ids), golden_set, shortened)
     detail = detail_root / stem
     recorded = detail / RECORD_REPORT_NAME
 
@@ -1507,6 +1550,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
                 "--write-replayed; no report written"
             )
             return 2
+        if _made_under_another_rule(stem, existing, long_rule):
+            return 2
 
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if recording:
@@ -1528,6 +1573,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         f"{totals['repairs']} repairs, unsupported_text_rate {report['unsupported_text_rate']:.3f}"
     )
     print(_figures_line(stem, report, arguments.split))
+    _say_how_many_were_shortened(stem, shortened)
     if reusing is not None:
         print(f"{stem}: {reusing.summary()}; the cost above counts both")
     for prompt_id, digest in repair_schemas.items():
@@ -1547,7 +1593,11 @@ def _step_paid_for(arguments: argparse.Namespace) -> frozenset[str] | None:
 
 
 def _stem(
-    arguments: argparse.Namespace, prompts: Sequence[Mapping[str, str]], model: str, golden_set: str
+    arguments: argparse.Namespace,
+    prompts: Sequence[Mapping[str, str]],
+    model: str,
+    golden_set: str,
+    shortened: int,
 ) -> str:
     """The run's report's name, without `.json`."""
     stem = report_stem(prompts, model, arguments.split, golden_set_version(golden_set))
@@ -1555,9 +1605,38 @@ def _stem(
         stem = f"{stem}{NO_CARD_TYPES_SUFFIX}"
     if arguments.whole_sentences:
         stem = f"{stem}{WHOLE_SENTENCES_SUFFIX}"
+    if shortened:
+        stem = f"{stem}{LONG_EXPLANATIONS_SUFFIX}"
     if arguments.sample is not None:
         stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
     return stem
+
+
+def _made_under_another_rule(stem: str, existing: Path, rule: str | None) -> bool:
+    """Whether a report standing at `existing` was made with another rule for long explanations than this
+    run, or with none: it is left as it is, and the run says so (v1-e09-t62)."""
+    if not existing.is_file():
+        return False
+    standing = long_explanation_rule(json.loads(existing.read_text(encoding="utf-8")))
+    if standing == rule:
+        return False
+
+    def named(revision: str | None) -> str:
+        return "repairing long explanations" if revision is None else f"rule revision {revision}"
+
+    print(
+        f"{stem}: {existing} was made with {named(standing)}, and this run with {named(rule)}: "
+        "no report written"
+    )
+    return True
+
+
+def _say_how_many_were_shortened(stem: str, shortened: int) -> None:
+    if shortened:
+        print(
+            f"{stem}: {shortened} answer{'' if shortened == 1 else 's'} kept with the explanation shortened "
+            f"(rule revision {LONG_EXPLANATION_REVISION})"
+        )
 
 
 def _write_cuts(
@@ -1577,6 +1656,10 @@ def _write_cuts(
             print(f"{stem}: this replay does not reproduce the recording in {recorded}; no report written")
             return 2
         print(f"{stem}: this replay reproduces the recording")
+    rule = long_explanation_rule(report)
+    if arguments.model_mode != "record" and _made_under_another_rule(stem, written, rule):
+        return 2
+    _say_how_many_were_shortened(stem, sum(card.get("explanations_shortened", 0) for card in report["cards"]))
     written.parent.mkdir(parents=True, exist_ok=True)
     written.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if report["format"] == SELECT_CUTS_FORMAT:

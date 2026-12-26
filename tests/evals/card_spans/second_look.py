@@ -32,6 +32,7 @@ from typing import Any, Final
 
 from tests.evals.card_spans.corpus import CardGroup, load_text
 from tests.evals.card_spans.metrics import CoachMarks, ModelMarks, Range, count_case
+from tests.evals.card_spans.report import shortened_in_a_row
 from tests.evals.card_spans.runner import (
     CallRecord,
     CountingRouter,
@@ -162,6 +163,7 @@ async def _look(
     versions: PromptVersions,
     card_type: CardType | None,
     from_the_coachs_cuts: bool,
+    shortens_explanations: bool,
 ) -> dict[str, Any]:
     case = group.first
     text = load_text(case, snapshot_folder)
@@ -173,11 +175,13 @@ async def _look(
         select_version=versions.select,
         extend_version=versions.extend,
         trim_version=versions.trim,
+        shortens_explanations=shortens_explanations,
     )
     first_call = len(router.calls)
     loaded, numbered = await service.load(snapshot), NumberedSnapshot(text)
     trims = versions.trim is not None
     labelled = versions.extend is not None and labels_what_it_passes(versions.extend)
+    shortened = 0
     if from_the_coachs_cuts:
         assert versions.extend is not None, "only a second look is given the coach's own cuts"
         answered = _the_coachs_cut(case.coach, numbered)
@@ -185,6 +189,7 @@ async def _look(
     else:
         selected = await selector.select(loaded, case.research_need, card_type)
         answered, final = router.selections[-1], selected.selection
+        shortened = int(selected.rationale_shortened_from is not None)
         look = selected.trim if trims else selected.second_look
     assert look is not None or trims or labelled, "a cuts report is of second looks or of trims"
     step = CARD_TRIM_PROMPT_ID if trims else CARD_EXTEND_PROMPT_ID
@@ -224,6 +229,7 @@ async def _look(
         "input_tokens": known_sum([call.input_tokens for call in calls]),
         "output_tokens": known_sum([call.output_tokens for call in calls]),
         "cost_usd": cost_of(calls, pricing),
+        **shortened_in_a_row(shortened),
     }
 
 
@@ -238,6 +244,7 @@ async def run_second_looks(
     versions: PromptVersions,
     card_types: Mapping[tuple[str, ...], CardType] | None = None,
     from_the_coachs_cuts: bool = False,
+    shortens_explanations: bool = True,
 ) -> tuple[list[dict[str, Any]], list[CallRecord]]:
     """Cut every card in `groups` and look again at each cut, one card at a time; the report's rows, and
     every call made. `from_the_coachs_cuts` looks at the coach's cut of each card and asks `card.select`
@@ -257,6 +264,7 @@ async def run_second_looks(
             versions=versions,
             card_type=(card_types or {}).get(group.case_ids),
             from_the_coachs_cuts=from_the_coachs_cuts,
+            shortens_explanations=shortens_explanations,
         )
         for number, group in enumerate(groups, start=1)
     ]

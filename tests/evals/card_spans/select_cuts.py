@@ -22,6 +22,7 @@ from typing import Any, Final
 
 from tests.evals.card_spans.corpus import CardGroup, load_text
 from tests.evals.card_spans.metrics import CoachMarks, ModelMarks, Range, count_case
+from tests.evals.card_spans.report import shortened_in_a_row
 from tests.evals.card_spans.runner import (
     CallRecord,
     CountingRouter,
@@ -80,6 +81,7 @@ async def _cut(
     pricing: ModelPricing | None,
     versions: PromptVersions,
     card_type: CardType | None,
+    shortens_explanations: bool,
 ) -> dict[str, Any]:
     case = group.first
     text = load_text(case, snapshot_folder)
@@ -89,10 +91,12 @@ async def _cut(
     selector = CardSelector(
         StructuredOutputGuard(router, registry, repair_prompt_version=versions.repair),
         select_version=versions.select,
+        shortens_explanations=shortens_explanations,
     )
     first_call, numbered = len(router.calls), NumberedSnapshot(text)
     cut: Range | None = None
     one_passage = False
+    shortened = 0
     try:
         selected = await selector.select(await service.load(snapshot), case.research_need, card_type)
     except InvalidModelOutput:
@@ -100,6 +104,7 @@ async def _cut(
     else:
         passages = [numbered.passage_range(passage) for passage in selected.selection.passages]
         cut = passages[0][0], passages[-1][1]
+        shortened = int(selected.rationale_shortened_from is not None)
         one_passage = one_unbroken_passage(selected.selection, router.selections[-1], numbered)
     calls = router.calls[first_call:]
     ruled_end = RULED_ENDS.get(case.case_id)
@@ -126,6 +131,7 @@ async def _cut(
         "input_tokens": known_sum([call.input_tokens for call in calls]),
         "output_tokens": known_sum([call.output_tokens for call in calls]),
         "cost_usd": cost_of(calls, pricing),
+        **shortened_in_a_row(shortened),
     }
 
 
@@ -139,6 +145,7 @@ async def run_select_cuts(
     pricing: ModelPricing | None,
     versions: PromptVersions,
     card_types: Mapping[tuple[str, ...], CardType] | None = None,
+    shortens_explanations: bool = True,
 ) -> tuple[list[dict[str, Any]], list[CallRecord]]:
     """Cut every card in `groups`, one at a time: the report's rows, and every call made."""
     for group in groups:
@@ -155,6 +162,7 @@ async def run_select_cuts(
             pricing=pricing,
             versions=versions,
             card_type=(card_types or {}).get(group.case_ids),
+            shortens_explanations=shortens_explanations,
         )
         for number, group in enumerate(groups, start=1)
     ]

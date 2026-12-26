@@ -393,6 +393,7 @@ async def _cut(
     versions: PromptVersions,
     card_type: CardType | None = None,
     whole_sentences: bool = False,
+    shortens_explanations: bool = True,
 ) -> CardRun:
     case = group.first
     text = load_text(case, snapshot_folder)
@@ -411,6 +412,7 @@ async def _cut(
             extend_version=versions.extend,
             whole_sentences=whole_sentences,
             trim_version=versions.trim,
+            shortens_explanations=shortens_explanations,
         ),
         card_type,
     )
@@ -483,6 +485,10 @@ async def _cut(
         output_tokens=known_sum([call.output_tokens for call in calls]),
         cost_usd=cost_of(calls, pricing),
         tool_cut=case.selection_origin == TOOL_CUT,
+        explanations_shortened=sum(
+            kept is not None and kept.rationale_shortened_from is not None
+            for kept in (selector.selected, selector.marked)
+        ),
     )
     return CardRun(
         group=group,
@@ -519,6 +525,7 @@ async def run_groups(
     versions: PromptVersions | None = None,
     card_types: Mapping[tuple[str, ...], CardType] | None = None,
     whole_sentences: bool = False,
+    shortens_explanations: bool = True,
 ) -> tuple[list[CardRun], list[CallRecord]]:
     """Cut and score every card in `groups`, one at a time; the runs, and every call made.
 
@@ -526,7 +533,8 @@ async def run_groups(
     default the ones `CardSelector` and the guard are pinned to, which are what `cut` runs.
     `card_types` gives each card, by its case IDs, the type its selection is given; a card it does not
     name, or every card when it is None, is given none. `whole_sentences` grows each accepted answer's
-    underlining to whole sentences (v1-e09-t45).
+    underlining to whole sentences (v1-e09-t45). `shortens_explanations`, off, repairs an answer whose
+    only fault is a long explanation, as every run before v1-e09-t62 did.
 
     Raises :class:`~tests.evals.card_spans.corpus.SetupError` for a snapshot that is missing or whose
     digests differ, and lets the router's own errors through (an unrecorded call in replay, a budget
@@ -550,6 +558,7 @@ async def run_groups(
                 versions=versions or PromptVersions(),
                 card_type=(card_types or {}).get(group.case_ids),
                 whole_sentences=whole_sentences,
+                shortens_explanations=shortens_explanations,
             )
         )
     return runs, counting.calls

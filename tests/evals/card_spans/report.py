@@ -34,10 +34,13 @@ __all__ = [
     "aggregate",
     "build_report",
     "exit_status",
+    "long_explanation_rule",
+    "long_explanations",
     "measurements",
     "render_markdown",
     "STEM_PROMPT_IDS",
     "report_stem",
+    "shortened_in_a_row",
 ]
 
 REPORT_FORMAT: Final = "card-span-eval-report/1"
@@ -79,6 +82,8 @@ class CardResult:
     cost_usd: float | None = 0.0
     tool_cut: bool = False
     """The coach's selection is one the platform cut and the coach kept (v1-e09-t37)."""
+    explanations_shortened: int = 0
+    """How many of the card's kept answers had their explanation shortened in code (v1-e09-t62)."""
 
 
 @dataclass(frozen=True)
@@ -125,6 +130,9 @@ class RunInfo:
     whole_sentences: bool = False
     """Whether code grew the underlining to whole sentences (v1-e09-t45); a run that did not has no such
     key."""
+    long_explanations: str | None = None
+    """The revision of the rule that keeps an answer whose only fault is a long explanation (v1-e09-t62);
+    None for a run that repaired such answers, as every run before the rule did, which has no such key."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -220,7 +228,25 @@ def _row(result: CardResult) -> dict[str, Any]:
         "input_tokens": result.input_tokens,
         "output_tokens": result.output_tokens,
         "cost_usd": result.cost_usd,
+        **shortened_in_a_row(result.explanations_shortened),
     }
+
+
+def shortened_in_a_row(count: int) -> dict[str, int]:
+    """What a card's row adds when answers of it were kept with a shortened explanation; nothing for none."""
+    return {"explanations_shortened": count} if count else {}
+
+
+def long_explanations(rule: str | None, shortened: int) -> dict[str, Any]:
+    """What a report's run says of the rule for long explanations (v1-e09-t62): its revision and how many
+    answers it kept. A run without the rule says nothing, as before."""
+    return {} if rule is None else {"long_explanations": {"rule": rule, "shortened": shortened}}
+
+
+def long_explanation_rule(report: Mapping[str, Any]) -> str | None:
+    """The revision of the rule for long explanations a report was made with, or None for none."""
+    named = (report.get("run") or {}).get("long_explanations")
+    return None if named is None else str(named["rule"])
 
 
 def _for_information(results: Sequence[CardResult]) -> dict[str, Any]:
@@ -283,6 +309,9 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             ),
             **({"card_types": run.card_types} if run.card_types is not None else {}),
             **({"whole_sentences": True} if run.whole_sentences else {}),
+            **long_explanations(
+                run.long_explanations, sum(result.explanations_shortened for result in results)
+            ),
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
         "route": dict(run.route),
@@ -392,6 +421,19 @@ def _replayed(run: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _shortened(run: Mapping[str, Any]) -> list[str]:
+    """For a run made with the rule for long explanations, a paragraph counting what it kept (v1-e09-t62)."""
+    kept = run.get("long_explanations")
+    if kept is None:
+        return []
+    answers = f"{kept['shortened']} answer{'' if kept['shortened'] == 1 else 's'}"
+    return [
+        f"Explanations shortened: {answers} whose only fault was a too-long explanation, kept with no repair "
+        f"(rule revision {kept['rule']}).",
+        "",
+    ]
+
+
 def _own_routes(report: Mapping[str, Any]) -> str:
     """The card prompts sent on routes of their own (v1-e09-t12), as sentences; "" for none."""
     sentences = []
@@ -441,6 +483,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "`scripts/run_card_span_eval.py` (v1-e09-t03); metrics, IDs and counts only.",
         "",
         *_replayed(run),
+        *_shortened(run),
         f"unsupported_text_rate: {_rate(report['unsupported_text_rate'])} ({unsupported['cards']} of "
         f"{unsupported['cards_with_evidence']} cards with evidence; {unsupported['characters']} of "
         f"{unsupported['evidence_characters']} evidence characters)",

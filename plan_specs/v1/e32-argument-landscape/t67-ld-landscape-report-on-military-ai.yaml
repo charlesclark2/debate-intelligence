@@ -153,7 +153,7 @@ spec:
         Then the operator publishes, and if Wednesday's run published 2026-12-29 as
         de-extinction, that week is published again by hand (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

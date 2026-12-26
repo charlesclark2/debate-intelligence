@@ -246,6 +246,7 @@ class CardSelector:
         whole_sentences: bool = False,
         trim_version: str | None = None,
         shortens_explanations: bool = True,
+        mark_again_version: str | None = None,
     ) -> None:
         """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one of
         a type it guides (`v1-e09-t17`, the PM's ruling Q18 A, and `v1-e09-t34`): :func:`guided_card_types`
@@ -309,6 +310,7 @@ class CardSelector:
             )
         self._whole_sentences = whole_sentences
         self._trim_version = trim_version
+        self._mark_again_version = mark_again_version
         self._guided = (
             frozenset[CardType]()
             if typed_select_version is None

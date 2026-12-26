@@ -151,6 +151,9 @@ class CutResult:
     authors_past_the_credentials_limit: int | None = None
     """How many authors the cite has, when credentials were looked for only for the first three
     (v1-e09-t59). Said beside the card, never in its cite."""
+    every_word_underlined: bool = False
+    """Whether the card is delivered with every word underlined because the model, asked once more to choose,
+    left none out (v1-e09-t58). Said beside the card: it changes no status and no reason."""
     passage: PassageCheck | None = None
     """What the page shows between the evidence's first and last words that the card lacks, or why nobody
     could tell (v1-e09-t44); None when no card was checked. A warning, said beside the card: it changes no

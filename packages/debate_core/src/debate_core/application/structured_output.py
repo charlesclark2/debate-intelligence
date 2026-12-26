@@ -118,6 +118,7 @@ __all__ = [
     "OutputCheck",
     "PromptCatalog",
     "RepairedSchema",
+    "RepeatedSchema",
     "StructuredOutputGuard",
     "StructuredResult",
     "missing_tool_call",
@@ -148,6 +149,17 @@ class RepairedSchema(BaseModel):
     A prompt file must name one schema, and the repair prompt answers in whichever schema the
     failed call asked for. So its file names this class, the guard checks that it does, and the
     repair call itself is made with the failed call's schema. Nothing is ever validated as this.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class RepeatedSchema(BaseModel):
+    """What a prompt that asks another prompt's request once more names as its output schema: the schema of
+    the request it carries (v1-e09-t58).
+
+    Such a prompt answers in whichever schema the first call asked for, as `model.repair` does, and its file
+    names this class for the same reason. Nothing is ever validated as this.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)

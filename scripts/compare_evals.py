@@ -24,7 +24,8 @@ Without a baseline (a first promotion), only the absolute rules gate and the tab
 **Long explanations** (v1-e09-t62). A report names the revision of the rule that keeps an answer whose only
 fault is a too-long explanation, and counts those answers (`run.long_explanations`; none is a report made
 before the rule, whose run repaired them). When the two reports differ in it, or either is not made with this
-checkout's revision, the comparison says so and gives both counts. It is a note and fails nothing.
+checkout's revision, the comparison says so and gives both counts. It is a note and fails nothing there; the
+gate refuses a report the head names for it, and never main's baseline (v1-e09-t65).
 
 **The golden set's versions** (v1-e09-t37, the PM's rulings of 2026-12-22). A repaired card changes every
 score taken from it, so a report names the set it was scored on (`run.golden_set`; none is version 1), and
@@ -75,14 +76,17 @@ and main through git, and the head's changed paths from `git diff main...head`.
   a later one with main's typed report, and one taken out needs no evidence. A typed pin is a card change,
   so it waits until main's baseline is on the head's golden set, and a new set moves both baselines together.
 * An untyped pin on a version that reads types needs a report cut without them (`--no-card-types`).
-* A type nothing measured (v1-e09-t47): a typed pin is refused when its version guides a card type that no
-  scored golden case of its own report has (:func:`_unmeasured_types`). The types are read from the version's
-  text (:func:`guided_types`). A type with few cases passes, and the summary prints the counts.
+* A type nothing measured (v1-e09-t47, v1-e09-t65): a typed pin is refused when its version guides a card type
+  that no scored held-out case of its own report has (:func:`_unmeasured_types`). The head's split file says
+  which cases are held-out. The types are read from the version's text (:func:`guided_types`), so a version
+  with no file under `prompts/card` is refused. One such case is enough, and the summary prints the counts.
 * The whole-sentence step (v1-e09-t47): code grows an underline to its sentence after the model has answered,
   so no pin or route shows it. A named report is refused when its `run.whole_sentences` (none is made without
   the step) is not what prod's profile resolves `models.card_markup_whole_sentences` to.
-* Those two are asked of every report the head names, whatever the diff holds, and never of main's baseline.
-  The `coach-approved` label clears neither.
+* The rule for long explanations (v1-e09-t65): a named report is refused when its `run.long_explanations` does
+  not name this checkout's revision. No field is no revision.
+* Those three are asked of every report the head names, whatever the diff holds, and never of main's baseline.
+  The `coach-approved` label clears none of them.
 * The summary lists every other committed report that matches the same promoted state, with pass or fail.
   The verdict is the named report's alone.
 
@@ -175,7 +179,9 @@ REPORTED_ROUTE_FIELDS: Final = (
 """Everything a report records of a route: what a baseline-only promotion holds equal to main's."""
 RECORDED_ROUTE_FIELDS: Final = ("provider", "model_id", "max_tokens", "effort")
 """What config/promoted.yaml records of a prompt's own route, each of which must equal prod's."""
-SPLITS: Final = ("all", "dev", "held-out")
+DEV: Final = "dev"
+HELD_OUT: Final = "held-out"
+SPLITS: Final = ("all", DEV, HELD_OUT)
 AGGREGATES: Final = ("macro", "micro")
 METRICS: Final = (
     "selection_precision",
@@ -690,25 +696,33 @@ def compare(
     return Comparison(rows=gated + shown, problems=problems, notes=notes)
 
 
+def _explanation_revision(report: Mapping[str, Any]) -> str | None:
+    """The revision of the rule for long explanations `report` was made with; None when it names none."""
+    named = (report.get("run") or {}).get("long_explanations")
+    revision = named.get("rule") if isinstance(named, Mapping) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    return None if revision is None else str(revision)  # pyright: ignore[reportUnknownArgumentType]
+
+
+def _has_this_rule(report: Mapping[str, Any]) -> bool:
+    return _explanation_revision(report) == LONG_EXPLANATION_REVISION
+
+
 def _long_explanation_notes(baseline: Mapping[str, Any] | None, candidate: Mapping[str, Any]) -> list[str]:
     """What the comparison says of the rule for long explanations, unless every report was made with this
     checkout's revision of it (v1-e09-t62)."""
 
-    def rule(report: Mapping[str, Any]) -> str | None:
-        named = (report.get("run") or {}).get("long_explanations")
-        return None if named is None else str(named.get("rule"))
-
     def made(report: Mapping[str, Any]) -> str:
-        named = (report.get("run") or {}).get("long_explanations")
-        if named is None:
+        revision = _explanation_revision(report)
+        if revision is None:
             return "made without the rule: such answers were repaired"
-        return f"made with revision {named.get('rule')}: {named.get('shortened')} such answers kept"
+        kept = report["run"]["long_explanations"].get("shortened")
+        return f"made with revision {revision}: {kept} such answers kept"
 
     reports = {"baseline": baseline, "candidate": candidate}
     present = {name: report for name, report in reports.items() if report is not None}
-    if all(rule(report) == LONG_EXPLANATION_REVISION for report in present.values()):
+    if all(_has_this_rule(report) for report in present.values()):
         return []
-    differ = len({rule(report) for report in present.values()}) > 1
+    differ = len({_explanation_revision(report) for report in present.values()}) > 1
     return [
         "Answers whose only fault is a too-long explanation"
         + (", **which these two reports treat differently**. " if differ else ". ")
@@ -1401,15 +1415,15 @@ def _unmeasured_parts(head_tree: Tree, head: _State) -> list[str]:
 
 
 def _unmeasured(head_tree: Tree, head: _State, *, typed: bool) -> list[str]:
-    """Why the report the head names for one pin did not measure what prod would run (v1-e09-t47).
+    """Why the report the head names for one pin did not measure what prod would run (v1-e09-t47, v1-e09-t65).
 
-    Asked of the head's reports whatever changed, because prod's profile and the golden set's types can change
-    without them. No label clears a refusal."""
-    if not typed:
-        return _step_problems(head_tree, head.report_path())
-    if head.typed_version() is None:
+    Asked of the head's reports whatever changed, because prod's profile, the golden set's types and the rule
+    for long explanations can change without them. No label clears a refusal."""
+    if typed and head.typed_version() is None:
         return []
-    return _step_problems(head_tree, head.typed_report_path()) + _unmeasured_types(head_tree, head)
+    path = head.typed_report_path() if typed else head.report_path()
+    problems = _step_problems(head_tree, path) + _explanation_rule_problems(head_tree, path)
+    return problems + (_unmeasured_types(head_tree, head) if typed else [])
 
 
 def prod_whole_sentences(tree: Tree) -> bool:
@@ -1443,20 +1457,39 @@ def _step_problems(head_tree: Tree, path: str | None) -> list[str]:
     ]
 
 
+def _explanation_rule_problems(head_tree: Tree, path: str | None) -> list[str]:
+    """Whether the report at `path` was made with this checkout's rule for long explanations (v1-e09-t65)."""
+    if path is None:
+        return []  # the manifest names none, which is refused where it is needed
+    report = _json(head_tree, path)
+    if report is None:
+        return [f"`{path}` is missing, so nothing says how it treated long explanations. Commit the report"]
+    if _has_this_rule(report):
+        return []
+    revision = _explanation_revision(report)
+    return [
+        f"`{path}` was not made with this checkout's rule for long explanations: its run.long_explanations "
+        f"names {'no revision' if revision is None else f'revision {revision}'}, and this checkout's is "
+        f"revision {LONG_EXPLANATION_REVISION}. What clears this is a report made with this checkout's rule, "
+        f"named in {PROMOTED_FILE}"
+    ]
+
+
 def _made_with_step(report: Mapping[str, Any]) -> Any:
     """What a report's run says of the whole-sentence step; one that says nothing was made without it."""
     return (report.get("run") or {}).get("whole_sentences", False)
 
 
 def _unmeasured_types(head_tree: Tree, head: _State) -> list[str]:
-    """The card types the head's typed version guides and its own report has no scored golden case of."""
+    """The card types the head's typed version guides and its own report has no scored held-out case of."""
     version, path = str(head.typed_version()), head.typed_report_path()
-    if not head_tree.names(CARD_PROMPT_DIR):
-        return []  # the summary says so (_types_measured)
     pin = f"typed {SELECT_PROMPT} {version}"
     text = _select_text(head_tree, version)
     if text is None:
-        return [f"{pin} has no file under `{CARD_PROMPT_DIR}`, so the card types it guides cannot be read"]
+        return [
+            f"{pin} has no file under `{CARD_PROMPT_DIR}`, so the card types it guides cannot be read. What "
+            "clears this is that version's released file, or a typed pin whose file is there"
+        ]
     try:
         guided = guided_types(text)
     except TypesUnreadable as error:
@@ -1464,14 +1497,18 @@ def _unmeasured_types(head_tree: Tree, head: _State) -> list[str]:
             f"the card types {pin} guides cannot be listed from its text: {error}. Pin a version that names "
             'each type it guides, in card_type == "..." or card_type in (...)'
         ]
-    report = (_json(head_tree, path) if path else None) or {}
-    unmeasured = sorted(guided - _scored_types(head_tree, report))
+    scored = _scored_types(head_tree, path)
+    unmeasured = sorted(name for name in guided if not scored[HELD_OUT][name])
     if not unmeasured:
         return []
     one = len(unmeasured) == 1
+    each = "; ".join(
+        f"{name} has {'only dev ones' if scored[DEV][name] else 'no scored case at all'}"
+        for name in unmeasured
+    )
     return [
-        f"{pin} guides {', '.join(unmeasured)}, and `{path}`, its own report, has no scored golden case of "
-        f"{'that type' if one else 'those types'}. What clears this is cases of "
+        f"{pin} guides {', '.join(unmeasured)}, and `{path}`, its own report, has no scored held-out case of "
+        f"{'that type' if one else 'those types'}: {each}. What clears this is held-out cases of "
         f"{'that type' if one else 'each of those types'} in the golden set and a new report, or a version "
         f"that does not guide {'it' if one else 'them'}"
     ]
@@ -1492,12 +1529,15 @@ def _select_text(tree: Tree, version: str) -> str | None:
     return None
 
 
-def _scored_types(head_tree: Tree, report: Mapping[str, Any]) -> set[str]:
-    """The card types of the golden cases `report` scored. A refused card was not scored, whatever zeros its
-    row holds, and a card the head's split file does not name is not of the golden set."""
+def _scored_types(head_tree: Tree, path: str | None) -> dict[str, Counter[str]]:
+    """By split, how many golden cases of each card type the report at `path` scored.
+
+    The head's split file says which split a case is in, never the report's rows. A refused card was not
+    scored, whatever zeros its row holds, and a card the split file does not name is not of the golden set."""
     split = head_tree.read(SPLIT_FILE)
     if split is None:
         raise InputError(f"{SPLIT_FILE} is missing")
+    report = (_json(head_tree, path) if path else None) or {}
     scored = {
         str(case_id)
         for row in report.get("cards") or []
@@ -1505,14 +1545,18 @@ def _scored_types(head_tree: Tree, report: Mapping[str, Any]) -> set[str]:
         for case_id in row.get("case_ids") or []
     }
     types = (_json(head_tree, CARD_TYPES_FILE) or {}).get("cases") or {}
-    return {str(types[case_id].get("card_type")) for case_id in scored & _golden_cases(split) & set(types)}
+    counts: dict[str, Counter[str]] = {DEV: Counter(), HELD_OUT: Counter()}
+    for case_id, name in _golden_cases(split).items():
+        if case_id in scored and case_id in types and name in counts:
+            counts[name][str(types[case_id].get("card_type"))] += 1
+    return counts
 
 
-def _golden_cases(split: bytes) -> set[str]:
-    """The golden set's cases, which are the split file's."""
+def _golden_cases(split: bytes) -> dict[str, str]:
+    """The golden set's cases, which are the split file's, each with its split."""
     try:
-        return set(map(str, json.loads(split)["cases"]))
-    except (ValueError, KeyError, TypeError) as error:
+        return {str(case_id): str(name) for case_id, name in json.loads(split)["cases"].items()}
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise InputError(f"{SPLIT_FILE} names no cases: {error!r}") from error
 
 
@@ -1784,7 +1828,7 @@ def _baseline_only_problems(
         ]
     if not _records_repair(report):
         problems.append(f"it does not record {REPAIR_PROMPT}")
-    cases = _golden_cases(split)
+    cases = set(_golden_cases(split))
     rows = report.get("cards") or []
     scored = [str(case_id) for row in rows for case_id in row.get("case_ids") or []]
     for what, case_ids in (
@@ -1876,7 +1920,7 @@ def _card_section(
         problems.extend(f"{part.heading}: {problem}" for problem in found)
         lines += ["", f"#### {part.heading}", "", f"Verdict: {'**FAIL**' if found else 'pass'}.", *body]
         if part.typed:
-            lines += _types_measured(head_tree)
+            lines += _types_measured(head_tree, part.path)
     return "\n".join(lines)
 
 
@@ -1894,21 +1938,25 @@ def _both_states_text(head: _State, main: _State) -> str:
     return f"**Card selection** (complex_reasoning): {text(head)}; main promotes {text(main)}."
 
 
-def _types_measured(head_tree: Tree) -> list[str]:
-    """The card types the golden set's cards have: a type it has none of is guided by no measured text."""
-    lines: list[str] = []
-    if not head_tree.names(CARD_PROMPT_DIR):
-        lines += [
-            "",
-            f"`{CARD_PROMPT_DIR}` holds no prompt, so the card types the typed version guides were not "
-            "checked.",
-        ]
+def _types_measured(head_tree: Tree, path: str | None) -> list[str]:
+    """The card types the golden set's cards have, and those the typed report at `path` scored held-out, which
+    is what a typed version needs of each type it guides (:func:`_unmeasured_types`)."""
     document = _json(head_tree, CARD_TYPES_FILE)
     if document is None:
-        return lines
-    counts = Counter(str(case.get("card_type")) for case in (document.get("cases") or {}).values())
-    named = ", ".join(f"{card_type} {counts[card_type]}" for card_type in sorted(counts))
-    return ["", f"Cases of the golden set by card type: {named}. No other type is measured.", *lines]
+        return []
+
+    def listed(counts: Counter[str]) -> str:
+        return ", ".join(f"{card_type} {counts[card_type]}" for card_type in sorted(counts)) or "none"
+
+    cases = Counter(str(case.get("card_type")) for case in (document.get("cases") or {}).values())
+    scored = _scored_types(head_tree, path)
+    dev_only = sorted(set(scored[DEV]) - set(scored[HELD_OUT]))
+    return [
+        "",
+        f"Cases of the golden set by card type: {listed(cases)}. No other type is measured. Scored held-out "
+        f"cases, of which a typed version needs one of each type it guides: {listed(scored[HELD_OUT])}."
+        + (f" Only dev ones: {', '.join(dev_only)}." if dev_only else ""),
+    ]
 
 
 def _card_part(
@@ -1957,7 +2005,7 @@ def _card_part(
     others = {
         other: report
         for other, report in _other_matching_reports(head_tree, path, mismatches_of).items()
-        if _made_with_step(report) is in_prod
+        if _made_with_step(report) is in_prod and _has_this_rule(report)
     }
     if mismatches:
         hint = f" `{'`, `'.join(others)}` would match; name it in {PROMOTED_FILE}." if others else ""

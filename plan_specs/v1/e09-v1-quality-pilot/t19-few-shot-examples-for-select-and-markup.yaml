@@ -184,7 +184,7 @@ spec:
         committed rule scores `ld-016` at its ruled end and refuses a loss over 0.20 in one
         sample on a card that is right today, by tests shown failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

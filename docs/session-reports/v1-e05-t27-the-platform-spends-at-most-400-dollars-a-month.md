@@ -32,6 +32,28 @@
 
 <!-- Group by package or directory; one line on why each group changed. -->
 
+### Where today's figures were found (the search, 2026-12-26, before any figure changed)
+
+Searched the tracked files, less `plan_specs/`, earlier session reports and recorded JSON, for the two
+constants, the two settings and the dollar amounts. Nothing below has changed yet.
+
+* **Settings and config:** `application/settings.py` (both constants and their docstrings, the
+  `budget_usd_daily` field text, both built-in profiles), `config/profiles/dev.toml` and `prod.toml`,
+  `config/model_routing.dev.yaml` and `model_routing.prod.yaml` (header comments), `.env.example`.
+* **Code text:** `application/cut_jobs/spending.py` (the module docstring and `WEB_CUT_CAPS`'s).
+* **Process and runbooks:** `docs/process/branching-and-environments.md` (the environments table and
+  "Model spend"), `docs/runbooks/claude-api-provider.md`, `docs/runbooks/aws-account-baseline.md` (the
+  model budget's section, its plan check and its first reading), `docs/runbooks/bedrock-access.md`.
+* **Terraform:** `modules/model_spend_budget` (`main.tf`, `README.md`, the test),
+  `bootstrap/organization` (`variables.tf`, `terraform.tfvars.example`), `infrastructure/README.md`.
+* **Decision records:** ADR-0021, by a dated amendment. ADR-0012, 0019, 0020 and 0023 quote the figures
+  of their day as context.
+* **Tests that pin them:** `test_settings_environments.py`, `test_budget.py` (the committed-route
+  reservation test), `test_config_command.py`, `test_version.py`, `tests/smoke/test_cli_smoke.py`,
+  `test_usage_smoke.py`, `test_live_canary.py`, `tests/docs/test_model_spend_budget_plan_check.py`.
+* **Outside this task's packages:** `docs/guides/evidence-search-accounts.md` (one sentence) and
+  `infrastructure/modules/static_site/variables.tf` (one description). Raised with the PM.
+
 ## Tests added and removed
 
 <!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying

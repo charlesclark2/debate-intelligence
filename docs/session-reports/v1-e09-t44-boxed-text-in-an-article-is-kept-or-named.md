@@ -6,20 +6,20 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t44-boxed-text-in-an-article-is-kept-or-named` |
-| Session status | PARTIAL: built, and corrected after the PM's first reading, up to the files held for `v1-e09-t42`, which is not on dev yet |
+| Session status | PARTIAL: everything is built and measured. Only Charlie's run of the list is open |
 
 ## Summary
 
-**The extractor, the check, the re-extraction, the job record and the coach's list are built. A cut does not run the check
-yet.** That last step is in four files the PM told this task to leave until `v1-e09-t42` is on dev. It was not on
-2026-12-25, so this session stops here.
+**All of it is built.** A new cut keeps boxed and set-off text in its place, compares each card with its page, and says in plain words
+when the card leaves something out. The Goal stays `InProgress` for one reason: ac4 asks that Charlie has the list of cards already
+cut, and Charlie has not run the [command](#operator-follow-ups) yet.
 
 * **The boxed story is back.** On the stored ar5iv page all nine boxes come back, in place, with no piece lacking.
 * **On the 126 web cards in the dev store,** 10 gain what they lacked, 22 blocks in all. I read all 22: none is an ad, a
   related link or navigation. One more card lacks two list items; the check names them. Nothing is missing unnamed.
 * **The golden cards do not change.** None of their 32 web pages gains or loses a word.
 * **Older cards still verify.** All 147 stored cards get the verdict they had.
-* **Still to do,** once `v1-e09-t42` is on dev: [the held part](#what-is-held-for-v1-e09-t42).
+* **The last round** is under [After the sync with `v1-e09-t42`](#after-the-sync-with-v1-e09-t42).
 
 The proposal the PM ruled on is [below](#the-proposal-the-specs-five-questions), as it was written, with two counts corrected.
 
@@ -41,29 +41,22 @@ GO on all six questions. The spec carries them under "What was ruled". In short:
 | Putting text back | [`page_blocks.py`](../../packages/debate_core/src/debate_core/integrations/page_blocks.py), called by `html_extractor.py` | Lines the page up with what trafilatura kept, and puts back a dropped block that is the article's and stands among its paragraphs. The version is now `html-2` |
 | The check | `PageTextPassageCheck` in the same file, behind a [port](../../packages/debate_core/src/debate_core/application/ports/passage_check.py) | Reads the stored page's bytes itself and names, by kind and length, what the passage goes past. Says "could not be checked" for a PDF, pasted text, or a page that does not match |
 | Newer rules on a stored page | `article_service.py` | A recent page made with older rules is extracted again from its stored bytes. If the bytes are missing, or the new rules refuse the page, today's snapshot is the answer and the reason says so |
-| The job record | `cut_jobs/record.py` and the DynamoDB store | Can keep the kinds and counts. A record without them still reads. The worker does not fill it yet |
+| The job record | `cut_jobs/record.py` and the DynamoDB store | Keeps the kinds and counts for a job that made a card. A record without them still reads |
+| The warning | `card_service.py`, `cut_presenter.py` | Each cut runs the check once. The terminal has a `Left out` or a `Not checked` row; `--json` has `passage_check`, with counts only |
 | The coach's list | [`list_cards_missing_text.py`](../../scripts/list_cards_missing_text.py) | Runs the check over a store, reading only. Refuses to write inside a repository, and prints only counts |
 
 A block judged unclear is never put in. The check names it, so a person decides. The same goes for a box at the end of one part
 of a page, where a site usually sets its strip of other stories.
 
-### What is held for `v1-e09-t42`
-
-* `card_service.py` and `card_types.py`: run the check after the cut, and carry its answer in the result.
-* `cut_presenter.py` and `test_cut_command.py`: the terminal's warning in plain words, and counts only in the JSON.
-* Everything that needs those: the worker passing the counts to the job record, and wiring the check into the CLI's and the
-  worker's containers. The CLI's `container.py` is not in the spec's packages, so that will be a small addition to the spec.
-* The CLI's README, which `v1-e09-t42` also changes: the warning, and that a recent page may be extracted again.
-
 ## Measured on the built version
 
-Offline, on copies or reading only. Counts only, taken again after the corrections of 2026-12-25.
+Offline, on copies or reading only. Counts only, taken again on the final build of 2026-12-25.
 
 | | Golden and kritik cards | Dev store |
 |---|---|---|
 | Web pages read | 32 | 158 |
 | The old rules give the stored text again | 32 | 153, and all 158 with the libraries the installed CLI has |
-| Pages that gain text | 0 | 25, with 606 blocks |
+| Pages that gain text | 0 | 25, with 613 blocks |
 | Paragraphs changed, moved or repeated | 0 | 0 |
 | Web cards | 32 | 126 |
 | Cards that gain text inside their range | 0 | 10, with 22 blocks |
@@ -288,23 +281,23 @@ That task is being built now, and these files already have changes in its worktr
 
 | Node | Status | Notes |
 |---|---|---|
-| `boxed-text-in-an-article-is-kept-or-nam` | Partly done | Everything but the [held part](#what-is-held-for-v1-e09-t42) |
+| `boxed-text-in-an-article-is-kept-or-nam` | Done | The node's command passes. ac4 waits for Charlie's run of the list |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1: the cause, the counts, and the coach's list recorded | PASS | [The cause](#the-cause-on-the-page-where-it-was-seen), [the counts](#how-often-it-happens) and [Charlie's answers](#what-counts-as-the-article-charlies-answers) |
-| ac2: each kind on the list is kept in its place, the rest stays out, under a new version | PASS | `test_html_extractor_set_off_text.py`: 8 kinds kept, 9 left out, 2 only named. The 8 failed first. Version `html-2` |
-| ac3: a card that passes over missing text says so when it is cut | NOT RUN | The check and the record's place for it are tested. The cut does not run the check until `v1-e09-t42` is on dev |
-| ac4: extraction miss no worse, old cards verify, the 126 cards, the coach has his list | NOT RUN | [All measured](#measured-on-the-built-version) and met, except the list: Charlie has the [command](#operator-follow-ups), not yet the file |
-| Node command | PASS | `pytest packages/debate_core/tests/integrations packages/debate_core/tests/evidence -k "extract or paragraph"`: 661 passed, 1 expected failure that was there before |
+| ac2: each kind on the list is kept in its place, the rest stays out, under a new version | PASS | `test_html_extractor_set_off_text.py`: each kind on the list is kept in its place, and what is not on it stays out. Shown failing first. Version `html-2` |
+| ac3: a card that passes over missing text says so when it is cut | PASS | `test_cut_command.py`: the terminal row, the JSON counts, nothing in the .docx, and "could not be compared". `test_cut_job_runner.py` and `test_cut_job_worker.py`: a web cut's record. All [shown failing first](#the-part-that-waited) |
+| ac4: extraction miss no worse, old cards verify, the 126 cards, the coach has his list | NOT RUN | [All measured](#measured-on-the-built-version) and met on the final build, except the list: Charlie has the [command](#operator-follow-ups), and has not run it yet |
+| Node command | PASS | `pytest packages/debate_core/tests/integrations packages/debate_core/tests/evidence -k "extract or paragraph"`: 707 passed, 1 expected failure that was there before |
 
 The Goal stays `InProgress`.
 
 ## Tests added and removed
 
-**75 added, none removed, about 7 seconds** in one process: 50 in the first build and 25 after the PM's first reading. About 3 of them are the job record's three new cases against
+**102 added, none removed, about 10 seconds** in one process: 50 in the first build, 25 after the PM's first reading and 27 after the sync. About 3 of them are the job record's three new cases against
 the DynamoDB stand-in.
 
 | Shown failing first | Result |
@@ -323,14 +316,13 @@ which passed at first can fail.
 
 | Command | Result |
 |---|---|
-| `scripts/affected_tests.py --run --slow`, before the corrections | 583 files, 18,379 passed in 379 s; 6 slow files, 42 passed in 48 s |
+| `scripts/affected_tests.py --run --slow`, on the final code | Run once, on `9afd3a2`: 585 files, 18,511 passed and **4 failed** in 520 s; then 6 slow files, 42 passed in 50 s. The 4 were in `test_doctor.py` and `test_installation.py`, which pin the integrations the CLI's container wires. The new one, `page_blocks`, was missing from both lists, and their count was 53, now 54. Both files now pass (70), and only they were rerun |
 | `pyright`, whole project | 0 errors |
 | `ruff check` and `ruff format --check` | Clean |
 | `lint-imports` | 24 kept, 0 broken |
 | `check_thin_handlers.py`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | All pass |
 
-**Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. No file in either was changed. The
-affected set runs again after the held part is built.
+**Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. No file in either was changed.
 
 ## Files changed
 
@@ -338,14 +330,18 @@ affected set runs again after the held part is built.
   `retrieval/passage_check.py` and `application/ports/passage_check.py`. Changed: `html_extractor.py`, `pdf_extractor.py`,
   `extraction.py`, `article_service.py`, `ports/providers.py`, `cut_jobs/record.py`, `integrations/cut_jobs`, and the test fakes and
   contracts.
+* **After the sync:** `card_service.py`, `card_types.py`, `cut_jobs/runner.py`, the CLI's `cut_presenter.py`, `container.py` and
+  README, the worker's `container.py`, and `tests/fixtures/card/card_world.py`. The CLI's `test_doctor.py` and `test_installation.py`
+  list the new integration.
 * **`scripts`:** new `list_cards_missing_text.py`. `golden_snapshots.py` now shares its read-only opening of a store with it.
 * **The spec and this report.**
 
 ## Deviations from the spec
 
-* **ac3 is not finished,** as the PM ordered: the files wait for `v1-e09-t42`.
-* **`ports/providers.py` is changed here and in `v1-e09-t42`.** The proposal did not name it as shared. This task adds one method,
-  `ContentExtractor.is_outdated`, so the sync may need a small merge there.
+* **The CLI's `container.py` joined the spec's packages,** by the PM's ruling, because the check is wired there.
+* **`ports/providers.py` was changed here and in `v1-e09-t42`.** The sync kept both additions, with no conflict.
+* **A cut never says "the stored copy is missing or damaged".** A snapshot with missing or damaged bytes is refused before any model
+  call, an older rule with its own test, so there is no card to warn about. The list script does say it, for cards already cut.
 
 ## Decisions and assumptions
 
@@ -356,7 +352,7 @@ affected set runs again after the held part is built.
 
 ## Operator follow-ups
 
-**The coach's list.** It reads the store, changes nothing and takes under a minute. It prints three counts and the path of the
+**The coach's list: the one thing open.** It reads the store, changes nothing and takes under a minute. It prints three counts and the path of the
 list, which should say 11 cards lack text. Do not paste the list itself anywhere: it has the cards' tags.
 
 ```zsh
@@ -369,12 +365,15 @@ installed:** today's installed build would drop the same text.
 
 ## Follow-up work
 
+* **`search --auto-cut` and `daily --auto-cut` do not show the warning.** They cut with the same check, but their tables have no place
+  for it, nor for the two notes of `v1-e09-t42` and `v1-e09-t43`. The PM named only `cut`, so I left them. The CLI's README says so.
+  I recommend a small task: a card cut there can lack text and nobody is told.
 * **PDF footnotes and running lines** inside passages: a new task, by the PM's ruling 6.
 * **`v1-e42-t04` shows the warning on the web's page.** The PM is adding that to its spec.
 * **Formulas are rewritten as code.** One card has `\(6\sigma\)` where the page shows 6σ. Formulas set on their own line are
   lost on 2 stored pages. For `v1-e09-t21`, or a task of its own.
-* **The installed CLI runs newer extraction libraries than the lock file:** trafilatura 2.4.0 against 2.3.1. The ar5iv page
-  comes out the same under both. I did not compare the other pages.
+* **The installed CLI runs newer extraction libraries than the lock file:** trafilatura 2.4.0 against 2.3.1. All 158 pages were
+  measured [under both](#measured-again-on-both-library-versions): one page fewer gains text under 2.4.0, and no card differs.
 
 ## After the PM's first reading
 
@@ -402,9 +401,7 @@ The PM read `4d91377` on 2026-12-25 and named seven points. All seven are done. 
 
 * The kept heading now goes to its own section when the first one stands in a box that is not in the text. The sidebar's story goes in.
 * The guard is as the PM wrote it: a run with the same words as the kept paragraph just before or after its place is never put in.
-* **The guard has a cost.** In the PM's example the sidebar's own "Costs" stays out, and the check names it. On one dev page it also
-  keeps out three table headers that happen to match the heading of the section after the table. Each is named, so nothing goes
-  missing without a word, but a card cut across one gets a warning. See the [question](#a-question-for-the-pm).
+* **The guard had a cost,** and the PM has since [ruled on it](#d-the-guard-reads-the-finished-text).
 
 ### 3. Long pages
 
@@ -420,7 +417,7 @@ The PM read `4d91377` on 2026-12-25 and named seven points. All seven are done. 
 * **All of one page's comparing shares one limit.** What is asked of an element is asked once.
 * **I tried every pattern on long input:** 59 repeated pieces with 8 endings each, on all 22 patterns. Time grows in step with the
   length for each, as the code calls it.
-* **I tried 30 shapes in all.** The slowest is an ordinary page of 1.2 million words: 4 seconds, and that grows in step with its length.
+* **I tried 30 shapes in all.** The slowest is an ordinary page of 1.2 million words: about 5 seconds, and that grows in step with its length.
 * **The time limits are for `put_back` and the check.** trafilatura's own time on such pages is not bounded here.
 
 ### 4. Furniture with no name
@@ -481,11 +478,97 @@ The 8 blocks of difference are one list, which 2.4.0 keeps by itself.
 * **Checks:** the changed files' tests pass, `ruff` is clean, `pyright` on the whole project has 0 errors, and `lint-imports` keeps 24 of 24.
   The affected set waits for the held part, as the PM asked.
 
-### A question for the PM
+## After the sync with `v1-e09-t42`
 
-**May the guard look at what the text will read like, not at the kept paragraphs alone?** It would then refuse a run only when it would stand
-right next to its double. The sidebar's "Costs" would come back above its story, and so would the three table headers, because other text
-stands between them and the section's heading. A true double would still be refused. I recommend it, but kept to the rule as written.
+`v1-e09-t42` reached dev in `6b4df4e4`. `scripts/task sync` replayed this branch onto dev `41d299ea` with no conflict, and every commit
+came through unchanged. In `ports/providers.py` both additions are whole. Nothing new on dev needed `is_outdated`.
+
+### The four changes to the rules
+
+Commit `bf60d06`, by itself. 13 of the new and changed cases failed before it.
+
+#### a. No sentence is left out for its opening words
+
+* A button's label or a pointer is now a short line, not a sentence. A sentence that opens like one is judged like any other text. A table's
+  row is never read as a button.
+* A box that opens with a sentence like "More from the same files shows how..." is named, not put in.
+* **On the 158 stored pages the two rules had silenced 5 pieces that they no longer do.** I read them. One is an article's section heading,
+  and it is in now. Four are lines of links to tools under a reference article. They are not the article's, and are only named.
+
+#### b. A box the page holds twice goes in once
+
+* The first copy goes in, and the second is neither put in nor named. A heading or a short line goes with its box, also when one copy has a
+  line more. Equal rows stay, in one table or in two.
+* **None of the 606 blocks was a second copy.**
+* **A limit:** when a page has two copies in plain `div` boxes, trafilatura keeps both itself. Those are kept paragraphs, which this task
+  may not change.
+
+#### c. Reporting is told from furniture
+
+* The PM's eight sentences go in. The 14 made-up lines, and the lines in the tests, are still held back.
+* A licence is now tied to a licence's name or to "this article", a gift to "tax-deductible", and "terms apply" to a sentence of its own.
+* An author's line is still known by its wording, "[Name] covers the river district", because many pages do not name their author in their
+  data. What tells an agency from it is a count: an author's beat is never "forty strikes" or "a third of those patients".
+* On the stored pages this changes one reference entry, on a golden page and on the dev copy of it. It was named and is now the article's.
+
+#### d. The guard reads the finished text
+
+**The PM's ruling, in place of my question:** yes, with one condition. A run with the same words as the kept paragraph beside its place may
+go in when text from its own box really goes in between the two. Text from another box does not count, and a refused run is still named.
+
+* It is built so. The sidebar's "Costs" stands above its story again, and the three table headers above their rows.
+* "Its own box" is the nearest `aside`, `table`, `figure` or quotation around the run, or else the nearest element that is more than a
+  heading or a paragraph. Two boxes inside one plain wrapper are two boxes.
+
+### Measured again, on both library versions
+
+| | 2.3.1, this branch | 2.4.0, the installed CLI |
+|---|---|---|
+| Dev pages that gain text | 25, with 613 blocks | 24, with 605 |
+| Blocks new against the last run | 7 | The same 7 |
+| Blocks gone against the last run | 0 | 0 |
+| Kept paragraphs changed, moved or repeated | 0 | 0 |
+| Blocks put in twice | 0 | 0 |
+| Dev cards that gain text inside their range | 10, with the same 22 blocks | The same |
+| Cards still lacking text, all named | 1 | 1 |
+| Golden pages that change | 0 of 32 | 0 of 32 |
+
+* **I read the 7 new blocks:** one section heading and six rows of one table. Three of the rows are the headers of point d. The other three
+  had been left out because the text says the same words elsewhere. None is an advertisement, a related link or navigation.
+* **The 147 stored cards** get the same verdicts, and the list is the same 11 cards.
+* **Long pages:** every shape of the first reading takes under 0.7 seconds, and nine new shapes of copied boxes under 3.
+
+### The part that waited
+
+* **`cut` compares each card with its page once,** after it is saved, on the stored bytes and the card's own range. Status, reasons, cite and
+  document stay as they are. If the check itself fails, the card says that it could not be compared.
+* **The terminal** has one more row, beside "Credentials", and only when there is something to say:
+  * `Left out`: how much, of what kind, the first few words, and not to read the card in a round until it has been checked. It says
+    "may leave out" when all that is missing is text the check cannot place, and "leaves out" when it is sure.
+  * `Not checked`: that the card could not be compared, and why. **Every card cut from a PDF or from pasted text has this row.**
+* **`--json`** has `passage_check`, with kinds and counts only.
+* **A web cut's record** keeps the counts when a card was made, and nothing when the job failed. `debate_api` did not change.
+* **Kept as they were:** `v1-e09-t42`'s row, key and README paragraph, and `v1-e09-t43`'s. One test has a card with both warnings.
+* **A test found a bug on the way:** the table read page text such as "[on loan]" as a style and dropped it. It is printed as it is now.
+
+### `v1-e09-t42` on the new text
+
+* Its tests and `tests/evals/cites` pass: 466 tests. No saved evaluation page or score changed.
+* For a web page it reads the page's bytes and only the last three paragraphs of the snapshot. Those change on 2 of the 158 pages. On both,
+  the authors and the notes it finds are the same with the old text and the new.
+
+### Tests
+
+* **27 cases added:** 21 for the rules and 6 for the part that waited. No other task's test was removed or loosened.
+* **Shown failing first:** 13 cases against the old rules, and 6 tests of the part that waited against code that accepted the check and did
+  nothing. One of the 13 is an older case whose expected text the ruling in point d changed.
+* **Not shown failing first:** one CLI case, for the "leaves out" wording, which I wrote after the code. Two cases for a table of a few words and
+  two for a row that two tables share were added while I tried further shapes. Planted breaks make each of these fail, and also the cases that passed
+  from the start.
+* **34 new planted breaks, all caught in the end:** 22 in the rules and 12 in the part that waited. The first round missed four in the rules,
+  which the tests now cover. A fifth break was itself planted wrong, and was caught once planted right.
+* **The earlier 34 were tried again:** 31 are caught, and one still makes the tests run until they are stopped. One no longer has its code, because
+  point d replaced it. The last showed that an old rule had become useless beside the new one for copies, so I removed that rule.
 
 ## PM review
 

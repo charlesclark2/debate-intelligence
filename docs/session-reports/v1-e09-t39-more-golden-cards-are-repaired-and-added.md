@@ -13,10 +13,10 @@
 Version 2 of the golden set is frozen, the repair tool can run a card on unbroken, and all eight repairs the
 coach approved are in. The coach confirmed the 14 questioned cards, so none leaves.
 
-Of the 13 pages for new cards, 8 were saved and 6 of those hold their card word for word. The PM then ruled one
-more short round for the coach, and a second new key in the repair tool. The key is built, the branch is on
-dev as of 2026-12-26, and **the build waits for the operator's fetch of 5 more pages.** Version 3 is not listed, so three
-tests fail on this branch and it cannot merge yet. No model was called.
+Two rounds with the coach and one fetch of each page gave 11 new cards, 7 for dev and 4 for held-out. Their split
+is settled below, before any score. The website-lines key is built and the branch is on dev as of 2026-12-26.
+**The import waits for the coach's name review.** Version 3 is not listed, so three tests fail on this branch and
+it cannot merge yet. No model was called.
 
 ## Plan nodes
 
@@ -28,7 +28,7 @@ tests fail on this branch and it cannot merge yet. No model was called.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end | Recorded below before any fixture changed (`47fefc7`). `ld-013`'s tag and the 14 questioned cards were answered later the same day. The type of the two open cards was answered too |
+| ac1: the coach's rulings and the list of cards, before any fixture changes | NOT RUN to its end, for the name review | Recorded below before any fixture changed (`47fefc7`). `ld-013`'s tag and the 14 questioned cards were answered later the same day. The type of the two open cards was answered too |
 | ac2: the repairs and cards are in the next version, and the tests pass | NOT RUN | The eight repairs are in. The new cards wait |
 | ac3: the rescored figures and the recordings needed are in `docs/data` | NOT RUN | Waits for version 3 |
 | Node: `uv run pytest tests/golden tests/evals/card_spans -k "golden or split"` | NOT RUN | `pytest tests/golden tests/evals/card_spans tests/evals/cites` → 4 failed, 1292 passed; one of the four was then mended and its file passes. The three left hold the committed cards to the listed version, which is still 2 |
@@ -164,8 +164,38 @@ page that looks public outside the file and articles `v1-e09-t24` used.
 | `ld-1bb06f5444`, `ld-db17368b84` | Yes: "a Kritik affirmative solvency card" |
 | `policy-27ecacedbe` | Yes: a "perm solvency card against a Settler Colonialism Kritik" |
 
-I read the last three as `kritik`, `kritik` and `answers`, by the set's own definitions, and have asked the coach to
-confirm. No label is written before that.
+I read the last three as `kritik`, `kritik` and `answers`, by the set's own definitions, and the coach confirmed all
+three types the same day.
+
+**The five pages, fetched once by the operator on 2026-12-26:**
+
+| Card | Page | Usable |
+|---|---|---|
+| `ld-82055f7cdb` | saved | yes |
+| `ld-1bb06f5444`, `ld-db17368b84` | saved | yes |
+| `policy-27ecacedbe` | saved | no: two words stand in the other order on the page, so the card is not the page's words |
+| `pf-487d16d2d9` | not fetched: the site's robots rules refuse it | no |
+
+### The final split of the new cards, settled before any score
+
+The rule is the one stated under "New cards", applied to the 11 cards whose page is saved and matches.
+
+| Kind | Held-out | Dev |
+|---|---|---|
+| uniqueness, 5 | `policy-5bb3265b0f`, `policy-a1480d4dea` | `policy-7fb8fbd7bf`, `policy-2ddb7f8a6c`, `ld-82055f7cdb` |
+| kritik, 2 | `ld-db17368b84` | `ld-1bb06f5444` |
+| link and impact, 3 | `ld-1dc56bb5bd` | `ld-1d4a434ac3`, `ld-4b1b2f9cb5` |
+| answers, 1 | none | `policy-2bcb13d1cf` |
+
+With `pf-027`, dev has the four uniqueness cards the PM asked for. The set becomes 42 cases, 27 on dev and 15 on
+held-out. If the coach leaves a card out at the name review, the rule is applied again to the rest.
+
+**Rehearsed on a scratch copy:** 11 imported, 11 pages recorded, both website-line repairs applied, and all 42
+cases labelled, rendered and verified against their saved pages.
+
+**A cutter's mark the importer does not know.** `policy-2ddb7f8a6c` and `policy-a1480d4dea` end their cites with a
+comma and the coach's team mark, a form the importer's rule misses. The import names the mark in a one-line
+denylist outside the repository, which turns it into `Redacted`. The importer itself is unchanged.
 
 ### The pages, fetched by the operator on 2026-12-26
 
@@ -238,8 +268,8 @@ the likeliest to drop out, judging by the site.
 
 ### Recordings version 3 needs
 
-**After the fetch:** 9 cards, the three with a new tag and 6 new. That is about $1.62 for dev's state and $1.84
-for prod's, three samples each. It rises to 11 cards, $1.98 and $2.24, if the two "not yet" cards come in. What follows is the estimate for all 16.
+**After the second round:** 14 cards, the three with a new tag and 11 new. That is about $2.52 for dev's state and
+$2.86 for prod's, three samples each. What follows is the first estimate, for 16 cards.
 
 Sixteen cards: the three with a new tag (`ld-003`, `ld-013`, `pf-022`) and the 13 new ones. `pf-010`,
 `ld-016`, `ld-017`, `pf-026` and `pf-001` change labels only and are scored again from saved answers.
@@ -259,18 +289,14 @@ about $3.67 on top.
 
 ## Operator follow-ups
 
-**1. The coach confirms the types** of `ld-1bb06f5444`, `ld-db17368b84` and `policy-27ecacedbe`.
-
-**2. Save the five pages.** Live requests, under a minute.
+**The name review.** The page `~/Documents/debate/golden-cards-version-3/name-review.md` shows the 11 cards as they
+would go in. The command asks about each one; only `yes` imports it.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t39-more-golden-cards-are-repaired-and-added
 G=${HOME}/Documents/debate/golden-cards-version-3
-while IFS=$'\t' read -r id link; do env -u DEBATE_STORAGE__DATA_DIR DEBATE_ENV=dev .venv/bin/debate-research fetch "${link}" --json > ${G}/fetches/${id}.json < /dev/null; echo "${id} exit $?"; done < ${G}/pages-to-fetch-round-2.tsv
+.venv/bin/python scripts/import_golden_card.py import --shortlist ${G}/shortlist-all --denylist ${G}/cutter-marks-to-remove.txt --ids ld-1bb06f5444 ld-1d4a434ac3 ld-1dc56bb5bd ld-4b1b2f9cb5 ld-82055f7cdb ld-db17368b84 policy-2bcb13d1cf policy-2ddb7f8a6c policy-5bb3265b0f policy-7fb8fbd7bf policy-a1480d4dea
 ```
-
-**3. The name review,** after the PM's ruling: `import_golden_card.py import` asks for each card in the
-terminal.
 
 ## Follow-up work
 

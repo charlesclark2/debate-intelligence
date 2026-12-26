@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml`](../../plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t69-a-report-says-what-each-position-argues` |
-| Session status | PARTIAL (ac3 waits for the output of the operator's read-only block) |
+| Session status | PARTIAL (ac3 is measured and inside the budget; it is over the headroom, so it waits for the PM's ruling) |
 
 ## Summary
 
@@ -16,8 +16,9 @@ opens the position's page. The text comes from the taxonomy the report was count
 in the bundle changes, the CSVs included. The bundle scan reads every new line, and a school named in a
 description stops the publish.
 
-**ac3 is open**, so the Goal stays `InProgress`. The PM approved its operator block on 2026-12-26, but the
-block's three lines did not reach this session, so no figure is recorded for it.
+**ac3 is measured and waits for the PM**, so the Goal stays `InProgress`. The newest Policy report's heaviest
+page is inside the budget, but not inside the headroom the PM asked about, and the ruling was to stop
+there. The new lines add 118 bytes to that page; it was over the headroom without them.
 
 **The PM should look first at three things:**
 
@@ -41,7 +42,7 @@ block's three lines did not reach this session, so no figure is recorded for it.
 |---|---|---|
 | ac1: each position entry in `report.md` and each position page carries its description once, one without a description carries no line, nothing else changes, by tests shown failing first | PASS | `test_render_position_lines.py`, 3 tests. Red before the code: **3 failed**, each at its assertion (no line in `report.md`, none on a page, `report.md` unchanged). Then **3 passed**. The first test removes only the new lines from the new bundle and gets the old one, all eight files, byte for byte |
 | ac2: the scan reads the new lines, and a planted school name stops the publish, by a test shown failing first | PASS | `test_a_school_named_in_a_positions_description_stops_the_publish`, 2 cases. Red before the code: **2 failed**. Red again with the lines printed and the scan as it was: **2 failed**, the CP case with no hit at all. Then **2 passed**: refused with `SCAN_HITS_NOT_ACCEPTED`, and the bucket empty |
-| ac3: the bytes added to the newest policy report and its heaviest page, within the budget | NOT RUN | No session can read the bucket. The made-up figures are below, and the operator block, approved by the PM, is under Operator follow-ups. Its output has not reached this session |
+| ac3: the bytes added to the newest policy report and its heaviest page, within the budget | PARTIAL | Operator, 2026-12-26: `report.md` +7,955 bytes, `schools.md` +10,978; heaviest page a position page, 146,051 bytes with the lines and 145,933 without; budget 153,600, **kept**. Left open because the page is over the headroom, which the PM ruled is a stop |
 | Node: `pytest packages/debate_core/tests -k "landscape and (render or report or scan)"` | PASS | `hard_stop.py 115 .venv/bin/python -m pytest -n 4 -q …` → **398 passed** in 36.5 s |
 | An older stored report renders as it does now | PASS | `test_landscape_pages_golden.py` passes. No golden page or golden bundle file changed, and `pages.py` was not touched |
 
@@ -169,11 +170,25 @@ position deprecated.
 every name stays. The likely scan hits are counted before an image is built, as an operator follow-up and
 not part of ac3. The coach's wordings are a later taxonomy change, so none changed here.
 
-**The headroom is 25%, not 10%.** The ruling also asks whether the heaviest page keeps the 10% headroom of
-`packages/debate_api/tests/test_landscape_pages.py`. That file has one headroom, `HEADROOM = 0.25`, from
-the PM's review of 2026-10-26, and it is asked of the report's parts only. Against the budget of 153,600
-bytes, 25% free is 115,200 and 10% free is 138,240. When ac3's output is in, its heaviest page is compared
-with both, and a page over 115,200 goes to the PM before ac3 is closed.
+**The headroom.** The ruling also asks whether the heaviest page keeps the 10% headroom of
+`packages/debate_api/tests/test_landscape_pages.py`. It does not, and that file's figure is 25%, not 10%:
+`HEADROOM = 0.25`, from the PM's review of 2026-10-26, asked of the report's parts only.
+
+| Limit | Bytes | Heaviest page, 146,051 bytes |
+|---|---|---|
+| The budget | 153,600 | 7,549 under (4.9% free) |
+| 10% free | 138,240 | 7,811 over |
+| 25% free | 115,200 | 30,851 over |
+
+- **The new lines are not the cause.** Without them the page is 145,933 bytes, over both limits already.
+- **The page is a position page**, which no headroom test covers. The output does not give the heaviest report
+  part, only that no part is over 146,051 bytes.
+- **The page is growing.** On the 2026-11-10 snapshot the largest page of any kind was 117,097 bytes
+  (`v1-e32-t57`, ac4). That is at least 28,836 bytes in five weeks, about 5,800 a week, against 7,549 left.
+  At that pace it passes the budget in one or two more weekly reports. This is an estimate from two
+  reports, and a quiet week adds less.
+- **A page over the budget is named, not stopped** (the PM's ruling of 2026-11-07, `v1-e32-t57`), so the
+  report still publishes.
 
 - The line's opening words, `What it argues: `, are the same in both files. The scan knows the line in
   `schools.md` by them, and no other line of that file opens with them.
@@ -282,6 +297,14 @@ fi
 ```
 Success looks like three lines, `bytes added`, `heaviest page` and `page budget … kept`. Send the PM all
 three. On a line starting `STOP`, send that instead.
+
+**Result, run by the operator on 2026-12-26**
+
+```text
+bytes added: report.md 7,955, schools.md 10,978
+heaviest page: a position page, 146,051 bytes with the lines, 145,933 without
+page budget: 153,600 bytes, kept
+```
 
 ### Count the likely scan hits, before an image is built
 
@@ -484,6 +507,9 @@ hit in the terminal, and accept only if none names a team.
 1. **The coach's wordings above** would be one taxonomy change, later, by the PM's ruling. The descriptions
    are also in the model stage's prompt, so that task should check what a new wording does to its recorded
    answers.
+2. **Position pages need a limit of their own.** The heaviest is 4.9% under the budget and growing.
+   `v1-e32-t57` left a split of position pages to a task of its own, and `v1-e32-t70` would add a written
+   summary to the same pages. I recommend settling the split before `v1-e32-t70` ships.
 
 ## PM review
 

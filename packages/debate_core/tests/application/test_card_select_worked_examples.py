@@ -60,8 +60,9 @@ USUAL_LENGTH: Final = (
 )
 AS_LONG_AS_ITS_ARGUMENT: Final = (
     "- A card is as long as the argument it holds. Some are a single paragraph of about sixty words, and "
-    "some run section after section past a thousand. Do not pad a short argument, and do not stop a long one "
-    "because it is getting long. Never cut more than the argument, and never stop partway through the warrant."
+    "some run section after section past a thousand. Do not pad a short argument, and do not stop a long "
+    "one because it is getting long. Never cut more than the argument, and never stop partway through the "
+    "warrant."
 )
 WORDS_IN_A_ROW: Final = 4
 

@@ -322,7 +322,7 @@ def _select(
 
 
 def test_every_released_card_select_version_is_covered_here() -> None:
-    assert RELEASED[:5] == ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"]
+    assert RELEASED[:6] == ["1.0.0", "1.1.0", "1.1.1", "1.2.0", "1.3.0", "1.4.0"]
 
 
 @pytest.mark.parametrize("version", RELEASED)

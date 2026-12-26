@@ -11,6 +11,11 @@
         "body_sha256": "872e424cd23320b218dfb87ce6c9b1f9c06867184f230c7fb139586f2665e118",
         "output_schema": "debate_core.evidence.selection_contract.CutExtension",
         "task_class": "complex_reasoning"
+      },
+      "2.0.0": {
+        "body_sha256": "7fc091765d8a1edaa1aa71ef184339a5fe7d5f3503f25cac2485d7ebd0caba1d",
+        "output_schema": "debate_core.evidence.selection_contract.LabelledCutExtension",
+        "task_class": "complex_reasoning"
       }
     },
     "card.markup": {

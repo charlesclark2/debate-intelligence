@@ -27,6 +27,7 @@ from tests.evals.card_spans.invented_corpus import (
     InventedWorld,
     build_invented_world,
 )
+from tests.evals.card_spans.metrics import CoachMarks
 from tests.evals.card_spans.second_look_rule import THE_COACHS
 
 from debate_core.integrations.models.model_mode import ModelMode
@@ -69,14 +70,13 @@ GOES_ON_PAST_A_STOP: Final = _card(1, 3, [_part(1, 1, "elsewhere")], [_part(3, 3
 
 @pytest.fixture(autouse=True)
 def recording_is_faked(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No test here may reach for a model. The prompt counts as released: a draft is refused elsewhere. The
-    invented page's paragraph 2 stands in for where the coach now ends `ld-016`."""
+    """No test here may reach for a model. The invented page's paragraph 2 stands in for where the coach now
+    ends `ld-016`."""
 
     def reached(*_: object) -> None:
         raise AssertionError("the real recording router was built")
 
     monkeypatch.setattr(harness, "_recording_router", reached)
-    monkeypatch.setattr(harness, "_check_released", lambda *_: None)
     monkeypatch.setattr(second_look, "NEW_ENDS", {"ld-016": 2})
 
 
@@ -148,6 +148,13 @@ def test_the_card_the_coach_has_ruled_on_is_also_counted_against_its_new_end(
     assert (_selected(new_end["first_cut"]), _selected(new_end["cut"])) == ((63, 63, 63), (63, 105, 63))
     assert (new_end["cut"]["underline_coach"], short["cut"]["underline_coach"]) == (30, 50)
     assert "at_the_coachs_new_end" not in joined
+
+
+def test_a_coachs_passage_that_runs_past_the_new_end_is_counted_only_up_to_it() -> None:
+    """`ld-016`'s label is one passage over the whole card: it is cut there, not left out or kept whole."""
+    label = CoachMarks(segments=((0, 100),), underline=((10, 20), (55, 70), (80, 90)), highlight=((60, 65),))
+
+    assert second_look._ending_at(label, 60) == CoachMarks(((0, 60),), ((10, 20), (55, 60)), ())
 
 
 def test_the_coachs_own_cuts_are_looked_at_with_no_selection_and_told_apart(

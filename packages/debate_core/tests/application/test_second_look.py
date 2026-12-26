@@ -163,7 +163,6 @@ OUT_OF_THE_ARTICLE: Final = _whole(3, 7)
 BACKWARDS: Final = _whole(4, 3)
 APART: Final = _whole(5, 6)
 NOT_AN_ANSWER: Final[dict[str, JsonValue]] = {"first_paragraph": 3}
-APART_FROM_ANY: Final = _whole(9999, 9999)
 
 
 @pytest.mark.parametrize(
@@ -267,6 +266,10 @@ def test_the_answer_has_no_field_that_could_hold_text() -> None:
     }
 
 
+def _apart_from_any(first: int, last: int) -> dict[str, JsonValue]:
+    return _whole(last + 5000, last + 5000 + first)
+
+
 class _SecondLooks(FakeModelRouter):
     """The committed answers for the news article, and an answer to `card.extend` made from its request."""
 
@@ -295,7 +298,7 @@ class _SecondLooks(FakeModelRouter):
     ("answer", "recorded"),
     [
         pytest.param(_whole, ["card.select", "card.extend", "card.markup"], id="usable"),
-        pytest.param(lambda _first, _last: APART_FROM_ANY, ["card.select", "card.markup"], id="unusable"),
+        pytest.param(_apart_from_any, ["card.select", "card.markup"], id="unusable"),
     ],
 )
 async def test_a_card_records_each_call_that_shaped_it_and_is_verified_either_way(

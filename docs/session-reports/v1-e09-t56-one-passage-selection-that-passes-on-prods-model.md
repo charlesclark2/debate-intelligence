@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t56-one-passage-selection-that-passes-on-prods-model` |
-| Session status | IN PROGRESS: the trim is ready to record once `v1-e09-t55` is on dev and the PM says go; the addendum on short cuts waits for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | IN PROGRESS: both steps are built, switched off, with their words locked and their rules committed; the second look's recording waits for the PM's go <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -14,12 +14,13 @@
 model call.
 
 * **The gate fix is done.** A prompt pinned for card selection that no named report measures is now refused. Before, it was listed and passed.
-* **The trim is ruled in** for cuts that run too long. Its code and its pass rule are written and tested, and it is switched off.
-  `card.trim` 1.0.0 is released and locked with the PM's one change to its words, and listed as `evaluation_only`.
-* **The trim may well miss its rule on dev.** Most of what it can gain is on two cards, and Sonnet 4.6 has chosen the wrong half of one of
-  them both times ([the main risk](#the-main-risk)). If it misses, I stop and report.
-* **The coach wants cuts that are too short fixed as well** before students cut on the web. [The addendum](#addendum-the-cuts-that-are-too-short)
-  proposes a second look at the 12 dev cuts of one passage, with new words, and [ends with questions for the PM](#questions-on-the-addendum).
+* **Both steps are built and switched off,** with their pass rules committed and their words released, locked and listed as `evaluation_only`:
+  the trim, `card.trim` 1.0.0, for cuts that run too long, and the second look, `card.extend` 2.0.0, for cuts that are too short.
+  The coach wants both fixed before students cut on the web.
+* **The second look is recorded first,** once the PM says go. [Its two commands](#operator-follow-ups) are written and not ready to run.
+  If it misses its rule, I stop and report.
+* **Either step may miss on dev.** Sonnet 4.6 has never been asked the second look's question. Most of what the trim can gain is on two cards, and
+  Sonnet 4.6 has chosen the wrong half of one of them both times ([the main risk](#the-main-risk)).
 
 ## The proposal
 
@@ -108,7 +109,7 @@ coach's card. On `ld-017`, 1.1.1 kept 218 words of 2,024. None of them was asked
 * **The coach has read three of the seven on `v1-e09-t55`'s page:** `ld-016` "not at all", because the cut is too short, and `pf-008` and `policy-015` "after light trimming".
 
 **This needs its own answer, in its own task.** The natural one is a second look at the one-passage cuts. A perfect one would take
-dev F1 from 0.538 to 0.765, or to 0.885 with a perfect trim. I would not add it here:
+dev F1 from 0.538 to 0.765, or to 0.885 with a perfect trim, by the committed labels. I would not add it here:
 
 * It missed its rule in three arms on Sonnet 5.5 and 5.6, and has never been tried on Sonnet 4.6.
 * It could spoil the held-out cards that are right today. `policy-005` is at 1.000 and can only fall.
@@ -270,12 +271,25 @@ The worst case is the budget guard's own pricing, run on every trim call with it
 | 2026-12-25 | PM | `card.trim` 1.0.0's words are approved with one change, to the "elsewhere" line. It may be released and locked. This replaces "not approved yet" above |
 | 2026-12-25 | PM | The prompt is checked against held-out cards by program, which reports a count only |
 | 2026-12-25 | PM | If the trim misses on dev, stop and report. No second wording without a ruling, and no change to the rule for the risk on `pf-027` |
+| 2026-12-26 | PM | The second look is approved, asked only where 1.1.0 named one passage |
+| 2026-12-26 | PM | `card.extend` 2.0.0's words are approved with one line changed, "elsewhere". The held-out word check runs on the final words before the lock |
+| 2026-12-26 | PM | The nine conditions are approved with two changes. Condition 6 also allows `ld-013` and `pf-011` at most 0.10 of F1 in any one sample. When the model's numbers take in a part it labelled "repeats" or "elsewhere", code stops at the last argument or setup part, never inside the first cut, and the report counts it |
+| 2026-12-26 | PM | Held-out is not used unless both steps pass on dev. The pair is judged together and neither half is promoted alone. The coach reads the dev cards first |
+| 2026-12-26 | PM | The caps are approved, $18.50 in all, with a separate go for each step. The underlining and held-out worst cases are worked out again from the real cuts |
+| 2026-12-26 | PM | The second look is recorded first. If it misses, stop and report: no other wording without a ruling, and no trim recording until the PM says so |
+| 2026-12-26 | Coach | `ld-016` ends before the paragraphs on other minerals, at about 808 words |
+| 2026-12-26 | PM | The rule is scored by the committed label, 1,096 words. `ld-016` is also reported against the 808-word end, for information only |
+| 2026-12-26 | PM | Each recording command carries a daily limit of $30 and a monthly limit of $120 for that command only. No config changes |
 
 ## Addendum: the cuts that are too short
 
 **I recommend the second look, `card.extend`, on the 12 dev cuts of one passage, with new words.** It could gain more than the trim: a perfect
-one takes dev F1 from 0.538 to 0.765, against 0.658 for a perfect trim. A pass is far from certain, because Sonnet 4.6 has never been
-asked this question. Nothing here is built.
+one takes dev F1 from 0.538 to about 0.757, against 0.658 for a perfect trim. A pass is far from certain, because Sonnet 4.6 has never been
+asked this question. The PM ruled it in on 2026-12-26, and it is built and switched off.
+
+**The best possible is 0.757, not the 0.765 first given here.** The coach has since said that `ld-016` ends before the paragraphs on other minerals, at 808
+words. The committed label stays at 1,096 words until `v1-e09-t39` changes it, so a right answer on that card scores 0.837 and not 1.000. The tables below
+still use the committed label.
 
 ### What it could gain, and what it could spoil
 
@@ -305,7 +319,7 @@ asked this question. Nothing here is built.
 
 | Card | Today | At the coach's own ends | What I would expect of a good answer |
 |---|---|---|---|
-| `ld-016` | 114 words, inside 0.085 | 1,096 words, inside 1.000 | About 808 words, inside 0.632, F1 0.837. The coach's last four paragraphs go on to things the tag does not mention, and the coach's own rule is to stop there |
+| `ld-016` | 114 words, inside 0.085 | 1,096 words, inside 1.000 | About 808 words, inside 0.632, F1 0.837. The coach's last four paragraphs go on to things the tag does not mention. The coach has now confirmed that the card ends before them |
 | `policy-014` | 91 words, inside 0.470 | 412 words, inside 1.000 | 124 to 412 words. `v1-e09-t46`'s look on Sonnet 5.6 left it at 124 in two samples of three (inside 0.536, F1 0.451) |
 
 **So perfect is out of reach.** On `ld-003` too, much of the coach's card is about something other than the tag, and none of `v1-e09-t46`'s looks
@@ -317,7 +331,7 @@ lengthened it. As a guide, these are other models' saved answers, used only to l
 | Sonnet 4.6's own 1.1.1 answers | 0.612 | 0.822 | 0.593 | 0.602 |
 | Sonnet 4.6's own 1.2.0 answers | 0.569 | 0.787 | 0.577 | 0.577 |
 | `v1-e09-t46`'s looks on Sonnet 5.6, three samples | 0.746 | 0.804 | 0.878 | 0.682 |
-| Perfect, `pf-022` left alone | 0.884 | 0.861 | 0.917 | 0.765 |
+| Perfect by the committed labels, `pf-022` left alone | 0.884 | 0.861 | 0.917 | 0.765 |
 
 **The risk is in the middle rows.** Sonnet 4.6 has found much less of this text than the newer models.
 
@@ -342,8 +356,11 @@ argument can start anywhere in it.
 
 ### The prompt, `card.extend` 2.0.0
 
-A new major version, because the answer has a new shape. 1.0.0 and 1.1.0 stay as released. None of its runs of four words is in a dev card's
-article, need or tag.
+Released and locked with the PM's "elsewhere" line of 2026-12-26. The rest is word for word as proposed. It is a new major version, because the answer
+has a new shape. 1.0.0 and 1.1.0 stay as released.
+
+**The held-out word check, run on these final words before the lock: 0.** The prompt shares no run of four or more words with any held-out card's article, need,
+tag or cite, and none with a dev card's. The program printed counts only, and it found the prompt words I planted to test it.
 
 ```text
 <!-- system -->
@@ -360,7 +377,7 @@ First read the whole source. Then work outwards from the cut, first back from it
 - setup: it gives what a listener needs to follow the argument, such as who or what the claim is about or the problem the reasoning starts from.
 - aside: a short turn away from the claim, or a short repeat, with argument or setup right after it as you move outwards.
 - repeats: it makes again a point the cut already proves, with another study, example or source, or it only says the claim again.
-- elsewhere: a stretch about something else, such as another claim, examples the need does not ask about, general background, a headline, a byline, or what should be done.
+- elsewhere: a stretch about something the need does not ask about, such as another claim, other examples, background the argument does not use, a headline, a byline, or what should be done.
 
 On each side, stop at the first part that is repeats or elsewhere. Give that part, and nothing beyond it, even when more support for the claim comes later. That support belongs in another card. When the source has nothing on a side of the cut, give no parts for that side.
 
@@ -392,16 +409,17 @@ The answer, for an invented cut of paragraphs 9 to 10:
  "first_paragraph": 6, "last_paragraph": 10}
 ```
 
-**One change to consider, after the PM's ruling on `card.trim`.** This "elsewhere" line has the same fault: a need that asks for a solution could have
-its own argument labelled "elsewhere", and the look would stop there. The block above is as first proposed. I recommend this line in its place:
+**What the code does with the answer:**
 
-```text
-- elsewhere: a stretch about something the need does not ask about, such as another claim, other examples, general background, a headline, a byline, or what should be done.
-```
+* **It takes the two numbers,** unless they take in a part the model itself labelled "repeats" or "elsewhere". Then the card stops at the last part labelled
+  argument or setup before that stop, and never inside the first cut. The report counts how often.
+* **Any other disagreement between the numbers and the labels is only counted.** The numbers stand.
+* **It is asked only where `card.select` 1.1.0 named one passage,** and refuses to run beside another version.
 
 ### Its pass rule
 
-Committed before any recording and never changed after. **On dev,** the average of three samples, all from the same saved cuts:
+Committed before any recording (`tests/evals/card_spans/short_cut_rule.py`, in `a6f2d5d`) and never changed after. **On dev,** the average of three samples, all
+from the same saved cuts:
 
 | | Condition | Today | Asks |
 |---|---|---|---|
@@ -410,7 +428,7 @@ Committed before any recording and never changed after. **On dev,** the average 
 | 3 | Precision, the 12 cuts, down by at most 0.05 | 0.808 | 0.758 or more |
 | 4 | Without the card that gains most, F1 still up by at least 0.05 | | 0.05 or more |
 | 5 | Cuts of the 12 that hold less than half of the coach's underlining | 6 | 3 or fewer |
-| 6 | **A cut that is right today:** `ld-013` and `pf-011` each lose at most 0.05 of F1. No other cut of the 12 loses more than 0.10 | | All |
+| 6 | **A cut that is right today:** `ld-013` and `pf-011` each lose at most 0.05 of F1 on average, **and at most 0.10 in any one sample.** No other cut of the 12 loses more than 0.10 | | All |
 | 7 | **The coach's own cuts, one sample:** F1 falls by at most 0.03 on average, and by more than 0.10 on at most 2 of the 20 | | Both |
 | 8 | Every cut one unbroken run of whole paragraphs that holds the first cut, no unsupported text, no refusal | | All |
 | 9 | Underline recall, 20 cards, with `card.markup` 2.0.0, not below today's | 0.478 | 0.478 or more |
@@ -422,8 +440,8 @@ Committed before any recording and never changed after. **On dev,** the average 
 * **Blunt lengthening does not pass.** I tried conditions 1 to 6 on 441 ways of adding 0 to 20 paragraphs at each end, and 168 word limits. None met them.
 * **They ask more than Sonnet 4.6 has shown.** Its 1.1.1 and 1.2.0 answers fail. The Sonnet 5.6 looks pass conditions 1 to 6.
 * **The figures were set after seeing those stand-ins,** on these same cards. Held-out is the real test.
-* **Reported, not judged:** `ld-016`, `policy-014` and `policy-003` by name, how often an answer could not be used, how often its two numbers disagree with
-  its own labels, and cost.
+* **Reported, not judged:** `ld-016`, `policy-014` and `policy-003` by name, `ld-016` against the coach's 808-word end, how often an answer could not be
+  used, how often a label stopped the card short of the model's own numbers, how often the two disagree at all, and cost.
 
 ### How the two steps go to held-out
 
@@ -442,14 +460,17 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 
 | Step | Calls | Expected | Worst case | Cap |
 |---|---|---|---|---|
-| Second look, dev, three samples | 36 | $0.67 | $1.97 a sample, every call and repair at its limit | $2.00 a sample |
-| The coach's own cuts, one sample, only if conditions 1 to 6 hold | 19 | $0.38 | $3.33 | $3.40 |
+| Second look, dev, three samples | 36 | $0.67 | $2.02 a sample, every call and repair at its limit | $2.00 a sample |
+| The coach's own cuts, one sample, only if conditions 1 to 6 hold | 19 | $0.38 | $3.40 | $3.40 |
 | Underlining, dev, three samples, only if conditions 1 to 7 hold | Up to 36 | $1.20 | About $1.20 a sample if every call is repaired | $1.50 a sample |
 | Held-out, both steps, one sample | Up to 20 | $0.70 | About $4.60, by my estimate | $4.60 |
 | **In all** | | **About $2.95** | | **$18.50** |
 
-* **The first two worst cases are the budget guard's own pricing,** with the 2,048-token limit. The other two are estimates, and I would work them out again
-  from the real cuts and article sizes before writing each command.
+* **The first two worst cases are the budget guard's own pricing,** with the 2,048-token limit. I ran the finished commands offline on the saved cuts, with a
+  stand-in for the model. They assume that every answer fails, that every repair lists ten of the longest error messages, and that each call costs its limit.
+* **The first is $0.018 over its cap,** where I had estimated $1.97. With the errors a bad answer really gives, it is $1.96, and the coach's cuts $3.31. I would keep
+  the $2.00. At the very worst the guard refuses a last call and the run stops, and what it has paid for is reused.
+* **The other two are estimates.** I work them out again from the real cuts and article sizes before writing each command.
 * **Each step stops the ones after it if it fails.** `ld-013` is not asked twice, because the coach's cut and prod's are the same there.
 
 **What it adds for a student:**
@@ -462,6 +483,8 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 * **Without the 2,048 limit it might not.** The first call would hold $0.64 on top of the $0.10 already spent.
 
 ### Questions on the addendum
+
+All seven were answered on 2026-12-26 ([the rulings](#rulings)).
 
 1. **The second look, asked only where 1.1.0 named one passage?** I recommend yes.
 2. **New words, `card.extend` 2.0.0, in place of 1.1.0?** I recommend yes, with the "elsewhere" line changed as shown under the prompt.
@@ -477,15 +500,15 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 
 | Node | Status | Notes |
 |---|---|---|
-| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, and the trim, switched off. The trim's prompt is released and locked. Waiting: the ruling on the addendum, `v1-e09-t55` on dev, then a go for each recording |
+| `one-passage-selection-that-passes-on-pr` | In progress | Built: the gate fix, the trim and the second look, both switched off, with their words locked and their rules committed. Waiting: a go for each recording |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, and a ruling before anything is built | PASS for the trim, NOT RUN for the short cuts | [The proposal](#the-proposal) and [the rulings](#rulings) of 2026-12-25. [The addendum](#addendum-the-cuts-that-are-too-short) waits for its ruling, and nothing in it is built |
-| ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS for the trim, NOT RUN for the short cuts | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing, and all pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and changes no entry; `promoted.yaml` gains its name on `evaluation_only` and moves no pin |
-| ac3: recorded on Sonnet 4.6 and read once against the rule | NOT RUN | Needs the PM's go and `v1-e09-t55` on dev. The trim's rule is committed: `tests/evals/card_spans/trim_rule.py` |
+| ac1: the proposal, and a ruling before anything is built | PASS | [The proposal](#the-proposal), [the addendum](#addendum-the-cuts-that-are-too-short) and [the rulings](#rulings). Each step was built after its ruling |
+| ac2: a new step, tests shown failing first; no released version changed; no cut refused or shortened for its length; one unbroken passage | PASS | `test_cut_trim.py`: 11 of 24 cases failed against a skeleton that trimmed nothing. `test_labelled_second_look.py`: 14 of 28 failed against one with no stop, no limit and no check of what it is asked about. All pass now. `prompts.lock.json` gains `card.trim` 1.0.0 and `card.extend` 2.0.0 and changes no entry. No pin moves |
+| ac3: recorded on Sonnet 4.6 and read once against the rule | NOT RUN | Needs the PM's go. Both rules are committed: `short_cut_rule.py` and `trim_rule.py` in `tests/evals/card_spans` |
 | ac4: the decision recorded, and the pins moved together if one passed | NOT RUN | Follows ac3 |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS so far | The whole folder was run: 724 passed in 20 s |
 
@@ -508,10 +531,23 @@ This replaces the trim's own held-out recording and its $1.50 cap.
 | The manifest's test, with the prompt locked and not yet listed | Failed as it should, then passed once listed |
 | `lock_prompts.py --check`, `ruff`, `lint-imports`, `pyright` on the whole project | Pass |
 
+**After the second look was built, 2026-12-26, on dev at `42d6e46`:**
+
+| Check | Result |
+|---|---|
+| `tests/evals/card_spans`, the three `test_compare_evals*` files and the three second-step test files | 1,058 passed in 21 s |
+| `debate_core`'s card, selection and model tests | @CORE@ |
+| `ruff check`, `ruff format --check`, `lint-imports` (24 contracts), `check_thin_handlers.py`, `lock_prompts.py --check` | Pass |
+| `pyright`, whole project | 0 errors |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py` | @DOCS@ |
+| `compare_evals.py gate` against `origin/main` | @GATE@ |
+| Both recording commands, offline on the real saved cuts with a stand-in for the model | Exit 0, and each replay reads back what was recorded |
+
 **Not run yet:** the affected set, which runs once before the final report. `tests/smoke` and the CLI's `bucket_mode` tests are left to CI.
 
 **Planted breaks:** 11 in the gate, 12 in the trim and 8 in its evaluation, 31 in all. The tests caught 29 at first. The two they missed (a typed pin's
-report beside a new step, and a broken cut left uncounted) each have a test now, and both are caught.
+report beside a new step, and a broken cut left uncounted) each have a test now, and both are caught. The second look, its evaluation and its rule had 19 more.
+The tests caught 18 at first. The miss was a coach's passage that runs past `ld-016`'s new end, and it has a test now.
 
 ## Files changed
 
@@ -519,16 +555,20 @@ report beside a new step, and a broken cut left uncounted) each have a test now,
 * **The trim, switched off:** `evidence/cut_trim.py` (new), `evidence/selection_contract.py`, `evidence/selection_guard.py` (one comment),
   `application/card_selection.py`, `application/card_service.py`, `application/card_types.py`, and `prompts/card/trim.md`
   with its entries in `prompts/prompts.lock.json` and on `evaluation_only` in `config/promoted.yaml`.
-* **Its evaluation:** `scripts/run_card_span_eval.py` (`--trim-version`), and `runner.py`, `report.py`, `second_look.py` and `trim_rule.py` (new)
+* **The second look, switched off:** `evidence/cut_extension.py`, and the same `selection_contract.py` and `card_selection.py`, with `prompts/card/extend@2.0.0.md`
+  and its lock entry.
+* **Its evaluation:** `scripts/run_card_span_eval.py` (`--from-coachs-cuts`), `second_look.py`, `second_look_rule.py` (one name), `short_cut_rule.py` (new) and
+  `cuts_reports.py` (new, the report reading both rules share, moved out of `trim_rule.py`) in `tests/evals/card_spans`.
+* **The trim's evaluation:** `scripts/run_card_span_eval.py` (`--trim-version`), and `runner.py`, `report.py`, `second_look.py` and `trim_rule.py` (new)
   in `tests/evals/card_spans`.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 32 (8 for the gate, 11 for the trim, 13 for its evaluation and rule) | 0 | About 3 |
+| 62 (8 for the gate, 11 for the trim, 13 for its evaluation and rule, 13 for the second look, 17 for its evaluation and rule) | 0 | @SECS@ |
 
-More than 25, because the gate decides what production may send, the trim decides what evidence text a card quotes, and the pass rule cannot be
+More than 25, because the gate decides what production may send, the two steps decide what evidence text a card quotes, and a pass rule cannot be
 corrected after a recording.
 
 ## Deviations from the spec
@@ -547,15 +587,44 @@ None.
   together.
 * **Beside a typed `card.select` pin, both named reports must record a pinned step.** Production has no typed pin today. If `v1-e09-t45` brings one,
   its cuts are not trimmed, so the gate would refuse the pair until someone rules on it. I chose the refusal over letting an unmeasured step pass.
-* **The trim cannot run beside a second look yet.** A cutter given both is refused, because nothing has measured the two together. If the addendum is
-  ruled in, that changes with it.
+* **The two steps still cannot run together.** A cutter given both is refused, because nothing has measured the two together. I build that for the one
+  held-out recording, once both have passed on dev.
+* **A label decides only where the PM ruled that it does,** at a "repeats" or "elsewhere" part the numbers take in. A disagreement of any other kind is counted
+  and changes nothing.
+* **The answers about the coach's own cuts reuse sample 1's folder,** so `ld-013`, where the two cuts are the same, is not paid for twice.
 
 ## Operator follow-ups
 
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-None yet. The recording commands come one at a time, each after the PM's go.
+**Neither command is ready to run.** Each waits for its own go from the PM.
+
+**1. The second look on dev, three samples, one command each.** This is sample 1. Samples 2 and 3 are the same with `N=2` and `N=3`. Each asks 12 questions, with
+at most 12 repairs, and pays for nothing else.
+
+* **Cap:** $2.00 a sample. **Worst case:** $2.02. **Expected:** about $0.22.
+* **Success:** the last line is `record exit=0`. I then read the answers back and apply conditions 1 to 6, and 8 as far as the cuts show it.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t56-one-passage-selection-that-passes-on-prods-model
+N=1; T=${HOME}/.debate-intelligence/t56-second-look; B=${HOME}/.debate-intelligence/prod-baseline-golden-2/cassettes
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${B} ]; then echo "STOP: the saved prod answers are not at ${B}"; elif [ -e ${T}/dev-sample-${N} ]; then echo "STOP: ${T}/dev-sample-${N} exists; a sample needs a fresh folder"; else env DEBATE_MODELS__BUDGET_USD_DAILY=30 DEBATE_MODELS__BUDGET_USD_MONTHLY=120 uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 2 --split dev --sample ${N} --select-version 1.1.0 --extend-version 2.0.0 --cuts-only --routing-file config/model_routing.prod.yaml --reuse ${B} --cassettes ${T}/dev-sample-${N}/cassettes --detail ${T}/detail; echo "record exit=$?"; fi
+```
+
+**2. The coach's own 20 cuts, one sample,** only if those conditions hold. It asks 19 questions, because `ld-013`'s answer is reused from sample 1.
+
+* **Cap:** $3.40. **Worst case:** $3.40. **Expected:** about $0.38.
+* **Success:** the last line is `record exit=0`. I then apply condition 7.
+
+```bash
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t56-one-passage-selection-that-passes-on-prods-model
+T=${HOME}/.debate-intelligence/t56-second-look; S=${T}/dev-sample-1/cassettes
+if [ "$(date +%u)" = 3 ]; then echo "STOP: no recording on a Wednesday"; elif env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session for debate-dev-bedrock; run aws sso login --sso-session debate, then this again"; elif [ ! -d ${S} ] || [ ! -d ${T}/dev-sample-3 ]; then echo "STOP: the three dev samples are not all recorded"; elif [ -e ${T}/coachs-cuts ]; then echo "STOP: ${T}/coachs-cuts exists; the recording needs a fresh folder"; else env DEBATE_MODELS__BUDGET_USD_DAILY=30 DEBATE_MODELS__BUDGET_USD_MONTHLY=120 uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 3.40 --split dev --sample 1 --select-version 1.1.0 --extend-version 2.0.0 --cuts-only --from-coachs-cuts --routing-file config/model_routing.prod.yaml --reuse ${S} --cassettes ${T}/coachs-cuts/cassettes --detail ${T}/detail; echo "record exit=$?"; fi
+```
+
+**Dev's own limits would refuse both today.** By its local log dev has spent $77.70 this month, and $90 a month allows $75.48 by the 26th. With the two settings on the
+command, $22.94 is open today and $42.30 to the end of the month.
 
 ## Follow-up work
 

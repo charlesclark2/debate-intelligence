@@ -75,6 +75,14 @@ and main through git, and the head's changed paths from `git diff main...head`.
   a later one with main's typed report, and one taken out needs no evidence. A typed pin is a card change,
   so it waits until main's baseline is on the head's golden set, and a new set moves both baselines together.
 * An untyped pin on a version that reads types needs a report cut without them (`--no-card-types`).
+* A type nothing measured (v1-e09-t47): a typed pin is refused when its version guides a card type that no
+  scored golden case of its own report has (:func:`_unmeasured_types`). The types are read from the version's
+  text (:func:`guided_types`). A type with few cases passes, and the summary prints the counts.
+* The whole-sentence step (v1-e09-t47): code grows an underline to its sentence after the model has answered,
+  so no pin or route shows it. A named report is refused when its `run.whole_sentences` (none is made without
+  the step) is not what prod's profile resolves `models.card_markup_whole_sentences` to.
+* Those two are asked of every report the head names, whatever the diff holds, and never of main's baseline.
+  The `coach-approved` label clears neither.
 * The summary lists every other committed report that matches the same promoted state, with pass or fail.
   The verdict is the named report's alone.
 
@@ -84,10 +92,13 @@ Exit status: 0 passed; 1 a rule failed; 2 an input could not be read.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
+import re
 import subprocess
 import sys
+import tomllib
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -115,7 +126,8 @@ RELEVANT_PATHS: Final = (
     SPLIT_FILE,
 )
 """A change under any of these makes the gate look; anything else passes it trivially."""
-CARD_PROMPT_PATHS: Final = "prompts/card/"
+CARD_PROMPT_DIR: Final = "prompts/card"
+CARD_PROMPT_PATHS: Final = f"{CARD_PROMPT_DIR}/"
 COACH_APPROVED_LABEL: Final = "coach-approved"
 """The label that lets one diff change thresholds and a card prompt or model; Charlie applies it."""
 
@@ -131,6 +143,12 @@ LONG_EXPLANATION_REVISION: Final = "1"
 """The revision of the rule that keeps an answer whose only fault is a long explanation, as this checkout's
 cuts run it (v1-e09-t62): the card selector's own constant, held a second time; a test ties the two."""
 CARD_TYPES_FILE: Final = "tests/evals/card_spans/card_types.json"
+PROD_PROFILE_FILE: Final = "config/profiles/prod.toml"
+WHOLE_SENTENCES_SETTING: Final = "card_markup_whole_sentences"
+"""The key of prod's `[models]` table that turns the whole-sentence step on (v1-e09-t45)."""
+WHOLE_SENTENCES_DEFAULT: Final = False
+"""What prod runs when its profile does not name the setting: the settings' own default, held a second time;
+a test ties the two."""
 REPAIR_PROMPT: Final = "model.repair"
 
 
@@ -930,6 +948,96 @@ def _answered_by_problems(
 
 
 # --------------------------------------------------------------------------------------------------
+# Which card types a version guides
+# --------------------------------------------------------------------------------------------------
+
+
+class TypesUnreadable(ValueError):
+    """A template whose tests of the card's type this script cannot read."""
+
+
+_TEMPLATE_TAG: Final = re.compile(
+    r"\{#.*?#\}|\{%\s*(?P<statement>.*?)\s*%\}|\{\{\s*(?P<expression>.*?)\s*\}\}", re.DOTALL
+)
+_TYPE_TEST: Final = re.compile(r"card_type\s*(?P<operator>==|\bin\b)\s*(?P<named>[\"'(\[].*)", re.DOTALL)
+_UNNAMED_TYPE: Final = "\0"
+"""Stands for every type a template does not name: no template can name it."""
+
+
+def guided_types(text: str) -> frozenset[str]:
+    """The card types the prompt file `text` has guidance for: those it sends other text for than for no type.
+
+    The card selector's own `guided_card_types` renders the template to find them. This script imports nothing
+    that can, so it reads the template a second time, and a test ties the two. It reads `if`, `elif`, `else`
+    and `endif` on `card_type == "..."` and `card_type in (...)`, and raises :class:`TypesUnreadable` for
+    any other statement, and for a version that also sends other text for types it does not name."""
+    body = text.split("\n---\n", 1)[-1]
+    # A dash inside a tag drops the white space beside it.
+    body = re.sub(r"\s*(\{[%{#])-", r"\1", body)
+    body = re.sub(r"-([%}#]\})\s*", r"\1", body)
+    named = {
+        name
+        for tag in _TEMPLATE_TAG.finditer(body)
+        if tag["statement"] and tag["statement"].startswith(("if ", "elif "))
+        for name in _types_tested(tag["statement"].partition(" ")[2])
+    }
+    untyped = _sent(body, None)
+    if _sent(body, _UNNAMED_TYPE) != untyped:
+        raise TypesUnreadable("it also guides types its text does not name")
+    return frozenset(name for name in named if _sent(body, name) != untyped)
+
+
+def _types_tested(condition: str) -> tuple[str, ...]:
+    """The types `condition` is true of."""
+    test = _TYPE_TEST.fullmatch(condition.strip())
+    try:
+        named: Any = ast.literal_eval(test["named"]) if test else None
+    except (ValueError, SyntaxError):
+        named = None
+    if test and test["operator"] == "==" and isinstance(named, str):
+        return (named,)
+    if test and test["operator"] == "in" and isinstance(named, tuple | list):
+        return tuple(str(name) for name in named)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    raise TypesUnreadable(f"this check does not read `{condition.strip()}`")
+
+
+def _sent(body: str, card_type: str | None) -> str:
+    """What `body` sends for `card_type`, each expression that reads the type standing with its value."""
+    sent: list[str] = []
+    branches: list[tuple[bool, bool]] = []  # of each open `if`: whether this branch is taken, or any so far
+    end = 0
+
+    def text(until: int) -> None:
+        if all(taken for taken, _ in branches):
+            sent.append(body[end:until])
+
+    for tag in _TEMPLATE_TAG.finditer(body):
+        text(tag.start())
+        end = tag.end()
+        statement, expression = tag["statement"], tag["expression"]
+        if expression is not None:
+            if all(taken for taken, _ in branches):
+                value = card_type if re.search(r"\bcard_type\b", expression) else None
+                sent.append(f"\0{expression}\0{value}\0")
+            continue
+        if statement is None:
+            continue
+        word, _, condition = statement.partition(" ")
+        if word == "if":
+            taken = card_type in _types_tested(condition)
+            branches.append((taken, taken))
+        elif word in ("elif", "else", "endif") and branches:
+            _, before = branches.pop()
+            if word != "endif":
+                taken = not before and (word == "else" or card_type in _types_tested(condition))
+                branches.append((taken, before or taken))
+        else:
+            raise TypesUnreadable(f"this check does not read `{statement}`")
+    text(len(body))
+    return "".join(sent)
+
+
+# --------------------------------------------------------------------------------------------------
 # The gate
 # --------------------------------------------------------------------------------------------------
 
@@ -1284,6 +1392,130 @@ def _unmeasured_steps(head_tree: Tree, head: _State) -> list[str]:
     return problems
 
 
+def _unmeasured_parts(head_tree: Tree, head: _State) -> list[str]:
+    """:func:`_unmeasured` for both pins, where no part of the summary holds either's verdict."""
+    return [
+        *_unmeasured(head_tree, head, typed=False),
+        *(f"Cuts with a type: {problem}" for problem in _unmeasured(head_tree, head, typed=True)),
+    ]
+
+
+def _unmeasured(head_tree: Tree, head: _State, *, typed: bool) -> list[str]:
+    """Why the report the head names for one pin did not measure what prod would run (v1-e09-t47).
+
+    Asked of the head's reports whatever changed, because prod's profile and the golden set's types can change
+    without them. No label clears a refusal."""
+    if not typed:
+        return _step_problems(head_tree, head.report_path())
+    if head.typed_version() is None:
+        return []
+    return _step_problems(head_tree, head.typed_report_path()) + _unmeasured_types(head_tree, head)
+
+
+def prod_whole_sentences(tree: Tree) -> bool:
+    """`models.card_markup_whole_sentences` as prod resolves it: its profile's value, or the default."""
+    text = _text(tree, PROD_PROFILE_FILE)
+    try:
+        models: Any = tomllib.loads(text or "").get("models", {})
+    except tomllib.TOMLDecodeError as error:
+        raise InputError(f"{PROD_PROFILE_FILE} is not valid TOML: {error}") from error
+    if not isinstance(models, dict):
+        raise InputError(f"{PROD_PROFILE_FILE}: models is not a table")
+    value: Any = models.get(WHOLE_SENTENCES_SETTING, WHOLE_SENTENCES_DEFAULT)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    if not isinstance(value, bool):
+        raise InputError(
+            f"{PROD_PROFILE_FILE}: models.{WHOLE_SENTENCES_SETTING} is {value!r}, not true or false"
+        )
+    return value
+
+
+def _step_problems(head_tree: Tree, path: str | None) -> list[str]:
+    """Whether the report at `path` was made with the whole-sentence step as prod runs it."""
+    in_prod = prod_whole_sentences(head_tree)
+    made = _made_with_step((_json(head_tree, path) if path else None) or {})
+    if made is in_prod:
+        return []
+    return [
+        f"`{path}` was not made as prod underlines: its run.whole_sentences is {json.dumps(made)}, and "
+        f"prod's models.{WHOLE_SENTENCES_SETTING} is {json.dumps(in_prod)} ({PROD_PROFILE_FILE}, or the "
+        f"default when it names none). Name a report made {'with' if in_prod else 'without'} the "
+        "whole-sentence step"
+    ]
+
+
+def _made_with_step(report: Mapping[str, Any]) -> Any:
+    """What a report's run says of the whole-sentence step; one that says nothing was made without it."""
+    return (report.get("run") or {}).get("whole_sentences", False)
+
+
+def _unmeasured_types(head_tree: Tree, head: _State) -> list[str]:
+    """The card types the head's typed version guides and its own report has no scored golden case of."""
+    version, path = str(head.typed_version()), head.typed_report_path()
+    if not head_tree.names(CARD_PROMPT_DIR):
+        return []  # the summary says so (_types_measured)
+    pin = f"typed {SELECT_PROMPT} {version}"
+    text = _select_text(head_tree, version)
+    if text is None:
+        return [f"{pin} has no file under `{CARD_PROMPT_DIR}`, so the card types it guides cannot be read"]
+    try:
+        guided = guided_types(text)
+    except TypesUnreadable as error:
+        return [
+            f"the card types {pin} guides cannot be listed from its text: {error}. Pin a version that names "
+            'each type it guides, in card_type == "..." or card_type in (...)'
+        ]
+    report = (_json(head_tree, path) if path else None) or {}
+    unmeasured = sorted(guided - _scored_types(head_tree, report))
+    if not unmeasured:
+        return []
+    one = len(unmeasured) == 1
+    return [
+        f"{pin} guides {', '.join(unmeasured)}, and `{path}`, its own report, has no scored golden case of "
+        f"{'that type' if one else 'those types'}. What clears this is cases of "
+        f"{'that type' if one else 'each of those types'} in the golden set and a new report, or a version "
+        f"that does not guide {'it' if one else 'them'}"
+    ]
+
+
+def _select_text(tree: Tree, version: str) -> str | None:
+    """The file of card.select at `version`, found by its front matter; None when there is none."""
+    for path in tree.names(CARD_PROMPT_DIR):
+        text = _text(tree, path) or ""
+        try:
+            front: Any = yaml.safe_load(text.removeprefix("---\n").split("\n---\n", 1)[0])
+        except yaml.YAMLError:
+            continue
+        if isinstance(front, dict):
+            named: tuple[Any, Any] = (front.get("prompt_id"), front.get("version"))  # pyright: ignore[reportUnknownMemberType]
+            if named == (SELECT_PROMPT, version):
+                return text
+    return None
+
+
+def _scored_types(head_tree: Tree, report: Mapping[str, Any]) -> set[str]:
+    """The card types of the golden cases `report` scored. A refused card was not scored, whatever zeros its
+    row holds, and a card the head's split file does not name is not of the golden set."""
+    split = head_tree.read(SPLIT_FILE)
+    if split is None:
+        raise InputError(f"{SPLIT_FILE} is missing")
+    scored = {
+        str(case_id)
+        for row in report.get("cards") or []
+        if not row.get("refused") and _value(row, "scores", "selection_f1") is not None
+        for case_id in row.get("case_ids") or []
+    }
+    types = (_json(head_tree, CARD_TYPES_FILE) or {}).get("cases") or {}
+    return {str(types[case_id].get("card_type")) for case_id in scored & _golden_cases(split) & set(types)}
+
+
+def _golden_cases(split: bytes) -> set[str]:
+    """The golden set's cases, which are the split file's."""
+    try:
+        return set(map(str, json.loads(split)["cases"]))
+    except (ValueError, KeyError, TypeError) as error:
+        raise InputError(f"{SPLIT_FILE} names no cases: {error!r}") from error
+
+
 def _route_text(route: Mapping[str, Any]) -> str:
     if route.get("model_id") is None:
         return "not routed"
@@ -1315,15 +1547,20 @@ def _card_prompts_text(state: _State) -> str:
 def run_gate(*, head: Tree, main: Tree, changed_paths: Sequence[str], labels: Collection[str]) -> GateResult:
     """The `prompt-promotion` job: the head's promoted state against main's."""
     relevant = [path for path in changed_paths if path.startswith(RELEVANT_PATHS)]
-    if not relevant:
+    try:
+        if relevant:
+            return _gate(head, main, relevant, set(labels))
+        problems = _unmeasured_parts(head, _state(head, require_manifest=False))
+        failed = (
+            "\n".join(["Failed:", *(f"* {problem}" for problem in problems)]) + "\n\n" if problems else ""
+        )
         return GateResult(
-            True,
-            "### Prompt promotion: pass\n\nNo prompt or model change: the diff from main touches none of "
+            not problems,
+            f"### Prompt promotion: {'FAIL' if problems else 'pass'}\n\n{failed}"
+            "No prompt or model change: the diff from main touches none of "
             + ", ".join(f"`{path}`" for path in RELEVANT_PATHS)
             + ".\n",
         )
-    try:
-        return _gate(head, main, relevant, set(labels))
     except InputError as error:
         return GateResult(False, f"### Prompt promotion: FAIL\n\nAn input could not be read: {error}\n")
 
@@ -1412,6 +1649,7 @@ def _gate(head_tree: Tree, main_tree: Tree, relevant: list[str], labels: set[str
         sections.append("Card selection's promoted state is unchanged: nothing to compare.")
         sections += _baseline_version_note(main_tree, main, golden_sets)
         problems.extend(_unmeasured_steps(head_tree, head))
+        problems.extend(_unmeasured_parts(head_tree, head))
     else:
         sections.append(
             _card_section(
@@ -1546,10 +1784,7 @@ def _baseline_only_problems(
         ]
     if not _records_repair(report):
         problems.append(f"it does not record {REPAIR_PROMPT}")
-    try:
-        cases = set(map(str, json.loads(split)["cases"]))
-    except (ValueError, KeyError, TypeError) as error:
-        raise InputError(f"{SPLIT_FILE} names no cases: {error!r}") from error
+    cases = _golden_cases(split)
     rows = report.get("cards") or []
     scored = [str(case_id) for row in rows for case_id in row.get("case_ids") or []]
     for what, case_ids in (
@@ -1620,6 +1855,7 @@ def _card_section(
 
     taken_out = main.typed_version() if typed is None else None
     if typed is None and taken_out is None:
+        problems.extend(_unmeasured(head_tree, head, typed=False))
         return "\n".join([_both_states_text(head, main), *judge(untyped, problems)])
     lines = [_both_states_text(head, main)]
     for part in (untyped, typed):
@@ -1632,7 +1868,7 @@ def _card_section(
                 "as every other cut does, and no evidence is needed.",
             ]
             continue
-        found: list[str] = []
+        found = _unmeasured(head_tree, head, typed=part.typed)
         if part.changed or typed is not None:
             body = judge(part, found)
         else:
@@ -1660,12 +1896,19 @@ def _both_states_text(head: _State, main: _State) -> str:
 
 def _types_measured(head_tree: Tree) -> list[str]:
     """The card types the golden set's cards have: a type it has none of is guided by no measured text."""
+    lines: list[str] = []
+    if not head_tree.names(CARD_PROMPT_DIR):
+        lines += [
+            "",
+            f"`{CARD_PROMPT_DIR}` holds no prompt, so the card types the typed version guides were not "
+            "checked.",
+        ]
     document = _json(head_tree, CARD_TYPES_FILE)
     if document is None:
-        return []
+        return lines
     counts = Counter(str(case.get("card_type")) for case in (document.get("cases") or {}).values())
     named = ", ".join(f"{card_type} {counts[card_type]}" for card_type in sorted(counts))
-    return ["", f"Cases of the golden set by card type: {named}. No other type is measured."]
+    return ["", f"Cases of the golden set by card type: {named}. No other type is measured.", *lines]
 
 
 def _card_part(
@@ -1710,7 +1953,12 @@ def _card_part(
         )
         return lines
     mismatches = mismatches_of(candidate)
-    others = _other_matching_reports(head_tree, path, mismatches_of)
+    in_prod = prod_whole_sentences(head_tree)
+    others = {
+        other: report
+        for other, report in _other_matching_reports(head_tree, path, mismatches_of).items()
+        if _made_with_step(report) is in_prod
+    }
     if mismatches:
         hint = f" `{'`, `'.join(others)}` would match; name it in {PROMOTED_FILE}." if others else ""
         problems.append(

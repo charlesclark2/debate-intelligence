@@ -30,7 +30,9 @@ spec:
     every word the coach underlined inside the cut, underline F1 on the longer cards would still
     be about 0.48, against 0.61 on the shorter ones today. The groups were made after the fact,
     by the length of the coach's cut, so the proposal says how much of the gap comes from that,
-    as v1-e09-t46 did for selection.
+    as v1-e09-t46 did for selection. v1-e09-t46's closing report calls this the larger part of
+    what would be left on longer cards once the cut is right, so it is worth doing whatever
+    happens to selection.
     **The two pull against each other.** A version that underlines more finds more of the
     coach's words and chooses less. So the pass rule, proposed before any recording, holds
     precision and the average share as well as recall, scores the longer and the shorter cards
@@ -43,16 +45,18 @@ spec:
     coach's underlined sentences inside the cut are missed, where they stand and what they are
     (claim, warrant, impact, setup), and whether the model tires towards the end of a long cut.
     No held-out card is opened. Then the ways to fix it, each with its cost a card, and one or
-    two to record: new wording, the cut marked up in parts, or a model already allowed on that
-    route.
+    two to record: new wording, worked examples, the cut marked up in parts, or a model already
+    allowed on that route. Examples were first planned for v1-e09-t19 from caselist cards, whose
+    text may not go into this repository, so they would come from dev cards or be invented, and
+    no card is shown one made from itself or its own article.
     **What it starts from, and v1-e09-t45.** That task adds one step in code after card.markup
     2.2.0 on Sonnet 5.6, and may change no prompt, so it can't carry this. The two meet in one
     place: stretching phrases to whole sentences adds underlining and can fill a cut. So this
     task waits for its result. If dev moves to that pair, the new version starts from it, with
-    the step on; if not, it starts from 2.0.0. It also waits for v1-e09-t46, whose step makes
-    some cuts longer, and for v1-e09-t55, which decides whether
-    prod moves to 2.0.0 (v1-e09-t49's pair failed the gate on its cuts and pinned nothing). Its cuts are
-    those dev makes by then, and the baseline is marked up on the same cuts.
+    the step on; if not, it starts from 2.0.0. It also waits for v1-e09-t46, which is closed
+    with its step off, so dev's cuts are as they were, and for v1-e09-t55, which decides whether
+    prod moves to 2.0.0 (v1-e09-t49's pair failed the gate on its cuts and pinned nothing). Its
+    cuts are those dev makes by then, and the baseline is marked up on the same cuts.
     **What it reaches.** Three samples an arm on dev, then the best arm on held-out, as in
     v1-e09-t26. Dev moves only on the PM's ruling. The proposal says what prod and students' web
     cuts, which run on Sonnet 4.6 on Bedrock, would need. **Highlighting is out of scope:** its

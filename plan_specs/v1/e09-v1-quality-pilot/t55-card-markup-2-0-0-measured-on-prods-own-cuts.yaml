@@ -27,6 +27,10 @@ spec:
     marked up the very same cut with 2.0.0, that saved answer is used too, since asking again
     would be a second sample. The report says how many of the 30 were reused. The rest is about
     $1.
+    (PM ruling 2026-12-25.) On 11 cards v1-e09-t49 marked up the same cut with another tag,
+    since 1.1.1 worded the tag differently. Another tag is another question, so those 11 are
+    asked again on prod's own tags. Only identical requests are reused: all of card.select's,
+    and card.markup's on 2 cards.
     **The rule, committed before the first recording.** The gate's own comparison against
     `main`'s baseline passes on all 30 cards. That is not enough for a pin: no gate rule checks
     how much is underlined, and 2.0.0 underlined 0.583 of a cut in v1-e09-t49 where the coach
@@ -40,7 +44,9 @@ spec:
     stopped partway on `pf-014`. Before the operator's command is written, the session runs the
     guard's own pricing over every call still to be made, repairs included, from sizes alone,
     and sets a cap that no normal run can meet. The report gives that figure beside the expected
-    cost.
+    cost. (PM ruling 2026-12-25.) The cap is $4.50 for the 28 cards left and their repairs,
+    against an expected $0.80 to $1.00. The day's spending limit is raised for that one command,
+    and no committed budget changes.
     **If it passes and the coach agrees,** one pull request into dev moves card.markup's pin in
     config/promoted.yaml, its constant and the named report together; card.select stays at
     1.1.0. It reaches the coach's command line in prod with the next promotion and build. It

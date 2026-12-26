@@ -57,14 +57,15 @@ variable "break_glass_user_names" {
 
 variable "monthly_budget_usd" {
   description = <<-EOT
-    Monthly cost cap per environment, in USD. V1 spend is S3 storage for caselist evidence plus
-    light Bedrock use; these are alert thresholds, not hard limits - AWS Budgets notifies, it
-    does not stop spend.
+    Monthly hosting budget per environment, in USD: together the $50 of the coach's $400 a month that
+    is kept for hosting (v1-e05-t27). They see only charges that carry an Environment tag, so not model
+    calls and not the weekly run's Fargate charge, which AWS bills untagged. These are alert
+    thresholds, not hard limits - AWS Budgets notifies, it does not stop spend.
   EOT
   type        = map(number)
   default = {
     dev  = 25
-    prod = 50
+    prod = 25
   }
 
   validation {
@@ -75,9 +76,9 @@ variable "monthly_budget_usd" {
 
 variable "model_budget_notification_emails" {
   description = <<-EOT
-    Who receives the model spend budget's four notices (modules/model_spend_budget): the coach's
-    address. Kept apart from budget_notification_emails so the coach gets these notices and none of
-    this root's other mail.
+    Who receives the notices of the model spend budget (modules/model_spend_budget) and of the whole
+    account's budget: the coach's address. Kept apart from budget_notification_emails so the coach
+    gets these notices and none of this root's other mail.
   EOT
   type        = list(string)
 

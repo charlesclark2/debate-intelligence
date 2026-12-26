@@ -97,8 +97,8 @@ def test_usage_adds_up_a_days_log_by_prompt_and_model(installed_cli: InstalledCl
 def test_usage_shows_the_dev_profile_s_backstop_and_what_the_month_had_accrued(
     installed_cli: InstalledCli,
 ) -> None:
-    """The bundled dev profile: $8 a day and $90 a month (v1-e42-t09). By the end of 17
-    September, day 17 of 30, $90 x 17/30 = $51 had accrued. It is a past day, so no remainder."""
+    """The bundled dev profile: $28 a day and $240 a month (v1-e05-t27). By the end of 17
+    September, day 17 of 30, $240 x 17/30 = $136 had accrued. It is a past day, so no remainder."""
     write_day(installed_cli)
 
     data = installed_cli.run("--json", "usage", "--date", DAY).envelope()["data"]
@@ -106,9 +106,9 @@ def test_usage_shows_the_dev_profile_s_backstop_and_what_the_month_had_accrued(
 
     assert isinstance(data, dict)
     assert data["limits"] == {
-        "daily_usd": 8.0,
-        "monthly_usd": 90.0,
-        "accrued_usd": pytest.approx(51.0),
+        "daily_usd": 28.0,
+        "monthly_usd": 240.0,
+        "accrued_usd": pytest.approx(136.0),
         "accrued_through": DAY,
         "daily_remaining_usd": None,
         "monthly_remaining_usd": None,
@@ -116,8 +116,8 @@ def test_usage_shows_the_dev_profile_s_backstop_and_what_the_month_had_accrued(
     }
     assert table.exit_code == 0, table.output
     rows = [" ".join(line.replace("│", " ").split()) for line in table.stdout.splitlines()]
-    assert "Daily backstop 8.0000" in rows
-    assert "Accrued by 2026-09-17 (day 17 of 30) 51.0000" in rows
+    assert "Daily backstop 28.0000" in rows
+    assert "Accrued by 2026-09-17 (day 17 of 30) 136.0000" in rows
 
 
 def test_usage_refuses_a_date_that_is_not_one(installed_cli: InstalledCli) -> None:

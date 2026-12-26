@@ -227,7 +227,7 @@ def write_month(data_dir: Path) -> None:
 
 
 def with_limits(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The bundled values: a $10 backstop on the day and $100 a month (v1-e05-t22)."""
+    """Round figures, not a profile's: a $10 backstop on the day and $100 a month."""
     monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "10.0")
     monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_MONTHLY", "100.0")
 

@@ -6,8 +6,8 @@
 # explains each task class, where the identifiers come from and why no Claude route sets a
 # temperature.
 #
-# Dev is where a new prompt's first, wrong version runs, under an $8 daily backstop and what the
-# $90 month has accrued (models.budget_usd_daily and models.budget_usd_monthly in
+# Dev is where a new prompt's first, wrong version runs, under a $28 daily backstop and what the
+# $240 month has accrued (models.budget_usd_daily and models.budget_usd_monthly in
 # config/profiles/dev.toml, enforced by the E05 BudgetGuard). Until the 5.5
 # quotas are restored, prod routes every class to the same model as dev (below). Embeddings and rerank
 # are the same models as prod on purpose: a vector index built in dev with a different embedding model

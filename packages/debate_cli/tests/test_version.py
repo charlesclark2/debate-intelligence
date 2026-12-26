@@ -226,7 +226,7 @@ def test_an_installed_dev_build_run_from_home_gets_the_dev_profile_and_the_casel
     )
 
 
-@pytest.mark.parametrize(("environment", "daily", "monthly"), [("dev", 8.0, 90.0), ("prod", 7.0, 70.0)])
+@pytest.mark.parametrize(("environment", "daily", "monthly"), [("dev", 28.0, 240.0), ("prod", 7.0, 70.0)])
 def test_config_show_differs_between_dev_and_prod_in_an_installed_build(
     environment: str, daily: float, monthly: float, bundled: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

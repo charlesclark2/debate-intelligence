@@ -18,7 +18,7 @@ a human operator. **No step in this runbook is ever run by CI or by an agent ses
 | Human access | IAM Identity Center only. No IAM users for people, no long-lived access keys |
 | Permission sets | `DebateBreakGlassAdmin`, `DebateMaintainer`, `DebateReadOnly` |
 | Audit | One organization-wide, multi-region CloudTrail with log-file validation |
-| Cost | Per-environment monthly budgets, the model spend budget ([below](#the-model-spend-budget)), a Cost Anomaly Detection monitor, and the `Project` and `Environment` cost allocation tags they filter on, kept Active ([below](#the-cost-allocation-tags)) |
+| Cost | Per-environment hosting budgets, the model spend budget and the whole account's budget ([below](#the-model-spend-budget)), a Cost Anomaly Detection monitor, and the `Project` and `Environment` cost allocation tags they filter on, kept Active ([below](#the-cost-allocation-tags)) |
 | CLI profiles | `debate-dev` and `debate-prod`, used by `debate-research store` (`v1-e29-t05`) |
 
 Terraform for this baseline lives in
@@ -126,7 +126,7 @@ terraform apply baseline.tfplan
 
 Expected runtime: about 2–4 minutes. It creates roughly 25 resources: three permission sets with
 their policy attachments and account assignments, the CloudTrail KMS key and log bucket with its
-policies, the organization trail, three budgets, the anomaly monitor and subscription, and (once
+policies, the organization trail, four budgets, the anomaly monitor and subscription, and (once
 AWS has seen the keys, step 5) the two cost allocation tags.
 
 `terraform.tfvars` holds your email and Identity Center user names and is gitignored. Do not
@@ -145,9 +145,9 @@ Notes on the apply:
 
 ## Step 5 — The cost allocation tags
 
-Every budget and the anomaly monitor filters on the `Project` and `Environment` tags. Until those
-tags are activated for billing they report **$0**, and a budget that always reads zero never
-alerts.
+The two environment budgets and the anomaly monitor filter on the `Environment` and `Project` tags.
+Until those tags are activated for billing they report **$0**, and a budget that always reads zero
+never alerts.
 
 Terraform keeps both Active:
 [`modules/cost_allocation_tags`](../../infrastructure/modules/cost_allocation_tags/), called from
@@ -321,8 +321,8 @@ to ignore, and these denies need to keep meaning something.
 A budget nobody receives is not a control, and email subscriptions fail silently, so prove the
 delivery path once.
 
-**Lowering one of the three real budgets does not test anything until the evidence buckets
-exist.** All three filter on `Environment` = `dev` or `prod`, or on Bedrock usage. Until
+**Lowering one of the filtered budgets does not test anything until the evidence buckets
+exist.** All three of those filter on `Environment` = `dev` or `prod`, or on Bedrock usage. Until
 `v1-e29-t03-evidence-buckets` creates dev and prod resources, those budgets correctly measure $0
 and no threshold can be crossed no matter how low the limit is set. The only tagged resources the
 baseline itself creates are the trail's bucket and key, both `Environment = shared`.
@@ -392,10 +392,10 @@ is sized correctly.
 
 ## The model spend budget
 
-`debate-shared-bedrock-monthly` holds the account's model spend to the coach's ceiling: $100 a month
-in each environment, dev and prod (the coach's decision of 2026-12-03, `v1-e05-t21`), web cuts included
-(`v1-e42-t09`), so $200 a month for the account. It sends notices at $100, $160 and $200 of actual spend and $200 of forecast spend, by
-email to `model_budget_notification_emails` (the coach's address, in this root's gitignored
+`debate-shared-bedrock-monthly` holds the account's model spend to the coach's plan: $250 a month in dev
+and $100 in prod, web cuts included (the coach's decision of 2026-12-25, `v1-e05-t27`), so $350 a month
+for the account. It sends notices at $262.50, $315 and $350 of actual spend (75%, 90% and 100%) and $350
+of forecast spend, by email to `model_budget_notification_emails` (the coach's address, in this root's gitignored
 `terraform.tfvars`). It is [`modules/model_spend_budget`](../../infrastructure/modules/model_spend_budget/),
 called from `budgets.tf`. Spec:
 [`v1-e05-t16-bedrock-budget-alarm`](../../plan_specs/v1/e05-model-router/t16-bedrock-budget-alarm.yaml).
@@ -409,6 +409,21 @@ re-run the counts below, add the new names to the module's lists and to its test
 budget notifies; it never stops spend. What refuses a call is `models.budget_usd_monthly`
 (`v1-e05-t15`), with what it has accrued by the day under the `models.budget_usd_daily` backstop
 (`v1-e05-t22`).
+
+**The other three budgets** are in `budgets.tf` itself:
+
+| Budget | A month | Notices | To |
+|---|---|---|---|
+| `debate-shared-account-monthly` | $400, the coach's limit on the whole platform | $300 and $360 actual, $400 forecast | the coach |
+| `debate-dev-monthly`, `debate-prod-monthly` | $25 each, together the $50 kept for hosting | 50%, 80% and 100% actual, 100% forecast | the maintainer |
+
+- **The account's budget has no filter.** It also counts the account's other projects, so its notices
+  come early: the platform's own spend is below what the email says.
+- **Claude API charges are in none of these budgets.** They are billed to the Claude Console account, not
+  to AWS. `debate-research usage --month` shows our own estimate of them.
+- **The two environment budgets see only charges tagged with their environment.** They cannot see the
+  weekly cloud run's Fargate charge, which AWS bills with no tag, nor model calls.
+  `debate-research usage --month --aws` counts the Fargate charge as hosting.
 
 **Never on a Wednesday.** The cloud run runs Wednesdays at 06:00 America/Chicago
 ([caselist-cloud-run.md](caselist-cloud-run.md)); every plan and apply block below refuses to start
@@ -443,14 +458,15 @@ Success looks like six listings and no `INCOMPLETE` line. A model charge is a ro
 `Amazon Bedrock` or ends in `(Amazon Bedrock Edition)`. Record names only, never amounts, and never a
 model name that is not in the output.
 
-### Applying a change to the budget
+### Applying a change to the budgets
 
 From a worktree of its own at `origin/dev`, never in the main checkout. This root is account-wide and
 its state is in the prod state bucket; it also holds the permission sets, so the plan check below
-refuses any change outside the budget. The order: the worktree, the sign-in, the tfvars, the plan, the
-check, **the PM's read**, the apply, and the next day, the budget's first reading.
+refuses any change outside the budgets. The order: the worktree, the sign-in, the tfvars, the plan, the
+check, **the PM's read**, the apply, and the next day, the budgets' first reading.
 
-**Shell variables**, used by every block below. `COACH_EMAIL` is where the budget's notices go.
+**Shell variables**, used by every block below. `COACH_EMAIL` is where the model
+budget's and the account budget's notices go.
 
 ```bash
 MAIN="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence"
@@ -472,10 +488,10 @@ test -d "$WT" || git -C "$MAIN" worktree add --detach "$WT" origin/dev
 cd "$WT" || echo "STOP: the worktree is missing: $WT"
 git fetch origin
 git switch --detach origin/dev
-test -f infrastructure/modules/model_spend_budget/main.tf && echo "ok: $(pwd) at origin/dev $(git rev-parse --short HEAD), model_spend_budget merged" || echo "NOT MERGED: origin/dev has no v1-e05-t16"
+grep -q 'account_monthly' infrastructure/bootstrap/organization/budgets.tf && echo "ok: $(pwd) at origin/dev $(git rev-parse --short HEAD), the account budget merged" || echo "NOT MERGED: origin/dev has no v1-e05-t27"
 git status --porcelain | grep -v 'terraform.tfvars' | head -3
 ```
-Success looks like `ok: <the worktree> at origin/dev <commit>, model_spend_budget merged`, and
+Success looks like `ok: <the worktree> at origin/dev <commit>, the account budget merged`, and
 nothing after it. `NOT MERGED` means the pull request has not merged into `dev`: stop and wait.
 
 **Sign in, and confirm the identity the plan runs as.** This root holds the permission sets, so it
@@ -493,7 +509,8 @@ Success looks like a name starting `AWSReservedSSO_DebateBreakGlassAdmin`.
 **The tfvars.** The root's `terraform.tfvars` lives in the main checkout and is gitignored; this
 keeps it the one copy. The block backs it up, deletes the `bedrock_monthly_budget_usd` line (the
 variable is gone: the limit is fixed in the module), adds `model_budget_notification_emails` if it is
-missing, and copies the file into the worktree. It prints counts, never the addresses.
+missing, sets `monthly_budget_usd` to $25 for each environment, and copies the file into the worktree.
+It prints counts and the two hosting figures, never the addresses.
 
 **Operator command** (expected runtime under a minute)
 Where: `$WT`
@@ -509,13 +526,25 @@ else
   cp "$TFVARS" ~/aws-backups/debate-terraform-state/organization-tfvars-$(date +%Y%m%d-%H%M%S)
   sed -i '' '/^[[:space:]]*bedrock_monthly_budget_usd[[:space:]]*=/d' "$TFVARS"
   grep -q '^model_budget_notification_emails' "$TFVARS" || printf 'model_budget_notification_emails = ["%s"]\n' "$COACH_EMAIL" >> "$TFVARS"
+  python3 -I - "$TFVARS" <<'HOSTINGFIGURES'
+import re, sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+figures = "monthly_budget_usd = {\n  dev  = 25\n  prod = 25\n}\n"
+block = re.compile(r"^[ \t]*monthly_budget_usd[ \t]*=[ \t]*\{[^}]*\}[ \t]*\n?", re.MULTILINE)
+rest, found = block.subn("", text)
+open(path, "w", encoding="utf-8").write(rest.rstrip("\n") + "\n\n" + figures)
+print("monthly_budget_usd: %d block(s) replaced by dev 25, prod 25" % found)
+HOSTINGFIGURES
   cp "$TFVARS" infrastructure/bootstrap/organization/terraform.tfvars
+  echo "monthly_budget_usd lines: $(grep -c '^monthly_budget_usd' infrastructure/bootstrap/organization/terraform.tfvars)"
   echo "bedrock_monthly_budget_usd lines: $(grep -c 'bedrock_monthly_budget_usd' infrastructure/bootstrap/organization/terraform.tfvars)"
   echo "model_budget_notification_emails lines: $(grep -c '^model_budget_notification_emails' infrastructure/bootstrap/organization/terraform.tfvars)"
 fi
 ```
-Success looks like `bedrock_monthly_budget_usd lines: 0` and `model_budget_notification_emails
-lines: 1`, and no `STOP` line.
+Success looks like `monthly_budget_usd: 1 block(s) replaced by dev 25, prod 25` (`0` if the file never
+set it), `monthly_budget_usd lines: 1`, `bedrock_monthly_budget_usd lines: 0` and
+`model_budget_notification_emails lines: 1`, and no `STOP` line.
 
 **The plan**, saved to a file, so what the apply applies is exactly what the PM read. The block
 refuses a Wednesday, a Terraform override in the shell, and a tfvars that still sets
@@ -542,23 +571,25 @@ else
   tail -3 "$PLAN_TXT"
 fi
 grep -E '^Plan:|must be replaced|will be destroyed' "$PLAN_TXT"
-grep -E '^  # ' "$PLAN_TXT" | grep -v -e '^  # module\.model_spend_budget\.aws_budgets_budget\.model_spend will be updated in-place$' -e '^  # (moved from aws_budgets_budget\.bedrock_monthly)$'
+grep -E '^  # ' "$PLAN_TXT" | grep -v -e '^  # module\.model_spend_budget\.aws_budgets_budget\.model_spend will be updated in-place$' -e '^  # aws_budgets_budget\.environment_monthly\["\(dev\|prod\)"\] will be updated in-place$' -e '^  # aws_budgets_budget\.account_monthly will be created$'
 echo "permission set or assignment change lines: $(grep -E '^  # ' "$PLAN_TXT" | grep -c 'aws_ssoadmin_')"
 ```
 
-**What to read, and what stops you.** The first `grep` prints exactly
-`Plan: 0 to add, 1 to change, 0 to destroy.` and no `must be replaced` or `will be destroyed` line.
-The second prints nothing: the plan's only change lines are the budget's own address and, the first
-time, its `(moved from aws_budgets_budget.bedrock_monthly)`. The count reads
+**What to read, and what stops you.** The first `grep` prints
+`Plan: 1 to add, 2 to change, 0 to destroy.` and no `must be replaced` or `will be destroyed` line: the
+account's budget is created, and the model budget and prod's hosting budget are updated. It says `3 to
+change` if dev's hosting figure was not already $25. The second prints nothing: the plan's only change
+lines are those budgets' own addresses. The count reads
 `permission set or assignment change lines: 0`. It counts change lines only (`  # <address> will
 be ...`), never `Refreshing state...` lines, which name every permission set the root reads.
 Anything else stops you: send `/tmp/model-spend-budget-plan.txt` to the PM and do not apply. No `Plan:`
 line at all means the plan failed or was refused: read the end of the file. The plan text holds the
 coach's address; it stays on your Mac.
 
-**The plan checked against exactly that shape.** `PLAN OK` only for one change, the budget updated in
-place, with the limit, the four notices and the filter this module sets, and no permission set or
-account assignment changed. It prints no account id and no address.
+**The plan checked against exactly that shape.** `PLAN OK` only when the model budget is updated in place
+with its limit, four notices and filter; the account's budget is created with its $400, three notices and
+no filter; both hosting budgets end at $25; and no permission set, account assignment or anything else
+changes. It prints no account id and no address.
 
 **Operator command** (expected runtime ~1 min)
 Where: `$WT`
@@ -568,8 +599,9 @@ AWS_PROFILE=debate-admin terraform -chdir=infrastructure/bootstrap/organization 
 python3 -I - /tmp/model-spend-budget-plan.json <<'MODELBUDGETPLAN'
 import json, sys
 plan = json.load(open(sys.argv[1]))
-address = "module.model_spend_budget.aws_budgets_budget.model_spend"
-moved_from = "aws_budgets_budget.bedrock_monthly"
+model = "module.model_spend_budget.aws_budgets_budget.model_spend"
+account = "aws_budgets_budget.account_monthly"
+hosting = ['aws_budgets_budget.environment_monthly["%s"]' % name for name in ("dev", "prod")]
 services = [
     "Amazon Bedrock",
     "Claude Haiku 4.5 (Amazon Bedrock Edition)",
@@ -582,59 +614,66 @@ usage_types = [
     "USE1-MP:USE1_search_units-Units",
     "USE1-TitanEmbeddingV2-Text-input-tokens",
 ]
-notices = sorted([("ACTUAL", 100.0), ("ACTUAL", 160.0), ("ACTUAL", 200.0), ("FORECASTED", 200.0)])
-changes = [c for c in plan.get("resource_changes", []) if c["change"]["actions"] not in (["no-op"], ["read"])]
+expected = {
+    model: ("the model budget", "debate-shared-bedrock-monthly", 350.0, "update",
+            [("ACTUAL", 262.5), ("ACTUAL", 315.0), ("ACTUAL", 350.0), ("FORECASTED", 350.0)],
+            {"Service": sorted(services), "UsageType": sorted(usage_types)}),
+    account: ("the account budget", "debate-shared-account-monthly", 400.0, "create",
+              [("ACTUAL", 300.0), ("ACTUAL", 360.0), ("FORECASTED", 400.0)], {}),
+}
+entries = {c["address"]: c for c in plan.get("resource_changes", [])}
+changes = [c for c in entries.values() if c["change"]["actions"] not in (["no-op"], ["read"])]
 grants = sum(1 for c in changes if c["type"].startswith("aws_ssoadmin_"))
 problems = []
-others = sorted(c["address"] + " " + "/".join(c["change"]["actions"]) for c in changes if c["address"] != address)
+recipients = set()
+def amount(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+others = sorted(c["address"] + " " + "/".join(c["change"]["actions"]) for c in changes if c["address"] not in (model, account, *hosting))
 if others:
     problems.append("other changes: " + ", ".join(others))
-budget = [c for c in changes if c["address"] == address]
-recipients = set()
-if len(budget) != 1:
-    problems.append("the budget is changed %d times, not once" % len(budget))
-else:
-    change = budget[0]
-    actions = change["change"]["actions"]
-    if actions != ["update"]:
-        problems.append("the budget is " + "/".join(actions) + ", not updated in place")
-    if change.get("previous_address") not in (None, moved_from):
-        problems.append("the budget moves from " + str(change.get("previous_address")))
-    after = change["change"].get("after") or {}
-    if after.get("name") != "debate-shared-bedrock-monthly":
-        problems.append("the budget is named " + str(after.get("name")))
+for address, (label, name, limit, action, notices, filters) in expected.items():
+    change = entries.get(address, {}).get("change") or {"actions": ["missing"]}
+    if change["actions"] != [action]:
+        problems.append(label + ": " + "/".join(change["actions"]) + ", not " + action)
+        continue
+    after = change.get("after") or {}
+    if after.get("name") != name:
+        problems.append(label + " is named " + str(after.get("name")))
     if (after.get("budget_type"), after.get("time_unit"), after.get("limit_unit")) != ("COST", "MONTHLY", "USD"):
-        problems.append("the budget is not a monthly cost budget in USD")
-    try:
-        limit = float(after.get("limit_amount"))
-    except (TypeError, ValueError):
-        limit = None
-    if limit != 200.0:
-        problems.append("the limit is " + str(after.get("limit_amount")) + ", not 200")
-    filters = {f.get("name"): sorted(f.get("values") or []) for f in after.get("cost_filter") or []}
-    if filters != {"Service": sorted(services), "UsageType": sorted(usage_types)}:
-        problems.append("the filter is " + json.dumps(filters, sort_keys=True))
+        problems.append(label + " is not a monthly cost budget in USD")
+    if amount(after.get("limit_amount")) != limit:
+        problems.append("%s: the limit is %s, not %g" % (label, after.get("limit_amount"), limit))
+    found = {f.get("name"): sorted(f.get("values") or []) for f in after.get("cost_filter") or []}
+    if found != filters:
+        problems.append(label + ": the filter is " + json.dumps(found, sort_keys=True))
     planned = after.get("notification") or []
-    shape = sorted((n.get("notification_type"), float(n.get("threshold") or 0)) for n in planned)
+    shape = sorted((n.get("notification_type"), amount(n.get("threshold")) or 0.0) for n in planned)
     kinds = {(n.get("comparison_operator"), n.get("threshold_type")) for n in planned}
     if shape != notices or kinds != {("GREATER_THAN", "ABSOLUTE_VALUE")}:
-        problems.append("the notices are " + "; ".join("%s %s" % s for s in shape) + " " + str(sorted(kinds)))
-    recipients = {tuple(sorted(n.get("subscriber_email_addresses") or [])) for n in planned}
-    if len(recipients) != 1 or not min(recipients):
-        problems.append("the notices do not all go to one non-empty list of addresses")
+        problems.append(label + ": the notices are " + "; ".join("%s %s" % s for s in shape) + " " + str(sorted(kinds)))
+    recipients |= {tuple(sorted(n.get("subscriber_email_addresses") or [])) for n in planned}
     if any(n.get("subscriber_sns_topic_arns") for n in planned):
-        problems.append("a notice goes to an SNS topic")
+        problems.append(label + ": a notice goes to an SNS topic")
+for address in hosting:
+    change = entries.get(address, {}).get("change") or {"actions": ["missing"]}
+    if change["actions"] not in (["no-op"], ["update"]):
+        problems.append(address + " is " + "/".join(change["actions"]))
+    elif amount((change.get("after") or {}).get("limit_amount")) != 25.0:
+        problems.append(address + ": the limit is %s, not 25" % (change.get("after") or {}).get("limit_amount"))
+if len(recipients) != 1 or not min(recipients):
+    problems.append("the notices do not all go to one non-empty list of addresses")
 if problems:
     print("PLAN NOT OK: " + " | ".join(problems) + " | permission set or assignment changes: %d" % grants)
 else:
-    moved = "moved from " + moved_from if budget[0].get("previous_address") == moved_from else "already in the module"
-    print("PLAN OK: one change, %s updated in place (%s); 200 USD a month; notices at 100, 160 and 200 actual and 200 forecast, to %d address(es); filter of %d services and %d usage types; permission set or assignment changes: %d" % (address, moved, len(min(recipients)), len(services), len(usage_types), grants))
+    print("PLAN OK: the model budget updated in place, 350 USD a month, notices at 262.5, 315 and 350 actual and 350 forecast; the account budget created, 400 USD a month with no filter, notices at 300 and 360 actual and 400 forecast; both to %d address(es); hosting 25 USD in dev and 25 in prod; permission set or assignment changes: %d" % (len(min(recipients)), grants))
 MODELBUDGETPLAN
 ```
-Success looks like one line, `PLAN OK: one change, module.model_spend_budget.aws_budgets_budget.model_spend
-updated in place (moved from aws_budgets_budget.bedrock_monthly); ...; permission set or assignment
-changes: 0`. The first apply says `moved from`; a later one (new model names) says `already in the
-module`, and its lists above change with the module's. `PLAN NOT OK` names what differs: send it to
+Success looks like one line, `PLAN OK: the model budget updated in place, 350 USD a month, ...; permission
+set or assignment changes: 0`. A later change (new model names, or another limit) changes the lists above
+with the module's, and by then the account's budget is not created again. `PLAN NOT OK` names what differs: send it to
 the PM and do not apply. The plan check and the plan's text both go to the PM, who reads them before
 the apply.
 
@@ -653,14 +692,15 @@ else
   AWS_PROFILE=debate-admin terraform -chdir=infrastructure/bootstrap/organization output -no-color budget_names
 fi
 ```
-Success looks like `Apply complete! Resources: 0 added, 1 changed, 0 destroyed.`, then the three
-budget names, `debate-shared-bedrock-monthly` among them. `Saved plan is stale` means something
+Success looks like `Apply complete! Resources: 1 added, 2 changed, 0 destroyed.` (or `3 changed`, as the
+plan said), then the four budget names, `debate-shared-bedrock-monthly` and
+`debate-shared-account-monthly` among them. `Saved plan is stale` means something
 changed in between: go back to the plan. Never `-target`, and never edit the budget in the console.
 
-**The budget's first reading, the next day.** AWS Budgets recalculates a budget's spend a few times a
+**The budgets' first reading, the next day.** AWS Budgets recalculates a budget's spend a few times a
 day, so read it the day after the apply, not on the first of a month (this month has no billed day
-yet), and not before this month has a billed model call. The block reads the budget's limit, actual
-and forecast spend and its four notices, then Cost Explorer's total for the same month under the same
+yet), and not before this month has a billed model call. The block reads all four budgets' limits and the
+account budget's notices, then the model budget's limit, actual and forecast spend and four notices, then Cost Explorer's total for the same month under the same
 filter (the same four services AND the same four usage types). It reads the account id into a shell
 variable and never prints it.
 
@@ -668,7 +708,11 @@ variable and never prints it.
 Where: any terminal on your Mac
 ```bash
 ACCOUNT_ID=$(aws sts get-caller-identity --profile debate-admin --query Account --output text)
-echo "== the budget: limit, actual spend, forecast spend (USD)"
+echo "== all four budgets: name and limit (USD)"
+aws budgets describe-budgets --profile debate-admin --account-id "$ACCOUNT_ID" --query 'Budgets[?starts_with(BudgetName, `debate-`)].[BudgetName, BudgetLimit.Amount]' --output text | sort
+echo "== the account budget's notices"
+aws budgets describe-notifications-for-budget --profile debate-admin --account-id "$ACCOUNT_ID" --budget-name debate-shared-account-monthly --query 'Notifications[].[NotificationType, ComparisonOperator, Threshold, ThresholdType]' --output text | sort
+echo "== the model budget: limit, actual spend, forecast spend (USD)"
 aws budgets describe-budget --profile debate-admin --account-id "$ACCOUNT_ID" --budget-name debate-shared-bedrock-monthly --query 'Budget.[BudgetLimit.Amount, CalculatedSpend.ActualSpend.Amount, CalculatedSpend.ForecastedSpend.Amount]' --output text
 echo "== its notices"
 aws budgets describe-notifications-for-budget --profile debate-admin --account-id "$ACCOUNT_ID" --budget-name debate-shared-bedrock-monthly --query 'Notifications[].[NotificationType, ComparisonOperator, Threshold, ThresholdType]' --output text | sort
@@ -676,13 +720,16 @@ echo "== Cost Explorer, this month so far, under the budget's filter (USD)"
 aws ce get-cost-and-usage --profile debate-admin --time-period Start=$(date -v1d +%F),End=$(date +%F) --granularity MONTHLY --metrics UnblendedCost --filter '{"And":[{"Dimensions":{"Key":"SERVICE","Values":["Amazon Bedrock","Claude Haiku 4.5 (Amazon Bedrock Edition)","Claude Sonnet 4.6 (Amazon Bedrock Edition)","Cohere Rerank v3.5 (Amazon Bedrock Edition)"]}},{"Dimensions":{"Key":"USAGE_TYPE","Values":["USE1-MP:USE1_InputTokenCount-Units","USE1-MP:USE1_OutputTokenCount-Units","USE1-MP:USE1_search_units-Units","USE1-TitanEmbeddingV2-Text-input-tokens"]}}]}' --query 'ResultsByTime[0].Total.UnblendedCost.Amount' --output text
 unset ACCOUNT_ID
 ```
-Success looks like a limit of `200.0`; four notices, `ACTUAL GREATER_THAN 100.0 ABSOLUTE_VALUE`, the
-same at `160.0` and `200.0`, and `FORECASTED GREATER_THAN 200.0 ABSOLUTE_VALUE`; and an actual spend
+Success looks like `25.0` for dev and prod, `400.0` for the account and `350.0` for the model budget; the
+account's three notices, `ACTUAL` at `300.0` and `360.0` and `FORECASTED` at `400.0`; the model budget's
+four, `ACTUAL GREATER_THAN 262.5 ABSOLUTE_VALUE`, the same at `315.0` and `350.0`, and `FORECASTED
+GREATER_THAN 350.0 ABSOLUTE_VALUE`; and an actual spend
 **above zero** that agrees with Cost Explorer's figure to the cent (the budget's may run a little
 ahead, since it can include part of today). An actual spend of `0.0` while Cost Explorer's figure is
 above zero means AWS Budgets does not match the filter the way Cost Explorer does: stop and send the
 output to the PM. Both at zero means no model call has been billed this month yet: read again after
-one has. Record the figures in the task's report.
+one has. Record the limits and notices in the task's report, and never a billed amount: the repository is
+public.
 
 ## The cost allocation tags
 
@@ -710,7 +757,7 @@ and in a new account they would fail the whole root's plan until AWS had listed 
 
 Any later plan of the organization root is checked the same way. From a worktree of its own at
 `origin/dev`, never in the main checkout, and never on a Wednesday, like
-[the model spend budget](#applying-a-change-to-the-budget). This root also holds the permission sets
+[the model spend budget](#applying-a-change-to-the-budgets). This root also holds the permission sets
 and the budgets, so the plan check below refuses any change but the two tags. The order: the
 worktree, the sign-in, the tfvars, the plan, the check, **the PM's read**.
 

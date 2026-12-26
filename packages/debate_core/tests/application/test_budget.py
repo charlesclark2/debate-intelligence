@@ -1264,8 +1264,8 @@ def profile_settings(environment: str, tmp_path: Path, monkeypatch: pytest.Monke
             "claude-sonnet-5-5",
             SONNET_5_5_OUTPUT_CEILING + 0.000126,
             LARGEST_GOLDEN_CARD_CEILING_ON_5_5,
-            8.0,
-            7.542816,
+            28.0,
+            27.542816,
         ),
         (
             "prod",
@@ -1333,9 +1333,7 @@ async def test_the_largest_card_call_on_each_profile_s_route_fits_its_daily_limi
 # ---------------------------------------------------------------------------------------------
 
 PROFILE_LIMITS = BudgetLimits(per_day_usd=10.0, per_month_usd=100.0)
-"""A whole environment's $10 a day and $100 a month (v1-e05-t22), which the worked figures below use.
-
-A committed profile sets less, since web cuts have a share of both (v1-e42-t09)."""
+"""$10 a day and $100 a month: round figures for the worked calendar below, not a committed profile's."""
 
 OCTOBER_FIRST_MORNING = datetime(2026, 10, 1, 15, 0, tzinfo=UTC)
 """10:00 CDT on 2026-10-01: day 1 of a 31-day month."""

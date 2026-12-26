@@ -184,11 +184,11 @@ fi
 if [ "${run_test}" = true ]; then
   echo
   echo "== terraform test =="
-  # Module tests use mocked providers and resolve no credentials, so they belong in the same
-  # credential-free pass as fmt/validate/tflint. Each takes seconds. A module with no tests/
-  # directory is skipped rather than reported, so adding a module never fails this stage.
+  # These tests use mocked providers and resolve no credentials, so they belong in the same
+  # credential-free pass as fmt/validate/tflint. Each takes seconds. A root or module with no tests/
+  # directory is skipped rather than reported, so adding one never fails this stage.
   ran_any=false
-  for dir in ${modules}; do
+  for dir in ${roots} ${modules}; do
     [ -d "${dir}/tests" ] || continue
     ran_any=true
     rel="${dir#"${REPO_ROOT}/"}"
@@ -204,7 +204,7 @@ if [ "${run_test}" = true ]; then
     fi
   done
   if [ "${ran_any}" = false ]; then
-    echo "  (no module tests found)"
+    echo "  (no tests found)"
   fi
 fi
 

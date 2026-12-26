@@ -290,7 +290,8 @@ for other days. A cut that is still running, or whose cost is not known, counts 
 column says how many do. The report never shows what a student typed. It looks usernames up as it runs and keeps
 them nowhere, so an account you have removed shows only its identifier.
 
-Web cuts have their own caps, which come out of the same $10 a day and $100 a month as your own work
+Web cuts have their own caps, which come out of the same $10 a day and $100 a month in prod as your own work
+there, and out of dev's $30 and $250 in dev
 ([model spend](../process/branching-and-environments.md#the-v1-cli-channels-dev-pre-releases-and-stable-releases)).
 
 ## When something goes wrong

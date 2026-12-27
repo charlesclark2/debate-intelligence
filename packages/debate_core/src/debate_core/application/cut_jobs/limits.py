@@ -117,10 +117,9 @@ _ENDED_BY: Final = (
     (ModelSpendLimitReached, CutFailure.MODEL_LIMIT_REACHED),
     (ModelAccessDenied, CutFailure.MODEL_NOT_SET_UP),
     (ModelTimedOut, CutFailure.TOOK_TOO_LONG),
-    (ProviderError, CutFailure.MODEL_UNAVAILABLE),
 )
-"""What each failure at Anthropic ends a job as, the first that fits: a refused request, a model it does not
-know, a rate limit and an outage are all a model that did not answer."""
+"""What a failure at Anthropic ends a job as, the first that fits. Any other is `MODEL_UNAVAILABLE`: a refused
+request, a model it does not know, a rate limit and an outage are all a model that did not answer."""
 
 _ERROR_TYPE: Final = re.compile(r"[a-z_]{1,64}")
 """What Anthropic's name for an error's kind looks like. Anything else is not written to the log."""
@@ -297,7 +296,9 @@ class WatchedModel:
             raise
 
     def _end_by(self, failed: ProviderError) -> None:
-        self.ended_by = next(outcome for kind, outcome in _ENDED_BY if isinstance(failed, kind))
+        self.ended_by = next(
+            (outcome for kind, outcome in _ENDED_BY if isinstance(failed, kind)), CutFailure.MODEL_UNAVAILABLE
+        )
         named = failed.error_type or ""
         logger.warning(
             "a call to Anthropic failed: HTTP %s, %s",

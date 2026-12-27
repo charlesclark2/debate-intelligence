@@ -99,7 +99,7 @@ it used.
 * Everywhere settings are shown (`config show`, `doctor`, error messages and logs) the key is
   hidden. `config show` and `doctor --claude` name only its source: `env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY`,
   `dotenv:<path>` or `user-env:~/.debate-research/dev.env`. The key goes out only in the request's
-  `x-api-key` header.
+  `Authorization` header.
 * With a route on `anthropic_api` and no key set, the command stops before any call and names the
   variable.
 * The SDK's own environment variables (`ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, and the rest) are

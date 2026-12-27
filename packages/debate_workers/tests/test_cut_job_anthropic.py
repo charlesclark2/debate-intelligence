@@ -566,8 +566,9 @@ def test_the_worst_a_cut_job_can_cost_at_anthropic_is_its_limit(
     job = cut_world.run(routed)
 
     assert (job.state, len(stand_in.requests)) == (CutState.DONE, 4)
-    assert job.cost == CutCost(4 * (2_000 + 163_840))
-    assert job.cost.microusd is not None and job.cost.microusd < RESERVED_MICROUSD
+    worst = 4 * (2_000 + 163_840)
+    assert job.cost == CutCost(worst)
+    assert worst < RESERVED_MICROUSD
 
 
 def test_two_cut_jobs_in_one_process_reach_anthropic(cut_world: CutWorkerWorld, routed: CutWorker) -> None:

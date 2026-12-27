@@ -527,9 +527,19 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, complete. Read at `0903876`, after a first reading at `b3e2407` that found `ld-025`.
+
+* **`ld-025` is out, for the coach's rule and not its score.** Its files, split entry, type entry and report rows are gone, and its number is retired. No other case moved, and versions 1 and 2 are unchanged.
+* **The six reports hold version 3 whole.** Prod's three have all 41 cases in 40 rows, 14 held-out cases among them, with none refused. Dev's three have the 27 dev cases and no held-out one, in this version and in every earlier commit of the branch. Every remaining card's row is the same as before `ld-025` left.
+* **I worked out the figures again from the reports.** Sample 1 is 0.760 / 0.589 for LD, and 0.728 / 0.668 for held-out overall. The floors follow: Policy 0.68 / 0.52, LD 0.70 / 0.53, PF 0.50 / 0.48. All three samples clear them.
+* **The 15 labels with more than one part** match the gap sizes in the card files. The table's reading of what each gap is stands as the session gives it, and the PM accepts the table. No held-out text was read for this review.
+* **Accepted deviation:** the extension key adds words only after a card.
+* **Kept as it is:** sample 1 and the 2-point rule. Prod's own sample 3 misses that rule by chance, so `v1-e09-t63` prices measuring the noise first.
+* **Checked by the reviewer:** 1,629 tests of the golden set, the card span evaluation and the gate pass, and so does `validate_specs.py`. The snapshots and the replays from saved answers are on the operator's Mac, so those results are the session's.
+
+**It merges after the promotion to `main` and after `v1-e09-t58`,** with one more sync and one more run of the affected tests. For the PM to file: the importer prints every gap in a label at import, before any more golden cards are imported; and `v1-e09-t67`'s spec says 41 cases.

@@ -27,6 +27,8 @@
 # v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25. card.mark_again is
 # v1-e09-t58's second question about a card with every word underlined, listed by the PM's ruling of
 # 2026-12-26; dev's `cut` asks it too, since another ruling of that day (config/profiles/dev.toml).
+# card.select_again is v1-e09-t73's second question about passages that lie far apart, listed by the PM's
+# ruling of 2026-12-27.
 # Promoting one is a pin, and takes its name off this list.
 #
 # Classes without a golden evaluation are pinned here and gated by name only: the check names each
@@ -34,7 +36,7 @@
 
 format: 1
 
-evaluation_only: [card.extend, card.trim, card.mark_again]
+evaluation_only: [card.extend, card.trim, card.mark_again, card.select_again]
 
 task_classes:
   complex_reasoning:

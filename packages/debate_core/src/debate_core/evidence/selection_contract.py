@@ -51,6 +51,7 @@ __all__ = [
     "CARD_EXTEND_PROMPT_ID",
     "CARD_MARKUP_PROMPT_ID",
     "CARD_MARK_AGAIN_PROMPT_ID",
+    "CARD_SELECT_AGAIN_PROMPT_ID",
     "CARD_SELECT_PROMPT_ID",
     "MAX_MARKUP_SPANS",
     "MAX_PASSAGES",
@@ -73,6 +74,8 @@ __all__ = [
     "PassedPartKind",
     "SecondAnswer",
     "SecondLook",
+    "SecondSelection",
+    "SelectedAgain",
     "SelectedPassage",
     "TagSuggestion",
     "TrimLook",
@@ -89,6 +92,9 @@ CARD_EXTEND_PROMPT_ID: Final = "card.extend"
 
 CARD_TRIM_PROMPT_ID: Final = "card.trim"
 """The prompt that answers with a :class:`CutTrim` (v1-e09-t56)."""
+
+CARD_SELECT_AGAIN_PROMPT_ID: Final = "card.select_again"
+"""The prompt that asks `card.select`'s request once more, for one passage (v1-e09-t73)."""
 
 CARD_MARK_AGAIN_PROMPT_ID: Final = "card.mark_again"
 """The prompt that asks `card.markup`'s request once more when its answer underlined every word of the cut
@@ -369,6 +375,42 @@ class MarkupSuggestion(DomainModel):
     )
 
 
+class SecondSelection(StrEnum):
+    """What became of the one second answer a selection of far-apart passages is asked for (v1-e09-t73).
+
+    The first answer stands whole for every value but :attr:`KEPT`."""
+
+    KEPT = "kept"
+    """It names one nearby passage, and is the card's selection."""
+    SEVERAL_PASSAGES = "several_passages"
+    """It names several passages again."""
+    ELSEWHERE = "elsewhere"
+    """Its passage shares no paragraph with one the first answer named."""
+    HOLDS_A_FAR_GAP = "holds_a_far_gap"
+    """Its passage holds all the text of a gap that caused the question."""
+    SUPPORTS_LESS = "supports_less"
+    """It says its evidence supports the need less than the first answer's does."""
+    UNUSABLE = "unusable"
+    """It and its one repair were both refused by the guard."""
+    NOT_GIVEN = "not_given"
+    """The budget or the provider refused the call, or a job's time ran out."""
+
+
+class SelectedAgain(DomainModel):
+    """The second question a selection was asked, `card.select_again`, and what became of it (v1-e09-t73)."""
+
+    second: SecondSelection
+    metadata: SourcedArtifactMetadata | None = Field(
+        default=None, description="The second call's provenance when its answer is the one kept."
+    )
+
+    @model_validator(mode="after")
+    def _a_kept_answer_names_its_call(self) -> Self:
+        if (self.second is SecondSelection.KEPT) != (self.metadata is not None):
+            raise ValueError("a second answer names its call when it is kept, and only then")
+        return self
+
+
 class GeneratedCardSelection(DomainModel):
     """A card selection as kept: the answer, the snapshot it selects from, and where it came from.
 
@@ -409,6 +451,11 @@ class GeneratedCardSelection(DomainModel):
         exclude_if=lambda look: look is None,
         description="The trim a joined cut was asked for, or None when none was.",
     )
+    selected_again: SelectedAgain | None = Field(
+        default=None,
+        exclude_if=lambda again: again is None,
+        description="The second question asked because the passages lay far apart, or None when none was.",
+    )
 
     @model_validator(mode="after")
     def _metadata_names_this_selection(self) -> Self:
@@ -417,6 +464,8 @@ class GeneratedCardSelection(DomainModel):
             _require_provenance(self.second_look.metadata, CARD_EXTEND_PROMPT_ID, self.snapshot_id)
         if self.trim is not None and self.trim.metadata is not None:
             _require_provenance(self.trim.metadata, CARD_TRIM_PROMPT_ID, self.snapshot_id)
+        if self.selected_again is not None and self.selected_again.metadata is not None:
+            _require_provenance(self.selected_again.metadata, CARD_SELECT_AGAIN_PROMPT_ID, self.snapshot_id)
         return self
 
 

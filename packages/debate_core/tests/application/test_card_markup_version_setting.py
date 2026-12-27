@@ -114,6 +114,23 @@ def test_prod_refuses_a_card_mark_again_version_and_names_the_setting_both_ways(
     assert refused.value.field == "models.card_mark_again_version"
 
 
+@pytest.mark.parametrize("environment", ["dev", "prod", "test"])
+def test_no_committed_profile_asks_for_one_passage_once_more(environment: str, tmp_path: Path) -> None:
+    """v1-e09-t73: the step is off everywhere until the PM rules on its trial."""
+    assert settings_of(environment, tmp_path).models.card_select_again_version is None
+
+
+def test_prod_refuses_a_card_select_again_version_and_names_the_setting_both_ways(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_SELECT_AGAIN_VERSION", "1.0.0")
+
+    with pytest.raises(ConfigurationError, match="DEBATE_MODELS__CARD_SELECT_AGAIN_VERSION") as refused:
+        settings_of("prod", tmp_path)
+
+    assert refused.value.field == "models.card_select_again_version"
+
+
 def test_prod_still_refuses_a_card_select_version_when_both_are_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

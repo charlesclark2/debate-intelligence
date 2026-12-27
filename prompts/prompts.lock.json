@@ -124,6 +124,13 @@
         "task_class": "complex_reasoning"
       }
     },
+    "card.select_again": {
+      "1.0.0": {
+        "body_sha256": "8e04c7541a6d23db00aacedce660f07e53efad4983ace9ac242f71110394583c",
+        "output_schema": "debate_core.application.structured_output.RepeatedSchema",
+        "task_class": "complex_reasoning"
+      }
+    },
     "card.trim": {
       "1.0.0": {
         "body_sha256": "5c52d10876c3ac25778f59c65598d618603513f40c51723385fe093381c94167",

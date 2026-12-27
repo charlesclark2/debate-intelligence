@@ -78,11 +78,13 @@ from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.paragraph_edges import cut_partway_through_a_paragraph
 from debate_core.evidence.selection_contract import (
+    CARD_SELECT_AGAIN_PROMPT_ID,
     CardSelection,
     GeneratedCardMarkup,
     GeneratedCardSelection,
     NeedAlignment,
     SecondAnswer,
+    SecondSelection,
 )
 from debate_core.evidence.word_edges import boundaries_inside_words
 from debate_core.integrations.models.prompt_registry import PromptRegistry
@@ -117,6 +119,11 @@ CardSeam = Callable[[CardGroup, Card], Card]
 OWNER_ID: Final = "00000000000000000000000001"
 """The owner every golden card is cut for: the CLI's one local owner (`LOCAL_OWNER_ID`)."""
 
+SECOND_QUESTION_REFUSED: Final = (
+    "the budget or the provider refused a card's second question, so nothing is scored: record again "
+    "into the same --cassettes root, which keeps every answer given so far"
+)
+
 _REFUSALS: Final = frozenset({CardFailureReason.MODEL_OUTPUT_INVALID})
 
 
@@ -136,6 +143,9 @@ class PromptVersions:
     mark_again: str | None = None
     """The `card.mark_again` version a cut with every word underlined is asked about once more
     (v1-e09-t58); None, as production is, asks nothing."""
+    select_again: str | None = None
+    """The `card.select_again` version a cut whose passages lie far apart is asked about once more
+    (v1-e09-t73); None, as production is, asks nothing."""
 
 
 @dataclass(frozen=True)
@@ -173,7 +183,10 @@ class CountingRouter:
         self.inner = inner
         self.calls: list[CallRecord] = []
         self.selections: list[CardSelection] = []
-        """Every selection a model answered and the guard's schema accepted, as answered: before any snap."""
+        """Every selection a model answered and the guard's schema accepted, as answered: before any snap.
+        A `card.select_again` answer is not among them."""
+        self.second_selections: list[CardSelection] = []
+        """The same for `card.select_again` (v1-e09-t73)."""
 
     async def generate_structured[OutputT: BaseModel](
         self,
@@ -209,7 +222,8 @@ class CountingRouter:
             )
         )
         if isinstance(response.output, CardSelection):
-            self.selections.append(response.output)
+            again = CARD_SELECT_AGAIN_PROMPT_ID in (prompt.prompt_id, repaired_prompt_id(prompt))
+            (self.second_selections if again else self.selections).append(response.output)
         return response
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
@@ -445,6 +459,7 @@ async def _cut(
             whole_sentences=whole_sentences,
             trim_version=versions.trim,
             mark_again_version=versions.mark_again,
+            select_again_version=versions.select_again,
             shortens_explanations=shortens_explanations,
         ),
         card_type,
@@ -480,6 +495,9 @@ async def _cut(
     calls = router.calls[first_call:]
     answer = _answer(text, selector.selected, selector.marked)
     answered = router.selections[first_selection:]
+    second_selection = _second_selection(selector.selected)
+    if second_selection is SecondSelection.KEPT:
+        answered = router.second_selections[-1:]
     numbered = NumberedSnapshot(text)
     snap_moved = (
         boundaries_inside_words(answered[-1], numbered)
@@ -526,6 +544,7 @@ async def _cut(
             kept is not None and kept.rationale_shortened_from is not None
             for kept in (selector.selected, selector.marked)
         ),
+        second_selection=None if second_selection is None else second_selection.value,
         **_every_word(selector.marked),
     )
     return CardRun(
@@ -556,6 +575,17 @@ def _refusals(cut: CutResult) -> tuple[str, ...]:
     )
 
 
+def _second_selection(selected: GeneratedCardSelection | None) -> SecondSelection | None:
+    """What became of the question a cut of far-apart passages was asked (v1-e09-t73); None unasked.
+
+    One the budget or the provider refused is no answer to score, as for :func:`_every_word`.
+    """
+    again = None if selected is None or selected.selected_again is None else selected.selected_again.second
+    if again is SecondSelection.NOT_GIVEN:
+        raise SetupError(SECOND_QUESTION_REFUSED)
+    return again
+
+
 def _every_word(marked: GeneratedCardMarkup | None) -> dict[str, Any]:
     """What a card's result says of the check for every word underlined (v1-e09-t58): nothing without one.
 
@@ -566,10 +596,7 @@ def _every_word(marked: GeneratedCardMarkup | None) -> dict[str, Any]:
         return {}
     second = None if marked.marked_again is None else marked.marked_again.second
     if second is SecondAnswer.NOT_GIVEN:
-        raise SetupError(
-            "the budget or the provider refused a card's second question, so nothing is scored: record again "
-            "into the same --cassettes root, which keeps every answer given so far"
-        )
+        raise SetupError(SECOND_QUESTION_REFUSED)
     return {
         "second_answer": None if second is None else second.value,
         "every_word_underlined": marked.every_word_underlined,

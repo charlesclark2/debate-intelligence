@@ -328,8 +328,9 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
     # card.select and card.markup versions dev's cut asks, card_select_typed_version (v1-e09-t17) which
     # card.select version a typed cut asks, card_markup_whole_sentences (v1-e09-t45) what code does with
     # an accepted card.markup answer, card_mark_again_version (v1-e09-t58) whether and at which version a card
-    # with every word underlined is asked about again, and cite_choose_version (v1-e09-t20) whether and
-    # at which version dev's cut asks cite.choose, never how any of them is answered.
+    # with every word underlined is asked about again, card_select_again_version (v1-e09-t73) the same for
+    # passages that lie far apart, and cite_choose_version (v1-e09-t20) whether and at which version dev's
+    # cut asks cite.choose, never how any of them is answered.
     assert set(ModelSettings.model_fields) == {
         "provider",
         "routing_file",
@@ -343,6 +344,7 @@ def test_no_setting_chooses_record_replay_or_live(tmp_path: Path) -> None:
         "card_markup_version",
         "card_markup_whole_sentences",
         "card_mark_again_version",
+        "card_select_again_version",
         "cite_choose_version",
     }
     assert [key for key in every_setting if "mode" in key.rsplit(".", 1)[-1]] == []

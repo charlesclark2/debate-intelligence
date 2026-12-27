@@ -1481,6 +1481,16 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    card_select_again_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The card.select_again version `cut` asks, once, when the passages card.select chose lie more "
+            "than 5,000 characters apart, in dev only (v1-e09-t73, the PM's ruling of 2026-12-27). Unset, "
+            "nothing is asked, and the cut runs from the first passage to the last. It must name a "
+            "registered card.select_again version. Prod refuses it."
+        ),
+    )
+
     cite_choose_version: PromptVersion | None = Field(
         default=None,
         description=(
@@ -2097,6 +2107,7 @@ def load_settings(
     _refuse_a_card_markup_version_in_prod(settings, sources)
     _refuse_whole_sentences_in_prod(settings, sources)
     _refuse_a_card_mark_again_version_in_prod(settings, sources)
+    _refuse_a_card_select_again_version_in_prod(settings, sources)
     _refuse_a_cite_choose_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
     return settings
@@ -2201,6 +2212,18 @@ def _refuse_a_card_mark_again_version_in_prod(settings: Settings, sources: Mappi
             sources,
             "prod asks card.markup, at the version config/promoted.yaml pins, and asks nothing more of it",
             "The second question is dev's trial of card.mark_again; prod moves only when a promotion pins it",
+        )
+
+
+def _refuse_a_card_select_again_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_select_again_version` in prod (`v1-e09-t73`): prod asks card.select once, and a
+    second question is a trial until the PM rules on prod."""
+    if settings.environment is Environment.PROD and settings.models.card_select_again_version is not None:
+        raise _refused_setting(
+            "models.card_select_again_version",
+            sources,
+            "prod asks card.select, at the version config/promoted.yaml pins, and asks nothing more of it",
+            "The second question is a trial of card.select_again; prod moves only when a promotion pins it",
         )
 
 

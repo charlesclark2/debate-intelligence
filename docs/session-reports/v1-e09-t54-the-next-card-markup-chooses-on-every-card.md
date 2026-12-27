@@ -15,12 +15,33 @@ This is the proposal the spec asks for. Nothing is built: no prompt, code, model
 * **The main cause is which sentences the model picks.** It underlines setup, repeats and extra support that the card could do without. On the golden dev cards the model's own marks make 72% of the extra underlining.
 * **The step that stretches phrases to whole sentences makes the other 28%,** and pushes 6 of the 9 heaviest golden cards over the line. The prompt never tells the model that the step exists.
 * **Longer cards are missed in the middle, not at the end.** Inside the cut the tool finds 56% of the coach's underlining on longer cards and 77% on shorter ones. 28 of the 67 sentences it keeps missing are setup or off the tag, and I would not chase those.
-* **Recommendation:** record one new wording, `card.markup` 2.3.0, on Sonnet 5.6 and on Sonnet 5.5. Expected cost with the held-out run and a real-card check is $5.60, and the caps total $9.00.
-* **It may well fail.** The last rewording (2.0.0 to 2.2.0, same model) took cards at least 20 points above the coach from 11 to 9 of 17. This rule asks for 9 to 7 of 27, with recall held.
+* **To record, on the PM's go:** one new wording, `card.markup` 2.3.0, on Sonnet 5.6 and on Sonnet 5.5. The two dev recordings should cost about $4.00, and their caps total $6.15.
+* **It may well fail.** The last rewording (2.0.0 to 2.2.0, same model) took cards at least 20 points above the coach from 11 to 9 of 17. The rule asks for 9 to 7 of 27, with recall held.
 
-**The PM rules on the seven questions at the end of the proposal.**
+* **For the coach:** 11 of the 27 warrants missed on longer cards are only a further finding for a reason already underlined.
+
+## The count of further findings
+
+The coach's answer of 2026-12-26: "I would only underline the best one, unless they're all different warrants for the same claim." Some golden labels underline several findings for one reason, so I read all 274 sentences the coach underlined on the 27 dev cards, with the tag, and listed each that only gives a further study, number or example for a reason another underlined sentence gives better.
+
+* **The list has 28 sentences on 13 cards,** in [`further_findings.json`](../../tests/evals/card_spans/further_findings.json), by case id and sentence number. It is one reading and not a label. No golden label or fixture changed.
+* **18 more were unsure.** They are kept apart in the same file and count for nothing. Restatements are not findings, so none is listed.
+* **It was committed before the comparison** (`3ade9e1`), and made from the coach's marks alone. It was not fully blind: I had read the missed sentences of the 14 longer cards for the proposal.
+
+| Coach's sentences inside the cut | On the list | Share |
+|---|---|---|
+| Missed warrants, longer cards | **11 of 27** | 41% |
+| Missed claims and impacts, longer cards | 1 of 12 | 8% |
+| Marked by the tool today, longer cards | 8 of 184 | 4% |
+| Marked by the tool today, shorter cards | 9 of 181 | 5% |
+
+* The marked rows count each sentence once a sample. Of the 120 sentences marked in at least two of three samples, 5 are on the list.
+* **So 11 of the 27 pass the PM's mark of 7, and the marked ones stay under a tenth.** The unsure list holds 4 more of the 27.
+* **What it changes:** with the listed sentences left out, today's recall inside longer cuts is 0.632 and not 0.562. The gap to shorter cards falls from 0.20 to 0.16.
 
 ## Proposal
+
+**The PM approved this on 2026-12-26 with changes.** They are written into the sections they touch: the wording (3), the pass rule (4), the real cards (5) and the tag check (6). The answers are under [Questions for the PM](#questions-for-the-pm).
 
 ### How to read the figures
 
@@ -181,56 +202,76 @@ The added costs below are my estimates from token prices, not measurements.
 
 Asking the second question at a lower share, such as 56%, is not offered. It would make the amount a limit.
 
-**Recommended: one wording, two models.** `card.markup` 2.3.0 starts from 2.2.0 and changes only "How much to mark". It would say:
+**Ruled: one wording, two models.** `card.markup` 2.3.0 starts from 2.2.0 and changes only "How much to mark". It would say:
 
 * Every sentence you name is underlined whole, so choose sentences. Name one only if all of it is worth underlining.
-* When two sentences do the same job, keep the clearer one.
-* Different evidence for the claim is not a repeat. Keep each finding the tag rests on.
+* When several sentences give a finding, study, number or example for the same reason, underline the best one and leave the others bare.
+* When they give different reasons for the claim, underline the best one for each reason.
 * Leave bare the sentences that set up, introduce or qualify, even next to a marked one.
-* Read the middle of a long cut as closely as its ends.
+* Read the middle of a long cut as closely as its ends. The line must not read as a request for more underlining.
 * The "around half" line goes, with no other figure in its place.
 
 The highlight lines, the labels and the answer format stay as they are. **2.3.0 is only true where the step is on,** so it may not be pinned anywhere the step is off.
 
 ### 4. The pass rule
 
-Read once, on the 27 dev cards averaged over three samples, after the second question and the step. An arm passes only if all seven hold. The rule does not change after a recording.
+**Final, 2026-12-26, before any recording.** It is read once, on the 27 dev cards averaged over three samples, after the second question and the step. An arm passes only if all seven hold. [`sentence_choice_rule.py`](../../tests/evals/card_spans/sentence_choice_rule.py) holds the numbers and reads the result.
 
-| | Condition | Today |
+| | Condition | Limit | Today | Today, ordinary figures |
+|---|---|---|---|---|
+| 1 | Precision | at least **0.497** | 0.477 | 0.481 |
+| 2 | Recall | at least **0.580** | 0.600 | 0.561 |
+| 2 | F1 | at least **0.485** | 0.485 | 0.480 |
+| 3 | Longer 14: recall inside the cut | at least **0.632** | 0.632 | 0.562 |
+| 3 | Longer 14: precision | at least **0.441** | 0.461 | 0.462 |
+| 4 | Shorter 13: precision | at least **0.525** | 0.495 | 0.502 |
+| 4 | Shorter 13: recall | at least **0.718** | 0.768 | 0.747 |
+| 5 | Mean share | at most **0.473** | as ordinary | 0.473 |
+| 6 | Cards 20 points above the coach | at most **7**, at most **3** of them longer | as ordinary | 9, 3 longer |
+| 7 | Cuts with every word underlined, and cards lost | **0** and **0** | as ordinary | 0 and 0 |
+
+* **Conditions 1 to 4 leave the 28 listed sentences out of both sides.** They count neither for nor against a version. Conditions 5 to 7 use the ordinary figures.
+* **A figure is rounded to three decimals** and then held against its limit.
+* **Target, not a condition:** recall inside longer cuts of 0.682, which is 0.050 more than today. If a version passes without it, the fault on longer cards stays open and the report says so.
+* **Nothing limits a card.** The conditions score a version. No code refuses, shortens or strips a card because of its underlining.
+
+**The made-up answers, on the final rule.** Each takes today's saved answers and changes which sentences are marked. A "wrong" sentence is one the coach left wholly bare. The random ones were drawn 1,000 times.
+
+| Made-up answers | Passed | Fails |
 |---|---|---|
-| 1 | Precision at least 0.501 | 0.481 |
-| 2 | Recall at least 0.541, and F1 at least 0.480 | 0.561, 0.480 |
-| 3 | Longer 14: recall inside the cut at least 0.612, precision at least 0.442 | 0.562, 0.462 |
-| 4 | Shorter 13: precision at least 0.532, recall at least 0.697 | 0.502, 0.747 |
-| 5 | Mean share from 0.350 to 0.473 | 0.473 |
-| 6 | At most 7 cards 20 points above the coach, with no more than 3 of them longer cards | 9, with 3 longer |
-| 7 | No recorded cut has every word underlined, and no card is lost | 0 and 0 |
+| Today's pair | no | 1, 4, 6 |
+| Every word underlined | no | all seven |
+| Step off | no | 2, 3 |
+| A tenth of the bare sentences added at random | 0 of 1,000 | 1, 4, 5 and 6 every time |
+| A fifth added | 0 of 1,000 | 1, 3, 4, 5 and 6 every time |
+| A tenth of the marked sentences dropped at random | 0 of 1,000 | 2 and 3 every time |
+| A fifth dropped | 0 of 1,000 | 2, 3 and 4 every time |
+| **Only the listed sentences dropped** | no | 1, 4, 6 |
+| **The listed ones and a third of the wrong ones dropped** | 1,000 of 1,000 | |
+| A third of the wrong ones dropped, nothing new found | 997 of 1,000 | 6 |
+| A quarter of the wrong ones dropped, nothing new found | 921 of 1,000 | 4, 6 |
+| A quarter dropped, a tenth of the missed ones found | 748 of 1,000 | mostly 6 |
+| A third dropped, 15% found | 867 of 1,000 | 6 |
+| A third dropped, a quarter found | 581 of 1,000 | mostly 6, then 5 |
+| Half dropped, 15% found | 993 of 1,000 | 6 |
 
-**I tried the rule on made-up answers before proposing it.** Each takes today's saved answers and changes which sentences are marked, at random within the group named:
+* **All the versions that must fail still fail.** Nothing was adjusted.
+* **Dropping only the listed sentences earns nothing,** because they are left out of both sides. It takes the share to 0.463 and the cards 20 points above to 8.
+* **The rule fits the coach's answer.** A version that marked exactly the coach's own sentences would fail 5 and 6 after the step, at a share of 0.498 with 8 cards. The same version without the listed ones passes, at 0.462 with 4.
+* In the random rows a cut that came out whole kept today's answer, as the second question is there to do.
 
-| Made-up answers | Times passed |
-|---|---|
-| Every word underlined | 0 of 1, fails all seven |
-| Step off | 0 of 1, fails 2, 3 and 4 |
-| A tenth, or a fifth, of the bare sentences added | 0 of 40 each |
-| A tenth, or a fifth, of the marked sentences dropped | 0 of 40 each |
-| A third of the wrong sentences dropped, nothing new found | 0 of 100 |
-| A quarter of the wrong ones dropped, a tenth of the missed ones found | 22 of 100 |
-| A third dropped, 15% found | 76 of 100 |
-| A third dropped, a quarter found | 56 of 100 |
-| Half dropped, 15% found | 87 of 100 |
-
-So plain "more" fails, plain "less" fails, and only a better choice passes. The bar is high: a version has to drop about a third of the wrong sentences and find some of the missed ones. In the last four rows a cut that came out whole kept today's answer, as the second question is there to do.
+**What a miss would mean.** It does not prove that the wording is no better. By the PM's simulation on the ordinary figures, an unchanged version passes one arm about 1 to 2 times in 1,000, and a version as good as the target about nine times in ten. That covers chance between samples only, and not whether 27 cards stand for all cards.
 
 * **If both arms pass,** take the one with fewer cards 20 points above, then the higher recall inside longer cuts, then the cheaper.
+* **The Sonnet 5.5 arm changes the wording and the model at once.** A pass there is not credited to the wording alone. It is shown beside the saved 2.2.0 answers on Sonnet 5.5, for the 17 cards that have them.
 * **If neither passes,** dev stays as it is. Another round needs a new ruling.
 * The report also gives cards at 56% or more, sentences off or against the tag, repairs, and each score's 95% range. None of these passes or fails an arm. Neither does any highlight score.
 
-**Held-out, for the best arm only.** Thirteen cards are too few to hold two groups apart. So it must clear the promotion gate as it stands, and against dev's state on the same cuts: precision not lower, recall at most 0.03 lower, no more cards 20 points above, and no whole cut. Longer and shorter cards are reported apart.
+**Held-out, for the best arm only, on a later ruling.** Thirteen cards are too few to hold two groups apart. So it must clear the promotion gate as it stands, and against dev's state on the same cuts: precision not lower, recall at most 0.03 lower, no more cards 20 points above, and no whole cut. Longer and shorter cards are reported apart.
 
 ### 5. Reading the real cards
 
-* **Ten cards, chosen by the PM and the coach:** I suggest six of the 15 and four of the 25, spread over the four length bands, without case 13.
+* **Ten cards, chosen by the PM by a fixed rule.** The coach marks them only if an arm passes on dev. The list stays outside the repository.
 * **The coach sees the cut and its tag with no underlining,** and marks each sentence as needed or not. The coach does not see the tool's marks or the corrected copy first.
 * **Time:** about 45 to 60 minutes. This is my estimate at five minutes a card.
 * **It stays on this Mac,** beside the cuts and outside the repository. The report gives counts only.
@@ -240,7 +281,7 @@ So plain "more" fails, plain "less" fails, and only a better choice passes. The 
 ### 6. The second question and the tag check
 
 * **v1-e09-t58's second question stays as it is.** It sends the first request again with one paragraph added, so it works with any version. A new version needs one entry in the sentence-rule table in `card_selection.py`, and a test that a whole cut from 2.3.0 is asked again. Today's pair never needed it in 81 answers.
-* **v1-e09-t60 would change some tags before `card.markup` reads them.** Its proposal on its own branch expects about 27 of 81 dev requests to change. The two should not be recorded as one change. Whichever is adopted second is measured on top of the first. For this task that means the 27 dev cards' markup again, about $2.60 on Sonnet 5.6, with the cuts reused.
+* **v1-e09-t60 no longer touches this.** The PM cut it down to a note beside the card, so no tag changes before `card.markup` reads it.
 
 ### 7. The students' measurement (v1-e09-t63)
 
@@ -272,15 +313,19 @@ So plain "more" fails, plain "less" fails, and only a better choice passes. The 
 * The last two rows are priced at Sonnet 5.6. Times are for one call after another.
 * Each cap leaves room for one answer at the full token limit, about $0.18.
 
+**Approved so far:** the two dev rows in principle, $6.15 of caps in all. Each still needs the PM's go. The other two rows wait for a ruling on the dev result.
+
 ### Questions for the PM
 
-1. **Which arms are recorded?** I recommend 2.3.0 on Sonnet 5.6 and on Sonnet 5.5. The other choice is Sonnet 5.6 alone, which saves $1.39 and leaves the cheaper model untried with this wording.
-2. **Is the pass rule in section 4 approved as written?** I recommend yes. The hardest line is number 3, which asks longer cards for 5 more points of recall inside the cut. At 3 points more versions would pass, but single samples already differ by 7 points, so a pass would say less. Without the line, a version that only underlines less could pass.
-3. **May "around half" leave the prompt, with no figure in its place?** I recommend yes. A lower figure would push the share down without improving the choice.
-4. **Are the caps approved, $9.00 in all?** I recommend yes, with the held-out and real-card rows held until the dev result has its own ruling.
-5. **Will the coach mark ten real cuts, and answer one question first?** I recommend yes. The question: *on a long card with several different findings for the same claim, do you underline each one or the best one?* The golden labels say each, and the corrected copies say the best.
-6. **Does the held-out run wait for v1-e09-t63?** I recommend yes, and that v1-e09-t63 does not wait for this.
-7. **No third try and no part-answers on Sonnet 4.6?** I recommend agreeing. It is about one card in 90 on 2.0.0.
+All seven were answered on 2026-12-26.
+
+1. **Which arms?** Both: 2.3.0 on Sonnet 5.6 medium and on Sonnet 5.5 medium.
+2. **The pass rule?** Approved with the changes now in section 4.
+3. **"Around half" leaves the prompt?** Yes, with no other figure or share in its place.
+4. **The caps?** The two dev recordings only, $3.75 and $2.40.
+5. **The coach's ten cards?** Only if an arm passes on dev. The coach has answered the question about several findings.
+6. **Does the held-out run wait for v1-e09-t63?** Yes, and v1-e09-t63 does not wait for this.
+7. **No third try and no part-answers on Sonnet 4.6?** Agreed.
 
 ## Plan nodes
 

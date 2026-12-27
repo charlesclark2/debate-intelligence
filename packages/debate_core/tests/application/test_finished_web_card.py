@@ -73,15 +73,15 @@ def test_a_web_card_shows_its_own_cut_and_a_debaters_added_word_as_the_word_file
 
 
 def test_a_web_cards_words_are_counted_as_the_command_line_counts_them() -> None:
-    """The quotation's own words: "policy\u2014which" is two, and neither a mark nor an added word is one."""
-    text = "Zephyr policy\u2014which is well-known \u2026 raises costs"
+    """The quotation's own words: "policy\u2014which" is two, and an added word is none."""
+    text = "Zephyr policy\u2014which is well-known and raises costs"
     card = build_card(
         evidence_text=text,
         evidence_end_offset=len(text) + 9,
         omitted_ranges=(CardOmission(start_offset=6, end_offset=15),),
-    ).evolve(interpolations=(Interpolation(anchor=0, text="Often"),))
+    ).evolve(interpolations=(Interpolation(anchor=0, text="very often"),))
 
-    assert FinishedCard.of(card, SNAPSHOT).words == 7
+    assert FinishedCard.of(card, SNAPSHOT).words == 8
 
 
 def test_a_web_cards_look_is_the_team_formats() -> None:

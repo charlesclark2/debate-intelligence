@@ -112,6 +112,11 @@
         "body_sha256": "e8a4afd99507a33ee2dda100b50cdb2325a4545cfac6935f23432ad833b64e00",
         "output_schema": "debate_core.evidence.selection_contract.CardSelection",
         "task_class": "complex_reasoning"
+      },
+      "1.9.0": {
+        "body_sha256": "a8007f946f9621415753551b746d616768e7afb8ae785a2c2655b19ff05b1bc9",
+        "output_schema": "debate_core.evidence.selection_contract.CardSelection",
+        "task_class": "complex_reasoning"
       }
     },
     "card.trim": {

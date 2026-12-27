@@ -212,6 +212,41 @@ def test_only_card_is_refused_where_the_report_would_not_say_so(
     assert refusal in capsys.readouterr().err
 
 
+def test_a_card_left_out_is_not_asked_and_its_report_says_so(
+    world: InventedWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """1.9.0 sends a kritik 1.4.0's own words, so its answer is already saved and is not paid for again."""
+    into, without = tmp_path / "cuts", ("--leave-out-card", "ld-016")
+
+    code, asked = _record(world, monkeypatch, [SHORT_CARD.select_answer()], into, *without)
+
+    assert (code, asked) == (0, ["card.select"])
+    assert harness.main(world.cli_arguments("--cassettes", str(into), *CUTS, *without)) == 0
+    assert set(_rows(world, "__without-ld-016")) == {"pf-027"}
+    [written] = world.reports.glob("*__without-ld-016__cuts.json")
+    assert json.loads(written.read_text(encoding="utf-8"))["run"]["left_out"] == ["ld-016"]
+
+
+@pytest.mark.parametrize(
+    ("options", "refusal"),
+    [
+        (("--leave-out-card", "pf-027"), "--leave-out-card is for --cuts-only"),
+        (
+            ("--leave-out-card", "pf-027", "--cuts-only", "--extend-version", "1.0.0"),
+            "--leave-out-card is for --cuts-only",
+        ),
+        (("--leave-out-card", "pf-999", "--cuts-only"), "names a card the dev split does not hold"),
+        (("--leave-out-card", "pf-027", "--only-card", "ld-016", "--cuts-only"), "not both"),
+    ],
+    ids=["an-ordinary-run", "a-second-look", "no-such-card", "with-only-card"],
+)
+def test_a_card_is_left_out_only_where_the_report_says_so(
+    options: tuple[str, ...], refusal: str, world: InventedWorld, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert harness.main(world.cli_arguments(*options)) == 2
+    assert refusal in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("options", [("--cuts-only",), ()], ids=["the-cuts", "an-ordinary-run"])
 def test_a_draft_card_select_is_not_recorded(
     options: tuple[str, ...],

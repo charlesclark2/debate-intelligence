@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 113 | 94 | 420 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 67 | 44 | 311 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 67 | 45 | 311 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 29 | 175 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 39 | 32 | 123 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 99 | 65 | 192 |
@@ -622,7 +622,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [card.select on Sonnet 5.6 is measured against dev's Sonnet 5.5 on the golden cards](plan_specs/v1/e09-v1-quality-pilot/t36-card-select-measured-on-sonnet-5-6.yaml) `v1-e09-t36-card-select-measured-on-sonnet-5-6` | Succeeded | 5 | 4.0 |
 | [The golden set has a version 2, with five held-out cards repaired](plan_specs/v1/e09-v1-quality-pilot/t37-the-golden-set-has-a-version-2.yaml) `v1-e09-t37-the-golden-set-has-a-version-2` | Succeeded | 4 | 8.0 |
 | [The selection of a card that card.markup refused is scored too](plan_specs/v1/e09-v1-quality-pilot/t38-a-refused-cards-selection-is-scored.yaml) `v1-e09-t38-a-refused-cards-selection-is-scored` | Pending | 2 | 3.0 |
-| [Four more weak golden cards are repaired, and the coach's own cuts are added](plan_specs/v1/e09-v1-quality-pilot/t39-more-golden-cards-are-repaired-and-added.yaml) `v1-e09-t39-more-golden-cards-are-repaired-and-added` | Pending | 6 | 5.0 |
+| [Four more weak golden cards are repaired, and the coach's own cuts are added](plan_specs/v1/e09-v1-quality-pilot/t39-more-golden-cards-are-repaired-and-added.yaml) `v1-e09-t39-more-golden-cards-are-repaired-and-added` | Succeeded | 6 | 5.0 |
 | [The prompt gate notices a promoted report rewritten at the same path](plan_specs/v1/e09-v1-quality-pilot/t40-a-rewritten-promoted-report-is-noticed.yaml) `v1-e09-t40-a-rewritten-promoted-report-is-noticed` | Pending | 2 | 2.0 |
 | [A cite comes from the page that states it: arXiv papers, report PDFs, and authors the model may not overwrite](plan_specs/v1/e09-v1-quality-pilot/t41-cites-come-from-the-page-that-states-them.yaml) `v1-e09-t41-cites-come-from-the-page-that-states-them` | Succeeded | 1 | 6.0 |
 | [Author credentials are found far more often, each from a page that states them](plan_specs/v1/e09-v1-quality-pilot/t42-author-credentials-are-found-far-more-often.yaml) `v1-e09-t42-author-credentials-are-found-far-more-often` | Succeeded | 2 | 6.0 |
@@ -641,7 +641,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [card.markup 2.0.0 is measured on the cuts prod makes today, and the coach reads the underlining before any pin](plan_specs/v1/e09-v1-quality-pilot/t55-card-markup-2-0-0-measured-on-prods-own-cuts.yaml) `v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts` | Succeeded | 1 | 3.0 |
 | [A card is cut as one passage by a selection that passes the gate on prod's model](plan_specs/v1/e09-v1-quality-pilot/t56-one-passage-selection-that-passes-on-prods-model.yaml) `v1-e09-t56-one-passage-selection-that-passes-on-prods-model` | Succeeded | 2 | 6.0 |
 | [search, daily and find show, for each card they cut, the warnings that cut shows](plan_specs/v1/e09-v1-quality-pilot/t57-auto-cut-shows-the-warnings-cut-shows.yaml) `v1-e09-t57-auto-cut-shows-the-warnings-cut-shows` | Pending | 3 | 2.0 |
-| [A card that comes back with every word underlined is marked up once more by the model](plan_specs/v1/e09-v1-quality-pilot/t58-a-card-with-every-word-underlined-is-asked-again.yaml) `v1-e09-t58-a-card-with-every-word-underlined-is-asked-again` | Pending | 2 | 3.0 |
+| [A card that comes back with every word underlined is marked up once more by the model](plan_specs/v1/e09-v1-quality-pilot/t58-a-card-with-every-word-underlined-is-asked-again.yaml) `v1-e09-t58-a-card-with-every-word-underlined-is-asked-again` | InProgress | 2 | 3.0 |
 | [A cite credits the people who wrote the source, or the organization that did](plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml) `v1-e09-t59-the-right-author-is-credited` | Succeeded | 2 | 5.0 |
 | [A card's tag claims no more than its cut says](plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) `v1-e09-t60-the-tag-claims-no-more-than-the-cut` | Pending | 2 | 6.0 |
 | [Three rules for where a card starts and stops are each tested alone in card.select](plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml) `v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time` | Pending | 2 | 5.0 |

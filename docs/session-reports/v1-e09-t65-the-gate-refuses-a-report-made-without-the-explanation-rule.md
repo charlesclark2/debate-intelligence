@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Task | `v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule` — The promotion gate refuses a report made without the rule for long explanations |
+| Task | `v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule` — The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case |
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule` |
@@ -20,8 +20,6 @@
 
 **The PM should look first at** [the one held-out answers card](#one-held-out-card-carries-answers). `card.select` 1.4.0 depends on it, and one committed recording had it refused.
 
-**The third refusal is not in the spec on dev yet.** I built it from the PM's words, and it is to be checked against ac5 once batch 2026-12-26k is synced.
-
 ## Plan nodes
 
 | Node | Status | Notes |
@@ -35,9 +33,20 @@
 | ac1: a named report with no revision, or another one, is refused with and without the label; one with the checkout's passes | PASS | `pytest tests/scripts/test_compare_evals_explanation_rule.py` → 38 passed. [Shown failing first](#shown-failing-first) |
 | ac2: a baseline with no revision or another one gives the note only; today's manifest passes against main | PASS | `test_a_baseline_not_made_with_it_is_noted_and_never_refused`, and [the gate runs](#the-gate-on-this-branch) |
 | ac3: a typed pin with no file under `prompts/card` is refused with and without the label; the earlier typed tests pass with no verdict changed | PASS | `test_a_typed_pin_in_a_repository_with_no_card_prompt_file_is_refused`: six cases, failing first. The typed file: 21 passed. One `v1-e09-t47` test is deleted, [below](#deviations-from-the-spec) |
-| ac4: the runbook states both refusals and what clears each | PASS | `docs/runbooks/prompt-promotion.md`, "What the check does", step 9. It states all three. `check_links.py` and `check_command_blocks.py` → OK |
+| ac4: the runbook states the three refusals and what clears each | PASS | `docs/runbooks/prompt-promotion.md`, "What the check does", step 9. `check_links.py` and `check_command_blocks.py` → OK |
 | Node: Explanation rule in the gate checks pass | PASS | The node's `-k compare_evals` selects the five files, which I ran by name: 130, 21, 67, 48 and 38 passed |
-| The PM's ruling of 2026-12-26, to be ac5: a held-out case of each type a typed pin guides | PASS, against the ruling's words | The same new file. Dev-only, refused held-out and no case at all are each refused, with and without the label |
+| ac5: a typed pin needs a scored held-out case of each type it guides | PASS | Each clause and its test are [below](#ac5-clause-by-clause) |
+
+### ac5, clause by clause
+
+All in `test_compare_evals_explanation_rule.py`. The refusals were shown failing first.
+
+| Clause | Test |
+|---|---|
+| Only dev cases scored: refused, naming the version and the type, with and without the label | `test_a_typed_pin_that_guides_a_type_with_no_scored_held_out_case_is_refused`, `dev-only` |
+| A held-out case that was refused does not count | The same test, `dev-and-a-refused-held-out` and `a-refused-held-out` |
+| Every type has a scored held-out case: passes | `test_the_summary_counts_the_held_out_cases_the_rule_asks_for`, and the typed file's passing tests |
+| Every type `card.select` 1.4.0 guides has a held-out case in the committed set | `test_card_select_1_4_0_has_a_held_out_golden_case_of_each_of_its_five_types` |
 
 ### The gate on this branch
 
@@ -68,11 +77,11 @@ The new tests were run against the gate as it was: **33 failed and 5 passed.** T
 
 ## One held-out card carries answers
 
-Each of the five types `card.select` 1.4.0 guides has a held-out case in the committed split, and a test holds that:
+Each of the five types `card.select` 1.4.0 guides has a held-out case in the committed split, version 3 of the golden set, and a test holds that:
 
-| impact | internal-link | link | uniqueness | answers |
+| impact | uniqueness | link | internal-link | answers |
 |---|---|---|---|---|
-| 4 | 2 | 2 | 2 | **1** (`pf-001`) |
+| 5 | 4 | 2 | 2 | **1** (`pf-001`) |
 
 * **If `pf-001` is refused in the recording for a pin, the pin is refused.** This has happened: of the six committed 1.4.0 reports of all 30 cards on version 2, one (with `card.markup` 1.1.0, `sample-4`) has it refused.
 * **It rarely changes the verdict.** A refused card already fails a promotion whose baseline has none, and main's has none.
@@ -103,8 +112,9 @@ It is over 25 because the refusals run with and without the label, and on a diff
 
 ## Deviations from the spec
 
-* **The held-out refusal is not in the spec's text here.** It is the PM's ruling of 2026-12-26, built from the prompt.
-* **The fixture exception is wider than the spec says** (the PM's ruling 1 of 2026-12-26, on `2c38f2d`). The invented report the earlier tests share named no revision, so 63 tests that needed it accepted failed. The shared helper `tree_files` now adds the field. No assertion or verdict changed.
+None is open. Batch 2026-12-26k put both rulings below in the spec.
+
+* **The fixture exception was widened** (the PM's ruling 1 of 2026-12-26, on `2c38f2d`). The invented report the earlier tests share named no revision, so 63 tests that needed it accepted failed. The shared helper `tree_files` now adds the field. No assertion or verdict changed.
 * **One earlier test is deleted** (the PM's ruling 2): `test_a_repository_with_no_prompt_text_at_all_is_said_to_be_unchecked`. It expected a pass where ac3 now refuses. `test_a_typed_pin_in_a_repository_with_no_card_prompt_file_is_refused` replaces it, with and without the label.
 
 ## Decisions and assumptions
@@ -119,8 +129,20 @@ None. Nothing is deployed, recorded or pinned for this task.
 
 ## Follow-up work
 
-* **ADR-0021 (7), point 7** still says "no scored golden case". PM batch 2026-12-26k corrects it (the PM's ruling 3).
-* **Every committed 1.4.0 report was made before the rule,** so a typed pin needs a new report. It has to be made on prod's route in any case.
+* **No committed 1.4.0 report can be named for a typed pin.** Those made with the rule are of dev cards only, and the others were made before it. So a typed pin needs a new report. It has to be made on prod's route in any case.
+
+## After the last sync
+
+Rebased onto dev at `d3c8819` on 2026-12-26, with `v1-e09-t39`, `v1-e09-t67` and PM batch 2026-12-26k. Batch 2026-12-27b was not on dev yet.
+
+* **One conflict, in `docs/runbooks/prompt-promotion.md`:** the bullet on a type with no scored held-out card, which `v1-e09-t67` had also rewritten. The operator approved the new text before the sync. It says the set has no held-out kritik case, because version 3's one kritik, `ld-020`, is on dev. `v1-e09-t67`'s text let a report that scores `ld-020` pin a kritik version, which ac5 refuses. The spec merged by itself: dev's text, with this task's phase.
+* **ac5 is met,** clause by clause [above](#ac5-clause-by-clause). No code or test changed.
+* **The gate against `origin/main` at `db7631e`:** exit 0, with and without `coach-approved`, and the same summary. **It printed no lines on long explanations or on types,** because main and dev now hold the same prompts, pins and reports, so nothing is compared. The run against `d769ba4` [above](#the-gate-on-this-branch) stays as the example of the long explanations note. The summary said only this:
+
+  > Prompt promotion: pass. No prompt or model change: the diff from main touches none of [the paths the gate reads].
+
+* **Tests:** the five gate files, 304 passed. AFFECTED_RESULT
+* **Clean:** `ruff check`, `ruff format --check`, whole-project `pyright`, `lint-imports`, `validate_specs.py` and the document checks.
 
 ## PM review
 

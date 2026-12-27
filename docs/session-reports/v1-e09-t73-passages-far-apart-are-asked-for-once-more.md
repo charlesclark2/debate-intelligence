@@ -6,22 +6,88 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t73-passages-far-apart-are-asked-for-once-more` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling. Nothing is built <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the proposal is ruled on, and stage 1's recording waits for the operator <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**This is a proposal. No code, prompt file or model call was made.** The PM's ten questions, each with a recommendation, are
-[in one table](#questions-for-the-pm).
+**The PM accepted the proposal for a trial on dev, in three stages, on 2026-12-27.** The ruling is in the task's spec. Stage 1 counts how
+often `card.select` 1.1.0 names far-apart passages on the coach's real needs. Its recorder is built and rehearsed, and
+[the block](#stage-1-the-recording) is ready for the operator.
 
-* **Ask the question, at 5,000 characters between two neighbouring passages.** On dev that asks about one card of 27, `pf-033`,
-  and no LD card. At 3,000 it would ask about five, and three of those are long because the coach's cards are long.
-* **It cannot fix `pf-027`,** and neither can the trim. Prod's cut of that card now holds none of the coach's card.
-* **The golden set can show no harm, and a gain on one card.** The coach's own long cuts have to show the rest.
-* **For cuts with no type on dev, measure a newer card.select first.** 1.4.0 has never been recorded without a type.
-* **On the web, the budget guard would refuse the question for the very longest cards,** the known one among them. Point 9 has a way
-  round that.
+* **Nothing of the step itself is built.** No prompt, selector or setting has changed.
+* **If fewer than four cuts have a gap over 5,000 characters, the task stops there,** by the ruling. The recorder prints which it is.
+* **The proposal below is as it was sent.** Where the ruling changed it, the ruling holds. In particular, point 9's table is wrong for the
+  dev site's card, and stage 3 replaces it.
+
+## Stage 1: the recording
+
+**What it asks.** All 51 needs, once each: 45 from the coach's framework list and 6 from the site list. Prod's `card.select` 1.1.0 and routing
+file are used, with no card type, underlining or saved card.
+
+| | Needs |
+|---|---|
+| Article already in dev's store | 44 |
+| Article to fetch first | 7 |
+| Article in the golden set, so skipped | 0 |
+
+* **Expected cost: about $2.85,** and $3.10 at the highest token rate seen in saved answers. That is worked out from the 44 stored
+  articles (3,738 to 203,928 characters, median 71,720), with the 7 others taken at the same average. The cap is $4.00 over every run together.
+* **Expected time: 5 to 10 minutes.**
+* **A cut is counted only if it makes a card.** Since v1-e09-t70, an answer that says the article does not support the need makes none, so
+  it is counted on its own line.
+* **The answers stay in** `~/.debate-intelligence/t73-real-needs`, outside the repository, for stage 2 to start from.
+* **The order for stage 2 is already fixed:** the dev site's long card first, then by the SHA-256 of each need's text. It was set before any answer was made.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t73-passages-far-apart-are-asked-for-once-more
+T=${HOME}/.debate-intelligence/t73-real-needs
+F=config/model_routing.prod.yaml
+money_left() { DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["monthly_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=float(sys.argv[1]) else "short", f"{m:.2f}")' ${1}; }
+if [ "$(date +%u)" = 3 ]; then
+  echo "STOP: no recording on a Wednesday"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell: $(env | grep -oE '^DEBATE_[A-Z_]*' | tr '\n' ' ')"
+elif [ ! -f ${T}/plan.json ]; then
+  echo "STOP: the list of needs is not in ${T}"
+elif [ -n "$(git status --porcelain -- prompts config packages scripts tests/evals/card_spans)" ]; then
+  echo "STOP: the prompt or the code has changes that are not committed"
+elif [ "$(grep -A7 '^  complex_reasoning:' ${F} | grep -cxE '    provider: bedrock|    model_id: anthropic.claude-sonnet-4-6|    max_tokens: 16384')" != 3 ] || grep -q '^prompt_routes:' ${F}; then
+  echo "STOP: ${F} does not send every card prompt to Sonnet 4.6 on Bedrock"
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock. Run aws sso login --sso-session debate, then paste this again"
+else
+  B=$(money_left 4.00)
+  if [ "${B%% *}" != ok ]; then
+    echo "STOP: dev has under 4.00 USD left today or this month, or its usage could not be read [${B}]"
+  else
+    echo "== ${B#* } USD left on dev"
+    if uv run --frozen python -m tests.evals.card_spans.real_needs fetch ${T} && uv run --frozen python -m tests.evals.card_spans.real_needs ask ${T} --max-cost 4.00; then
+      echo "SUCCESS: every need is asked once and counted. Paste everything above"
+    else
+      echo "STOP: it did not finish, and the answers it has are kept. Paste everything above"
+    fi
+  fi
+fi
+```
+
+**It worked if the last line starts with `SUCCESS`.** The line before it, `RULING`, says whether stage 2 goes on. If it ends in `STOP`, the answers
+it has are kept, and the same block can be pasted again. It prints counts only, so everything it prints can be pasted back.
+
+**Rehearsed with stand-ins** for the model, AWS and the seven sites, on a copy of dev's store. The selector, budget guard, usage log and
+fetcher were the real ones.
+
+| Case | Result |
+|---|---|
+| A Wednesday, a `DEBATE_` override, no AWS session | STOP with its reason, and no call |
+| The model fails at the fifth call | STOP. Pasted again, it reuses the 4 paid answers and finishes with SUCCESS |
+| Pasted again after SUCCESS | Nothing is asked, and the counts are the same |
+| A site refuses its page | Counted as BLOCKED, and the rest go on |
+| Each call bills four times as much | The guard refuses the next call at $3.63 of $4.00, then STOP |
+| Some answers name far-apart passages | Counted, and the ruling line changes |
 
 ## The proposal
+
+*As sent to the PM. The ruling of 2026-12-27 in the spec changes points 5, 7, 8, 9 and 10.*
 
 Counts come from saved dev answers, read offline. No held-out answer or text was opened. "Prod" means card.select 1.1.0 on
 Sonnet 4.6, golden set version 3, 27 dev cards (10 LD), three samples. "F1" is selection F1.
@@ -208,7 +274,7 @@ repair anyway, so none is set aside.
 
 * **Today's guard would refuse the question for the longest web cards,** from about 38,000 characters when the card is most of the article. They keep
   their warning. The dev site's card of about 11,900 words is one of them.
-* **The way round it:** the guard counts one token for every byte, about four times too many. The question resends a request whose real token
+* **The way round it** (*the PM found this falls short for the dev site's card; see stage 3 in the spec*)**:** the guard counts one token for every byte, about four times too many. The question resends a request whose real token
   count came back with the first answer, so its input can be counted from that. Raising the $0.75 instead would set aside
   most of a student's $1.50 day for each cut.
 
@@ -252,47 +318,56 @@ If the question is built, it works on 1.2.0 with no extra code. So dev's untyped
 
 | Node | Status | Notes |
 |---|---|---|
-| `passages-far-apart-are-asked-for-once-m` | Not started | Waits for the ruling |
+| `passages-far-apart-are-asked-for-once-m` | Not started | Stage 2, only if stage 1 finds at least four cuts |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1 | NOT RUN | The proposal is above, with its counts. It is not ruled on yet |
-| ac2 | NOT RUN | Nothing is built before the ruling |
-| ac3 | NOT RUN | Nothing is built before the ruling |
-| ac4 | NOT RUN | Nothing is recorded before the ruling |
-| ac5 | NOT RUN | Only if the step is ruled in for prod |
-| Node: far apart passages checks pass | NOT RUN | No test was written or changed |
+| ac1 | PASS | The proposal is above, with its counts. The PM ruled on it on 2026-12-27, and the ruling is in the spec |
+| ac2 | NOT RUN | Stage 2 |
+| ac3 | NOT RUN | Stage 2 |
+| ac4 | NOT RUN | Stage 1 waits for the operator's recording |
+| ac5 | NOT RUN | Stage 3, only on the PM's go |
+| Node: far apart passages checks pass | NOT RUN | Stage 2 |
 
 ## Files changed
 
-This report only.
+* `tests/evals/card_spans/real_needs.py` and its tests: stage 1's recorder and counter.
+* This task's spec: the two corrected facts, and the ruling.
+* This report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 5 | 0 | about 4 |
 
-No test was run, because no code changed.
+**Planted mistakes:** 5, all caught. They were a gap of exactly 5,000 counted as over, passages measured in the order the model named them, an
+unsupported need counted as a cut, a cap that forgets what earlier runs spent, and the shortest article asked first.
+
+| Command | Result |
+|---|---|
+| `pytest tests/evals/card_spans/test_real_needs.py` | 5 passed |
+| `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` | PASS |
+| `scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py` | PASS |
+
+The affected set is not run yet. It runs once, before the final report.
 
 ## Deviations from the spec
 
-None in the work. Two facts in the spec need care:
-
-* **LD.** The spec says no LD card carries over 3,000 characters more than the coach's. That is right, but `ld-017` and `ld-021` do have
-  gaps over 3,000, so a distance of 3,000 would ask about both.
-* **`pf-027`.** The spec counts it as a card the step might help. Prod's cut of it now holds none of the coach's card, so it cannot.
+None. The two facts in the spec that measurement did not support, LD's gaps and `pf-027`, are corrected there by the PM's order.
 
 ## Decisions and assumptions
 
-* The saved answers were replayed through today's selector on this branch, and gaps were measured between the passages as the model named them.
-* v1-e09-t70 reached dev while this was being written. It does not change the counts: the five first answers all say `direct`.
+* The proposal's counts were made by replaying saved answers through the selector. v1-e09-t70 and v1-e09-t71 reached dev since, and the
+  branch now starts from them. The five first answers all say `direct`, so the counts stand.
+* The recorder keeps to `tests/evals`, so nothing a user runs has changed. If stage 2 goes on, its measure of a gap moves into the selector's code, and both use the one.
+* One framework card has no copy in dev's store, so its article is fetched from its cite with the site needs.
 
 ## Operator follow-ups
 
-None until the ruling. No recording command is given here on purpose.
+[Stage 1's block](#stage-1-the-recording), from this worktree.
 
 ## Follow-up work
 

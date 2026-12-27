@@ -21,6 +21,9 @@
 4. **readability-lxml** runs when trafilatura's text is shorter than `minimum_characters`. Its text
    is used when it is longer; either way `fallback_used` is true, and `extractor_name` says which
    library's text was kept.
+   Both libraries read the page with its formulas and powers in plain characters (`html-3`, v1-e09-t75):
+   "1.05^8", where a browser raises the 8, and none lost
+   (:func:`~debate_core.integrations.page_formulas.write_plainly`).
 5. **What the library dropped is put back** (`html-2`, v1-e09-t44): boxed stories, sidebars, epigraphs,
    pull quotes, tables, headings, posts and list items that stand among the article's own paragraphs, by
    :func:`~debate_core.integrations.page_blocks.put_back`. The library's paragraphs are neither changed
@@ -29,7 +32,7 @@
 Paragraphs are the leaf blocks of the chosen tree in document order (paragraphs, headings, list
 items, quotations), with the page's `h1`, the title, left out: it is reported as the title hint.
 Inside a paragraph, a line break and every run of whitespace become one space, as a browser renders
-them; no other character is touched.
+them. Beside a formula and a power, no other character is touched.
 
 ## Metadata hints
 
@@ -56,6 +59,7 @@ from readability import Document as ReadabilityDocument  # pyright: ignore[repor
 
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.page_blocks import put_back
+from debate_core.integrations.page_formulas import write_plainly
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
@@ -83,7 +87,7 @@ __all__ = [
 
 PRIMARY_NAME: Final = "trafilatura"
 FALLBACK_NAME: Final = "readability-lxml"
-HTML_RULES_VERSION: Final = "html-2"
+HTML_RULES_VERSION: Final = "html-3"
 """Bumped whenever this module changes what text a page produces with the same libraries.
 
 A recently fetched page stored under a lower number is extracted again from its stored bytes, as a new
@@ -155,13 +159,16 @@ class TrafilaturaExtractor:
         if marker is not None:
             raise PaywallMarkerFound(marker)
 
+        page = write_plainly(tree)
+        if page is not tree:
+            markup = etree.tostring(page, encoding="unicode", method="html")
         paragraphs, extractor_name = _primary_paragraphs(markup, fetched.final_url), PRIMARY_NAME
         fallback_used = _length(paragraphs) < self._minimum_characters
         if fallback_used:
             fallback = _fallback_paragraphs(markup, fetched.final_url)
             if _length(fallback) > _length(paragraphs):
                 paragraphs, extractor_name = fallback, FALLBACK_NAME
-        paragraphs = put_back(tree, paragraphs)
+        paragraphs = put_back(page, paragraphs)
         visible = _visible_characters(tree)
         return ExtractedContent(
             paragraphs=paragraphs,

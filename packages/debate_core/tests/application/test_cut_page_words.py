@@ -47,6 +47,14 @@ def lacking(**pieces: int) -> PassageCounts:
                 "They may or may not be part of the article.",
             ),
         ),
+        (
+            lacking(HEADING=1, FORMULA=1, RAISED_NUMBER=2),
+            (
+                "This card is missing 1 section heading from the article.",
+                "The article has 1 formula and 2 raised numbers inside this passage that the card leaves out "
+                "or may show wrongly, such as 104 for 10 to the 4th power.",
+            ),
+        ),
         (None, ("This card was not checked for missing text.",)),
         (
             PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE),

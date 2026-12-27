@@ -42,7 +42,13 @@ _KINDS: Final = {
     TextKind.PARAGRAPH: ("paragraph", "paragraphs"),
     TextKind.WORDS: ("group of words inside a paragraph", "groups of words inside paragraphs"),
 }
-"""Every kind but UNCLEAR, which is not said to be missing: a person decides."""
+"""Every kind but UNCLEAR, which is not said to be missing (a person decides), and the two of `_SIGNS`."""
+
+_SIGNS: Final = {
+    TextKind.FORMULA: ("formula", "formulas"),
+    TextKind.RAISED_NUMBER: ("raised number", "raised numbers"),
+}
+"""What a card may have, but not as its page shows it."""
 
 _CITE_PARTS: Final = {
     "authors": "the author",
@@ -80,10 +86,16 @@ def missing_text_words(passage: PassageCounts | None) -> tuple[str, ...]:
         return (f"This card could not be checked for missing text, because {_REASONS[passage.uncheckable]}.",)
     pieces = {found.kind: found.pieces for found in passage.missing}
     unclear = pieces.pop(TextKind.UNCLEAR, 0)
+    signs = [f"{count} {_SIGNS[kind][count != 1]}" for kind in _SIGNS if (count := pieces.pop(kind, 0))]
     said: list[str] = []
     if pieces:
         parts = [f"{count} {_KINDS[kind][count != 1]}" for kind, count in pieces.items()]
         said.append(f"This card is missing {_listed(parts)} from the article.")
+    if signs:
+        said.append(
+            f"The article has {_listed(signs)} inside this passage that the card leaves out or may show "
+            "wrongly, such as 104 for 10 to the 4th power."
+        )
     if unclear:
         more, they = ("piece", "It") if unclear == 1 else ("pieces", "They")
         said.append(

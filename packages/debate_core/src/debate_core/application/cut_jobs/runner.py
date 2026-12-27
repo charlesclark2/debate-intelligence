@@ -60,7 +60,7 @@ from debate_core.application.cut_jobs.record import (
     CutJobEnd,
     CutStage,
 )
-from debate_core.application.errors import StoreError, error_code_of, error_code_of_class
+from debate_core.application.errors import DomainError, StoreError, error_code_of, error_code_of_class
 from debate_core.application.export_service import ExportService
 from debate_core.application.federated_search import SearchTopics
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
@@ -78,6 +78,7 @@ __all__ = [
     "WEB_CUT_OWNER_ID",
     "CutJobRunner",
     "CutPipeline",
+    "ModelNotSetUp",
     "OpenCutPipeline",
     "Reading",
     "Searching",
@@ -88,6 +89,14 @@ logger = logging.getLogger(__name__)
 
 WEB_CUT_OWNER_ID: Final[Ulid] = "01KD2WEBCVTS00000000000000"
 """The owner every web cut's card carries. One fixed id, so a card never says which student asked for it."""
+
+
+class ModelNotSetUp(DomainError):
+    """A route of this job needs a key that is missing, is the placeholder, or could not be read
+    (`v1-e42-t14`). Raised as the pipeline opens, before anything is searched or spent."""
+
+    def __init__(self) -> None:
+        super().__init__("the key a model route needs is not set up")
 
 
 class Reading(Protocol):
@@ -115,6 +124,8 @@ class CutPipeline:
     profile: ResolvedFormatProfile
     spend: CommandSpend
     """What the job's model calls have cost, as the budget guard counts them against its limit."""
+    anthropic_usd: Callable[[], float | None] | None = None
+    """What part of `spend` Anthropic bills, or None when every route is Bedrock's (`v1-e42-t14`)."""
     card_types: frozenset[CardType] = frozenset()
     """The types a cut may be made for: none unless a typed version is promoted (v1-e09-t34)."""
 

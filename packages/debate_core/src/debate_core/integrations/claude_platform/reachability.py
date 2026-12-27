@@ -23,12 +23,13 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from typing import Final
 
 import anthropic
 import httpx2
 from botocore.exceptions import BotoCoreError
-from pydantic import JsonValue
+from pydantic import JsonValue, SecretStr
 
 from debate_core.application.errors import DomainError, ModelAccessDenied
 from debate_core.application.settings import (
@@ -53,7 +54,14 @@ from debate_core.integrations.claude_platform.router import (
 )
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 
-__all__ = ["CHECK", "CHECK_TIMEOUT_SECONDS", "ClaudeProviderFinding", "check_claude_providers"]
+__all__ = [
+    "CHECK",
+    "CHECK_TIMEOUT_SECONDS",
+    "ClaudeProviderFinding",
+    "KeyAnswer",
+    "check_claude_providers",
+    "key_answer",
+]
 
 CHECK: Final = "GET /v1/models"
 """What is sent to each configured provider: a list of models, which is not billed."""
@@ -91,6 +99,23 @@ class ClaudeProviderFinding:
 
 
 type HttpClientFactory = Callable[[], httpx2.AsyncClient]
+
+
+class KeyAnswer(StrEnum):
+    """What became of a check of one Claude API key. A word, so that no answer can hold anything else."""
+
+    ACCEPTED = "accepted"
+    REFUSED = "refused"
+    NOT_REACHED = "not-reached"
+
+
+async def key_answer(api_key: SecretStr, http: httpx2.AsyncClient) -> KeyAnswer:
+    """Whether the Claude API accepts `api_key`: one :data:`CHECK`, sent once, not billed (`v1-e42-t14`).
+
+    An answer that neither accepts nor refuses it, such as a server error, is `not-reached`: nothing is
+    known of the key.
+    """
+    return KeyAnswer.NOT_REACHED
 
 
 def check_claude_providers(

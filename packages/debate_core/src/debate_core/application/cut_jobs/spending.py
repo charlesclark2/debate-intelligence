@@ -145,6 +145,10 @@ class Tally:
     """How many cuts count at the whole reservation: running, dead, or of unknown cost."""
     held_until: datetime | None = None
     """When the newest reservation's job must be over, whether or not it said so."""
+    declined: int = 0
+    """How many cuts the AI's safety checks declined (`v1-e42-t14`)."""
+    anthropic_microusd: int = 0
+    """The part of what is committed that Anthropic bills, which is on no AWS bill (`v1-e42-t14`)."""
 
     def reserved(self, until: datetime) -> Tally:
         return Tally(

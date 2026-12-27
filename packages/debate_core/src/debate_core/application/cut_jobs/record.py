@@ -129,6 +129,10 @@ class CutFailure(StrEnum):
     MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
     MODEL_DECLINED = "MODEL_DECLINED"
     """The AI's own safety checks refused the request. `v1-e42-t14` has the worker end a job with it."""
+    MODEL_LIMIT_REACHED = "MODEL_LIMIT_REACHED"
+    """The provider will run nothing more this month: its spend limit, or its billing (`v1-e42-t14`)."""
+    MODEL_NOT_SET_UP = "MODEL_NOT_SET_UP"
+    """The key a route needs is missing, is still the placeholder, or was refused (`v1-e42-t14`)."""
     NO_VERIFIED_CARD = "NO_VERIFIED_CARD"
     LIMIT_REACHED = "LIMIT_REACHED"
     TOOK_TOO_LONG = "TOOK_TOO_LONG"
@@ -157,6 +161,8 @@ _MESSAGES: Final = {
     CutFailure.MODEL_DECLINED: (
         "The AI declined this request. Try another article or sentence, or ask your coach."
     ),
+    CutFailure.MODEL_LIMIT_REACHED: "Card cutting has used up this month's money. Tell your coach.",
+    CutFailure.MODEL_NOT_SET_UP: "Card cutting is not set up right now. Tell your coach.",
     CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
     CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
     CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",
@@ -210,6 +216,9 @@ class CutJobEnd:
     failure: CutFailure | None = None
     passage: PassageCounts | None = None
     """What the card's passage goes past on its page (v1-e09-t44); None when no card was checked."""
+    anthropic_cost: CutCost | None = None
+    """The part of `cost` that Anthropic bills, which is on no AWS bill (`v1-e42-t14`). None from an end that
+    no worker wrote, whose whole cost is the company's the job was to go to."""
 
     @property
     def state(self) -> CutState:

@@ -181,6 +181,8 @@ class WebCutMonth:
     environment: str
     share_usd: float
     read: float | Unread
+    anthropic_usd: float = 0.0
+    """The part of it Anthropic bills, which is on no AWS bill (`v1-e42-t14`)."""
 
 
 @dataclass(frozen=True, slots=True)

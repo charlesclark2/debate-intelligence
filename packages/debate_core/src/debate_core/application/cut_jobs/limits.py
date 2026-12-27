@@ -35,7 +35,7 @@ from debate_core.application.article_fetch import FetchReport
 from debate_core.application.batch_cut_service import Cutting, Retrieving
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError
 from debate_core.application.card_types import CutRequest, CutResult
-from debate_core.application.cut_jobs.record import CutStage
+from debate_core.application.cut_jobs.record import CutFailure, CutStage
 from debate_core.application.errors import (
     DomainError,
     InvalidModelOutput,
@@ -192,6 +192,8 @@ class WatchedModel:
         self.cost_is_unknown = False
         self.unavailable = False
         """Whether a call failed because no model answered it."""
+        self.ended_by: CutFailure | None = None
+        """What a failure at Anthropic ends the job as (`v1-e42-t14`): no other article is started."""
 
     async def generate_structured[OutputT: BaseModel](
         self,

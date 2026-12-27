@@ -29,6 +29,9 @@ class CutWorkerConfiguration:
     api_data_gov_key_parameter: str
     files_root: Path
     """The directory holding `config/` and `prompts/`: the image's copy."""
+    anthropic_key_parameter: str | None = None
+    """Where the key to Anthropic's own service is (`v1-e42-t14`). None on a function made before it: the
+    worker still starts, and only a cut whose route needs the key ends."""
     region: str = _DEFAULT_REGION
 
     @classmethod
@@ -48,5 +51,6 @@ class CutWorkerConfiguration:
             openalex_key_parameter=required("TUB_CUT_OPENALEX_KEY_PARAMETER"),
             api_data_gov_key_parameter=required("TUB_CUT_API_DATA_GOV_KEY_PARAMETER"),
             files_root=Path(required("TUB_CUT_FILES_ROOT")),
+            anthropic_key_parameter=environ.get("TUB_CUT_ANTHROPIC_KEY_PARAMETER", "").strip() or None,
             region=environ.get("AWS_REGION", "").strip() or _DEFAULT_REGION,
         )

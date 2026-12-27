@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time` |
-| Session status | PARTIAL: the length line is recorded and misses. What comes next is the PM's ruling |
+| Session status | COMPLETE: closed as a recorded miss, by the PM's ruling of 2026-12-27 |
 
 ## Summary
 
@@ -18,7 +18,9 @@ coach marks nothing.
 * **1.4.0's general rule is not what makes cards long.** The four other types do not end later than before. The new extra text is all before the start.
 * **LD's floor is lost at the start of two cards.** If `ld-006` and `ld-021` were cut whole, 1.4.0 would meet every condition of this rule. The line reaches neither.
 
-[The result](#the-result-of-step-1) gives the conditions, the cards and [three questions for the PM](#what-comes-next-for-the-pm). The full tables are in [`card-span-length-line.md`](../data/card-span-length-line.md).
+**The PM closed it as a miss the same day.** This task writes no more wording and records nothing else. The answers and uniqueness rules, and the two untried ideas, move to a new task that the PM files. It owns the coach's answers rule from now on.
+
+[The result](#the-result-of-step-1) gives the conditions and the cards, and [the ruling](#the-pms-ruling-on-the-result) follows it. The full tables are in [`card-span-length-line.md`](../data/card-span-length-line.md).
 
 ## The result of step 1
 
@@ -111,13 +113,41 @@ This was worked out after the result was known. It is for choosing what to try, 
 * **The line for impact cards alone** meets 1, 2, 4, 5, 6, 6b and 6c, and still misses LD's floor in the first sample. Even with `ld-017` whole every time it would miss there.
 * **The larger loss for LD is before the start** of `ld-006` and `ld-021`. 1.4.0's link and internal-link paragraphs already ask for an early start, so the words are there and are not followed. New words may not be followed either.
 
-### What comes next, for the PM
+### The PM's ruling on the result
 
-1. **Is 1.9.0 closed as a miss?** I recommend yes. The real cuts are not run, and the coach is not asked for the 4 types or the 16 marks.
-2. **Does `v1-e09-t78` come back to you?** Its spec says so when this task ends with no version that helps. I recommend holding it, since nothing recorded here clears LD's floor.
-3. **What is tried next?** I recommend a start rule for link and internal-link cards first, alone on 1.4.0, because it is the only change not yet tried whose ceiling is over LD's floor in every sample. It touches 9 dev cards, at about $0.43 for three samples. It
-   needs new words from the coach and its own rule, so I have written none. The line for impact cards alone is the second choice: 4 cards, about $0.27, with a new version, new samples and a rule that allows for `ld-017` and `pf-024` having suggested it.
-   The answers and uniqueness rules were to wait for `v1-e09-t78`'s candidate. If there is none now, you may want to let them go ahead as proposed.
+2026-12-27, on commit `9771cb6`. The PM ran the committed reader on the three committed reports, got the same table, and saw that neither the rule nor any code changed after the recording. No limit moves.
+
+| What I asked | What I recommended | Ruling |
+|---|---|---|
+| Is 1.9.0 closed as a miss? | Yes | **Yes.** It is pinned nowhere, no real cuts are run, and the coach marks nothing |
+| Does `v1-e09-t78` come back to the PM? | Yes, and held | **Yes, and held.** The PM changes its spec |
+| What is tried next? | A start rule for link and internal-link cards, then the line for impact cards alone | **Neither, now.** This task writes no more wording |
+
+**Why not the start rule.** I had read `ld-006` and `ld-021` only as cut whole. The PM read them at part of the coach's card, in 1.4.0's saved samples and with this rule. **These figures were worked out after the result, so they guide a choice and pass nothing.** I got the same ones.
+
+| The two cards, on 1.4.0's saved samples | LD underline recall, floor 0.53: average, first sample | LD underlining held, 0.80 | Misses |
+|---|---|---|---|
+| Both hold at least 70% of the coach's card in every sample | 0.526, 0.508 | 0.760 | 1, 3, 3b |
+| Both hold at least 90% in every sample | 0.545, 0.536 | 0.791 | 3b |
+| `ld-021` whole, `ld-006` as today | 0.543, 0.520 | 0.790 | 1, 3 in the first sample, 3b |
+| Both whole in two samples, and as today in the first | 0.538, 0.499 | 0.793 | 3 in the first sample, 3b |
+
+"At least" means that a sample already holding more keeps what it has. `ld-006` does in the first sample.
+
+* **So a start rule passes only if both cards come out nearly whole every time,** from words like those already in 1.4.0, which are not followed.
+* **Words aimed at two dev cards** would also say little about cards nobody has seen.
+
+**Why not the line for impact cards alone:** on the saved answers it misses LD's floor in the first sample.
+
+**What became of each of the three rules:**
+
+| Rule | Recorded | Outcome |
+|---|---|---|
+| Length | Yes | Missed, and not adopted |
+| Answers | No | Not adopted. It moves to the new task, which owns the coach's rule from now on |
+| Uniqueness | No | Not adopted. It moves to the new task |
+
+The new task also takes the start rule and the impact line. The PM files it and holds it until work on the newer model starts again. It starts from the proposed words, pass rules and costs in this report.
 
 ## The ruling, and what is built
 
@@ -198,7 +228,7 @@ Three new samples, numbered 7, 8 and 9, are read against 1.4.0's saved samples 4
 ### `ld-020` is left out
 
 1.9.0 sends a kritik word for word what 1.4.0 sends, and a test holds that. So its three saved answers stand as samples 7, 8 and 9, and it is not asked. The tool's saved-answer key includes the version number, so it would not find them by itself. A new option,
-`--leave-out-card`, leaves the card out and says so in the report and its name, and the rule takes the saved ones. `v1-e09-t78` will need the kritik's cut on 1.9.0 for its underlining, at about $0.02 a sample.
+`--leave-out-card`, leaves the card out and says so in the report and its name, and the rule takes the saved ones. With 1.9.0 closed, nothing needs the kritik's cut on it.
 
 ## The proposal
 
@@ -573,7 +603,7 @@ answers and uniqueness cards, since the other types would be asked what step 1 a
 
 | Node | Status | Notes |
 |---|---|---|
-| `three-rules-for-card-select-are-tested` | Partly done | The length line is recorded and misses. The answers and uniqueness rules wait, by the PM's ruling |
+| `three-rules-for-card-select-are-tested` | Done | The length line is recorded and misses. By the PM's ruling the other two rules move to a new task |
 
 ## Acceptance criteria
 
@@ -581,11 +611,11 @@ answers and uniqueness cards, since the other types would be asked what step 1 a
 |---|---|---|
 | ac1: the proposal, and the PM's ruling before anything is built | PASS | [The proposal](#the-proposal) was committed at `bd30da7` and `2b47907`. The PM ruled on 2026-12-27, and the first prompt or code came after, in `4cb74ba` |
 | ac2: each version differs from its base only in the text it tests | PASS for 1.9.0 | `pytest packages/debate_core/tests/application/test_card_select_length_line.py` → 7 passed. Seen failing first: 4 types failed on the first wording. The other two versions are not built, by the PM's ruling |
-| ac3: each ruled arm recorded alone and read once | PASS for the length line | Recorded by the coach on 2026-12-27 and read once: MISSES. The paired result is in [`card-span-length-line.md`](../data/card-span-length-line.md). The other two wait for `v1-e09-t78`'s candidate, by the PM's ruling |
-| ac4: the PM's ruling for each of the three recorded | NOT RUN | The PM has not ruled on the miss yet. No prompt in use carries the coach's answers rule, so this task still owns it |
+| ac3: each ruled arm recorded alone and read once | PASS | The length line, the only arm ruled to be recorded, was recorded by the coach on 2026-12-27 and read once: MISSES. The paired result is in [`card-span-length-line.md`](../data/card-span-length-line.md). Nothing is left to wait for, by the PM's ruling |
+| ac4: the PM's ruling for each of the three recorded | PASS | [The ruling](#the-pms-ruling-on-the-result): length missed, and answers and uniqueness not recorded. None is adopted. The new task the PM files owns the coach's answers rule |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | 344 passed |
 
-The task stays InProgress.
+The Goal is Succeeded, closed as a recorded miss. It means that the question was answered, and not that a version passed.
 
 ## Files changed
 
@@ -644,13 +674,14 @@ The task stays InProgress.
 
 ## Operator follow-ups
 
-**None now.** The block for step 1 was run on 2026-12-27 and ended with SUCCESS. It is in this report at commit `519de58`. The saved answers are on the coach's Mac, in `~/.debate-intelligence/t61-length-line`, and a next version can be compared with them.
+**None now.** The block for step 1 was run on 2026-12-27 and ended with SUCCESS. It is in this report at commit `519de58`. The saved answers are on the coach's Mac, in `~/.debate-intelligence/t61-length-line`.
 
 ## Follow-up work
 
 * A second claim in the same article: `v1-e09-t83`, filed by the PM.
 * Untyped cuts on a newer version: `v1-e09-t73`.
-* The answers and uniqueness rules: they wait for `v1-e09-t78`'s candidate, with their words, pass rules and costs [as proposed](#rule-1-when-an-answers-card-stops).
+* The answers and uniqueness rules, the start rule and the line for impact cards alone: a new task, which the PM files and holds. The words, pass rules and costs of the first two are [as proposed](#rule-1-when-an-answers-card-stops). The other two have only [the figures above](#what-the-answers-saved-say-about-other-versions).
+* `v1-e09-t78`: held. The PM changes its spec.
 
 ## PM review
 

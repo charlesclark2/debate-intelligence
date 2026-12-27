@@ -102,6 +102,14 @@ spec:
     recorded, and Sonnet 4.6 gets no arm. **So ac3 and ac4 are read for the length line first.**
     Its rule is `tests/evals/card_spans/length_line_rule.py`, and a condition on 16 real cuts
     follows only if it passes on dev.
+    (PM ruling on the result, 2026-12-27.) **Closed as a recorded miss.** card.select 1.9.0 missed
+    conditions 1, 2, 3, 3b, 5, 6 and 6c on dev. It is pinned nowhere, and no real cuts are run. **For
+    ac4:** the length line was recorded, missed and is not adopted. The answers and uniqueness rules
+    were not recorded and are not adopted. They move, with their proposed words, pass rules and
+    costs, to a new task that the PM files and holds until work on the newer model starts again.
+    **That task owns the coach's answers rule from now on.** Two untried ideas go there too: a start
+    rule for link and internal-link cards, and the length line for impact cards alone. ac3 has
+    nothing left to wait for. This task writes no more wording, and v1-e09-t78 goes back to the PM.
   priority: 2
   constraints:
     packages:
@@ -151,7 +159,7 @@ spec:
         The PM's ruling for each of the three is recorded. If none carries the coach's
         answers rule into a prompt in use, the report says who owns that rule next.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

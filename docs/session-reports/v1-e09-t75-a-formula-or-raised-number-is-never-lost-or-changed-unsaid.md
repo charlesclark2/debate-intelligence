@@ -240,9 +240,19 @@ All four are answered in the review of `26a3caa`:
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, complete. Read at `83b9216`. All four criteria hold, and all six points of the first review are fixed.
+
+* **Checked again:** the made-up pages from the first review, and 29 more, against the new code. A mixed number reads as one, a note after brackets, a day or
+  a label is never a power, `m²` is silent as `km²` is, and `1.07^10`, `(1 + 0.05)^20`, `3 × 10^-5` and `10^4` still read as powers.
+* **The extra cases left unchanged and named are right.** A named `(1/2)10` costs a warning. A wrong power would cost a wrong card.
+* **`mc²` in ordinary text stays as it is,** unnamed, like `km²`. No stored page has a case.
+* **One known limit:** a page's only raised number, unmarked and straight after a number, reads as a power even if it is a note.
+* **Tests:** with dev at `060fd217` merged in, with no conflict, 13,975 passed in the packages this touches. Three failed, and the same three
+  fail on dev in the PM's container. No golden fixture changes.
+* **Left to the pull request's CI:** `tests/smoke` and `bucket_mode`. They must be green before the merge.
+* **After the merge:** a new build on the coach's Mac, then the two cards named in the coach's list are cut again.

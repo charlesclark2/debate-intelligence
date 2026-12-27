@@ -559,9 +559,16 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, partial. Read at `597e230`. ac1 and ac3 pass. ac2 and ac4 wait for the coach's reading, so the phase stays InProgress and the pull request is `--partial`.
+
+* **The note does what ac3 asks.** It shows the need beside the tag when `card.select` answered partial or tangential, says nothing when it answered direct or when the card has no evidence on it, and comes from the one function that `cut`, `search --auto-cut`, `daily --auto-cut` and `find` share.
+* **It changes nothing else.** It adds no reason and no status, it is not in the .docx or the manifest, and its JSON key holds only the alignment. No card prompt, pin or route changed, and the students' web pages are not touched.
+* **Tests.** I ran the command tests for cut, find, daily and batch reports, and the card service's: 400 passed. One failed, `test_a_run_that_cannot_write_its_digest_marks_nothing_seen`, which fails the same way on dev in the PM's container and is not this branch's. I broke the code four ways (no check for evidence, the wrong need, the need put in the JSON, partial and tangential swapped) and each was caught. Ruff, pyright on both packages and `validate_specs.py` are clean.
+* **The report and the commit messages** quote no real card, source or tag.
+* **The rule for the coach's reading was committed before the page was made,** by the times the report gives. I have not seen the page itself, which is outside the repository. The tag the coach had already seen stays, and the marks on the 8 are given with and without it.
+* **Left to CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`, which must be green before the merge.

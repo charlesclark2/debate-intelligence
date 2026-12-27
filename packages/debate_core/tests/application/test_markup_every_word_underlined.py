@@ -250,6 +250,21 @@ async def test_the_second_question_is_the_first_request_unchanged_and_then_the_n
     )
 
 
+async def test_a_cut_2_3_0_underlines_whole_is_asked_about_again_in_its_own_words(
+    mark_up: MarkUp, registry: PromptRegistry
+) -> None:
+    """v1-e09-t54: the second question carries the new version's request; the step is on, as it must be."""
+    kept, router = await mark_up(EVERY_WORD, ONE_SENTENCE, version="2.3.0", whole_sentences=True)
+
+    assert _asked(router) == ["card.markup", "card.mark_again"]
+    asked, again = (registry.render(call.prompt) for call in router.calls[1:3])
+    assert "underlined whole afterwards" in (asked.system or "")
+    assert (again.system, again.user) == (asked.system, f"{asked.user}\n\n{NOTE}")
+    assert _spans(kept) == [(2, 34, 73)]
+    assert (_second(kept), kept.every_word_underlined) == (SecondAnswer.KEPT, False)
+    assert kept.metadata.prompt_version == "2.3.0"
+
+
 async def test_a_second_answer_that_leaves_one_word_is_enough(mark_up: MarkUp) -> None:
     kept, router = await mark_up(EVERY_WORD, ALL_BUT_ONE)
 

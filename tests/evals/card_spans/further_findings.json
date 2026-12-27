@@ -1,0 +1,37 @@
+{
+  "about": "One session's reading of the coach's underlined sentences on the 27 dev cards of golden set version 3 (v1-e09-t54, 2026-12-26). It is not a label. A sentence is listed when it only gives a further finding (a study, number or example) for a reason that another underlined sentence already gives better. Sentences are named as card.markup shows them, by paragraph and sentence. Restatements are not listed, and a sentence the reader was unsure of is under unsure and counts for nothing.",
+  "golden_set": "3",
+  "sentence_rule": "1",
+  "listed": {
+    "ld-006": ["P10.S1", "P10.S2"],
+    "ld-009": ["P83.S2"],
+    "ld-016": ["P8.S2", "P9.S1", "P15.S6"],
+    "ld-017": ["P25.S1", "P27.S1", "P28.S1", "P32.S2", "P36.S1"],
+    "ld-021": ["P6.S3", "P6.S4"],
+    "ld-023": ["P5.S1", "P5.S2"],
+    "ld-024": ["P15.S3", "P15.S4"],
+    "pf-004": ["P7.S3"],
+    "pf-024": ["P8.S1", "P8.S2", "P14.S2", "P17.S2", "P34.S1"],
+    "pf-026": ["P2.S1", "P2.S2"],
+    "policy-011": ["P9.S1"],
+    "policy-014": ["P11.S5"],
+    "policy-018": ["P9.S2"]
+  },
+  "unsure": {
+    "ld-006": ["P8.S2"],
+    "ld-016": ["P10.S2"],
+    "ld-017": ["P12.S2", "P17.S1", "P19.S1"],
+    "ld-020": ["P12.S2"],
+    "ld-021": ["P15.S7"],
+    "ld-024": ["P17.S1"],
+    "pf-004": ["P5.S2"],
+    "pf-008": ["P13.S6"],
+    "pf-010": ["P9.S3", "P13.S1"],
+    "pf-022": ["P78.S2"],
+    "pf-027": ["P1.S2"],
+    "pf-033": ["P6.S3"],
+    "policy-003": ["P46.S2"],
+    "policy-006": ["P4.S3"],
+    "policy-018": ["P14.S1"]
+  }
+}

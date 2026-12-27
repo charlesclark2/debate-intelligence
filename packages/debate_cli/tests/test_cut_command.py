@@ -1233,6 +1233,24 @@ def test_whole_sentences_with_a_markup_version_that_names_none_is_refused_before
     assert (router.calls, seams.transport.requested) == ([], [])
 
 
+def test_a_markup_version_written_for_whole_sentences_is_refused_with_them_off_before_any_fetch_or_call(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e09-t54: card.markup 2.3.0 tells the model that code underlines each sentence it names whole."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "2.3.0")
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_WHOLE_SENTENCES", "false")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_markup_whole_sentences" in error["message"]
+    assert "card.markup@2.3.0" in error["message"]
+    assert (router.calls, seams.transport.requested) == ([], [])
+
+
 def test_a_card_markup_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
     seams: Seams, data_dir: Path, out: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

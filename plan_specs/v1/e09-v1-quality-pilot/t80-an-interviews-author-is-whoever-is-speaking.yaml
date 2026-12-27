@@ -1,0 +1,108 @@
+# TASK v1-e09-t80-an-interviews-author-is-whoever-is-speaking - An interview's author is whoever speaks the words read aloud, and is never called verified
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t80-an-interviews-author-is-whoever-is-speaking
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "An interview's author is whoever speaks the words read aloud, and is never called verified"
+spec:
+  # Filed by the PM, 2026-12-27, from the ruling on v1-e09-t71's proposal.
+  description: >-
+    On an interview page the cite can name the host or the producer while the quoted words are
+    the guest's. The coach cites the speaker. This was part 3 and ac4 of v1-e09-t71. The PM
+    moved it here on 2026-12-27, and answered questions 6 and 7 of that task's proposal, whose
+    section 5 holds the design and the counts.
+    **What counts as an interview.** A page where at least two people's names each open three or
+    more paragraphs as a label, such as "Name:". The speaker of a paragraph is the last label at
+    or above it. On any other page nothing changes.
+    **What the cite says.** When one person speaks every word read aloud, the cite names that
+    person, and the card says that this is an interview, whose words the page's label says they
+    are, and to check it. When two people's words are read aloud, the cite names both in the
+    order they speak, and the card says so. When the speaker cannot be told, the page's own
+    authors stay, and the card says to check who is speaking.
+    **An interview's speaker is never verified for now,** even when the label is clear. So one
+    stored article loses its verified mark, and an interview gives no card on the web, where
+    only a verified card is shown. The message there is v1-e42-t19's.
+    **The size of it.** Three stored dev pages change and none of v1-e09-t42's 43 cards is an
+    interview. The build counts again on the real code, by article id. If the request to
+    cite.choose changes for any of the 43 cards, the session stops and gives the PM the list
+    before a recording block is written.
+    **When.** After v1-e09-t72, which changes the same cite code. No student's first grant waits
+    for it.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.application
+      - debate_core.domain
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "An interview's speaker shown as verified"
+      - "A speaker guessed from anything but the page's own labels"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up interview pages, one speaker, two speakers and a speaker who cannot be told
+        each give the ruled names and note, and no interview's author is verified, by tests
+        shown failing first.
+    - id: ac2
+      description: >-
+        A page with one label, or with labels that open fewer than three paragraphs each, reads
+        as it did before, by tests.
+    - id: ac3
+      description: >-
+        The stored dev pages that change are listed by article id, with whether each change is
+        right, and no author of the 43 cards changes.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t80-an-interviews-author-is-whoever-is-speaking-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A card cut from an interview names the person whose words are read aloud, unverified, with a
+    note to check, or says that the speaker could not be told.
+  goalRef:
+    name: v1-e09-t80-an-interviews-author-is-whoever-is-speaking
+  graph:
+    nodes:
+      - id: an-interviews-author
+        kind: Task
+        name: Interview speakers
+        description: >-
+          A card cut from an interview names the person whose words are read aloud, unverified,
+          with a note to check, or says that the speaker could not be told.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Interview speakers checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, interview or speaker or author or cite]
+status:
+  phase: Pending

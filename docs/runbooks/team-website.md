@@ -1321,7 +1321,7 @@ shows `debate-dev-site` with `dev.wfbdebate.com` and `debate-prod-site` with `wf
 | Monthly | `www.wfbdebate.com` still 301s to `https://wfbdebate.com/` |
 | Monthly | `dev.wfbdebate.com` still sends `X-Robots-Tag: noindex`, and a `site:dev.wfbdebate.com` search returns nothing |
 | While the AWS Support case is open | `aws route53domains check-domain-availability --domain-name wfbdebate.org`. If it is ever registered, add the two `redirect_*` lines to `envs/prod/terraform.tfvars` and re-apply |
-| Yearly, before the registration renews | Both domains are set to auto-renew, and the zones' name servers still match the registrar's |
+| Yearly, before the registration renews | `wfbdebate.com` is set to auto-renew, and its zone's name servers still match the registrar's |
 | When the certificate approaches expiry | ACM renews DNS-validated certificates automatically **as long as the validation CNAMEs stay in the zone**. Do not delete them |
 
 ## What this runbook deliberately does not do

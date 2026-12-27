@@ -123,6 +123,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
       relation: dependsOn
+    # PM ruling, 2026-12-27: a student was told that no passage held up when only the cite failed.
+    - kind: TaskRef
+      name: v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-

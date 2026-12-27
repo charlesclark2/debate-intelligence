@@ -304,9 +304,18 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted as built, at `c6b1669`. The task is partial: ac4 is the operator's, and ac5 waits for its times.
+
+* **The code does what the spec asks.** The sign-in limit and its cookie are fifteen minutes. No other lifetime or check changed. I planted five faults (the old limit, sixteen minutes, a longer authenticator page, and each page without its link), and the tests caught all five.
+* **Joined with dev** (`e9f35470`), it merges without a conflict, and the tub's, the API's and the worker's tests pass, with the spec, document and architecture tests. 90 script tests fail and 4 stop with an error in my container, and the same number do on dev without this task: the container lacks tools they need.
+* **The unnamed failure** is still unnamed, and I found no trace of it. It does not hold this up: the pull request's CI runs the same files and must be green before the merge.
+* **Amazon's limits.** I found the same figures on AWS's two pages: 3 and 8 minutes on one, five minutes for the whole on the other. Only the check on dev can tell which one holds.
+* **The order: the slow sign-in on dev comes before the pull request,** as the report recommends. The guide's correction then goes in the same pull request, and the task can close complete.
+* **Three corrections to the operator's steps,** in the blocks the PM gives. (1) dev is merged into this branch before the deploy, so the site also gets `v1-e42-t15`'s two warnings. (2) Dev's tub already has the new look, so this deploy does not bring it. (3) Cutting need not stay off. The extra prompt files are pinned nowhere, and the pinned versions, the routes and the card types are the same as in the worker's build (`52d162c9`). Until that worker is deployed again, only the warning about every word underlined is missing.
+* **If Amazon stops the slow sign-in,** no setting of ours changes it, and the limit stays at fifteen minutes. The guide then tells the student to open the link and start again with the authenticator app ready.
+* **Next:** the session records the times, corrects the guide and the ADR, and adds a new PM review section below this one.

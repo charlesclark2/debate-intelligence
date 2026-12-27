@@ -488,10 +488,10 @@ In `--json`, each key is written only when there is something to say:
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal compares the three ways, gives the counts, the rule and what the gate must show, and is ruled on | PASS | The PM ruled on 2026-12-26. [The rulings](#the-pms-rulings-2026-12-26) |
-| ac2: a new step with tests failing first; an unusable answer leaves the first tag; no status or passage changes | NOT RUN | By the PM's ruling no step is built unless the coach's reading calls for it |
-| ac3: `cut` and `--json` say when the evidence is not direct, and add nothing when it is | PASS | 8 tests failed at their assertions first, then passed. [Checks](#checks-run) |
-| ac4: the cases, the controls and dev are recorded and read once | NOT RUN | The same ruling. The coach reads saved tags first |
+| ac1: the proposal is ruled on, and the report holds the rulings and the reading rule, committed before the page was made | PASS | [The rulings](#the-pms-rulings-2026-12-26) and [the rule](#the-rule-for-the-coachs-reading-of-dev). The rule's commit is dated 19:14:32 Central on 2026-12-26 (the author date, which a rebase keeps), and the page's file 19:14:53 |
+| ac2: the coach's marks are read once against the rule and given as counts, and the report says whether the question goes on | NOT RUN | Only the coach can close it. The page is ready, with no deadline |
+| ac3: `cut` and the commands that share its notes say when the evidence is not direct, `--json` holds the outcome alone, and nothing is added when it is direct | PASS | 8 tests failed at their assertions first, then passed. [Checks](#checks-run) |
+| ac4: the question is built only if the reading and a new ruling say so; if not, nothing of it is built and the report says so | NOT RUN | It waits for ac2. Nothing of the question is built today: only its draft is in this report |
 | Node: the tag checks pass | PASS | The node's own command: 710 passed in 74 s |
 
 ### Checks run
@@ -503,6 +503,7 @@ In `--json`, each key is written only when there is something to say:
 | The affected set | `affected_tests.py --run --slow`, 310 files: 7576 passed in 442.98s (0:07:22), then the slow tests: 12 passed |
 | ruff, pyright (whole project), lint-imports, thin handlers | Clean, 0 errors, 24 contracts kept, 91 handlers in bounds |
 | `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | OK |
+| Sync onto dev with batch 2026-12-27b | Clean. It brought specs and documents only, no code, so the tests above still describe this branch and were not run again |
 | Left to CI | `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. I changed no file in either |
 
 ## Files changed
@@ -525,15 +526,10 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 ## Deviations from the spec
 
-**The task is smaller than its spec,** by the PM's rulings of 2026-12-26. ac2 and ac4 still describe the question, so the spec needs the PM's amendment. I did not edit it.
+**None from the spec as the PM rewrote it** (batch 2026-12-27b). One difference for the PM: part 3 counts 15 controls, which includes case 2. The PM's later ruling leaves case 2 out, so
+there are 14. It matters only if the question is built.
 
 **`docs/guides/daily-digests.md` is outside the task's packages.** Its table lists every warning line, so it would have been wrong without the new one. The PM approved the row.
-
-From the proposal, both ruled on:
-
-* **The spec reads 20 dev cards, and version 3 has 27.** Question 5.
-* **The rule of five of six no longer fits the coach's answers.** Question 2.
-* **The three new kinds and the ten new cases are not in the spec yet.** The PM planned to add them in a later batch. The coach's answers remove one of the kinds. I did not edit the spec.
 
 ## Decisions and assumptions
 

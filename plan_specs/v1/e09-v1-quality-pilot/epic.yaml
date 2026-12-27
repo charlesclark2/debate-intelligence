@@ -1737,5 +1737,27 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid
+    - id: t78
+      kind: Task
+      name: 'The next candidate for students'' cuts passes the promotion gate, under a rule of its own'
+      description: >-
+        A second whole state for cuts that name a card type is named, read on dev against its
+        own committed rule, and recorded once on held-out if dev passes.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t78-the-next-candidate-passes-for-students.yaml
+        goalRef: v1-e09-t78-the-next-candidate-passes-for-students
+      dependsOn:
+      - t61
+      - t63
+      - t67
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t78-the-next-candidate-passes-for-students reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t78-the-next-candidate-passes-for-students
 status:
   phase: Pending

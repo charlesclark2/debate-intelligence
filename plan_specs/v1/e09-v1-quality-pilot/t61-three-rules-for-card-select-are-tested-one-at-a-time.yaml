@@ -78,6 +78,17 @@ spec:
     finished cards have 592 to 2,915. Three were untyped and one was typed, on card.select
     1.4.0. One of them became two cards. So the count is now 33 of 44. On two of the four,
     joined passages are part of the cause (v1-e09-t73).
+    (PM amendment, 2026-12-27, from v1-e09-t63.) **Short LD cuts now hold back the students'
+    candidate,** so the proposal answers for them too. On version 3, card.select 1.4.0 on Sonnet
+    5.5 finds little of the coach's cut on `ld-017`, `ld-020` and `ld-021`, and prod's present
+    state finds most of it. LD's underline recall over all its cards is then under the gate's
+    floor. **The line on length is the strongest lead:** the coach's `ld-017` has 2,437 words,
+    1.4.0 says a card usually runs to 250 to 750, and on 1.8.0 that card's F1 rose from 0.192 to
+    0.904. `ld-020` is a kritik, which 1.4.0 sends no paragraph of its own, and `ld-021` is a
+    link card, which none of the three rules names. The proposal says which rule reaches each.
+    The third test has its cards: version 3 has
+    four uniqueness cards on dev. **What helps here goes into the next candidate,** v1-e09-t78, which
+    waits for this task. Its pass rule is not written from this task's results.
   priority: 2
   constraints:
     packages:

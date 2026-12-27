@@ -29,12 +29,12 @@ spec:
     two limits hold it. (PM amendment 2026-12-26.) **One promotion moves the coach's command
     line and students' web cuts together,** because the coach has allowed a newer model for
     both and ADR-0023's amendment keeps them on one file. The candidate is the state
-    v1-e09-t63 passed, recorded there. So this task no longer waits for v1-e42-t12. It waits
+    that passed v1-e09-t78, recorded there. So this task no longer waits for v1-e42-t12. It waits
     for v1-e42-t14 instead: a worker built before that task refuses to start with such a
     route. Policy version 1.27 is on main first. The promotion turns nothing on: v1-e42-t11
     deploys the worker, and students wait for v1-e42-t06. (Blocked, 2026-12-24; the
-    condition changed by the PM, 2026-12-26.) Blocked until v1-e09-t63's candidate passes
-    the gate. If AWS has granted the Sonnet
+    condition changed by the PM, 2026-12-26.) Blocked until v1-e09-t78's candidate passes
+    the gate. (v1-e09-t63's missed on dev, 2026-12-26.) If AWS has granted the Sonnet
     5.5 quota by then, this task is ruled on again for Bedrock.
     (PM amendment 2026-12-26, from v1-e09-t47.) **If the state that passed underlines whole
     sentences, the setting and the reports move in the same promotion.** The gate refuses a
@@ -46,13 +46,17 @@ spec:
     settings' default moves instead, `WHOLE_SENTENCES_DEFAULT` in scripts/compare_evals.py moves
     with it.
     (PM amendment 2026-12-26.) **The state holds the second question about a card with every
-    word underlined,** if v1-e09-t63 passed with it. v1-e09-t68 comes first, because it teaches
+    word underlined,** if it passed v1-e09-t78 with it. v1-e09-t68 comes first, because it teaches
     the gate and prod's pins the prompt. If its own report missed the gate on Sonnet 4.6, that
-    part still lands, and this task pins the prompt with the report that passed v1-e09-t63.
+    part still lands, and this task pins the prompt with the report that passed v1-e09-t78.
     (PM ruling, 2026-12-27.) **One promotion may carry this task and v1-e42-t14 together.** A
     worker that is running uses the pins and the file in its own build, so it changes only when
     it is deployed. After the promotion no worker is deployed from a build that lacks
     v1-e42-t14, and cutting stays off until v1-e42-t11's check.
+    (PM ruling, 2026-12-27.) **Only cuts that name a card type move.** Cuts with no type stay on
+    prod's present state, so v1-e42-t17 comes first and this promotion changes the typed part
+    alone, with the typed report. Where the text above asks for an untyped report made with the
+    whole-sentence step, that no longer applies. The coach's first cut in prod names a type.
   priority: 2
   constraints:
     packages:
@@ -66,7 +70,7 @@ spec:
     forbidden:
       - "A live model call by a session"
       - "A key created, read or printed by a session"
-      - "A threshold changed, or a state pinned that v1-e09-t63 did not pass"
+      - "A threshold changed, or a state pinned that did not pass v1-e09-t78"
       - "A promotion before policy version 1.27 is on main, or one that does not carry v1-e42-t14 when main lacks it"
   context:
     - kind: TaskRef
@@ -81,8 +85,13 @@ spec:
     - kind: TaskRef
       name: v1-e42-t15-a-students-card-says-when-every-word-is-underlined
       relation: dependsOn
+    # PM ruling, 2026-12-27: v1-e09-t63 closed as a miss, so the task that closes on a pass is named.
     - kind: TaskRef
-      name: v1-e09-t63-a-newer-models-cards-pass-for-students
+      name: v1-e09-t78-the-next-candidate-passes-for-students
+      relation: dependsOn
+    # PM ruling, 2026-12-27: only typed cuts move, so the two parts are held apart first.
+    - kind: TaskRef
+      name: v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart
       relation: dependsOn
     # PM ruling, 2026-12-26: the gate asks for a held-out case of each card type before a typed pin.
     - kind: TaskRef

@@ -76,7 +76,7 @@ whole sentences.
 * **The answers for `ld-017` that rise are prod's kind,** which already ran past the old end. Dev's three stop far earlier, so the
   longer label lowers them.
 * **`pf-026` falls** because the answers take in the examples the coach's rule now leaves out.
-* **`pf-001` is held-out, so only prod's answer is here.** Dev's state has no held-out figures on version 3 until `v1-e09-t63` records them.
+* **`pf-001` is held-out, so only prod's answer is here.** Dev's state has no held-out figures on version 3 until `v1-e09-t78` records them.
 * **On the four dev cards every committed version 2 report was read, not only these.** That is 92 saved answers, and they move the same way: `ld-016`'s
   and `pf-010`'s selection F1 rise in all 23, `ld-017`'s falls in 20 of 23 and `pf-026`'s in 21 of 23. Several reports are replays of one
   recording, so these are not 92 independent answers.
@@ -155,8 +155,8 @@ card.select 1.4.0 on Sonnet 5.5 at high, card.markup 2.2.0 on Sonnet 5.6 at medi
 | LD | 10 | 0.702 / 0.722 / 0.729 | 0.429 / 0.482 / 0.434 |
 | PF | 9 | 0.697 / 0.729 / 0.680 | 0.568 / 0.600 / 0.594 |
 
-**Dev's state has no held-out figures on version 3 until `v1-e09-t63` records them.** That task allows its candidate, which is dev's state, one
-held-out look, after its pass rule is committed. So nothing here scores dev's state on a held-out card.
+**Dev's state has no held-out figures on version 3.** `v1-e09-t63`'s candidate, which was dev's state, missed its rule on dev, so held-out was
+not recorded. The one look goes to the next candidate (`v1-e09-t78`), after that one passes a rule of its own on dev. So nothing here scores dev's state on a held-out card.
 
 #### The floors for version 3
 
@@ -214,7 +214,7 @@ The held-out gaps were sorted by a script, and nobody read their text. It used w
 
 ### What version 3 still needs
 
-* **Dev's state on held-out:** `v1-e09-t63`, one look.
+* **The next candidate on held-out:** `v1-e09-t78`, one look. `v1-e09-t63` did not use it.
 * **Prod's baseline and floors on `main`:** done on 2026-12-26 (`v1-e09-t67`, #1180), with nothing recorded, so a card change can be promoted again. The steps are in the [promotion runbook](../runbooks/prompt-promotion.md#moving-the-baseline-to-a-new-golden-set).
 
 ## Version 2

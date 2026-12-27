@@ -19,6 +19,7 @@ from tests.fixtures.card.card_world import CardWorld, news_request
 
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_selection import CardSelector
+from debate_core.application.card_types import CutResult
 from debate_core.application.cut_jobs.limits import CutTookTooLong
 from debate_core.application.errors import ModelUnavailableError
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
@@ -268,29 +269,54 @@ async def test_a_second_answer_the_guard_refuses_once_is_repaired_and_kept(selec
     assert _second(selected) is SecondSelection.KEPT
 
 
-@pytest.mark.parametrize(
-    ("second", "recorded"),
-    [
-        pytest.param(NEARBY, ["card.select", "card.select_again", "card.markup"], id="kept"),
-        pytest.param(APART, ["card.select", "card.markup"], id="not kept"),
-    ],
-)
-async def test_a_card_records_the_call_that_chose_it(
-    registry: PromptRegistry, monkeypatch: pytest.MonkeyPatch, second: Any, recorded: list[str]
-) -> None:
-    """The distance is lowered, since the invented article is short; nothing else is changed."""
+@pytest.fixture
+def cut_news(
+    registry: PromptRegistry, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., Awaitable[CutResult]]:
+    """Cuts a card from the invented news article, whose passages are apart once the distance is lowered."""
     monkeypatch.setattr(far_passages, "FAR_APART_CHARACTERS", 10)
     span = {"paragraph": 3, "start_offset": 0, "end_offset": 20, "style": "underline", "purpose": None}
-    router = ScriptedModelRouter([APART, second, {"spans": [span], "rationale": "It keeps the job."}])
-    selector = CardSelector(
-        StructuredOutputGuard(router, registry), markup_version="1.1.0", select_again_version="1.0.0"
-    )
-    world = CardWorld(selector=selector)
-    source = await world.add_page("news-article")
+    markup = {"spans": [span], "rationale": "It keeps the job."}
 
-    result = await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))
+    async def cut(*seconds: Any, again: str | None = "1.0.0") -> CutResult:
+        router = ScriptedModelRouter([APART, *seconds, markup])
+        selector = CardSelector(
+            StructuredOutputGuard(router, registry), markup_version="1.1.0", select_again_version=again
+        )
+        world = CardWorld(selector=selector)
+        source = await world.add_page("news-article")
+        return await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))
 
-    assert [made.prompt_id for made in result.metadata] == recorded
+    return cut
+
+
+async def test_a_card_records_the_second_call_when_it_chose_the_evidence(
+    cut_news: Callable[..., Awaitable[CutResult]],
+) -> None:
+    cut = await cut_news(NEARBY)
+
+    assert [made.prompt_id for made in cut.metadata] == ["card.select", "card.select_again", "card.markup"]
+    assert cut.characters_joined == 0
+
+
+@pytest.mark.parametrize(
+    "seconds",
+    [
+        pytest.param([APART], id="not better"),
+        pytest.param([NOT_SHOWN, NOT_SHOWN], id="refused"),
+        pytest.param([ModelUnavailableError("fake", "fake-model", "down")], id="not given"),
+    ],
+)
+async def test_a_card_whose_second_answer_is_not_kept_is_the_first_byte_for_byte(
+    cut_news: Callable[..., Awaitable[CutResult]], seconds: list[Any]
+) -> None:
+    """All but the random id each cut gives its marks. `characters_joined` is what the warning beside a
+    joined card is made from (v1-e09-t43)."""
+    ids = {"spans": {"__all__": {"span_id"}}}
+    first, cut = await cut_news(again=None), await cut_news(*seconds)
+
+    assert cut.card.model_dump_json(exclude=ids) == first.card.model_dump_json(exclude=ids)
+    assert cut.characters_joined == first.characters_joined > 0
 
 
 @pytest.mark.parametrize(("extend", "trim"), [("1.0.0", None), (None, "1.0.0")], ids=["look", "trim"])

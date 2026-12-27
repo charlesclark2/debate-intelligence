@@ -23,10 +23,11 @@ spec:
     card.markup stays 2.2.0 on Sonnet 5.6 at medium effort, with whole sentences and the second
     question.
     **The cut comes first.** On dev's longer cards the tool's cut holds 72% of the coach's
-    underlining, and on LD cards 74%. No underlining can win back the rest. So this task starts
-    only when a new card.select version from v1-e09-t61 is on dev, and it measures on that
-    version's cuts. If v1-e09-t61 finds no version that helps, the PM says whether this task
-    still makes sense.
+    underlining, and on LD cards 74%. No underlining can win back the rest. v1-e09-t61 closed
+    without a better version (2026-12-27), and v1-e09-t84, which holds the next one, is held.
+    **So only step 2's recording waits:** it is not made until a new card.select version from
+    v1-e09-t84 is on dev, and it measures on that version's cuts. If v1-e09-t84 finds none, the
+    PM says whether the recording still makes sense. Step 1 and step 3 do not wait for it.
     **Step 1, a free count.** From the three saved samples of each card: the precision and
     recall if a sentence were underlined only when two of the three answers mark it. It makes no
     model call. The proposal says beforehand what gain would count. If there is none, asking the
@@ -38,8 +39,10 @@ spec:
     cards, and LD, apart, and counts the cuts that have every word underlined.
     **Step 3, how far the score can go.** The coach marks about eight dev cards a second time
     without seeing the first marks, about 45 minutes. That shows how much two honest readings
-    differ, and so what score is the most to hope for. It does not happen before students are
-    cutting, and the coach says when. The new marks never change a golden card.
+    differ, and so what score is the most to hope for. **It may happen whenever the coach has
+    time** (PM, 2026-12-27), before the proposal too. It makes no model call and commits the
+    coach to nothing. Its result helps decide whether v1-e09-t84 is worth reopening for the sake
+    of underlining. The new marks never change a golden card.
     **When.** Students' cutting does not wait for this task, and neither does v1-e09-t78.
     Highlighting is not part of it.
   priority: 3
@@ -52,7 +55,7 @@ spec:
       - docs/data
       - docs/evals
     forbidden:
-      - "A recording before its pass rule is committed"
+      - "A recording before its pass rule is committed, or before v1-e09-t84's version is on dev"
       - "A held-out card read or recorded"
       - "A second recording in this task"
       - "A golden card's marks changed"
@@ -69,7 +72,8 @@ spec:
     - id: ac1
       description: >-
         The proposal gives the free count, what gain would count, the recording's pass rule and
-        cost, and the plan for the second marking, and the PM rules before any recording.
+        cost, and the plan for the second marking or its result if it is done, and the PM rules
+        before any recording.
     - id: ac2
       description: >-
         The free count can be run again from the saved answers with no model call, and its

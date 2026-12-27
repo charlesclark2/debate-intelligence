@@ -28,8 +28,9 @@ spec:
     them, 17 of 20. If it does not, nothing is turned on and the report shows where it goes
     wrong.
     **Prod does not change** until a typed version of card.select has passed the promotion gate.
-    Dev uses the typed version set there after v1-e09-t61. The web is not part of this: a
-    student names the type on the page, and a type is never guessed there (v1-e42-t11).
+    Dev uses its own typed version, which is still 1.4.0 after v1-e09-t61 (2026-12-27). The web
+    is not part of this: a student names the type on the page, and a type is never guessed there
+    (v1-e42-t11).
   priority: 2
   constraints:
     packages:

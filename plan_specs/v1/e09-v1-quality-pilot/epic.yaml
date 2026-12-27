@@ -1748,7 +1748,7 @@ spec:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t78-the-next-candidate-passes-for-students.yaml
         goalRef: v1-e09-t78-the-next-candidate-passes-for-students
       dependsOn:
-      - t61
+      - t84
       - t63
       - t67
       acceptanceCriteria:
@@ -1864,5 +1864,46 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out
+    - id: t84
+      kind: Task
+      name: 'The next wording for card.select on the newer model, tried on more than the few cards that suggested it'
+      description: >-
+        The rules v1-e09-t61 did not adopt, and two ideas nobody has tried, wait here until work
+        on the newer model starts again.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t84-the-next-wording-for-card-select-on-the-newer-model.yaml
+        goalRef: v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model
+      dependsOn:
+      - t61
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model
+    - id: t85
+      kind: Task
+      name: 'Prod''s cut and dev''s cut of the same article are shown to a second reader, who picks one, tested on saved dev cuts'
+      description: >-
+        On cuts already saved, a second reader picks the better of prod's cut and dev's, and
+        rules set beforehand say whether the idea goes on.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t85-two-saved-cuts-and-a-second-reader-picks-one.yaml
+        goalRef: v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one
+      dependsOn:
+      - t61
+      - t63
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one
 status:
   phase: Pending

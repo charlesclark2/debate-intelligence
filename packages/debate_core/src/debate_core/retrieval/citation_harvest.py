@@ -42,8 +42,12 @@ source in the order of the lists below. The same value from the same source is l
   on "and", "&" and ";". A sign before a name ("+ Quell, M") is dropped, and so is the text of a
   link beside one ("More by this author"), from any source (`v1-e09-t41`). So "By Dana Whitfield,
   Science Correspondent" names Dana Whitfield and nothing else. The date is a `<time datetime>`
-  inside that byline, or an `itemprop="datePublished"`. **Author credentials** come from an explicit
-  author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
+  inside a byline of the page's own, or an `itemprop="datePublished"`. **Where a name stands decides whether
+  it counts** (:mod:`~debate_core.retrieval.author_place`, `v1-e09-t71`): one away from the article's title
+  is kept with the source `heuristic`, and one from a menu, a footer, comments or a box about other articles
+  is not read. A page that names nobody in any other way is cited to the people its own "how to cite" line
+  names (:mod:`~debate_core.retrieval.own_citation`, `v1-e09-t71`). **Author credentials** come from an
+  explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
   `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim
   when they name one of the page's authors in full.
 * **Heuristic** (`heuristic`), never verified: the `<title>` element, which usually carries the
@@ -69,8 +73,7 @@ else the `Content-Type` charset, else its `<meta charset>`, else UTF-8, strictly
 guessed. DOIs are read from the metadata and the URLs, never from the body text, where a reference
 list would name other works'.
 
-The page is parsed with the standard library's `html.parser`, because lxml stays inside the
-adapters (the import contracts in the workspace root).
+The page is parsed by :mod:`debate_core.retrieval.page_tree`, with the standard library's `html.parser`.
 """
 
 from __future__ import annotations
@@ -79,25 +82,35 @@ import codecs
 import html
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
-from html.parser import HTMLParser
+from functools import cached_property
 from typing import Any, Final, cast
 from urllib.parse import urljoin, urlsplit
 
 from debate_core.domain.enums import CitationFieldSource
-from debate_core.retrieval.author_names import is_link_text, is_one_full_name, person_key, without_sign
+from debate_core.retrieval.author_names import (
+    is_link_text,
+    is_one_full_name,
+    natural_order,
+    person_key,
+    without_sign,
+)
+from debate_core.retrieval.author_place import AuthorPlaces, NamedElement, Place
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.identifiers import detect_identifiers
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
+from debate_core.retrieval.own_citation import read_own_citation
+from debate_core.retrieval.own_column import PageLine, read_own_column
+from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element, parse_page
+from debate_core.retrieval.person_names import reads_as_a_person
 
 __all__ = [
     "ORGANIZATION_TYPES",
     "CitationCandidates",
     "Harvested",
     "PageFacts",
-    "PageLine",
     "PageText",
     "StatedDate",
     "combine_candidates",
@@ -116,6 +129,7 @@ _OPENGRAPH: Final = CitationFieldSource.OPENGRAPH
 _BYLINE: Final = CitationFieldSource.BYLINE
 _HEURISTIC: Final = CitationFieldSource.HEURISTIC
 _RETRIEVAL: Final = CitationFieldSource.RETRIEVAL
+_OTHERS: Final = Place.OTHERS
 
 
 @dataclass(frozen=True, slots=True)
@@ -332,6 +346,8 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
         canonical_url=_once((*json_ld.canonical_url, *meta.canonical_url, *opengraph.canonical_url)),
         dois=tuple(dict.fromkeys((*meta.dois, *json_ld.dois))),
     )
+    if not found.authors and not found.organization_authors:
+        found = replace(found, authors=page.own_citation(found))
     credentials = json_ld.author_credentials
     leading = tagged if _lead(tagged, found) else ()
     if leading:
@@ -355,13 +371,16 @@ def _lead(tagged: tuple[Harvested[tuple[str, ...]], ...], found: CitationCandida
 
 @dataclass(frozen=True, slots=True)
 class PageText:
-    """What a page shows a reader about its author, for `cite.choose` (`v1-e09-t20`): each byline's
-    text and each author bio's, in page order, and the page's visible text, every whitespace run one
+    """What a page shows a reader about its author, for `cite.choose` (`v1-e09-t20`): the text of each of its
+    own bylines and of each author bio, in page order, and the page's visible text, every whitespace run one
     space."""
 
     bylines: tuple[str, ...]
+    """Never one from a menu, or from a box about other articles (`v1-e09-t71`)."""
     bios: tuple[str, ...]
     visible: str
+    holds_a_byline: bool = False
+    """Whether an element anywhere on the page is classed as a byline, whosever it is."""
 
 
 def page_text(raw: bytes, *, content_type: str | None) -> PageText | None:
@@ -370,13 +389,17 @@ def page_text(raw: bytes, *, content_type: str | None) -> PageText | None:
     markup = _decode(raw, content_type) if _is_html(raw, content_type) else None
     if markup is None:
         return None
-    builder = _TreeBuilder()
-    builder.feed(markup)
-    builder.close()
+    page = _Page(markup, "")
+    bylines = _outermost(page.root, _BYLINE_TOKENS)
     return PageText(
-        bylines=_outermost_texts(builder.root, _BYLINE_TOKENS),
-        bios=_outermost_texts(builder.root, _BIO_TOKENS),
-        visible=builder.root.text(spaced_blocks=True),
+        bylines=tuple(
+            text
+            for element, text in bylines
+            if page.places.of(element, _byline_names(element)) is not _OTHERS
+        ),
+        bios=tuple(text for _, text in _outermost(page.root, _BIO_TOKENS)),
+        visible=page.root.text(spaced_blocks=True),
+        holds_a_byline=bool(bylines),
     )
 
 
@@ -385,16 +408,6 @@ def page_meta(raw: bytes, *, content_type: str | None) -> dict[str, list[str]]:
     HTML, or that does not decode."""
     markup = _decode(raw, content_type) if _is_html(raw, content_type) else None
     return {} if markup is None else _Page(markup, "").meta
-
-
-@dataclass(frozen=True, slots=True)
-class PageLine:
-    """One line or paragraph of the page's own column (`v1-e09-t59`)."""
-
-    text: str
-    leads_elsewhere: bool = False
-    """Whether it is another article's title: a link that is a heading, or of four words or more, and that
-    names no journal's issue."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -434,91 +447,35 @@ def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
             if element.tag == "script" and element.get("type").lower() == "application/ld+json"
         ),
         meta=page.meta,
-        own_lines=_own_lines(page.root),
+        own_lines=read_own_column(page.root).lines,
     )
 
 
-_BESIDE_THE_ARTICLE: Final = frozenset({"head", "aside", "nav", "footer"})
-_ELSEWHERE: Final = re.compile(
-    r"(?:^|[-_])(?:related|sidebar|recommended|recommendations|recirc|recirculation|promo|trending|popular|"
-    r"newsletter|teasers?|comments?|(?:read|up)-next|more-(?:from|stories|on|in))(?:$|[-_])"
-)
-"""A class or id that says an element is about other articles."""
-_A_TITLES_WORDS: Final = 4
-_AN_ISSUE: Final = re.compile(r"\b(?:vol(?:ume)?|issue|no|number)\b\.?\s*\d", re.IGNORECASE)
-"""A journal links the issue an article is in, beside its title: "March 2026, Volume 9, Issue 3"."""
-
-
-def _own_lines(root: _Element) -> tuple[PageLine, ...]:
-    lines: list[PageLine] = []
-    said: list[tuple[str, bool]] = []
-
-    def end_the_line() -> None:
-        text = " ".join("".join(piece for piece, _ in said).split())
-        linked = all(in_a_link or not piece.strip() for piece, in_a_link in said)
-        a_title = heading > 0 or len(text.split()) >= _A_TITLES_WORDS
-        if text:
-            lines.append(PageLine(text, linked and a_title and _AN_ISSUE.search(text) is None))
-        said.clear()
-
-    heading = 0
-    waiting: list[tuple[_Element | str | None, bool, bool]] = [(root, False, False)]
-    while waiting:
-        node, in_a_link, closes_a_heading = waiting.pop()
-        if isinstance(node, str):
-            said.append((node.replace("\n", " "), in_a_link))
-            continue
-        if node is None:
-            end_the_line()
-            heading -= closes_a_heading
-            continue
-        if node.tag in _NOT_TEXT or node.tag in _BESIDE_THE_ARTICLE or _is_about_others(node):
-            continue
-        in_a_link = in_a_link or node.tag == "a"
-        if node.tag == "br" or node.tag in _BLOCKS:
-            end_the_line()
-            heading += node.tag in _HEADINGS
-            waiting.append((None, in_a_link, node.tag in _HEADINGS))
-        waiting.extend((child, in_a_link, False) for child in reversed(node.children))
-    end_the_line()
-    return tuple(lines)
-
-
-def _is_about_others(element: _Element) -> bool:
-    """Whether the element's own class or id sets it beside the article. One that holds the page's `h1` is
-    the article's own column, whatever its class says ("has-sidebar")."""
-    return (
-        element.tag not in ("html", "body", "main", "article")
-        and any(_ELSEWHERE.search(token) for token in element.tokens)
-        and not any(inner.tag == "h1" for inner in element.iter())
-    )
-
-
-def _lines(element: _Element) -> Iterator[str]:
+def _lines(element: Element) -> Iterator[str]:
     """`element`'s text with a line break wherever a browser starts a new line, and nowhere else."""
     for child in element.children:
         if isinstance(child, str):
             yield child.replace("\n", " ")
-        elif child.tag not in _NOT_TEXT:
-            apart = "\n" if child.tag == "br" or child.tag in _BLOCKS else ""
+        elif child.tag not in NOT_TEXT:
+            apart = "\n" if child.tag == "br" or child.tag in BLOCKS else ""
             yield apart
             yield from _lines(child)
             yield apart
 
 
-def _outermost_texts(root: _Element, tokens: frozenset[str]) -> tuple[str, ...]:
-    """The text of each element carrying one of `tokens` that is not inside another, in page order."""
-    found: list[str] = []
-    waiting: list[_Element] = [root]
+def _outermost(root: Element, tokens: frozenset[str]) -> tuple[tuple[Element, str], ...]:
+    """Each element, with its text, carrying one of `tokens` that is not inside another, in page order."""
+    found: list[tuple[Element, str]] = []
+    waiting: list[Element] = [root]
     while waiting:
         element = waiting.pop()
-        if element.tag in _NOT_TEXT:
+        if element.tag in NOT_TEXT:
             continue
         if element.tokens & tokens:
             if text := element.text(spaced_blocks=True):
-                found.append(text)
+                found.append((element, text))
             continue
-        waiting.extend(reversed([child for child in element.children if isinstance(child, _Element)]))
+        waiting.extend(reversed([child for child in element.children if isinstance(child, Element)]))
     return tuple(found)
 
 
@@ -574,102 +531,6 @@ def _strict(raw: bytes, encoding: str) -> str | None:
 
 
 # The parsed page -----------------------------------------------------------------------------
-
-_VOID: Final = frozenset(
-    {
-        "area",
-        "base",
-        "br",
-        "col",
-        "embed",
-        "hr",
-        "img",
-        "input",
-        "link",
-        "meta",
-        "param",
-        "source",
-        "track",
-        "wbr",
-    }
-)
-_NOT_TEXT: Final = frozenset({"script", "style", "noscript", "template"})
-_BLOCKS: Final = frozenset(
-    {
-        "address", "article", "aside", "blockquote", "dd", "div", "dl", "dt", "figcaption", "figure",
-        "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol", "p",
-        "pre", "section", "table", "td", "th", "title", "tr", "ul",
-    }
-)  # fmt: skip
-"""Elements a browser shows apart from their neighbours: their text never runs into the next word."""
-
-
-@dataclass(eq=False)
-class _Element:
-    tag: str
-    attributes: dict[str, str]
-    children: list[_Element | str] = field(default_factory=list["_Element | str"])
-
-    def get(self, name: str) -> str:
-        return self.attributes.get(name, "").strip()
-
-    @property
-    def tokens(self) -> frozenset[str]:
-        """Its class tokens and its id, lower-cased."""
-        return frozenset([*self.get("class").lower().split(), *self.get("id").lower().split()])
-
-    def iter(self) -> Iterator[_Element]:
-        """This element and every element under it, in document order."""
-        yield self
-        for child in self.children:
-            if isinstance(child, _Element):
-                yield from child.iter()
-
-    def text(self, *, leaving_out: frozenset[str] = frozenset(), spaced_blocks: bool = False) -> str:
-        """Its text as a browser shows it, every whitespace run one space; with `spaced_blocks`, a block
-        element's text is also kept apart from its neighbours' (`v1-e09-t20`)."""
-        return " ".join("".join(self._pieces(leaving_out, spaced_blocks)).split())
-
-    def raw_text(self) -> str:
-        """Its own text, unrendered: a script's source."""
-        return "".join(child for child in self.children if isinstance(child, str))
-
-    def _pieces(self, leaving_out: frozenset[str], spaced_blocks: bool = False) -> Iterator[str]:
-        for child in self.children:
-            if isinstance(child, str):
-                yield child
-            elif child.tag not in _NOT_TEXT and child.tag not in leaving_out:
-                apart = spaced_blocks and child.tag in _BLOCKS
-                yield " " if child.tag == "br" or apart else ""
-                yield from child._pieces(leaving_out, spaced_blocks)
-                yield " " if apart else ""
-
-
-class _TreeBuilder(HTMLParser):
-    """A forgiving element tree: an end tag closes up to its own start, a stray one is ignored."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.root = _Element("#document", {})
-        self._open: list[_Element] = [self.root]
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        element = _Element(tag, {name: value or "" for name, value in attrs})
-        self._open[-1].children.append(element)
-        if tag not in _VOID:
-            self._open.append(element)
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self._open[-1].children.append(_Element(tag, {name: value or "" for name, value in attrs}))
-
-    def handle_endtag(self, tag: str) -> None:
-        for depth in range(len(self._open) - 1, 0, -1):
-            if self._open[depth].tag == tag:
-                del self._open[depth:]
-                return
-
-    def handle_data(self, data: str) -> None:
-        self._open[-1].children.append(data)
 
 
 @dataclass(frozen=True, slots=True)
@@ -745,7 +606,6 @@ _BIO_TOKENS: Final = frozenset(
         "author-description",
     }
 )
-_HEADINGS: Final = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 _BY: Final = re.compile(r"^(?:(?:written|story|report|reporting)\s+)?by\b[\s:]*", re.IGNORECASE)
 _BYLINE_END: Final = re.compile(r"\s*(?:,|\||·|•|—|–|\s-\s)")
 _NAME_SEPARATOR: Final = re.compile(r"\s+(?:and|&)\s+|\s*;\s*", re.IGNORECASE)
@@ -755,11 +615,8 @@ class _Page:
     """One parsed page and the readings of it each source makes."""
 
     def __init__(self, markup: str, retrieved_url: str) -> None:
-        builder = _TreeBuilder()
-        builder.feed(markup)
-        builder.close()
-        self.root = builder.root
-        self._elements = list(builder.root.iter())
+        self.root = parse_page(markup)
+        self._elements = list(self.root.iter())
         self._url = retrieved_url
         self.meta = self._read_meta()
 
@@ -880,17 +737,48 @@ class _Page:
 
     # Byline and bios ----------------------------------------------------------------------------------
 
+    @cached_property
+    def _titles(self) -> tuple[str, ...]:
+        """Every title the page states of itself."""
+        titles = (*self.json_ld().title, *self.meta_tags().title, *self.opengraph().title)
+        return tuple(title.value for title in (*titles, *self.title_element()))
+
+    @cached_property
+    def places(self) -> AuthorPlaces:
+        named = [named for kind in self._may_name_the_author for named in kind]
+        return AuthorPlaces(self.root, self._titles, named)
+
+    @cached_property
+    def _may_name_the_author(self) -> tuple[tuple[NamedElement, ...], ...]:
+        """The elements that name somebody as an author: those classed as a byline, then the `rel="author"`
+        links, then the `itemprop="author"` elements, each kind in page order."""
+        kinds = (
+            (NamedElement(e, _byline_names(e)) for e in self._elements if e.tokens & _BYLINE_TOKENS),
+            (
+                NamedElement(e, _distinct_names([e.text()]))
+                for e in self._elements
+                if e.tag == "a" and "author" in e.get("rel").lower().split()
+            ),
+            (
+                NamedElement(e, _distinct_names([_itemprop_name(e)]))
+                for e in self._elements
+                if e.get("itemprop") == "author"
+            ),
+        )
+        return tuple(tuple(named for named in kind if named.names) for kind in kinds)
+
     def byline(self) -> _FromOneSource:
-        bylines = [element for element in self._elements if element.tokens & _BYLINE_TOKENS]
-        names = next((names for element in bylines if (names := _byline_names(element))), ())
+        """The authors the page's own byline names, and its date. A name that stands away from the title is
+        kept as a guess, and one from a menu or a box about other articles is not read (`v1-e09-t71`)."""
+        names, source = self._bylined(Place.OWN), _BYLINE
         if not names:
-            names = _distinct_names(
-                e.text() for e in self._elements if e.tag == "a" and "author" in e.get("rel").lower().split()
-            )
-        if not names:
-            names = _distinct_names(
-                _itemprop_name(e) for e in self._elements if e.get("itemprop") == "author"
-            )
+            names, source = self._bylined(Place.ELSEWHERE), _HEURISTIC
+        bylines = [
+            element
+            for element in self._elements
+            if element.tokens & _BYLINE_TOKENS
+            and self.places.of(element, _byline_names(element)) is not _OTHERS
+        ]
         times = [
             e.get("datetime") or e.get("content")
             for e in self._elements
@@ -898,9 +786,30 @@ class _Page:
             or e.get("itemprop") == "datePublished"
         ]
         return _FromOneSource(
-            authors=(Harvested(names, _BYLINE, ", ".join(names)),) if names else (),
+            authors=(Harvested(names, source, ", ".join(names)),) if names else (),
             published_at=_dates(_BYLINE, *times)[:1],
         )
+
+    def own_citation(self, found: CitationCandidates) -> tuple[Harvested[tuple[str, ...]], ...]:
+        """The authors the page's own "how to cite" line names, for a page that names none in any other way
+        (:mod:`~debate_core.retrieval.own_citation`)."""
+        bodies = [*(candidate.value for candidate in found.publication), urlsplit(self._url).netloc]
+        stated = read_own_citation(self.places.lines, self._titles, bodies=bodies)
+        return () if stated is None else (Harvested(stated.names, _BYLINE, stated.text),)
+
+    def _bylined(self, place: Place) -> tuple[str, ...]:
+        """The names standing at `place`: the first element's classed as a byline, else every `rel="author"`
+        link's, else every `itemprop="author"` element's. Away from the title, only names of people."""
+        for index, kind in enumerate(self._may_name_the_author):
+            found = [
+                named.names
+                for named in kind
+                if (place is Place.OWN or all(reads_as_a_person(natural_order(name)) for name in named.names))
+                and self.places.of(named.element, named.names) is place
+            ]
+            if found:
+                return found[0] if index == 0 else _distinct_names(name for names in found for name in names)
+        return ()
 
     def bios(self, author_names: set[str]) -> tuple[Harvested[str], ...]:
         """The first author bio's paragraphs that name one of `author_names`, verbatim."""
@@ -908,7 +817,7 @@ class _Page:
             if not element.tokens & _BIO_TOKENS:
                 continue
             paragraphs = [e.text() for e in element.iter() if e.tag == "p"] or [
-                element.text(leaving_out=_HEADINGS)
+                element.text(leaving_out=HEADINGS)
             ]
             naming = [text for text in paragraphs if any(_names_in(name, text) for name in author_names)]
             if naming:
@@ -967,7 +876,7 @@ def _distinct_names(values: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(name for value in values if (name := _as_name(value))))
 
 
-def _byline_names(byline: _Element) -> tuple[str, ...]:
+def _byline_names(byline: Element) -> tuple[str, ...]:
     parts = [e for e in byline.iter() if e.get("itemprop") == "name"] or [
         e for e in byline.iter() if e.tag == "a"
     ]
@@ -977,7 +886,7 @@ def _byline_names(byline: _Element) -> tuple[str, ...]:
     return _distinct_names(_NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0]))
 
 
-def _itemprop_name(element: _Element) -> str:
+def _itemprop_name(element: Element) -> str:
     named = next((e for e in element.iter() if e is not element and e.get("itemprop") == "name"), None)
     return (named or element).get("content") or (named or element).text()
 

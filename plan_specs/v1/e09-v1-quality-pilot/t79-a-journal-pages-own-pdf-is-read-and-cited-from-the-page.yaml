@@ -1,0 +1,150 @@
+# TASK v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page - When a journal's page declares its article's PDF, the tool reads that PDF and takes the cite from the page
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "When a journal's page declares its article's PDF, the tool reads that PDF and takes the cite from the page"
+spec:
+  # Filed by the PM, 2026-12-27, from v1-e09-t70 (its proposal, section 7). P2: journals are a main source for debaters. No first student waits for it.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** v1-e09-t70 refuses a journal's page
+    that shows its article only as a PDF, and tells the reader to give the PDF's link. That
+    works for the coach and poorly for a student. Of 34 stored cards cut from PDFs, 32 are
+    UNVERIFIED, against 82 of 169 cut from web pages, and the web gives a student only a
+    VERIFIED card. Author, title and date were each unconfirmed on 31 of the 34. Those cards
+    come from several builds, so the proposal counts again on dev. The journal's page usually
+    states these fields in its own tags. So the PDF read together with its page can give a
+    better card than the PDF alone.
+    **What is built.** When a page is refused with the PDF reason and declares its article's
+    PDF, the tool reads that PDF in the same cut. It does the same in `cut`, `find`, both
+    automatic cuts and the web's worker, from the one shared place v1-e09-t70 uses. The card
+    quotes the PDF and names it. **The author, title, publication and date come from the
+    journal's page,** by the trust rules a page's own tags have today.
+    **Which link counts.** The one the page declares for its article, `citation_pdf_url`, or
+    else the only PDF the page embeds. Never an ordinary link. With none declared and two
+    embedded, the page is refused as v1-e09-t70 refuses it, and nothing is guessed. Only a PDF
+    on the page's own site counts, and the proposal says what "own site" means and how many of
+    the stored pages that leaves out.
+    **The fetch rules do not loosen.** The PDF goes through the same fetcher, which applies its
+    public-address rule, refused hosts, robots rules, access check and size limits again,
+    redirects included. It is one more document at most, and it counts toward a web job's
+    fetches and time. When the PDF cannot be read, the reader gets v1-e09-t70's reason and not a
+    new one.
+    **The page and the PDF must be the same paper.** A page's tags can name one article and its
+    link can lead to another, such as a whole issue or a supplement. The proposal says what in
+    the PDF has to agree with the page before the page's fields count as verified, what the cite
+    looks like when it does not agree, and what the saved record keeps of both documents, so
+    that the card can be checked later. v1-e09-t41 did this for arXiv, and its way is followed
+    where it fits.
+    **What it costs.** A paper is longer than its page. The dearest golden page is a PDF and
+    comes to $0.64 of the web's $0.75 a cut. The proposal says how often the web's limits would
+    stop such a cut, by size, time and money, from the stored PDFs and with no request.
+    **When.** After v1-e09-t70, whose rule finds the PDF, and v1-e09-t72, which settles what can
+    verify a PDF's cite. If v1-e09-t72 already verifies most of these cites from the PDF alone,
+    the proposal may recommend that this is not built. **No student's first cut waits for it.**
+    It does not run beside v1-e09-t21 or another change to the extractor.
+    **In the repository,** pages and PDFs are made up. Nothing of the coach's page, paper, link
+    or card appears.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.retrieval
+      - debate_core.application
+      - debate_core.domain
+      - debate_core.evidence
+      - debate_cli
+      - debate_workers
+      - debate_api
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - packages/debate_workers/tests
+      - packages/debate_api/tests
+      - tests/fixtures
+      - tests/evals
+      - docs/data
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "An ordinary link followed, or a guess between two PDFs"
+      - "A link followed outside the fetcher's address, host, robots, access and size rules"
+      - "A field verified from the page when the PDF is not shown to be the same paper"
+      - "The coach's page, paper, link or card named or quoted in the repository"
+      - "A prompt, pin, threshold or cap changed"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives which links count, how the page and the PDF are matched, what the
+        cite and the saved record hold, today's share of verified cards cut from PDFs, and what
+        the web's limits leave, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        On made-up pages that declare or embed one PDF on their own site, the card quotes the
+        PDF and its cite takes author, title, publication and date from the page, in `cut`,
+        `find`, the automatic cuts and the web's worker, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A PDF on another site, two embedded PDFs with none declared, a PDF the fetcher's rules
+        refuse and one over the size limit each end with v1-e09-t70's reason and no model call,
+        by tests.
+    - id: ac4
+      description: >-
+        A PDF that does not match its page never gives a VERIFIED card from the page's fields,
+        by a test shown failing first.
+    - id: ac5
+      description: >-
+        A page that is cut today, with or without a PDF beside it, is cut the same way, and the
+        43 cite cards keep their cites, by tests and a replay with no request.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A page that is refused because its article is in a PDF leads to that PDF by the page's own
+    declared link, and the card's cite comes from the journal's page.
+  goalRef:
+    name: v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page
+  graph:
+    nodes:
+      - id: a-journal-pages-own-pdf-is-read
+        kind: Task
+        name: Page and its PDF
+        description: >-
+          A page that is refused because its article is in a PDF leads to that PDF by the page's
+          own declared link, and the card's cite comes from the journal's page.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Page and its PDF checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, packages/debate_workers/tests, -k, pdf or cite or access]
+status:
+  phase: Pending

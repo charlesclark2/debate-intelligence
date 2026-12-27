@@ -1,0 +1,116 @@
+# RELEASE v1.10 — Finds measured from sentence to card
+# Major version: V1. Epics: E43
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: release-v1-10
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: release
+    debate/major-version: v1
+    debate/release: v1.10
+  annotations:
+    debate/title: v1.10 — Finds measured from sentence to card
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    The path from a sentence to a card is measured: whether the right article is found, whether
+    it can be read, whether the cut supports its tag, whether the coach would use the card, and
+    what it costs in money and time. A few changes to finding and checking are then tried
+    against those measures. It comes after the students' first cuts on the tub.
+  priority: 2
+  acceptanceCriteria:
+  - id: epic-e43
+    description: >-
+      Epic E43 (Finds Measured and Improved, from a Sentence to a Card) goal is Succeeded.
+  # PM amendment 2026-12-23: this replaces "Release tag v1.10.0 is pushed". A stable tag's number
+  # is a product number and plan labels only group epics
+  # (docs/process/branching-and-environments.md, Releases), so a tag called v1.10.0 would say
+  # nothing about this plan release.
+  - id: in-a-stable-release
+    description: >-
+      A published stable release's CHANGELOG.md section lists this plan release's epic under
+      its complete epics.
+  - id: gate
+    description: >-
+      Gate release-v1-10-gate is approved.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Gate
+metadata:
+  name: release-v1-10-gate
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: release
+    debate/major-version: v1
+    debate/release: v1.10
+spec:
+  gateType: review
+  description: >-
+    Release review for v1.10 (Finds measured from sentence to card): print the scorecard for the
+    version in prod, confirm that each change tried has a recorded result, confirm CI green on the
+    promotion's merge commit, and confirm no evidence-integrity regressions.
+  reviewers:
+  - user:charlie
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: release-v1-10-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: release
+    debate/major-version: v1
+    debate/release: v1.10
+spec:
+  description: >-
+    Release plan for v1.10: complete its epic, list it as complete in a stable release, and pass
+    the release gate.
+  goalRef:
+    name: release-v1-10
+  series: v1
+  version: v1.10
+  graph:
+    nodes:
+    - id: e43
+      kind: External
+      name: Epic E43 — Finds Measured and Improved, from a Sentence to a Card
+      inputs:
+        goalRef: v1-e43-finds-measured-from-sentence-to-card
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/epic.yaml
+    - id: close-out
+      kind: Task
+      name: Close out plan release v1.10
+      description: >-
+        Set the epic Succeeded when its own criteria are met, and move it to the complete
+        epics in the CHANGELOG section of the next stable release. The stable tag itself is
+        cut as the Releases section of docs/process/branching-and-environments.md says,
+        under its product number.
+      dependsOn:
+      - e43
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Epic E43 is Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-finds-measured-from-sentence-to-card
+      - type: custom
+        name: Listed as complete in a stable release
+        description: >-
+          The PM names the published stable release whose CHANGELOG.md section lists this
+          plan release's epic as complete.
+    - id: release-review
+      kind: Gate
+      name: v1.10 release review
+      dependsOn:
+      - close-out
+      gateRef:
+        name: release-v1-10-gate
+status:
+  phase: Pending

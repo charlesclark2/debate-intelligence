@@ -1,0 +1,101 @@
+# TASK v1-e43-t11-the-sentence-is-read-into-its-parts - A find's sentence is read into its claim, warrants and conditions
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t11-the-sentence-is-read-into-its-parts
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A find's sentence is read into its claim, warrants and conditions"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** The search prompt turns
+    the sentence into queries and may name the argument and need. Nothing says which parts a
+    card has to prove, so no later step can check them.
+    **What is tried.** A new version of search.claim also lists the claim, the warrants it needs
+    and any condition on it. The list feeds the support check of v1-e43-t08. It is a short list
+    and not a graph of the argument.
+    **It can do harm.** A closer reading can steer the search toward words that articles don't
+    use. So the rule, committed first, is that recall on the find set does not fall and that the
+    support check gets more accurate.
+    **It waits for the support check's result, and it may never run.** The PM doubts that it
+    will pay for itself: the search already works from the whole sentence, and the parts help
+    only if a second reader can use them. So it starts only if a reader passes its rule in
+    v1-e43-t08. If none does, the PM cancels this task.
+  priority: 3
+  constraints:
+    packages:
+      - prompts/search
+      - prompts/prompts.lock.json
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A released prompt version changed"
+      - "A pin or prod setting changed"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t01-a-test-set-of-real-finds
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t08-a-second-reader-checks-support
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A reader has passed its rule in v1-e43-t08. The proposal gives the prompt's new parts,
+        the rule and the cost, committed before the recording, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        The new version is read once against its rule on the find and support sets, and the
+        result is in docs/data, a miss included (operator records).
+    - id: ac3
+      description: >-
+        A reading that fails still falls open to the sentence, by test, and the released version
+        is unchanged.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t11-the-sentence-is-read-into-its-parts-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A new version of the search prompt lists what a card must prove, if that makes the search no
+    worse and the support check better.
+  goalRef:
+    name: v1-e43-t11-the-sentence-is-read-into-its-parts
+  graph:
+    nodes:
+      - id: the-sentence-is-read-into-its-parts
+        kind: Task
+        name: Sentence in parts
+        description: >-
+          A new version of the search prompt lists what a card must prove, if that makes the
+          search no worse and the support check better.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Sentence in parts checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, claim]
+status:
+  phase: Pending

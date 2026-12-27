@@ -314,6 +314,26 @@ def test_mapping_a_missing_page_with_a_site_wide_meter_is_not_found(status_code:
     assert classify(response(status_code, body), None).status is NOT_FOUND
 
 
+@pytest.mark.parametrize("body", [b"", b" \r\n "], ids=["empty", "blank"])
+@pytest.mark.parametrize("content_type", [HTML, None], ids=["html", "no type"])
+@pytest.mark.parametrize("status_code", [200, 202])
+def test_mapping_a_response_with_no_document_says_so_and_names_no_robot_check(
+    status_code: int, content_type: str | None, body: bytes
+) -> None:
+    decision = classify(response(status_code, body, content_type=content_type), None)
+    assert decision.status is ERROR
+    assert decision.reason == (
+        "The site accepted the request but sent no document. Open the link in a browser and paste the text, "
+        "or try again later"
+    )
+    assert decision.evidence.marker is None
+
+
+def test_mapping_an_empty_response_whose_header_names_a_challenge_is_blocked() -> None:
+    decision = classify(response(202, b"", headers={"cf-mitigated": "challenge"}), None)
+    assert (decision.status, marker_id(decision)) == (BLOCKED, "cloudflare-mitigated-header")
+
+
 @pytest.mark.parametrize("status_code", [429, 503])
 def test_mapping_a_plain_throttle_or_outage_is_an_error_not_a_block(status_code: int) -> None:
     assert classify(response(status_code, b""), None).status is ERROR

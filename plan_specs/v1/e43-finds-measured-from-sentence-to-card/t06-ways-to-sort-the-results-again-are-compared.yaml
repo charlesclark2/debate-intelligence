@@ -1,0 +1,103 @@
+# TASK v1-e43-t06-ways-to-sort-the-results-again-are-compared - Ways to sort search results again are compared once with today's ranking
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t06-ways-to-sort-the-results-again-are-compared
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "Ways to sort search results again are compared once with today's ranking"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** Good articles can sit too
+    low to be tried: a web cut opens at most 10 articles and cuts at most 3. The model router
+    can already call Cohere's ranker on Bedrock, and no feature uses it.
+    **One recording, on saved results.** Today's ranking, Cohere's ranker on Bedrock, an open
+    ranker that runs on the coach's Mac, and Haiku, each on the same saved results of the find
+    test set. It costs under $1. The open ranker is fetched and run by the operator, and adds no
+    dependency to the installed tool.
+    **The rule, committed before the recording.** A way wins only if nDCG@10 rises by at least
+    0.05 on the tuning sentences, does not fall on the held-out ones or on the three Policy
+    searches already labelled, and adds under 3 seconds to a find. The held-out sentences are
+    read once, for one way. If none wins, the task closes as a recorded miss.
+    **A win changes nothing yet.** The report names what a live version would need, and the PM
+    files that as its own task.
+  priority: 2
+  constraints:
+    packages:
+      - tests/evals
+      - scripts
+      - tests/scripts
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "Live search, its weights or a setting changed"
+      - "A second recording in this task"
+      - "The held-out sentences read for more than one way"
+      - "A new dependency in an installed package"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t01-a-test-set-of-real-finds
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the ways, the versions, the cost by the budget guard and the rule,
+        committed before the recording, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        Every way is scored on the same saved results, by event, and the replay gives the same
+        figures twice with no network.
+    - id: ac3
+      description: >-
+        The recording is read once against its rule and the result is in docs/data, a miss
+        included (operator records).
+    - id: ac4
+      description: >-
+        Live search ranks as before, by test.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t06-ways-to-sort-the-results-again-are-compared-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    One recording compares today's ranking with a paid ranker, a free open model and a small
+    Claude model on the saved finds, and nothing is adopted unless one clearly wins.
+  goalRef:
+    name: v1-e43-t06-ways-to-sort-the-results-again-are-compared
+  graph:
+    nodes:
+      - id: ways-to-sort-the-results-again
+        kind: Task
+        name: Rankers compared
+        description: >-
+          One recording compares today's ranking with a paid ranker, a free open model and a
+          small Claude model on the saved finds, and nothing is adopted unless one clearly wins.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Rankers compared checks pass
+            command: uv
+            args: [run, pytest, tests/evals, -k, rank]
+status:
+  phase: Pending

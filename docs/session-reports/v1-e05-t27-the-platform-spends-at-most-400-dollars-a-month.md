@@ -213,3 +213,20 @@ Partial is right: the change is built, and ac6 and ac7 are the operator's.
 * **One line of the bill reading is shortened** in the commits before they are pushed: it said more than this public repository needs.
 
 **Still open:** ac6 (the plan, the PM's reading, the apply, the read-back) and ac7 (the Console's $240 and the first `usage --month --aws`). Record limits and yes or no answers, never a billed amount.
+
+### After the merge: ac6 and ac7 (PM, 2026-12-27)
+
+**Both are met, and the Goal is Succeeded.** The coach ran every step and the PM read the output.
+
+* **ac6, the AWS budgets: PASS.** The PM read the plan and the coach applied it on 2026-12-26. The reading of
+  2026-12-27 shows $25 for dev's hosting and for prod's, $400 for the account and $350 for models. The account's
+  notices are at $300 and $360 and a forecast of $400. The model budget's are at $262.50, $315 and $350 and a
+  forecast of $350. Its spend is above zero and agrees with Cost Explorer's to within a few cents, the budget's
+  running a little ahead, as the runbook allows.
+* **Two more budgets are in the list,** $10 each for dev's and prod's tub. They are older than this task
+  (`docs/runbooks/evidence-search.md`) and share the name prefix, so the runbook now says to expect six.
+* **ac7, the Console and the first `usage --month --aws`: PASS.** The coach set the Console's limit to $240 on
+  2026-12-26. Hosting is inside $50, four days before the month ends. Billed model spend is above what we logged by
+  less than a tenth, so the two are close but not equal, and the report counted the higher one, as it should.
+* **One part was not read:** prod's web cuts, because the permission comes with v1-e42-t09's apply in prod. The
+  report said so and marked its total incomplete. Web cutting is off in prod.

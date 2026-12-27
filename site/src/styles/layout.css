@@ -221,10 +221,18 @@
   color: var(--color-text-inverse);
 }
 
-/* The link to the team's Instagram account (v1-e37-t07): a plain text link out, styled like the
- * utility links so it keeps their 44px touch target. */
-.site-footer__social {
-  margin: var(--space-3) 0 0;
+/* The links out: the team's Instagram account (v1-e37-t07) and, in a build that has it, the Debater
+ * login (v1-e37-t19). Plain text links, styled like the utility links so they keep their 44px touch
+ * target, side by side where there is room and one under the other on a phone. */
+.site-footer__outbound {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-3);
+}
+
+.site-footer__outbound p {
+  margin: 0;
 }
 
 /*

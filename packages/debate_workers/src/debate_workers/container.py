@@ -8,8 +8,10 @@ them, over a temporary directory that is deleted when the job ends.
 **One pipeline.** The services are the CLI's. Only the wiring is written again, since one delivery package
 may not import another, and `tests/test_cut_job_parity.py` holds the two to the same card.
 
-**What differs from the CLI, all of it from the ADR.** The model router is given Bedrock's factory alone
-and signs with the function's role. There is no replay default, because a worker exists to make real calls.
+**What differs from the CLI, all of it from the ADR.** The model router signs Bedrock's calls with the
+function's role. It may send the card's prompts to Anthropic, when the routing file names it for them, and
+nothing else (:mod:`~debate_core.application.cut_jobs.allowed_calls`, `v1-e42-t14`). There is no replay
+default, because a worker exists to make real calls.
 Four search providers are built and no feeds. The provider keys come from Parameter Store, read once a job
 has been claimed. No draft prompt or cite chooser is wired. A card type is offered, and selects with the
 promoted typed `card.select`, only while `config/promoted.yaml` pins one (v1-e09-t34).
@@ -22,10 +24,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import tempfile
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import aclosing, asynccontextmanager
+from contextlib import aclosing, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
@@ -42,8 +45,9 @@ from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.citation_service import CitationService
 from debate_core.application.claim_reading import ClaimReader
+from debate_core.application.cut_jobs.allowed_calls import ROUTED_CARD_PROMPTS, CardPromptsOnly
 from debate_core.application.cut_jobs.record import CutJob
-from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
+from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline, ModelNotSetUp
 from debate_core.application.cut_jobs.worker_settings import load_cut_worker_settings
 from debate_core.application.errors import NotFound, StoreError, error_code_of
 from debate_core.application.evidence_verifier import EvidenceVerifier
@@ -72,6 +76,11 @@ from debate_core.domain.model_contracts import ModelProvider
 from debate_core.evidence.docx_renderer import render_cards_docx
 from debate_core.evidence.format_profile import load_format_profiles
 from debate_core.integrations.bedrock import bedrock_router_factory
+from debate_core.integrations.claude_platform import (
+    claude_http_client,
+    claude_key_answer,
+    claude_model_router,
+)
 from debate_core.integrations.cloudwatch_audit import CloudWatchAuditSink, build_logs_client
 from debate_core.integrations.crossref_doi import (
     CROSSREF_CACHE_DIRECTORY,
@@ -122,6 +131,8 @@ logger = logging.getLogger(__name__)
 
 _FORMAT_PROFILES: Final = Path("config") / "format_profiles"
 _FEEDS: Final = Path("config") / "feeds"
+_SENT_IN_A_HEADER: Final = re.compile(r"[!-~]+")
+"""What a key can hold: one line of visible ASCII. Anything else could not be sent as one."""
 _CARD_FORMAT: Final = "team-default"
 """The format `find` cuts in when it is not told another."""
 
@@ -142,6 +153,8 @@ class WorkerSeams:
     crossref_transport: Any = None
     discovery_transport: Any = None
     bedrock: Callable[[PromptRegistry], RealRouterFactory] = field(default=bedrock_router_factory)
+    anthropic_transport: Any = None
+    """The network beneath Anthropic's own SDK, which is the real one (`v1-e42-t14`)."""
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
     sleep: Callable[[float], Awaitable[None]] = field(default=asyncio.sleep)
     """How the article fetcher waits between two requests to one host."""
@@ -180,7 +193,10 @@ class CutWorker:
         self._ssm = seams.ssm
         self._version = _package_version()
         settings = load_cut_worker_settings(configuration.files_root, data_dir=Path(tempfile.gettempdir()))
-        _refuse_other_providers(RoutingPolicy.from_settings(settings))
+        policy = RoutingPolicy.from_settings(settings)
+        _refuse_other_providers(policy)
+        self._calls_anthropic = ModelProvider.ANTHROPIC_API in policy.providers
+        """Whether a route needs the key. While none does, the key is never asked for."""
         region = configuration.region
         self._runner = CutJobRunner(
             jobs=DynamoDbCutJobStore(
@@ -203,11 +219,25 @@ class CutWorker:
         """Run the job, and return it ended; None when it was not there to be claimed."""
         return await self._runner.run(job_id)
 
+    async def check_anthropic_key(self) -> str:
+        """`accepted`, `refused`, `not-reached` or `no-key`: whether Anthropic takes the stored key.
+
+        One list of models, which is not billed and holds none of our text. It reads no job, tally or switch,
+        so it answers while cutting is off and whether or not a route needs the key.
+        """
+        try:
+            key = await asyncio.to_thread(self._anthropic_key)
+        except ModelNotSetUp:
+            return "no-key"
+        async with claude_http_client(self._seams.anthropic_transport) as http:
+            return (await claude_key_answer(key, http)).value
+
     @asynccontextmanager
     async def open_pipeline(
         self, *, watch: Callable[[ModelRouter], ModelRouter]
     ) -> AsyncGenerator[CutPipeline]:
         """The services one claimed job runs with, over a directory of its own."""
+        anthropic = await asyncio.to_thread(self._anthropic_key) if self._calls_anthropic else None
         openalex, api_data_gov = await asyncio.to_thread(self._provider_keys)
         with tempfile.TemporaryDirectory(prefix="cut-job-", ignore_cleanup_errors=True) as directory:
             settings = load_cut_worker_settings(
@@ -215,6 +245,7 @@ class CutWorker:
                 data_dir=Path(directory),
                 openalex_api_key=openalex,
                 api_data_gov_key=api_data_gov,
+                anthropic_api_key=anthropic,
             )
             with SqliteDatabase.open(settings.storage.data_dir) as database:
                 async with self._composed(settings, database, watch) as pipeline:
@@ -234,7 +265,6 @@ class CutWorker:
         )
         registry = PromptRegistry.load(root / DEFAULT_PROMPT_DIRECTORY)
         usage, budget = UsageLog.for_data_dir(settings.storage.data_dir), BudgetRun()
-        guard = StructuredOutputGuard(watch(self._model_router(settings, registry, usage, budget)), registry)
         articles = SqliteArticleRepository(database)
         snapshots = SnapshotService(
             blobs=FsSnapshotStore(settings.storage.data_dir), clock=clock, id_generator=ids
@@ -257,7 +287,10 @@ class CutWorker:
         )
         providers = self._discovery(settings, clock)
         ranking = load_federated_ranking_config(root / FEDERATED_RANKING_CONFIG_PATH)
-        async with fetcher, aclosing(dois), aclosing(providers):
+        anthropic = claude_http_client(self._seams.anthropic_transport) if self._calls_anthropic else None
+        async with fetcher, aclosing(dois), aclosing(providers), anthropic or nullcontext():
+            router = self._model_router(settings, registry, usage, budget, anthropic=anthropic)
+            guard = StructuredOutputGuard(watch(router), registry)
             yield CutPipeline(
                 topics=topics,
                 card_types=card_selection.offered_card_types(registry),
@@ -312,17 +345,45 @@ class CutWorker:
                 export=ExportService(articles=articles, clock=clock, render_docx=render_cards_docx),
                 profile=load_format_profiles(root / _FORMAT_PROFILES)[_CARD_FORMAT],
                 spend=RunSpend(budget, ledger=usage, clock=clock, local_zone=usage.local_zone),
+                anthropic_usd=usage.claude_api_usd if self._calls_anthropic else None,
             )
 
     def _model_router(
-        self, settings: Settings, registry: PromptRegistry, usage: UsageLog, budget: BudgetRun
+        self,
+        settings: Settings,
+        registry: PromptRegistry,
+        usage: UsageLog,
+        budget: BudgetRun,
+        *,
+        anthropic: Any,
     ) -> ModelRouter:
-        """Bedrock, behind the usage log and the job's spending limit."""
+        """Bedrock, and Anthropic for the card's prompts, behind the usage log and the job's spending limit.
+
+        `anthropic` is the HTTP client of a job whose routes need one. A provider's factory is called only
+        when a route names it, so a job on Bedrock alone builds nothing of Anthropic's.
+        """
+
+        def card_prompts(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:
+            return CardPromptsOnly(
+                claude_model_router(
+                    policy,
+                    provider=ModelProvider.ANTHROPIC_API,
+                    api_key=settings.providers.anthropic_api_key,
+                    render_prompt=registry.render,
+                    http_client=lambda: anthropic,
+                    clock=_Clock(self._seams.clock),
+                    sleep=self._seams.sleep,
+                )
+            )
+
         return build_model_router(
             settings,
             mode=ModelMode.LIVE,
             environ={},
-            real_router={ModelProvider.BEDROCK: self._seams.bedrock(registry)},
+            real_router={
+                ModelProvider.BEDROCK: self._seams.bedrock(registry),
+                ModelProvider.ANTHROPIC_API: card_prompts,
+            },
             clock=_Clock(self._seams.clock),
             run=budget,
             usage_log=usage,
@@ -346,15 +407,25 @@ class CutWorker:
 
     def _provider_keys(self) -> tuple[SecretStr | None, SecretStr | None]:
         """OpenAlex's and api.data.gov's keys, each None when it is not there to be read."""
-        if self._ssm is None:
-            self._ssm = build_ssm_client(region=self._configuration.region)
         return (
             self._provider_key(self._configuration.openalex_key_parameter),
             self._provider_key(self._configuration.api_data_gov_key_parameter),
         )
 
+    def _anthropic_key(self) -> SecretStr:
+        """The key to Anthropic's own service, or :class:`ModelNotSetUp` when none is there that a request
+        could carry."""
+        parameter = self._configuration.anthropic_key_parameter
+        key = None if parameter is None else self._provider_key(parameter)
+        if key is None or _SENT_IN_A_HEADER.fullmatch(key.get_secret_value()) is None:
+            raise ModelNotSetUp
+        return key
+
     def _provider_key(self, parameter: str) -> SecretStr | None:
-        """A search goes on without a key: OpenAlex then allows fewer, and GovInfo is not asked."""
+        """The key in `parameter`, or None when there is none. A search goes on without its key: OpenAlex then
+        allows fewer, and GovInfo is not asked. A model route cannot (:meth:`_anthropic_key`)."""
+        if self._ssm is None:
+            self._ssm = build_ssm_client(region=self._configuration.region)
         try:
             with quiet_wire_log():
                 value = read_secure_parameter(self._ssm, parameter).strip()
@@ -382,14 +453,26 @@ def _extractor(settings: Settings) -> ContentTypeDispatcher:
 
 
 def _refuse_other_providers(policy: RoutingPolicy) -> None:
-    """ADR-0021 (3): a web cut's words go to Bedrock and to no other model provider."""
-    others = sorted(provider.value for provider in policy.providers - {ModelProvider.BEDROCK})
-    if others:
-        raise ConfigurationError(
-            f"the cut worker cannot start: its routing file sends calls to {', '.join(others)}, and a web "
-            "cut runs on Bedrock alone",
-            field="models.routing_file",
-        )
+    """Raise :class:`ConfigurationError`, naming the route, unless every call of a web cut goes to Bedrock but
+    the card's prompts, which may go to Anthropic's own service (ADR-0023, amended 2026-12-26).
+
+    `model.repair` may have no route of its own to Anthropic: it would take the repair of the sentence's
+    reading there. A repair of a card prompt follows that prompt's route.
+    """
+    for task_class, route in policy.routes.items():
+        if route.provider is not ModelProvider.BEDROCK:
+            raise ConfigurationError(
+                f"routes.{task_class.value}: only a card prompt's own route may leave Bedrock in a web cut, "
+                f"and this one names {route.provider.value}"
+            )
+    for prompt_id, route in policy.prompt_routes.items():
+        allowed = {ModelProvider.BEDROCK}
+        if prompt_id in ROUTED_CARD_PROMPTS:
+            allowed.add(ModelProvider.ANTHROPIC_API)
+        if route.provider not in allowed:
+            raise ConfigurationError(
+                f"prompt_routes.{prompt_id}: a web cut may not send this prompt to {route.provider.value}"
+            )
 
 
 def _package_version() -> str:

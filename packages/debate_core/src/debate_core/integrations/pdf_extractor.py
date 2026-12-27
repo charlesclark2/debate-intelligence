@@ -43,6 +43,7 @@ from pypdf import PdfReader, apply_configuration
 from pypdf.errors import FileNotDecryptedError, LimitReachedError
 
 from debate_core.domain.enums import CitationFieldSource
+from debate_core.integrations.library_logs import silence
 from debate_core.retrieval.author_names import person_key
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
@@ -70,6 +71,8 @@ __all__ = [
     "LAYOUT_RULES_VERSION",
     "PdfExtractor",
 ]
+
+silence("pypdf")
 
 EXTRACTOR_NAME: Final = "pypdf"
 LAYOUT_RULES_VERSION: Final = "pdf-layout-1"

@@ -135,7 +135,7 @@ VIOLATIONS = [
     ),
     Violation("debate_cli.commands.boundary_probe", "from pypdf import PdfReader", CLI_EXTRACTION_LIBRARIES),
     # The cut worker's composition root builds adapters over these (v1-e42-t02); none of its own modules
-    # imports one, and it has no keychain and no Claude SDK, even by a chain.
+    # imports one, the Claude SDK included (v1-e42-t14), and it has no keychain, even by a chain.
     Violation("debate_workers.boundary_probe", "import boto3", WORKER_LIBRARIES),
     Violation("debate_workers.boundary_probe", "from botocore.client import BaseClient", WORKER_LIBRARIES),
     Violation("debate_workers.boundary_probe", "import httpx", WORKER_LIBRARIES),
@@ -144,12 +144,9 @@ VIOLATIONS = [
     Violation("debate_workers.boundary_probe", "import trafilatura", WORKER_LIBRARIES),
     Violation("debate_workers.boundary_probe", "from pypdf import PdfReader", WORKER_LIBRARIES),
     Violation("debate_workers.boundary_probe", "import defusedxml", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import anthropic", WORKER_LIBRARIES),
+    Violation("debate_workers.boundary_probe", "import httpx2", WORKER_LIBRARIES),
     Violation("debate_workers.boundary_probe", "import keyring", KEYCHAIN),
-    Violation(
-        "debate_workers.boundary_probe",
-        "from debate_core.integrations.claude_platform import router",
-        CLAUDE_SDK,
-    ),
     Violation(
         "debate_workers.boundary_probe", "from debate_core.integrations import cut_jobs", COMPOSITION_ROOT
     ),

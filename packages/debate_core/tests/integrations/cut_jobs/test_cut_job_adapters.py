@@ -32,7 +32,7 @@ from moto import mock_aws
 
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.model_company import ModelCompany
-from debate_core.application.cut_jobs.record import CutCost, CutJobEnd
+from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutState
 from debate_core.application.cut_jobs.service import CutJobService, CutRefused, CutRequest
 from debate_core.application.cut_jobs.spending import LONGEST_JOB, WEB_CUT_CAPS, CutRefusal
 from debate_core.application.errors import (
@@ -291,6 +291,26 @@ def test_a_record_this_build_cannot_read_is_a_store_error_without_its_words(
 
     assert "later-build" not in str(refused.value)
     assert refused.value.__cause__ is None
+
+
+def test_a_cut_job_that_ended_as_a_later_build_says_is_read_as_our_own_error(
+    dynamodb_store: DynamoDbCutJobStore, table: Any
+) -> None:
+    """A code the tub does not know must not take the student's whole page away (`v1-e42-t14`)."""
+    job = reserve(dynamodb_store, a_cut_job())
+    dynamodb_store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+    end = CutJobEnd(CREATED_AT, CutCost(9), CutFailure.TOOK_TOO_LONG)
+    assert dynamodb_store.finish(job, claim_id="first", end=end)
+    table.update_item(
+        Key={"pk": f"JOB#{JOB_ID}", "sk": "JOB"},
+        UpdateExpression="SET failure_code = :later",
+        ExpressionAttributeValues={":later": "A_CODE_OF_A_LATER_BUILD"},
+    )
+
+    read = dynamodb_store.read(JOB_ID)
+
+    assert read is not None
+    assert (read.state, read.failure, read.cost) == (CutState.FAILED, CutFailure.INTERNAL_ERROR, CutCost(9))
 
 
 def test_a_cut_result_is_kept_as_two_files_under_its_job(moto_account: None) -> None:

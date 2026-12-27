@@ -1,0 +1,341 @@
+# EPIC E43 — Finds Measured and Improved, from a Sentence to a Card
+# Major version: V1 | Release: v1.10 (Finds measured from sentence to card)
+# Architecture refs: docs/adr/0021-students-cut-a-card-on-the-tub.md, docs/data/federated-ranking-labelled-searches.md
+# Source of truth for task ordering inside this epic. Task details live in the tNN-*.yaml files beside this one.
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-finds-measured-from-sentence-to-card
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: epic
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: E43 — Finds Measured and Improved, from a Sentence to a Card
+    debate/architecture-refs: ADR-0021
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    Cutting has versioned tests and a promotion gate. Finding the right article, whether a cut
+    supports its tag, whether the coach would use the card, and how long it all takes are hardly
+    measured. This epic measures the path from a sentence to a card first (t01 to t04), and then
+    tries a few changes against those measures (t05 to t11).
+    **Order.** Nothing here is built before v1-e42-t18, the last of the tasks now queued for the
+    seven debaters. The coach may write sentences and answer yes or no on cards before that.
+    After t01 to t03 at most two tasks run at a time.
+    **How a change is judged.** One main measure, the safety rules, a cost limit and a stopping
+    point are written before a recording. A miss is recorded and is not tried again without a
+    new reason. A result is given by event, so that a gain on one never hides a loss on another.
+    The coach's blind choice settles what a score cannot.
+    **Highlighting is on hold,** by the coach's decision of 2026-12-21, confirmed on 2026-12-27.
+    No task here scores or changes it.
+    **Why the changes are here and not in E07, E08 and E09.** They depend on this epic's test
+    sets, and a task may not wait for one in a later release.
+  priority: 2
+  constraints:
+    majorVersion: v1
+    release: v1.10
+    rule: Every task in this epic ships in this release; no task crosses major versions.
+  acceptanceCriteria:
+  - id: ac1
+    description: >-
+      One command prints the scorecard for a named version, and two runs on the same saved data
+      match.
+  - id: ac2
+    description: >-
+      Each change tried has a recorded result against a rule that was committed first, whether it
+      passed or missed.
+  - id: ac3
+    description: >-
+      The share of the test finds that reach a full, usable article is recorded before and after
+      the changes, against a goal of 10 points more, with no rise in unsupported cards.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-finds-measured-from-sentence-to-card-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: epic
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    Task graph for epic E43 (Finds Measured and Improved, from a Sentence to a Card). Each Task node points at its own
+    task-level PlanSpec.
+  goalRef:
+    name: v1-e43-finds-measured-from-sentence-to-card
+  version: '1'
+  graph:
+    nodes:
+    - id: ext-v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      kind: External
+      name: 'Prerequisite from E42: The coach can choose to go past the coach''s own daily and hourly cutting limits, and never past the site''s money'
+      description: >-
+        Cross-epic prerequisite owned by v1-e42-student-web-card-cutting.
+      inputs:
+        goalRef: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml
+    - id: ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      kind: External
+      name: 'Prerequisite from E09: A page with no article text is refused before a model is asked, and an answer that does not support the need is no card'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml
+    - id: ext-v1-e09-t73-passages-far-apart-are-asked-for-once-more
+      kind: External
+      name: 'Prerequisite from E09: When the chosen passages lie far apart, card.select is asked once more for one passage'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t73-passages-far-apart-are-asked-for-once-more
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml
+    - id: ext-v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      kind: External
+      name: 'Prerequisite from E09: Three rules for where a card starts and stops are each tested alone in card.select'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml
+    - id: t01
+      kind: Task
+      name: 'A test set of real finds says how well a sentence finds its articles'
+      description: >-
+        About 20 of the coach's sentences, with their search results saved and graded, give
+        today's search its first score on all three events.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml
+        goalRef: v1-e43-t01-a-test-set-of-real-finds
+      dependsOn:
+      - ext-v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t01-a-test-set-of-real-finds reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t01-a-test-set-of-real-finds
+    - id: t02
+      kind: Task
+      name: 'Each find reports how many articles it found, opened, was refused and cut, with time and cost'
+      description: >-
+        A find's report counts what happened to its articles at each stage, with the seconds and
+        the dollars, so it can be seen where finds fail.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml
+        goalRef: v1-e43-t02-each-find-reports-its-stages
+      dependsOn:
+      - t01
+      - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      - ext-v1-e09-t73-passages-far-apart-are-asked-for-once-more
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t02-each-find-reports-its-stages reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t02-each-find-reports-its-stages
+    - id: t03
+      kind: Task
+      name: 'A test set says whether a cut supports its tag'
+      description: >-
+        About 60 pairs of a claim and a cut, labelled by the coach, give the first measure of
+        how often a card that does not support its tag would pass.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t03-a-test-set-for-support.yaml
+        goalRef: v1-e43-t03-a-test-set-for-support
+      dependsOn:
+      - ext-v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t03-a-test-set-for-support reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t03-a-test-set-for-support
+    - id: t04
+      kind: Task
+      name: 'The coach''s yes or no on each card is counted, and one command prints the scorecard'
+      description: >-
+        The coach's answer on each reviewed card becomes an acceptance rate, and one command
+        prints every measure of a find for a named version.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t04-the-coachs-yes-or-no-and-one-scorecard.yaml
+        goalRef: v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard
+      dependsOn:
+      - t01
+      - t02
+      - t03
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard
+    - id: t05
+      kind: Task
+      name: 'When an article''s page is closed, a free copy the search already knows is tried'
+      description: >-
+        An automatic cut that meets a closed page tries the free copy its search result names,
+        under the same rules, and the card says which copy it was cut from.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t05-a-closed-pages-free-copy-is-tried.yaml
+        goalRef: v1-e43-t05-a-closed-pages-free-copy-is-tried
+      dependsOn:
+      - t02
+      - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t05-a-closed-pages-free-copy-is-tried reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t05-a-closed-pages-free-copy-is-tried
+    - id: t06
+      kind: Task
+      name: 'Ways to sort search results again are compared once with today''s ranking'
+      description: >-
+        One recording compares today's ranking with a paid ranker, a free open model and a small
+        Claude model on the saved finds, and nothing is adopted unless one clearly wins.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t06-ways-to-sort-the-results-again-are-compared.yaml
+        goalRef: v1-e43-t06-ways-to-sort-the-results-again-are-compared
+      dependsOn:
+      - t01
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t06-ways-to-sort-the-results-again-are-compared reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t06-ways-to-sort-the-results-again-are-compared
+    - id: t07
+      kind: Task
+      name: 'A find reads several articles and cuts the strongest, not the first that passes'
+      description: >-
+        A find opens up to five articles, compares their best passages cheaply and cuts the
+        strongest, if the coach's own blind choice shows that this gives better cards.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t07-several-articles-are-read-before-one-is-cut.yaml
+        goalRef: v1-e43-t07-several-articles-are-read-before-one-is-cut
+      dependsOn:
+      - t03
+      - t05
+      - t06
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t07-several-articles-are-read-before-one-is-cut reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t07-several-articles-are-read-before-one-is-cut
+    - id: t08
+      kind: Task
+      name: 'A second reader is tested on whether a cut supports its tag'
+      description: >-
+        Small models are compared as a second reader that sees only the tag and the cut, and one
+        becomes a note to the coach only after it has proved itself.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t08-a-second-reader-checks-support.yaml
+        goalRef: v1-e43-t08-a-second-reader-checks-support
+      dependsOn:
+      - t03
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t08-a-second-reader-checks-support reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t08-a-second-reader-checks-support
+    - id: t09
+      kind: Task
+      name: 'A find tells the cutter which type of card the sentence wants'
+      description: >-
+        A find passes on the card type it already works out from the sentence, so the guidance
+        for that type is used when it cuts.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t09-a-find-says-which-card-type-it-wants.yaml
+        goalRef: v1-e43-t09-a-find-says-which-card-type-it-wants
+      dependsOn:
+      - t01
+      - ext-v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t09-a-find-says-which-card-type-it-wants reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t09-a-find-says-which-card-type-it-wants
+    - id: t10
+      kind: Task
+      name: 'A student''s cut can find news'
+      description: >-
+        The web's cut searches the news feeds the command line searches, if the find test set
+        shows that sentences go without them.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t10-students-cuts-can-find-news.yaml
+        goalRef: v1-e43-t10-students-cuts-can-find-news
+      dependsOn:
+      - t01
+      - t02
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t10-students-cuts-can-find-news reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t10-students-cuts-can-find-news
+    - id: t11
+      kind: Task
+      name: 'A find''s sentence is read into its claim, warrants and conditions'
+      description: >-
+        A new version of the search prompt lists what a card must prove, if that makes the
+        search no worse and the support check better.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t11-the-sentence-is-read-into-its-parts.yaml
+        goalRef: v1-e43-t11-the-sentence-is-read-into-its-parts
+      dependsOn:
+      - t01
+      - t08
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t11-the-sentence-is-read-into-its-parts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t11-the-sentence-is-read-into-its-parts
+status:
+  phase: Pending

@@ -16,6 +16,10 @@ A `card.select` version that reads the card's type (`card.select` 1.4.0 on, v1-e
 card's: the coach's, from the card types file, passed by the entry script. `CardService` does not carry
 a type yet, so the selector the harness wraps gives it to the call.
 
+An answer that says its evidence does not support the need makes no card (v1-e09-t70): the card is counted
+as refused, with that reason and no score. `cuts_unsupported_needs` cuts one from it anyway, as every run
+before that rule did, so an older report still reproduces.
+
 The router is given whole: replay over the local cassette folder, or the recording router the entry
 script builds. Every call it answers is counted, with its tokens, and priced from
 `config/model_pricing.yaml` when the model has a price.
@@ -33,7 +37,7 @@ from typing import Any, Final
 from pydantic import BaseModel
 from tests.evals.card_spans.corpus import TOOL_CUT, CardGroup, GoldenCase, SetupError, load_text
 from tests.evals.card_spans.metrics import ModelMarks, Range, count_case, evidence_problems, snapshots
-from tests.evals.card_spans.report import CardResult
+from tests.evals.card_spans.report import UNSUPPORTED_NEED, CardResult
 from tests.evals.card_spans.split import in_split
 
 from debate_core.application.card_selection import (
@@ -44,7 +48,12 @@ from debate_core.application.card_selection import (
     snaps_selection,
 )
 from debate_core.application.card_service import CardService
-from debate_core.application.card_types import CardFailureReason, CutRequest
+from debate_core.application.card_types import (
+    CardFailureReason,
+    CutRequest,
+    CutResult,
+    EvidenceDoesNotSupportNeed,
+)
 from debate_core.application.citation_service import CitationService
 from debate_core.application.errors import InvalidModelOutput
 from debate_core.application.evidence_verifier import EvidenceVerifier
@@ -72,6 +81,7 @@ from debate_core.evidence.selection_contract import (
     CardSelection,
     GeneratedCardMarkup,
     GeneratedCardSelection,
+    NeedAlignment,
     SecondAnswer,
 )
 from debate_core.evidence.word_edges import boundaries_inside_words
@@ -211,11 +221,18 @@ class CountingRouter:
 
 class _RecordingSelector:
     """The production selector, keeping its answers so the harness can score them, and giving each
-    selection the card's type when the run has one."""
+    selection the card's type when the run has one.
 
-    def __init__(self, inner: CardSelector, card_type: CardType | None = None) -> None:
+    With `cuts_unsupported_needs`, `CardService` is shown an answer that does not support the need as one
+    that does in part, so it cuts the card. The answer kept, scored and marked up is the model's own.
+    """
+
+    def __init__(
+        self, inner: CardSelector, card_type: CardType | None = None, *, cuts_unsupported_needs: bool = False
+    ) -> None:
         self.inner = inner
         self.card_type = card_type
+        self.cuts_unsupported_needs = cuts_unsupported_needs
         self.selected: GeneratedCardSelection | None = None
         self.marked: GeneratedCardMarkup | None = None
         self.outcome: MarkupOutcome | None = None
@@ -226,12 +243,17 @@ class _RecordingSelector:
         """Selects with the run's type for the card: the harness's requests carry none of their own."""
         assert card_type is None, "the harness gives the type here, never in its cut requests"
         self.selected = await self.inner.select(loaded, research_need, self.card_type)
-        return self.selected
+        tag = self.selected.selection.tag
+        if tag.need_alignment is not NeedAlignment.TANGENTIAL or not self.cuts_unsupported_needs:
+            return self.selected
+        partly = tag.evolve(need_alignment=NeedAlignment.PARTIAL)
+        return self.selected.evolve(selection=self.selected.selection.evolve(tag=partly))
 
     async def mark_up(
         self, loaded: LoadedSnapshot, selected: GeneratedCardSelection, research_need: str
     ) -> GeneratedCardMarkup:
-        self.outcome = await self.inner.mark_up_measured(loaded, selected, research_need)
+        assert self.selected is not None and self.selected.snapshot_id == selected.snapshot_id
+        self.outcome = await self.inner.mark_up_measured(loaded, self.selected, research_need)
         self.marked = self.outcome.generated
         return self.marked
 
@@ -257,7 +279,8 @@ class CardRun:
     group: CardGroup
     result: CardResult
     answer: ModelAnswer
-    card: Card
+    card: Card | None
+    """None when no card was made, because the answer does not support the need (v1-e09-t70)."""
     snapshot: SourceSnapshot
     verifier_codes: tuple[str, ...] = field(default=())
     snap_moved_boundaries: int = 0
@@ -402,6 +425,7 @@ async def _cut(
     card_type: CardType | None = None,
     whole_sentences: bool = False,
     shortens_explanations: bool = True,
+    cuts_unsupported_needs: bool = False,
 ) -> CardRun:
     case = group.first
     text = load_text(case, snapshot_folder)
@@ -424,6 +448,7 @@ async def _cut(
             shortens_explanations=shortens_explanations,
         ),
         card_type,
+        cuts_unsupported_needs=cuts_unsupported_needs,
     )
     first_selection = len(router.selections)
     service = CardService(
@@ -439,21 +464,20 @@ async def _cut(
         id_generator=ids,
     )
     first_call = len(router.calls)
-    cut = await service.cut_card(
-        CutRequest(snapshot_id=snapshot.snapshot_id, need=case.research_need, owner_id=OWNER_ID)
-    )
-    calls = router.calls[first_call:]
-    card = card_seam(group, cut.card) if card_seam is not None else cut.card
-    verification = await verifier.verify(card)
-    verifier_codes = tuple(reason.code.value for reason in verification.reasons)
-    refused = tuple(
-        dict.fromkeys(
-            failure.reason.value
-            for failure in cut.reasons
-            if failure.reason in _REFUSALS
-            or (failure.reason is CardFailureReason.SPAN_MISMATCH and failure.verifier_code is None)
+    card: Card | None = None
+    verifier_codes: tuple[str, ...] = ()
+    try:
+        cut = await service.cut_card(
+            CutRequest(snapshot_id=snapshot.snapshot_id, need=case.research_need, owner_id=OWNER_ID)
         )
-    )
+    except EvidenceDoesNotSupportNeed:
+        refused = (UNSUPPORTED_NEED,)
+    else:
+        card = card_seam(group, cut.card) if card_seam is not None else cut.card
+        verification = await verifier.verify(card)
+        verifier_codes = tuple(reason.code.value for reason in verification.reasons)
+        refused = _refusals(cut)
+    calls = router.calls[first_call:]
     answer = _answer(text, selector.selected, selector.marked)
     answered = router.selections[first_selection:]
     numbered = NumberedSnapshot(text)
@@ -470,13 +494,17 @@ async def _cut(
         if refused or selector.selected is None or selector.marked is None
         else ModelMarks(answer.passages, answer.underline, answer.highlight, answer.need_alignment or "")
     )
-    problems = evidence_problems(
-        text.text,
-        answer.passages,
-        card.evidence_text,
-        [(span.start_offset, span.end_offset) for span in card.spans],
-        verifier_codes,
-        refused=bool(refused),
+    problems = (
+        ()
+        if card is None
+        else evidence_problems(
+            text.text,
+            answer.passages,
+            card.evidence_text,
+            [(span.start_offset, span.end_offset) for span in card.spans],
+            verifier_codes,
+            refused=bool(refused),
+        )
     )
     result = CardResult(
         case_ids=group.case_ids,
@@ -486,7 +514,7 @@ async def _cut(
         counts=count_case(text.text, case.coach, marks),
         refused=refused,
         unsupported=problems,
-        evidence_characters=len(card.evidence_text),
+        evidence_characters=0 if card is None else len(card.evidence_text),
         need_alignment=answer.need_alignment,
         calls=len(calls),
         repairs=sum(1 for call in calls if call.prompt_id == REPAIR_PROMPT_ID),
@@ -513,6 +541,18 @@ async def _cut(
         passages_answered=len(answered[-1].passages) if answered and selector.selected is not None else 0,
         characters_joined=0 if selector.selected is None else selector.selected.characters_joined,
         underline_share=_underline_share(selector.outcome),
+    )
+
+
+def _refusals(cut: CutResult) -> tuple[str, ...]:
+    """Why the model's answers made no scored card, when one of them was refused."""
+    return tuple(
+        dict.fromkeys(
+            failure.reason.value
+            for failure in cut.reasons
+            if failure.reason in _REFUSALS
+            or (failure.reason is CardFailureReason.SPAN_MISMATCH and failure.verifier_code is None)
+        )
     )
 
 
@@ -557,6 +597,7 @@ async def run_groups(
     card_types: Mapping[tuple[str, ...], CardType] | None = None,
     whole_sentences: bool = False,
     shortens_explanations: bool = True,
+    cuts_unsupported_needs: bool = False,
 ) -> tuple[list[CardRun], list[CallRecord]]:
     """Cut and score every card in `groups`, one at a time; the runs, and every call made.
 
@@ -565,7 +606,8 @@ async def run_groups(
     `card_types` gives each card, by its case IDs, the type its selection is given; a card it does not
     name, or every card when it is None, is given none. `whole_sentences` grows each accepted answer's
     underlining to whole sentences (v1-e09-t45). `shortens_explanations`, off, repairs an answer whose
-    only fault is a long explanation, as every run before v1-e09-t62 did.
+    only fault is a long explanation, as every run before v1-e09-t62 did. `cuts_unsupported_needs` cuts a
+    card from an answer that does not support its need, as every run before v1-e09-t70 did.
 
     Raises :class:`~tests.evals.card_spans.corpus.SetupError` for a snapshot that is missing or whose
     digests differ, and lets the router's own errors through (an unrecorded call in replay, a budget
@@ -590,6 +632,7 @@ async def run_groups(
                 card_type=(card_types or {}).get(group.case_ids),
                 whole_sentences=whole_sentences,
                 shortens_explanations=shortens_explanations,
+                cuts_unsupported_needs=cuts_unsupported_needs,
             )
         )
     return runs, counting.calls

@@ -73,6 +73,12 @@ spec:
     days. The school's part of this task is met.
     (PM amendment 2026-12-27.) **The way in.** The website's footer carries the Debater login
     link (v1-e37-t19) from the day of the first grant. The coach turns it on that day.
+    (PM amendment, 2026-12-27.) **Figures for the review after the first week.** At about 100
+    cards a week and $0.05 to $0.10 a card, an estimate, cuts cost about $22 to $43 a month, and
+    the team's limit is $30. A job holds $0.75 until it ends, so $3 a day lets four be held at
+    once. So the record also counts how many requests were refused for the team's limit or
+    because the team was busy. If the test of ten cuts at once has run by then, its report is
+    read at the review. Neither the first grant nor the review waits for it.
   priority: 2
   constraints:
     packages:
@@ -122,6 +128,10 @@ spec:
     # PM ruling, 2026-12-27: a card lost part of a formula from the middle of a sentence, with no warning.
     - kind: TaskRef
       name: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
+      relation: dependsOn
+    # PM ruling, 2026-12-27: a student was told that no passage held up when only the cite failed.
+    - kind: TaskRef
+      name: v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

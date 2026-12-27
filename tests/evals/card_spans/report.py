@@ -27,13 +27,18 @@ from tests.evals.card_spans.golden_set import RUN_KEY
 from tests.evals.card_spans.metrics import METRICS, CaseCounts, case_scores, f1, ratio
 from tests.evals.card_spans.split import DEV, HELD_OUT
 
+from debate_core.application.card_types import EvidenceDoesNotSupportNeed
+from debate_core.application.errors import error_code_of_class
+
 __all__ = [
+    "UNSUPPORTED_NEED",
     "REPORT_FORMAT",
     "CardResult",
     "RunInfo",
     "aggregate",
     "build_report",
     "exit_status",
+    "cuts_unsupported_needs",
     "long_explanation_rule",
     "long_explanations",
     "measurements",
@@ -60,6 +65,10 @@ DIAGNOSTICS: Final = (
     ("highlight_precision", "Highlight P"),
     ("highlight_recall", "Highlight R"),
 )
+
+
+UNSUPPORTED_NEED: Final = error_code_of_class(EvidenceDoesNotSupportNeed)
+"""Why a card was not made, in its row's `refused`, when the answer says it does not support the need."""
 
 
 @dataclass(frozen=True)
@@ -283,6 +292,15 @@ def long_explanation_rule(report: Mapping[str, Any]) -> str | None:
     """The revision of the rule for long explanations a report was made with, or None for none."""
     named = (report.get("run") or {}).get("long_explanations")
     return None if named is None else str(named["rule"])
+
+
+def cuts_unsupported_needs(report: Mapping[str, Any]) -> bool:
+    """Whether a report's run cut a card from an answer that does not support its need, as every run before
+    v1-e09-t70 did: a row says `tangential`, and does not say that it is why there is no card."""
+    return any(
+        row.get("need_alignment") == "tangential" and UNSUPPORTED_NEED not in (row.get("refused") or ())
+        for row in report.get("cards") or ()
+    )
 
 
 def _for_information(results: Sequence[CardResult]) -> dict[str, Any]:

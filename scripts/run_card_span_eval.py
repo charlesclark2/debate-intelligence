@@ -179,6 +179,13 @@ and a report with any is named `<name>__explanations-shortened`, before a sample
 no revision was made without the rule: `--as-recorded` replays it without, so it still reproduces, and no
 replay writes over it. `--repair-long-explanations` replays any other saved answers as before the rule.
 
+**An answer that does not support its need** (v1-e09-t70). A `card.select` answer that calls its evidence
+`tangential` makes no card: its row is refused with `EVIDENCE_DOES_NOT_SUPPORT_NEED`, scores nothing and has
+no `card.markup` call. Every run before that rule cut a card from one. `--as-recorded` reads which it was
+from the report's own rows and replays it the same way, and no replay writes over a report made the other
+way. `--cut-unsupported-needs` replays any other saved answers as before the rule. A `--cuts-only` run makes
+no cards, so it scores such an answer's cut as before.
+
 **A card with every word underlined** (`--mark-again-version V`, v1-e09-t58). An accepted `card.markup`
 answer that underlines every word of its cut is then asked about once more by `card.mark_again`, on
 `card.markup`'s route, and whole sentences are left off a card they would fill. Each card's row says what
@@ -250,6 +257,7 @@ from tests.evals.card_spans.report import (  # noqa: E402
     NO_CARD_TYPES,
     RunInfo,
     build_report,
+    cuts_unsupported_needs,
     exit_status,
     long_explanation_rule,
     long_explanations,
@@ -292,6 +300,7 @@ from debate_core.application.structured_output import (  # noqa: E402
     repair_prompt,
     repaired_prompt_id,
 )
+from debate_core.domain import Card  # noqa: E402
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass  # noqa: E402
 from debate_core.evidence.card_rendering import CardToRender, CiteText, RenderRefused  # noqa: E402
 from debate_core.evidence.card_types import CardType  # noqa: E402
@@ -470,6 +479,11 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         help="replay as before v1-e09-t62: an answer whose only fault is a long explanation is repaired",
     )
     parser.add_argument(
+        "--cut-unsupported-needs",
+        action="store_true",
+        help="replay as before v1-e09-t70: an answer that does not support its need is cut into a card",
+    )
+    parser.add_argument(
         "--sample",
         type=int,
         metavar="N",
@@ -556,6 +570,9 @@ class RecordedReplay:
     v1-e09-t62: its replay repairs such answers, as the run did."""
     only_cards: tuple[str, ...] = ()
     """The only cards the run cut, by id; none for a run of its whole split (v1-e09-t58)."""
+    cuts_unsupported_needs: bool = False
+    """Whether the run cut a card from an answer that does not support its need, as every run before
+    v1-e09-t70 did. False for a report with no such answer, which reads the same either way."""
 
 
 def recorded_replay(report: Path) -> RecordedReplay:
@@ -585,6 +602,7 @@ def recorded_replay(report: Path) -> RecordedReplay:
             whole_sentences=run.get("whole_sentences") is True,
             long_explanations=long_explanation_rule(document),
             only_cards=tuple(run.get("only_cards") or ()),
+            cuts_unsupported_needs=cuts_unsupported_needs(document),
         )
         cuts = document.get("format") == CUTS_FORMAT
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -816,6 +834,7 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
             f"{report} was made with the rule for long explanations: leave --repair-long-explanations out"
         )
     arguments.repair_long_explanations = recorded.long_explanations is None
+    arguments.cut_unsupported_needs = recorded.cuts_unsupported_needs
     try:
         versions = _versions_of(recorded.prompts)
     except KeyError as error:
@@ -1112,8 +1131,7 @@ def _cite_text(case: GoldenCase) -> CiteText:
     return CiteText(short_cite=short, full_cite=full if full.startswith(short) else f"{short} {full}")
 
 
-def _render(run: CardRun) -> bytes:
-    card = run.card
+def _render(run: CardRun, card: Card) -> bytes:
     manifest = CardManifest(
         manifest_version=MANIFEST_VERSION,
         generated_at=card.updated_at,
@@ -1154,7 +1172,9 @@ def _write_detail(folder: Path, runs: Sequence[CardRun], report: Mapping[str, An
         case = run.group.first
         stem = f"{rank}-{case.case_id}"
         try:
-            (lowest / f"{stem}.model.docx").write_bytes(_render(run))
+            if run.card is None:
+                raise RenderRefused("no card was made")
+            (lowest / f"{stem}.model.docx").write_bytes(_render(run, run.card))
         except RenderRefused:
             not_rendered.append(case.case_id)
         expected = case.folder / EXPECTED_DOCX_NAME
@@ -1329,6 +1349,8 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         raise SetupError("a recording needs --max-cost, the cap on the whole run, in USD")
     if recording and arguments.repair_long_explanations:
         raise SetupError("--repair-long-explanations is for a replay: a recording keeps such answers")
+    if recording and arguments.cut_unsupported_needs:
+        raise SetupError("--cut-unsupported-needs is for a replay: a recording makes no card of such answers")
     long_rule = None if arguments.repair_long_explanations else LONG_EXPLANATION_REVISION
     if arguments.reuse and not recording:
         raise SetupError("--reuse is for a recording: a replay reads --cassettes alone")
@@ -1519,6 +1541,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             card_types=card_types,
             whole_sentences=arguments.whole_sentences,
             shortens_explanations=long_rule is not None,
+            cuts_unsupported_needs=arguments.cut_unsupported_needs,
         )
     )
     answered_by = sorted({call.model_id for call in calls if call.model_id})
@@ -1618,6 +1641,12 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             )
             return 2
         if _made_under_another_rule(stem, existing, long_rule):
+            return 2
+        if cuts_unsupported_needs(standing) and not arguments.cut_unsupported_needs:
+            print(
+                f"{stem}: {existing} cut a card from an answer that does not support its need, and this run "
+                "makes none: replay it with --as-recorded; no report written"
+            )
             return 2
 
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"

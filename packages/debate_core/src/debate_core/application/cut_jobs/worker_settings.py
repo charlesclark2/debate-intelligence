@@ -68,6 +68,7 @@ def load_cut_worker_settings(
     data_dir: Path,
     openalex_api_key: SecretStr | None = None,
     api_data_gov_key: SecretStr | None = None,
+    anthropic_api_key: SecretStr | None = None,
 ) -> Settings:
     """The settings in `root`'s `config/cut_worker.toml`, for a job that keeps its files in `data_dir`.
 
@@ -92,7 +93,11 @@ def load_cut_worker_settings(
     _check_providers(providers)
     _check_models(models)
     keyed = providers.model_copy(
-        update={"openalex_api_key": openalex_api_key, "api_data_gov_key": api_data_gov_key}
+        update={
+            "openalex_api_key": openalex_api_key,
+            "api_data_gov_key": api_data_gov_key,
+            "anthropic_api_key": anthropic_api_key,
+        }
     )
     return Settings(
         environment=Environment.PROD,

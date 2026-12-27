@@ -60,6 +60,11 @@
         "body_sha256": "326d7d84beb21c244b6316bdc5aa3b568a6688758d3de36a84d4c012f5788950",
         "output_schema": "debate_core.evidence.labelled_markup_contract.LabelledMarkup",
         "task_class": "complex_reasoning"
+      },
+      "2.3.0": {
+        "body_sha256": "4f07d8af5d77152d338db390643601ae941622f1526b1e9b26d6c003a9822eef",
+        "output_schema": "debate_core.evidence.labelled_markup_contract.LabelledMarkup",
+        "task_class": "complex_reasoning"
       }
     },
     "card.select": {

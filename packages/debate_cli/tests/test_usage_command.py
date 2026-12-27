@@ -553,14 +553,14 @@ def test_the_router_s_budget_guard_is_built_with_the_monthly_limit(settings: Set
 class HandTallies:
     """One environment's web cuts: so many microdollars on 2 September, and nothing on any other day."""
 
-    def __init__(self, microusd: int) -> None:
-        self._microusd = microusd
+    def __init__(self, microusd: int, anthropics: int = 0) -> None:
+        self._spent = Tally(committed_microusd=microusd, anthropic_microusd=anthropics)
 
     def account_day(self, account: str, day: date) -> Tally:
         raise AssertionError("the month is the team's")
 
     def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
-        return Tally(committed_microusd=self._microusd if day == date(2026, 9, 2) else 0), frozenset()
+        return self._spent if day == date(2026, 9, 2) else Tally(), frozenset()
 
 
 class HandBill:
@@ -635,6 +635,26 @@ def test_usage_month_shows_every_part_against_its_share_and_the_total_against_40
     assert "another project using ARM Fargate" in result.stdout
     assert "Override" not in result.stdout
     assert result.stderr == ""
+
+
+def test_usage_month_shows_anthropics_part_of_the_web_cuts_on_its_own_line(
+    dev_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        ServiceContainer,
+        "_tub_cut_jobs",
+        lambda self, environment, profile: HandTallies(3_500_000, {"dev": 0, "prod": 3_000_000}[environment]),
+    )
+
+    text = invoke("usage", "--month", "--aws").stdout
+    data = as_json("usage", "--month")
+
+    rows = [" ".join(line.split()) for line in text.splitlines()]
+    place = rows.index("Web cuts, prod 3.50 30.00")
+    assert rows[place + 1] == "Claude API, our estimate 3.00"
+    assert rows[rows.index("Web cuts, dev 3.50 10.00") + 1] == rows[place], "nothing of Anthropic's, no line"
+    assert "we logged 64.00 on Bedrock, web cuts on Bedrock included" in " ".join(text.split())
+    assert [part["anthropic_usd"] for part in data["web_cuts"]] == [0.0, 3.0]
 
 
 def test_usage_month_says_which_parts_were_not_read_and_marks_the_total_incomplete(

@@ -14,12 +14,13 @@ from typing import Final
 
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutStage, CutState
-from debate_core.retrieval.passage_check import PassageCounts, TextKind, Uncheckable
+from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, PassageCounts, TextKind, Uncheckable
 
 __all__ = [
     "cite_check_words",
     "missing_text_words",
     "progress_words",
+    "short_text_words",
     "what_deleting_leaves",
     "where_the_text_goes",
 ]
@@ -103,6 +104,11 @@ def missing_text_words(passage: PassageCounts | None) -> tuple[str, ...]:
             f"{they} may or may not be part of the article."
         )
     return tuple(said)
+
+
+def short_text_words(passage: PassageCounts | None) -> str | None:
+    """That the card may be from an abstract alone (`v1-e09-t70`), when the job's record says so."""
+    return MAY_BE_ONLY_AN_ABSTRACT if passage is not None and passage.may_be_only_an_abstract else None
 
 
 def cite_check_words(unconfirmed: Sequence[str]) -> str | None:

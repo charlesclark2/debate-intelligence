@@ -23,7 +23,14 @@ from debate_core.application.cut_jobs.limits import (
     WatchedModel,
 )
 from debate_core.application.cut_jobs.record import CutStage
-from debate_core.application.errors import InvalidModelOutput, ProviderRateLimited, ProviderUnavailable
+from debate_core.application.errors import (
+    InvalidModelOutput,
+    ModelAccessDenied,
+    ModelRequestRejected,
+    ModelUnavailableError,
+    ProviderRateLimited,
+    ProviderUnavailable,
+)
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
@@ -226,6 +233,28 @@ def test_a_cut_jobs_answer_without_its_token_counts_has_an_unknown_cost(
 
     assert run_in_virtual_time(ask()).model.cost_is_unknown is unknown
     assert run_in_virtual_time(ask_refused()).model.cost_is_unknown is unknown
+
+
+@pytest.mark.parametrize(
+    "failed",
+    [
+        ProviderRateLimited("bedrock"),
+        ModelUnavailableError("bedrock", "a-model", "HTTP 503"),
+        ModelAccessDenied("bedrock", "a-model", "no grant"),
+        ModelRequestRejected("bedrock", "a-model", "ValidationException", "too long"),
+    ],
+    ids=["throttled", "unavailable", "denied", "rejected"],
+)
+def test_a_cut_job_goes_on_to_the_next_article_when_bedrock_fails_a_call(failed: Exception) -> None:
+    """As before v1-e42-t14: only a failure at Anthropic ends the job (`test_cut_job_anthropic.py`)."""
+
+    async def ask() -> Watched:
+        watched = Watched(raises(failed))
+        with pytest.raises(type(failed)):
+            await watched.ask()
+        return watched
+
+    assert run_in_virtual_time(ask()).model.ended_by is None
 
 
 def test_a_cut_job_says_it_is_checking_after_the_markup_and_cutting_when_it_asks_again() -> None:

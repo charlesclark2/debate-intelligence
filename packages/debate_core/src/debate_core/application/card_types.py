@@ -57,6 +57,7 @@ __all__ = [
     "CardSelecting",
     "CutRequest",
     "CutResult",
+    "EvidenceDoesNotSupportNeed",
     "NeedShortfall",
     "SourceNotAccessibleError",
 ]
@@ -140,13 +141,14 @@ class NeedShortfall:
     """
 
     alignment: NeedAlignment
-    """PARTIAL or TANGENTIAL: a card that answers its need directly has no shortfall."""
+    """PARTIAL. A card that answers its need directly has no shortfall, and a TANGENTIAL answer makes no
+    card (v1-e09-t70)."""
     need: str
     """What was asked for, in the student's own words."""
 
     def __post_init__(self) -> None:
-        if self.alignment is NeedAlignment.DIRECT:
-            raise ValueError("a card that answers its need directly has no shortfall")
+        if self.alignment is not NeedAlignment.PARTIAL:
+            raise ValueError("only a card that answers part of its need has a shortfall")
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,7 +182,7 @@ class CutResult:
     left none out (v1-e09-t58). Said beside the card: it changes no status and no reason."""
     need_shortfall: NeedShortfall | None = None
     """How the evidence falls short of the need, when the model that chose it said it proves only part of it
-    or is only near it (v1-e09-t60); None when it is direct or the card has no evidence. Said beside the
+    (v1-e09-t60); None when it is direct or the card has no evidence. Said beside the
     card: it changes no status and no reason."""
     passage: PassageCheck | None = None
     """What the page shows between the evidence's first and last words that the card lacks, or why nobody
@@ -213,6 +215,19 @@ class CutResult:
     def reason_codes(self) -> tuple[CardFailureReason, ...]:
         """The codes of :attr:`reasons`, in order, without repeats."""
         return tuple(dict.fromkeys(failure.reason for failure in self.reasons))
+
+
+class EvidenceDoesNotSupportNeed(DomainError):
+    """`card.select` answered that the evidence it chose is only near the need (`tangential`, v1-e09-t70).
+
+    Raised before the evidence is underlined, and no card is made: one that verified would carry a tag its
+    text does not support. The words say what to do, and hold none of the need, the tag or the article.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The article does not support what you asked for. Reword the need, or try another article."
+        )
 
 
 class SourceNotAccessibleError(DomainError):

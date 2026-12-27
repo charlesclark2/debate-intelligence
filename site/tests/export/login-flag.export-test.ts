@@ -1,30 +1,44 @@
-import { readFileSync } from 'node:fs'
-
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { loadSiteSettings } from '@/lib/content'
-import { DEFAULT_DEBATER_LOGIN_URL } from '@/lib/feature-flags'
+import { debaterLoginLink } from '@/lib/feature-flags'
 
-import { builtPageFiles, expectBuilt } from './built-export'
+import { expectBuilt, exportedFiles, readExported } from './built-export'
 
 /**
- * The export in site/out/ is the artefact that reaches CloudFront, so the absence of the Debater
- * login link is asserted against the real files as well as against a rendered copy
- * (v1-e36-t04 acceptance criterion 4; the rendered copy is tests/login-flag.test.tsx).
+ * The Debater login link in site/out/, the files CloudFront serves (v1-e37-t19). The rendered frame
+ * is tests/login-flag.test.tsx's.
+ *
+ * What is expected follows the build's own setting, which built-export.ts has already checked is
+ * this run's setting too. site/scripts/export-checks.sh builds with the flag off, so that is what CI
+ * checks. `SITE_DEBATER_LOGIN=on site/scripts/export-checks.sh` checks the other build.
  */
-describe('the default export', () => {
-  const builtPages = builtPageFiles().map((entry) => entry.path)
+describe('the Debater login link in the export', () => {
+  const { debaterLogin } = loadSiteSettings()
+  const link = debaterLoginLink(debaterLogin)
+  const files = exportedFiles()
 
-  // site/out/ must come from a default build, which is what site/scripts/export-checks.sh
-  // produces. A build run with SITE_DEBATER_LOGIN=on will, correctly, fail this; and since the
-  // build's SITE_* settings are part of what built-export.ts checks, so will running this suite
-  // with a different setting from the one the export was built with.
-  it('contains no Debater login link on any page', () => {
-    const label = loadSiteSettings().debaterLoginLabel
-    for (const path of builtPages) {
-      const html = readFileSync(path, 'utf8')
-      expectBuilt(html, path).notToContain(label)
-      expectBuilt(html, path).notToContain(`href="${DEFAULT_DEBATER_LOGIN_URL}"`)
+  it(link ? 'is in the footer of every page, once, and in no header' : 'is in no file: not its words, not an address', () => {
+    if (link === null) {
+      for (const path of files) {
+        const text = readExported(path)
+        expectBuilt(text, path).notToContain(debaterLogin.label)
+        for (const address of Object.values(debaterLogin.addresses)) {
+          expectBuilt(text, path).notToContain(new URL(address).hostname)
+        }
+      }
+      return
+    }
+    const pages = files.filter((path) => path.endsWith('.html'))
+    expect(pages.length).toBeGreaterThanOrEqual(8)
+    for (const path of pages) {
+      const page = new DOMParser().parseFromString(readExported(path), 'text/html')
+      const holders = [...page.querySelectorAll('body *')].filter((element) =>
+        [...element.attributes].some((attribute) => attribute.value.includes(new URL(link.href).hostname)),
+      )
+      expect(holders.map((element) => element.tagName), `${path}: elements holding the tub's address`).toEqual(['A'])
+      expect(holders[0]?.closest('footer') !== null, `${path}: the link is not in the footer`).toBe(true)
+      expect(holders[0]?.textContent === link.text, `${path}: the link's words are not site.yaml's`).toBe(true)
     }
   })
 })

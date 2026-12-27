@@ -29,8 +29,8 @@ spec:
     `articles.access_minimum_characters`, 500, a page is not readable. The made-up page came to
     533, so it was ACCESSIBLE. Nothing asks whether the text is the article's. (3) card.select
     has no way to say that nothing fits. Its answer must name at least one passage and a tag. It
-    does say in `need_alignment` whether the evidence is direct, partial or tangential, and no
-    code reads that. (4) The verifier holds a card to its snapshot, and the snapshot held the
+    does say in `need_alignment` whether the evidence is direct, partial or tangential. Since
+    v1-e09-t60 code reads that, for the note beside a card, and it stops nothing. (4) The verifier holds a card to its snapshot, and the snapshot held the
     same words, so the card passed.
     **Part 1: such a page is refused before any model is called,** in `cut`, `search
     --auto-cut`, `daily --auto-cut`, `find` and the web's worker, from one shared place. The
@@ -83,6 +83,48 @@ spec:
     have been a check for a robot, which nobody has confirmed. The reason says that the site
     sent a page with almost no text, and what to do: open the link in a browser, and paste the
     text or give the PDF's link. It claims a robot check only when a marker shows one.
+    (PM rulings, 2026-12-26, on the proposal at ffa0619.) **It is built in this order: part 3,
+    part 1, part 2,** each in commits of its own, so that parts 3 and 1 can merge alone. The
+    build makes no model call, live request or recording, and changes no prompt, pin, threshold
+    or cap. The 500-character minimum stays.
+    **The rule for part 1.** When a page embeds a PDF or declares one as its article, the site's
+    own words about opening the PDF, the browser, or links back to the page come out before
+    extraction. What is left must reach today's minimum, or the page is refused with the PDF
+    reason. An ordinary link to a PDF does not count. A paywall, a robot check, an HTTP error
+    and a declared length keep their own reasons. The common journal viewer, whose address holds
+    the PDF's address percent-encoded, is tested. On a page that shows and declares no PDF the
+    text stays exactly as before, and pasted text is never judged. In the proposal's count the
+    rule refused none of 271 stored web pages, and the build counts again on the real code for
+    docs/data.
+    **A stored page is judged again** from its own saved bytes, under a new extractor version.
+    If the PDF rule refuses it, that is the answer, with no request. Any other refusal keeps
+    today's fallback. Old snapshots and cards still verify.
+    **An abstract** of 500 characters or more is still a card (the coach, 2026-12-26), with the
+    note "This card was cut from a short text on the article's page, which may be only its
+    abstract. The whole article is in a PDF." The note shows in `cut` and on the student's
+    finished card, and only when the page also shows or declares a PDF and the kept text is an
+    abstract by the page's own markup, or is short. No whole article may be noted wrongly. An
+    abstract under 500 characters beside a PDF is refused with the PDF reason.
+    **The words** (the coach chose the web's, 2026-12-26). On the web: "The article on this page
+    is inside a PDF. Try the PDF's own link, or pick another article." In `cut`: "This page
+    shows its article as a PDF, so there is no article text here to cut. Open the PDF and run
+    `cut` again with the PDF's own link." `cut` may also print the PDF's address when the page
+    declares one.
+    **The tool does not follow that link here.** That is v1-e09-t79, and no student's first cut
+    waits for it.
+    **Part 2 is way (a).** A tangential answer makes no card, right after card.select and before
+    underlining. Partial and direct stay cards. The web says: "This article does not support
+    your sentence. Reword the sentence, or try another article." That cut counts, because a
+    model was called. A sentence search goes on to its next article, and ends with this reason
+    only when every article it read ended so. An eval records such an answer as a card not made.
+    No figure or replay of a committed report changes. v1-e09-t60's sentence and JSON value for
+    tangential come out, and its note for partial stays.
+    **The web gets two new failure codes and no other new value.** An older tub cannot read an
+    unknown code until v1-e42-t14 is in it, and one such job takes down that student's Cut a
+    card page. So the runbook says to deploy the tub before the worker, in each environment.
+    **Not now:** the $0.57 test of how often an article that does not support the need is called
+    tangential, and catalogue pages that hold only a record of a document. The report lists both
+    as follow-up work.
   priority: 2
   constraints:
     packages:
@@ -144,14 +186,16 @@ spec:
       description: >-
         The student's sentences are approved by the coach. A tub from before this task shows
         a job with the new reason without failing, or the runbook says to deploy the tub
-        first (operator deploys).
+        first (operator deploys). The coach runs `cut` once on the page that caused this, and
+        it is refused with the PDF reason before any model call. No student is given cutting
+        until that has passed.
     - id: ac6
       description: >-
         A made-up 202, and a 200, with an empty body give the plain reason, with no traceback on
         the terminal and no model call, by tests shown failing first. So does a made-up 200 with
         a line or two of text, whose reason names no transport or server fault.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

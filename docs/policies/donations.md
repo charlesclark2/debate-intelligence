@@ -3,8 +3,8 @@
 
 | | |
 |---|---|
-| Policy version | 1.0 |
-| Status | **Approved**, version 1.0, 2026-12-02. See [Approval](#approval). The donate page (`v1-e38-t02`) uses the [District process](#district-process) exactly as written, and the thank-you section (`v1-e38-t03`) follows [Donor recognition](#donor-recognition) |
+| Policy version | 1.1 |
+| Status | **Approved**, version 1.1, 2026-12-26. See [Approval](#approval). The donate page (`v1-e38-t02`) uses the [District process](#district-process) exactly as written, and the thank-you section (`v1-e38-t03`) follows [Donor recognition](#donor-recognition) |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e38-t01-district-donation-process implementation session, 2026-11-12 (version 0.1 skeleton) and 2026-12-02 (version 1.0) |
 | Applies to | Gifts from parents and supporters to the debate team's activity account held by the school district, and everything the public team website says or links to about them |
@@ -37,7 +37,7 @@ the site only with their written opt-in, in the form they choose, and never with
 - Gifts to the debate team's activity account held by the school district: how a donor gives, how
   the gift is designated to the debate team, who issues receipts and tax acknowledgments, the
   wording the district requires or prohibits, and the district's restrictions on gifts.
-- What the public team website at `wfbdebate.org` says about giving and where it links: the donate
+- What the public team website at `wfbdebate.com` says about giving and where it links: the donate
   page (`v1-e38-t02`) and opt-in donor recognition (`v1-e38-t03`), in the dev preview and in prod.
 
 **Out of scope, and covered elsewhere**
@@ -304,7 +304,7 @@ Questions 1, 2, 5, 13 and 15 are answered in the [Confirmation register](#confir
 
 ## Approval
 
-**Version 1.0 of this policy is approved.** The donate page (`v1-e38-t02`) may publish the check
+**Version 1.1 of this policy is approved.** The donate page (`v1-e38-t02`) may publish the check
 instructions in [District process](#district-process), exactly as written there, and the thank-you
 section (`v1-e38-t03`) may list donors under [Donor recognition](#donor-recognition), each still
 subject to the website publishing policy's
@@ -330,11 +330,12 @@ What Charlie confirmed in approving version 1.0:
 
 | Field | Value |
 |---|---|
-| Policy version | 1.0 |
+| Policy version | 1.1 |
 | Approved by | **Charlie Clark** |
 | Role | Product owner and head coach |
-| Approval date | **2026-12-02** for version 1.0 |
-| Scope of approval | Every section of version 1.0, from [Scope](#scope) to [Review and change control](#review-and-change-control) |
+| Approval date | **2026-12-26** for version 1.1; **2026-12-02** for version 1.0 |
+| Changes in version 1.1 | One correction, no rule changed. The public site is `wfbdebate.com`. Approved by Charlie Clark on 2026-12-26 |
+| Scope of approval | Every section of version 1.0, carried into 1.1 unchanged apart from the site's address, from [Scope](#scope) to [Review and change control](#review-and-change-control) |
 | Open questions resolved | 1 (no online account), 2 (payee, memo line, delivery), 5 (receipts), 13 (thanking donors), 15 (no approval needed before the page goes live) |
 | Open questions accepted as known gaps | **3, 4, 6, 7, 8, 9, 10, 11, 12 and 14**, each with the cautious default in [Open questions](#open-questions). None was asked of the district; none gates the page |
 | Open questions left open | None |

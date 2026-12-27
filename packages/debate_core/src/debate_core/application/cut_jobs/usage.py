@@ -25,6 +25,8 @@ class AccountUsage:
     cost_microusd: int
     at_full_price: int
     """How many of the cuts count at the whole $0.75: running, dead, or of unknown cost."""
+    declined: int = 0
+    """How many the AI's safety checks declined (`v1-e42-t14`): never why, or what was asked."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +38,7 @@ class DayUsage:
     cost_microusd: int
     at_full_price: int
     accounts: tuple[AccountUsage, ...]
+    declined: int = 0
 
 
 class CutUsageService:
@@ -59,8 +62,11 @@ class CutUsageService:
             cuts=team.cuts,
             cost_microusd=team.committed_microusd,
             at_full_price=team.at_full_price,
+            declined=team.declined,
             accounts=tuple(
-                AccountUsage(account, tally.cuts, tally.committed_microusd, tally.at_full_price)
+                AccountUsage(
+                    account, tally.cuts, tally.committed_microusd, tally.at_full_price, tally.declined
+                )
                 for account, tally in tallies
                 if _counts(tally)
             ),

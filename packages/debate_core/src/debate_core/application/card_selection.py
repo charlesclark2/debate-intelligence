@@ -95,6 +95,7 @@ __all__ = [
     "CARD_TYPE_FROM_VERSION",
     "EXTEND_LABELS_FROM_VERSION",
     "MARKUP_LABELS_FROM_VERSION",
+    "MARKUP_FOR_WHOLE_SENTENCES",
     "MARKUP_SENTENCE_RULES",
     "MARKUP_SNAP_AND_MERGE_FROM_VERSION",
     "MARKUP_SHARE_CHECK_FROM_VERSION",
@@ -177,10 +178,14 @@ anything else reads it. 2.0.0 comes from 1.1.0: its answer is snapped, merged an
 and its share is not checked, which stays 1.3.x's.
 """
 
-MARKUP_SENTENCE_RULES: Final[Mapping[str, str]] = {"2.0.0": "1", "2.1.0": "1", "2.2.0": "1"}
+MARKUP_SENTENCE_RULES: Final[Mapping[str, str]] = {"2.0.0": "1", "2.1.0": "1", "2.2.0": "1", "2.3.0": "1"}
 """The sentence rule (:data:`~debate_core.evidence.sentences.SENTENCE_RULE_VERSION`) each labelled
 `card.markup` version is shown with. Which sentence a number means is part of the prompt's contract, so a
 changed rule needs a new version here (the PM's ruling Q1 of 2026-12-22)."""
+
+MARKUP_FOR_WHOLE_SENTENCES: Final = frozenset({"2.3.0"})
+"""The `card.markup` versions that tell the model each sentence it underlines any part of is underlined whole
+(v1-e09-t54). That is true only with `whole_sentences` on, so :class:`CardSelector` refuses one without it."""
 
 CARD_TYPE_FROM_VERSION: Final = "1.4.0"
 """The first `card.select` version whose template reads the card's type (v1-e09-t17).
@@ -283,7 +288,8 @@ class CardSelector:
         (:meth:`~debate_core.evidence.labelled_passages.LabelledPassages.grown_to_sentences`, v1-e09-t45).
         Off, the default, changes nothing: `debate_cli` turns it on for dev's
         `models.card_markup_whole_sentences`, and prod's settings refuse that. It needs a labelled
-        `markup_version`, whose sentence rule it grows by; any other raises `ValueError` here.
+        `markup_version`, whose sentence rule it grows by; any other raises `ValueError` here. So does a
+        version in :data:`MARKUP_FOR_WHOLE_SENTENCES` with this off (v1-e09-t54).
 
         `trim_version`, when set, asks that version of `card.trim` where the argument starts and ends in a
         cut that joined several passages (v1-e09-t56), and may shorten it. None, the default, is off in
@@ -330,6 +336,11 @@ class CardSelector:
             raise ValueError(
                 f"{CARD_MARKUP_PROMPT_ID} {markup_version} names no sentence, so its underlining cannot be "
                 "grown to whole ones"
+            )
+        if markup_version in MARKUP_FOR_WHOLE_SENTENCES and not whole_sentences:
+            raise ValueError(
+                f"{CARD_MARKUP_PROMPT_ID} {markup_version} is written for underlining that grows to whole "
+                "sentences, and that step is off"
             )
         self._whole_sentences = whole_sentences
         self._trim_version = trim_version

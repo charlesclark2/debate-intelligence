@@ -7,8 +7,8 @@ Messages API statuses, so one table serves them; only the hints differ.
 
 Retried, attempts permitting, and raised as below when they run out:
 
-* 429: :class:`~debate_core.application.errors.ProviderRateLimited`, carrying the wait the
-  response's `Retry-After` asked for.
+* 429, except a spent limit's: :class:`~debate_core.application.errors.ProviderRateLimited`, carrying the
+  wait the response's `Retry-After` asked for.
 * 500 and above, 529 (overloaded) among them:
   :class:`~debate_core.application.errors.ModelUnavailableError`.
 
@@ -16,10 +16,16 @@ Never retried:
 
 * 401 and 403, no usable AWS credentials, an AWS profile the config lacks:
   :class:`~debate_core.application.errors.ModelAccessDenied`, with a hint naming the setting.
-* Every other 4xx (400, 402, 404, 413, …):
+* A spent limit (:func:`_is_spent_limit`):
+  :class:`~debate_core.application.errors.ModelSpendLimitReached`.
+* Every other 4xx (400, 404, 413, …):
   :class:`~debate_core.application.errors.ModelRequestRejected`.
-* A timeout, a connection that failed, a response the SDK could not read, anything else:
+* A timeout: :class:`~debate_core.application.errors.ModelTimedOut`.
+* A connection that failed, a response the SDK could not read, anything else:
   :class:`~debate_core.application.errors.ModelUnavailableError`.
+
+An error made from an answer carries its status and Anthropic's name for its kind (`http_status`,
+`error_type`), which a log may hold where it may not hold the message (`v1-e42-t14`).
 
 **Only what passes is retried**, as on Bedrock (:mod:`debate_core.integrations.bedrock.failures`).
 A timeout is deliberately not retried: the model ran, the call may well have been billed, and a
@@ -46,7 +52,10 @@ from debate_core.application.errors import (
     DomainError,
     ModelAccessDenied,
     ModelRequestRejected,
+    ModelSpendLimitReached,
+    ModelTimedOut,
     ModelUnavailableError,
+    ProviderError,
     ProviderRateLimited,
 )
 from debate_core.domain.model_contracts import ModelProvider
@@ -61,7 +70,15 @@ __all__ = [
 ]
 
 RATE_LIMITED_STATUS: Final = 429
-"""The caller is over its rate, or its spend limit: retried, and reported as a rate limit at the end."""
+"""The caller is over its rate, and is sent again; or its account's monthly cap is spent, and is not."""
+
+SPENT_CAP_CODE: Final = "enforced_spend_limit_reached"
+"""`error.details.error_code` of the 429 that says the account's own monthly cap is spent."""
+
+OWN_LIMIT_WORDS: Final = "You have reached your specified"
+"""How the message of the 400 begins that says a limit we set ourselves is spent, on the organization or on
+a workspace. It comes with no code. Anthropic's rate-limits page gives the status, the type and these words
+(read 2026-12-26), and this is the one message the program reads. Reworded, it is an ordinary refusal."""
 
 _LOGIN_HINT: Final = "log in again: `aws sso login --profile` and the profile models.aws_profile names"
 _HINTS: Final = {
@@ -92,7 +109,23 @@ def is_retried(error: BaseException) -> bool:
     """Whether a call that failed with `error` should be sent again, attempts permitting."""
     if not isinstance(error, anthropic.APIStatusError):
         return False
+    if _is_spent_limit(error):
+        return False
     return error.status_code == RATE_LIMITED_STATUS or error.status_code >= 500  # noqa: PLR2004
+
+
+def _is_spent_limit(error: anthropic.APIStatusError) -> bool:
+    """Whether the account may spend no more: a limit we set, its own monthly cap, or its billing."""
+    match error.status_code:
+        case 400:
+            message = error.api_message or ""
+            return error.type == "invalid_request_error" and message.startswith(OWN_LIMIT_WORDS)
+        case 402:
+            return True
+        case 429:
+            return error.error_code == SPENT_CAP_CODE
+        case _:
+            return False
 
 
 def translate_claude_error(
@@ -112,30 +145,41 @@ def translate_claude_error(
     """
     name = provider.value
     if isinstance(error, anthropic.APIStatusError):
-        status = error.status_code
-        code = error.error_code or error.type or str(status)
-        message = api_message(error)
-        after = f" after {attempts} attempts" if attempts > 1 else ""
-        if status == RATE_LIMITED_STATUS:
-            return ProviderRateLimited(
-                name, f"{model_id}: {code}{after}: {message}", retry_after_seconds=retry_after_seconds
-            )
-        if status >= 500:  # noqa: PLR2004
-            return ModelUnavailableError(name, model_id, f"HTTP {status} {code}{after}: {message}")
-        if status in {401, 403}:
-            return ModelAccessDenied(
-                name, model_id, f"HTTP {status} {code}: {message}", hint=_HINTS[provider]
-            )
-        return ModelRequestRejected(name, model_id, code, message)
+        failed = _of_status(error, provider, model_id, attempts, retry_after_seconds)
+        failed.http_status, failed.error_type = error.status_code, error.type
+        return failed
     if isinstance(error, anthropic.APITimeoutError):
-        return ModelUnavailableError(
-            name, model_id, "the call timed out; it is not retried, as it may be billed"
-        )
+        return ModelTimedOut(name, model_id, "the call timed out; it is not retried, as it may be billed")
     if isinstance(error, anthropic.APIConnectionError):
         return ModelUnavailableError(name, model_id, f"could not connect: {_short(error.message)}")
     if isinstance(error, _CREDENTIAL_ERRORS | ProfileNotFound):
         return translate_credential_error(error, provider, model_id)
     return ModelUnavailableError(name, model_id, f"{type(error).__name__}: {_short(str(error))}")
+
+
+def _of_status(
+    error: anthropic.APIStatusError,
+    provider: ModelProvider,
+    model_id: str,
+    attempts: int,
+    retry_after_seconds: float | None,
+) -> ProviderError:
+    """The port error for an answer that is not a 200."""
+    name, status = provider.value, error.status_code
+    code = error.error_code or error.type or str(status)
+    message = api_message(error)
+    after = f" after {attempts} attempts" if attempts > 1 else ""
+    if _is_spent_limit(error):
+        return ModelSpendLimitReached(name, model_id, code, message)
+    if status == RATE_LIMITED_STATUS:
+        return ProviderRateLimited(
+            name, f"{model_id}: {code}{after}: {message}", retry_after_seconds=retry_after_seconds
+        )
+    if status >= 500:  # noqa: PLR2004
+        return ModelUnavailableError(name, model_id, f"HTTP {status} {code}{after}: {message}")
+    if status in {401, 403}:
+        return ModelAccessDenied(name, model_id, f"HTTP {status} {code}: {message}", hint=_HINTS[provider])
+    return ModelRequestRejected(name, model_id, code, message)
 
 
 def translate_credential_error(error: BaseException, provider: ModelProvider, model_id: str) -> DomainError:

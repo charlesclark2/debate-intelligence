@@ -41,7 +41,7 @@ resource "aws_lambda_function" "worker" {
     log_group  = aws_cloudwatch_log_group.worker.name
   }
 
-  # Names, never a value: the worker reads the two keys from Parameter Store once it has claimed a job.
+  # Names, never a value: the worker reads the keys from Parameter Store once it has claimed a job.
   # How a cut runs is config/cut_worker.toml's, in the image, and no variable can change it. So there is
   # no DEBATE_ variable here, and one would be ignored.
   environment {
@@ -51,6 +51,7 @@ resource "aws_lambda_function" "worker" {
       TUB_AUDIT_LOG_GROUP                = var.audit_log_group_name
       TUB_CUT_OPENALEX_KEY_PARAMETER     = local.provider_key_names["openalex-key"]
       TUB_CUT_API_DATA_GOV_KEY_PARAMETER = local.provider_key_names["api-data-gov-key"]
+      TUB_CUT_ANTHROPIC_KEY_PARAMETER    = local.provider_key_names["anthropic-key"]
       TUB_CUT_FILES_ROOT                 = local.image_files_root
     }
   }

@@ -461,7 +461,10 @@ hosting has no such stop.
 
 - **Claude API charges** are not on the AWS bill or in any AWS alarm. Our own log estimates them; the
   Claude Console holds the real figure. The Console's own limit is $240, dev's command line
-  ([claude-api-provider.md](../runbooks/claude-api-provider.md#the-console-spend-limit)).
+  ([claude-api-provider.md](../runbooks/claude-api-provider.md#the-console-spend-limit)). The cut worker's key has a
+  workspace of its own in each environment, limited to the web's share, $10 in dev and $30 in prod, once
+  [it is set up](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14). `usage --month` shows what web cuts sent there on
+  a line of its own, outside the comparison with the AWS bill.
 - **A usage log belongs to one machine.** Calls from a second computer, or with another data folder,
   are not in it.
 - **AWS's figures** can be a day late, and use UTC months where ours use Chicago's.

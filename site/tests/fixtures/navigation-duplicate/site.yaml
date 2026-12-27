@@ -15,7 +15,12 @@ instagram:
   label: "@fixture.team on Instagram"
   externalLinkNote: opens Instagram's site
   contactHeading: Follow the team
-debaterLoginLabel: Debater login
+debaterLogin:
+  label: Debater login
+  note: for team members, opens a separate site
+  addresses:
+    dev: https://tub.dev.wfbdebate.com/
+    prod: https://tub.wfbdebate.com/
 # The same page listed twice, which would render the same link twice.
 primaryNavigation:
   - alpha

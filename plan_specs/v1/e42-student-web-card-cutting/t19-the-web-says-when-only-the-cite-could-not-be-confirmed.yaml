@@ -1,0 +1,117 @@
+# TASK v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed - When a passage held up and only its cite could not be confirmed, the web says so
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "When a passage held up and only its cite could not be confirmed, the web says so"
+spec:
+  # Filed by the PM, 2026-12-27, from the ruling on v1-e09-t71's proposal.
+  description: >-
+    When a card fails its check, a student reads "No passage held up when it was checked against
+    its article. Try another." The worker gives that reason for every card that did not verify
+    (`NO_VERIFIED_CARD` in `cut_jobs/runner.py`). When only the cite failed, it is untrue: the
+    passage matched, and the author, title, publication or date could not be confirmed. In the
+    coach's run of 32 cuts on dev on 2026-12-26, all 20 unverified cards failed on the cite
+    alone. So most students whose cut fails would read something false, and would look for a
+    better passage that they do not need.
+    **A reason of its own.** When at least one passage held up and nothing but its cite kept the
+    card from being verified, the job ends with a new code. When the passage itself failed,
+    today's code and words stay. For a sentence that tried several articles, one such article is
+    enough for the new code. The rule reads the card's own reason codes and never the text of a
+    message.
+    **The words** say that a passage was found and matched its article, that who wrote it or
+    where and when it was published could not be confirmed, so no card is shown, and that the
+    student can try another article or show the link to the coach. The session drafts them
+    within the page's own style, and the coach approves them before the merge. They name no
+    field, because a list of fields means little to a student.
+    **No unverified card is shown.** The rule that the web gives a student only a verified card
+    stays, and so do the counting of the cut and its cost.
+    **Order.** The tub is deployed before the worker, so the page knows the code before a job
+    can end with it. The runbook says so. It changes the same files as v1-e09-t70 and
+    v1-e42-t11, so it comes after the first and is not built beside the second.
+    **When.** Before the first grant to a student. v1-e42-t06 waits for it.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application.cut_jobs
+      - debate_workers
+      - debate_api
+      - packages/debate_core/tests
+      - packages/debate_workers/tests
+      - packages/debate_api/tests
+      - docs/runbooks
+      - docs/guides
+    forbidden:
+      - "An unverified card, or any part of one, shown to a student"
+      - "A cite counted as verified that was not before"
+      - "The reason read from the words of a message"
+      - "A student's sentence, a link or a person named in a log, a test or the repository"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t04-cut-pages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A job whose only failure is the cite ends with the new code, one whose passage failed
+        keeps today's, and a sentence with one article of each kind gives the new one, by tests
+        shown failing first.
+    - id: ac2
+      description: >-
+        The page shows the coach's approved words for the new code, with the accessibility
+        checks passing unedited, by tests.
+    - id: ac3
+      description: >-
+        The counting of a cut, its cost, the audit record and the rule that no unverified card
+        is stored or shown are unchanged, by tests.
+    - id: ac4
+      description: >-
+        The runbook says to deploy the tub before the worker, and one cut in dev that fails on
+        its cite alone shows the new words (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A cut whose passage matched its article but whose cite could not be confirmed ends with a
+    reason of its own, in true words.
+  goalRef:
+    name: v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
+  graph:
+    nodes:
+      - id: the-web-says-when-only-the-cite-failed
+        kind: Task
+        name: Cite not confirmed
+        description: >-
+          A cut whose passage matched its article but whose cite could not be confirmed ends
+          with a reason of its own, in true words.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cite not confirmed checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, cut]
+status:
+  phase: Pending

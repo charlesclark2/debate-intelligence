@@ -23,12 +23,13 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from typing import Final
 
 import anthropic
 import httpx2
 from botocore.exceptions import BotoCoreError
-from pydantic import JsonValue
+from pydantic import JsonValue, SecretStr
 
 from debate_core.application.errors import DomainError, ModelAccessDenied
 from debate_core.application.settings import (
@@ -53,7 +54,14 @@ from debate_core.integrations.claude_platform.router import (
 )
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 
-__all__ = ["CHECK", "CHECK_TIMEOUT_SECONDS", "ClaudeProviderFinding", "check_claude_providers"]
+__all__ = [
+    "CHECK",
+    "CHECK_TIMEOUT_SECONDS",
+    "ClaudeProviderFinding",
+    "KeyAnswer",
+    "check_claude_providers",
+    "key_answer",
+]
 
 CHECK: Final = "GET /v1/models"
 """What is sent to each configured provider: a list of models, which is not billed."""
@@ -91,6 +99,41 @@ class ClaudeProviderFinding:
 
 
 type HttpClientFactory = Callable[[], httpx2.AsyncClient]
+
+
+class KeyAnswer(StrEnum):
+    """What became of a check of one Claude API key. A word, so that no answer can hold anything else."""
+
+    ACCEPTED = "accepted"
+    REFUSED = "refused"
+    NOT_REACHED = "not-reached"
+
+
+async def key_answer(api_key: SecretStr, http: httpx2.AsyncClient) -> KeyAnswer:
+    """Whether the Claude API accepts `api_key`: one :data:`CHECK`, sent once, not billed (`v1-e42-t14`).
+
+    An answer that neither accepts nor refuses it, such as a server error, is `not-reached`: nothing is
+    known of the key.
+    """
+    client = _list_client(api_key, http)
+    try:
+        await client.models.list(limit=1, timeout=CHECK_TIMEOUT_SECONDS)
+    except anthropic.APIStatusError as error:
+        return KeyAnswer.REFUSED if error.status_code in {401, 403} else KeyAnswer.NOT_REACHED
+    except anthropic.APIError:
+        return KeyAnswer.NOT_REACHED
+    return KeyAnswer.ACCEPTED
+
+
+def _list_client(api_key: SecretStr, http: httpx2.AsyncClient) -> anthropic.AsyncAnthropic:
+    """The client of one check: sent once, to the address every anthropic_api call goes to."""
+    return anthropic.AsyncAnthropic(
+        api_key=api_key.get_secret_value(),
+        base_url=ANTHROPIC_API_URL,
+        max_retries=0,
+        timeout=CHECK_TIMEOUT_SECONDS,
+        http_client=http,
+    )
 
 
 def check_claude_providers(
@@ -134,14 +177,7 @@ async def _check_anthropic_api(settings: Settings, http: httpx2.AsyncClient) -> 
             summary="not set, so no anthropic_api route can be called",
             hint=_where_to_put_the_key(settings.environment),
         )
-    client = anthropic.AsyncAnthropic(
-        api_key=key.get_secret_value(),
-        base_url=ANTHROPIC_API_URL,
-        max_retries=0,
-        timeout=CHECK_TIMEOUT_SECONDS,
-        http_client=http,
-    )
-    return await _listed(provider, KEY_SETTING, client, accepted="the key is accepted")
+    return await _listed(provider, KEY_SETTING, _list_client(key, http), accepted="the key is accepted")
 
 
 async def _check_claude_platform_aws(

@@ -9,17 +9,19 @@
 <link rel="stylesheet" href="/static/<digest>/app.css">
 <script src="/static/<digest>/app.js" defer></script>
 </head>
-<body>
+<body class="p-landscape">
 <a class="skip-link" href="#main">Skip to the page</a>
 <header class="site-header">
-<p class="site-name"><a href="/">Team evidence search</a></p>
+<div class="bar">
+<p class="site-name"><a href="/"><img src="/static/<digest>/mark.png" width="74" height="44" alt="Whitefish Bay Debate"><span>Team evidence search</span></a></p>
 
 <nav aria-label="Your account">
 <p>Signed in as <strong>debater.one</strong>.</p>
 <ul>
 <li><a href="/">Search</a></li>
-<li><a href="/landscape">Landscape</a></li>
+<li><a href="/landscape" aria-current="page">Landscape</a></li>
 <li><a href="/account">Your account</a></li>
+<li><a href="https://example.test/">Team website</a></li>
 </ul>
 <form method="post" action="/auth/sign-out">
 <button type="submit">Sign out</button>
@@ -27,6 +29,7 @@
 </form>
 </nav>
 
+</div>
 </header>
 <section class="cart" data-tub-cart data-tub-cart-cap="8" aria-label="Download cart" hidden>
 <p><span data-tub-cart-count>No cards</span> in your download cart, up to 8.</p>
@@ -50,6 +53,12 @@
 </ul>
 </nav>
 <h1>Neither side</h1>
+<nav class="in-part" aria-label="In this part">
+<ul>
+<li><a href="#overviews">Overviews</a></li>
+<li><a href="#unclassified">Unclassified</a></li>
+</ul>
+</nav>
 <div class="landscape-body">
 <h2 id="overviews">Overviews</h2>
 <p>No overview was placed this week.</p>

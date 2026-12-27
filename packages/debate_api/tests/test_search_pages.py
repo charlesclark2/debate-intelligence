@@ -524,12 +524,18 @@ OPENCASELIST_LINK = re.compile(
 opened in a new tab with no opener and no referrer. It loads nothing."""
 
 
+TEAM_WEBSITE_LINK = '<a href="https://example.test/">'
+"""Since `v1-e39-t40`, the menu's link to the team's website, from the test's own `https://tub.example.test`."""
+
+
 def test_no_search_page_names_another_origin(every_page: dict[str, str]) -> None:
     links_out: list[str] = []
     for path, page in every_page.items():
         for tag in tags_of(page):
             if OPENCASELIST_LINK.fullmatch(tag):
                 links_out.append(path)
+                continue
+            if tag == TEAM_WEBSITE_LINK:
                 continue
             for attribute in re.findall(r'\s(?:src|href|action|data-tub-copy)="([^"]*)"', tag):
                 own = attribute.startswith("/") and not attribute.startswith("//")

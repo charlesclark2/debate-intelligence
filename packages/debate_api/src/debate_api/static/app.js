@@ -338,6 +338,14 @@
   }
   showCart();
 
+  // A landscape table wider than the screen scrolls inside the page (v1-e39-t40). It joins the Tab order
+  // only then, so that the arrow keys can reach what is out of sight.
+  for (const table of document.querySelectorAll(".landscape-body table")) {
+    if (table.scrollWidth > table.clientWidth) {
+      table.tabIndex = 0;
+    }
+  }
+
   // An earlier season's first search waits for its index (v1-e39-t18): say so while it loads.
   function sayLoading(form) {
     const season = form.querySelector("select[name=season]");

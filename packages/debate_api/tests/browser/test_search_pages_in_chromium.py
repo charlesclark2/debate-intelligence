@@ -318,6 +318,17 @@ class Pilot:
         assert self.page.evaluate("window.__violations") == [], self.page.url
         overflow = self.page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         assert overflow <= 0, (self.page.url, overflow)
+        # On a phone window.innerWidth grows with a page too wide for the screen, so the check above
+        # passed one 23 pixels too wide (v1-e39-t40). The viewport's own width does not grow, and
+        # clientWidth leaves out a scroll bar that takes room.
+        viewport = self.page.viewport_size
+        assert viewport is not None
+        wide = self.page.evaluate(
+            "(width) => document.documentElement.scrollWidth"
+            " - Math.min(width, document.documentElement.clientWidth)",
+            viewport["width"],
+        )
+        assert wide <= 0, (self.page.url, wide)
         found = Axe().run(self.page).response["violations"]
         self.page.evaluate("window.__violations = []")
         serious = [(one["id"], one["impact"]) for one in found if one["impact"] in ("serious", "critical")]

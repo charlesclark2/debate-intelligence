@@ -76,7 +76,10 @@ __all__ = [
     "InvalidModelOutput",
     "LocalStoreAccessDenied",
     "ModelAccessDenied",
+    "ModelDeclined",
     "ModelRequestRejected",
+    "ModelSpendLimitReached",
+    "ModelTimedOut",
     "ModelUnavailableError",
     "NotFound",
     "OutOfTimeError",
@@ -519,6 +522,17 @@ class InvalidModelOutput(DomainError):
         super().__init__(f"invalid output{by_model} for prompt {prompt_id}@{prompt_version}: {message}")
 
 
+class ModelDeclined(InvalidModelOutput):
+    """The provider's own safety checks declined the request, so there is no answer (`v1-e42-t14`).
+
+    To a program that does not care why, it is the unusable answer it has always been: the same error code,
+    message and problems, and the structured-output guard repairs it once. The web's cut worker does care.
+    The same model usually declines the same text again, so it ends the job there.
+    """
+
+    ERROR_CODE: ClassVar[str] = "INVALID_MODEL_OUTPUT"
+
+
 class OutOfTimeError(DomainError):
     """The time its caller allowed for a piece of work ran out: a call was not started, or was cut off.
 
@@ -540,6 +554,11 @@ class ProviderError(DomainError):
     that loses one provider reports `PARTIAL` and names the provider that dropped out rather than
     failing the whole search (architecture proposal §9).
     """
+
+    http_status: int | None = None
+    """The status the provider answered with, when the adapter says so (`v1-e42-t14`)."""
+    error_type: str | None = None
+    """The provider's own name for the error's kind, when the adapter says so. Never its message."""
 
     def __init__(self, provider: str, message: str) -> None:
         self.provider = provider
@@ -629,6 +648,16 @@ class ModelUnavailableError(ProviderUnavailable):
         super().__init__(provider, f"{model_id}: {message}")
 
 
+class ModelTimedOut(ModelUnavailableError):
+    """The model did not answer within the time its route gives a call. It may have run, and been billed.
+
+    To a program it is the same failure as its parent, so it keeps that code. A web cut tells its student
+    that it took too long (`v1-e42-t14`).
+    """
+
+    ERROR_CODE: ClassVar[str] = "PROVIDER_UNAVAILABLE"
+
+
 class ModelAccessDenied(ProviderError):
     """The model provider refused the caller: no usable credentials, or none allowed to call this model.
 
@@ -662,6 +691,17 @@ class ModelRequestRejected(ProviderError):
         self.provider_code = provider_code
         """The provider's error code for the refusal."""
         super().__init__(provider, f"{model_id}: {provider_code}: {message}")
+
+
+class ModelSpendLimitReached(ModelRequestRejected):
+    """The provider refused the request because the account may spend no more (`v1-e42-t14`).
+
+    A limit somebody set, the account's own monthly cap, or its billing. Sending it again changes nothing
+    until a person raises the limit or the month ends, so it is never retried. To a program it is the same
+    refusal as its parent, so it keeps that code.
+    """
+
+    ERROR_CODE: ClassVar[str] = "MODEL_REQUEST_REJECTED"
 
 
 # --------------------------------------------------------------------------------------------

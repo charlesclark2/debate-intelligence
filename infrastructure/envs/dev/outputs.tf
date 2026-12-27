@@ -223,7 +223,7 @@ output "tub_cut_log_group_name" {
 }
 
 output "tub_cut_provider_key_parameter_names" {
-  description = "The SecureString parameters the coach stores OpenAlex's and api.data.gov's keys in."
+  description = "The SecureString parameters the coach stores OpenAlex's, api.data.gov's and Anthropic's keys in."
   value       = module.tub_cut.provider_key_parameter_names
 }
 

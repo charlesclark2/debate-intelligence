@@ -802,7 +802,11 @@ schedule on revision 21. The read-back showed it `ENABLED`, with the command
 deployed from the same commit just before. On 2026-12-26 `v1.2.0-dev.42` (`2026.11.03-docx-9`, index format 5, the
 first image with LD's military AI topic) was pushed, registering revision 22. The format check read `OK` and
 `Download stays on`, the plan read `2 to add, 4 to change, 2 to destroy` and `PLAN OK`, and the apply put the
-schedule on revision 23. The read-back showed the schedule on the new image.
+schedule on revision 23. The read-back showed the schedule on the new image. Late the same day `v1.2.0-dev.56`
+(`2026.11.03-docx-9`, index format 5, the first image with `v1-e32-t69`'s lines on what each position argues) was
+pushed. The format check read `OK` and `Download stays on`, the plan had the same counts and
+`PLAN OK`, and the PM read it in full. The apply put the schedule on revision 25. The read-back showed it `ENABLED` on
+the new image, with its command unchanged.
 
 **The search index's format: dev's function first** (`v1-e39-t16`, `v1-e39-t33`, `v1-e39-t35`). The run's index stage builds
 dev's search index in the format its image writes, and dev's pilot function refuses an index of a

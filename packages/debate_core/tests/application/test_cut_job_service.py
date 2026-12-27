@@ -340,7 +340,7 @@ def test_web_cut_caps_are_the_environments_and_a_reservation_is_the_workers_limi
 
 
 def test_web_cut_usage_counts_a_dead_job_and_an_unknown_cost_at_the_whole_reservation(world: World) -> None:
-    world.end(world.submit(), cost=123_456)
+    world.end(world.submit(), cost=123_456, failure=CutFailure.MODEL_DECLINED)
     world.end(world.ask_again(), cost=None, failure=CutFailure.TOOK_TOO_LONG)
     world.submit(subject=OTHER)
     world.now += timedelta(days=2)
@@ -353,8 +353,9 @@ def test_web_cut_usage_counts_a_dead_job_and_an_unknown_cost_at_the_whole_reserv
             cuts=3,
             cost_microusd=123_456 + 2 * RESERVED_MICROUSD,
             at_full_price=2,
+            declined=1,
             accounts=(
-                AccountUsage(STUDENT, 2, 123_456 + RESERVED_MICROUSD, 1),
+                AccountUsage(STUDENT, 2, 123_456 + RESERVED_MICROUSD, 1, declined=1),
                 AccountUsage(OTHER, 1, RESERVED_MICROUSD, 1),
             ),
         ),

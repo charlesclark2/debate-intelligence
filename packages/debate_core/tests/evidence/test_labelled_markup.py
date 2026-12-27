@@ -11,6 +11,7 @@ out (`docs/process/working-agreements.md` section 6).
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -586,8 +587,8 @@ def test_every_labelled_markup_version_is_bound_to_a_sentence_rule_this_checkout
         if registry.get("card.markup", version).schema is LabelledMarkup
     ]
 
-    assert versions == ["2.0.0", "2.1.0", "2.2.0"]
-    assert MARKUP_SENTENCE_RULES == {"2.0.0": "1", "2.1.0": "1", "2.2.0": "1"}
+    assert versions == ["2.0.0", "2.1.0", "2.2.0", "2.3.0"]
+    assert MARKUP_SENTENCE_RULES == {"2.0.0": "1", "2.1.0": "1", "2.2.0": "1", "2.3.0": "1"}
     assert {MARKUP_SENTENCE_RULES[version] for version in versions} == {SENTENCE_RULE_VERSION}
 
 
@@ -620,6 +621,37 @@ def test_2_0_0_is_released_and_locked_and_changes_only_how_a_place_is_named(regi
         assert [line for line in kept if line not in body] == []
     body = (REPOSITORY_ROOT / "prompts/card/markup@2.0.0.md").read_text(encoding="utf-8").split("---\n", 2)[2]
     assert "offset" not in body
+
+
+def test_2_3_0_changes_only_how_much_to_underline_and_names_no_share_for_it(registry: PromptRegistry) -> None:
+    """v1-e09-t54: the highlight lines, the labels and the answer are 2.2.0's, and "around half" is gone."""
+
+    def parts(version: str) -> tuple[str, list[str], str]:
+        text = (REPOSITORY_ROOT / f"prompts/card/markup@{version}.md").read_text(encoding="utf-8")
+        before, section = text.split("---\n", 2)[2].split("How much to mark:\n")
+        lines, after = section.split("\n\n", 1)
+        return before, lines.splitlines(), after
+
+    (before, old, after), (new_before, new, new_after) = parts("2.2.0"), parts("2.3.0")
+    highlight = [line for line in old if "ighlight" in line]
+
+    assert (new_before, new_after) == (before, after)
+    assert [line for line in new if "ighlight" in line] == highlight
+    underlining = " ".join(line for line in new if "ighlight" not in line).lower()
+    assert re.findall(r"\d|%|percent|half|third|quarter|share|quota", underlining) == []
+    assert registry.get("card.markup", "2.3.0").spec.is_released
+
+
+def test_2_3_0_is_refused_before_any_call_unless_underlines_grow_to_whole_sentences(
+    registry: PromptRegistry,
+) -> None:
+    """v1-e09-t54: it tells the model that each sentence it names is underlined whole."""
+    guard = StructuredOutputGuard(ScriptedModelRouter(), registry)
+
+    with pytest.raises(ValueError, match=r"card\.markup 2\.3\.0 .* whole sentences"):
+        CardSelector(guard, markup_version="2.3.0")
+    CardSelector(guard, markup_version="2.3.0", whole_sentences=True)
+    CardSelector(guard, markup_version="2.2.0")
 
 
 def test_a_version_shown_with_another_rule_than_this_build_s_is_refused_before_any_call(

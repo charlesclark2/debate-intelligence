@@ -1597,9 +1597,10 @@ real run, in a window with no leftover `DEBATE_*` override.
 On prod, after every item of [Promoting the pilot to prod](#promoting-the-pilot-to-prod) is ticked in
 [docs/data/evidence-search-pilot.md](../data/evidence-search-pilot.md), `v1-e39-t07`'s prod removal
 exercise (item 9) and prod's suppression list (item 5) among them. Not before: the beta is the
-first time anyone but the maintainer uses prod. The coach runs it with the beta's testers, in prod
-accounts the coach made (item 12); the two debaters who used dev on 2026-10-22 get new prod accounts,
-never their dev ones.
+first time anyone but the maintainer uses prod. **Since 2026-12-26 the coach's own check comes first,** in the
+coach's prod account: rows 6 to 16. The seven debaters' accounts (item 12) follow it, once the landscape report is
+ready on prod, and rows 1 to 4 are answered as each signs in. The two debaters who used dev on 2026-10-22 get
+new prod accounts, never their dev ones.
 
 The record is counts and yes or no, never a name, a username, a screenshot with a name in it, or a
 quotation with an identity (data-use policy, E39 gate items 8 and 9). The coach keeps the screenshots;
@@ -1614,8 +1615,8 @@ the record says what they show. Each item below is one row of the beta's table i
 3. Whether the pilot's own authenticator page (`/account/authenticator`) then appeared.
 4. Whether the tester reached the search page signed in, without help.
 
-**On a real school Chromebook**, on the school's network (moved here from `v1-e39-t06`, which had no
-Chromebook on 2026-10-21):
+**On a real Chromebook** (moved here from `v1-e39-t06`, which had no Chromebook on 2026-10-21). Row 5 needs the
+school's network. During a break it waits for the first school day, and holds nothing else:
 
 5. Sign in, on the school's network. No record says that prod's
    addresses were opened on a school Chromebook before. If the page is blocked or has no styles, send [step 12](#step-12--the-web-filter-request-to-school-it)'s request.
@@ -1643,9 +1644,11 @@ beta. And the refusal lines' query from
 [What a refusal looks like in the app log](#what-a-refusal-looks-like-in-the-app-log), which should
 print nothing.
 
-**What ends the beta.** Every item answered for every tester, the problems found either fixed and
-deployed or written down as accepted by the coach, and the PM's go for the student pilot: three to
-five debaters for at least a week, whose tallies and themes the same document records.
+**What ends the beta.** Rows 6 to 16 answered, the problems found either fixed and deployed or written
+down as accepted by the coach, the seven debaters' accounts made with rows 1 to 4 answered for each,
+and the PM's go. No search-only week follows (the coach, 2026-12-26). Cutting is granted under
+`v1-e42-t06`, whose own conditions hold, and the debaters' first week is recorded there and in the same
+document.
 
 ## The managed login's asset hosts
 

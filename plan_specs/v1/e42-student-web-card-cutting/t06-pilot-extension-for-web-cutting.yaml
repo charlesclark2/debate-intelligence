@@ -1,4 +1,4 @@
-# TASK v1-e42-t06-pilot-extension-for-web-cutting - The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded
+# TASK v1-e42-t06-pilot-extension-for-web-cutting - The team's seven debaters cut cards on prod, and their first week is reviewed
 # Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,7 +12,7 @@ metadata:
     debate/release: v1.9
     debate/epic: v1-e42-student-web-card-cutting
   annotations:
-    debate/title: "The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded"
+    debate/title: "The team's seven debaters cut cards on prod, and their first week is reviewed"
 spec:
   # Filed by the PM, 2026-12-17, from the coach's approval of 2026-12-17: students cut a card in the web UI,
   # the V1.1 headline feature (project files platform/priority-audit-2026-12-16.md, V1.1 sketch).
@@ -45,6 +45,24 @@ spec:
     and through it, since 2026-12-26, for v1-e09-t63. The rest of the pilot, search, Copy
     card and download, does
     not wait for it.
+    (PM amendment 2026-12-27, the coach's choices of 2026-12-26.) **The first group is the
+    team's seven debaters.** Wherever this text says five testers, read seven debaters. Accounts
+    and grants are for all seven. No search-only week comes first: cutting may start right after
+    v1-e39-t10's check, accounts included. The caps stay as they are: 5 cuts and $1.50 a student
+    a day, $3 a day and $30 a month for the team.
+    **What was "before the whole team" is now a review after the first week.** The coach reads a
+    sample of the debaters' cards, and then three things are decided and recorded: whether
+    cutting goes on, the caps from then on, and whether a content filter is needed. Until the
+    review the seven have no filter beyond the model's own refusals, as was ruled for the five,
+    and the coach's note to the school says so. The coach can turn cutting off at any time
+    before it.
+    **The landscape report is ready first** (the coach, 2026-12-26). Ready on prod means four
+    things. One: the newest week's report and school view of each caselist that dev reports on
+    are in prod's bucket, with the line that says what each position argues. Two: prod holds
+    that same week's disclosures, so that a removal in prod reaches the school views. Three:
+    every page is inside the page budget. Four: the coach has read the pages on the live site.
+    Until the weekly run's home moves to prod, somebody publishes each new week by hand, and the
+    pages show which week they hold.
   priority: 2
   constraints:
     packages:
@@ -52,9 +70,11 @@ spec:
       - docs/runbooks
     forbidden:
       - "A real student's name, username, sentence or feedback quoted with an identity"
-      - "A grant beyond the five testers before the go"
+      - "A grant beyond the seven debaters before the review of their first week"
       # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021), Q8.
       - "Any student granted cutting in prod before the school has been told"
+      # The coach's condition, 2026-12-26.
+      - "Any student granted cutting in prod before the landscape report is ready there"
   context:
     - kind: TaskRef
       name: v1-e42-t05-web-cutting-smoke-and-dev-journey
@@ -92,10 +112,12 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The five testers' week of web cutting on prod is recorded as tallies and themes, with spend per day under the caps (operator).
+        The seven debaters' first week on prod, searching and cutting, is recorded as tallies and
+        themes, with spend per day under the caps (operator).
     - id: ac2
       description: >-
-        The go or no-go for the whole team, and its caps, is recorded.
+        The review after the first week is recorded: whether cutting goes on, the caps from then
+        on, and the decision on a content filter.
     # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
     - id: ac3
       description: >-
@@ -106,14 +128,19 @@ spec:
     # PM rulings, 2026-12-17 (v1-e42-t01, Q11 and Q12).
     - id: ac4
       description: >-
-        The coach's read of a sample of the testers' cards and the decision on a content filter for
-        the whole team are recorded, as tallies and themes (operator).
+        The coach's read of a sample of the seven debaters' cards from the first week is recorded,
+        as tallies and themes, before the review (operator).
     # PM ruling, 2026-12-25 (from v1-e42-t05, whose journey ran as the coach).
     - id: ac5
       description: >-
         Before the first grant to a student, v1-e42-t05's journey is run again in dev by a
         granted synthetic student, on the card.select version v1-e42-t11 gave the worker, and
         its costs and times replace the earlier ones (operator).
+    # The coach's condition, 2026-12-26.
+    - id: ac6
+      description: >-
+        Before the first grant to a student, the landscape report is ready on prod, by the four
+        points above, with the date and the week shown recorded (operator).
 status:
   phase: Pending
 ---
@@ -129,7 +156,7 @@ metadata:
     debate/epic: v1-e42-student-web-card-cutting
 spec:
   description: >-
-    The pilot's testers cut on prod; the decision is recorded.
+    The seven debaters cut on prod; their first week is reviewed.
   goalRef:
     name: v1-e42-t06-pilot-extension-for-web-cutting
   graph:
@@ -138,11 +165,11 @@ spec:
         kind: Task
         name: Web cutting pilot
         description: >-
-          The pilot's testers cut on prod; the decision is recorded.
+          The seven debaters cut on prod; their first week is reviewed.
         estimatedEffort: 2h
         acceptanceCriteria:
           - type: custom
             name: Pilot recorded
-            description: The coach's week of tallies and the go or no-go are in docs/data.
+            description: The first week's tallies and its review are in docs/data.
 status:
   phase: Pending

@@ -63,6 +63,20 @@ spec:
     from the CLI; docs/data/evidence-search-pilot.md records those requests as counts (asked, cut,
     days to turn around), never the sentences or names, as evidence for E42, where students cut
     their own cards (v1-e42-t06 extends this pilot to web cutting once E42 reaches prod).
+    (PM amendment 2026-12-27, the coach's choices of 2026-12-26.) **No search-only week, and
+    seven debaters.** The coach chose that students may cut as soon as the coach's own check of
+    the live site is done, without a week of search first. The coach also chose that all seven
+    debaters on the team are the first group. This replaces the five testers, the three varsity
+    and two novice, the week on search, Copy card and download only, and the go or no-go after
+    it. The coach's count of cuts made on request goes too.
+    **What stays, and in this order.** First, prod's removal exercise with a synthetic source.
+    Second, the coach's own check on prod, in the coach's account: rows 6 to 16 of the
+    checklist. Third, the landscape report is ready on prod, as v1-e42-t06 defines it, because
+    the coach wants it in place before students use the tub. Fourth, the seven accounts, handed
+    over in person. Rows 1 to 4 are recorded as each debater signs in. Row 5, the school's
+    network, is recorded on the first school day that it can be, and holds nothing else: school
+    IT has already unblocked the tub. This task closes there. The first week belongs to
+    v1-e42-t06, so that task can wait for this one.
   priority: 1
   constraints:
     # PM amendment 2026-10-21: validate-dev's wiring and its test.
@@ -102,13 +116,14 @@ spec:
         validate-dev, by the workflow's own test.
     - id: ac2
       description: >-
-        The coach's beta checklist is complete on prod and recorded (operator).
+        The coach's own check on prod is complete and recorded: prod's removal exercise and
+        rows 6 to 16 of the beta checklist (operator).
     - id: ac3
       description: >-
-        The student pilot has run for at least a week; docs/data/evidence-search-pilot.md
-        records its tallies, themes and the go or no-go. (PM amendment 2026-12-17) Five testers,
-        three varsity and two novice, on search, Copy card and download only, with the coach's
-        CLI cuts on request counted.
+        The seven debaters have prod accounts, and rows 1 to 4 of the beta checklist are
+        recorded for each, as counts and yes or no (operator). (PM amendment 2026-12-27) This
+        replaces the search-only week. The debaters' first week, its tallies and its review
+        are v1-e42-t06's.
     - id: ac4
       description: >-
         (PM amendment 2026-10-21) validate-dev's pilot smoke checks need no account and no

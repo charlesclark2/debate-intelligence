@@ -54,7 +54,7 @@ spec:
       coach can turn web cutting off, each proven by a named test.
   - id: ac3
     description: >-
-      The pilot testers' week of web cutting and the go or no-go for the whole team are recorded.
+      The seven debaters' first week of web cutting and its review are recorded.
 status:
   phase: Pending
 ---
@@ -327,9 +327,9 @@ spec:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml
     - id: t06
       kind: Task
-      name: 'The student pilot''s five testers cut cards on prod, and the go or no-go for the team is recorded'
+      name: 'The team''s seven debaters cut cards on prod, and their first week is reviewed'
       description: >-
-        The pilot's testers cut on prod; the decision is recorded.
+        The seven debaters cut on prod; their first week is reviewed.
       inputs:
         specRef: plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml
         goalRef: v1-e42-t06-pilot-extension-for-web-cutting

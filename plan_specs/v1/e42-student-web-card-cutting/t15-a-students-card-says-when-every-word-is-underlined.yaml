@@ -38,6 +38,8 @@ spec:
     **The deploys.** A tub older than the worker may meet a record it does not know, so the tub
     is deployed first and the report says what an old tub does with a new record. Both go with
     the next deploys that v1-e42-t11 needs. Web cutting stays off.
+    (PM ruling, 2026-12-27.) It merges after v1-e09-t70 and v1-e42-t14, which change the same
+    record. It may be built before them.
   priority: 2
   constraints:
     packages:

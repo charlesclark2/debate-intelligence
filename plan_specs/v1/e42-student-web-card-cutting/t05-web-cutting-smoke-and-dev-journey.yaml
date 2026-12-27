@@ -33,6 +33,11 @@ spec:
     the worker ran. On 1.1.0 its costs and times are provisional, because v1-e42-t11 changes the
     prompt; v1-e42-t06 has them measured again, by a granted synthetic student, before any
     student gets access.
+    (PM ruling, 2026-12-27.) **One journey, and it is the stricter one.** The ruling of
+    2026-12-25 had the coach run it first and a synthetic student later (v1-e42-t06, ac5). The
+    coach has since made a test cut in dev, so the journey runs once: as a granted synthetic
+    student, on the worker that v1-e42-t11 deployed in dev, with the pinned state. The same run
+    is v1-e42-t06's ac5. The account-free checks do not wait for it and may merge first.
   priority: 2
   constraints:
     packages:
@@ -56,8 +61,9 @@ spec:
         validate-dev runs the account-free web-cutting checks, by the workflow's own test.
     - id: ac2
       description: >-
-        The dev journey has run as the coach, and its counts, costs and times are recorded with
-        the card.select version they were made on (operator).
+        The dev journey has run as a granted synthetic student, on the worker v1-e42-t11
+        deployed in dev, and its counts, costs and times are recorded with the card.select
+        version they were made on (operator).
     # PM ruling, 2026-12-17 (v1-e42-t01, ADR-0021).
     - id: ac3
       description: >-

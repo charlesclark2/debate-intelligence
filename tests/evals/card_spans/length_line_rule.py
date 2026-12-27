@@ -243,7 +243,7 @@ def judge(figures: LengthLineFigures) -> tuple[Condition, ...]:
         Condition(
             "6c",
             f"All 27: precision {PRECISION:.3f} or more",
-            str(figures.precision),
+            f"{figures.precision.before:.4f} to {figures.precision.after:.4f}",
             round(figures.precision.after, 9) >= PRECISION,
         ),
         Condition(

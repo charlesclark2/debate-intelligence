@@ -6,17 +6,19 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t73-passages-far-apart-are-asked-for-once-more` |
-| Session status | PARTIAL: stage 1 passed, and stage 2 is built and waits for the operator's recording <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: stage 1 passed, stage 2 is recorded and its dev trial held, and the coach's reading is open <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 **Stage 1 passed, so stage 2 goes on.** Prod's `card.select` 1.1.0 left a gap over 5,000 characters in 11 of the coach's 50 cuts. The
 ruling needed 4.
 
-**Stage 2 is built and off everywhere.** [Its block](#stage-2-does-the-question-help) is ready for the operator, and the coach reads up to eight
-Word files after it. No model was called by this session.
+**Stage 2 is recorded, and every condition read so far holds.** The dev trial met all nine of its conditions. All eight real cuts were
+asked about, and seven second answers were kept, the dev site's long card among them. [The coach's reading](#what-the-coach-does-then) decides
+the rest: at least 6 of the 7 must be usable, the long card one of them, and none may claim what its author doesn't.
 
-* **Expected cost: about $1.20.** That is $0.20 for the dev trial and about $1.00 for the real cuts, where the ruling expected less than $1.00.
+* **It cost $1.23:** $0.18 for the dev trial and $1.05 for the real cuts.
+* **The step is off everywhere.** No model was called by this session.
 * **Nothing for prod is built.** Stage 3 waits for stage 2's result and the PM's go.
 * **The proposal below is as it was sent.** Where the ruling changed it, the ruling holds. In particular, point 9's table is wrong for the
   dev site's card, and stage 3 replaces it.
@@ -103,6 +105,28 @@ fetcher were the real ones.
 | Some answers name far-apart passages | Counted, and the ruling line changes |
 
 ## Stage 2: does the question help?
+
+**Result so far, 2026-12-27.** The operator ran the block, and it ended in SUCCESS. The dev figures were read again from the replayed reports,
+which are committed to the baselines.
+
+| | Condition | Result | Holds |
+|---|---|---|---|
+| 1 | Only `pf-033` asked about | in all 3 samples, and no other | yes |
+| 2 | The other 26 cards | no row differs | yes |
+| 3 | Every cut whole, supported and not refused | yes, in all 3 | yes |
+| 4 | `pf-033`, second answer kept | 3 of 3 | yes |
+| 5 | `pf-033`, F1 | 0.847 in each sample, from 0.218 | yes |
+| 6 | `pf-033`, the coach's underlined words inside | 1.000 in each sample | yes |
+| 7 | All 27 cards, mean F1 | 0.681 | yes |
+| 8 | All 27 cards, mean underline recall | 0.523 | yes |
+| 9 | LD, 10 cards | exactly the saved figures | yes |
+| 10 | Real cuts asked about | 8 | yes |
+| 11 | Second answer kept | 7; the other failed its checks after one repair, so its first cut stands | yes |
+| 12 | Usable | needs 6 of the 7 | open |
+| 13 | Claims what the author doesn't | needs none | open |
+| 14 | The dev site's long card | kept; needs to be usable | open |
+
+The rest of this section is as it was before the run.
 
 **What is built:**
 
@@ -455,7 +479,7 @@ If the question is built, it works on 1.2.0 with no extra code. So dev's untyped
 
 | Node | Status | Notes |
 |---|---|---|
-| `passages-far-apart-are-asked-for-once-m` | In progress | Its check passes. Stage 2's recording and stage 3 are open |
+| `passages-far-apart-are-asked-for-once-m` | In progress | Its check passes. The coach's reading and stage 3 are open |
 
 ## Acceptance criteria
 
@@ -464,7 +488,7 @@ If the question is built, it works on 1.2.0 with no extra code. So dev's untyped
 | ac1 | PASS | The proposal is above, with its counts. The PM ruled on it on 2026-12-27, and the ruling is in the spec |
 | ac2 | PASS | `test_card_select_again.py`: a gap of 5,001 is asked about once; a gap of 5,000, a single passage, near passages and a tangential answer never are. With a step that never asks, 20 of the 26 cases fail; with one that always asks, 2 fail |
 | ac3 | PASS | The same file: refused, over budget, provider down, out of time and each of the five rules keep the first cut. The whole card is compared with the first byte for byte, warning included, for an answer that is not better, refused or not given |
-| ac4 | NOT RUN | Stage 1 is recorded and passed. Stage 2 waits for the operator's recording and the coach's reading |
+| ac4 | NOT RUN | Stage 1 passed. In stage 2, conditions 1 to 11 hold (`far_passages_rule --reports …` → DEV HOLDS). Conditions 12 to 14 wait for the coach's reading |
 | ac5 | NOT RUN | Stage 3, only on the PM's go |
 | Node: far apart passages checks pass | PASS | `uv run --frozen pytest packages/debate_core/tests -k "select or joined"` → 626 passed |
 
@@ -474,6 +498,7 @@ If the question is built, it works on 1.2.0 with no extra code. So dev's untyped
 * **Setting:** `settings.py`, `card_types.py` (a comment), `cut_jobs/worker_settings.py`, and `debate_cli/container.py`.
 * **Prompt:** `prompts/card/select_again.md`, its lock entry, and `evaluation_only` in `config/promoted.yaml`.
 * **Evaluation:** `scripts/run_card_span_eval.py`, and `far_passages_rule.py` (new), `real_needs.py` (new), `runner.py` and `report.py` in `tests/evals/card_spans`.
+* **Baselines:** the dev trial's three replayed reports, dev cards only, and their entries in `test_card_span_runner.py`.
 * **Task:** its spec (two corrected facts and the ruling) and this report.
 
 ## Tests added and removed
@@ -496,7 +521,7 @@ If the question is built, it works on 1.2.0 with no extra code. So dev's untyped
 |---|---|
 | The new test files: `test_card_select_again.py`, `test_select_again_recording.py`, `test_real_needs.py` | 63 passed |
 | The changed files' tests in `debate_core` and `debate_workers`, by name | 1,456 passed. Four cases of `test_prod_routes_hold.py` failed first, because it did not know the new question follows card.select's route; it does now |
-| `test_cut_command.py`; `tests/scripts` with the container factories; the card evaluation's tests | 118, 291 and 637 passed |
+| `test_cut_command.py`; `tests/scripts` with the container factories; the card evaluation's tests | 118, 291 and 637 passed. The tests that read the committed reports were run again with the three new ones, and pass |
 | `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` | PASS |
 | `scripts/validate_specs.py`, `lock_prompts.py --check`, `check_links.py`, `check_command_blocks.py` | PASS |
 
@@ -513,13 +538,13 @@ None. The two facts in the spec that measurement did not support, LD's gaps and 
   branch now starts from them. The five first answers all say `direct`, so the counts stand.
 * The recorder and the selector measure a gap with the same code.
 * The question's answer is limited to 2,048 tokens, as the proposal said, with one repair.
-* The committed reports of the dev trial are added to the baselines after the operator's run.
+* The dev trial's reports are in the baselines. Nothing of the real cuts is: only the counts above.
 * One framework card has no copy in dev's store, so its article is fetched from its cite with the site needs.
 
 ## Operator follow-ups
 
-1. [Stage 2's block](#the-recording), from this worktree.
-2. The coach reads the second cards and fills in `answers.csv`, as in [What the coach does then](#what-the-coach-does-then).
+1. [Stage 2's block](#the-recording): done.
+2. **Open:** the coach reads the seven cards and fills in `answers.csv`, as in [What the coach does then](#what-the-coach-does-then).
 
 ## Follow-up work
 

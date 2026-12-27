@@ -6,16 +6,34 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t60-the-tag-claims-no-more-than-the-cut` |
-| Session status | PARTIAL: the need note is being built, and the question waits for the coach's reading of dev's tags <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the need note is built and ready for review. The question waits for the coach's reading of dev's tags <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The PM made this task smaller on 2026-12-26.** It builds the note that says a card proves only part of what was asked. The question that mends tags is a draft, and it is not built unless the
+**The PM made this task smaller on 2026-12-26.** It builds the note that says a card proves less than was asked for. The question that mends tags is a draft, and it is not built unless the
 coach's own marks on dev's tags call for it.
 
-* **No model was called and nothing was recorded.** No prompt, pin or route changes.
-* **[The rule for the coach's reading](#the-rule-for-the-coachs-reading-of-dev)** was committed before the page was made.
+* **The note is built.** `cut`, `search --auto-cut`, `daily --auto-cut` and `find` show it. [What it says and when](#the-note-as-built).
+* **It can be reviewed and merged on its own.** It touches no card prompt, pin or route, and no status, exit code, ranking, .docx or manifest changes.
+* **The coach has a page of 25 saved tags to mark,** outside the repository. [The rule for reading it](#the-rule-for-the-coachs-reading-of-dev) was committed first.
+* **No model was called and nothing was recorded.**
+* **Two things for the PM:** a ruling on case 2, and [one tag on the page that the coach has already seen](#the-page).
 * **The proposal below is kept as it was written.** Where it differs from [the PM's rulings](#the-pms-rulings-2026-12-26), the rulings stand.
+
+## The note, as built
+
+| `need_alignment` | On the screen | In `--json` and the saved report |
+|---|---|---|
+| Direct | Nothing | No key |
+| Partial | "This card proves only part of what you asked for. You asked for: *need*. The card's tag: *tag*." | `"need_support": {"alignment": "partial"}` |
+| Tangential | "This card is near what you asked for but does not prove it. You asked for: *need*. The card's tag: *tag*." | `"need_support": {"alignment": "tangential"}` |
+
+* **How often it would show:** on 31 of 81 of dev's saved answers and 9 of 81 of prod's, on the 27 dev cards of version 3. All 40 are partial.
+* **It is the model's opinion,** from the answer `card.select` already gives. There is no new call and no new prompt.
+* **The need is as the student typed it,** without the argument the model was asked within.
+* **A card with no evidence on it has no note.** Nothing is there to fall short.
+* **It counts as a warning,** so the three commands that cut several cards list it under the table and mark the card "see below".
+* **An auto-cut report already holds the need** at its top level, from before this task. The note adds no need and no tag to it.
 
 ## The PM's rulings, 2026-12-26
 
@@ -49,6 +67,13 @@ Fixed on 2026-12-26, before the page was made. It is read once and not changed a
 * **Each cut is shown once, with its tags under it.** Where two samples cut the same article differently, each cut is shown, because a tag is judged by its own cut.
 * **The page does not show** my sorting, the need, the card's id, or how many tags there are of each sort. The key is a separate file, opened after the marks are saved.
 * **Three marks:** "claims something the card does not argue", "right", "too weak".
+
+### The page
+
+Made after the rule was committed: 25 tags on 13 cards, with 19 cuts, because some samples cut an article differently. A repeated paragraph is grey. It is 5,900 words to read, about 25 minutes.
+
+**The coach has already seen one of the 25 tags.** I quoted it in the chat, with its source sentence, when I asked about "may" and "will". The fixed rule then picked it as one of the 8 on `pf-024`. It is not one of the
+17, so it can't help reach 9. I kept it, because the rule was committed.
 
 ### The twelve questions, answered
 
@@ -404,6 +429,8 @@ The gate already refuses a step that is pinned under `complex_reasoning` and mis
 
 ### The note `cut` shows
 
+The proposal's words. [What was built](#the-note-as-built) differs: the JSON holds only the alignment.
+
 It is shown when `need_alignment` is not direct, or when the question names an unsupported part. It is a note and never a reason. It adds nothing when the evidence is direct and no part is named.
 
 | When | Words |
@@ -453,7 +480,7 @@ In `--json`, each key is written only when there is something to say:
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-tag-claims-no-more-than-the-cut` | Not started | Waits for the ruling on the proposal |
+| `the-tag-claims-no-more-than-the-cut` | Partly done | The need note is built. The question waits for the coach's reading |
 
 ## Acceptance criteria
 
@@ -461,17 +488,31 @@ In `--json`, each key is written only when there is something to say:
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal compares the three ways, gives the counts, the rule and what the gate must show, and is ruled on | NOT RUN | The proposal is written. The ruling is the PM's |
-| ac2: a new step with tests failing first; an unusable answer leaves the first tag; no status or passage changes | NOT RUN | Nothing may be built before the ruling |
-| ac3: `cut` and `--json` say when the evidence is not direct | NOT RUN | The same, and it waits for `v1-e09-t57` |
-| ac4: the cases, the controls and dev are recorded and read once | NOT RUN | The operator records, on the PM's go |
-| Node: the tag checks pass | NOT RUN | There are no new tests yet |
+| ac1: the proposal compares the three ways, gives the counts, the rule and what the gate must show, and is ruled on | PASS | The PM ruled on 2026-12-26. [The rulings](#the-pms-rulings-2026-12-26) |
+| ac2: a new step with tests failing first; an unusable answer leaves the first tag; no status or passage changes | NOT RUN | By the PM's ruling no step is built unless the coach's reading calls for it |
+| ac3: `cut` and `--json` say when the evidence is not direct, and add nothing when it is | PASS | 8 tests failed at their assertions first, then passed. [Checks](#checks-run) |
+| ac4: the cases, the controls and dev are recorded and read once | NOT RUN | The same ruling. The coach reads saved tags first |
+| Node: the tag checks pass | PASS | The node's own command: 710 passed in 74 s |
+
+### Checks run
+
+| Check | Result |
+|---|---|
+| Red run, with the field added and nothing filling or showing it | 8 failed, each at its own assertion. The "direct" and "no evidence" cases pass before and after, since nothing is shown there |
+| 7 planted breaks | All caught. One survived at first, a tag that is not put on one line. The one-line test now covers it |
+| The affected set | `affected_tests.py --run --slow`, 310 files: 7576 passed in 442.98s (0:07:22), then the slow tests: 12 passed |
+| ruff, pyright (whole project), lint-imports, thin handlers | Clean, 0 errors, 24 contracts kept, 91 handlers in bounds |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | OK |
+| Left to CI | `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. I changed no file in either |
 
 ## Files changed
 
 <!-- Group by package or directory; one line on why each group changed. -->
 
-This report only.
+* `debate_core.application`: `CutResult.need_shortfall` carries what `card.select` answered about the need. It was dropped before.
+* `debate_cli/presenters/card_notes.py`: the note's words and its JSON key, for all four commands.
+* Tests in both packages, and the shared card with every warning.
+* `docs/guides/daily-digests.md`: one row for the note in the table of warnings.
 
 ## Tests added and removed
 
@@ -480,11 +521,15 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 7 cases in 3 tests, and 5 tests extended | 0 | About 1.4 |
 
 ## Deviations from the spec
 
-None made. Two for the PM to rule on:
+**The task is smaller than its spec,** by the PM's rulings of 2026-12-26. ac2 and ac4 still describe the question, so the spec needs the PM's amendment. I did not edit it.
+
+**`docs/guides/daily-digests.md` is outside the task's packages.** Its table lists every warning line, so it would have been wrong without the new one.
+
+From the proposal, both ruled on:
 
 * **The spec reads 20 dev cards, and version 3 has 27.** Question 5.
 * **The rule of five of six no longer fits the coach's answers.** Question 2.

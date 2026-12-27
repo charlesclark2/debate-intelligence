@@ -13,20 +13,29 @@ import pytest
 
 from debate_cli.presenters import card_notes
 from debate_core.application.card_service import CardService
-from debate_core.application.card_types import CardFailure, CardFailureReason, CutRequest, CutResult
+from debate_core.application.card_types import (
+    CardFailure,
+    CardFailureReason,
+    CutRequest,
+    CutResult,
+    NeedShortfall,
+)
 from debate_core.domain import Card, ProvenanceMode, VerificationStatus
+from debate_core.evidence.selection_contract import NeedAlignment
 from debate_core.evidence.verification_types import ReasonCode, VerificationReason, VerificationResult
 from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
 
 MISSING_WORDS: Final = "Zanzibar shipping costs"
-"""What the page shows and the card lacks: on the screen for a person, in no file and no JSON."""
+"""What the page shows and the card lacks, and part of the need: on the screen, in no file and no JSON."""
 EVERY_WARNING: Final[dict[str, Any]] = {
+    "need_shortfall": NeedShortfall(NeedAlignment.PARTIAL, f"a rise in\n{MISSING_WORDS}"),
     "characters_joined": 3200,
     "every_word_underlined": True,
     "authors_without_credentials": ("Dana Whitfield",),
     "passage": PassageCheck(missing=(MissingText(TextKind.HEADING, len(MISSING_WORDS), MISSING_WORDS),)),
 }
 EVERY_WARNING_FIELDS: Final[dict[str, Any]] = {
+    "need_support": {"alignment": "partial"},
     "characters_joined": 3200,
     "every_word_underlined": True,
     "authors_without_credentials": ["Dana Whitfield"],
@@ -37,6 +46,8 @@ EVERY_WARNING_FIELDS: Final[dict[str, Any]] = {
 }
 """Beside `card_words`, the number of words, which is each card's own."""
 WARNING_LINES: Final = (
+    "  Need: This card proves only part of what you asked for. You asked for: \u201ca rise in "
+    f"{MISSING_WORDS}\u201d. The card's tag: \u201c",
     "  Long cut: This card is ",
     "  Underlining: Every word of this card is underlined, so nothing on it says what to read.",
     "  Credentials: none were found for Dana Whitfield: no page read for this cite states one.",

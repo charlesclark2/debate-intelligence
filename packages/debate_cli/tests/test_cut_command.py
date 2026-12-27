@@ -375,6 +375,47 @@ def test_a_cut_says_it_is_long_by_what_joining_its_passages_kept_or_by_its_words
     assert script.get("card_words") == (words if says_words else None)
 
 
+@pytest.mark.parametrize(
+    ("alignment", "says"),
+    [
+        ("direct", None),
+        ("partial", "This card proves only part of what you asked for."),
+        ("tangential", "This card is near what you asked for but does not prove it."),
+    ],
+)
+def test_a_card_that_falls_short_of_its_need_says_so_on_the_screen_and_in_json_only_how(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, alignment: str, says: str | None
+) -> None:
+    """The need is shown beside the tag, each on one line and as typed. A script gets neither."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
+    selection, markup = one_paragraph_and_every_word_of_it()
+    selection["tag"] |= {"need_alignment": alignment, "text": "Revival [on loan]\ncosts elephants"}
+    markup["spans"][0]["end_offset"] = 40
+    seams.router = ScriptedModelRouter([selection, markup] * 2)
+    need = "revival [always]\n\x1b[31mcosts elephants"
+
+    person, script = (
+        cut(NEWS_URL, "--need", need, "--output", str(tmp_path / f"{as_json}.docx"), json_output=as_json)
+        for as_json in (False, True)
+    )
+
+    assert person.exit_code == script.exit_code == ExitCode.OK, person.output
+    said = (
+        f"{says} You asked for: “revival [always] [31mcosts elephants”. "
+        "The card's tag: “Revival [on loan] costs elephants”."
+    )
+    assert (said in shown(person)) is (says is not None)
+    assert ("Need" in shown(person)) is (says is not None)
+    data = envelope(script)["data"]
+    assert data["status"] == "VERIFIED"
+    assert data.get("need_support") == (None if says is None else {"alignment": alignment})
+    assert "elephants" not in json.dumps(data)
+    for as_json in (False, True):
+        path = tmp_path / f"{as_json}.docx"
+        assert "asked for" not in "\n".join(paragraph.text for paragraph in read_paragraphs(path))
+        assert not {"need_support", "need_shortfall"} & set(embedded_manifest(path)["cards"][0])
+
+
 def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(
     seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

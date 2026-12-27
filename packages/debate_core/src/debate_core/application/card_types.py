@@ -43,7 +43,11 @@ from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.domain.provenance import SourcedArtifactMetadata
 from debate_core.evidence.card_types import CardType
-from debate_core.evidence.selection_contract import GeneratedCardMarkup, GeneratedCardSelection
+from debate_core.evidence.selection_contract import (
+    GeneratedCardMarkup,
+    GeneratedCardSelection,
+    NeedAlignment,
+)
 from debate_core.evidence.verification_types import ReasonCode, VerificationResult
 from debate_core.retrieval.passage_check import PassageCheck
 
@@ -53,6 +57,7 @@ __all__ = [
     "CardSelecting",
     "CutRequest",
     "CutResult",
+    "NeedShortfall",
     "SourceNotAccessibleError",
 ]
 
@@ -128,6 +133,23 @@ class CutRequest:
 
 
 @dataclass(frozen=True, slots=True)
+class NeedShortfall:
+    """How a card falls short of the need it was cut for, as `card.select` answered (`v1-e09-t60`).
+
+    A model's opinion, for a person to weigh: it changes no status and no reason.
+    """
+
+    alignment: NeedAlignment
+    """PARTIAL or TANGENTIAL: a card that answers its need directly has no shortfall."""
+    need: str
+    """What was asked for, in the student's own words."""
+
+    def __post_init__(self) -> None:
+        if self.alignment is NeedAlignment.DIRECT:
+            raise ValueError("a card that answers its need directly has no shortfall")
+
+
+@dataclass(frozen=True, slots=True)
 class CutResult:
     """A cut card as saved, the verifier's verdict on it, its model provenance, and why it is not VERIFIED.
 
@@ -156,6 +178,10 @@ class CutResult:
     every_word_underlined: bool = False
     """Whether the card is delivered with every word underlined because the model, asked once more to choose,
     left none out (v1-e09-t58). Said beside the card: it changes no status and no reason."""
+    need_shortfall: NeedShortfall | None = None
+    """How the evidence falls short of the need, when the model that chose it said it proves only part of it
+    or is only near it (v1-e09-t60); None when it is direct or the card has no evidence. Said beside the
+    card: it changes no status and no reason."""
     passage: PassageCheck | None = None
     """What the page shows between the evidence's first and last words that the card lacks, or why nobody
     could tell (v1-e09-t44); None when no card was checked. A warning, said beside the card: it changes no

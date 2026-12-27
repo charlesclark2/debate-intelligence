@@ -92,6 +92,7 @@ under the table each of those cards is named by its rank and title, with what to
 
 | Line | What it means |
 |---|---|
+| `Need` | The model that chose the evidence says it proves only part of what you asked for, or is only near it. Compare the need with the tag. |
 | `Long cut` | The card is over 750 words, or much of it lies between the passages the model chose. A shorter cut may do. It is not a limit. |
 | `Underlining` | Every word is underlined, so nothing says what to read. Choose what you will read. |
 | `Credentials` | No page states a credential for the author it names. Look them up. |
@@ -99,7 +100,7 @@ under the table each of those cards is named by its rank and title, with what to
 
 They are the warnings `debate-research cut` gives, in the same words, and `search --auto-cut` and `find` show
 them too. A card with nothing to check has no line. The report keeps them on the card's entry, as counts and
-names. They never change which cards are cut or whether a card is VERIFIED, and they are not in the .docx.
+names, and for `Need` only `partial` or `tangential`. They never change which cards are cut or whether a card is VERIFIED, and they are not in the .docx.
 
 ### What a run cost
 

@@ -522,6 +522,42 @@ The PM decides whether they become spec changes or new tasks. -->
   prints each label's gaps at import would have caught it. It is for a task of its own.
 * **The gate's 2-point rule is narrower than the noise** between two runs of the same prompts. The rule stays (ruling 20), and `v1-e09-t63`'s proposal prices measuring the noise first.
 
+## After the last sync
+
+Done on 2026-12-26, after the PM's review, on dev at `21792cd`, with `v1-e09-t58` on dev and the promotion on `main` at `f4318db`. No model call was made. **Where this section
+differs from the text above, this section is current.**
+
+**The conflicts.** The rebase stopped twice, once in each of the two files the PM expected, and both sides are kept in each. The other 26 of the branch's 28 commits are unchanged.
+
+* **`test_card_span_runner.py`:** `v1-e09-t58`'s list of six reports and this task's two lists of three. In the repair schemas, the line with the empty value names both
+  `EVERY_WORD_ASKED_AGAIN` and `DEVS_STATE_ON_GOLDEN_3`.
+* **`card-span-committed-reports.md`:** `v1-e09-t58`'s six rows and this task's six, with every count in the text corrected.
+
+**The counts, taken from the report files.** They are the PM's, with no difference.
+
+| Count | Reports |
+|---|---|
+| All committed reports | 72: 47 reproduce and 25 are records |
+| By version of the golden set | 6 on version 3, 35 on version 2, 31 on version 1 |
+| Made since long explanations are shortened | 13: prod's promoted one, `v1-e09-t58`'s six and this task's six |
+| The 47 that reproduce, by card.select | 36 on 1.4.0, 11 on another version |
+
+**The replays:** 47 of 47 reproduce from the saved answers with `--as-recorded`. `v1-e09-t58`'s six are among them, on version 2's frozen files. The golden set is at version 3, with
+the same digests as before the sync.
+
+**The gate: version 3 with no card prompt or pin changed passes against `main` as it now is.** It failed before this promotion, because `main` still pinned card.markup 1.1.0. I ran CI's own
+command, which reads everything dev and this branch would add to `main`, and the gate's code on this branch's files alone. Both pass. The gate compares nothing, and says that no card
+change can be promoted until a baseline-only promotion moves `main`'s baseline to version 3. That is `v1-e09-t67`'s.
+
+`v1-e09-t58`'s new file under `prompts/card` is on dev and not yet on `main`. If `v1-e09-t67`'s floors travel in the same promotion as that file, the promotion needs the `coach-approved` label.
+
+| Check | Result |
+|---|---|
+| The affected set, `affected_tests.py --run --slow`, once | 198 test files, 7,026 passed and 2 expected failures in 240 s; 13 slow tests passed |
+| Left to the pull request's CI | 6 files, 29 tests: `tests/smoke` and the CLI's `bucket_mode` |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | clean; 0 errors; 24 contracts kept |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py`, `docs_index.py --check-descriptions` | OK |
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

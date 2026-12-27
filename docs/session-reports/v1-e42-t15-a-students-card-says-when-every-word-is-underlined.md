@@ -139,9 +139,16 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete, at `bcf537c`.
+
+* **The code does what the spec asks.** Whether every word is underlined is judged on the finished card, and the record keeps only a yes or a no. The length is counted when the page is opened, with the command line's own count and limit, and is in no record. An older record gives no warning about underlining and opens as before. I planted eight faults of my own, and the tests caught all eight.
+* **The words** on the page are the approved ones. The coach approved both on 2026-12-27, and the spec on dev now says so.
+* **The coach's look is done.** On 2026-12-27 the coach opened the page of three made-up cards and liked how both warnings look. I could not open that page myself: I read the template and the tests.
+* **Joined with dev.** At `0b7fc4a3`, 12,030 related tests passed and one failed: a caselist bundle test about SQLite's free pages. It fails the same way on dev without this task, on my machine only as far as I know, so it is not this task's. At `c6b91e00`, today's dev, it merges without a conflict, and 1,084 tests of the cut job, its page, the worker, the specs and the documents pass.
+* **Left to the pull request's CI:** `tests/smoke`, the CLI's `bucket_mode` tests and the browser tests, which I did not run. They must be green before the merge.
+* **The deploy order, the tub before the worker, is right.** It matches `v1-e42-t11`'s ruling. Two places still say the opposite, and `v1-e42-t11` corrects them: the promotion runbook ("Deploy the cut worker before the tub") and the trial cut's list in `cut-worker.md`. Until then, `v1-e42-t11`'s order counts: cutting off, the tub, the worker, the check, cutting on.

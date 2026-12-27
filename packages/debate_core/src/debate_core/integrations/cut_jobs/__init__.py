@@ -723,6 +723,8 @@ def _end_attributes(end: CutJobEnd) -> dict[str, Any]:
         written["failure_code"] = {"S": end.failure.value}
     if end.passage is not None:
         written["passage_check"] = _passage_attribute(end.passage)
+    if end.every_word_underlined is not None:
+        written["every_word_underlined"] = {"BOOL": end.every_word_underlined}
     return written
 
 
@@ -806,6 +808,10 @@ def _job_of(item: _Item) -> CutJob:
         failure=_failure_of(failure) if failure is not None else None,
         cost=cost,
         passage=_passage_of(item),
+        # A record older than v1-e42-t15 does not say.
+        every_word_underlined=(
+            bool(item["every_word_underlined"]["BOOL"]) if "every_word_underlined" in item else None
+        ),
         sent_to=ModelCompany(sent_to) if sent_to is not None else None,
     )
 

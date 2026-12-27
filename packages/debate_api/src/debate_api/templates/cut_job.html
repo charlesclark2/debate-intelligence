@@ -20,6 +20,8 @@
 {% for said in missing_text %}<p>{{ said }}</p>
 {% endfor %}<p>Compare the card with the article before you use it. <a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">Open the article<span class="new-tab"> (opens in a new tab)</span></a></p>
 </div>
+{% endif %}{% if every_word %}<p class="cut-warning" data-tub-every-word>{{ every_word }}</p>
+{% endif %}{% if long_card %}<p class="cut-warning" data-tub-long-card>{{ long_card }}</p>
 {% endif %}<div class="card-actions">
 <button type="button" data-tub-copy="{{ path }}/copy" aria-describedby="copy-help">Copy card</button>
 <span id="copy-help" class="copy-help">Keeps its formatting.</span>

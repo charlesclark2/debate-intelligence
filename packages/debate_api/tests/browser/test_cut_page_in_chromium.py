@@ -79,9 +79,11 @@ def test_a_student_cuts_watches_copies_and_deletes_on_the_cut_pages(
         expect(progress).to_contain_text("Checking the card's words")
 
         card = build_card(verification_status=VerificationStatus.VERIFIED)
-        cutting.end(job_id, card=card, passage=PassageCounts((MissingCount(TextKind.HEADING, 1, 30),)))
+        lacking = PassageCounts((MissingCount(TextKind.HEADING, 1, 30),))
+        cutting.end(job_id, card=card, passage=lacking, every_word_underlined=True)
         expect(page.get_by_role("heading", name=card.tag)).to_be_visible(timeout=8_000)
         expect(page.get_by_text("This card is missing 1 section heading from the article.")).to_be_visible()
+        expect(page.get_by_text("Every word of this card is underlined")).to_be_visible()
         pilot.check_page()
 
         page.get_by_role("button", name="Copy card").click()

@@ -11,11 +11,13 @@ never in the document or its manifest:
   proves only part of the need, so the note puts the need beside the tag. It is the model's opinion. The
   JSON has only that it is partial, never the need or the tag. An answer only near the need makes no card
   (`v1-e09-t70`).
-* **A long cut** (`v1-e09-t43`, `v1-e09-t57`): past :data:`LONG_CARD_WORDS` words the note says how many the
-  card has (`card_words`), for a person to choose a shorter cut. A card leaves nothing out between its first
-  and last words, so what lay between the passages the model chose is in it, and the note says how many
-  characters that is (`characters_joined`): beside the words when passages were joined with any word between
-  them, and alone past :data:`MANY_CHARACTERS_JOINED`. It is one note either way, and never a limit.
+* **A long cut** (`v1-e09-t43`, `v1-e09-t57`): past
+  :data:`~debate_core.evidence.card_length.LONG_CARD_WORDS` words the note says how many the card has
+  (`card_words`), for a person to choose a shorter cut. The count and the limit are the student's card
+  page's too (`v1-e42-t15`). A card leaves nothing out between its first and last words, so what lay between
+  the passages the model chose is in it, and the note says how many characters that is
+  (`characters_joined`): beside the words when passages were joined with any word between them, and alone
+  past :data:`MANY_CHARACTERS_JOINED`. It is one note either way, and never a limit.
 * **Every word underlined** (`v1-e09-t58`, `every_word_underlined`): nobody can read that aloud as a card,
   so a person has to choose. The card is delivered whole.
 * **More authors than credentials are looked for** (`v1-e09-t59`, `credentials_limit`): with more than
@@ -32,7 +34,6 @@ never in the document or its manifest:
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -40,10 +41,10 @@ from typing import Final
 from debate_cli.output import JsonValue
 from debate_core.application.card_types import CutResult, NeedShortfall
 from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
+from debate_core.evidence.card_length import LONG_CARD_WORDS, words_read
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, MissingText, PassageCheck, TextKind
 
 __all__ = [
-    "LONG_CARD_WORDS",
     "MANY_CHARACTERS_JOINED",
     "CardNote",
     "card_note_fields",
@@ -53,16 +54,10 @@ __all__ = [
     "on_one_line",
 ]
 
-LONG_CARD_WORDS: Final = 750
-"""A card with more words than this is said to be long: the upper end of what `card.select` is told is
-usual (v1-e09-t57, the PM's amendment of 2026-12-25)."""
-
 MANY_CHARACTERS_JOINED: Final = 3000
 """More characters than this between the passages the model chose, and the card's note says how many it
 kept, so a person can choose a shorter cut (v1-e09-t43, the PM's ruling of 2026-12-23)."""
 
-_BETWEEN_WORDS: Final = re.compile(r"\s+|\u2014|--+")
-"""What stands between two words a reader reads: a space, a line's end, an em dash, or one typed as "--"."""
 _INFORMATION: Final = frozenset({"credentials_limit", "may_be_only_an_abstract"})
 """The fields of :func:`card_note_fields` that say something and warn of nothing."""
 
@@ -161,17 +156,9 @@ def _need_note(short: NeedShortfall, tag: str) -> CardNote:
     )
 
 
-def _words_read(body: str) -> int:
-    """How many words of a card's body a person reads, underlined or not.
-
-    A dash or an ellipsis standing alone is no word, "policy\u2014which" is two, and "well-known" is one.
-    """
-    return sum(1 for word in _BETWEEN_WORDS.split(body) if any(sign.isalnum() for sign in word))
-
-
 def _long_by(result: CutResult) -> tuple[int, int]:
     """The card's words and the characters joining kept in it, each 0 when it is not worth saying."""
-    words = _words_read(result.card.evidence_text)
+    words = words_read(result.card.evidence_text)
     if words > LONG_CARD_WORDS:
         return words, result.characters_joined
     return 0, result.characters_joined if result.characters_joined > MANY_CHARACTERS_JOINED else 0

@@ -1,0 +1,130 @@
+# TASK v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid - A power or a formula in a PDF is never lost or changed without a word
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A power or a formula in a PDF is never lost or changed without a word"
+spec:
+  # Filed by the PM, 2026-12-27, from v1-e09-t75's follow-up. P2. It takes raised numbers over from
+  # v1-e09-t53.
+  description: >-
+    **Stop at a short proposal; the PM rules before any code.** v1-e09-t75 fixed this for web
+    pages. A stored card from a PDF still reads 10 to the 8th as "108", so a debater would read
+    out a wrong number. The missing-text check says only that a card from a PDF could not be
+    compared with its article, which is true of every PDF and does not point at the number.
+    **The cause, on made-up PDFs, on `d3c88192`.** The PDF library gives the small raised "8" as
+    a run of text of its own, with its own type size. Our reader keeps the size and place of a
+    line's first run only and joins the rest, so the fact that the "8" was raised is lost. Two
+    ways of raising a number came out two ways: "10 8" when the page moves the pen up, and "108"
+    when it uses the font's own rise, where only the smaller size shows it. A stacked fraction
+    came out as its parts in a row, the top against the bottom with no line between them.
+    Nothing was named in any of them.
+    **What a right text is.** As v1-e09-t75 writes it: a raised number after a number, a closing
+    bracket or a symbol reads "10^8". A number that points to a note, an ordinal's ending and a
+    lowered number are not powers. **A PDF does not say which is which,** where a web page often
+    links its notes, so "in 1998" with a small 3 after it may be a year with a note. When the
+    page does not settle it, the text stays as it is and the number is named. A formula that
+    cannot be put on one line is named with the words before it. None is guessed.
+    **The proposal gives, from the stored PDFs and at no cost and with no request:** how many
+    have a raised number after a number, how many of those are powers and how many are notes,
+    read by hand; the rule and its two kinds of error, where a note written as a power must be
+    0; how many stacked formulas there are, and whether they can be told from a heading or a
+    table; and which cards already cut have a changed number, for the coach to cut again. It
+    says what a golden card from a PDF would become. No golden snapshot is remade here.
+    **The warning.** `cut` and the web's page name the number or formula, as they do since
+    v1-e09-t75 for a web page. The rest of a PDF still cannot be compared, and the card goes on
+    saying so. The check reads the stored PDF, so it works on a card cut before this task too.
+    **Order.** After v1-e09-t75, whose way of writing and naming it shares. v1-e09-t53 changes
+    the same PDF reader and needs the same type sizes for footnotes, so the two are not built at
+    the same time, and this one goes first if both are ruled on. **v1-e42-t06 does not wait for
+    this:** a card from a PDF already tells the student to check it against the article.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.retrieval
+      - debate_core.evidence
+      - debate_core.application
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - tests/scripts
+      - scripts
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A formula guessed, or a word of ours put in the author's sentence"
+      - "A footnote's number written as a power"
+      - "A stored snapshot changed in place, or a golden snapshot remade"
+      - "A card from an older snapshot that no longer verifies"
+      - "A live request or a live model call by a session or a test"
+      - "A real PDF as a fixture; tests use made-up ones of the same shape"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the counts from the stored PDFs, the rule with its two kinds of
+        error, and what stays unclear, and is ruled on.
+    - id: ac2
+      description: >-
+        On made-up PDFs with a number raised by a move and by the font's rise, a power after
+        a number, a bracket or a symbol is written with "^", and a note's number, an
+        ordinal's ending and a lowered number are unchanged, by tests shown failing first,
+        under a new PDF extractor version.
+    - id: ac3
+      description: >-
+        An unclear raised number and a formula that cannot be written are named with the
+        words before them, in `cut` and on the web's page, also for a card from an older
+        snapshot, by tests shown failing first.
+    - id: ac4
+      description: >-
+        On the stored PDFs no note's number became a power, every older card verifies, and
+        the coach has the list of cards to cut again, kept outside the repository.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Powers and formulas in a PDF are kept as the page shows them, and one that cannot be is
+    named.
+  goalRef:
+    name: v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid
+  graph:
+    nodes:
+      - id: a-power-or-formula-in-a-pdf-is-never-ch
+        kind: Task
+        name: PDF powers and formulas
+        description: >-
+          Powers and formulas in a PDF are kept as the page shows them, and one that
+          cannot be is named.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: PDF powers and formulas checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, pdf]
+status:
+  phase: Pending

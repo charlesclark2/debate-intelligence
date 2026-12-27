@@ -298,7 +298,7 @@ provider, key or policy, and they reach the command line and web cutting togethe
 
 1. **After v1.1.0, prod's baseline moves to version 2 of the golden set,** promoted by itself
    ([below](#moving-the-baseline-to-a-new-golden-set)). **Done on 2026-12-25** (#1131). The set is at version 3 since
-   2026-12-26, so the baseline moves again, by itself, before the next card change (`v1-e09-t67`).
+   2026-12-26, and `main`'s baseline is too (`v1-e09-t67`, #1180).
 2. **card.select 1.1.1 with card.markup 2.0.0 failed the gate on 2026-12-25** (`v1-e09-t49`), and nothing is pinned.
    Held-out selection F1 fell from 0.688 to 0.600, and LD came to 0.653, under its floor of 0.66. Both are the cut's.
    Underline recall passed everywhere.
@@ -325,8 +325,8 @@ web cut with a type chosen. Every other cut keeps the untyped pin. So does a cut
 paragraph for, which for 1.4.0 is **kritik**.
 
 **What has to happen first.** The check never compares two versions of the golden set, so `main`'s baseline and floors
-have to be on the set's current version, which is version 3 since 2026-12-26. `v1-e09-t67` put version 3's baseline and
-floors on `dev`, and steps 1 and 2 are met once a promotion has taken both to `main`. In this order:
+have to be on the set's current version, which is version 3 since 2026-12-26. Version 3's baseline and
+floors are on `main` since that day (`v1-e09-t67`, #1180), which meets steps 1 and 2. In this order:
 
 1. The baseline moves to version 3, in a baseline-only promotion
    ([below](#moving-the-baseline-to-a-new-golden-set)). No typed pin may be on `dev` when that promotion is
@@ -337,7 +337,7 @@ floors on `dev`, and steps 1 and 2 are met once a promotion has taken both to `m
 
 **Then the typed report.** It is recorded on prod's routing file and at the pinned `card.markup`, and the harness
 gives each golden card its type. The recording calls the model. Nobody has recorded 1.4.0 on prod's model: expect
-about $2, which is what 1.1.0 cost there for the same 30 cards.
+about $2.40. Prod's state, on 1.1.0, cost about $2.37 for version 3's 40 cards.
 
 ```zsh
 uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 2.0.0 --model-mode record --max-cost 4 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
@@ -387,15 +387,15 @@ apply to each alone.
 
 ## Moving the baseline to a new golden set
 
-**Version 3's baseline and floors are on `dev` since 2026-12-26** (`v1-e09-t67`), so steps 1 and 2 below are done for it.
-Step 3, the promotion to `main`, is the operator's. Until it merges:
+**Done for version 3 on 2026-12-26** (`v1-e09-t67`, #1180): its baseline and floors are on `main`, so a card change can
+be promoted again. For the next version, from the merge of the new baseline into `dev` until its promotion merges:
 
-* **No card change can be promoted,** because `main`'s baseline is version 2's.
+* **No card change can be promoted,** because `main`'s baseline is the older version's.
 * **No card pin, card route or repair prompt changes on `dev`,** typed pins included. A baseline-only promotion that
   carries one fails.
 * **No further file goes under `prompts/card/`.** One beside the new floors needs the `coach-approved` label
-  ([below](#changing-thresholds-the-coach-approved-label)), even when nothing pins it. `mark_again.md` (`v1-e09-t58`) is
-  already on `dev`, so this promotion needs the label unless another has taken that file to `main` first.
+  ([below](#changing-thresholds-the-coach-approved-label)), even when nothing pins it. #1180 needed it for
+  `mark_again.md` (`v1-e09-t58`).
 
 Version 2's moved on 2026-12-25 (`v1-e09-t48`, #1131). The steps stay here for the next version.
 
@@ -470,7 +470,7 @@ These are the PM's rulings of 2026-12-03, and of 2026-12-26 for the event floors
 * **The 2-point rule can fail by chance too.** Prod's own third version 3 sample is 2.4 points under the first on held-out
   underline recall. The PM kept the rule on 2026-12-26.
 * **The floors belong to one version of the golden set,** `event_floors.golden_set_version`: version 3 on `dev`
-  since 2026-12-26, and on `main` once `v1-e09-t67`'s promotion merges. Against a report on another version the check
+  and on `main` since 2026-12-26. Against a report on another version the check
   shows them and does not apply them. It refuses a card change until `main`'s floors are the current version's. The file records the PM's ruling
   on them: `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
 * **One held-out card is a thirteenth of the macro mean.** So a 2-point drop is one card losing 0.26 F1.

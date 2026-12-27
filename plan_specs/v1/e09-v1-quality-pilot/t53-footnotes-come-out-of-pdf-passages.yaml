@@ -63,12 +63,14 @@ spec:
     at a line's end, and 1 has a power of ten printed as a plain number (10 to the 8th as "108")
     and letters broken where two were printed as one. A hyphen is kept today when the document
     cannot show which spelling is right. The proposal says how often that leaves a broken word,
-    and whether a word list may settle it. A raised number that changes a figure is the worst of
-    these, because a debater would read out a wrong number: at least it is marked. If these are
-    large, they become a task of their own with the lost spaces.
+    and whether a word list may settle it. If these are
+    large, they become a task of their own with the lost spaces. The raised number is
+    v1-e09-t77's.
     (PM amendment, 2026-12-27.) Two more PDF cards, of the four cut later that day, have
     footnotes or a journal's page footer in the text. **Raised numbers on a web page are
-    v1-e09-t75's,** and those in a PDF stay here. Both write one the same way, "10^4".
+    v1-e09-t75's, and powers and formulas in a PDF are v1-e09-t77's** (corrected 2026-12-27).
+    A footnote's own small number in a sentence stays here. This task and v1-e09-t77 both make a
+    new PDF extractor version, so their code is not written at the same time.
   priority: 2
   constraints:
     packages:

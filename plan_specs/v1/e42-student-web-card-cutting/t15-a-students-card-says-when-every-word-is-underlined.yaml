@@ -1,0 +1,120 @@
+# TASK v1-e42-t15-a-students-card-says-when-every-word-is-underlined - A student's card says when every word of it is underlined
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t15-a-students-card-says-when-every-word-is-underlined
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A student's card says when every word of it is underlined"
+spec:
+  # Filed by the PM, 2026-12-26, from v1-e09-t58's report. P2 and small, with no proposal. It is on
+  # dev before v1-e09-t68 pins the second question for prod.
+  description: >-
+    **What is missing.** A card with every word underlined tells a student nothing about what to
+    read. On the coach's command line v1-e09-t58 asks the model once more, and if every word is
+    still underlined it delivers the card whole and says so. A web job keeps no such fact: its
+    record holds the state, the cost and what may be missing from the passage, and the page
+    cannot show what the record does not have.
+    **What is built.** When a web job ends with a card, its record keeps whether every word of
+    that card is underlined, judged on the finished card by the same check as the command
+    line's. It is judged whether or not the second question was asked, so it also holds when the
+    question is off, was refused by the budget, or ran out of time. The card's page then shows
+    one plain warning beside the card. A job from before this task has no answer in its record:
+    the page shows no warning for it and never fails on it.
+    **The words** are the coach's to approve before the pull request. The draft: "Every word of
+    this card is underlined, so nothing on it shows what to read. Choose what you will read, and
+    take the underline off the rest, before you use this card in a round." The session shows the
+    coach the page with a made-up card.
+    **The card does not change.** Nothing is shortened, refused or stripped of underlining. The
+    Word file and Copy card stay the same card as each other, and the warning is on the page
+    alone, as the cite's warning is (v1-e42-t04).
+    **The deploys.** A tub older than the worker may meet a record it does not know, so the tub
+    is deployed first and the report says what an old tub does with a new record. Both go with
+    the next deploys that v1-e42-t11 needs. Web cutting stays off.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/runbooks
+    forbidden:
+      - "A card refused, shortened or stripped of underlining"
+      - "The warning put in the Word file or in what Copy card copies"
+      - "A setting, a pin, a prompt or a limit changed, or the second question turned on for the web"
+      - "Any word of the card, the article or the student's sentence added to the record or a log"
+      - "A live model call, or a deploy by a session"
+      - "The words merged before the coach has approved them"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t04-cut-pages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A web job whose finished card has every word underlined keeps that fact in its
+        record, and one with a word left bare keeps the opposite, by tests shown failing
+        first. Both hold with the second question on, off, refused by the budget and out of
+        time.
+    - id: ac2
+      description: >-
+        The card's page shows the approved warning for the first card and not for the
+        second, and a record from before this task opens as today, by tests shown failing
+        first.
+    - id: ac3
+      description: >-
+        The Word file and Copy card are the same, character for character, with and without
+        the warning, by test.
+    - id: ac4
+      description: >-
+        The coach has approved the words, and the report gives them and the date (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t15-a-students-card-says-when-every-word-is-underlined-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A web job's record keeps whether every word of its card is underlined, and the card's page
+    says so.
+  goalRef:
+    name: v1-e42-t15-a-students-card-says-when-every-word-is-underlined
+  graph:
+    nodes:
+      - id: a-students-card-says-when-every-word-is
+        kind: Task
+        name: Every word underlined, on the web
+        description: >-
+          A web job's record keeps whether every word of its card is underlined, and the
+          card's page says so.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Every word underlined, on the web checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, packages/debate_workers/tests, -k, cut and underlined]
+status:
+  phase: Pending

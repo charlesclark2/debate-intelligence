@@ -22,7 +22,7 @@ paste a key, a workspace id or an account id anywhere, and none of them goes int
 | Provider | What it needs | State |
 |---|---|---|
 | `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in `~/.debate-research/dev.env` (since v1-e05-t25), a checkout's `.env` or the environment | Working. The key (created in the Default Workspace) lives in `~/.debate-research/dev.env` since v1-e05-t25, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
-| `claude_platform_aws` | The Marketplace subscription, a workspace id, and an IAM grant to the profile | The subscription is refused at the account level ("registration incomplete or revoked" in CloudTrail; the same calls worked on 2026-10-27). A support case is open. The IAM grant and the budget alarm's Marketplace filter are follow-up work. |
+| `claude_platform_aws` | The Marketplace subscription, a workspace id, and an IAM grant to the profile | The subscription is refused at the account level ("registration incomplete or revoked" in CloudTrail; the same calls worked on 2026-10-27), and again on the coach's last try, 2026-12-26. It is not in use and nothing waits for it: the cut worker gets a Claude API key of its own (`v1-e42-t14`). The IAM grant and the budget alarm's Marketplace filter (`v1-e05-t24`) are `Blocked`. |
 
 Dev's class routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x models. Dev's card.select
 goes to Sonnet 5.5 on this provider and its card.markup to Sonnet 5.6 (v1-e09-t45), each with its repair, by routes of their own
@@ -268,7 +268,7 @@ cd ~ && debate-research doctor --claude
 
 ## Claude Platform on AWS (`claude_platform_aws`)
 
-For when the Marketplace subscription works. Until the follow-up task grants the permission set the
+For when the Marketplace subscription works. It was refused again on 2026-12-26. Until the follow-up task grants the permission set the
 service's action, calls on this provider are refused by IAM even with a working subscription.
 
 1. Subscribe to the Claude Platform on AWS listing in the AWS Marketplace from the dev account, and

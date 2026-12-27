@@ -302,8 +302,9 @@ provider, key or policy, and they reach the command line and web cutting togethe
    Held-out selection F1 fell from 0.688 to 0.600, and LD came to 0.653, under its floor of 0.66. Both are the cut's.
    Underline recall passed everywhere.
 3. **card.markup 2.0.0 is pinned by itself, on prod's own card.select 1.1.0 cuts** (`v1-e09-t55`, 2026-12-25). It
-   passed the gate on all 30 cards, the coach accepted the underlining and the PM ruled for the pin. It reaches the
-   coach's prod command line at the next promotion and build, and the cut worker at its next deploy in dev or prod.
+   passed the gate on all 30 cards, the coach accepted the underlining and the PM ruled for the pin. **On `main` since
+   2026-12-26** (#1169). It reaches the coach's prod command line at the next stable build, and the cut worker at its
+   next deploy in dev or prod.
 4. **A card.select that cuts one passage and passes on Sonnet 4.6** is looked for (`v1-e09-t56`). The cut worker, and so
    students' web cutting, waits for it (`v1-e42-t11`).
 

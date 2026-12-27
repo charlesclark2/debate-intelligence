@@ -1,0 +1,121 @@
+# TASK v1-e39-t40-the-tubs-pages-look-like-the-teams-website - The tub's pages look like the team's website
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t40-the-tubs-pages-look-like-the-teams-website
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "The tub's pages look like the team's website"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's request of that day. P3: no student's access waits
+  # for it.
+  description: >-
+    The coach tried the cut pages in dev and found the tub's pages plain but working, and would
+    like them to look more professional. This is a design pass over the whole tub: search, the
+    card and its download, the cart, the landscape pages, the cut pages, the account and sign-in
+    help pages, the coach's page, and the refusals. What a page does, says and allows does not
+    change.
+    **Stop at a proposal with pictures first.** Two or three directions, each shown as pictures
+    of the same four pages: search results, a card, a landscape report and Cut a card. Each is
+    shown at a school Chromebook's width and at a phone's. The coach picks one or a mix, and the
+    PM rules, before any page changes. The pictures use made-up cards, schools and students
+    only, and are kept outside the repository. The proposal also says what each direction adds
+    to a page's size and lists the pages in the order they would change.
+    **The team's look.** The colors, type and logo are those of wfbdebate.com, from
+    site/src/styles/tokens.css and the team's brand rules, so that a debater who comes from the
+    website sees one team. The proposal says how the tub keeps in step with those values without
+    copying them by hand. Hosted sign-in pages, which Amazon serves, are in the pictures only if
+    their look can be set with no new service and no cost.
+    **What stays as it is.** A card's own look, its underlining, bold, highlighting and sizes,
+    because it matches what is copied and downloaded. The security rules at the edge: no inline
+    style, and nothing loaded from another host. The pages still work with JavaScript off
+    wherever they do today, and by keyboard alone. Every contrast, label, focus and size check
+    that exists passes unedited, and new color pairs join them. The landscape pages stay inside
+    their page budgets, which count the frame around each page.
+    **Other tasks change these templates too,** among them v1-e32-t71, v1-e39-t39, v1-e42-t10,
+    v1-e42-t11 and v1-e42-t15. No page is restyled while one of them has it open. The work may
+    merge a few pages at a time, the shared frame and stylesheet first.
+  priority: 3
+  constraints:
+    packages:
+      - debate_api
+      - packages/debate_api/tests
+      - docs/guides
+      - docs/runbooks
+      - scripts
+      - tests/scripts
+    forbidden:
+      - "A page changed before the coach has chosen from the pictures and the PM has ruled"
+      - "A real card, school, team or student in a picture, a test or the repository"
+      - "A font, script, image or style loaded from another host, or an inline style"
+      - "The edge's content security policy loosened"
+      - "An existing accessibility, contrast or keyboard check weakened or removed"
+      - "A change to what a page shows, says or allows, or to a copied or downloaded card"
+      - "A third-party design framework"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t17-landscape-pages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal shows two or three directions as pictures of the same four pages at two
+        widths, and the coach's choice and the PM's ruling are recorded.
+    - id: ac2
+      description: >-
+        Every page of the tub uses the chosen look, with the team's colors and logo from the
+        website's own values, by a test that fails when the two differ.
+    - id: ac3
+      description: >-
+        The existing accessibility, contrast, keyboard and page budget checks pass unedited,
+        the new color pairs are in them, and at a Chromebook's and a phone's width no page
+        scrolls sideways, in the browser tests.
+    - id: ac4
+      description: >-
+        A copied and a downloaded card are byte for byte what they were, by tests.
+    - id: ac5
+      description: >-
+        The coach looks at the pages on the dev tub, on a Chromebook if one is at hand, and
+        accepts them (operator deploys the tub).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t40-the-tubs-pages-look-like-the-teams-website-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The tub's pages take the look of the team's website, in a direction the coach picks from
+    pictures.
+  goalRef:
+    name: v1-e39-t40-the-tubs-pages-look-like-the-teams-website
+  graph:
+    nodes:
+      - id: the-tubs-pages-look-like-the-teams-webs
+        kind: Task
+        name: The tub's look
+        description: >-
+          The tub's pages take the look of the team's website, in a direction the coach
+          picks from pictures.
+        estimatedEffort: 8h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The tub's look checks pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests]
+status:
+  phase: Pending

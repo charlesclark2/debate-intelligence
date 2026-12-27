@@ -41,6 +41,9 @@ spec:
     right. No card's author may get worse. If a request to cite.choose changes, the proposal
     gives the number of calls to record and their cost. Stored cards do not change until they
     are cut again.
+    (PM amendment, 2026-12-26.) **v1-e09-t71 goes first.** It decides where on a page a name
+    counts at all, in the same files. This task is then about a name in the right place that is
+    an account.
   priority: 2
   constraints:
     packages:
@@ -60,6 +63,9 @@ spec:
   context:
     - kind: TaskRef
       name: v1-e09-t59-the-right-author-is-credited
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

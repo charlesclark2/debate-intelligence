@@ -22,22 +22,31 @@ spec:
     other call stays on Bedrock, the reading of the student's sentence included, and any other
     route off Bedrock is still refused by name. While prod's file has no such route, nothing
     changes.
-    **How it signs in** is settled in order (ADR-0023, amended). Claude Platform on AWS is tried
-    once more: the worker's role gains the right to call one workspace, and no key exists. If it
-    is refused again, the fallback is a Claude API key in Parameter Store, made as v1-e42-t08's
-    two search keys are: a write-only value Terraform never reads back, stored by the coach with
-    a command that never shows it, read at the start of a job, and in no log. The proposal
-    builds for the one that is open to the account by then, and says from the documentation what
-    the AWS way needs, among it the account's sign-in federation switch and whether the call
-    leaves through the address rules of v1-e42-t07. The workspace's id and the account's stay
-    out of the repository.
+    **How it signs in: with a Claude API key** (ADR-0023; settled 2026-12-26). The coach tried
+    Claude Platform on AWS once more that day and it was refused again: "AWS account
+    registration is incomplete or revoked". So each environment's worker has a key of its own,
+    in a workspace used for web cuts alone. **It is never the key of the coach's command line.**
+    The key goes in Parameter Store as v1-e42-t08's two search keys do: a write-only value
+    Terraform never reads back, stored by the coach with a command that never shows it, read at
+    the start of a job, and in no log. The Console offers more than one kind of key. The
+    proposal says which fits a program that no one person runs, and what happens to it when a
+    person's access changes. The workspace's id and the account's stay out of the repository.
+    **The coach's steps for the key** go in docs/runbooks/cut-worker.md, one block or screen at
+    a time: dev first, and prod only when prod's worker is about to be deployed with it. In this
+    order: make the workspace; set its monthly limit, $10 in dev or $30 in prod, before any key
+    exists; raise the organization's limit in the Console by the same amount, because a
+    workspace's limit cannot raise it and today's $240 is the dev command line's alone; make the
+    key inside that workspace, because the adapter sends no workspace id; store it; check that
+    it is stored without showing it. Then how to replace the key and how to turn it off at once.
+    The coach is told what each screen should show. The Console never goes above $350, with
+    prod's command line in it too, and with the $50 for AWS that is the $400 a month
+    (v1-e05-t27).
     **Limits.** The $0.75 a cut is held before each call at the provider's list prices, by the
     budget guard's worst case, and the reservations of v1-e42-t03 are unchanged. Each
     environment has its own workspace with a monthly limit of $30 in prod and $10 in dev, set by
-    the coach. The runbook gives the steps, and says that Anthropic's limit can lag and is the
-    second stop. The proposal says where the charge shows in v1-e05-t27's report and in the AWS
-    model budget, since a charge through AWS Marketplace may not be under the services that
-    budget watches, and it changes them if a call would be missed or counted twice.
+    the coach. The runbook says that Anthropic's limit can lag and is the second stop. No AWS
+    budget sees these charges, so the proposal says how v1-e05-t27's report counts them, once
+    and beside the command line's, and changes it if one would be missed or counted twice.
     **What the student sees when it goes wrong.** Anthropic's safety checks can decline a
     request. That is an outcome of its own: the student reads in plain words that the AI
     declined this request and can try another article or sentence, or ask the coach. It is
@@ -50,17 +59,15 @@ spec:
     reads the whole request. No feedback is sent, since Anthropic keeps that for five years.
     **Anthropic's own safeguards.** Its support told the coach on 2026-12-26 that its real-time
     safeguards run on every API input and output by default, so the worker has nothing to switch
-    on. The proposal checks that this holds for the way of signing in that is used. It also said
+    on. It also said
     that no Anthropic-provided child-safety system prompt is available for API customers, so
     there is none to add and this point is closed. What protects students is what the tool
     already has: the short sentence, one public article, the checks against the article's text,
     and access the coach approves.
     **The records.** ADR-0021 (5) and (7), its permission table, docs/runbooks/cut-worker.md and
-    the comments in config/cut_worker.toml say what is then true. (Blocked, 2026-12-26.) The
-    coach approved the data-use policy's version 1.27 that day. **Blocked on the sign-in
-    alone:** until Claude Platform on AWS has been tried once more and is open, or has been
-    refused again and a Claude API key is what we use. The build does not wait for a model to
-    pass, but no route moves here.
+    the comments in config/cut_worker.toml say what is then true. **No longer blocked** (PM,
+    2026-12-26): the coach approved the data-use policy's version 1.27, and the way of signing
+    in is settled. The build does not wait for a model to pass, but no route moves here.
   priority: 2
   constraints:
     packages:
@@ -119,15 +126,14 @@ spec:
     - id: ac4
       description: >-
         The worst case of each call is held to the $0.75 at the provider's prices, by a
-        test, and the report says where the spend shows in the month's report and in the AWS
-        budget.
+        test, and the month's report counts the spend once, by a test.
     - id: ac5
       description: >-
         The PM has read dev's plan, and after the operator's apply and deploy the runbook's
         check shows that the worker can reach the workspace and that its other permissions
         are as before (operator).
 status:
-  phase: Blocked
+  phase: Pending
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

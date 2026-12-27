@@ -44,20 +44,38 @@ spec:
     miss on held-out ends this try.** It comes to the PM and the coach with its figures, and the
     same state is not recorded there again.
     (PM ruling 2026-12-26.) **Dev's figures come from v1-e09-t39, and held-out is untouched.**
-    That task records dev's state on version 3's 27 dev cards, three samples, and not on its 15
+    That task records dev's state on version 3's 27 dev cards, three samples, and not on its 14
     held-out ones. So this task's one look at held-out is unused, and nothing else records or
     scores a newer model there. The dev figures will be known when this proposal is written, and
     the proposal says so. The rule's limits therefore come from the gate and from v1-e09-t56's
     nine conditions, and not from those figures. If the candidate is exactly the state recorded
     there, its three samples are read against the committed rule and dev is not paid for again.
-    If anything in it differs, such as Sonnet 5.6 for selection or v1-e09-t58's second question,
-    what differs is recorded on dev first.
+    If anything in it differs, such as Sonnet 5.6 for selection, what differs is recorded on dev
+    first.
+    (PM ruling 2026-12-26.) **Dev's state now holds v1-e09-t58's second question,**
+    card.mark_again 1.0.0, so the lead does too, and the candidate's name says it. v1-e09-t39's
+    three dev samples were made without it. They are replayed with it on, at no cost: of their
+    81 cards only `ld-009` in sample 4 has every word underlined, and there the whole-sentence
+    step filled the cut, so the step is left off and nobody is asked. Those replays, not the
+    committed samples, are read against the rule. The proposal says plainly that Sonnet 5.6 has
+    never been asked the second question, because it has not yet needed it. On held-out the
+    check is on from the start, and the cap covers a second question and its repair. What passes
+    is pinned with it, and v1-e09-t68 brings the prompt to prod's pins.
     **Held-out waits for v1-e09-t67,** which puts prod's baseline and floors on version 3 on
     main. The gate compares nothing before that.
-    **What the recording must match.** Prod may reach Claude by a Claude API key or by Claude
-    Platform on AWS (ADR-0023, amended 2026-12-26). The proposal says whether the gate would
-    accept a report made through one for a route on the other, since the model and its name are
-    the same, and if not, records through the one the coach chose.
+    (PM ruling 2026-12-26.) **The noise is priced first.** Held-out may fall at most 2 points
+    below main's baseline, and chance alone can take more. Read against sample 1, prod's own
+    sample 3 misses held-out underline recall by about 2.5 points, with only three of the
+    held-out cards asked again. The 2-point rule and sample 1 as the baseline stand, and a miss
+    still blocks a pin: noise is no excuse after the fact. So the proposal prices measuring it
+    first, by recording prod's present state again on the ten held-out cards that have only one
+    answer, and no newer model there. It says what each result would mean for the threshold. The
+    PM rules on whether to record that, and on the threshold, before any newer model's held-out
+    card is recorded.
+    **What the recording must match.** Settled 2026-12-26: prod reaches Claude through the
+    Claude API with a key, since Claude Platform on AWS was refused again (ADR-0023). Dev's
+    routes already use the same provider, `anthropic_api`, so the recording goes through it and
+    there is one provider's report to make.
     **Cost.** A card costs about $0.06 with its underlining, so three samples of 30 cards are
     about $5.30, and more with the cards added. Dev is recorded first. The cap comes from the
     budget guard's worst case, and each step has its own go.
@@ -65,6 +83,11 @@ spec:
     command line and for the cut worker together. A pass covers the five types 1.4.0 guides. A
     kritik, or a cut with no type, would still be 1.1.0's, so students could not cut a kritik on
     the web at first (v1-e42-t04).
+    (PM amendment, 2026-12-26.) **Before the held-out recording, the PM has ruled on part 2 of
+    v1-e09-t70's proposal:** what happens when card.select says that the evidence does not
+    answer the need. If code will drop such a card, the candidate is scored with that rule on.
+    If card.select gets a new version for it, that version is in the candidate or comes after
+    it, as the PM rules. This task does not wait for v1-e09-t70's code otherwise.
   priority: 2
   constraints:
     packages:
@@ -77,7 +100,7 @@ spec:
     forbidden:
       - "Code or a recording before the PM's ruling on the proposal"
       - "A recording on golden set version 2's held-out cards"
-      - "A held-out recording before v1-e09-t67's baseline and floors are on main"
+      - "A newer model's held-out recording before v1-e09-t67's baseline and floors are on main, or before the PM's ruling on the noise and the threshold"
       - "The pass rule or the candidate changed after a recording, or a second arm tried on held-out"
       - "A held-out card's text or answer opened, or a wording written from a held-out result"
       - "A threshold, or a released prompt version, changed"
@@ -103,7 +126,8 @@ spec:
     - id: ac1
       description: >-
         The proposal names one candidate state, the pass rule, the provider the recording
-        goes through and the worst-case cost, and the PM rules before anything is recorded.
+        goes through and the worst-case cost, and prices measuring prod's own noise on
+        held-out first. The PM rules before anything is recorded.
     - id: ac2
       description: >-
         Dev is read once against the committed rule, from v1-e09-t39's samples or, where the

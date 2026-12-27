@@ -45,6 +45,10 @@ spec:
     lifts that refusal, with its test. It sets the value in config/profiles/prod.toml. If the
     settings' default moves instead, `WHOLE_SENTENCES_DEFAULT` in scripts/compare_evals.py moves
     with it.
+    (PM amendment 2026-12-26.) **The state holds the second question about a card with every
+    word underlined,** if v1-e09-t63 passed with it. v1-e09-t68 comes first, because it teaches
+    the gate and prod's pins the prompt. If its own report missed the gate on Sonnet 4.6, that
+    part still lands, and this task pins the prompt with the report that passed v1-e09-t63.
   priority: 2
   constraints:
     packages:
@@ -71,7 +75,18 @@ spec:
       name: v1-e42-t14-the-cut-worker-reaches-the-newer-model
       relation: dependsOn
     - kind: TaskRef
+      name: v1-e42-t15-a-students-card-says-when-every-word-is-underlined
+      relation: dependsOn
+    - kind: TaskRef
       name: v1-e09-t63-a-newer-models-cards-pass-for-students
+      relation: dependsOn
+    # PM ruling, 2026-12-26: the gate asks for a held-out case of each card type before a typed pin.
+    - kind: TaskRef
+      name: v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+      relation: dependsOn
+    # PM ruling, 2026-12-26: the state pinned here may hold the second question, which that task brings to prod.
+    - kind: TaskRef
+      name: v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined
       relation: dependsOn
     # PM ruling, 2026-12-26: the gate compares nothing until main is on version 3.
     - kind: TaskRef

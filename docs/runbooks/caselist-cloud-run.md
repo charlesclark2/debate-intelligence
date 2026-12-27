@@ -799,7 +799,10 @@ registering revision 20. Its digest is `sha256:12e5801c6a3b96a0eaeededf9d24557ae
 The plan read `2 to add, 4 to change, 2 to destroy` and `PLAN OK`, and the apply, with the same counts, put the
 schedule on revision 21. The read-back showed it `ENABLED`, with the command
 `["--json","caselist","pull","--scheduled"]`. The format check below was left out, because dev's function had been
-deployed from the same commit just before.
+deployed from the same commit just before. On 2026-12-26 `v1.2.0-dev.42` (`2026.11.03-docx-9`, index format 5, the
+first image with LD's military AI topic) was pushed, registering revision 22. The format check read `OK` and
+`Download stays on`, the plan read `2 to add, 4 to change, 2 to destroy` and `PLAN OK`, and the apply put the
+schedule on revision 23. The read-back showed the schedule on the new image.
 
 **The search index's format: dev's function first** (`v1-e39-t16`, `v1-e39-t33`, `v1-e39-t35`). The run's index stage builds
 dev's search index in the format its image writes, and dev's pilot function refuses an index of a
@@ -927,7 +930,8 @@ if [ "$(date +%A)" = "Wednesday" ]; then echo "STOP: it is Wednesday, the run's 
 AWS_PROFILE=debate-admin terraform -chdir=infrastructure/envs/dev output caselist_run_schedule_state
 ```
 Success looks like `Apply complete! Resources: 2 added, 4 changed, 2 destroyed.`, then `"ENABLED"`.
-One `-login-task-changed` email is expected. (Added by the PM, 2026-10-27, from `v1-e31-t31`'s
+Do not shorten the apply's output with `| tail`: Terraform prints every output after that line, so a short
+tail cuts it off (2026-12-26). One `-login-task-changed` email is expected. (Added by the PM, 2026-10-27, from `v1-e31-t31`'s
 review; the PM reads every plan before its apply.)
 
 **A parse stage refused a newer occurrence table.** When the bucket's occurrence table of a caselist

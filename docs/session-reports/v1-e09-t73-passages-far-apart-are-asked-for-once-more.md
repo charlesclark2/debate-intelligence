@@ -6,20 +6,37 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t73-passages-far-apart-are-asked-for-once-more` |
-| Session status | PARTIAL: the proposal is ruled on, and stage 1's recording waits for the operator <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: stage 1 passed, and stage 2 is built and waits for the operator's recording <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The PM accepted the proposal for a trial on dev, in three stages, on 2026-12-27.** The ruling is in the task's spec. Stage 1 counts how
-often `card.select` 1.1.0 names far-apart passages on the coach's real needs. Its recorder is built and rehearsed, and
-[the block](#stage-1-the-recording) is ready for the operator.
+**Stage 1 passed, so stage 2 goes on.** Prod's `card.select` 1.1.0 left a gap over 5,000 characters in 11 of the coach's 50 cuts. The
+ruling needed 4.
 
-* **Nothing of the step itself is built.** No prompt, selector or setting has changed.
-* **If fewer than four cuts have a gap over 5,000 characters, the task stops there,** by the ruling. The recorder prints which it is.
+**Stage 2 is built and off everywhere.** [Its block](#stage-2-does-the-question-help) is ready for the operator, and the coach reads up to eight
+Word files after it. No model was called by this session.
+
+* **Expected cost: about $1.20.** That is $0.20 for the dev trial and about $1.00 for the real cuts, where the ruling expected less than $1.00.
+* **Nothing for prod is built.** Stage 3 waits for stage 2's result and the PM's go.
 * **The proposal below is as it was sent.** Where the ruling changed it, the ruling holds. In particular, point 9's table is wrong for the
   dev site's card, and stage 3 replaces it.
 
 ## Stage 1: the recording
+
+**Result, 2026-12-27.** The operator ran the block. The counts below were made again afterwards from the saved answers, with no call.
+
+| | |
+|---|---|
+| Needs asked | 50 of 51; one article could not be fetched |
+| Answers refused, or saying the article gives no support | 0 |
+| Cuts whose answer named several passages | 24 of 50 |
+| Largest gap over 3,000 characters | 13 |
+| **Largest gap over 5,000 characters** | **11** |
+| Largest gap over 8,000 characters | 7 |
+| The dev site's long card, over 5,000 again | yes |
+| Cost | $3.64 of the $4.00 cap |
+
+**My estimate of $2.85 was too low.** It left out repairs, and 9 of the 50 answers needed one. The rest of this section is as it was before the run.
 
 **What it asks.** All 51 needs, once each: 45 from the coach's framework list and 6 from the site list. Prod's `card.select` 1.1.0 and routing
 file are used, with no card type, underlining or saved card.
@@ -84,6 +101,126 @@ fetcher were the real ones.
 | A site refuses its page | Counted as BLOCKED, and the rest go on |
 | Each call bills four times as much | The guard refuses the next call at $3.63 of $4.00, then STOP |
 | Some answers name far-apart passages | Counted, and the ruling line changes |
+
+## Stage 2: does the question help?
+
+**What is built:**
+
+* **The prompt,** `card.select_again` 1.0.0, for evaluation only. Its words are the ruled ones.
+* **The step,** in the shared selector. It runs after the first accepted answer and before the passages are joined, when the largest gap is over
+  5,000 characters. The five rules are in `far_passages.py`.
+* **The setting,** `models.card_select_again_version`. No profile sets it, prod refuses it, and the cut worker refuses it as a draft prompt.
+* **The pass rule,** in `far_passages_rule.py`. It was committed before any recording.
+* **The recorder for the real cuts,** `real_needs.py ask-again`. It saves no card to dev's store.
+
+**Which real cuts are asked about:** the first eight of the 11, in the order fixed before stage 1 was recorded. The dev site's long card is first.
+
+**The pass rule.** A miss on any line is a miss, and nothing is turned on.
+
+| | Condition | Limit |
+|---|---|---|
+| 1 | Dev cards asked about | `pf-033` in every sample, and no other |
+| 2 | The other 26 cards | the saved sample's figures exactly |
+| 3 | Every cut | one unbroken run of whole paragraphs, no unsupported text, none refused |
+| 4 | `pf-033`, second answer kept | at least 2 of 3 samples |
+| 5 | `pf-033`, F1 | mean at least 0.50, and no sample below its first cut |
+| 6 | `pf-033`, the coach's underlined words inside a kept second cut | at least 0.80 |
+| 7 | All 27 cards, mean F1 | at least 0.657 |
+| 8 | All 27 cards, mean underline recall | at least 0.514 |
+| 9 | LD, 10 cards | F1 and underline recall equal to the saved sample's exactly |
+| 10 | Real cuts asked about | at least 4 |
+| 11 | Second answer kept | at least 3 of them |
+| 12 | Kept cards the coach calls usable | at least three quarters, rounded up |
+| 13 | Kept cards that claim what the author does not | none |
+| 14 | The dev site's long card | its second card is usable |
+
+* **The other 26 dev cards come out identical by construction,** because nothing is asked about them. They prove the code and not the wording.
+* **Condition 14 is read strictly.** If the long card's second answer is not kept, there is no usable second card, so it counts as a miss.
+
+### The recording
+
+| Recording | Expected | Cap |
+|---|---|---|
+| Dev trial on `pf-033`, three samples | about $0.20 | $1.00 a sample |
+| Eight real cuts | about $1.00: questions $0.61, repairs $0.15, underlining $0.30 | $2.00 over every run together |
+
+* **The second cap** comes from the eight articles, which hold 26,921 to 132,233 characters. The guard's worst case for one call is about $0.43, and
+  a lower cap could stop the run before its last cuts. The block needs $5.00 free on dev.
+* **Expected time: 5 to 10 minutes.**
+* **If the dev trial misses, the block stops** and the real cuts are not asked about.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t73-passages-far-apart-are-asked-for-once-more
+T=${HOME}/.debate-intelligence/t73-real-needs
+G=${HOME}/.debate-intelligence/t39-golden-3/prod-state
+D=${HOME}/.debate-intelligence/t73-dev-trial
+C=${HOME}/Documents/debate/cuts/t73
+F=config/model_routing.prod.yaml
+money_left() { DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["monthly_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=float(sys.argv[1]) else "short", f"{m:.2f}")' ${1}; }
+sample() { uv run --frozen python scripts/run_card_span_eval.py --split dev --sample ${1} --select-version 1.1.0 --markup-version 2.0.0 --select-again-version 1.0.0 --routing-file ${F} --cassettes ${D}/sample-${1}/cassettes --detail ${D}/detail "${@:2}"; }
+record() {
+  local saved=(--reuse ${G}/sample-${1}/cassettes)
+  [ -d ${D}/sample-${1}/cassettes/complex_reasoning ] && saved+=(--reuse ${D}/sample-${1}/cassettes)
+  sample ${1} --model-mode record --max-cost 1.00 ${saved} && sample ${1} --reports ${D}/reports
+}
+if [ "$(date +%u)" = 3 ]; then
+  echo "STOP: no recording on a Wednesday"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell: $(env | grep -oE '^DEBATE_[A-Z_]*' | tr '\n' ' ')"
+elif [ ! -f ${T}/plan.json ] || [ ! -d ${G}/sample-3/cassettes ]; then
+  echo "STOP: stage 1's answers or prod's saved samples are not on this Mac"
+elif [ -n "$(git status --porcelain -- prompts config packages scripts tests/evals)" ]; then
+  echo "STOP: the prompt or the code has changes that are not committed"
+elif [ "$(grep -A7 '^  complex_reasoning:' ${F} | grep -cxE '    provider: bedrock|    model_id: anthropic.claude-sonnet-4-6|    max_tokens: 16384')" != 3 ] || grep -q '^prompt_routes:' ${F}; then
+  echo "STOP: ${F} does not send every card prompt to Sonnet 4.6 on Bedrock"
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then
+  echo "STOP: no AWS session for debate-dev-bedrock. Run aws sso login --sso-session debate, then paste this again"
+else
+  B=$(money_left 5.00)
+  if [ "${B%% *}" != ok ]; then
+    echo "STOP: dev has under 5.00 USD left today or this month, or its usage could not be read [${B}]"
+  else
+    echo "== ${B#* } USD left on dev"
+    if ! { record 1 && record 2 && record 3; }; then
+      echo "STOP: the dev trial did not finish, and the answers it has are kept. Paste everything above"
+    elif ! uv run --frozen python -m tests.evals.card_spans.far_passages_rule --reports ${D}/reports; then
+      echo "STOP: the dev trial missed, so the real cuts are not asked about. Paste everything above"
+    elif uv run --frozen python -m tests.evals.card_spans.real_needs ask-again ${T} --cards ${C} --max-cost 2.00; then
+      echo "SUCCESS: the dev trial held and the second cards are in ${C}. Paste everything above"
+    else
+      echo "STOP: the real cuts did not finish, and the answers they have are kept. Paste everything above"
+    fi
+  fi
+fi
+```
+
+**It worked if the last line starts with `SUCCESS`.** If it starts with `STOP`, the paid answers are kept, and the same block can be pasted again. It
+prints only counts, costs, scores and golden case ids.
+
+### What the coach does then
+
+1. Open each `card-N.docx` in `~/Documents/debate/cuts/t73/`. The sentence asked for is its heading.
+2. Answer yes or no twice for each card in `answers.csv`, in the same folder:
+   * Does it prove the sentence you asked for, with nothing essential missing?
+   * Does it claim anything the author doesn't?
+
+Most cites will carry the banner that says they are unverified. This tool reads no web page to check a cite, so the coach should judge the evidence and not the cite.
+
+The session then reads the whole rule from the saved reports and the coach's answers, at no cost.
+
+### Rehearsal
+
+The block was run with stand-ins for the model and AWS, on a copy of dev's store and of the saved answers. The selector, budget guard and usage
+log were the real ones.
+
+| Case | Result |
+|---|---|
+| A Wednesday, a `DEBATE_` override, no AWS session | STOP with its reason, and no call |
+| The model fails at the first call | STOP. Pasted again, it reuses what it has |
+| The dev trial misses a condition | STOP before any real cut is asked about |
+| The real cuts fail at the fourth call | STOP. Pasted again, it pays only for the rest and ends in SUCCESS with 8 cards |
+| Each call bills five times as much | The guard stops it at $1.30 of $2.00, then STOP |
+| Prod's saved samples replayed on this code | The committed dev rows exactly, in all three |
 
 ## The proposal
 
@@ -318,41 +455,53 @@ If the question is built, it works on 1.2.0 with no extra code. So dev's untyped
 
 | Node | Status | Notes |
 |---|---|---|
-| `passages-far-apart-are-asked-for-once-m` | Not started | Stage 2, only if stage 1 finds at least four cuts |
+| `passages-far-apart-are-asked-for-once-m` | In progress | Its check passes. Stage 2's recording and stage 3 are open |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1 | PASS | The proposal is above, with its counts. The PM ruled on it on 2026-12-27, and the ruling is in the spec |
-| ac2 | NOT RUN | Stage 2 |
-| ac3 | NOT RUN | Stage 2 |
-| ac4 | NOT RUN | Stage 1 waits for the operator's recording |
+| ac2 | PASS | `test_card_select_again.py`: a gap of 5,001 is asked about once; a gap of 5,000, a single passage, near passages and a tangential answer never are. With a step that never asks, 20 of the 26 cases fail; with one that always asks, 2 fail |
+| ac3 | PASS | The same file: refused, over budget, provider down, out of time and each of the five rules keep the first cut. The whole card is compared with the first byte for byte, warning included, for an answer that is not better, refused or not given |
+| ac4 | NOT RUN | Stage 1 is recorded and passed. Stage 2 waits for the operator's recording and the coach's reading |
 | ac5 | NOT RUN | Stage 3, only on the PM's go |
-| Node: far apart passages checks pass | NOT RUN | Stage 2 |
+| Node: far apart passages checks pass | PASS | `uv run --frozen pytest packages/debate_core/tests -k "select or joined"` → 626 passed |
 
 ## Files changed
 
-* `tests/evals/card_spans/real_needs.py` and its tests: stage 1's recorder and counter.
-* This task's spec: the two corrected facts, and the ruling.
-* This report.
+* **Step:** `far_passages.py` (new), `selection_contract.py`, `card_selection.py`, `card_service.py`, `structured_output.py` in `debate_core`.
+* **Setting:** `settings.py`, `card_types.py` (a comment), `cut_jobs/worker_settings.py`, and `debate_cli/container.py`.
+* **Prompt:** `prompts/card/select_again.md`, its lock entry, and `evaluation_only` in `config/promoted.yaml`.
+* **Evaluation:** `scripts/run_card_span_eval.py`, and `far_passages_rule.py` (new), `real_needs.py` (new), `runner.py` and `report.py` in `tests/evals/card_spans`.
+* **Task:** its spec (two corrected facts and the ruling) and this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 5 | 0 | about 4 |
+| 27 functions, 5 of them for stage 1 | 0; two were renamed and widened | about 15 |
 
-**Planted mistakes:** 5, all caught. They were a gap of exactly 5,000 counted as over, passages measured in the order the model named them, an
-unsupported need counted as a cut, a cap that forgets what earlier runs spent, and the shortest article asked first.
+**Red run:** with a stand-in for the five rules that accepts every answer, 6 cases failed, each for its own rule.
+
+**Planted mistakes:** 5 in stage 1 and 15 in stage 2, all caught. Stage 2's were:
+
+* **The distance:** exactly 5,000 counted as far, a gap measured with its blank lines, and a tangential answer asked about.
+* **The five rules:** any gap refuses the answer, equal support refused, and two touching passages kept.
+* **The first cut:** lost when the second answer is refused.
+* **What is recorded:** a kept call missing from the card, the prod manifest naming the calls, and the route's own token limit used for the question.
+* **The recording and the rule:** a refused question scored, the coach's share rounded down, the coach's sheet overwritten, nine cuts asked about, and stage 1's cost charged to stage 2's cap.
 
 | Command | Result |
 |---|---|
-| `pytest tests/evals/card_spans/test_real_needs.py` | 5 passed |
+| The new test files: `test_card_select_again.py`, `test_select_again_recording.py`, `test_real_needs.py` | 63 passed |
+| The changed files' tests in `debate_core` and `debate_workers`, by name | 1,456 passed. Four cases of `test_prod_routes_hold.py` failed first, because it did not know the new question follows card.select's route; it does now |
+| `test_cut_command.py`; `tests/scripts` with the container factories; the card evaluation's tests | 118, 291 and 637 passed |
 | `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` | PASS |
-| `scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py` | PASS |
+| `scripts/validate_specs.py`, `lock_prompts.py --check`, `check_links.py`, `check_command_blocks.py` | PASS |
 
-The affected set is not run yet. It runs once, before the final report.
+**Left to the pull request's CI:** the affected set. The change to `settings.py` reaches every test file, 965 of 965, so agreement 10 says to run
+nothing more here. `tests/smoke` and the CLI's `bucket_mode` tests are left to it too.
 
 ## Deviations from the spec
 
@@ -362,12 +511,15 @@ None. The two facts in the spec that measurement did not support, LD's gaps and 
 
 * The proposal's counts were made by replaying saved answers through the selector. v1-e09-t70 and v1-e09-t71 reached dev since, and the
   branch now starts from them. The five first answers all say `direct`, so the counts stand.
-* The recorder keeps to `tests/evals`, so nothing a user runs has changed. If stage 2 goes on, its measure of a gap moves into the selector's code, and both use the one.
+* The recorder and the selector measure a gap with the same code.
+* The question's answer is limited to 2,048 tokens, as the proposal said, with one repair.
+* The committed reports of the dev trial are added to the baselines after the operator's run.
 * One framework card has no copy in dev's store, so its article is fetched from its cite with the site needs.
 
 ## Operator follow-ups
 
-[Stage 1's block](#stage-1-the-recording), from this worktree.
+1. [Stage 2's block](#the-recording), from this worktree.
+2. The coach reads the second cards and fills in `answers.csv`, as in [What the coach does then](#what-the-coach-does-then).
 
 ## Follow-up work
 

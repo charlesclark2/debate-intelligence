@@ -1015,8 +1015,12 @@ Success looks like `Anthropic accepts the key debate-dev-tub-cut reads.` The oth
 | `cannot check the key` | The worker's image is older than `v1-e42-t14`. Deploy it |
 
 It shows that the permission, the network and the key work. It does not show that a cut works, or that money is left: a
-[trial cut](#a-trial-cut-in-dev) does, once a route is Anthropic's. **Send the PM that line,** and record it in
-[What to record](#what-to-record).
+[trial cut](#a-trial-cut-in-dev) does, once a route is Anthropic's.
+
+**Then see that the worker's other permissions are as they were.** Paste [the role check](#step-7--read-it-back), the block that
+ends `check_cut_worker_roles dev`, again. Success looks like sixteen lines that start `ok`.
+
+**Send the PM the key check's line and the count of `ok` lines,** and record them in [What to record](#what-to-record).
 
 ### Prod: the plan and the apply
 
@@ -1101,7 +1105,8 @@ Where: `$MAIN_WT`
 cd "$MAIN_WT"
 scripts/tub_cut_deploy.sh prod --check-anthropic-key
 ```
-Success looks like `Anthropic accepts the key debate-prod-tub-cut reads.` Send the PM that line.
+Success looks like `Anthropic accepts the key debate-prod-tub-cut reads.` Then paste [prod's role check](#prod), the block that
+ends `check_cut_worker_roles prod`, again: sixteen `ok` lines. Send the PM both.
 
 ### Replace the key
 
@@ -1350,7 +1355,7 @@ This image holds `v1-e42-t03`, so it settles its jobs and reads the switch. It d
 For `v1-e42-t09`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line,
 and the read-back's three lines. Before cutting is turned on: the commit the worker runs, and the check's two `OK:` lines.
 For `v1-e42-t14`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line, that the two
-limits were set before the key, the key's version, and the check's line. No key, no id and no length.
+limits were set before the key, the key's version, the check's line, and the count of `ok` lines. No key, no id and no length.
 For `v1-e42-t04`, in dev: the date, the plan's `Plan:` line and who read it, the apply's last line, the count of `ok` lines, the
 commits the worker and the tub run, and the trial cut's cost, its `THERE:` line and its `GONE:` line.
 

@@ -6,51 +6,74 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t14-the-cut-worker-reaches-the-newer-model.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t14-the-cut-worker-reaches-the-newer-model.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t14-the-cut-worker-reaches-the-newer-model` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling |
+| Session status | PARTIAL: built and tested. `ac5` is the operator's, so the task stays `InProgress` |
 
 ## Summary
 
-**This is the proposal the spec asks for, and nothing else.** No code, infrastructure, key, model call or deploy has
-been made. Building starts after the PM rules on the questions below.
+**The cut worker can now send the card prompts to Claude through Anthropic, and nothing has moved.** Every route in prod's file
+is still Bedrock's. While that is so, the worker never asks for the new key, and a cut costs and does what it did before.
+Cutting stays off. No key, Console change, plan, apply, deploy or model call was made.
 
-The design is small: prod's routing file may send `card.select` and `card.markup` to Claude through Anthropic, the
-worker refuses everything else twice, and today's routes run exactly as now with no key stored.
+What it does, once a later routing file names Anthropic:
 
-What the PM should look at first:
+* `card.select`, `card.markup`, `card.mark_again` and their repairs may go there. Anything else off Bedrock stops the worker from
+  starting, and a call that slips past that is refused before it is sent.
+* A call that fails there ends the job with a message of its own. No other article is started, and nothing goes to another
+  model or provider.
+* The month's report shows what went to Anthropic on a line of its own, outside the comparison with the AWS bill.
 
-1. **Anthropic reports a spend limit we set as HTTP 400, not 429.** Our adapter and runbook expect 429, so today it
-   would look like a rejected request. Section 5 says how the worker recognises it.
-2. **The key should be a service account's**, limited to one workspace. It keeps working when a person leaves.
-3. **The tub is deployed before the worker.** A tub that meets an outcome code it does not know breaks that student's
-   whole "Cut a card" page for up to seven days.
-4. **The month's report would hide some spending** if web cuts leave Bedrock and nothing else changes. Section 4 has
-   the fix.
-5. **The spec's package list is too short** for this work (Deviations).
+The coach's steps for the key are in [the runbook](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14). `ac1` to `ac4` pass.
+`ac5` waits for dev's plan, apply, key and check.
 
-## Already ruled
+**For the PM to look at first:** [what I did differently](#done-differently-from-the-proposal), and the open row in
+`docs/runbooks/dev-to-main-promotion.md` for prod's `v1-e42-t09` apply. That row expects 1 to add and 4 to change, which holds
+only if it is applied from a `main` that does not have this task yet. I left it for the PM.
 
-* `card.mark_again` and its repair are among the calls that may go to Anthropic (PM, relayed 2026-12-26).
-* One promotion may carry this task and `v1-e42-t13`.
-* This task merges after `v1-e09-t70` and before `v1-e42-t15`.
+## The PM's rulings, 2026-12-26, and where each is built
 
-## Questions for the PM
-
-| Question | Recommendation |
+| Ruling | Where |
 |---|---|
-| **The key's kind and life.** Service account, personal or workspace key? With an expiry or without? | A service account key for one workspace, with **Never** as its expiry, replaced each summer. An expiry date would stop cutting on that day. |
-| **Two new outcome codes?** `MODEL_LIMIT_REACHED` (Anthropic's spend limit) and `MODEL_NOT_SET_UP` (no key, placeholder or refused key) | Yes. In both, trying again does not help and the coach has to act, which no message says today. |
-| **Recognising our own spend limit.** Anthropic gives it no error code. May the worker compare the start of the error's message? | Yes, for this one choice of words. If Anthropic rewords it, the job still ends, unsent elsewhere, as `MODEL_UNAVAILABLE`. |
-| **A timeout's code.** `TOOK_TOO_LONG` or `MODEL_UNAVAILABLE`? | `TOOK_TOO_LONG`. It exists, and its words are true. |
-| **A declined request's count.** Does the cut count? | Yes, at its real cost, which is `v1-e42-t03`'s rule as it stands. |
-| **A refused key after the sentence was read.** The reading on Bedrock was paid for, so `v1-e42-t03`'s rule counts the cut. Keep that? | Yes. The check in section 8 finds a bad key before a student does. |
-| **An unknown outcome code on the tub.** Read it as `INTERNAL_ERROR` from now on? | Yes, unless `v1-e09-t70` has already done it. The next new code then breaks no page. |
-| **A key check that costs nothing,** run in the deployed worker? | Yes. The read-back never reads a key, so without this `ac5` needs a paid cut. |
-| **One Terraform plan for prod,** with `v1-e42-t09`'s waiting half? | Yes: 2 to add, 6 to change, 0 to destroy, each line checked by name. |
-| **The month's report.** Keep Anthropic's part of web cuts in the tallies and out of the AWS comparison? | Yes. |
-| **The dev command line's $240.** Put it on the Default Workspace before the organization's limit rises? | Yes, if the Console shows that the $240 is the organization's. Otherwise dev's command line could spend the web's share too. |
-| **Spec changes** listed under Deviations | Approve them before the build starts. |
+| `card.mark_again` and its repair are among the allowed calls | `application/cut_jobs/allowed_calls.py`, and the start-up check in `debate_workers/container.py` |
+| 1. A service account key, one workspace, expiry Never, replaced each summer. Stop if the Console does not offer Never | The runbook, dev's steps 5 and 6, and "Replace the key" |
+| 2. Two new codes, `MODEL_LIMIT_REACHED` and `MODEL_NOT_SET_UP` | `application/cut_jobs/record.py` |
+| 3. Our spend limit is recognised by HTTP 400, `invalid_request_error` and a message that starts "You have reached your specified", all three, in one place | `_is_spent_limit` in `integrations/claude_platform/failures.py` |
+| Any other refused request (400, 404, 413) ends the job as `MODEL_UNAVAILABLE`. The log holds the status and the type only | `WatchedModel` in `application/cut_jobs/limits.py` |
+| A 429 with `enforced_spend_limit_reached` in `error.details.error_code` is not sent again | `is_retried` in `failures.py` |
+| 4. A timeout ends as `TOOK_TOO_LONG` | `limits.py` |
+| 5. A decline counts, and is never sent again or repaired | `limits.py` and `spending.py` |
+| 6. A key refused after the reading: the cut counts | `spending.py`, as `v1-e42-t03` has it |
+| 7. The tub reads an unknown code as `INTERNAL_ERROR` | `_failure_of` in `integrations/cut_jobs` |
+| 8. The key check answers with one of four fixed words | `check_anthropic_key` in `container.py`, and `scripts/tub_cut_deploy.sh --check-anthropic-key` |
+| 9. One plan for prod: exactly the eight lines or exactly the three | `cutting_access_plan` in the runbook |
+| 10. Anthropic's part of web cuts on its own line | `application/month_spending.py` and the CLI's presenter |
+| 11. Dev's $240 goes on the workspace its command-line key belongs to, before the organization's limit rises | The runbook, dev's steps 3 and 4 |
+| 12. The wider list of packages. ADR-0023 is left alone, and only the phase changes in the spec | Deviations |
+| The student's words: version A for all six | `record.py`. The two new sentences wait for Charlie's word, and each is one line |
 
-The coach also picks one of two wordings for each message in section 5.
+**The merge order changed too.** This task no longer waits for `v1-e09-t70`: whichever finishes first merges first. It still
+merges before `v1-e42-t15` and `v1-e42-t13`.
+
+## Done differently from the proposal
+
+1. **A job that is still running, or whose cost is unknown, counts as Anthropic's in full.** The tub reserves the whole $0.75 as
+   Anthropic's when it has told the student that the text goes there, and the job's end replaces that with the real part. An
+   unknown cost therefore includes the sentence's reading on Bedrock, a fraction of a cent. It can only overstate Anthropic's
+   line.
+2. **A declined cut counts even if its cost were $0.** The proposal said "at its real cost". Without this, a decline priced at
+   nothing would be given back, against ruling 5.
+3. **If the second question fails and the first card did not verify, the job ends** with that failure, and no other article is
+   started. If the first card did verify, it is kept, as `v1-e09-t58` rules.
+4. **The rule for each call has a module of its own** in `debate_core`, so it is tested without the worker.
+5. **The runbook reuses `v1-e42-t09`'s two functions.** Dev's plan now expects only the key's three lines, because `v1-e42-t09`
+   is applied there. Dev's plan and apply blocks moved to the key's section.
+6. **`store_cut_worker_key` refuses two mistakes for this key:** something that does not start as a Claude key does, and the key
+   the coach's own command line uses.
+7. **One correction outside the task's words.** `claude-api-provider.md` said that the key goes out in `x-api-key`. The SDK we
+   have, 2.20.0, sends it in `Authorization`, and a test here reads it there.
+
+# The proposal, as ruled
+
+What follows is the proposal the PM ruled on, with the rulings written in. Section 8's steps are now in the runbook.
 
 ## 1. The calls the worker may send, and where that is checked
 
@@ -168,6 +191,7 @@ second question about a card already cut, the first card is kept and the job end
 | A spend limit we set at Anthropic | HTTP 400, message starts "You have reached your specified" | `MODEL_LIMIT_REACHED` (new) | Given back at $0; otherwise counts at its real cost |
 | The account's own monthly cap, or a billing problem | HTTP 429 with code `enforced_spend_limit_reached`, or 402 | `MODEL_LIMIT_REACHED` | The same |
 | Rate limit | Any other 429 | `MODEL_UNAVAILABLE` (exists) | The same |
+| Any other refused request (added by the PM) | HTTP 400, 404, 413 and the like | `MODEL_UNAVAILABLE` | The same. Not sent again, not repaired |
 | Outage | HTTP 500 and above, or no connection | `MODEL_UNAVAILABLE` | Cost unknown: the cut and the whole $0.75 are kept |
 | Timeout | No answer within the call's time | `TOOK_TOO_LONG` (exists) | Cost unknown: the cut and the whole $0.75 are kept |
 | Bad key | HTTP 401 or 403 | `MODEL_NOT_SET_UP` (new) | Given back at $0; otherwise counts at its real cost |
@@ -176,7 +200,7 @@ second question about a card already cut, the first card is kept and the job end
 each account's cuts and dollars as now, and gains one number, **declined**. It never shows the sentence, the category or
 Anthropic's explanation, and none of the three is stored.
 
-**Two versions of the student's words.** Version A is on the page already where the code exists.
+**Two versions of the student's words.** The PM chose version A for all six. It is on the page already where the code existed.
 
 | Code | Version A | Version B |
 |---|---|---|
@@ -190,8 +214,7 @@ Anthropic's explanation, and none of the three is stored.
 **Notes on the table:**
 
 * **A decline is asked twice today.** The adapter reports it as a bad answer, so the guard sends the same text again as a
-  repair. Anthropic says that the same model usually declines again. The adapter will mark a decline, and the worker will
-  stop on it. The wording inside today's error does not change, because recorded runs depend on it. The command line and
+  repair. Anthropic says that the same model usually declines again. The adapter marks a decline, and the worker stops on it. The wording inside today's error does not change, because recorded runs depend on it. The command line and
   the evaluations keep their behaviour.
 * **A decline may cost nothing, and we count it anyway.** [Some categories are not billed before any
   output](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/pricing), but the answer does not
@@ -254,71 +277,13 @@ network's edge:
 
 ## 8. The coach's steps for the key
 
-**Nothing here is to be run now.** These become a section of `docs/runbooks/cut-worker.md`, one screen or block at a time.
-Dev comes first. Prod's are done only when prod's worker is about to be deployed with the key.
-
-**Dev:**
-
-1. **Make the workspace.** Console, [Workspaces](https://platform.claude.com/settings/workspaces). Create `web-cuts-dev`.
-   *It shows* the new name in the list.
-2. **Set its limit before any key exists.** [Spend limits](https://platform.claude.com/spending/spend-limits), under
-   **Workspace limits**: choose `web-cuts-dev`, **Set limit**, $10. *It shows* a monthly spend limit of $10.
-3. **Look at where the $240 is,** on the same page. If it is the organization's, choose the Default Workspace first and
-   set $240 there. *It shows* $240 beside the Default Workspace. Anthropic notes that a limit there may not stop use from
-   the Console itself.
-4. **Raise the organization's limit** with **Adjust limit**, from $240 to $250. *It shows* $250. If the page refuses, the
-   account's own cap is lower: stop and tell the PM.
-5. **Make the service account.** [Service accounts](https://platform.claude.com/keys/service-accounts): create
-   `cut-worker-dev`, then **Add to workspace**, `web-cuts-dev`, as a Workspace Developer. *It shows* the workspace on the
-   account.
-6. **Make the key.** [API keys](https://platform.claude.com/keys/api-keys), **Create key**, and **Somewhere else** if it
-   first offers other ways. Expires: **Never**. Linked account: `cut-worker-dev`. Scope: `web-cuts-dev`. *It shows* the
-   key once. Copy it, and leave the window open until the next step says `2`.
-7. **Store it.** The function hides what is pasted. It gains two refusals for this key: one that does not start as a
-   Claude key does, and one that is already in `dev.env` or `prod.env` on this Mac.
-
-   ```bash
-   store_cut_worker_key dev anthropic-key
-   ```
-   *It shows* `2`.
-8. **Clear the clipboard.**
-
-   ```bash
-   pbcopy < /dev/null
-   ```
-   *It shows* nothing.
-9. **Check that it is stored, without showing it.** The block for the two search keys, with this name added. *It shows*
-   the parameter's name, `2`, `False` and the key's length.
-10. **Check it from the worker,** once dev's worker is this build.
-
-    ```bash
-    scripts/tub_cut_deploy.sh dev --check-anthropic-key
-    ```
-    *It shows* `{"anthropic": "accepted"}`. The other answers are `no-key`, `refused` and `not-reached`.
-
-**The check** sends the worker `{"check": "anthropic-key"}`. The worker reads its own key and asks Anthropic for its list
-of models, which is not billed and holds none of our text. It proves that the parameter, the permission, the network and
-the key work. The API keys page shows which workspace the key belongs to. The check does not prove that a cut works or
-that money is left; a trial cut in dev does.
-
-**Prod** is the same with `prod`, `web-cuts-prod` and `cut-worker-prod`. The workspace's limit is $30, and the
-organization's rises by $30, from $250 to $280. `v1-e42-t13` adds prod's command line and its $70 later, to $350 at most.
-
-**Replace a key.** Make a second key as in step 6 and store it as in step 7 (*it shows* the next number). Run the check in
-step 10. Then **Disable** the old key in the Console, run the check again, and **Delete** the old key. Jobs read the key
-when they start, so nothing is deployed.
-
-**Turn it off at once.** Two steps, in this order. The first stops new cuts. The second stops a running one at its next
-call.
-
-```bash
-uv run debate-research tub cutting off --env dev
-```
-*It shows* `Cutting is off in dev.` and what that stops. Then **Disable** the key on the API keys page. **Re-enable** undoes it.
+They are in [the runbook](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14), for dev and then for prod, with what each step
+shows, how to replace the key and how to turn it off at once. Rulings 1 and 11 changed steps 3 and 6.
 
 ## 9. The Terraform change
 
-These counts come from reading the module. No plan has been run.
+These counts come from reading the module, and match the PM's own reading. No plan has been run. The provider key names' output
+also gains an entry, which a plan shows as a change to an output and counts in neither figure.
 
 **Dev: 1 to add, 2 to change, 0 to destroy.**
 
@@ -341,9 +306,8 @@ update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts
 ```
 
 One plan hides nothing. The two halves are in different modules and share no resource, and the runbook's function refuses
-any plan that is not exactly the lines it expects. **That function must change in this same pull request:** it expects
-five lines today, and from the day `main` holds this task it would refuse prod's plan. If prod's half of `v1-e42-t09` is
-applied before then, prod's plan is dev's three lines, so the function accepts that list too.
+any plan that is not exactly the lines it expects. That function changes in this pull request. If prod's half of `v1-e42-t09` is applied before `main` holds this task, prod's
+plan is dev's three lines, so for prod the function accepts exactly the eight or exactly the three.
 
 The new declined count needs no permission. The coach's role may already read those tallies.
 
@@ -362,10 +326,10 @@ this task merged into `dev` before `v1-e42-t13`, which its `dependsOn` already a
 **The order after that promotion, for prod, with cutting off throughout:**
 
 1. Plan, the PM's word, and the apply (section 9).
-2. The workspace, limits, key and stored check (section 8, steps 1 to 9).
+2. The workspace, limits, key and stored check (the runbook's nine steps).
 3. Deploy the tub.
 4. Deploy the worker (`v1-e42-t11`), which reads itself back.
-5. Run the key check (section 8, step 10).
+5. Run the key check (section 8).
 
 If the worker is deployed before the key is stored, every job ends `MODEL_NOT_SET_UP` at $0. Nothing is sent and nothing
 is spent.
@@ -399,69 +363,131 @@ No step is done on a Wednesday, except turning cutting off.
 * **Run, offline:** one request through a stand-in transport, to list its fields and headers, and the arithmetic in section 4.
 * **Not checked:** the coach's Console, any AWS account, and which commit prod's tub runs. Dev's `52d162c9` is from the runbook.
 
+## Each new behaviour, shown failing first
+
+The tests were written first and run over wiring that called Anthropic and refused nothing (`b222d56`). The logs were read for
+the reason of each failure.
+
+| Behaviour | Failing first | Now |
+|---|---|---|
+| Each row of section 5, for a job's first call and for a later one (30 cases) | 25 failed: the job walked on to another article, sent a repair, or ended with another code | Pass |
+| The calls allowed, by name, when the worker starts and when a call is made | `DID NOT RAISE ConfigurationError`, 10 cases | Pass |
+| No key, a placeholder, or something that is not a key: `MODEL_NOT_SET_UP` at $0 | Failed: the jobs ended `DONE` | Pass |
+| The key check's four words | Failed: it said `not-reached` to everything | Pass |
+| A decline is not repaired, and is counted | Failed: a fourth request was sent | Pass |
+| The log holds the status and the type | Failed: no such line | Pass |
+| Anthropic's part of a job, of the tallies and of the month's report; an unknown code on the tub; the spend limit's words; the spent cap | 14 and 15 failed in the core's and CLI's two parts | Pass |
+| The function's third key and its setting (Terraform) | The pins for two keys and six names failed | 14 of 14 Terraform tests pass |
+| `--check-anthropic-key` | 7 failed: "unrecognised argument" | Pass |
+| The runbook's two lists for prod and one for dev, and the guard for an older checkout | 12 failed | Pass |
+| `store_cut_worker_key`'s two refusals, and the limit before the key | 5 failed | Pass |
+| The import contract | `lint-imports`: 23 kept, 1 broken | 24 kept, 0 broken |
+
+**Some tests passed from the start,** because they hold something that was already true. I showed that each can fail, by planting
+a break in a copy of the commit. All eight were caught, by an assertion each time:
+
+| Break planted | Caught by |
+|---|---|
+| The key is read for every job | Today's routes with no key, a placeholder and a key |
+| The request gains a field that says who asked | The whole request, for a sentence and for a link |
+| The log repeats Anthropic's message | The key in the log, and the status and type alone |
+| A job writes the key to its log | The key in the log, three cases |
+| The key check writes the key to its log | The key check, four cases |
+| Every 4xx is sent again | Six rows of the table |
+| A finished card is thrown away when the second question fails | The second question, five cases |
+| Claude Sonnet 5.6's price is doubled | The worst case, and nothing sent past $0.75 |
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-cut-worker-reaches-the-newer-model` | Not started | Waits for the PM's ruling on this proposal |
+| `the-cut-worker-reaches-the-newer-model` | Built | Its command passes. `ac5` is open |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1, the worker starts with the allowed calls and refuses others by name | NOT RUN | Proposal only (section 1) |
-| ac2, nothing in the request says who asked, and the key is in no log, error, state or plan | NOT RUN | Proposal only (sections 2 and 7) |
-| ac3, a decline, a spend limit and an outage each end the job with their own message | NOT RUN | Proposal only (section 5) |
-| ac4, each call is held to the $0.75 and the month's report counts it once | NOT RUN | Proposal only (section 4) |
-| ac5, dev's plan is read and the runbook's check passes (operator) | NOT RUN | Needs the build, the apply and the key |
-| Node: `uv run pytest packages/debate_workers/tests` | NOT RUN | No code has changed |
+| ac1, the worker starts with the allowed calls and refuses others by name | PASS | `pytest packages/debate_workers/tests/test_cut_job_anthropic.py` → 66 passed; `test_cut_job_allowed_calls.py` → 13 cases passed; failing first above |
+| ac2, nothing in the request says who asked, and the key is in no log, error, state or plan | PASS | `test_nothing_a_cut_job_sends_anthropic_says_who_asked` lists every header and field; the log tests run at debug level; `terraform test` → 14 passed, the write-only value among them |
+| ac3, a decline, a spend limit and an outage each end the job with their own message | PASS | 15 rows, each for a first and a later call: the code, the requests sent, no second article, the count and the dollars |
+| ac4, each call is held to the $0.75 and the month's report counts it once | PASS | The dearest four calls come to $0.66336; a job that spent $0.60 on its first call is refused its second; `test_month_spending.py` and `test_usage_command.py` |
+| ac5, dev's plan is read and the runbook's check passes (operator) | NOT RUN | Needs the merge, dev's plan and apply, the key, and both deploys |
+| Node: `uv run pytest packages/debate_workers/tests` | PASS | Run as two parts, with `.venv/bin/python -m pytest` → 66 and 103 passed |
+
+## Checks run
+
+| Check | Result |
+|---|---|
+| The core's cut job, month's report, Claude adapter and job store tests | 442 passed |
+| Tests of the code that shares the adapter, and of the structured-output guard | 1,278 and 174 passed |
+| The always-run group (`tests/architecture`, `tests/specs`, the CLI's wiring) | 410 passed |
+| The tub's cut pages and routes in `packages/debate_api/tests`, unchanged | 118 passed |
+| `tub cutting`, `usage`, and `tests/smoke/test_usage_smoke.py` | 54 passed |
+| The deploy script and both runbook test files | 158 passed |
+| `tests/docs` and `tests/infrastructure` | 412 passed |
+| `ruff check`, `ruff format --check`, `pyright` on the whole project, `check_thin_handlers.py`, `shellcheck` | Clean |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions`, `uv lock --check` | OK |
+| `terraform fmt -check`, `validate` for the module, dev and prod, and `terraform test`, all offline | OK, 14 passed |
+
+**Left to the pull request's CI.** `scripts/affected_tests.py` says that the whole selection is affected, because
+`packages/debate_workers/pyproject.toml` is shared test ground. So the affected set was not run here (working agreement 10), and
+`ci` must be green before the merge. That includes the rest of `tests/smoke` and `packages/debate_cli/tests/bucket_mode`.
+
+**Not checked:** the worker's image was not built, because that needs Docker and is the operator's rehearsal. The Console's
+screens are from Anthropic's documentation. The branch has not been synced with `dev`, which merges with no conflict as of today.
 
 ## Files changed
 
-This report only.
+* **Rules, in `debate_core`:** `application/cut_jobs` (`allowed_calls.py` is new), `application/errors.py`,
+  `application/month_spending.py`, `integrations/claude_platform`, `integrations/cut_jobs`, `integrations/models/usage.py`, and
+  the fake and contract for the job store.
+* **The worker:** `container.py`, `configuration.py`, `cut_handler.py`, and its `claude` extra in `pyproject.toml` and `uv.lock`.
+* **The CLI:** `tub cutting usage` gains "Declined", and `usage --month` gains the Claude API line under web cuts. Both are
+  added to the JSON as `declined` and `anthropic_usd`.
+* **Terraform:** `infrastructure/modules/tub_cut` and the two environments' output descriptions.
+* **Scripts and contracts:** `scripts/tub_cut_deploy.sh`, and two import contracts in the root `pyproject.toml`.
+* **Documents:** the runbook; ADR-0021, four dated notes; `claude-api-provider.md`; `branching-and-environments.md`, "Model
+  spend"; comments in `config/cut_worker.toml`.
+
+No template, style, route, pin, prompt, threshold or cap changed.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 154 cases, 66 of them in the new `test_cut_job_anthropic.py` | 11 cases | About 47 for the new worker file in one process on a busy Mac, and an estimated 15 for the rest |
+
+Of the 11, seven are the runbook's cases under new names. The others are replaced: the worker refusing every route off Bedrock
+(2, now 5), the worker never reaching the Claude SDK (1, now 2), and a declined request's message (1, now 3).
 
 ## Deviations from the spec
 
-None has been acted on. These need the PM before the build.
+All were ruled on by the PM on 2026-12-26. The next PM batch wrote them into the spec, and it is on `dev` already.
 
-* **Packages the spec does not list.** The work also touches:
-  * `debate_core.integrations.claude_platform`: marking a decline, a spend limit and a timeout.
-  * `debate_core.integrations.cut_jobs`: the two new tallies, and reading an unknown code safely.
-  * `scripts/tub_cut_deploy.sh` and `tests/scripts`: the key check.
-  * `pyproject.toml`: `debate_workers` is on the import contract that forbids reaching the Claude SDK. It moves to the form
-    the command line and API use, which forbids only a direct import.
-  * `packages/debate_workers/pyproject.toml` and `uv.lock`: the worker's image gains the `claude` extra. The SDK is already
-    in the lock file.
-  * `docs/process/branching-and-environments.md`: "Model spend".
-  * `packages/debate_api/tests` and `tests/smoke`: only where a pinned message or JSON key changes.
-* **This spec's own words** name `card.select`, `card.markup` and their repairs, in its description, `forbidden` and `ac1`.
-  They need `card.mark_again` added, as ruled.
-* **ADR-0023's amendment, point 1,** says "two calls". It needs a dated line recording the same ruling. I would write it in
-  this task. Data-use policy 1.27 is the PM's to judge, and I propose no change to it.
-* **`v1-e42-t13` forbids** "A promotion before policy version 1.27 and v1-e42-t14 are on main". That rules out the one
-  promotion now allowed. It could say: "A promotion that does not hold v1-e42-t14, or before policy version 1.27 is on main".
+* **Packages the spec did not list,** each allowed: `debate_core.integrations.claude_platform` and `.cut_jobs`,
+  `scripts/tub_cut_deploy.sh` and `tests/scripts`, the root `pyproject.toml`, `packages/debate_workers/pyproject.toml`, `uv.lock`
+  and `docs/process`. `tests/architecture/test_import_contracts.py` changes with the contracts. `packages/debate_api/tests` and
+  `tests/smoke` needed no change.
+* **`card.mark_again` and its repair** are allowed wherever the spec names `card.select` and `card.markup`.
+* **ADR-0023 is not touched.** The PM adds its dated line.
+* **`v1-e42-t13`'s forbidden line** was reworded on `dev` by the PM.
 
 ## Decisions and assumptions
 
-* No route, pin, prompt, threshold or cap changes, and cutting stays off.
-* `v1-e09-t70` merges first and also adds an outcome. If it makes the tub read an unknown code safely, this task reuses that.
-* The stop-at-once rules in section 5 apply only to calls sent to Anthropic, so a Bedrock job behaves as it does today.
+* The rules that end a job at once apply only to calls sent to Anthropic. A job on Bedrock behaves as it did.
+* The key check needs no route to Anthropic, so dev's key can be proved as soon as this is deployed there.
 
 ## Operator follow-ups
 
-None now. The commands in section 8 are drafts for the runbook, and two of them do not exist yet.
+1. Charlie confirms the two new sentences: "Card cutting has used up this month's money. Tell your coach." and "Card cutting is not
+   set up right now. Tell your coach."
+2. After the merge, never on a Wednesday: dev's plan, the PM's word, the apply, the limits, the key, dev's tub, dev's worker, the
+   key check and the role check, in [the runbook's](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14) order. That is `ac5`.
+3. Prod's steps, after the promotion that carries this task.
 
 ## Follow-up work
 
-* Signing in to Anthropic from AWS with no stored key (section 2), for the PM to file or refuse.
-* `docs/runbooks/claude-api-provider.md` and the adapter's comments say that a spent limit shows as a rate limit. This task
-  would correct both.
+* Signing in to Anthropic from AWS with no stored key: the PM has filed it as `v1-e42-t16`.
 
 ## PM review
 

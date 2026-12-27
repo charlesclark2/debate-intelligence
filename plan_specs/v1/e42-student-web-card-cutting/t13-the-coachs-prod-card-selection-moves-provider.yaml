@@ -49,6 +49,10 @@ spec:
     word underlined,** if v1-e09-t63 passed with it. v1-e09-t68 comes first, because it teaches
     the gate and prod's pins the prompt. If its own report missed the gate on Sonnet 4.6, that
     part still lands, and this task pins the prompt with the report that passed v1-e09-t63.
+    (PM ruling, 2026-12-27.) **One promotion may carry this task and v1-e42-t14 together.** A
+    worker that is running uses the pins and the file in its own build, so it changes only when
+    it is deployed. After the promotion no worker is deployed from a build that lacks
+    v1-e42-t14, and cutting stays off until v1-e42-t11's check.
   priority: 2
   constraints:
     packages:
@@ -63,7 +67,7 @@ spec:
       - "A live model call by a session"
       - "A key created, read or printed by a session"
       - "A threshold changed, or a state pinned that v1-e09-t63 did not pass"
-      - "A promotion before policy version 1.27 and v1-e42-t14 are on main"
+      - "A promotion before policy version 1.27 is on main, or one that does not carry v1-e42-t14 when main lacks it"
   context:
     - kind: TaskRef
       name: v1-e09-t50-prods-settings-file-allows-the-claude-key

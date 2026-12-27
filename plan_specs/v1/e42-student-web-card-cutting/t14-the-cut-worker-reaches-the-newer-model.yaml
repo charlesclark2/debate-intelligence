@@ -68,6 +68,14 @@ spec:
     the comments in config/cut_worker.toml say what is then true. **No longer blocked** (PM,
     2026-12-26): the coach approved the data-use policy's version 1.27, and the way of signing
     in is settled. The build does not wait for a model to pass, but no route moves here.
+    (PM ruling, 2026-12-27.) **card.mark_again and its repair are among the allowed calls.** The
+    second question about a card with every word underlined is part of marking the card up,
+    which the policy's version 1.27 allows (ADR-0023). It goes to the same model as card.markup.
+    (PM ruling, 2026-12-27.) **The order with its neighbors.** v1-e09-t70, this task and
+    v1-e42-t15 all change a job's record and its messages, and merge in that order. In prod, one
+    Terraform plan may carry this task's change and v1-e42-t09's waiting half when both are
+    ready. The PM reads it line by line as before, and the runbook gives the count to expect for
+    each case.
   priority: 2
   constraints:
     packages:
@@ -86,7 +94,7 @@ spec:
       - docs/runbooks
     forbidden:
       - "Code before the PM's ruling on the proposal"
-      - "A call other than card.select, card.markup and their repairs sent off Bedrock"
+      - "A call other than card.select, card.markup, card.mark_again and their repairs sent off Bedrock"
       - "A route, pin, prompt or threshold changed"
       - "A failed call sent again to another provider or to a model that has not passed"
       - "A key created, read or printed by a session, or an account's or a workspace's id in the repository"
@@ -110,8 +118,8 @@ spec:
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The worker starts with card.select, card.markup and their repairs on the allowed
-        provider, and refuses by name any other call off Bedrock and any other provider, by
+        The worker starts with card.select, card.markup, card.mark_again and their repairs
+        on the allowed provider, and refuses by name any other call off Bedrock and any other provider, by
         tests shown failing first.
     - id: ac2
       description: >-

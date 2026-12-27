@@ -28,10 +28,14 @@ spec:
     workspace, its own monthly spend limit equal to prod's models.budget_usd_monthly ($100
     today, $70 after v1-e42-t09), and a key pasted into prod.env without being printed. The
     runbook says the coach creates the key only when a route is ready to use it. No key is
-    created in this task. (Blocked, 2026-12-24, the PM's ruling on v1-e09-t35.) Blocked until a
-    card candidate on the Claude API passes the gate's comparison; cancelled if Bedrock is used
-    instead (ADR-0023, 7).
-  priority: 3
+    created in this task. It is cancelled if Bedrock is used instead (ADR-0023, 7).
+    (PM ruling, 2026-12-27.) **It can be built now.** It was Blocked until a candidate passed,
+    but with no route in prod's file it changes nothing in prod, and the coach still makes no
+    key before a route is ready. It has to be on dev before v1-e42-t13.
+    (PM ruling, 2026-12-27.) **card.mark_again and its repair are allowed too,** wherever this
+    text says "the two card prompts" or names card.select and card.markup. The second question
+    about a card with every word underlined is part of marking the card up (ADR-0023).
+  priority: 2
   constraints:
     packages:
       - debate_core.application
@@ -41,7 +45,7 @@ spec:
     forbidden:
       - "A key created, read or printed by a session"
       - "A route, pin or threshold changed"
-      - "A provider other than Bedrock for any prod call but the two card prompts and their repair"
+      - "A provider other than Bedrock for any prod call but card.select, card.markup, card.mark_again and their repairs"
   context:
     - kind: TaskRef
       name: v1-e05-t25-anthropic-key-from-the-per-user-settings
@@ -59,14 +63,14 @@ spec:
         a file others can read, by tests shown failing first.
     - id: ac2
       description: >-
-        A prod routing file that sends any call but the two card prompts and their repair
-        off Bedrock fails a test that names the call, by a test shown failing first.
+        A prod routing file that sends any call but card.select, card.markup,
+        card.mark_again and their repairs off Bedrock fails a test that names the call, by a test shown failing first.
     - id: ac3
       description: >-
         The runbook gives the coach the steps for prod's workspace, limit and key, and says
         when to do them.
 status:
-  phase: Blocked
+  phase: Pending
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

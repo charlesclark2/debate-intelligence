@@ -80,6 +80,16 @@ spec:
     right but not all of the names must not read as the whole author. The proposal says where
     the second name stood on that page, whether the byline reader stopped at the first, and how
     many of the stored sources have the same fault.
+    (PM amendment, 2026-12-27.) **Part 1 is now v1-e09-t82,** the publication and the date of a
+    revised entry. It comes first and this task builds on it. The proposal here covers parts 2
+    to 8 and the next one.
+    (PM amendment, 2026-12-27.) **9. A story republished by another outlet.** On one of the
+    coach's web cuts, a local station's page carried a national network's story. The cite named
+    the station alone. The byline gave the network in parentheses after the author's name. The
+    proposal says when a byline's parentheses name the outlet a story came from, how the cite
+    shows both, and how many stored sources have the same shape. The station did publish the
+    page, so the cite today is incomplete and not false, and no student's first grant waits for
+    this.
   priority: 2
   constraints:
     packages:
@@ -107,15 +117,19 @@ spec:
     - kind: TaskRef
       name: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
       relation: dependsOn
+    # PM amendment, 2026-12-27: part 1 was split out.
+    - kind: TaskRef
+      name: v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The proposal answers all five parts with counts by id, gives the kinds of failure in
+        The proposal answers parts 2 to 9 with counts by id, gives the kinds of failure in
         cite.choose as the operator read them, and is ruled on.
     - id: ac2
       description: >-
-        A made-up encyclopedia entry gives a verified publication and the date the coach
-        chose, by tests shown failing first.
+        A made-up republished story gives the outlets as ruled for part 9, by tests shown
+        failing first.
     - id: ac3
       description: >-
         A made-up PDF verifies only in the ways ruled, and an upload folder's date or a

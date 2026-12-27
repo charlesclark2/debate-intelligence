@@ -344,6 +344,7 @@ spec:
       dependsOn:
       - t05
       - t11
+      - t19
       - ext-v1-e39-t10-pilot-smoke-and-review
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - ext-v1-e37-t20-a-page-on-students-and-ai
@@ -676,5 +677,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+    - id: t19
+      kind: Task
+      name: 'When a passage held up and only its cite could not be confirmed, the web says so'
+      description: >-
+        A cut whose passage matched its article but whose cite could not be confirmed ends with
+        a reason of its own, in true words.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml
+        goalRef: v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
+      dependsOn:
+      - t04
+      - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
 status:
   phase: Pending

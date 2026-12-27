@@ -1,0 +1,127 @@
+# TASK v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes - A first sign-in to the tub is not cut off at five minutes, and a stopped one says how to go on
+# Epic: E39 — Team Evidence Search (Student Pilot) | Release: v1.7 (Team evidence search pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+  annotations:
+    debate/title: "A first sign-in to the tub is not cut off at five minutes, and a stopped one says how to go on"
+spec:
+  # Filed by the PM, 2026-12-27, from the review of v1-e37-t19.
+  description: >-
+    At a first sign-in a debater chooses a new password and sets up an authenticator app on a
+    phone. The tub gives the whole trip five minutes (`SIGN_IN_TRANSACTION_LIFETIME`), and then
+    says "Sign-in did not finish". The tub's own authenticator page gives fifteen minutes for
+    that setup alone (`ENROLMENT_LIFETIME`). All seven debaters make their first sign-in at
+    about the same time, so this comes first.
+    **The tub's limit** becomes fifteen minutes, the same as the authenticator page's. It bounds
+    how long an unfinished sign-in can be completed in the browser that started it, and nothing
+    else. A session's own lifetimes, the state and PKCE checks and the cookie's flags stay as
+    they are. ADR-0019's table gives five minutes, "matching managed login's five-minute prompt
+    timeout", and gains a dated line.
+    **Cognito has limits of its own, and they may be the shorter ones.** AWS's documentation,
+    read on 2026-12-27, says that managed login gives 3 minutes for multi-factor authentication
+    and 8 minutes for the forced password change at a first sign-in, and that the app client's
+    "Authentication flow session duration" does not change them. ADR-0019's five minutes agrees
+    with neither. So a longer limit in the tub may not be enough. The operator makes one real
+    first sign-in in dev with a made-up account, slowly, waiting more than five minutes in all
+    and more than three on the authenticator step, and the report says what each page did. If
+    Cognito stops the authenticator step at three minutes, no setting of ours changes that. The
+    remedy is then in the guide: install the app before opening the link, and start again if the
+    page says that time ran out.
+    **The two pages.** "Sign-in did not finish" and "You are signed out" each gain a link to the
+    team website, https://wfbdebate.com/. The first says in plain words that nothing is lost and
+    to try again, and its link says "Try again". Its reasons stay, since a second tab still ends
+    the first one's sign-in, and an account with no role still says to ask the coach.
+    **The guide** for students and the coach says to install the authenticator app before
+    opening the link, says how long each step has, and corrects the row that says "more than
+    five minutes".
+    **When.** Before the coach hands over the seven accounts, so v1-e39-t10 waits for it. It
+    needs a tub deploy in dev for the check, and prod gets it with the promotion that comes
+    before the accounts. The pages are in v1-e39-t40's look, whose first part is on dev, so this
+    task changes words and links in them and no style.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application.tub
+      - debate_api
+      - packages/debate_core/tests
+      - packages/debate_api/tests
+      - docs/adr
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "A session, idle, revalidation, token or temporary password lifetime changed"
+      - "Two-step sign-in made weaker or optional"
+      - "A real student's account used for the check, or any account name, code or address in the repository"
+      - "A style, script or image added to the pages"
+      - "A Terraform change without the PM's ruling"
+  context:
+    - kind: TaskRef
+      name: v1-e39-t05-accounts-and-sign-in
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A sign-in finished fourteen minutes after it began is accepted, and one finished after
+        fifteen is refused as too slow with its cookie cleared, by tests shown failing first
+        where today's behavior differs.
+    - id: ac2
+      description: >-
+        The state, PKCE, nonce, cookie and session checks and lifetimes are unchanged, by the
+        existing tests with only the sign-in limit's own expectations edited.
+    - id: ac3
+      description: >-
+        Both pages link to the team website, and "Sign-in did not finish" says to try again, by
+        tests, with the accessibility checks passing unedited.
+    - id: ac4
+      description: >-
+        One real first sign-in in dev, slower than five minutes in all, is recorded in the
+        report with how long each step allowed and what the page said (operator makes the
+        account, signs in and removes it).
+    - id: ac5
+      description: >-
+        ADR-0019's table and docs/guides/evidence-search-accounts.md give the limits that were
+        found, and the guide tells a student to install the authenticator app first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.7
+    debate/epic: v1-e39-evidence-search-pilot
+spec:
+  description: >-
+    The tub waits longer than five minutes for a first sign-in, Cognito's own limits are written
+    down, and the two signed-out pages lead back.
+  goalRef:
+    name: v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes
+  graph:
+    nodes:
+      - id: a-first-sign-in-is-not-cut-off
+        kind: Task
+        name: First sign-in time
+        description: >-
+          The tub waits longer than five minutes for a first sign-in, Cognito's own limits are
+          written down, and the two signed-out pages lead back.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: First sign-in time checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, sign_in or auth or session]
+status:
+  phase: Pending

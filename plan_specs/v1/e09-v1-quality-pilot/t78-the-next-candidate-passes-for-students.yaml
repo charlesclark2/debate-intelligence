@@ -53,9 +53,9 @@ spec:
     dev passes and on the PM's go, and compared by the gate with main's baseline on the same
     version. **A miss there ends the use of version 3's held-out cards for this,** and the PM
     and the coach decide what a further try would be read on.
-    **In place before held-out.** The ruling on part 2 of v1-e09-t70, on what happens when
-    card.select says that the evidence does not answer the need, so that the candidate is scored
-    with that rule on. The first part of v1-e09-t68 on dev, because without it the gate refuses
+    **In place before held-out.** Part 2 of v1-e09-t70 on dev, ruled 2026-12-26: a tangential
+    answer from card.select makes no card. So the candidate is scored with that rule on, and one
+    card dropped by it on held-out can fail the gate. The first part of v1-e09-t68 on dev, because without it the gate refuses
     a correct report of a state with the second question. If that task's own report has become
     prod's baseline by then, dev is read against it. **`pf-001` is the only held-out answers
     card.** If the recording refuses it, the pin is refused too (v1-e09-t65), and the proposal
@@ -66,6 +66,14 @@ spec:
     case, for v1-e42-t11's check of the $0.75 a cut.
     **What passing brings.** The typed report goes to v1-e42-t13, which pins the state.
     v1-e42-t17 can start as soon as dev passes.
+    (PM amendment, 2026-12-27, from the ruling on v1-e09-t61.) **The candidate sends a kritik no
+    words of its own.** The gate counts a type as guided when its text differs from the text
+    with no type, and it refuses a pin that guides a type with no scored held-out card. Golden
+    set version 3 has no held-out kritik. So while that is true, no version that gives a kritik
+    its own text can be pinned.
+    **The held-out recording also waits for v1-e09-t61's condition 7a,** on the coach's real
+    cuts: no more of them turn from right to long than from long to right, and none loses more
+    than a fifth of the coach's card. Dev's underlining may be recorded before that.
   priority: 2
   constraints:
     packages:

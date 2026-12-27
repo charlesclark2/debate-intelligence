@@ -6,20 +6,74 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t60-the-tag-claims-no-more-than-the-cut` |
-| Session status | PARTIAL: the proposal is ready and waits for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the need note is being built, and the question waits for the coach's reading of dev's tags <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**This is the proposal, and nothing is built.** No prompt or code was written, no model was called and nothing was recorded.
+**The PM made this task smaller on 2026-12-26.** It builds the note that says a card proves only part of what was asked. The question that mends tags is a draft, and it is not built unless the
+coach's own marks on dev's tags call for it.
 
-* **The coach has answered on all 16 tags, and it narrows the task.** Seven old tags stay as they are, five of them flat where the source was cautious. So a flat tag for a likely or
-  argued claim is mostly not a fault. [The answers](#the-coachs-answers-2026-12-26).
-* **On dev, 17 of 51 saved tags still look too strong** (5 are close), and not the 28 I counted before the answers. None is needlessly weak. This is my own sorting. The coach's marks will be the result.
-* **I still recommend the question of its own,** asked once the cut is settled and before `card.markup`. It costs about $0.01 and 3 seconds a card, on Sonnet 4.6 in dev and in prod. The
-  cuts stay exactly as they are.
-* **About a third of the saved underlining would have to be asked again,** because `card.markup` reads the tag. That is about $0.85 of the $2.00 expected in all.
-* **It should come after `v1-e09-t63`,** which then loses nothing and waits for nothing.
-* **The case is weaker than when the task was filed.** [Question 1](#questions-for-the-pm) asks whether to go on. The needs typed for the real cuts still block a recording.
+* **No model was called and nothing was recorded.** No prompt, pin or route changes.
+* **[The rule for the coach's reading](#the-rule-for-the-coachs-reading-of-dev)** was committed before the page was made.
+* **The proposal below is kept as it was written.** Where it differs from [the PM's rulings](#the-pms-rulings-2026-12-26), the rulings stand.
+
+## The PM's rulings, 2026-12-26
+
+**The coach's rule.** When the source says something "may" happen and the tag says it "will", that is not a fault. It is a slight overstatement, a norm in debate, and the other side can argue it. A tag that
+claims something the card does not argue is still a fault.
+
+**What follows from it:**
+
+* **Case 2 becomes a control,** because by the PM's record its only fault was "may" to "will". **I leave it out for now.** Its old tag may also claim something the cut never says, so the PM
+  rules on it first.
+* **Five cases are left: 1, 4, 14, 15 and 16.** They are of four kinds, so they can show that a fault can be mended once, and not that the question works.
+* **"Caution" is out of the draft question.**
+* **The coach's marks on dev come first,** because my count is a model's sorting and the coach has overruled much of it.
+
+### The rule for the coach's reading of dev
+
+Fixed on 2026-12-26, before the page was made. It is read once and not changed afterwards.
+
+* **Go on only if the coach marks at least 9 of the 17 tags as claiming something the card does not argue, on at least 5 cards.**
+* **Below either number, the question is not built** and this task ends with the note.
+* **The marks on the 8 other tags are reported too.** If 3 or more of them are marked as claiming too much, the PM is told, because my sorting then misses faults.
+* **If the reading says go on, the work stops** until the PM rules again.
+
+**What is on the page:** 25 saved tags from samples 4 to 6, all on cards I had already read.
+
+* **The 17** are the tags I still count as too strong, on 9 cards: `ld-006` s5; `ld-009` s4, s5, s6; `ld-017` s5; `pf-004` s4, s5, s6; `pf-010` s4, s5; `pf-026` s4, s5, s6; `pf-033` s6;
+  `policy-003` s4, s6; `policy-011` s5.
+* **The 8** come from the eight cards where I count every tag as right: `ld-016`, `pf-008`, `pf-011`, `pf-024`, `pf-027`, `policy-006`, `policy-014`, `policy-015`. The cards are sorted by the SHA-256 of
+  `v1-e09-t60 pick <card>` and the first four are taken. On each, the two tags with the lowest SHA-256 of `v1-e09-t60 pick <card> <sample>` are taken.
+* **The order** of the cards is by the SHA-256 of `v1-e09-t60 order <card>`, and of the tags on a card by that of `v1-e09-t60 order <card> <sample>`.
+* **Each cut is shown once, with its tags under it.** Where two samples cut the same article differently, each cut is shown, because a tag is judged by its own cut.
+* **The page does not show** my sorting, the need, the card's id, or how many tags there are of each sort. The key is a separate file, opened after the marks are saved.
+* **Three marks:** "claims something the card does not argue", "right", "too weak".
+
+### The twelve questions, answered
+
+| Question | Ruling |
+|---|---|
+| 1. Go on? | Not yet. The rule above is read before anything is built |
+| 2. The pass rule's cases | Five, not six. If the question is ever built, each is named in the result and at least four are mended. The controls are the 14 and case 2. Dev decides |
+| 3. The needs | The PM has all 20, outside the repository. None is used unless the question is built. Three would need the coach's word first |
+| 4. Dev's answers in `t39-golden-3` | Yes, if it is built: a program, with the dev ids from `split.json` first, opens an answer only by a dev card's own request key, only in the folder of dev's samples 4 to 6, and never under `prod-state` |
+| 5. 27 dev cards | Yes, if it is built |
+| 6. 20 words | Yes. A longer new tag counts as not mended |
+| 7. After `v1-e09-t63` | Yes. The setting is off by default. Before students get checked tags, one later report reads held-out a second time, by a rule fixed beforehand, recorded once. A miss keeps the step out of prod |
+| 8. `cut` says that it changed a tag | On the screen, with the first tag. The JSON holds only the outcome |
+| 9. Underlining | 0.01 on each figure, not 0.02, with the changed cards' own figures beside it. "Now" is measured again first, with `v1-e09-t58`'s second question on |
+| 10. The need note first | Yes. It is the main part of this task now |
+| 11. Terms | Yes, if it is built |
+| 12. The coach's two rules in `card.select` | In a later version. The PM files it |
+
+**If the reading says go on,** the PM would add these to the pass rule:
+
+* on dev, tags marked too strong fall by at least a third;
+* at most two tags marked right before are marked anything else after;
+* a fourth mark, "too long to read aloud", counts as not right;
+* one second try in all, named beforehand;
+* the prompt can't merge into dev between `v1-e09-t67`'s merge and that task's promotion to `main`.
 
 ## The coach's answers, 2026-12-26
 
@@ -39,7 +93,7 @@
 * **What remains is a claim the cut does not make, half of a finding, and a term nobody can know.** By my reading that is cases 1, 2, 4, 14, 15 and 16.
 * **Cases 3, 8 and 11 are better wordings.** The first tags were not clearly wrong, so the question should not be judged on finding them.
 * **The kept tags are the best controls there are,** so the ten new controls I proposed are not needed.
-* **Still open:** whether "may" in the source and "will" in the tag is a fault. No case tests exactly that, and dev has such tags. The coach is asked in the chat.
+* **"May" in the source and "will" in the tag** was still open here. The coach has since said that it is not a fault.
 
 **The dev count, sorted again.** The first count below stands as I made it. Without the 14 tags whose main fault was caution, but with the 3 of those that also use a stronger word:
 
@@ -49,9 +103,9 @@
 | Right | 23 | 34 |
 | Needlessly weak | 0 | 0 |
 
-If "may" to "will" is a fault, some of the 11 come back.
-
 ## The proposal
+
+Written before the PM's rulings, and kept as written except that "caution" is out of the draft question.
 
 ### What the saved dev answers show
 
@@ -249,7 +303,7 @@ The answer, for an invented card:
 ### How it avoids the opposite fault
 
 * **The prompt says it three times:** many tags are right, a flat statement stays flat, and "could" is never added for safety.
-* **Likely, expected or argued is enough for a flat tag,** as the coach ruled on the real cuts.
+* **A flat tag may stand on a cautious source,** as the coach ruled.
 * **An empty list keeps the first tag by code,** so a needless rewording cannot get through.
 * **The pass rule counts it.** One more tag marked too weak than before fails the rule on dev.
 * **The report counts every new tag with a "could", "may" or "might"** that the first did not have, for the coach to look at. Nothing acts on that count.
@@ -298,7 +352,7 @@ The order on a card would be: `card.select`; joining and moving the ends; any se
 
 ### The pass rule
 
-Committed before any recording and never changed after. The PM fixed "at least five of the six mended". The coach kept the old tag on two of those six, so that condition can no longer be met as
+The PM's rulings change this part. The PM first fixed "at least five of the six mended". The coach kept the old tag on two of those six, so that condition can no longer be met as
 written. I propose the same words for the six cases whose first tag was wrong, 1, 2, 4, 14, 15 and 16. **The question passes when all of these hold:**
 
 1. **At least five of those six are mended.** Mended means that the coach marks the new tag right for the tool's own cut. It need not match the coach's wording.
@@ -375,6 +429,8 @@ In `--json`, each key is written only when there is something to say:
 
 ## Questions for the PM
 
+[All twelve are answered](#the-twelve-questions-answered).
+
 1. **Go on with the question of its own?** The coach's answers leave 6 real faults in the 50 real cuts, and about a third of dev's tags by my count. I recommend yes, with the draft above, on the class
    route in dev and prod. The first two recordings cost about $0.60 and show whether the coach sees the fault on dev. If the coach marks few dev tags too strong, stop there.
 2. **Does the pass rule move to the six cases whose first tag was wrong?** I recommend yes, with the PM's five of six. As written, the rule can no longer be met.
@@ -447,9 +503,9 @@ None made. Two for the PM to rule on:
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-* **The coach:** whether "may" in the source and "will" in the tag is a fault.
-* **The PM:** the needs that were typed for the real cuts.
-* **No command to run.** The blocks are written after the ruling.
+* **The coach:** mark the tags on the page, about 25 minutes. The session gives its path in the chat.
+* **The PM:** a ruling on case 2.
+* **No command to run.**
 
 ## Follow-up work
 

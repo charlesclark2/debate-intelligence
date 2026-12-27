@@ -14,6 +14,8 @@ from typing import Final
 from pydantic import BaseModel
 
 from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.settings import ConfigurationError
+from debate_core.application.structured_output import repaired_prompt_id, route_owner_id
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
@@ -43,10 +45,17 @@ class CardPromptsOnly:
         schema: type[OutputT],
         params: ModelParams | None = None,
     ) -> ModelResponse[OutputT]:
+        if (route_owner_id(prompt) or prompt.prompt_id) not in ROUTED_CARD_PROMPTS:
+            raise ConfigurationError(f"a web cut may not send {_named(prompt)} to Anthropic")
         return await self._delegate.generate_structured(task_class, prompt, schema, params)
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
-        return await self._delegate.embed(texts)
+        raise ConfigurationError("a web cut sends Anthropic no text to embed")
 
     async def rerank(self, query: str, documents: Sequence[str]) -> RerankResponse:
-        return await self._delegate.rerank(query, documents)
+        raise ConfigurationError("a web cut sends Anthropic no text to rerank")
+
+
+def _named(prompt: ModelPrompt) -> str:
+    repaired = repaired_prompt_id(prompt)
+    return prompt.prompt_id if repaired is None else f"a repair of {repaired}"

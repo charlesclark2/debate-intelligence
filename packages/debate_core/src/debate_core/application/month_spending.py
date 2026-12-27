@@ -4,13 +4,14 @@
 
 * **the command line's models**, dev's and prod's, each from that environment's own usage log on this
   machine, with what AWS bills (Bedrock) and what Anthropic bills (the Claude API) apart;
-* **web cuts**, dev's and prod's, from the job table's tallies, as `tub cutting usage` reads them. They run
-  on Bedrock;
+* **web cuts**, dev's and prod's, from the job table's tallies, as `tub cutting usage` reads them, with the
+  part Anthropic bills apart (`v1-e42-t14`);
 * **hosting**, from the AWS bill, only when a reader of it is given: each request costs $0.01.
 
 **No call is counted twice.** Bedrock's calls are in our own figures and on the AWS bill. The two are set
 side by side and the higher counts: what AWS billed for models above what we logged is a line of its own.
-The Claude API is on no AWS bill.
+The Claude API is on no AWS bill, so what it billed is in neither side of that: beside the AWS bill it would
+hide as many dollars of AWS charges we had not logged.
 
 **A part that could not be read is never a zero.** It is an :class:`Unread`, with why and what cures it, and
 the month is then incomplete: its total is a floor. So is a month with a call that had no known price.
@@ -205,9 +206,11 @@ class MonthSpending:
 
     @property
     def logged_on_aws_usd(self) -> float:
-        """What we counted ourselves of what AWS bills for models: Bedrock's calls, and web cuts."""
+        """What we counted ourselves of what AWS bills for models: Bedrock's calls, web cuts' among them."""
         logged = sum(part.read.bedrock_usd for part in self.command_line if isinstance(part.read, ModelMonth))
-        return logged + sum(part.read for part in self.web_cuts if not isinstance(part.read, Unread))
+        return logged + sum(
+            part.read - part.anthropic_usd for part in self.web_cuts if not isinstance(part.read, Unread)
+        )
 
     @property
     def billed_above_logged_usd(self) -> float | None:
@@ -281,7 +284,7 @@ class MonthSpendingService:
                 for name in ENVIRONMENTS
             ),
             web_cuts=tuple(
-                WebCutMonth(name, web_share_usd(name), self._web(name, month, budget_day(now)))
+                WebCutMonth(name, web_share_usd(name), *self._web(name, month, budget_day(now)))
                 for name in ENVIRONMENTS
             ),
             hosting=HostingMonth(HOSTING_MONTHLY_SHARE_USD, self._hosting(month, now)),
@@ -299,13 +302,19 @@ class MonthSpendingService:
         except DomainError as error:
             return _unread(error)
 
-    def _web(self, name: str, month: CalendarMonth, today: date) -> float | Unread:
+    def _web(self, name: str, month: CalendarMonth, today: date) -> tuple[float | Unread, float]:
+        """What `name`'s web cuts cost, and the part of it Anthropic bills."""
         try:
             tallies = self._web_cuts[name]()
-            days = (month.first_day + timedelta(days=number) for number in range(today.day))
-            return sum(tallies.team_day(day)[0].committed_microusd for day in days) / 1e6
+            days = [
+                tallies.team_day(month.first_day + timedelta(days=number))[0] for number in range(today.day)
+            ]
         except DomainError as error:
-            return _unread(error)
+            return _unread(error), 0.0
+        return (
+            sum(day.committed_microusd for day in days) / 1e6,
+            sum(day.anthropic_microusd for day in days) / 1e6,
+        )
 
     def _hosting(self, month: CalendarMonth, now: datetime) -> AwsBill | Unread:
         if self._bill is None:

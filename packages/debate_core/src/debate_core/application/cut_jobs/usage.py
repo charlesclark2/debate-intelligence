@@ -62,8 +62,11 @@ class CutUsageService:
             cuts=team.cuts,
             cost_microusd=team.committed_microusd,
             at_full_price=team.at_full_price,
+            declined=team.declined,
             accounts=tuple(
-                AccountUsage(account, tally.cuts, tally.committed_microusd, tally.at_full_price)
+                AccountUsage(
+                    account, tally.cuts, tally.committed_microusd, tally.at_full_price, tally.declined
+                )
                 for account, tally in tallies
                 if _counts(tally)
             ),

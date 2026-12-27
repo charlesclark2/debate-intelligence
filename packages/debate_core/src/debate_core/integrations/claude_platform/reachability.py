@@ -115,7 +115,25 @@ async def key_answer(api_key: SecretStr, http: httpx2.AsyncClient) -> KeyAnswer:
     An answer that neither accepts nor refuses it, such as a server error, is `not-reached`: nothing is
     known of the key.
     """
-    return KeyAnswer.NOT_REACHED
+    client = _list_client(api_key, http)
+    try:
+        await client.models.list(limit=1, timeout=CHECK_TIMEOUT_SECONDS)
+    except anthropic.APIStatusError as error:
+        return KeyAnswer.REFUSED if error.status_code in {401, 403} else KeyAnswer.NOT_REACHED
+    except anthropic.APIError:
+        return KeyAnswer.NOT_REACHED
+    return KeyAnswer.ACCEPTED
+
+
+def _list_client(api_key: SecretStr, http: httpx2.AsyncClient) -> anthropic.AsyncAnthropic:
+    """The client of one check: sent once, to the address every anthropic_api call goes to."""
+    return anthropic.AsyncAnthropic(
+        api_key=api_key.get_secret_value(),
+        base_url=ANTHROPIC_API_URL,
+        max_retries=0,
+        timeout=CHECK_TIMEOUT_SECONDS,
+        http_client=http,
+    )
 
 
 def check_claude_providers(
@@ -159,14 +177,7 @@ async def _check_anthropic_api(settings: Settings, http: httpx2.AsyncClient) -> 
             summary="not set, so no anthropic_api route can be called",
             hint=_where_to_put_the_key(settings.environment),
         )
-    client = anthropic.AsyncAnthropic(
-        api_key=key.get_secret_value(),
-        base_url=ANTHROPIC_API_URL,
-        max_retries=0,
-        timeout=CHECK_TIMEOUT_SECONDS,
-        http_client=http,
-    )
-    return await _listed(provider, KEY_SETTING, client, accepted="the key is accepted")
+    return await _listed(provider, KEY_SETTING, _list_client(key, http), accepted="the key is accepted")
 
 
 async def _check_claude_platform_aws(

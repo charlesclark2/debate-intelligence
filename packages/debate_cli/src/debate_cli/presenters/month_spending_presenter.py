@@ -85,6 +85,7 @@ def month_payload(spending: MonthSpending, overrides: Sequence[LimitOverride]) -
                 "environment": part.environment,
                 "share_usd": part.share_usd,
                 "spent_usd": None if isinstance(part.read, Unread) else part.read,
+                "anthropic_usd": None if isinstance(part.read, Unread) else part.anthropic_usd,
                 "not_read": _why(part.read),
             }
             for part in spending.web_cuts
@@ -134,6 +135,8 @@ def month_text(spending: MonthSpending, overrides: Sequence[LimitOverride]) -> s
                 lines.append(f"  {part.read.unpriced_calls} call(s) had no known price: not in the figure")
     for part in spending.web_cuts:
         lines += _part(f"Web cuts, {part.environment}", part.read, part.share_usd)
+        if part.anthropic_usd:
+            lines.append(_row("  Claude API, our estimate", _usd(part.anthropic_usd)))
     lines += _hosting(spending)
     percent = f"{100 * spending.total_usd / spending.limit_usd:.0f}%"
     lines.append(
@@ -164,7 +167,7 @@ def _notes(spending: MonthSpending, overrides: Sequence[LimitOverride]) -> list[
         lines += [
             "",
             f"AWS billed {_usd(bill.models_usd)} for models; we logged {_usd(spending.logged_on_aws_usd)} on"
-            " Bedrock, web cuts included. The higher one counts.",
+            " Bedrock, web cuts on Bedrock included. The higher one counts.",
             "The Fargate charge carries no tag. It is matched to our weekly cloud run by its usage type, not"
             " proved by a tag: another project using ARM Fargate in us-east-1 would be counted here.",
         ]

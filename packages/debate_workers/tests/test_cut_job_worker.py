@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import shutil
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
@@ -23,7 +22,6 @@ from debate_core.application import card_selection
 from debate_core.application.cut_jobs.record import UNKNOWN_COST, CutFailure, CutJob, CutState
 from debate_core.application.cut_jobs.runner import WEB_CUT_OWNER_ID
 from debate_core.application.errors import ProviderUnavailable
-from debate_core.application.settings import ConfigurationError
 from debate_core.domain import Card, VerificationStatus
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_manifest_part import embedded_manifest_bytes
@@ -35,7 +33,6 @@ from .cut_worker_world import (
     API_DATA_GOV_KEY,
     API_DATA_GOV_PARAMETER,
     BUCKET,
-    ENVIRONMENT,
     JOB_ID,
     NEWS_PAGE,
     OPENALEX_KEY,
@@ -226,44 +223,6 @@ class Watched:
     def __getattr__(self, name: str) -> Any:
         self.called.append(name)
         return getattr(self._client, name)
-
-
-def files_with(tmp_path: Path, **replaced: tuple[str, str]) -> dict[str, str]:
-    """The function's environment, over a copy of `config/` and `prompts/` with parts of files replaced."""
-    root = tmp_path / "files"
-    for name in ("config", "prompts"):
-        shutil.copytree(REPOSITORY_ROOT / name, root / name)
-    for name, (old, new) in replaced.items():
-        path = root / "config" / {"routing": "model_routing.prod.yaml", "settings": "cut_worker.toml"}[name]
-        text = path.read_text(encoding="utf-8")
-        assert old in text
-        path.write_text(text.replace(old, new), encoding="utf-8")
-    return {**ENVIRONMENT, "TUB_CUT_FILES_ROOT": str(root)}
-
-
-@pytest.mark.parametrize(
-    "route",
-    [
-        "provider: claude_platform_aws\n    model_id: claude-haiku-4-5\n    region: us-east-1",
-        "provider: anthropic_api\n    model_id: claude-haiku-4-5",
-    ],
-    ids=["claude-platform-on-aws", "anthropic"],
-)
-def test_a_cut_job_worker_does_not_start_on_a_route_that_is_not_bedrocks(
-    cut_world: CutWorkerWorld, tmp_path: Path, route: str
-) -> None:
-    cut_world.queue()
-    bedrock = (
-        "provider: bedrock\n    model_id: anthropic.claude-haiku-4-5-20251001-v1:0\n"
-        "    inference_profile: us.anthropic.claude-haiku-4-5-20251001-v1:0\n    region: us-east-1"
-    )
-    environment = files_with(tmp_path, routing=(bedrock, route))
-
-    with pytest.raises(ConfigurationError, match="runs on Bedrock alone"):
-        cut_world.worker(environment=environment)
-
-    assert cut_world.stored().state is CutState.QUEUED
-    assert cut_world.bedrock.calls == []
 
 
 def test_a_cut_jobs_every_call_goes_to_a_production_route_signed_with_the_workers_own_role(

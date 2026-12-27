@@ -8,8 +8,10 @@ them, over a temporary directory that is deleted when the job ends.
 **One pipeline.** The services are the CLI's. Only the wiring is written again, since one delivery package
 may not import another, and `tests/test_cut_job_parity.py` holds the two to the same card.
 
-**What differs from the CLI, all of it from the ADR.** The model router is given Bedrock's factory alone
-and signs with the function's role. There is no replay default, because a worker exists to make real calls.
+**What differs from the CLI, all of it from the ADR.** The model router signs Bedrock's calls with the
+function's role. It may send the card's prompts to Anthropic, when the routing file names it for them, and
+nothing else (:mod:`~debate_core.application.cut_jobs.allowed_calls`, `v1-e42-t14`). There is no replay
+default, because a worker exists to make real calls.
 Four search providers are built and no feeds. The provider keys come from Parameter Store, read once a job
 has been claimed. No draft prompt or cite chooser is wired. A card type is offered, and selects with the
 promoted typed `card.select`, only while `config/promoted.yaml` pins one (v1-e09-t34).
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import tempfile
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -42,6 +45,7 @@ from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
 from debate_core.application.citation_service import CitationService
 from debate_core.application.claim_reading import ClaimReader
+from debate_core.application.cut_jobs.allowed_calls import ROUTED_CARD_PROMPTS, CardPromptsOnly
 from debate_core.application.cut_jobs.record import CutJob
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline, ModelNotSetUp
 from debate_core.application.cut_jobs.worker_settings import load_cut_worker_settings
@@ -127,6 +131,8 @@ logger = logging.getLogger(__name__)
 
 _FORMAT_PROFILES: Final = Path("config") / "format_profiles"
 _FEEDS: Final = Path("config") / "feeds"
+_SENT_IN_A_HEADER: Final = re.compile(r"[!-~]+")
+"""What a key can hold: one line of visible ASCII. Anything else could not be sent as one."""
 _CARD_FORMAT: Final = "team-default"
 """The format `find` cuts in when it is not told another."""
 
@@ -219,7 +225,12 @@ class CutWorker:
         One list of models, which is not billed and holds none of our text. It reads no job, tally or switch,
         so it answers while cutting is off and whether or not a route needs the key.
         """
-        return "not-reached"
+        try:
+            key = await asyncio.to_thread(self._anthropic_key)
+        except ModelNotSetUp:
+            return "no-key"
+        async with claude_http_client(self._seams.anthropic_transport) as http:
+            return (await claude_key_answer(key, http)).value
 
     @asynccontextmanager
     async def open_pipeline(
@@ -353,14 +364,16 @@ class CutWorker:
         """
 
         def card_prompts(policy: RoutingPolicy, *, aws_profile: str | None) -> ModelRouter:
-            return claude_model_router(
-                policy,
-                provider=ModelProvider.ANTHROPIC_API,
-                api_key=settings.providers.anthropic_api_key,
-                render_prompt=registry.render,
-                http_client=lambda: anthropic,
-                clock=_Clock(self._seams.clock),
-                sleep=self._seams.sleep,
+            return CardPromptsOnly(
+                claude_model_router(
+                    policy,
+                    provider=ModelProvider.ANTHROPIC_API,
+                    api_key=settings.providers.anthropic_api_key,
+                    render_prompt=registry.render,
+                    http_client=lambda: anthropic,
+                    clock=_Clock(self._seams.clock),
+                    sleep=self._seams.sleep,
+                )
             )
 
         return build_model_router(
@@ -400,9 +413,13 @@ class CutWorker:
         )
 
     def _anthropic_key(self) -> SecretStr:
-        """The key to Anthropic's own service, or :class:`ModelNotSetUp`."""
-        key = self._provider_key(self._configuration.anthropic_key_parameter or "")
-        return key or SecretStr("no key")
+        """The key to Anthropic's own service, or :class:`ModelNotSetUp` when none is there that a request
+        could carry."""
+        parameter = self._configuration.anthropic_key_parameter
+        key = None if parameter is None else self._provider_key(parameter)
+        if key is None or _SENT_IN_A_HEADER.fullmatch(key.get_secret_value()) is None:
+            raise ModelNotSetUp
+        return key
 
     def _provider_key(self, parameter: str) -> SecretStr | None:
         """The key in `parameter`, or None when there is none. A search goes on without its key: OpenAlex then
@@ -436,7 +453,26 @@ def _extractor(settings: Settings) -> ContentTypeDispatcher:
 
 
 def _refuse_other_providers(policy: RoutingPolicy) -> None:
-    """Nothing is refused yet."""
+    """Raise :class:`ConfigurationError`, naming the route, unless every call of a web cut goes to Bedrock but
+    the card's prompts, which may go to Anthropic's own service (ADR-0023, amended 2026-12-26).
+
+    `model.repair` may have no route of its own to Anthropic: it would take the repair of the sentence's
+    reading there. A repair of a card prompt follows that prompt's route.
+    """
+    for task_class, route in policy.routes.items():
+        if route.provider is not ModelProvider.BEDROCK:
+            raise ConfigurationError(
+                f"routes.{task_class.value}: only a card prompt's own route may leave Bedrock in a web cut, "
+                f"and this one names {route.provider.value}"
+            )
+    for prompt_id, route in policy.prompt_routes.items():
+        allowed = {ModelProvider.BEDROCK}
+        if prompt_id in ROUTED_CARD_PROMPTS:
+            allowed.add(ModelProvider.ANTHROPIC_API)
+        if route.provider not in allowed:
+            raise ConfigurationError(
+                f"prompt_routes.{prompt_id}: a web cut may not send this prompt to {route.provider.value}"
+            )
 
 
 def _package_version() -> str:

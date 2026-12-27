@@ -128,7 +128,7 @@ class CutFailure(StrEnum):
     ARTICLE_NOT_READABLE = "ARTICLE_NOT_READABLE"
     MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
     MODEL_DECLINED = "MODEL_DECLINED"
-    """The AI's own safety checks refused the request. `v1-e42-t14` has the worker end a job with it."""
+    """The AI's own safety checks refused the request, which is never sent again (`v1-e42-t14`)."""
     MODEL_LIMIT_REACHED = "MODEL_LIMIT_REACHED"
     """The provider will run nothing more this month: its spend limit, or its billing (`v1-e42-t14`)."""
     MODEL_NOT_SET_UP = "MODEL_NOT_SET_UP"

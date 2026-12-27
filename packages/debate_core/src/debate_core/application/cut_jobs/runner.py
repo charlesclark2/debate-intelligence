@@ -6,6 +6,9 @@ pipeline, so a second delivery of the same event reads no key, searches nothing 
 **The switch.** The coach's switch is read once the job is claimed and before each article
 (`v1-e42-t03`). Off, the job ends `CUTTING_OFF`, and one that had not begun costs nothing.
 
+**The key.** A job whose route needs a key nobody stored ends `MODEL_NOT_SET_UP` before anything is searched
+or spent (`v1-e42-t14`).
+
 **One pipeline.** :class:`CutPipeline` is the CLI's own services, built by the worker's composition root:
 the claim reader, the federated search, the article fetch, the card service and the exporter. This module
 puts them in `find`'s order and asks `BatchCutService` for one card. A link is its one candidate, with no
@@ -227,19 +230,21 @@ class _Attempt:
         self._models: list[WatchedModel] = []
         self._cost = NO_COST
         """What the pipeline has cost: nothing, until it has been opened."""
+        self._anthropic_cost = NO_COST
+        """The part of it Anthropic bills."""
 
     async def ended(self) -> CutJobEnd:
         failure: CutFailure | None
         passage: PassageCounts | None = None
         if not await self._cutting_is_on():
-            return CutJobEnd(at=self._ports.clock(), cost=NO_COST, failure=CutFailure.CUTTING_OFF)
+            return self._end(CutFailure.CUTTING_OFF)
         try:
             async with self._ports.open_pipeline(watch=self._watched) as pipeline:
-                self._cost = UNKNOWN_COST
+                self._cost = self._anthropic_cost = UNKNOWN_COST
                 try:
                     outcome = await self._cut(pipeline)
                 finally:
-                    self._cost = self._cost_of(pipeline)
+                    self._cost, self._anthropic_cost = self._costs_of(pipeline)
                 if isinstance(outcome, _Files):
                     await asyncio.to_thread(
                         self._ports.results.write,
@@ -250,10 +255,22 @@ class _Attempt:
                     failure, passage = None, outcome.passage
                 else:
                     failure = outcome
+        except ModelNotSetUp:
+            logger.error("cut job %s: the key a model route needs is not set up", self._job.job_id)
+            failure = CutFailure.MODEL_NOT_SET_UP
         except Exception as problem:
             logger.error("cut job %s failed: %s", self._job.job_id, describe_failure(problem))
             failure = CutFailure.INTERNAL_ERROR
-        return CutJobEnd(at=self._ports.clock(), cost=self._cost, failure=failure, passage=passage)
+        return self._end(failure, passage)
+
+    def _end(self, failure: CutFailure | None, passage: PassageCounts | None = None) -> CutJobEnd:
+        return CutJobEnd(
+            at=self._ports.clock(),
+            cost=self._cost,
+            failure=failure,
+            passage=passage,
+            anthropic_cost=self._anthropic_cost,
+        )
 
     # The pipeline, in find's order -------------------------------------------------------------
 
@@ -285,6 +302,7 @@ class _Attempt:
             clock=self._ports.clock,
             report=self._report,
             cutting_is_on=self._cutting_is_on,
+            model_ended_it=lambda: self._ended_by() is not None,
         )
         report = await BatchCutService(fetching=articles, cutting=articles).cut(
             BatchCutRequest(
@@ -314,6 +332,9 @@ class _Attempt:
     def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:
         if articles.turned_off:
             return CutFailure.CUTTING_OFF
+        ended_by = self._ended_by()
+        if ended_by is not None:
+            return ended_by
         if report.stop_reason is BatchStopReason.BUDGET_EXCEEDED:
             return CutFailure.LIMIT_REACHED
         if articles.out_of_time or any(model.out_of_time for model in self._models):
@@ -347,10 +368,16 @@ class _Attempt:
         self._models.append(model)
         return model
 
-    def _cost_of(self, pipeline: CutPipeline) -> CutCost:
+    def _ended_by(self) -> CutFailure | None:
+        """What a failure at Anthropic ends this job as, once there has been one."""
+        return next((model.ended_by for model in self._models if model.ended_by is not None), None)
+
+    def _costs_of(self, pipeline: CutPipeline) -> tuple[CutCost, CutCost]:
+        """What the job cost, and the part of it Anthropic bills: none while no route of it is Anthropic's."""
+        billed = pipeline.anthropic_usd
         if any(model.cost_is_unknown for model in self._models):
-            return UNKNOWN_COST
-        return CutCost.of_usd(pipeline.spend.usd())
+            return UNKNOWN_COST, NO_COST if billed is None else UNKNOWN_COST
+        return CutCost.of_usd(pipeline.spend.usd()), NO_COST if billed is None else CutCost.of_usd(billed())
 
     async def _cutting_is_on(self) -> bool:
         """The coach's switch now. One that cannot be read is off: nothing more is spent."""

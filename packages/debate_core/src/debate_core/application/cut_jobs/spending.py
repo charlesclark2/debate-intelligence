@@ -8,6 +8,10 @@ job in one step or writes nothing (:class:`~debate_core.application.ports.cut_jo
 has not said what it cost. So a job whose worker died, and one whose cost is unknown, stay at $0.75 and
 nothing has to notice them. :func:`settlement_of` is the one place that says what an end gives back.
 
+**Whose bill it is on** (`v1-e42-t14`). A tally also keeps the part Anthropic bills, which the month's report
+must not compare with the AWS bill. A job the tub said goes to Anthropic reserves all of it there, and its
+end says what was: the sentence's reading stays Bedrock's.
+
 **Days and months** are America/Chicago's, by the functions the budget guard uses. A job belongs to the day
 and month it was submitted in, whenever it ends.
 
@@ -21,16 +25,19 @@ Money is whole millionths of a dollar throughout. No message holds a dollar figu
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
 
 from debate_core.application.budget import BUDGET_MONTH_ZONE, CalendarMonth, budget_day
+from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
+    NO_COST,
     QUEUED_LIMIT,
     RUNNING_LIMIT,
+    CutFailure,
     CutJobEnd,
     CutState,
 )
@@ -48,6 +55,7 @@ __all__ = [
     "job_day",
     "job_month",
     "refusal_message",
+    "reserved_at_anthropic",
     "settlement_of",
     "submission_hour",
     "team_refusal",
@@ -150,22 +158,26 @@ class Tally:
     anthropic_microusd: int = 0
     """The part of what is committed that Anthropic bills, which is on no AWS bill (`v1-e42-t14`)."""
 
-    def reserved(self, until: datetime) -> Tally:
-        return Tally(
+    def reserved(self, until: datetime, sent_to: ModelCompany | None = None) -> Tally:
+        return replace(
+            self,
             cuts=self.cuts + 1,
             committed_microusd=self.committed_microusd + RESERVED_MICROUSD,
             held_microusd=self.held_microusd + RESERVED_MICROUSD,
             at_full_price=self.at_full_price + 1,
             held_until=until,
+            anthropic_microusd=self.anthropic_microusd + reserved_at_anthropic(sent_to),
         )
 
     def settled(self, settlement: Settlement) -> Tally:
-        return Tally(
+        return replace(
+            self,
             cuts=self.cuts + settlement.cuts,
             committed_microusd=self.committed_microusd + settlement.committed_microusd,
             held_microusd=self.held_microusd - RESERVED_MICROUSD,
             at_full_price=self.at_full_price + settlement.at_full_price,
-            held_until=self.held_until,
+            declined=self.declined + settlement.declined,
+            anthropic_microusd=self.anthropic_microusd + settlement.anthropic_microusd,
         )
 
     def has_room(self, limit_microusd: int) -> bool:
@@ -180,21 +192,41 @@ class Settlement:
     cuts: int
     committed_microusd: int
     at_full_price: int
+    declined: int
+    anthropic_microusd: int
 
 
-def settlement_of(end: CutJobEnd) -> Settlement:
-    """What `end` gives back of the reservation.
+def reserved_at_anthropic(sent_to: ModelCompany | None) -> int:
+    """What part of a reservation counts as Anthropic's to bill: all of it, or none."""
+    return RESERVED_MICROUSD if sent_to is ModelCompany.ANTHROPIC else 0
+
+
+def settlement_of(end: CutJobEnd, sent_to: ModelCompany | None) -> Settlement:
+    """What `end` gives back of the reservation of a job that was to go to `sent_to`.
 
     An unknown cost gives back nothing. A failed job that cost nothing gives the cut back too
-    (ADR-0021 (2)): it failed before any model was paid for.
+    (ADR-0021 (2)): it failed before any model was paid for. A declined one was asked and answered, so it
+    counts whatever it cost (the PM's ruling of 2026-12-26).
     """
+    declined = end.failure is CutFailure.MODEL_DECLINED
+    reserved = reserved_at_anthropic(sent_to)
+    bills = end.anthropic_cost or (end.cost if reserved else NO_COST)
+    at_anthropic = (RESERVED_MICROUSD if bills.microusd is None else bills.microusd) - reserved
     if end.cost.microusd is None:
-        return Settlement(cuts=0, committed_microusd=0, at_full_price=0)
-    free = end.cost.microusd == 0 and end.state is CutState.FAILED
+        return Settlement(
+            cuts=0,
+            committed_microusd=0,
+            at_full_price=0,
+            declined=int(declined),
+            anthropic_microusd=at_anthropic,
+        )
+    free = end.cost.microusd == 0 and end.state is CutState.FAILED and not declined
     return Settlement(
         cuts=-1 if free else 0,
         committed_microusd=end.cost.microusd - RESERVED_MICROUSD,
         at_full_price=-1,
+        declined=int(declined),
+        anthropic_microusd=at_anthropic,
     )
 
 

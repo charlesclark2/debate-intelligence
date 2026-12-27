@@ -101,7 +101,7 @@ spec:
         The coach looks at the pages on the dev tub, on a Chromebook if one is at hand, and
         accepts them (operator deploys the tub).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

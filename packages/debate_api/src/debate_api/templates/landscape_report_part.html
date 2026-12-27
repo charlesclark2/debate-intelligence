@@ -8,7 +8,12 @@
 {% endfor %}</ul>
 </nav>
 <h1>{{ part.heading }}</h1>
-<div class="landscape-body">
+{% for entry in report.contents if entry.sections and entry.href == "/landscape/" ~ bundle.caselist ~ "/report/" ~ (part.path | urlencode) %}<nav class="in-part" aria-label="In this part">
+<ul>
+{% for section in entry.sections %}<li><a href="#{{ section.href.split("#", 1)[1] }}">{{ section.text }}</a></li>
+{% endfor %}</ul>
+</nav>
+{% endfor %}<div class="landscape-body">
 {{ part.body_html | safe }}
 </div>
 {% endblock %}

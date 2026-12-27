@@ -8,19 +8,21 @@
 <link rel="stylesheet" href="{{ app_css }}">
 <script src="{{ app_js }}" defer></script>{% block page_assets %}{% endblock %}
 </head>
-<body>
+<body{% if here %} class="p-{{ here }}"{% endif %}>
 <a class="skip-link" href="#main">Skip to the page</a>
 <header class="site-header">
-<p class="site-name"><a href="/">Team evidence search</a></p>
+<div class="bar">
+<p class="site-name"><a href="/"><img src="{{ logo }}" width="74" height="44" alt="Whitefish Bay Debate"><span>Team evidence search</span></a></p>
 {% if username %}
 <nav aria-label="Your account">
 <p>Signed in as <strong>{{ username }}</strong>{% if role == "coach" %} (coach){% endif %}.</p>
 <ul>
-{% if signed_in %}<li><a href="/">Search</a></li>
-<li><a href="/landscape">Landscape</a></li>
-{% if may_cut %}<li><a href="/cut">Cut a card</a></li>
-{% endif %}<li><a href="/account">Your account</a></li>
-{% endif %}{% if role == "coach" and signed_in %}<li><a href="/coach">Coach</a></li>
+{% if signed_in %}<li><a href="/"{% if here == "search" %} aria-current="page"{% endif %}>Search</a></li>
+<li><a href="/landscape"{% if here == "landscape" %} aria-current="page"{% endif %}>Landscape</a></li>
+{% if may_cut %}<li><a href="/cut"{% if here == "cut" %} aria-current="page"{% endif %}>Cut a card</a></li>
+{% endif %}<li><a href="/account"{% if here == "account" %} aria-current="page"{% endif %}>Your account</a></li>
+{% endif %}{% if role == "coach" and signed_in %}<li><a href="/coach"{% if here == "coach" %} aria-current="page"{% endif %}>Coach</a></li>
+{% endif %}{% if team_website %}<li><a href="{{ team_website }}">Team website</a></li>
 {% endif %}</ul>
 <form method="post" action="/auth/sign-out">
 <button type="submit">Sign out</button>
@@ -28,6 +30,7 @@
 </form>
 </nav>
 {% endif %}
+</div>
 </header>
 {% if signed_in %}<section class="cart" data-tub-cart data-tub-cart-cap="{{ cart_cap }}" aria-label="Download cart" hidden>
 <p><span data-tub-cart-count>No cards</span> in your download cart, up to {{ cart_cap }}.</p>

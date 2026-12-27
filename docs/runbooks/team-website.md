@@ -899,6 +899,93 @@ not fast-forward. The guard cannot tell that the promotion has merged: run befor
 republishes the `main` already live. `git log -1 --oneline` after the pull should name the
 promotion's merge.
 
+**Once the Debater login link is on**, put `SITE_DEBATER_LOGIN=on` in front of
+`scripts/site_deploy.sh prod`, here and in every other block that deploys prod. A deploy without it
+takes the link off the site. The deploy's last lines say which it did. See
+[The Debater login link](#the-debater-login-link).
+
+### The Debater login link
+
+The footer of every page can carry one link to the tub, the team's evidence site:
+"Debater login (for team members, opens a separate site)". On prod it opens
+`https://tub.wfbdebate.com/`, and on the dev preview `https://tub.dev.wfbdebate.com/`. Both addresses
+and the words are in `site/content/site.yaml`. It is a plain link: no page of the website sends
+anything to the tub (`v1-e37-t19`,
+[ADR-0021](../adr/0021-students-cut-a-card-on-the-tub.md) (8)).
+
+It is **off** unless the deploy says otherwise. Off, neither the words nor the address is in the
+site.
+
+**When to turn it on.** On the day of the first debater's grant, after the grants work: a debater has
+signed in at `https://tub.wfbdebate.com/` and searched. Not before that day. Until then a debater can
+open the address directly. `v1-e37-t19` has to be on `main` first, by an ordinary promotion.
+
+**Look at it on the dev preview first.** Run the block under
+[Deploy the dev preview](#deploy-the-dev-preview) with this as its last line:
+
+```bash
+SITE_DEBATER_LOGIN=on scripts/site_deploy.sh dev
+```
+
+**Turn it on.**
+
+**Operator command** (expected runtime ~5 min)
+Where: the `prod-deploy` worktree, on `main`
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/prod-deploy
+git pull --ff-only
+pnpm --dir site install --frozen-lockfile
+git status --porcelain
+aws sso login --sso-session debate
+SITE_DEBATER_LOGIN=on scripts/site_deploy.sh prod
+uv run scripts/site_smoke.py --env prod --url https://wfbdebate.com \
+  --expect-sha "$(git rev-parse HEAD)"
+curl -s https://wfbdebate.com/ | grep -o 'https://tub[a-z.]*/' | sort -u
+```
+Success looks like: what [Deploy prod](#deploy-prod) shows, and also
+`Debater login link: on. It is in the footer of every page.` under the `Deployed` line. The smoke
+check still ends `All N checks passed.`, and the last command prints one line,
+`https://tub.wfbdebate.com/`. If the deploy stops with `SITE_DEBATER_LOGIN is '...'`, the setting is
+misspelled: only `on` and `off` are accepted.
+
+**Check it as a debater who is signed out.**
+
+1. Open a new private window, so that no earlier sign-in counts, and go to `https://wfbdebate.com/`.
+2. The header is as it was. In the footer, under the Instagram link, is
+   "Debater login (for team members, opens a separate site)".
+3. Click it. The tub's sign-in opens, asking for a username, and the address bar starts with
+   `https://auth.tub.wfbdebate.com/`. That is the check. There is no need to sign in.
+4. Open `https://wfbdebate.com/schedule/` in the same window. The link is in that footer too.
+
+If the click shows an error, or the tub's search page with no sign-in, take the link off again and
+report it. In a window that is not private, a debater who is already signed in goes straight to the
+search page, which is right.
+
+**Keep it on.** The setting belongs to one deploy and is saved nowhere. Until a later change saves it,
+write `SITE_DEBATER_LOGIN=on` in front of `scripts/site_deploy.sh prod` in **every** later prod
+deploy, wherever the block comes from: [Deploy prod](#deploy-prod),
+[Rolling back a deploy](#rolling-back-a-deploy), a promotion, or the coach's guide. Type it on the
+same line as the script each time. Do not `export` it: an exported setting stays for everything run
+later in that window.
+
+**Take it off.** Deploy without the setting. Nothing else changes, and nobody loses access to the tub.
+
+**Operator command** (expected runtime ~5 min)
+Where: the `prod-deploy` worktree, on `main`
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/prod-deploy
+git pull --ff-only
+pnpm --dir site install --frozen-lockfile
+git status --porcelain
+aws sso login --sso-session debate
+SITE_DEBATER_LOGIN=off scripts/site_deploy.sh prod
+uv run scripts/site_smoke.py --env prod --url https://wfbdebate.com \
+  --expect-sha "$(git rev-parse HEAD)"
+curl -s https://wfbdebate.com/ | grep -o 'https://tub[a-z.]*/' | sort -u
+```
+Success looks like: `Debater login link: off. No page of this build has it.` under the `Deployed`
+line, `All N checks passed.`, and nothing printed by the last command.
+
 ## Promotion checklist
 
 The launch, start to finish, for Charlie. The pieces are all above; this is the order, what has to
@@ -968,7 +1055,7 @@ the export on disk, and only for that.
 5. **Deploy prod.** From the **`prod-deploy` worktree on `main`**, never the main clone or a task
    worktree ([The deploy worktrees](#the-deploy-worktrees)). Full command block under
    [Deploy prod](#deploy-prod). A refusal here is the guard working, not a problem to route
-   around.
+   around. If the [Debater login link](#the-debater-login-link) is on, the deploy has to say so.
 6. **Smoke-check prod** with `--expect-sha`. On prod there must be **no** `X-Robots-Tag`, a
    `robots.txt` that allows crawling, and **no gap badge on any page**.
 7. **Record it** in [First prod launch](#first-prod-launch) and [What to record](#what-to-record),
@@ -1049,6 +1136,9 @@ git pull --ff-only
 pnpm --dir site install --frozen-lockfile
 scripts/site_deploy.sh prod
 ```
+
+If the [Debater login link](#the-debater-login-link) is on, the last line is
+`SITE_DEBATER_LOGIN=on scripts/site_deploy.sh prod`.
 
 Deploying an old commit to prod by checking it out is deliberately impossible. A public site that
 matches no branch is how a page nobody reviewed stays up for a month without anyone noticing.

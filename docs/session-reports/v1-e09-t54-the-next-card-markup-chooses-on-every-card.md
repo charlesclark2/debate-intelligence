@@ -14,7 +14,7 @@
 
 * **Heavy underlining nearly goes away.** Cards at least 20 points above the coach fall from 9 to 2 on Sonnet 5.6 and 1 on Sonnet 5.5.
 * **Too much of the coach's underlining goes with it.** With the listed sentences left out, recall falls from 0.600 to 0.500 and 0.459, and the rule asks for 0.580. F1 falls from 0.485 to 0.469 and 0.465.
-* **Longer cards got worse, not better.** Recall inside their cuts falls from 0.632 to 0.530 and 0.475. Of the 70 coach's sentences there that today's version misses, Sonnet 5.6 finds none and Sonnet 5.5 finds 4.
+* **On longer cards it finds less, not more.** Recall inside their cuts falls from 0.632 to 0.530 and 0.475. Of the 70 coach's sentences there that today's version misses, Sonnet 5.6 finds none and Sonnet 5.5 finds 4.
 * **I recommend no further wording round.** The reasons are under [What the next wording should learn](#what-the-next-wording-should-learn).
 * **2.3.0 stays in the prompt library as a tested version that is not in use.** No pin names it. The held-out recording and the coach's ten cards are not run.
 * **Both faults stay open:** heavy underlining, and longer cards.
@@ -554,18 +554,22 @@ All seven were answered on 2026-12-26.
 | 2.3.0 with the step off, in `cut` | Again with the prompt in place and no check: `cut` went on to the model. With `CardSelector`'s check alone, the error was `INTERNAL_ERROR` and did not name the setting |
 | The pass rule | Six planted changes, among them a limit moved by one, the listed sentences left on one side, and a whole cut not counted. Each failed one test |
 
-**Checks:**
+**Checks,** after `origin/dev` was merged in:
 
 | Command | Result |
 |---|---|
-| `scripts/affected_tests.py --run --slow`, under `hard_stop.py 600` | PASS: 10,712 passed in 6 min 18 s, then 45 slow tests in 56 s |
+| `scripts/affected_tests.py --run --slow`, under `hard_stop.py 600` | PASS: 12,676 passed and 2 expected failures in 6 min 39 s, then 55 slow tests in 54 s |
 | `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` | PASS: 0 errors, 24 contracts kept |
 | `uv run scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py` | PASS |
-| Today's saved answers through the rule's reader | Reproduces the figures; fails 1, 4 and 6, as today's pair must |
+| Today's saved answers through the rule's reader, before the arms were read | Reproduces the figures; fails 1, 4 and 6, as today's pair must |
+| The six committed reports, with `run_card_span_eval.py --as-recorded` | Each reproduces |
+| The six reports searched for the dev cards' text, tags and sources, any five words in a row, links and Mac paths | PASS: only case ids and the source type are in them |
 | `card.select`'s answers for the recordings, replayed for all three samples | 27 of 27 cards found in each, so only markup is paid for |
-| Both recording blocks, run with a stand-in for `uv` | Three samples and the success line. Each stops when money is short, when a sample fails, and when a `DEBATE_` override is set |
-| `t39-golden-3/dev-state` before and after the replays | Unchanged |
+| Both recording blocks in their two-step form, run with a stand-in for `uv` | Three samples and the success line. Each stops when money is short, when a sample fails, and when a `DEBATE_` override is set |
+| `t39-golden-3/dev-state` and `t54-markup-2.3.0` after the reading | No file changed |
 | A search of this report for the real cards' codes, authors and any five words in a row | PASS |
+
+**The merge** had conflicts in two files, only in the counts and the row list that v1-e09-t63 also changed: `docs/data/card-span-committed-reports.md` and `tests/evals/card_spans/test_card_span_runner.py`. Both tasks' reports are kept, and the counts are the sums: 56 of 81 reproduce.
 
 **Left to the pull request's CI:** 41 files, 512 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`.
 

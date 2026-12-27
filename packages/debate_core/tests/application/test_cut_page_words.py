@@ -7,6 +7,8 @@ import pytest
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.page_words import (
     cite_check_words,
+    every_word_underlined_words,
+    long_card_words,
     missing_text_words,
     progress_words,
     what_deleting_leaves,
@@ -131,3 +133,23 @@ def test_the_cut_page_names_each_part_of_the_cite_nobody_confirmed(
     fields: tuple[str, ...], said: str | None
 ) -> None:
     assert cite_check_words(fields) == said
+
+
+def test_the_cut_page_warns_of_a_card_with_every_word_underlined_and_of_no_other() -> None:
+    """The coach's words, approved on 2026-12-27 (`v1-e42-t15`). None is a record that does not say."""
+    assert every_word_underlined_words(True) == (
+        "Every word of this card is underlined, so nothing on it shows what to read. Choose what you will "
+        "read, and take the underline off the rest, before you use this card in a round."
+    )
+    assert (every_word_underlined_words(False), every_word_underlined_words(None)) == (None, None)
+
+
+def test_the_cut_page_warns_of_a_card_over_750_words_with_the_cards_own_count() -> None:
+    """The coach's words, approved on 2026-12-27 (`v1-e42-t15`)."""
+    assert long_card_words(2_400) == (
+        "This card is 2,400 words long. Most cards are 750 words or fewer. Before you use it in a round, "
+        "choose which underlined words you will read. To make it shorter, cut it again and ask for one "
+        "claim, or trim it from its start or its end. Never take words out of the middle."
+    )
+    assert (long_card_words(751) or "").startswith("This card is 751 words long.")
+    assert (long_card_words(750), long_card_words(0)) == (None, None)

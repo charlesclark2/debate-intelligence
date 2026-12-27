@@ -8,8 +8,9 @@ A web card's page is not a disclosed card's. It never says "Disclosed evidence":
 chose the passage and wrote the tag, that the words were checked against the article, and that the student
 checks the cite, and it names each part of the cite nobody confirmed. What the check for missing text found
 is a warning above Copy card and the download, and so is a card cut from what may be only the article's
-abstract (`v1-e09-t70`). All of these are on the page alone: the copy holds the tag, the cite
-and the text, and the file is the one the worker wrote.
+abstract (`v1-e09-t70`), one with every word underlined, and one of more than 750 words (`v1-e42-t15`). All
+of these are on the page alone: the copy holds the tag, the cite and the text, and the file is the one the
+worker wrote.
 The whole card is always shown and copied, whatever its length. A copy and a download are each recorded
 before the card or the file is sent, and one that cannot be recorded is not sent.
 
@@ -37,6 +38,8 @@ from debate_core.application.cut_jobs.choices import card_type_name, what_a_card
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.page_words import (
     cite_check_words,
+    every_word_underlined_words,
+    long_card_words,
     missing_text_words,
     progress_words,
     short_text_words,
@@ -141,6 +144,8 @@ def cut_job_page(job_id: str, request: Request) -> Response:
         cite_check=cite_check_words(card.unconfirmed) if card else None,
         missing_text=missing_text_words(job.passage) if card else (),
         short_text=short_text_words(job.passage) if card else None,
+        every_word=every_word_underlined_words(job.every_word_underlined) if card else None,
+        long_card=long_card_words(card.words) if card else None,
         deleting_leaves=what_deleting_leaves(job.sent_to),
     )
 

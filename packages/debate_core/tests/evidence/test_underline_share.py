@@ -15,6 +15,7 @@ from typing import Any, Final
 
 import pytest
 
+from debate_core.domain import SpanStyle
 from debate_core.evidence.normalization import NORMALIZER_VERSION, normalize
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import CardSelection, MarkupSuggestion
@@ -22,10 +23,12 @@ from debate_core.evidence.snapshot_text import SnapshotText
 from debate_core.evidence.underline_share import (
     UNDERLINE_SHARE_HIGH,
     UNDERLINE_SHARE_LOW,
+    card_underlines_every_word,
     distance_from_band,
     underline_share,
     underlines_every_word,
 )
+from debate_core.testing.builders import build_card, build_card_span
 
 # P1, 38 characters, 8 words:
 #   "Dry"0-3 "oak"4-7 "holds"8-13 "its"14-17 "shape"18-23 "for"24-27 "ten"28-31 "years."32-38
@@ -194,3 +197,32 @@ def test_only_the_cut_s_own_words_are_asked_for(numbered: NumberedSnapshot) -> N
 
     assert underlines_every_word(markup, _selection((1, 4, 1, 23)), numbered) is True
     assert underlines_every_word(markup, _selection((1, 7, 1, 8)), numbered) is False
+
+
+@pytest.mark.parametrize(
+    ("spans", "every_word"),
+    [
+        pytest.param([(0, 38, SpanStyle.UNDERLINE)], True, id="all-of-it"),
+        pytest.param([(0, 18, SpanStyle.UNDERLINE), (18, 37, SpanStyle.UNDERLINE)], True, id="but-its-stop"),
+        pytest.param([(1, 38, SpanStyle.UNDERLINE)], False, id="one-letter-left"),
+        pytest.param(
+            [(0, 31, SpanStyle.UNDERLINE), (32, 38, SpanStyle.HIGHLIGHT)], False, id="a-word-only-highlighted"
+        ),
+        pytest.param([], False, id="nothing-marked"),
+    ],
+)
+def test_a_finished_card_is_judged_by_its_own_marks(
+    spans: list[tuple[int, int, SpanStyle]], every_word: bool
+) -> None:
+    card = build_card(
+        evidence_text=P1,
+        evidence_end_offset=len(P1),
+        spans=tuple(
+            build_card_span(
+                span_id=f"01J{number:023}", start_offset=start, end_offset=end, style=style, purpose=None
+            )
+            for number, (start, end, style) in enumerate(spans)
+        ),
+    )
+
+    assert card_underlines_every_word(card) is every_word

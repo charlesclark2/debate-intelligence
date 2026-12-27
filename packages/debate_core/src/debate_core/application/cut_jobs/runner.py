@@ -316,6 +316,8 @@ class _Attempt:
             or any(error_code_of_class(InvalidSourceUrl) in entry.reasons for entry in report.entries)
         ):
             return CutFailure.LINK_NOT_ALLOWED
+        if self._job.link is not None and articles.last_article_in_pdf:
+            return CutFailure.ARTICLE_IN_PDF
         read = any(
             entry.status is BatchEntryStatus.FAILED and entry.snapshot_id is not None
             for entry in report.entries

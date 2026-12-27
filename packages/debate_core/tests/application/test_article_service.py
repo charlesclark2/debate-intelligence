@@ -56,8 +56,9 @@ from debate_core.domain import (
 from debate_core.integrations import html_extractor, pdf_extractor
 from debate_core.integrations.local import SqliteArticleRepository, SqliteDatabase
 from debate_core.retrieval import RelCanonicalRule
-from debate_core.retrieval.access import AccessThresholds
+from debate_core.retrieval.access import ARTICLE_IN_PDF_REASON, AccessThresholds
 from debate_core.retrieval.extraction import (
+    ArticlePdf,
     EncryptedDocument,
     ExtractedContent,
     ExtractionError,
@@ -143,6 +144,8 @@ class ScriptedExtractor:
         self.extracted: list[str] = []
         self.newer_rules_add: str | None = None
         """A paragraph a newer version of the rules finds on every page; None before there is one."""
+        self.article_pdf: ArticlePdf | None = None
+        """The PDF every page has of its article."""
 
     @property
     def name(self) -> str:
@@ -168,6 +171,7 @@ class ScriptedExtractor:
                     character_count=sum(map(len, paragraphs)), paragraph_count=len(paragraphs)
                 ),
             )
+        content = content.evolve(article_pdf=self.article_pdf)
         hints = self.hints.get(fetched.final_url)
         return content if hints is None else content.evolve(metadata_hints=hints)
 
@@ -680,6 +684,61 @@ def test_a_recent_page_that_cannot_be_extracted_again_is_answered_as_stored_and_
         "Last read 0.0 hours ago, within the 168-hour re-fetch age; the stored snapshot is the answer, made "
         f"with older extraction rules, because {trouble}"
     )
+
+
+PDF_BESIDE_FORTY_CHARACTERS = ArticlePdf(address="https://www.example.org/a/12/34", characters_beside_it=40)
+
+
+def test_a_recent_page_whose_article_is_in_a_pdf_under_newer_rules_is_refused_with_no_request() -> None:
+    world = build_world()
+    world.fetcher.add(ARTICLE_URL, BODY)
+    first = run(world.service.retrieve(ARTICLE_URL)).snapshot
+    assert first is not None
+    world.extractor.newer_rules_add = BOXED
+    world.extractor.article_pdf = PDF_BESIDE_FORTY_CHARACTERS
+    world.clock.advance(timedelta(hours=1))
+
+    again = run(world.service.retrieve(ARTICLE_URL))
+
+    assert world.fetcher.requested_urls == [ARTICLE_URL]
+    assert (again.fetched, again.snapshot, again.access_status) == (False, None, AccessStatus.ERROR)
+    assert again.reason == ARTICLE_IN_PDF_REASON
+    assert again.decision is not None and again.decision.evidence.article_in_pdf
+    assert again.pdf_address == PDF_BESIDE_FORTY_CHARACTERS.address
+    assert run(world.articles.get(again.article.article_id)).access_status is AccessStatus.ERROR
+    # What was cut from it before still verifies: its snapshot and its bytes are as they were.
+    assert run(world.articles.list_snapshots(again.article.article_id)) == (first,)
+    assert run(world.snapshots.load(first)).normalized.text == TEXT
+    # Asked again, it is fetched, as any page that failed.
+    run(world.service.retrieve(ARTICLE_URL))
+    assert world.fetcher.requested_urls == [ARTICLE_URL, ARTICLE_URL]
+
+
+def test_a_fetched_page_whose_article_is_in_a_pdf_is_refused_with_the_address_it_declares() -> None:
+    world = build_world()
+    world.fetcher.add(ARTICLE_URL, BODY)
+    world.extractor.article_pdf = PDF_BESIDE_FORTY_CHARACTERS
+
+    outcome = run(world.service.retrieve(ARTICLE_URL))
+
+    assert (outcome.access_status, outcome.reason) == (AccessStatus.ERROR, ARTICLE_IN_PDF_REASON)
+    assert outcome.pdf_address == PDF_BESIDE_FORTY_CHARACTERS.address
+    world.extractor.article_pdf = PDF_BESIDE_FORTY_CHARACTERS.evolve(characters_beside_it=500)
+    readable = run(world.service.retrieve(ARTICLE_URL))
+    assert (readable.access_status, readable.pdf_address) == (AccessStatus.ACCESSIBLE, None)
+
+
+def test_pasted_text_is_stored_and_answered_whatever_a_page_with_a_pdf_would_be_told() -> None:
+    world = build_world()
+    world.extractor.article_pdf = PDF_BESIDE_FORTY_CHARACTERS
+    help_only = " ".join(["Use the download link to open the PDF in a reader."] * 11)
+
+    run(world.service.ingest_user_text(source_url=ARTICLE_URL, text=help_only, attested=True))
+    copy = run(world.service.user_supplied_copy(ARTICLE_URL))
+
+    assert copy.snapshot is not None
+    assert run(world.snapshots.load(copy.snapshot)).normalized.text == help_only
+    assert world.extractor.extracted == []
 
 
 def test_dedupe_after_the_refetch_age_fetches_and_reuses_the_snapshot_when_the_text_is_unchanged() -> None:

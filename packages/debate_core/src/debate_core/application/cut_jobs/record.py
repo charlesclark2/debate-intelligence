@@ -126,6 +126,8 @@ class CutFailure(StrEnum):
     NO_ARTICLE_FOUND = "NO_ARTICLE_FOUND"
     LINK_NOT_ALLOWED = "LINK_NOT_ALLOWED"
     ARTICLE_NOT_READABLE = "ARTICLE_NOT_READABLE"
+    ARTICLE_IN_PDF = "ARTICLE_IN_PDF"
+    """The page at the student's link shows its article as a PDF and holds none of it (`v1-e09-t70`)."""
     MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
     MODEL_DECLINED = "MODEL_DECLINED"
     """The AI's own safety checks refused the request. `v1-e42-t14` has the worker end a job with it."""
@@ -152,6 +154,9 @@ _MESSAGES: Final = {
     CutFailure.LINK_NOT_ALLOWED: "That link cannot be used here. Give the address of a public article.",
     CutFailure.ARTICLE_NOT_READABLE: (
         "The article could not be read. It may be behind a paywall, or its site may refuse us. Try another."
+    ),
+    CutFailure.ARTICLE_IN_PDF: (
+        "The article on this page is inside a PDF. Try the PDF's own link, or pick another article."
     ),
     CutFailure.MODEL_UNAVAILABLE: "The model that cuts cards did not answer. Try again in a few minutes.",
     CutFailure.MODEL_DECLINED: (

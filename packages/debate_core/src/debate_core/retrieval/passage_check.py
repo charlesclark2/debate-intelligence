@@ -22,6 +22,7 @@ from enum import StrEnum
 from typing import Final
 
 __all__ = [
+    "MAY_BE_ONLY_AN_ABSTRACT",
     "Alignment",
     "MissingCount",
     "MissingText",
@@ -33,6 +34,13 @@ __all__ = [
     "word_places",
     "words_of",
 ]
+
+
+MAY_BE_ONLY_AN_ABSTRACT: Final = (
+    "This card was cut from a short text on the article's page, which may be only its abstract. The whole "
+    "article is in a PDF."
+)
+"""Said beside such a card, in `cut` and on the student's page. The coach approved the words."""
 
 
 class TextKind(StrEnum):
@@ -122,6 +130,9 @@ class PassageCheck:
 
     missing: tuple[MissingText, ...] = ()
     uncheckable: Uncheckable | None = None
+    may_be_only_an_abstract: bool = False
+    """Whether the whole article is in a PDF its page shows or declares, and the text kept from the page is
+    an abstract or as short as one (v1-e09-t70). Told of a page that cannot be compared, too."""
 
     def counted(self) -> PassageCounts:
         """The finding with no word of the page in it, as a record keeps it."""
@@ -134,6 +145,7 @@ class PassageCheck:
                 MissingCount(kind, pieces[kind], characters[kind]) for kind in TextKind if pieces[kind]
             ),
             uncheckable=self.uncheckable,
+            may_be_only_an_abstract=self.may_be_only_an_abstract,
         )
 
 
@@ -153,6 +165,7 @@ class PassageCounts:
     missing: tuple[MissingCount, ...] = ()
     """One entry a kind, in :class:`TextKind`'s order."""
     uncheckable: Uncheckable | None = None
+    may_be_only_an_abstract: bool = False
 
     @property
     def characters(self) -> int:

@@ -80,6 +80,9 @@ value that is not a positive whole number is no declaration. Then:
 
 * with a declared length, fewer extracted words than `truncation_ratio` times that length is
   PAYWALLED: the page says there is more than it gave;
+* a page that shows or declares its article as a PDF (`v1-e09-t70`) is ERROR when fewer than
+  `minimum_characters` of its text are anything but the site's words on opening one, and the reason says
+  to give the PDF's own link. The minimum is the same for every page; what counts toward it is not;
 * with or without one, fewer extracted characters than `minimum_characters` is ERROR: too little
   text to be an article, and nothing on the page to say why, so the reason says what to do and
   guesses at no cause. t04's empty extraction (no paragraphs,
@@ -131,6 +134,7 @@ from debate_core.retrieval.fetch_types import (
 from debate_core.retrieval.json_ld import json_ld_nodes
 
 __all__ = [
+    "ARTICLE_IN_PDF_REASON",
     "EXTRACTOR_MARKER_ID",
     "PAYWALL_RULES_FILE",
     "AccessClassifier",
@@ -334,6 +338,14 @@ class AccessEvidence(DomainModel):
     thresholds: AccessThresholds | None = Field(
         default=None, description="The thresholds the truncation heuristic used, when it ran."
     )
+    article_in_pdf: bool = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        description=(
+            "The page shows or declares a PDF of its article and has too little other text to be one "
+            "(v1-e09-t70); absent when that did not decide."
+        ),
+    )
 
 
 class AccessDecision(DomainModel):
@@ -386,6 +398,11 @@ _STATUS_REASONS: Final = {
     451: "The server withholds the document for legal reasons (451)",
 }
 _NO_CONTENT: Final = frozenset({204, 205})
+ARTICLE_IN_PDF_REASON: Final = (
+    "This page shows its article as a PDF, so there is no article text here to cut. Open the PDF and run "
+    "`cut` again with the PDF's own link."
+)
+"""The PM's words for the coach's commands (v1-e09-t70). The web has its own."""
 _NO_DOCUMENT: Final = (
     "The site accepted the request but sent no document. Open the link in a browser and paste the text, or "
     "try again later"
@@ -541,6 +558,11 @@ class AccessClassifier:
                 f"The page declares {declared[0]} words and {words} were extracted, under "
                 f"{thresholds.truncation_ratio:.0%} of them: the rest is withheld",
                 evidence,
+            )
+        pdf = content.article_pdf
+        if pdf is not None and pdf.characters_beside_it < thresholds.minimum_characters:
+            return self._decision(
+                AccessStatus.ERROR, ARTICLE_IN_PDF_REASON, evidence.evolve(article_in_pdf=True)
             )
         if characters < thresholds.minimum_characters:
             under = f"under the {thresholds.minimum_characters}-character minimum for an article"

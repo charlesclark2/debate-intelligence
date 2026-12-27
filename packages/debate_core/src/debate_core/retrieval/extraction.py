@@ -35,6 +35,7 @@ from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.fetch_types import FetchResult
 
 __all__ = [
+    "ArticlePdf",
     "ContentTypeDispatcher",
     "DocumentKind",
     "DocumentTooLarge",
@@ -324,6 +325,17 @@ class RemovedLine(DomainModel):
     text: str = Field(description="The line as extracted.")
 
 
+class ArticlePdf(DomainModel):
+    """The PDF a web page shows or declares in place of its article, or beside it (v1-e09-t70)."""
+
+    address: str | None = Field(
+        default=None, description="Where the page itself says the PDF is; None when it only shows one."
+    )
+    characters_beside_it: int = Field(
+        default=0, ge=0, description="Characters of the kept text that are not the site's words about a PDF."
+    )
+
+
 class ExtractedContent(DomainModel):
     """Readable text pulled out of a fetched document.
 
@@ -351,6 +363,9 @@ class ExtractedContent(DomainModel):
     )
     removed_lines: tuple[RemovedLine, ...] = Field(
         default=(), description="Every PDF line left out as a header, footer or page number; empty for HTML."
+    )
+    article_pdf: ArticlePdf | None = Field(
+        default=None, description="The PDF a web page shows or declares of its article, if it does."
     )
 
     @property

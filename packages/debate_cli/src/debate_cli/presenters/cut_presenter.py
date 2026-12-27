@@ -226,17 +226,19 @@ def not_accessible(report: FetchReport, output: Path) -> CommandFailure:
         "marker": marker,
         "rules_version": report.rules_version,
     }
+    declared: dict[str, JsonValue] = {"pdf_link": report.pdf_address} if report.pdf_address else {}
     return CommandFailure(
         code=SOURCE_NOT_ACCESSIBLE_CODE,
         message=f"{report.access_status.value}: {means}{report.reason}",
         exit_code=ExitCode.RETRIEVAL_FAILURE,
-        details=details,
+        details=details | declared,
         hint=f"No card was cut and nothing was written to {output}. {hint}",
         panel_details={
             "access_status": report.access_status.value,
             "canonical_url": report.canonical_url,
             "status_code": details["status_code"],
             "marker": marker,
+            **declared,
         },
     )
 

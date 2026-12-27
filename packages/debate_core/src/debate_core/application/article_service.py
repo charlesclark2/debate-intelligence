@@ -18,7 +18,8 @@ storage arrive in its constructor (architecture proposal §6), and the compositi
    made under older extraction rules is first extracted again from its own stored bytes (v1-e09-t44):
    text those rules left out arrives as a new snapshot, still with no fetch, and the old one stays
    for the cards cut from it. When that cannot be done the stored snapshot is the answer, and the
-   outcome's reason says why.
+   outcome's reason says why. One refusal is the answer itself (v1-e09-t70): a page those rules find to
+   show its article as a PDF has none of it, so step 7 ends there, with no fetch.
 4. **Fetch** the URL as given, or the destination a link wrapper literally carries
    (:func:`~debate_core.retrieval.fetch_target_url`), through the
    :class:`~debate_core.application.ports.providers.ArticleFetcher` port (v1-e04-t02). Never a host
@@ -269,6 +270,8 @@ class RetrievalOutcome:
     rel_canonical: RelCanonicalDecision | None
     """What was made of the page's rel=canonical, for a readable page."""
     elapsed_ms: float
+    pdf_address: str | None = None
+    """Where the page says its PDF is, when the article is in one and the page declares an address."""
 
     def __post_init__(self) -> None:
         if (
@@ -277,6 +280,39 @@ class RetrievalOutcome:
             and self.access_status is not AccessStatus.ACCESSIBLE
         ):
             raise ValueError(f"a {self.access_status.value} outcome cannot carry a publisher snapshot")
+
+
+@dataclass(frozen=True, slots=True)
+class _ArticleInPdf:
+    """A stored page that today's rules refuse because its article is in a PDF (v1-e09-t70)."""
+
+    decision: AccessDecision
+    content: ExtractedContent
+
+
+def _refused(
+    correlation: str, article: Article, decision: AccessDecision, content: ExtractedContent | None, url: str
+) -> RetrievalOutcome:
+    """The outcome of a page that is not readable, as it is when nothing was fetched for it."""
+    pdf = content.article_pdf if content is not None and decision.evidence.article_in_pdf else None
+    return RetrievalOutcome(
+        correlation_id=correlation,
+        article=article,
+        snapshot=None,
+        access_status=decision.status,
+        reason=decision.reason,
+        rules_version=decision.rules_version,
+        decision=decision,
+        fetched=False,
+        snapshot_reused=False,
+        requested_url=url,
+        canonical_url=article.canonical_url,
+        fetch_url=None,
+        final_url=None,
+        rel_canonical=None,
+        elapsed_ms=0.0,
+        pdf_address=pdf.address if pdf is not None else None,
+    )
 
 
 class ArticleService:
@@ -326,7 +362,15 @@ class ArticleService:
         if known is not None and not refresh:
             stored_answer = await self._fresh_snapshot(known, started)
             if stored_answer is not None:
-                fresh, how = await self._under_the_rules_of_today(known, stored_answer)
+                read_again = await self._under_the_rules_of_today(known, stored_answer)
+                if isinstance(read_again, _ArticleInPdf):
+                    article = await self._record_status(
+                        known, key, read_again.decision.status, read_again.content, urls=(url,)
+                    )
+                    return self._finish(
+                        started, _refused(correlation, article, read_again.decision, read_again.content, url)
+                    )
+                fresh, how = read_again
                 age_hours = (started - known.updated_at).total_seconds() / 3600
                 return self._finish(
                     started,
@@ -363,22 +407,11 @@ class ArticleService:
             )
             return self._finish(
                 started,
-                RetrievalOutcome(
-                    correlation_id=correlation,
-                    article=article,
-                    snapshot=None,
-                    access_status=decision.status,
-                    reason=decision.reason,
-                    rules_version=decision.rules_version,
-                    decision=decision,
+                replace(
+                    _refused(correlation, article, decision, content, url),
                     fetched=True,
-                    snapshot_reused=False,
-                    requested_url=url,
-                    canonical_url=article.canonical_url,
                     fetch_url=target,
                     final_url=fetched.final_url,
-                    rel_canonical=None,
-                    elapsed_ms=0.0,
                 ),
             )
 
@@ -468,9 +501,10 @@ class ArticleService:
 
     async def _under_the_rules_of_today(
         self, article: Article, stored: SourceSnapshot
-    ) -> tuple[SourceSnapshot, str]:
+    ) -> tuple[SourceSnapshot, str] | _ArticleInPdf:
         """`stored`, or a new snapshot of its bytes when they were extracted under older rules; and which.
 
+        Or neither, when the page shows its article as a PDF: `stored` holds the site's words and no article.
         Nothing is fetched, and `stored` is never changed: cards cut from it verify against it.
         """
         if not self._extractor.is_outdated(stored.extractor_version):
@@ -490,10 +524,10 @@ class ArticleService:
             fetched_at=stored.retrieved_at,
         )
         extraction = self._extract(page)
-        if (
-            not isinstance(extraction, ExtractedContent)
-            or self._classifier.classify(page, extraction).status is not AccessStatus.ACCESSIBLE
-        ):
+        decision = self._classifier.classify(page, extraction)
+        if not isinstance(extraction, ExtractedContent) or decision.status is not AccessStatus.ACCESSIBLE:
+            if isinstance(extraction, ExtractedContent) and decision.evidence.article_in_pdf:
+                return _ArticleInPdf(decision, extraction)
             return stored, _made_with_older_rules("the newer rules refuse the page")
         snapshot, unchanged = await self._publisher_snapshot(
             article.article_id, article.canonical_url, page, extraction

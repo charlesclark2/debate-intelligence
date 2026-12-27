@@ -144,6 +144,8 @@ class WatchedArticles:
         self.turned_off = False
         self.last_fetch_error: str | None = None
         """The kind of the last fetch's failure, when it had one: `non_public_address`, say."""
+        self.last_article_in_pdf = False
+        """Whether the last page read shows its article as a PDF and holds none of it (`v1-e09-t70`)."""
 
     async def retrieve(self, url: str) -> FetchReport:
         elapsed = self._clock() - self._started_at
@@ -164,6 +166,7 @@ class WatchedArticles:
             self.out_of_time = True
             raise CutTookTooLong from None
         self.last_fetch_error = report.evidence.fetch_error if report.evidence is not None else None
+        self.last_article_in_pdf = report.evidence is not None and report.evidence.article_in_pdf
         return report
 
     async def cut_card(self, request: CutRequest) -> CutResult:

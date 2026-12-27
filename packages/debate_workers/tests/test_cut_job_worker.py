@@ -18,6 +18,8 @@ from typing import Any
 import httpx
 import pytest
 from tests.fixtures.card.card_world import paragraphs_of
+from tests.fixtures.http.cassettes import transport_with_page
+from tests.fixtures.pdf_pages.journal_pages import DECLARES_A_PDF, HELP, PDF_ADDRESS, VIEWER, article_page
 
 from debate_core.application import card_selection
 from debate_core.application.cut_jobs.record import UNKNOWN_COST, CutFailure, CutJob, CutState
@@ -187,6 +189,20 @@ def test_a_cut_job_whose_link_may_not_be_read_ends_with_its_reason_and_no_model_
     assert cut_world.stored_files() == []
     if failure is CutFailure.LINK_NOT_ALLOWED:
         assert cut_world.pages.requested == []
+
+
+def test_a_cut_job_whose_link_shows_its_article_as_a_pdf_says_so_and_calls_no_model(
+    cut_world: CutWorkerWorld,
+) -> None:
+    link = "https://www.meadow-studies.example/article/view/12"
+    cut_world.pages = transport_with_page(link, article_page(VIEWER + HELP, head=DECLARES_A_PDF))
+    cut_world.queue(link=link)
+
+    job = cut_world.run()
+
+    assert (job.state, job.failure) == (CutState.FAILED, CutFailure.ARTICLE_IN_PDF)
+    assert cut_world.bedrock.calls == []
+    assert PDF_ADDRESS not in cut_world.pages.requested, "the page's own link is not followed"
 
 
 # ------------------------------------------------------------------------------------------------

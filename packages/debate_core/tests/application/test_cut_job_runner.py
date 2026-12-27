@@ -87,6 +87,7 @@ class Refused:
 
     status: AccessStatus = AccessStatus.PAYWALLED
     fetch_error: str | None = None
+    in_pdf: bool = False
 
 
 @dataclass
@@ -222,7 +223,7 @@ class Stage:
             return FetchReport.model_construct(
                 access_status=page.status,
                 reason="refused",
-                evidence=AccessEvidence(fetch_error=page.fetch_error),
+                evidence=AccessEvidence(fetch_error=page.fetch_error, article_in_pdf=page.in_pdf),
                 fetched=True,
                 snapshot=None,
             )
@@ -380,6 +381,18 @@ OVER = BudgetExceededError.__new__(BudgetExceededError)
             250_000,
         ),
         (
+            Stage({"news": Refused(AccessStatus.ERROR, in_pdf=True)}),
+            a_cut_job(link=LINK),
+            CutFailure.ARTICLE_IN_PDF,
+            250_000,
+        ),
+        (
+            Stage({"a": Refused(AccessStatus.ERROR, in_pdf=True)}),
+            a_cut_job(),
+            CutFailure.ARTICLE_NOT_READABLE,
+            250_000,
+        ),
+        (
             Stage({"a": Refused(AccessStatus.ERROR, "non_public_address")}),
             a_cut_job(),
             CutFailure.ARTICLE_NOT_READABLE,
@@ -411,6 +424,8 @@ OVER = BudgetExceededError.__new__(BudgetExceededError)
         "no-card-verified",
         "link-behind-a-paywall",
         "link-to-a-private-address",
+        "link-to-a-page-with-its-article-in-a-pdf",
+        "found-page-with-its-article-in-a-pdf",
         "found-article-at-a-private-address",
         "model-did-not-answer",
         "over-the-jobs-limit",

@@ -16,6 +16,9 @@
    `Content-Type` charset, else the page's own `<meta charset>`, else UTF-8, with the WHATWG reading
    of `iso-8859-1` and `ascii` as windows-1252. A page that does not decode raises
    :class:`~debate_core.retrieval.extraction.UnreadableDocument`; no character is ever replaced.
+   A page that shows or declares its article as a PDF loses the blocks that only say how to open one
+   (`html-4`, v1-e09-t70), and its PDF is reported as `article_pdf`
+   (:mod:`~debate_core.integrations.page_pdf`). No other page loses a word.
 3. **trafilatura** finds the main text, favouring precision, with its own fallbacks off (`fast`),
    comments, tables, images and links left out. It decides where the article is.
 4. **readability-lxml** runs when trafilatura's text is shorter than `minimum_characters`. Its text
@@ -62,6 +65,7 @@ from debate_core.integrations.library_logs import silence
 from debate_core.integrations.page_blocks import put_back
 from debate_core.integrations.page_formulas import write_plainly
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
+from debate_core.integrations.page_pdf import find_pdf, help_characters, without_help
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.extraction import (
@@ -90,7 +94,7 @@ silence("trafilatura", "readability", "htmldate", "courlan")
 
 PRIMARY_NAME: Final = "trafilatura"
 FALLBACK_NAME: Final = "readability-lxml"
-HTML_RULES_VERSION: Final = "html-3"
+HTML_RULES_VERSION: Final = "html-4"
 """Bumped whenever this module changes what text a page produces with the same libraries.
 
 A recently fetched page stored under a lower number is extracted again from its stored bytes, as a new
@@ -162,7 +166,8 @@ class TrafilaturaExtractor:
         if marker is not None:
             raise PaywallMarkerFound(marker)
 
-        page = write_plainly(tree)
+        pdf = find_pdf(tree, fetched.final_url)
+        page = write_plainly(tree if pdf is None else without_help(tree))
         if page is not tree:
             markup = etree.tostring(page, encoding="unicode", method="html")
         paragraphs, extractor_name = _primary_paragraphs(markup, fetched.final_url), PRIMARY_NAME
@@ -172,6 +177,9 @@ class TrafilaturaExtractor:
             if _length(fallback) > _length(paragraphs):
                 paragraphs, extractor_name = fallback, FALLBACK_NAME
         paragraphs = put_back(page, paragraphs)
+        if pdf is not None:
+            beside = _length(paragraphs) - help_characters(paragraphs)
+            pdf = pdf.evolve(characters_beside_it=max(0, beside))
         visible = _visible_characters(tree)
         return ExtractedContent(
             paragraphs=paragraphs,
@@ -184,6 +192,7 @@ class TrafilaturaExtractor:
                 fallback_used=fallback_used,
                 boilerplate_ratio=max(0.0, 1 - _length(paragraphs) / visible) if visible else None,
             ),
+            article_pdf=pdf,
         )
 
 

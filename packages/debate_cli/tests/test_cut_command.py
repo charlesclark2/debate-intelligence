@@ -53,7 +53,9 @@ from tests.fixtures.http.cassettes import (
     ReplayTransport,
     cassette_names,
     load_cassette,
+    transport_with_page,
 )
+from tests.fixtures.pdf_pages.journal_pages import DECLARES_A_PDF, HELP, PDF_ADDRESS, VIEWER, article_page
 from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
@@ -517,6 +519,26 @@ def test_text_that_is_the_articles_is_said_to_be_left_out_with_how_much_of_each_
     ) in shown(cut_news(out))
 
 
+def test_a_card_from_a_short_text_beside_a_pdf_says_it_may_be_only_an_abstract_and_never_in_the_docx(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    said = (
+        "This card was cut from a short text on the article's page, which may be only its abstract. The "
+        "whole article is in a PDF."
+    )
+    assert said not in shown(cut_news(out))
+    monkeypatch.setattr(
+        PageTextPassageCheck, "check", lambda *_, **__: PassageCheck(may_be_only_an_abstract=True)
+    )
+
+    result = cut_news(out)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert said in shown(result)
+    assert said not in " ".join(paragraph.text for paragraph in read_paragraphs(out))
+    assert envelope(cut_news(out, json_output=True))["data"]["may_be_only_an_abstract"] is True
+
+
 def test_the_embedded_manifest_verifies_against_the_stored_snapshot(
     seams: Seams, out: Path, tmp_path: Path
 ) -> None:
@@ -796,17 +818,6 @@ def test_every_other_retrieval_status_exit_code_is_3_and_writes_nothing(
     assert stored_cards(data_dir) == []
 
 
-def serve(seams: Seams, url: str, body: bytes, *, status_code: int = 200) -> None:
-    """Answer `url`, on a host of its own that has no robots.txt, with a made-up page."""
-    robots = str(httpx.URL(url).copy_with(raw_path=b"/robots.txt"))
-    html = (("content-type", "text/html; charset=utf-8"),)
-    pages = (
-        Interaction("GET", robots, 404, (), b"", None),
-        Interaction("GET", url, status_code, html, body, None),
-    )
-    seams.transport = ReplayTransport([Cassette("made-up", "made-up", url, "this test", pages)])
-
-
 JOURNAL_URL: Final = "https://www.meadow-studies.example/article/view/12"
 
 
@@ -823,7 +834,7 @@ def test_a_response_with_no_article_in_it_says_so_in_plain_words_and_asks_no_mod
     seams: Seams, out: Path, status_code: int, body: bytes, said: str
 ) -> None:
     seams.router = counting = CountingRouter(FakeModelRouter(MODEL_OUTPUTS))
-    serve(seams, JOURNAL_URL, body, status_code=status_code)
+    seams.transport = transport_with_page(JOURNAL_URL, body, status_code=status_code)
 
     result = cut(JOURNAL_URL, "--need", NEWS_NEED, "--output", str(out), json_output=True)
 
@@ -833,6 +844,33 @@ def test_a_response_with_no_article_in_it_says_so_in_plain_words_and_asks_no_mod
     assert "transport or server" not in result.output
     assert counting.calls == []
     assert not out.exists()
+
+
+@pytest.mark.parametrize("head", [DECLARES_A_PDF, ""], ids=["declares its address", "only shows it"])
+def test_a_page_that_shows_its_article_as_a_pdf_is_refused_with_the_pdfs_declared_address_and_asks_no_model(
+    seams: Seams, data_dir: Path, out: Path, head: str
+) -> None:
+    seams.router = counting = CountingRouter(FakeModelRouter(MODEL_OUTPUTS))
+    seams.transport = transport_with_page(JOURNAL_URL, article_page(VIEWER + HELP, head=head))
+    declared = PDF_ADDRESS if head else None
+
+    result = cut(JOURNAL_URL, "--need", NEWS_NEED, "--output", str(out), json_output=True)
+    on_screen = cut(JOURNAL_URL, "--need", NEWS_NEED, "--output", str(out))
+    fetched = runner.invoke(create_app(), ["fetch", JOURNAL_URL, "--json"])
+
+    assert result.exit_code == on_screen.exit_code == ExitCode.RETRIEVAL_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["message"] == (
+        "ERROR: This page shows its article as a PDF, so there is no article text here to cut. Open the PDF "
+        "and run `cut` again with the PDF's own link."
+    )
+    assert error["details"].get("pdf_link") == declared
+    flat = on_screen.stderr.replace("\n", "").replace("│", "").replace(" ", "")
+    assert (f"pdf_link:{PDF_ADDRESS}" in flat) is (declared is not None)
+    assert PDF_ADDRESS not in fetched.output, "only cut prints it"
+    assert counting.calls == []
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
 
 
 # --------------------------------------------------------------------------------------------

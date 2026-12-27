@@ -72,6 +72,18 @@ def test_a_web_card_shows_its_own_cut_and_a_debaters_added_word_as_the_word_file
     assert FinishedCard.of(card, SNAPSHOT).text == f"Zephyr winds{OMISSION_MARKER} [often]raise costs"
 
 
+def test_a_web_cards_words_are_counted_as_the_command_line_counts_them() -> None:
+    """The quotation's own words: "policy\u2014which" is two, and neither a mark nor an added word is one."""
+    text = "Zephyr policy\u2014which is well-known \u2026 raises costs"
+    card = build_card(
+        evidence_text=text,
+        evidence_end_offset=len(text) + 9,
+        omitted_ranges=(CardOmission(start_offset=6, end_offset=15),),
+    ).evolve(interpolations=(Interpolation(anchor=0, text="Often"),))
+
+    assert FinishedCard.of(card, SNAPSHOT).words == 7
+
+
 def test_a_web_cards_look_is_the_team_formats() -> None:
     """The tub's image holds no format profile, so its values are written beside the code that uses them."""
     team = load_format_profiles(REPOSITORY_ROOT / "config" / "format_profiles")["team-default"].profile

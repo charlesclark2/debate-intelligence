@@ -9,10 +9,12 @@ say what each test needs. The whole pipeline on recorded pages is the worker's o
 from __future__ import annotations
 
 import logging
+import zipfile
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from io import BytesIO
 from typing import Final
 
 import pytest
@@ -24,6 +26,7 @@ from debate_core.application.article_fetch import FetchReport, SnapshotSummary
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.claim_reading import ClaimReading
+from debate_core.application.cut_jobs import runner
 from debate_core.application.cut_jobs.record import (
     CutCost,
     CutFailure,
@@ -43,7 +46,7 @@ from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.passage_check import PassageChecker
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.application.tub.audit import AuditAction, AuditRecord
-from debate_core.domain import AccessStatus, SearchStatus, SpanStyle, VerificationStatus
+from debate_core.domain import AccessStatus, Card, SearchStatus, SpanStyle, VerificationStatus
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_renderer import render_cards_docx
@@ -98,7 +101,9 @@ class Stage:
     """What each found page is, in rank order."""
     router: EveryPageRouter = field(default_factory=EveryPageRouter)
     asked_again: ModelRouter | None = None
-    """When set, it answers instead, and a card with every word underlined is asked about again."""
+    """When set, it answers instead, in `card.markup` 1.1.0's offsets."""
+    asks_again: bool = True
+    """Whether a card with every word underlined is then asked about again."""
     search_status: SearchStatus = SearchStatus.COMPLETE
     spent: float | None = 0.25
     card_types: frozenset[CardType] = frozenset()
@@ -155,7 +160,7 @@ class Stage:
                 CardSelector(
                     StructuredOutputGuard(router, PromptRegistry.load(REPOSITORY_ROOT / "prompts")),
                     markup_version="1.1.0",
-                    mark_again_version="1.0.0",
+                    mark_again_version="1.0.0" if self.asks_again else None,
                 )
                 if self.asked_again is not None
                 else None
@@ -322,7 +327,7 @@ async def test_a_cut_jobs_files_are_kept_before_the_job_says_it_is_done() -> Non
 
     assert (job.state, job.failure) == (CutState.FAILED, CutFailure.INTERNAL_ERROR)
     assert job.cost == CutCost(250_000), "what was spent is still recorded"
-    assert job.passage is None, "a job that failed has no card to say anything about"
+    assert (job.passage, job.every_word_underlined) == (None, None), "it has no card to say anything about"
 
 
 # ------------------------------------------------------------------------------------------------
@@ -527,6 +532,16 @@ async def test_a_cut_job_fetches_ten_articles_and_no_eleventh() -> None:
     assert len(stage.fetched) == 10
 
 
+def underlined_to(end: int) -> dict[str, object]:
+    """A `card.markup` 1.1.0 answer that underlines the card, paragraph 2 whole, up to `end`."""
+    span = {"paragraph": 2, "start_offset": 0, "end_offset": end, "style": "underline", "purpose": None}
+    return {"spans": [span], "rationale": "It carries the warrant."}
+
+
+EVERY_WORD: Final = underlined_to(len(paragraphs_of(VERIFYING)[1]))
+ONE_WORD_BARE: Final = underlined_to(paragraphs_of(VERIFYING)[1].rindex(" "))
+
+
 class SlowMarkup(ScriptedModelRouter):
     """Answers in order, and each `card.markup` answer arrives 12 and a half minutes into the job."""
 
@@ -547,12 +562,7 @@ class SlowMarkup(ScriptedModelRouter):
 
 async def test_a_cut_job_with_no_time_to_ask_again_still_delivers_the_card_it_has() -> None:
     """v1-e09-t58, the PM's ruling of 2026-12-26: a question about a finished card never costs the card."""
-    whole = {"paragraph": 2, "start_offset": 0, "end_offset": len(paragraphs_of(VERIFYING)[1])}
-    every_word = {
-        "spans": [whole | {"style": "underline", "purpose": None}],
-        "rationale": "All of it carries the warrant.",
-    }
-    router = SlowMarkup([EVERY_PAGE_SELECTION, every_word, every_word])
+    router = SlowMarkup([EVERY_PAGE_SELECTION, EVERY_WORD, EVERY_WORD])
     stage = Stage(asked_again=router)
     router.stage = stage
 
@@ -565,6 +575,73 @@ async def test_a_cut_job_with_no_time_to_ask_again_still_delivers_the_card_it_ha
     assert [(span.start_offset, span.end_offset, span.style) for span in card.spans] == [
         (0, len(card.evidence_text), SpanStyle.UNDERLINE)
     ]
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "asks_again", "slow", "asked", "every_word"),
+    [
+        (EVERY_WORD, None, False, False, 0, True),
+        (ONE_WORD_BARE, None, False, False, 0, False),
+        (EVERY_WORD, EVERY_WORD, True, False, 1, True),
+        (EVERY_WORD, ONE_WORD_BARE, True, False, 1, False),
+        (ONE_WORD_BARE, None, True, False, 0, False),
+        (EVERY_WORD, OVER, True, False, 1, True),
+        (ONE_WORD_BARE, OVER, True, False, 0, False),
+        (EVERY_WORD, ONE_WORD_BARE, True, True, 0, True),
+        (ONE_WORD_BARE, EVERY_WORD, True, True, 0, False),
+    ],
+    ids=[
+        "off-every-word",
+        "off-one-bare",
+        "on-every-word-again",
+        "on-one-bare-the-second-time",
+        "on-one-bare-at-once",
+        "refused-by-the-budget-every-word",
+        "refused-by-the-budget-one-bare",
+        "out-of-time-every-word",
+        "out-of-time-one-bare",
+    ],
+)
+async def test_a_cut_jobs_record_says_whether_every_word_of_its_finished_card_is_underlined(
+    first: dict[str, object],
+    second: dict[str, object] | Exception | None,
+    asks_again: bool,
+    slow: bool,
+    asked: int,
+    every_word: bool,
+) -> None:
+    """Judged on the card delivered, so it holds whatever became of the second question (`v1-e42-t15`)."""
+    answers = [EVERY_PAGE_SELECTION, first, *([] if second is None else [second])]
+    router = SlowMarkup(answers) if slow else ScriptedModelRouter(answers)
+    stage = Stage(asked_again=router, asks_again=asks_again)
+    if isinstance(router, SlowMarkup):
+        router.stage = stage
+
+    job = await stage.run()
+
+    assert [call.prompt.prompt_id for call in router.calls].count("card.mark_again") == asked
+    assert job.state is CutState.DONE
+    assert job.every_word_underlined is every_word
+
+
+async def test_a_cut_jobs_word_file_is_the_same_whatever_its_record_says_of_its_underlining(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """All a reader sees. The file also holds the card's own ids, which are new each time."""
+    documents: list[bytes] = []
+    for said in (True, False):
+
+        def judged(_card: Card, said: bool = said) -> bool:
+            return said
+
+        monkeypatch.setattr(runner, "card_underlines_every_word", judged)
+        stage = Stage()
+        job = await stage.run()
+        assert job.every_word_underlined is said
+        with zipfile.ZipFile(BytesIO(stage.results.documents[JOB_ID])) as document:
+            documents.append(document.read("word/document.xml"))
+
+    assert documents[0] == documents[1]
 
 
 async def test_a_cut_job_starts_no_article_after_minute_eight() -> None:

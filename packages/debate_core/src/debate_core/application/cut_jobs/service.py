@@ -133,6 +133,8 @@ class CutJobView:
     failure: CutFailure | None = None
     passage: PassageCounts | None = None
     """What a DONE job's card goes past in its article; None when nobody checked."""
+    every_word_underlined: bool | None = None
+    """Whether every word of a DONE job's card is underlined; None when its record does not say."""
     card: FinishedCard | None = None
     """The verified card, of a DONE job."""
     card_unreadable: bool = False
@@ -426,6 +428,7 @@ def _view_of(job: CutJob) -> CutJobView:
         stage=job.stage,
         failure=job.failure,
         passage=job.passage,
+        every_word_underlined=job.every_word_underlined,
     )
 
 

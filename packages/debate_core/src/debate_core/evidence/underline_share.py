@@ -24,13 +24,14 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 from typing import Final
 
-from debate_core.domain import SpanStyle
+from debate_core.domain import Card, SpanStyle
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import CardSelection, MarkupSuggestion
 
 __all__ = [
     "UNDERLINE_SHARE_HIGH",
     "UNDERLINE_SHARE_LOW",
+    "card_underlines_every_word",
     "distance_from_band",
     "underline_share",
     "underlines_every_word",
@@ -72,23 +73,41 @@ def underlines_every_word(
     word, so a dash or a full stop left alone does not count as one. A selection with no word says no.
     `markup` is an answer the guard accepted for `selection`, as for :func:`underline_share`.
     """
-    text = numbered.source.text
-    underlined = _joined(
-        [numbered.span_range(span) for span in markup.spans if span.style is SpanStyle.UNDERLINE]
+    return _every_letter_inside(
+        numbered.source.text,
+        [numbered.passage_range(passage) for passage in selection.passages],
+        [numbered.span_range(span) for span in markup.spans if span.style is SpanStyle.UNDERLINE],
     )
-    held = False
-    for passage in selection.passages:
-        for position in range(*numbered.passage_range(passage)):
-            if text[position].isalnum():
-                held = True
-                if not _inside((position, position + 1), underlined):
-                    return False
-    return held
+
+
+def card_underlines_every_word(card: Card) -> bool:
+    """:func:`underlines_every_word`, asked of a finished card and its own marks (`v1-e42-t15`).
+
+    What a model was asked, and what it answered, play no part. A card with no text says no.
+    """
+    return _every_letter_inside(
+        card.evidence_text,
+        [(0, len(card.evidence_text))],
+        [(span.start_offset, span.end_offset) for span in card.spans if span.style is SpanStyle.UNDERLINE],
+    )
 
 
 def distance_from_band(share: float) -> float:
     """How far `share` lies outside the band: 0 inside it, edges included."""
     return max(0.0, UNDERLINE_SHARE_LOW - share, share - UNDERLINE_SHARE_HIGH)
+
+
+def _every_letter_inside(text: str, passages: Sequence[Range], underlined: Sequence[Range]) -> bool:
+    """Whether `passages` of `text` hold a letter or digit, and `underlined` covers every one."""
+    joined = _joined(underlined)
+    held = False
+    for passage in passages:
+        for position in range(*passage):
+            if text[position].isalnum():
+                held = True
+                if not _inside((position, position + 1), joined):
+                    return False
+    return held
 
 
 def _words(text: str, passage: Range) -> Iterator[Range]:

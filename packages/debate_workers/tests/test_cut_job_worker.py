@@ -79,6 +79,7 @@ def test_a_cut_job_from_a_sentence_keeps_a_verified_card(cut_world: CutWorkerWor
 
     assert (job.state, job.failure) == (CutState.DONE, None)
     assert job.passage == PassageCounts(), "the card was compared with its page, and lacks nothing"
+    assert job.every_word_underlined is False, "judged with the second question off, as the worker has it"
     card = the_card(cut_world)
     assert card.verification_status is VerificationStatus.VERIFIED
     assert card.owner_id == WEB_CUT_OWNER_ID

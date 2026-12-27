@@ -1,0 +1,109 @@
+# TASK v1-e43-t03-a-test-set-for-support - A test set says whether a cut supports its tag
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t03-a-test-set-for-support
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A test set says whether a cut supports its tag"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day. It starts after the debaters' work in E42.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** VERIFIED means that a
+    card's words and its cite check out. It does not mean that the cut supports the tag. The
+    only judgment of that is the cutting model's own grade of its answer, and no test holds a
+    wrong pair.
+    **The set.** About 60 pairs of a claim and a cut, each labelled supports, partly supports or
+    does not support, at least 15 of each, across LD, PF and Policy. They come from saved dev
+    answers. No held-out card is used.
+    **The wrong pairs have to be close ones.** A tag swapped from another subject is easy to
+    catch, and a set of those would flatter any checker. So at least half of the pairs that do
+    not support are near misses: a cut from the same article that argues something else, one
+    half of a claim, or a condition left out that changes what the author argues. The figures
+    give near and far pairs apart.
+    **The coach's rule holds.** A source's "may" with a tag's "will" is not a fault, and no pair
+    is labelled as failing for it.
+    **First, today's score.** The model's own grade of direct, partial or tangential is scored
+    on the set with no new call where a saved answer has one. That is the number a checker has
+    to beat.
+    **Beside it,** v1-e09-t70 left a small paid test for later: how often an article that does
+    not support the need is called tangential. The proposal says whether this set answers it.
+    **The coach's time** is about an hour, to check the labels. The coach sees each pair without
+    the proposed label.
+  priority: 1
+  constraints:
+    packages:
+      - tests/evals
+      - scripts
+      - tests/scripts
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A held-out golden card opened or used"
+      - "A fault from the coach's private notes copied or counted in the repository"
+      - "A pair labelled as failing only because the tag says will where the source says may"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the source of each kind of pair, the labels' meaning with made-up
+        examples, the split into tuning and held-out pairs and the storage, and the PM rules
+        before any code.
+    - id: ac2
+      description: >-
+        Each label has at least 15 pairs, at least half of the failing ones are near misses, all
+        three events are there, and the coach has labelled every pair (coach).
+    - id: ac3
+      description: >-
+        The model's own grade is scored on the set and recorded in docs/data, near and far pairs
+        apart, and the score comes out the same twice.
+    - id: ac4
+      description: >-
+        No claim, cut, title or link is in the repository, by test.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t03-a-test-set-for-support-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    About 60 pairs of a claim and a cut, labelled by the coach, give the first measure of how
+    often a card that does not support its tag would pass.
+  goalRef:
+    name: v1-e43-t03-a-test-set-for-support
+  graph:
+    nodes:
+      - id: a-test-set-for-support
+        kind: Task
+        name: Support test set
+        description: >-
+          About 60 pairs of a claim and a cut, labelled by the coach, give the first measure of
+          how often a card that does not support its tag would pass.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Support test set checks pass
+            command: uv
+            args: [run, pytest, tests/evals, -k, support]
+status:
+  phase: Pending

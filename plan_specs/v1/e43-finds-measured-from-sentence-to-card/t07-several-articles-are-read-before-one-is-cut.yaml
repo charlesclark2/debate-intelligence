@@ -1,0 +1,110 @@
+# TASK v1-e43-t07-several-articles-are-read-before-one-is-cut - A find reads several articles and cuts the strongest, not the first that passes
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t07-several-articles-are-read-before-one-is-cut
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A find reads several articles and cuts the strongest, not the first that passes"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** A find cuts articles in
+    search order and stops once enough cards are verified. It never compares two. So a weak
+    article near the top wins over a strong one below it.
+    **What is tried.** A find opens up to five articles, scores the best passages of each
+    cheaply, and sends the strongest on to be cut. The proposal says how a passage is scored,
+    using what v1-e43-t06 found, and what happens when nothing opened is good enough. The web's
+    limits on articles, time and money stand.
+    **The coach decides, blind.** For each test find where the two ways cut different articles,
+    the coach sees both cards without knowing which is which. The new way is adopted only if the
+    coach prefers it in at least 60% of them and the cost of a find rises by at most $0.02. The
+    proposal sets how many such pairs are needed, since a handful would settle nothing, and the
+    rule is committed first.
+    **Unsupported cards may not rise.** The report gives that count for both ways, by
+    v1-e43-t03's labels.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "More articles opened, or more money or time spent, than a web cut's limits allow"
+      - "The coach told which way made a card before choosing"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t03-a-test-set-for-support
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t05-a-closed-pages-free-copy-is-tried
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t06-ways-to-sort-the-results-again-are-compared
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the scoring, the limits, the number of pairs and the rule, committed
+        before any recording, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        On made-up finds the strongest article is cut though it is not first, a closed or
+        refused article is passed over, and the web's limits hold, by tests shown failing first.
+    - id: ac3
+      description: >-
+        The coach's blind choices are recorded as counts by event, with the cost and time of
+        each way, and read once against the rule (coach, operator).
+    - id: ac4
+      description: >-
+        It is off by default until the rule is met, and a miss leaves today's order in place.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t07-several-articles-are-read-before-one-is-cut-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A find opens up to five articles, compares their best passages cheaply and cuts the
+    strongest, if the coach's own blind choice shows that this gives better cards.
+  goalRef:
+    name: v1-e43-t07-several-articles-are-read-before-one-is-cut
+  graph:
+    nodes:
+      - id: several-articles-are-read
+        kind: Task
+        name: Articles compared
+        description: >-
+          A find opens up to five articles, compares their best passages cheaply and cuts the
+          strongest, if the coach's own blind choice shows that this gives better cards.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Articles compared checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, batch or cut]
+status:
+  phase: Pending

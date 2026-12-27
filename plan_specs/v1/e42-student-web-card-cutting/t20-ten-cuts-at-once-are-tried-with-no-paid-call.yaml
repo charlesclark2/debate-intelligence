@@ -1,0 +1,116 @@
+# TASK v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call - Ten cuts asked for at once are tried with no paid call, and the limits are weighed
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "Ten cuts asked for at once are tried with no paid call, and the limits are weighed"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or test run.** Nobody has asked for more
+    than a few web cuts at once. The worker runs 3 at a time. A job that waits about ten minutes
+    is dropped, and the page says that it never started. Each job also holds $0.75 of the day's
+    money until it ends. With prod's $3 a day, four jobs can be held at once, and a fifth person
+    is told that other cuts are running and to try again in a few minutes. ADR-0021 accepted
+    that for the first group.
+    **The load to expect, as an estimate.** At about 100 cards a week and $0.05 to $0.10 a card,
+    cuts would cost about $22 to $43 a month. The upper end is above prod's $30 a month for web
+    cutting. The first week's real use says more, and v1-e42-t06 records it.
+    **What is tried.** Ten requests within a minute, from made-up accounts, with a made-up model
+    whose answers take as long as real ones. How many finish, how long each waits, how many are
+    refused and with which words. The proposal says how the deployed worker can be given a
+    made-up model without a way to turn that on in prod, or else what can be shown without
+    deploying one. **Dev's own money limits are smaller than prod's and are not raised for
+    this,** so it also says how ten can be let in.
+    **What comes out** is a proposal for the PM and the coach: how many run at once, what a job
+    holds, and the day's and month's limits, all inside the $400 a month for everything. One
+    choice to weigh is moving $20 a month of prod's budget from the command line to the web,
+    which leaves the total as it is. No limit changes in this task.
+    **When.** After v1-e42-t11 and v1-e42-t18, which change the same files and limits. The seven
+    debaters do not wait for it.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - scripts
+      - tests/scripts
+      - infrastructure
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A paid model call, or a made-up model that can be turned on in prod"
+      - "A limit or cap changed"
+      - "A real student's account used"
+      - "A deploy or a Terraform apply by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives how the test runs with no paid call, how ten requests are let in, and
+        that prod cannot be given the made-up model, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        Ten requests at once are recorded: finished, waited, refused, with the times. The goal
+        is 9 of 10 finished within 5 minutes and none lost, and a miss is reported as one
+        (operator, in dev, never on a Wednesday).
+    - id: ac3
+      description: >-
+        No money stays held for a job that never ran, by a test on the store and its fake.
+    - id: ac4
+      description: >-
+        The report proposes limits with the worst month's cost of each, and changes none.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    Ten web cuts asked for at once are tried with a made-up model, and the measured waits lead
+    to a proposal for the limits.
+  goalRef:
+    name: v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call
+  graph:
+    nodes:
+      - id: ten-cuts-at-once
+        kind: Task
+        name: Ten at once
+        description: >-
+          Ten web cuts asked for at once are tried with a made-up model, and the measured waits
+          lead to a proposal for the limits.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Ten at once checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_workers/tests, -k, cut]
+status:
+  phase: Pending

@@ -698,5 +698,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
+    - id: t20
+      kind: Task
+      name: 'Ten cuts asked for at once are tried with no paid call, and the limits are weighed'
+      description: >-
+        Ten web cuts asked for at once are tried with a made-up model, and the measured waits
+        lead to a proposal for the limits.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t20-ten-cuts-at-once-are-tried-with-no-paid-call.yaml
+        goalRef: v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call
+      dependsOn:
+      - t11
+      - t18
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call
 status:
   phase: Pending

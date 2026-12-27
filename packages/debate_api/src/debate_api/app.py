@@ -15,7 +15,7 @@ from the function's environment and hands them to :func:`create_app`. A test pas
 What holds for every response:
 
 * `Cache-Control: private, no-store` unless a route said otherwise ((a) 5): only the content-hashed
-  script and stylesheet under `/static/` are cacheable;
+  script, stylesheet and logo under `/static/` are cacheable;
 * no interactive API documentation, because FastAPI's pages load scripts from a third-party CDN and
   the pilot loads none ((b) 1);
 * no CORS headers.
@@ -39,6 +39,7 @@ from debate_api.pages import (
     load_app_stylesheet,
     load_cut_script,
     load_cut_stylesheet,
+    load_logo,
 )
 from debate_api.routes import register_routes
 from debate_api.state import PilotServices, PilotState
@@ -59,6 +60,7 @@ def create_app(services: PilotServices) -> FastAPI:
     app = FastAPI(title="Team evidence search", docs_url=None, redoc_url=None, openapi_url=None)
     script, stylesheet = load_app_script(), load_app_stylesheet()
     cut_script, cut_stylesheet = load_cut_script(), load_cut_stylesheet()
+    logo = load_logo()
     app.state.pilot = PilotState(
         services=services,
         sealer=CookieSealer(services.cookie_keys),
@@ -67,6 +69,8 @@ def create_app(services: PilotServices) -> FastAPI:
             app_stylesheet=stylesheet,
             cut_script=cut_script,
             cut_stylesheet=cut_stylesheet,
+            logo=logo,
+            team_website=services.configuration.team_website,
             cart_cap=services.card_download.card_cap,
             may_cut=services.cutting.may_cut if services.cutting else lambda _session: False,
         ),
@@ -74,6 +78,7 @@ def create_app(services: PilotServices) -> FastAPI:
         app_stylesheet=stylesheet,
         cut_script=cut_script,
         cut_stylesheet=cut_stylesheet,
+        logo=logo,
     )
     routes = RouteAccess()
     register_routes(app, routes)

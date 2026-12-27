@@ -114,7 +114,8 @@ def test_the_script_is_served_at_its_hash_and_cached_for_a_year(world: Any) -> N
     response = world.browser.get(script.path)
 
     assert response.status_code == 200
-    assert response.content == SCRIPT.encode()
+    # app.js without its comments: test_tub_look.py holds that nothing else is gone.
+    assert response.content == script.content
     assert response.headers["cache-control"] == IMMUTABLE
     assert response.headers["content-type"].startswith("text/javascript")
     assert world.browser.get("/static/0000000000000000/app.js").status_code == 404

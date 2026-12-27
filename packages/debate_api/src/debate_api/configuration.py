@@ -5,7 +5,7 @@ v1-e39-t04's Terraform sets these on the function (`infrastructure/modules/evide
 | Variable | Used for |
 |---|---|
 | `TUB_ENVIRONMENT` | `dev` or `prod`: the authenticator's label, and nothing that decides access |
-| `TUB_PUBLIC_ORIGIN` | the pilot's own origin: redirect URIs, the `Origin` check (ADR-0019 (b) 3) |
+| `TUB_PUBLIC_ORIGIN` | the pilot's own origin: redirect URIs, the `Origin` check, the Team website link |
 | `TUB_LOGIN_ORIGIN` | managed login's origin |
 | `TUB_USER_POOL_ID`, `TUB_CLIENT_ID` | the ID token's issuer and audience |
 | `TUB_CLIENT_SECRET_PARAMETER`, `TUB_COOKIE_KEYS_PARAMETER` | the two SecureString parameters |
@@ -219,6 +219,14 @@ class PilotConfiguration:
             cut_files=Path(environ.get(_CUT_FILES_VARIABLE, "").strip() or _DEFAULT_CUT_FILES),
         )
         return configuration
+
+    @property
+    def team_website(self) -> str | None:
+        """The public site of the same environment, which the menu links to (`v1-e39-t40`): the pilot's
+        own host without its leading `tub.`, or None for a host that has none."""
+        scheme, _, host = self.public_origin.partition("://")
+        site = host.removeprefix("tub.")
+        return f"{scheme}://{site}/" if site and site != host else None
 
     @property
     def authenticator_issuer(self) -> str:

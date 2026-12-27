@@ -26,17 +26,15 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from debate_core.retrieval.author_names import is_link_text, is_one_full_name, natural_order
-from debate_core.retrieval.author_notes import name_words, same_person, states_an_office, the_title_line
+from debate_core.retrieval.author_names import natural_order
+from debate_core.retrieval.author_notes import same_person, the_title_line
 from debate_core.retrieval.citation_harvest import PageLine
+from debate_core.retrieval.person_names import name_words, reads_as_a_person, states_an_office
 
 __all__ = [
     "AuthorLine",
     "labelled_editors",
-    "looks_like_a_persons_name",
-    "names_a_body",
     "read_author_line",
-    "reads_as_a_person",
     "shares_a_person",
 ]
 
@@ -64,39 +62,6 @@ _GOES_ON_WITH: Final = re.compile(r"(?:,|&|and\b)", re.IGNORECASE)
 _LETTERS_AFTER_A_NAME: Final = re.compile(
     r"(?:jr|sr|ii|iii|iv|ph\.?d|m\.?d|j\.?d|esq|m\.?a|m\.?s|m\.?sc|m\.?p\.?h|r\.?n)\.?", re.IGNORECASE
 )
-_PARTICLES: Final = frozenset(
-    ("de", "da", "di", "del", "der", "den", "van", "von", "bin", "ibn", "al", "el", "la", "le", "dos", "du")
-    + ("ter", "ten", "zu", "af", "y", "e", "della", "das", "do")
-)
-_NOBODY: Final = frozenset(
-    ("staff", "team", "desk", "board", "bureau", "newsroom", "news", "wire", "editorial", "editors", "admin")
-    + ("administrator", "guest", "contributors", "collective", "group", "network", "agency", "times")
-    + ("journal", "magazine", "review", "media", "office", "committee", "commission", "coalition", "alliance")
-    + ("league", "initiative", "embassy", "company", "corporation", "inc", "llc", "ltd", "reuters", "online")
-    + ("webmaster", "anonymous", "minutes", "comments", "updated", "published", "posted", "reading")
-    + ("january", "february", "march", "september", "october", "november", "december", "monday", "tuesday")
-    + ("wednesday", "thursday", "friday", "saturday", "sunday")
-)
-"""Words no person's name holds, and the names on a page that are not people hold."""
-_A_BODY: Final = re.compile(
-    r"\b(?:agence france[- ]presse|al (?:jazeera|arabiya|monitor|hurra)|deutsche welle|agencia efe|dow jones|"
-    r"radio free|human rights|doctors without|m[eé]decins sans|red (?:cross|crescent)|world vision|"
-    r"washington post|freedom house|consumer reports|business insider|defense one|global voices|pew research|"
-    r"press|watch|international|union|bank|borders|demand|content|federation|organi[sz]ation|government|"
-    r"club|fund)\b",
-    re.IGNORECASE,
-)
-"""News agencies and bodies whose names are shaped like a person's (the PM's review of 2026-12-26). A whole
-name wherever one of its words is also a surname, as in "Jared Cross" and "Tobin Jones"; no word alone here is
-a first name or surname of an author of the 43 cards or of the dev sources."""
-_MONTHS_LAST: Final = frozenset(("april", "may", "june", "july", "august"))
-"""Months that are also first names: a date only at the end of what is read as a name."""
-_NO_FIRST_NAME: Final = frozenset(
-    ("the", "new", "los", "las", "united", "north", "south", "east", "west")
-    + ("view", "read", "see", "show", "more", "print", "email", "follow", "subscribe", "download", "save")
-    + ("copy", "click", "listen", "watch", "sign", "share", "add", "all")
-)
-"""The first words of places and of links."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,44 +143,8 @@ def _people_on(listed: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(people))[:_NAMES_READ]
 
 
-def _holds_nobody(text: str) -> bool:
-    return any(word.strip(".,'’()").casefold() in _NOBODY for word in text.split())
-
-
 def _without_the(body: str) -> str:
     return body.casefold().removeprefix("the ")
-
-
-def names_a_body(text: str) -> bool:
-    """Whether `text` holds the name, or a telling word, of a body whose name looks like a person's."""
-    return _A_BODY.search(text) is not None
-
-
-def reads_as_a_person(name: str) -> bool:
-    """Whether `name` reads as one person's full name, and not as a body, a desk, a date, a role or a link."""
-    return looks_like_a_persons_name(name) and not names_a_body(name)
-
-
-def looks_like_a_persons_name(name: str) -> bool:
-    """:func:`reads_as_a_person`, but true too of a body whose name is shaped like a person's."""
-    words = name.split()
-    bare = [word.strip(".,'’()").casefold() for word in words]
-    if not is_one_full_name(name) or len(words) > 6 or len(name_words(name)) < 2:
-        return False
-    if any(
-        not word[0].isupper() and lower not in _PARTICLES for word, lower in zip(words, bare, strict=True)
-    ):
-        return False
-    ends_in_letters = words[-1].isupper() and len(bare[-1]) <= 3 and not name.isupper()
-    return not (
-        ends_in_letters
-        or any(character.isdigit() or character in ":!?" for character in name)
-        or _holds_nobody(name)
-        or bare[-1] in _MONTHS_LAST
-        or bare[0] in _NO_FIRST_NAME
-        or any(is_link_text(" ".join(words[start:])) for start in range(1, len(words)))
-        or states_an_office(name)
-    )
 
 
 def shares_a_person(first: str, second: str) -> bool:

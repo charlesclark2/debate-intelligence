@@ -29,10 +29,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, cast
 
-from debate_core.retrieval.author_line import looks_like_a_persons_name, names_a_body
-from debate_core.retrieval.author_notes import has_an_author_heading, is_a_bio, states_an_office
+from debate_core.retrieval.author_notes import has_an_author_heading, is_a_bio
 from debate_core.retrieval.citation_harvest import ORGANIZATION_TYPES, PageFacts, PageText, organization_name
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
+from debate_core.retrieval.person_names import looks_like_a_persons_name, names_a_body, states_an_office
 
 __all__ = ["Issuer", "is_a_statement", "issuer_of", "shows_a_writer", "signers"]
 

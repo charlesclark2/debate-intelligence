@@ -69,8 +69,7 @@ else the `Content-Type` charset, else its `<meta charset>`, else UTF-8, strictly
 guessed. DOIs are read from the metadata and the URLs, never from the body text, where a reference
 list would name other works'.
 
-The page is parsed with the standard library's `html.parser`, because lxml stays inside the
-adapters (the import contracts in the workspace root).
+The page is parsed by :mod:`debate_core.retrieval.page_tree`, with the standard library's `html.parser`.
 """
 
 from __future__ import annotations
@@ -79,9 +78,8 @@ import codecs
 import html
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
-from html.parser import HTMLParser
 from typing import Any, Final, cast
 from urllib.parse import urljoin, urlsplit
 
@@ -91,6 +89,7 @@ from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_ur
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.identifiers import detect_identifiers
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
+from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element, parse_page
 
 __all__ = [
     "ORGANIZATION_TYPES",
@@ -370,13 +369,11 @@ def page_text(raw: bytes, *, content_type: str | None) -> PageText | None:
     markup = _decode(raw, content_type) if _is_html(raw, content_type) else None
     if markup is None:
         return None
-    builder = _TreeBuilder()
-    builder.feed(markup)
-    builder.close()
+    root = parse_page(markup)
     return PageText(
-        bylines=_outermost_texts(builder.root, _BYLINE_TOKENS),
-        bios=_outermost_texts(builder.root, _BIO_TOKENS),
-        visible=builder.root.text(spaced_blocks=True),
+        bylines=_outermost_texts(root, _BYLINE_TOKENS),
+        bios=_outermost_texts(root, _BIO_TOKENS),
+        visible=root.text(spaced_blocks=True),
     )
 
 
@@ -449,7 +446,7 @@ _AN_ISSUE: Final = re.compile(r"\b(?:vol(?:ume)?|issue|no|number)\b\.?\s*\d", re
 """A journal links the issue an article is in, beside its title: "March 2026, Volume 9, Issue 3"."""
 
 
-def _own_lines(root: _Element) -> tuple[PageLine, ...]:
+def _own_lines(root: Element) -> tuple[PageLine, ...]:
     lines: list[PageLine] = []
     said: list[tuple[str, bool]] = []
 
@@ -462,7 +459,7 @@ def _own_lines(root: _Element) -> tuple[PageLine, ...]:
         said.clear()
 
     heading = 0
-    waiting: list[tuple[_Element | str | None, bool, bool]] = [(root, False, False)]
+    waiting: list[tuple[Element | str | None, bool, bool]] = [(root, False, False)]
     while waiting:
         node, in_a_link, closes_a_heading = waiting.pop()
         if isinstance(node, str):
@@ -472,19 +469,19 @@ def _own_lines(root: _Element) -> tuple[PageLine, ...]:
             end_the_line()
             heading -= closes_a_heading
             continue
-        if node.tag in _NOT_TEXT or node.tag in _BESIDE_THE_ARTICLE or _is_about_others(node):
+        if node.tag in NOT_TEXT or node.tag in _BESIDE_THE_ARTICLE or _is_about_others(node):
             continue
         in_a_link = in_a_link or node.tag == "a"
-        if node.tag == "br" or node.tag in _BLOCKS:
+        if node.tag == "br" or node.tag in BLOCKS:
             end_the_line()
-            heading += node.tag in _HEADINGS
-            waiting.append((None, in_a_link, node.tag in _HEADINGS))
+            heading += node.tag in HEADINGS
+            waiting.append((None, in_a_link, node.tag in HEADINGS))
         waiting.extend((child, in_a_link, False) for child in reversed(node.children))
     end_the_line()
     return tuple(lines)
 
 
-def _is_about_others(element: _Element) -> bool:
+def _is_about_others(element: Element) -> bool:
     """Whether the element's own class or id sets it beside the article. One that holds the page's `h1` is
     the article's own column, whatever its class says ("has-sidebar")."""
     return (
@@ -494,31 +491,31 @@ def _is_about_others(element: _Element) -> bool:
     )
 
 
-def _lines(element: _Element) -> Iterator[str]:
+def _lines(element: Element) -> Iterator[str]:
     """`element`'s text with a line break wherever a browser starts a new line, and nowhere else."""
     for child in element.children:
         if isinstance(child, str):
             yield child.replace("\n", " ")
-        elif child.tag not in _NOT_TEXT:
-            apart = "\n" if child.tag == "br" or child.tag in _BLOCKS else ""
+        elif child.tag not in NOT_TEXT:
+            apart = "\n" if child.tag == "br" or child.tag in BLOCKS else ""
             yield apart
             yield from _lines(child)
             yield apart
 
 
-def _outermost_texts(root: _Element, tokens: frozenset[str]) -> tuple[str, ...]:
+def _outermost_texts(root: Element, tokens: frozenset[str]) -> tuple[str, ...]:
     """The text of each element carrying one of `tokens` that is not inside another, in page order."""
     found: list[str] = []
-    waiting: list[_Element] = [root]
+    waiting: list[Element] = [root]
     while waiting:
         element = waiting.pop()
-        if element.tag in _NOT_TEXT:
+        if element.tag in NOT_TEXT:
             continue
         if element.tokens & tokens:
             if text := element.text(spaced_blocks=True):
                 found.append(text)
             continue
-        waiting.extend(reversed([child for child in element.children if isinstance(child, _Element)]))
+        waiting.extend(reversed([child for child in element.children if isinstance(child, Element)]))
     return tuple(found)
 
 
@@ -574,102 +571,6 @@ def _strict(raw: bytes, encoding: str) -> str | None:
 
 
 # The parsed page -----------------------------------------------------------------------------
-
-_VOID: Final = frozenset(
-    {
-        "area",
-        "base",
-        "br",
-        "col",
-        "embed",
-        "hr",
-        "img",
-        "input",
-        "link",
-        "meta",
-        "param",
-        "source",
-        "track",
-        "wbr",
-    }
-)
-_NOT_TEXT: Final = frozenset({"script", "style", "noscript", "template"})
-_BLOCKS: Final = frozenset(
-    {
-        "address", "article", "aside", "blockquote", "dd", "div", "dl", "dt", "figcaption", "figure",
-        "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol", "p",
-        "pre", "section", "table", "td", "th", "title", "tr", "ul",
-    }
-)  # fmt: skip
-"""Elements a browser shows apart from their neighbours: their text never runs into the next word."""
-
-
-@dataclass(eq=False)
-class _Element:
-    tag: str
-    attributes: dict[str, str]
-    children: list[_Element | str] = field(default_factory=list["_Element | str"])
-
-    def get(self, name: str) -> str:
-        return self.attributes.get(name, "").strip()
-
-    @property
-    def tokens(self) -> frozenset[str]:
-        """Its class tokens and its id, lower-cased."""
-        return frozenset([*self.get("class").lower().split(), *self.get("id").lower().split()])
-
-    def iter(self) -> Iterator[_Element]:
-        """This element and every element under it, in document order."""
-        yield self
-        for child in self.children:
-            if isinstance(child, _Element):
-                yield from child.iter()
-
-    def text(self, *, leaving_out: frozenset[str] = frozenset(), spaced_blocks: bool = False) -> str:
-        """Its text as a browser shows it, every whitespace run one space; with `spaced_blocks`, a block
-        element's text is also kept apart from its neighbours' (`v1-e09-t20`)."""
-        return " ".join("".join(self._pieces(leaving_out, spaced_blocks)).split())
-
-    def raw_text(self) -> str:
-        """Its own text, unrendered: a script's source."""
-        return "".join(child for child in self.children if isinstance(child, str))
-
-    def _pieces(self, leaving_out: frozenset[str], spaced_blocks: bool = False) -> Iterator[str]:
-        for child in self.children:
-            if isinstance(child, str):
-                yield child
-            elif child.tag not in _NOT_TEXT and child.tag not in leaving_out:
-                apart = spaced_blocks and child.tag in _BLOCKS
-                yield " " if child.tag == "br" or apart else ""
-                yield from child._pieces(leaving_out, spaced_blocks)
-                yield " " if apart else ""
-
-
-class _TreeBuilder(HTMLParser):
-    """A forgiving element tree: an end tag closes up to its own start, a stray one is ignored."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.root = _Element("#document", {})
-        self._open: list[_Element] = [self.root]
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        element = _Element(tag, {name: value or "" for name, value in attrs})
-        self._open[-1].children.append(element)
-        if tag not in _VOID:
-            self._open.append(element)
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self._open[-1].children.append(_Element(tag, {name: value or "" for name, value in attrs}))
-
-    def handle_endtag(self, tag: str) -> None:
-        for depth in range(len(self._open) - 1, 0, -1):
-            if self._open[depth].tag == tag:
-                del self._open[depth:]
-                return
-
-    def handle_data(self, data: str) -> None:
-        self._open[-1].children.append(data)
 
 
 @dataclass(frozen=True, slots=True)
@@ -745,7 +646,6 @@ _BIO_TOKENS: Final = frozenset(
         "author-description",
     }
 )
-_HEADINGS: Final = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 _BY: Final = re.compile(r"^(?:(?:written|story|report|reporting)\s+)?by\b[\s:]*", re.IGNORECASE)
 _BYLINE_END: Final = re.compile(r"\s*(?:,|\||·|•|—|–|\s-\s)")
 _NAME_SEPARATOR: Final = re.compile(r"\s+(?:and|&)\s+|\s*;\s*", re.IGNORECASE)
@@ -755,11 +655,8 @@ class _Page:
     """One parsed page and the readings of it each source makes."""
 
     def __init__(self, markup: str, retrieved_url: str) -> None:
-        builder = _TreeBuilder()
-        builder.feed(markup)
-        builder.close()
-        self.root = builder.root
-        self._elements = list(builder.root.iter())
+        self.root = parse_page(markup)
+        self._elements = list(self.root.iter())
         self._url = retrieved_url
         self.meta = self._read_meta()
 
@@ -908,7 +805,7 @@ class _Page:
             if not element.tokens & _BIO_TOKENS:
                 continue
             paragraphs = [e.text() for e in element.iter() if e.tag == "p"] or [
-                element.text(leaving_out=_HEADINGS)
+                element.text(leaving_out=HEADINGS)
             ]
             naming = [text for text in paragraphs if any(_names_in(name, text) for name in author_names)]
             if naming:
@@ -967,7 +864,7 @@ def _distinct_names(values: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(name for value in values if (name := _as_name(value))))
 
 
-def _byline_names(byline: _Element) -> tuple[str, ...]:
+def _byline_names(byline: Element) -> tuple[str, ...]:
     parts = [e for e in byline.iter() if e.get("itemprop") == "name"] or [
         e for e in byline.iter() if e.tag == "a"
     ]
@@ -977,7 +874,7 @@ def _byline_names(byline: _Element) -> tuple[str, ...]:
     return _distinct_names(_NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0]))
 
 
-def _itemprop_name(element: _Element) -> str:
+def _itemprop_name(element: Element) -> str:
     named = next((e for e in element.iter() if e is not element and e.get("itemprop") == "name"), None)
     return (named or element).get("content") or (named or element).text()
 

@@ -19,8 +19,9 @@
   the coach's card and cut `policy-011` short. The proposed line keeps its first half and adds what makes a card finished.
 * **No rule here reaches setup before the claim, except for uniqueness.** Setup is the largest kind of extra text in the untyped real
   cuts. And 24 of the 33 long real cuts have no type, so none of the three rules reaches them until they are cut with one.
-* **`ld-017` alone may not clear LD's floor.** Cut whole, it lifts the forecast to 0.547 on the mean but only 0.528 in sample 4,
+* **`ld-017` alone may not clear LD's floor.** Cut whole, it lifts the forecast to 0.547 on the mean but only 0.529 in sample 4,
   where the floor is 0.53. One more of `ld-020`, `ld-021` and `ld-006` has to improve.
+* **Only the length line can bring LD to its floor.** The answers and uniqueness rules can add almost nothing there, and `card.markup` now stays as it is.
 * **Cost:** about $5.95 for everything below if each step is reached, with caps of $11.45. The first step is $1.75.
 
 [The questions for the PM](#questions-for-the-pm) are at the end of the proposal, each with a recommendation.
@@ -264,6 +265,7 @@ It is read against 1.4.0's saved samples 4, 5 and 6, on golden set version 3, wi
 | 1 | **Too short.** On the 8 cards with mean recall under 0.70 (`ld-006`, `ld-017`, `ld-020`, `ld-021`, `pf-008`, `pf-010`, `pf-024`, `policy-014`), mean recall rises by 0.10 or more, from 0.399 | `v1-e09-t63`'s condition 6 asked the same gain, in F1. 1.4.0's own samples run from 0.347 to 0.480, so 0.499 is above its best |
 | 2 | Without `ld-017`, the other seven do not fall on average | `ld-017` alone could give 0.114, so condition 1 can pass on one card |
 | 3 | **LD's floor.** LD underline recall is forecast at 0.53 or more, on the mean and in the first new sample | The gate's floor, read as `v1-e09-t63` read it. The sample is named now |
+| 3, second part | The LD cuts hold 0.80 or more of the coach's underlining, on the mean of the ten dev cards, from 0.738 | What the floor needs at the lowest rate in which today's underlining finds what a cut holds. [Worked out below](#lds-underlining-in-each-arms-cuts) |
 | 4 | **Right today.** On the 11 cards with mean F1 of 0.90 or more, none falls by over 0.05 on average, or by over 0.10 in any one sample below 1.4.0's lowest | `v1-e09-t63`'s condition 11. The lowest sample is used because `ld-009` varies by 0.22 on 1.4.0 itself |
 | 5 | **No other card is cut shorter.** On the 8 cards in neither group, recall in any one sample is no more than 0.10 below 1.4.0's lowest | The same limit |
 | 6 | **Too long.** On the 7 long cards, words outside the coach's card do not rise above 1.4.0's mean of 1,682 a sample | The coach's second fault. The real cuts test the fall |
@@ -284,6 +286,33 @@ It is read against 1.4.0's saved samples 4, 5 and 6, on golden set version 3, wi
 | 1.3.0 on Sonnet 5.5 | 0.654 | 0.711 | `ld-009`, `pf-004` | 1,838 |
 
 So 1.7.0 would miss condition 1, and the others conditions 4 and 6. **The line on its own could miss the same way 1.8.0 did,** and the rule is meant to show it.
+
+### LD's underlining in each arm's cuts
+
+`card.markup` stays 2.2.0 on Sonnet 5.6 at effort medium, with whole sentences and the second question, because `v1-e09-t54` closed as a miss (the PM, 2026-12-27). So LD can reach its floor only through the cuts.
+
+* **Today:** on the ten LD dev cards the cuts hold 0.738 of the coach's underlining (0.719, 0.736 and 0.758 in samples 4, 5 and 6), and underline recall is 0.445. So the tool finds 0.604 of what a cut holds (0.582, 0.656 and 0.573).
+* **What the floor needs:** LD at 0.53 over all its cards means 0.458 on the ten dev cards, with prod's figures for the four held-out ones. The cuts then have to hold 0.759 at today's average rate, or 0.80 at the lowest sample's.
+
+No arm is recorded yet, so these are the most each could reach, and not predictions. "Whole" means that the cut holds all of the coach's underlining there.
+
+| Arm | LD dev cards it can change | LD underlining held, now 0.738 | Forecast for LD, floor 0.53: mean | In samples 4, 5, 6 |
+|---|---|---|---|---|
+| 1.4.0, today | | 0.738 | 0.521 | 0.502, 0.548, 0.513 |
+| Length line, `ld-017` whole and no other change | `ld-017` | 0.822 | 0.547 | 0.529, 0.574, 0.540 |
+| Length line, every card that stops early runs to the coach's end | `ld-013`, `ld-016`, `ld-017`, `ld-020`, `ld-021` | 0.931 | 0.593 | 0.564, 0.635, 0.579 |
+| The same, but `ld-017` stays as it is | the other four | 0.847 | 0.566 | 0.537, 0.609, 0.553 |
+| Answers rule | `ld-009` | 0.750 | 0.524 | 0.511, 0.548, 0.513 |
+| Uniqueness start | `ld-024` | 0.738 | 0.521 | 0.502, 0.548, 0.513 |
+| All three together | those above | 0.943 | 0.595 | 0.572, 0.635, 0.579 |
+
+* **The answers and uniqueness rules cannot bring LD to the floor.** `ld-009` is the only LD answers card, already whole in two samples of three, and the answers rule is not aimed at its late start. `ld-024` is already whole in all three. Both are worth
+  testing for the coach's other fault, and neither should be recorded for LD's sake.
+* **The length line can, but it needs more than `ld-017`** to be safe in every sample.
+* **What it cannot reach** is the part lost before the start, on `ld-006`, `ld-009`, `ld-020` and `ld-021`. That is 0.069 of the 0.262 lost today.
+* **What the saved arms held.** `v1-e09-t19`'s answers count on only four LD cards (`ld-006`, `ld-009`, `ld-016` and `ld-017`). There 1.4.0 holds 0.688, 1.7.0 holds 0.783 and 1.8.0 holds 0.977. 1.8.0 also had the examples, so this shows
+  that Sonnet 5.5 can hold these arguments and not that the line does it alone.
+* **If the length line misses condition 3,** no version from this task brings LD to its floor. `v1-e09-t78` then goes back to the PM, as its spec says.
 
 ### How the real cuts are read
 
@@ -323,12 +352,13 @@ making its long ones longer. Students' cuts are meant to leave that model anyway
 | Step | What is recorded | Expected | Cap |
 |---|---|---|---|
 | Dev cuts | Nothing. This task's three samples are used again, if the model, effort and provider are the same | $0 | |
-| Dev underlining | `card.markup` and `card.mark_again` on the 27 new cuts, three samples | $2.43 | $3.90 |
+| Dev underlining | `card.markup` 2.2.0, with whole sentences and the second question, on the 27 new cuts, three samples | $2.43 | $3.90 |
 | Held-out, once, after dev passes and on the PM's go | The whole state on the 13 cards | $0.92 | $1.60 |
 
 * **So the total is about $3.35, with caps of $5.50.** The recordings here go through `anthropic_api` on Sonnet 5.5 at effort high, dev's route today, so that they can be used again.
-* **If `v1-e09-t54` brings a new `card.markup`,** the cuts still count and the underlining is recorded with that version, at about the same price. If it comes after `v1-e09-t78` has recorded dev, the $2.43 is spent again. Its own
-  saved answers were made on other cuts, so they count only where a cut is identical.
+* **The rest of the state does not change:** `card.markup` 2.2.0 on Sonnet 5.6 at effort medium, with whole sentences and the second question. `v1-e09-t54` closed as a miss, so no newer underlining is planned for. The new cuts still
+  have to be underlined, because a saved answer counts only where a cut is identical.
+* **So `card.select` is the only part that can lift LD,** and [the length line is the only arm here that can do it](#lds-underlining-in-each-arms-cuts).
 * **If `v1-e09-t70` answers its second question with a new `card.select` version,** that version should be built on the one that passes here, and dev's cuts are then recorded again ($1.75).
 * `pf-001`, the only held-out answers card, is a reason to protect right answers cards here.
 
@@ -354,7 +384,7 @@ answers and uniqueness cards, since the other types would be asked what step 1 a
 3. **Does a kritik get the new line?** I recommend yes. It needs no kritik paragraph, and `ld-020` is the only dev card that can show it.
 4. **Does the answers version also change the general rule for answers cards?** I recommend yes, as one rule in one version. Otherwise the prompt gives two different stops.
 5. **Is 1.6.0's uniqueness paragraph dropped, and do the new words go to the coach?** I recommend yes to both.
-6. **Is the pass rule accepted as written,** with the first new sample named for LD's floor? I recommend yes. It is committed with its reader before step 1.
+6. **Is the pass rule accepted as written,** with the first new sample named for LD's floor and 0.80 of LD's underlining held by the cuts? I recommend yes. It is committed with its reader before step 1.
 7. **Will the coach give the types and needs, and mark 24 cards,** in about an hour and a half? I recommend asking now, since step 2 cannot run without it. Step 1 can.
 8. **Are corrected copies compared by their start and end only?** I recommend yes, because three of them drop footnotes from the middle.
 9. **Who owns the untyped cuts?** They are 24 of the 33 long ones, and no rule here changes them. I recommend `v1-e09-t73`, which already compares a newer version for them.

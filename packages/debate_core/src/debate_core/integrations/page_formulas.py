@@ -87,10 +87,15 @@ class Mark:
 
     kind: MarkKind
     written: str | None = field(repr=False)
-    """In plain characters, a raised number with its "^"; None if nobody can say it, or it may be a note."""
+    """In plain characters, a power with its "^", the fraction of "5 3/4" with a space before it.
+
+    None if nobody can say it, or it may be a note.
+    """
     tex: tuple[str, ...] = field(default=(), repr=False)
     """The page's own TeX for it. A text that holds one holds the formula, in another form."""
     characters: int = 0
+    also: tuple[str, ...] = field(default=(), repr=False)
+    """Other ways a text may say it."""
     on_page: str = field(default="", repr=False)
     """What a text that joins it to the words before it shows: a raised number's digits."""
 
@@ -123,7 +128,7 @@ def write_plainly(tree: HtmlElement) -> HtmlElement:
         if one.mark.is_formula:
             _write_formula(one)
         elif one.mark.written is not None:
-            _add_before(one.elements[0], "^")
+            _add_before(one.elements[0], one.mark.written[0])
             _keep_apart(one.elements[-1], one.mark.written)
     return page if _drop_hollow_elements(page) or found else tree
 
@@ -171,12 +176,15 @@ def _classes(element: HtmlElement) -> set[str]:
 _ZERO_WIDTH: Final = re.compile("[\u200b\u2060\ufeff\u00ad]")
 
 
-def _shown_pieces(element: HtmlElement) -> Iterator[str]:
+def _shown_pieces(element: HtmlElement, *, spoken: bool = False) -> Iterator[str]:
+    """An element's text, piece by piece; `spoken` leaves out what a page hides from a screen reader."""
     if _tag(element) is None or _tag(element) in _NOT_SHOWN:
+        return
+    if spoken and element.get("aria-hidden") == "true":
         return
     yield _ZERO_WIDTH.sub("", element.text or "")
     for child in element:
-        yield from _shown_pieces(child)
+        yield from _shown_pieces(child, spoken=spoken)
         yield _ZERO_WIDTH.sub("", child.tail or "")
 
 
@@ -243,8 +251,16 @@ _ENDS_IN_A_SCRIPT: Final = re.compile(r"[\^_][-+\u2212\u2013]?[^\W_][^\s^_()]*\Z
 
 
 def _keep_apart(element: HtmlElement, written: str) -> None:
-    """A space after a power that a letter or a digit follows: a note's "5" after "1.05^8" is not its."""
-    if _ENDS_IN_A_SCRIPT.search(written) and _character_after(element).isalnum():
+    """A space after a power that a letter or a digit follows: a note's "5" after "1.05^8" is not its.
+
+    A digit after the fraction of a mixed number is not its either.
+    """
+    following = _character_after(element)
+    if (
+        following.isdigit()
+        if written[0] == " "
+        else _ENDS_IN_A_SCRIPT.search(written) and following.isalnum()
+    ):
         element.tail = " " + (element.tail or "")
 
 
@@ -419,6 +435,16 @@ def _is_a_formulas_image(image: HtmlElement) -> bool:
     return _FORMULA_SIGN.search(alt) is not None and _said(partial(label_in_plain_text, alt)) is not None
 
 
+def _is_text_in_a_formulas_role(element: HtmlElement) -> bool:
+    """Whether a formula's role is all that makes an element one, and it holds text a page shows and says."""
+    return (
+        element.get("role") == "math"
+        and _tag(element) not in {"math", "mjx-container", "svg", "img"}
+        and not _classes(element) & {"katex", _WIKI, _MATHJAX_PREVIEW, *_MATHJAX}
+        and any(any(map(str.isalnum, piece)) for piece in _shown_pieces(element, spoken=True))
+    )
+
+
 def _said(say: Callable[[], str]) -> str | None:
     try:
         return say()
@@ -455,8 +481,6 @@ def _formula(copies: Sequence[HtmlElement]) -> Mark | None:
             labels.append(element.get("alt") or "")
     tex = [source.strip() for source in tex if source.strip()]
     labels = [label.strip() for label in labels if label.strip()]
-    if not (mathml or tex or labels) and copies[0].get("role") == "math":
-        return None
     ways: list[Callable[[], str]] = [
         *(partial(mathml_in_plain_text, math) for math in mathml),
         *(partial(tex_in_plain_text, source) for source in tex),
@@ -464,6 +488,8 @@ def _formula(copies: Sequence[HtmlElement]) -> Mark | None:
     ]
     written = next((said for way in ways if (said := _said(way)) is not None), None)
     own_tex = tuple(dict.fromkeys([*tex, *(label for label in labels if "\\" in label or "^" in label)]))
+    if written is None and not own_tex and not mathml and _is_text_in_a_formulas_role(copies[0]):
+        return None
     longest = max((len(source) for source in (*tex, *labels)), default=0)
     return Mark(MarkKind.FORMULA, written, own_tex, len(written) if written is not None else longest)
 
@@ -480,17 +506,28 @@ def _parsed_mathml(markup: str) -> list[HtmlElement]:
 # --------------------------------------------------------------------------------------------
 
 _RAISED_STYLE: Final = re.compile(r"vertical-align:\s*super", re.IGNORECASE)
+_LOWERED_STYLE: Final = re.compile(r"vertical-align:\s*sub(?!\w)", re.IGNORECASE)
 _LONGEST_NOTE_NUMBER: Final = 4
 _NUMBER: Final = re.compile(r"([-+\u2212\u2013]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?")
-_ONE_LETTER: Final = re.compile(r"[-+\u2212]?\d*[i-zN](?:[-+\u2212]\d+)?")
-"""A power such as n or t+1. The letters before i are what tables number their notes with."""
+_ONE_LETTER: Final = re.compile(r"(?!o\Z)[-+\u2212]?\d*[i-zN](?:[-+\u2212]\d+)?")
+"""A power such as n or t+1. The letters before i are what tables number their notes with; o is a degree."""
+_SLASH: Final = "/\u2044\u2215"
+_A_FRACTION: Final = re.compile(rf"\d*[\u00bc-\u00be\u2150-\u215e]|\d+[{_SLASH}]\d+")
+"""Raised whole after a number: a power, or the rest of a mixed number."""
 _A_NOTES_NAME: Final = re.compile(
-    r"foot-?note|end-?note|note-?ref|fn-?ref|ftn|edn|ltx_note|cite|citation|"
+    r"foot-?note|end-?note|note-?ref|fn-?ref|ftn|edn|ltx_note|cite|citation|tooltip|popover|"
     r"(?:^|[\s_-])(?:fn|refs?|references?|notes?)(?:$|[\s_:\d-])",
     re.IGNORECASE,
 )
+_A_NOTES_ATTRIBUTE: Final = re.compile(
+    r"note|^(?:onclick|title|aria-describedby)$|"
+    r"^data-(?:[a-z]+-)*(?:fn|refs?|refid|reference|cite|citation|tooltip)(?:-|$)"
+)
+"""What a page gives a number that opens or explains a note. No page gives a power one."""
 _RAISED_BEFORE: Final = "\ufffc"
-"""Stands in a line for a raised number, or a formula, before another."""
+"""Stands in a line for a raised number before another."""
+_FORMULA_BEFORE: Final = "\ufffb"
+_A_RAISED_NUMBER_AND_A_SLASH: Final = re.compile(rf"{_RAISED_BEFORE}\s*[{_SLASH}]\s*\Z")
 _LONGEST_LINE: Final = 300
 
 
@@ -501,6 +538,10 @@ class _Raised:
     line: str
     """What its line shows before it."""
     is_marked: bool
+    is_in_a_formula: bool
+    """Whether the page gives what it is in a formula's role."""
+    lowered: HtmlElement | None = None
+    """The number under it, when it is the top of a fraction."""
 
 
 class _Lines:
@@ -516,11 +557,15 @@ class _Lines:
         if tag is None or tag in _NOT_SHOWN:
             return
         if element in self._formulas:
-            self._line += _RAISED_BEFORE
+            self._line += _FORMULA_BEFORE
             return
         if _is_raised(element, tag):
             self._add(element)
             return
+        if _is_lowered(element, tag) and _A_RAISED_NUMBER_AND_A_SLASH.search(_ZERO_WIDTH.sub("", self._line)):
+            top = self.raised[-1]
+            if top.text.isdecimal() and _shown_text(element).isdecimal():
+                top.lowered = element
         is_block = tag in _BLOCKS
         if is_block:
             self._line = ""
@@ -541,7 +586,15 @@ class _Lines:
             before.elements.append(element)  # a page may raise a sign and its number one by one
             before.text += text
         else:
-            self.raised.append(_Raised([element], text, line, _is_marked_as_a_note(element, text)))
+            self.raised.append(
+                _Raised(
+                    [element],
+                    text,
+                    line,
+                    is_marked=_is_marked_as_a_note(element, text),
+                    is_in_a_formula=any(above.get("role") == "math" for above in element.iterancestors()),
+                )
+            )
         self._line += _RAISED_BEFORE
 
 
@@ -557,6 +610,14 @@ def _is_raised(element: HtmlElement, tag: str) -> bool:
     )
 
 
+def _is_lowered(element: HtmlElement, tag: str) -> bool:
+    return (
+        tag == "sub"
+        or "subscript" in _classes(element)
+        or _LOWERED_STYLE.search(element.get("style") or "") is not None
+    )
+
+
 def _is_marked_as_a_note(element: HtmlElement, text: str) -> bool:
     around: list[HtmlElement] = []
     for above in element.iterancestors():
@@ -567,7 +628,7 @@ def _is_marked_as_a_note(element: HtmlElement, text: str) -> bool:
         _tag(one) in {"a", "button"}
         or one.get("role") in {"doc-noteref", "doc-footnote", "doc-endnote"}
         or _A_NOTES_NAME.search(f"{one.get('class') or ''} {one.get('id') or ''}") is not None
-        or any("note" in str(name) for name in one.attrib)
+        or any(_A_NOTES_ATTRIBUTE.search(str(name)) for name in one.attrib)
         for one in (*element.iter(), *around)
         if _tag(one) is not None
     )
@@ -579,10 +640,10 @@ class _After(Enum):
     NOTHING = auto()
     NUMBER = auto()
     TEN = auto()
-    YEAR_OR_PRICE = auto()
-    """A number no formula raises, so what follows is more likely a note's."""
+    NOT_RAISED = auto()
+    """A number no formula raises, so a note's is likelier: a year, a price, a day, a label."""
     SUM = auto()
-    """A closing bracket around numbers, signs and single letters."""
+    """A closing bracket around what a formula raises: a decimal, or a sum of numbers and single letters."""
     BRACKET = auto()
     SYMBOL = auto()
     """What a formula raises: a Greek letter, a closing bar, infinity."""
@@ -593,13 +654,52 @@ class _After(Enum):
 
 _TEN: Final = re.compile(r"(?<![\d.,])10\Z")
 _YEAR_OR_PRICE: Final = re.compile(r"(?:(?<![\d.,])(?:1[5-9]|20)\d\d|[$\u20ac\u00a3]\s?[\d.,]*\d)\Z")
+_MONTHS: Final = (
+    r"Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|"
+    r"Nov(?:ember)?|Dec(?:ember)?"
+)
+_LABELS: Final = (
+    r"(?i:fig(?:ure)?s?|tab(?:le)?s?|charts?|sec(?:tion|t)?s?|ch(?:apter|ap)?s?|pages?|pp?(?=\.))|"
+    r"Parts?|Articles?|Art|Title|Volume|Vol|Nos?(?=\.)|Equations?|Eqs?|Appendix|App|Annex|Exhibit|Box|Step|Phase|"
+    r"Item|Rule|Act|Amendment|Resolution|Proposition"
+)
+_A_DAY_OR_LABEL: Final = re.compile(
+    rf"(?:\b(?:{_MONTHS}|{_LABELS})(?:\.\s*|\s+)|\u00a7\s*)[\d.]*\d"
+    r"(?:(?:\s*[,&\u2013-]\s*|\s+(?:and|or|to)\s+)[\d.]*\d)*\Z"
+)
+"""The number, or the last of several: "September 11", "Fig. 3.2", "pages 12 and 13"."""
+_OF_WHOLE_NUMBERS: Final = re.compile(
+    r"\d[/:\u2010\u2011\u2013-]\d+\Z|(?:[A-Z]|[^\W\d_]{2})[\u2010\u2011-]?\d+\Z"
+)
+"""A date, a time, a range or a name: "9/11", "10:30", "45-50", "COVID-19"."""
 _SYMBOL: Final = re.compile("(?<![^\\W\\d_])[\u0370-\u03ff]\\Z|[|\u2016\u221e\u2202\u2207]\\Z")
 _LETTER: Final = re.compile(r"(?<![\w'\u2019])[A-Za-z]\Z")
 _SIGN: Final = re.compile("[<>=+$\u20ac\u00a3\u00b0\u2122\u00ae\u00d7\u00f7\u2248]\\Z")
 _BRACKETED: Final = re.compile(r"[(\[{]([^()\[\]{}]*(?:\([^()]*\)[^()\[\]{}]*)*)[)\]}]\Z")
-_OF_A_SUM: Final = re.compile(
-    r"(?=.*[\d+*/\u2212\u00d7-])(?!(?:1[5-9]|20)\d\d\Z)(?!.*[^\W\d_]{2})", re.DOTALL
+_DECIMAL: Final = re.compile(r"\d*\.\d+")
+_HAS_A_SIGN_OF_A_SUM: Final = re.compile(r"[+*/\u2212\u2013\u00d7\u00b7\u00f7-]")
+_IS_NO_SUM: Final = re.compile(
+    r"[^\W\d_]{2}|[%=<>\u2264\u2265\u2248\u2260~\u00b1$\u20ac\u00a3;:]|,(?!\d{3}(?!\d))|[A-Z][\u2010\u2011-]\d"
 )
+"""A word, a share, a price, a list, or what a text says of a number: "(n = 45)"."""
+_ONE_NUMBER: Final = re.compile(r"[-+\u2212\u2013]?\s*[\d.]+")
+_WHOLE_BY_WHOLE: Final = re.compile(r"\d+(?:\s*[-\u2010-\u2015\u2212/]\s*\d+)+")
+_RANGE: Final = re.compile(r"(\d*\.?\d+)\s*[-\u2010-\u2015\u2212]\s*(\d*\.?\d+)")
+
+
+def _is_a_sum(inside: str) -> bool:
+    """Whether what brackets hold is what a formula raises: "(0.99)", "(1 + r)", "(1 - 0.1)", "(v/c)"."""
+    inside = inside.strip()
+    if _DECIMAL.fullmatch(inside):
+        return True
+    span = _RANGE.fullmatch(inside)
+    return (
+        _HAS_A_SIGN_OF_A_SUM.search(inside) is not None
+        and _IS_NO_SUM.search(inside) is None
+        and _ONE_NUMBER.fullmatch(inside) is None
+        and _WHOLE_BY_WHOLE.fullmatch(inside) is None
+        and (span is None or float(span[1]) > float(span[2]))  # "1.1-1.4" is a range, and "1 - 0.1" is not
+    )
 
 
 def _what_is_before(line: str) -> _After:
@@ -607,18 +707,39 @@ def _what_is_before(line: str) -> _After:
     if not line.strip():
         return _After.NOTHING
     if line[-1].isdigit():
+        if _A_DAY_OR_LABEL.search(line):
+            return _After.NOT_RAISED
         if _TEN.search(line):  # "$10^9" too
             return _After.TEN
-        return _After.YEAR_OR_PRICE if _YEAR_OR_PRICE.search(line) else _After.NUMBER
+        is_name = _YEAR_OR_PRICE.search(line) or _OF_WHOLE_NUMBERS.search(line)
+        return _After.NOT_RAISED if is_name else _After.NUMBER
     if line[-1] in ")]}":
         inside = _BRACKETED.search(line)
         if line[-1] == "]" and inside is not None and inside[1].strip().isdigit():
             return _After.WORDS  # "[11]" is a note
-        return _After.SUM if inside is not None and _OF_A_SUM.match(inside[1]) else _After.BRACKET
+        return _After.SUM if inside is not None and _is_a_sum(inside[1]) else _After.BRACKET
     for pattern, kind in ((_SYMBOL, _After.SYMBOL), (_LETTER, _After.LETTER), (_SIGN, _After.SIGN)):
         if pattern.search(line):
             return kind
     return _After.WORDS
+
+
+_A_UNIT: Final = re.compile(r"(?:\d\s|/\s?)m\Z")
+
+
+def _is_a_unit(one: _Raised) -> bool:
+    """Whether it is the 2 of "1,200 m²" or "kg/m²", which reads "m2" as "km²" reads "km2"."""
+    return one.text in {"2", "3"} and _A_UNIT.search(one.line) is not None
+
+
+_A_WHOLE_NUMBER: Final = re.compile(r"(?<![\d.])(?:\d{1,3}(?:,\d{3})+|\d+)\Z")
+_A_DENOMINATOR: Final = re.compile(rf"\s*[{_SLASH}]\s*(\d{{1,3}})(?![\d.,]*\d)")
+
+
+def _may_be_a_mixed_number(one: _Raised, plain: int) -> bool:
+    """Whether "5³/4" may be five and three quarters, on a page that does not lower the 4."""
+    under = _A_DENOMINATOR.match(one.elements[-1].tail or "")
+    return under is not None and plain < int(under[1]) and _A_WHOLE_NUMBER.search(one.line) is not None
 
 
 class _Reading:
@@ -637,6 +758,8 @@ class _Reading:
             and one.text.isdigit()
             and len(one.text) <= _LONGEST_NOTE_NUMBER
             and not one.is_marked
+            and one.lowered is None
+            and not _is_a_unit(one)
             else None
             for one in raised
         ]
@@ -647,24 +770,35 @@ class _Reading:
         self._notes = {number for number in notes if number is not None}
         self._note_before = _last_before(notes)
         self._note_after = _last_before(notes[::-1])[::-1]
+        self._count_before = _counted_before(notes, self._numbers, 1)
+        self._count_after = _counted_before(notes[::-1], self._numbers[::-1], -1)[::-1]
         self._counted_to = self._all_seen_from_one()
 
     def read(self) -> Iterator[_Found]:
         for at, one in enumerate(self._raised):
             is_power = None if one.is_marked else self._is_a_power(at, one)
-            if is_power is not None:
+            if one.lowered is not None and not one.is_marked and one.line[-1:].isdigit():
+                yield _the_rest_of_a_mixed_number(one, one.lowered)
+            elif is_power is not None:
                 written = f"^{one.text}" if is_power else None
-                mark = Mark(MarkKind.RAISED_NUMBER, written, (), len(one.text), one.text)
+                mark = Mark(MarkKind.RAISED_NUMBER, written, (), len(one.text), on_page=one.text)
                 yield _Found(mark, tuple(one.elements))
 
     def _is_a_power(self, at: int, one: _Raised) -> bool | None:
         """True, or False for one that may be a note; None for a note, and for one to leave alone."""
         after = self._after[at]
+        if one.is_in_a_formula and one.lowered is None and _NUMBER.fullmatch(one.text):
+            return True
         if after in {_After.WORDS, _After.NOTHING}:
             return None
-        number = _NUMBER.fullmatch(one.text)
-        if number is None:
-            may_be = after in {_After.NUMBER, _After.TEN, _After.SUM} and _ONE_LETTER.fullmatch(one.text)
+        if one.lowered is not None:
+            return None if one.line[-1].isspace() else False  # "x" and a fraction that touches it
+        if _is_a_unit(one):
+            return None
+        if _NUMBER.fullmatch(one.text) is None:
+            may_be = (
+                after in {_After.NUMBER, _After.TEN, _After.SUM} and _ONE_LETTER.fullmatch(one.text)
+            ) or (after not in {_After.LETTER, _After.SIGN} and _A_FRACTION.fullmatch(one.text))
             return False if may_be else None
         plain = self._numbers[at]
         if plain is None:  # a sign, a comma or a point is in no note's number
@@ -672,19 +806,31 @@ class _Reading:
         if self._goes_on_the_count(at, plain) and after not in {
             _After.NUMBER,
             _After.TEN,
-            _After.YEAR_OR_PRICE,
+            _After.NOT_RAISED,
         }:
             return None
-        if after in {_After.YEAR_OR_PRICE, _After.BRACKET, _After.SIGN, _After.LETTER} or plain < 2:
+        if after in {_After.NOT_RAISED, _After.BRACKET, _After.SIGN, _After.LETTER} or plain < 2:
             return False
         if after is _After.TEN:
-            return not self._goes_on_the_count(at, plain)
+            return not self._is_in_the_count(at, plain)
         return not (
-            self._goes_on_the_count(at, plain) or plain in self._notes or plain <= self._counted_to[at] + 1
+            self._is_in_the_count(at, plain)
+            or plain in self._notes
+            or plain <= self._counted_to[at] + 1
+            or _may_be_a_mixed_number(one, plain)
         )
 
     def _goes_on_the_count(self, at: int, number: int) -> bool:
         return self._note_before[at] == number - 1 or self._note_after[at] == number + 1
+
+    def _is_in_the_count(self, at: int, number: int) -> bool:
+        """Whether it goes on the count, notes after numbers among them, or lies between two notes."""
+        before, after = self._note_before[at], self._note_after[at]
+        return (
+            self._count_before[at] == number - 1
+            or self._count_after[at] == number + 1
+            or (before is not None and after is not None and before < number < after)
+        )
 
     def _all_seen_from_one(self) -> list[int]:
         """For each raised text, how far the numbers before it count from 1 with none left out."""
@@ -707,6 +853,53 @@ def _last_before(notes: Sequence[int | None]) -> list[int | None]:
         found.append(last)
         last = note if note is not None else last
     return found
+
+
+def _counted_before(
+    notes: Sequence[int | None], numbers: Sequence[int | None], step: int
+) -> list[int | None]:
+    """As :func:`_last_before`, but the next number is on a count of notes whatever it stands after."""
+    last: int | None = None
+    found: list[int | None] = []
+    for note, number in zip(notes, numbers, strict=True):
+        found.append(last)
+        if note is not None or (last is not None and number == last + step):
+            last = number
+    return found
+
+
+def _the_rest_of_a_mixed_number(top: _Raised, bottom: HtmlElement) -> _Found:
+    """The "3/4" of a "5 3/4" a page shows as 5, a raised 3, a slash and a lowered 4, all in one element."""
+    said = f"{top.text}/{_shown_text(bottom)}"
+    raised = top.elements[0]
+    _blank_between(raised, bottom)
+    _remove(bottom)
+    for child in list(raised):
+        raised.remove(child)
+    raised.text = said
+    mark = Mark(MarkKind.RAISED_NUMBER, f" {said}", (), len(said), also=(f"-{said}",), on_page=said)
+    return _Found(mark, (raised,))
+
+
+def _blank_between(first: HtmlElement, last: HtmlElement) -> None:
+    """Take out the text between two elements of one line, `first` before `last`."""
+    element = first
+    while True:
+        element.tail = None
+        following = element.getnext()
+        if following is None:
+            element = _parent(element)
+            continue
+        while following is not last and last in following.iterdescendants():
+            following.text = None
+            following = following[0]
+        if following is last:
+            return
+        for inside in following.iter():
+            inside.text = None
+            if inside is not following:
+                inside.tail = None
+        element = following
 
 
 def _raised_numbers(tree: HtmlElement, formulas: set[HtmlElement]) -> Iterator[_Found]:

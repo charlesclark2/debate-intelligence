@@ -1264,7 +1264,7 @@ def _found_to(placed: PlacedMark, kept: str, start: int) -> int | None:
     if placed.mark.written is None:
         return None
     before, after = placed.beside
-    for form in (placed.mark.written, *placed.mark.tex):
+    for form in (placed.mark.written, *placed.mark.tex, *placed.mark.also):
         looked_for = in_one_form(before + form + after)
         at = kept.find(looked_for, start)
         if at >= 0:

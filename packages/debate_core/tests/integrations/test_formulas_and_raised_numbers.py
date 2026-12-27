@@ -98,6 +98,10 @@ RAISED: Final = {
         "rose 5<span><sup>3</sup></span><span>/</span><span><sub>4</sub></span> feet",
         "rose 5 3/4 feet",
     ),
+    "a mixed fraction with a note after it": (
+        'rose 5<sup>1</sup>/<sub>2</sub><sup><a href="#n7">7</a></sup> feet',
+        "rose 5 1/2 7 feet",
+    ),
     "a fraction alone": ("rose <sup>3</sup>/<sub>4</sub> of a foot", "rose 3/4 of a foot"),
     # What is not a power, or may not be one, stays as it was.
     "a note after a year": (
@@ -236,6 +240,7 @@ UNCLEAR: Final = {
         )
     },
     "a fraction raised whole": ("of 5<sup>3/4</sup>", "of 53/4", 1),
+    "a fraction whose lower number is not lowered": ("of 5<sup>3</sup>/4", "of 53/4", 1),
     "a nought for a degree sign": ("of 90<sup>0</sup>F", "of 900F", 1),
     "in the middle of a count": (
         "low.<sup>10</sup> It had 40<sup>11</sup>, 60<sup>12</sup>, 80<sup>13</sup> more.<sup>14</sup> So it",
@@ -269,6 +274,7 @@ SILENT: Final = {
     },
     "a linked note after brackets": ('half (45%)<sup><a href="#n7">7</a></sup>', "half (45%)7"),
     "a linked note after a day": ('on September 11<sup><a href="#n4">4</a></sup>', "on September 114"),
+    "a fraction with a space before it": ("5&nbsp;<sup>3</sup>/<sub>4</sub>", "5 3/4"),
     "square metres": ("1,200 m<sup>2</sup>", "1,200 m2"),
     "a weight for each square metre": ("9 kg/m<sup>2</sup>", "9 kg/m2"),
     "a degree sign": ("90<sup>o</sup>F", "90oF"),
@@ -285,12 +291,21 @@ def test_a_note_the_page_marks_a_unit_and_a_degree_are_unchanged_and_not_named_b
     assert named(on_page, kept) == []
 
 
-def test_text_with_only_a_formulas_role_is_read_when_its_label_cannot_be() -> None:
-    on_page = '<span role="math" aria-label="ten to the fourth">10<sup>4</sup></span>'
+@pytest.mark.parametrize(
+    ("label", "shown", "read", "joined"),
+    [
+        ("ten to the fourth", "10<sup>4</sup>", "10^4", "104"),
+        ("m c squared", "mc<sup>2</sup>", "mc^2", "mc2"),
+    ],
+)
+def test_text_with_only_a_formulas_role_is_read_when_its_label_cannot_be(
+    label: str, shown: str, read: str, joined: str
+) -> None:
+    on_page = f'<span role="math" aria-label="{label}">{shown}</span>'
     page = article_with(f"<p>{BEFORE} {on_page} for each house.</p>")
-    assert extracted(page) == (*OPENING, f"{BEFORE} 10^4 for each house.", *CLOSING)
-    assert named(on_page, "10^4") == []
-    assert [kind for kind, _ in named(on_page, "104")] == [TextKind.RAISED_NUMBER]
+    assert extracted(page) == (*OPENING, f"{BEFORE} {read} for each house.", *CLOSING)
+    assert named(on_page, read) == []
+    assert [kind for kind, _ in named(on_page, joined)] == [TextKind.RAISED_NUMBER]
 
 
 @pytest.mark.parametrize(

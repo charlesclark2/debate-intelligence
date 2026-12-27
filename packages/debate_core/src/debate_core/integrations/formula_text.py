@@ -12,6 +12,7 @@ command or element this module does not know. A caller then names the formula an
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -643,12 +644,21 @@ _RAISED_DIGITS: Final = str.maketrans(
 _RAISED_RUN: Final = re.compile("[\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u207a\u207b\u207f]+")
 _COMMAND: Final = re.compile(r"\\([A-Za-z]+|.)", re.DOTALL)
 _SIMPLE_GROUP: Final = re.compile(r"\{([-+]?[\d.,]*\d|[-+]?[^\W\d_]+)\}")
-_ALIKE: Final = str.maketrans({"\u2212": "-", "\u2013": "-", "\u22c5": "\u00b7", "\u2217": "*",
-                               "'": "\u2032", "\u2019": "\u2032", "{": "(", "}": ")"})  # fmt: skip
+_ALIKE: Final = str.maketrans(
+    {**dict.fromkeys("\u2212\u2013\u2010\u2011", "-"), **dict.fromkeys("'\u2019", "\u2032"),
+     "\u22c5": "\u00b7", "\u2217": "*", "{": "(", "}": ")"}
+)  # fmt: skip
+
+
+_SLASHES: Final = str.maketrans("\u2044\u2215", "//")
+_VULGAR: Final = re.compile(r"(?<=\d)\s?([\u00bc-\u00be\u2150-\u215e])")
+_MIXED: Final = re.compile(r"(?<=\d)\s+(?=\d+\s?[/\u2044\u2215]\s?\d)")
 
 
 def in_one_form(text: str) -> str:
     """`text` as formulas are compared: "10⁴", "10^{4}", "\\(10^4\\)" and "10^4" are one.
+
+    So are "5¾" and "5 3/4", which keep the fraction apart from the 5: "53/4" is another number.
 
     It is never shown and never stored. A formula's TeX left in a page's text reads as the formula does.
     """
@@ -665,6 +675,8 @@ def in_one_form(text: str) -> str:
             return _SYMBOLS[name]
         return "" if name in _TEXT | _UPRIGHT | {"left", "right"} else name
 
+    text = _VULGAR.sub(lambda found: "+" + unicodedata.normalize("NFKC", found[1]), text)
+    text = _MIXED.sub("+", text).translate(_SLASHES)
     text = _COMMAND.sub(of_command, text)
     text = _RAISED_RUN.sub(lambda run: "^" + run.group().translate(_RAISED_DIGITS), text)
     text = "".join(character for character in text if not character.isspace() and character not in _NOTHING)

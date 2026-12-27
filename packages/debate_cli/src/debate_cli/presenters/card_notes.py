@@ -44,6 +44,7 @@ __all__ = [
     "card_notes",
     "card_warning_fields",
     "card_warnings",
+    "on_one_line",
 ]
 
 LONG_CARD_WORDS: Final = 750
@@ -117,6 +118,11 @@ def card_note_fields(result: CutResult) -> dict[str, JsonValue]:
     }
 
 
+def on_one_line(text: str) -> str:
+    """A page's text for a terminal: each character that cannot be printed is a space, and spaces are one."""
+    return " ".join("".join(sign if sign.isprintable() else " " for sign in text).split())
+
+
 def card_warnings(result: CutResult) -> tuple[CardNote, ...]:
     """The notes that ask a person to look at the card before a round."""
     return tuple(note for note in card_notes(result) if note.is_warning)
@@ -170,9 +176,10 @@ def _long_cut(result: CutResult) -> CardNote | None:
 
 def _no_credentials(authors: Sequence[str]) -> str:
     """The sentence that says no credential was found, naming each author."""
+    named = ", ".join(map(on_one_line, authors))
     return (
-        f"none were found for {', '.join(authors)}: no page read for this cite states one. Look them up "
-        "before you read the card."
+        f"none were found for {named}: no page read for this cite states one. Look them up before you read "
+        "the card."
     )
 
 
@@ -216,7 +223,7 @@ def _passage_note(check: PassageCheck) -> CardNote:
 
 def _first_words(missing: MissingText) -> str:
     """The first few of a page's words, as plain text on one line."""
-    words = "".join(sign if sign.isprintable() else " " for sign in missing.opening).split()
+    words = on_one_line(missing.opening).split()
     whole = missing.characters <= len(missing.opening)
     # An opening shorter than its text may end inside a word.
     kept = words[:_OPENING_WORDS] if whole or len(words) == 1 else words[:-1][:_OPENING_WORDS]

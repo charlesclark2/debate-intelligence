@@ -35,7 +35,7 @@ from pathlib import Path
 
 from debate_cli.exit_codes import ExitCode
 from debate_cli.output import CommandFailure, JsonValue, TableSpec
-from debate_cli.presenters.card_notes import card_warning_fields, card_warnings
+from debate_cli.presenters.card_notes import card_warning_fields, card_warnings, on_one_line
 from debate_cli.presenters.search_presenter import footer_lines
 from debate_core.application.batch_cut_service import (
     BatchEntry,
@@ -254,9 +254,8 @@ def _warning_lines(entry: BatchEntry) -> list[str]:
     warnings = card_warnings(entry.result) if entry.result is not None else ()
     if not warnings:
         return []
-    title = " ".join(entry.title.split())
     return [
-        f"Check card {entry.rank}, \u201c{title}\u201d:",
+        f"Check card {entry.rank}, \u201c{on_one_line(entry.title)}\u201d:",
         *(f"  {warning.label}: {warning.words}" for warning in warnings),
     ]
 

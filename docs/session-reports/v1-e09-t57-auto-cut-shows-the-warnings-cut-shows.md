@@ -46,6 +46,14 @@ the passages has the text, so it now also says whether any word lies between the
 break, a space or a punctuation mark is not a word. The field is left out of everything that is saved. The one new case, in `cut`'s
 long-card test, runs the whole command with two passages that touch. It failed first: the row said "2 characters lie between the passages".
 
+## The PM's change from the code check of `c2b294d`, 2026-12-26
+
+A title or an author's name can hold control characters from a web page. The `Check card` title and the names in the `Credentials` line now
+have every character that cannot be printed turned into a space, and the spaces made one, by the function the `Left out` line already used
+for a page's words (`on_one_line` in `card_notes.py`). `cut`'s own `Credentials` row gets this too. The JSON keeps the names as they are.
+The test, a name and a title with a line break and a colour code, failed first on the title. With the title fixed and the names left raw, it
+fails on the name.
+
 ## Sample output
 
 Made up: the articles, the author and the numbers are invented. Card 1 has every warning and card 2 has none.
@@ -142,6 +150,9 @@ The affected set was not run again, by the PM's ruling. The run above came befor
 the selection from 129 test files to 489, because the root `conftest.py` reaches `selection_contract.py`. What is not listed here is left to
 CI, which runs all 489.
 
+**After the control-character change:** the `test_batch_report*.py` files and the `search`, `daily`, `find` and `cut` command tests, 362
+passed; `ruff` clean; `pyright` on the whole project, 0 errors.
+
 **Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`, 11 files and 158 tests. No file in either
 changed. `v1-e09-t39` merged into `dev` after this branch was cut; the branch is not synced with it.
 
@@ -159,7 +170,7 @@ changed. `v1-e09-t39` merged into `dev` after this branch was cut; the branch is
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 7 (13 cases with the two below) | 0. `cut`'s joined-passages test was rewritten to cover the words too, 2 cases to 4 | about 3, in one process |
+| 8 (14 cases with the two below) | 0. `cut`'s joined-passages test was rewritten to cover the words too, 2 cases to 4 | about 3, in one process |
 
 ## Deviations from the spec
 

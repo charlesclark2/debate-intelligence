@@ -5,6 +5,7 @@ The commands' own tests show the warnings end to end.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -96,3 +97,15 @@ def test_batch_report_and_cut_count_a_card_s_words_as_they_are_read() -> None:
 
     assert card_notes.card_note_fields(exactly) == {}
     assert card_notes.card_note_fields(over) == {"card_words": 751}
+
+
+def test_batch_report_keeps_a_name_with_a_line_break_and_a_colour_code_on_one_line() -> None:
+    """A page can put either in a title or a name. The JSON keeps the name as it is."""
+    raw = "Dana\n\x1b[31mWhitfield"
+    entry = replace(cut_entry(1, unverified_cut("Short.", authors_without_credentials=(raw,))), title=raw)
+
+    heading, credentials, *_ = table_of(entry).lines_below
+
+    assert heading == "Check card 1, \u201cDana [31mWhitfield\u201d:"
+    assert credentials.startswith("  Credentials: none were found for Dana [31mWhitfield: no page")
+    assert entry_json(entry)["authors_without_credentials"] == [raw]

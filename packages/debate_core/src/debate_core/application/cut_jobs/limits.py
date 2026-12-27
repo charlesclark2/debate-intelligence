@@ -11,6 +11,11 @@ The pipeline is the CLI's, unchanged. What a web job adds sits on two of its por
   before minute 14 (:data:`MODEL_DEADLINE`), and is cut off then if it is still running (Q3). It is the
   outermost router, so a repair call follows the same rule as a first one.
 
+**A failure at Anthropic ends the job** (`v1-e42-t14`). Its article is the last one: nothing tried again a
+moment later would do better, and each try may be billed. :attr:`WatchedModel.ended_by` says what the job
+ends as. A declined request is not repaired either, so it leaves here as :class:`RequestDeclined`, which the
+structured-output guard passes on. A failure on Bedrock costs the job one article, as before.
+
 Each refusal is a :class:`~debate_core.application.errors.DomainError`, which `BatchCutService` records
 against its article and walks on from; every later article is then refused as well, so the walk ends. One
 exception: :class:`CutTookTooLong` during `card.mark_again` or its repair leaves the card already marked up,
@@ -25,6 +30,8 @@ happened (:attr:`WatchedModel.cost_is_unknown`), and the job's cost is then unkn
 from __future__ import annotations
 
 import asyncio
+import logging
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timedelta
 from typing import Final
@@ -35,12 +42,15 @@ from debate_core.application.article_fetch import FetchReport
 from debate_core.application.batch_cut_service import Cutting, Retrieving
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError
 from debate_core.application.card_types import CutRequest, CutResult
-from debate_core.application.cut_jobs.record import CutStage
+from debate_core.application.cut_jobs.record import CutFailure, CutStage
 from debate_core.application.errors import (
     DomainError,
     InvalidModelOutput,
     ModelAccessDenied,
+    ModelDeclined,
     ModelRequestRejected,
+    ModelSpendLimitReached,
+    ModelTimedOut,
     OutOfTimeError,
     ProviderError,
     ProviderRateLimited,
@@ -51,6 +61,7 @@ from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
     ModelPrompt,
+    ModelProvider,
     ModelResponse,
     ModelUsage,
     RerankResponse,
@@ -67,10 +78,14 @@ __all__ = [
     "ArticleLimitReached",
     "CutTookTooLong",
     "CuttingTurnedOff",
+    "ModelEndedTheCut",
     "ReportStage",
+    "RequestDeclined",
     "WatchedArticles",
     "WatchedModel",
 ]
+
+logger = logging.getLogger(__name__)
 
 ARTICLE_DEADLINE: Final = timedelta(minutes=8)
 """No article is started after this much of the job."""
@@ -98,6 +113,18 @@ _NOT_BILLED: Final = (
 """A call refused before a model ran it. Anything else that ends a call without an answer may be billed."""
 
 
+_ENDED_BY: Final = (
+    (ModelSpendLimitReached, CutFailure.MODEL_LIMIT_REACHED),
+    (ModelAccessDenied, CutFailure.MODEL_NOT_SET_UP),
+    (ModelTimedOut, CutFailure.TOOK_TOO_LONG),
+)
+"""What a failure at Anthropic ends a job as, the first that fits. Any other is `MODEL_UNAVAILABLE`: a refused
+request, a model it does not know, a rate limit and an outage are all a model that did not answer."""
+
+_ERROR_TYPE: Final = re.compile(r"[a-z_]{1,64}")
+"""What Anthropic's name for an error's kind looks like. Anything else is not written to the log."""
+
+
 class CutTookTooLong(OutOfTimeError):
     """The job ran out of time: an article or a model call was not started, or a call was cut off."""
 
@@ -119,6 +146,20 @@ class CuttingTurnedOff(DomainError):
         super().__init__("web cutting has been turned off")
 
 
+class ModelEndedTheCut(DomainError):
+    """A model call failed in a way that ends the job, so it starts no further article."""
+
+    def __init__(self) -> None:
+        super().__init__("a model call ended this cut")
+
+
+class RequestDeclined(ProviderError):
+    """The AI's safety checks declined a request of this job. It names neither the category nor the text."""
+
+    def __init__(self) -> None:
+        super().__init__(ModelProvider.ANTHROPIC_API.value, "the request was declined")
+
+
 class WatchedArticles:
     """`ArticleFetch` and `CardService` as one job may use them: counted, timed and reported."""
 
@@ -131,6 +172,7 @@ class WatchedArticles:
         clock: Callable[[], datetime],
         report: ReportStage,
         cutting_is_on: Callable[[], Awaitable[bool]],
+        model_ended_it: Callable[[], bool] = lambda: False,
     ) -> None:
         self._fetching = fetching
         self._cutting = cutting
@@ -138,6 +180,7 @@ class WatchedArticles:
         self._clock = clock
         self._report = report
         self._cutting_is_on = cutting_is_on
+        self._model_ended_it = model_ended_it
         self.fetched = 0
         self.cut = 0
         self.out_of_time = False
@@ -146,6 +189,8 @@ class WatchedArticles:
         """The kind of the last fetch's failure, when it had one: `non_public_address`, say."""
 
     async def retrieve(self, url: str) -> FetchReport:
+        if self._model_ended_it():
+            raise ModelEndedTheCut
         elapsed = self._clock() - self._started_at
         if elapsed >= ARTICLE_DEADLINE:
             self.out_of_time = True
@@ -192,6 +237,8 @@ class WatchedModel:
         self.cost_is_unknown = False
         self.unavailable = False
         """Whether a call failed because no model answered it."""
+        self.ended_by: CutFailure | None = None
+        """What a failure at Anthropic ends the job as (`v1-e42-t14`): no other article is started."""
 
     async def generate_structured[OutputT: BaseModel](
         self,
@@ -228,6 +275,10 @@ class WatchedModel:
         try:
             async with limit:
                 return await call()
+        except ModelDeclined as declined:
+            self._count(declined.usage)
+            self.ended_by = CutFailure.MODEL_DECLINED
+            raise RequestDeclined from None
         except InvalidModelOutput as invalid:
             self._count(invalid.usage)
             raise
@@ -240,7 +291,20 @@ class WatchedModel:
         except BaseException as failed:
             self.cost_is_unknown = self.cost_is_unknown or not isinstance(failed, _NOT_BILLED)
             self.unavailable = self.unavailable or isinstance(failed, ProviderError)
+            if isinstance(failed, ProviderError) and failed.provider == ModelProvider.ANTHROPIC_API.value:
+                self._end_by(failed)
             raise
+
+    def _end_by(self, failed: ProviderError) -> None:
+        self.ended_by = next(
+            (outcome for kind, outcome in _ENDED_BY if isinstance(failed, kind)), CutFailure.MODEL_UNAVAILABLE
+        )
+        named = failed.error_type or ""
+        logger.warning(
+            "a call to Anthropic failed: HTTP %s, %s",
+            failed.http_status or "none",
+            named if _ERROR_TYPE.fullmatch(named) else "no type",
+        )
 
     def _count(self, usage: ModelUsage | None) -> None:
         """An answer with no token counts cannot be priced, and the usage log counts it as nothing."""

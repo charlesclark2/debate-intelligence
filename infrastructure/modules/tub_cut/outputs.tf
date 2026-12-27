@@ -39,6 +39,6 @@ output "log_group_name" {
 }
 
 output "provider_key_parameter_names" {
-  description = "The SecureString parameters the coach stores the two provider keys in."
+  description = "The SecureString parameters the coach stores the three provider keys in."
   value       = local.provider_key_names
 }

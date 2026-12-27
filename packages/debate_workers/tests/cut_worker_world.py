@@ -4,7 +4,8 @@ The worker under test is `debate_workers.container.CutWorker` itself, over the c
 `config/cut_worker.toml`, the production routing file and the promoted prompts. Its table, bucket
 and parameters are moto's. OpenAlex answers with the page list `find`'s own tests use, whose pages the
 HTTP cassettes hold, and the other three providers answer with nothing. Bedrock is :class:`BedrockStandIn`,
-which answers with offsets written by hand and never with a page's words.
+which answers with offsets written by hand and never with a page's words. Anthropic is
+:class:`AnthropicStandIn`, at the network's edge: its own SDK builds each request and reads each answer.
 """
 
 from __future__ import annotations
@@ -20,8 +21,9 @@ from typing import Any, Final
 
 import boto3
 import httpx
+import httpx2
 from pydantic import BaseModel
-from tests.fixtures.card.every_page_router import EveryPageRouter
+from tests.fixtures.card.every_page_router import EVERY_PAGE_MARKUP, EVERY_PAGE_SELECTION, EveryPageRouter
 from tests.fixtures.citation.citation_world import JOURNAL_DOI, CrossrefAnswers
 from tests.fixtures.http.cassettes import ReplayTransport, cassette_names, load_cassette
 
@@ -78,8 +80,10 @@ BUCKET: Final = "cut-results-test"
 AUDIT_LOG_GROUP: Final = "/tub-audit-test"
 OPENALEX_PARAMETER: Final = "/tub-cut-test/openalex-api-key"
 API_DATA_GOV_PARAMETER: Final = "/tub-cut-test/api-data-gov-key"
+ANTHROPIC_PARAMETER: Final = "/tub-cut-test/anthropic-key"
 OPENALEX_KEY: Final = "oa-K3y-7Qd2"
 API_DATA_GOV_KEY: Final = "dg-K3y-9Rf4"
+ANTHROPIC_KEY: Final = "an-K3y-5Tb8"
 
 ENVIRONMENT: Final[Mapping[str, str]] = {
     "TUB_CUT_TABLE": TABLE,
@@ -87,6 +91,7 @@ ENVIRONMENT: Final[Mapping[str, str]] = {
     "TUB_AUDIT_LOG_GROUP": AUDIT_LOG_GROUP,
     "TUB_CUT_OPENALEX_KEY_PARAMETER": OPENALEX_PARAMETER,
     "TUB_CUT_API_DATA_GOV_KEY_PARAMETER": API_DATA_GOV_PARAMETER,
+    "TUB_CUT_ANTHROPIC_KEY_PARAMETER": ANTHROPIC_PARAMETER,
     "TUB_CUT_FILES_ROOT": str(REPOSITORY_ROOT),
     "AWS_REGION": "us-east-1",
 }
@@ -183,6 +188,48 @@ class _StandInRouter:
 
 
 @dataclass
+class AnthropicStandIn:
+    """What answers in place of Anthropic's own service, beneath its SDK, and every request it was sent.
+
+    Each request takes the next of `replies`: a response, an error to raise, or None for the answer its
+    schema asks for. Past the last, every request gets that answer.
+    """
+
+    replies: list[httpx2.Response | Exception | None] = field(
+        default_factory=list[httpx2.Response | Exception | None]
+    )
+    requests: list[httpx2.Request] = field(default_factory=list[httpx2.Request])
+    input_tokens: int = 1000
+    output_tokens: int = 100
+
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        reply = self.replies.pop(0) if self.replies else None
+        if isinstance(reply, Exception):
+            raise reply
+        return reply or self.answer(self._asked_for(request))
+
+    def _asked_for(self, request: httpx2.Request) -> dict[str, Any]:
+        properties = json.loads(request.content)["output_config"]["format"]["schema"]["properties"]
+        return EVERY_PAGE_SELECTION if "passages" in properties else EVERY_PAGE_MARKUP
+
+    def answer(self, answer: object, *, stop_reason: str = "end_turn", **fields: Any) -> httpx2.Response:
+        """A 200 with one message, billed at `input_tokens` in and `output_tokens` out."""
+        body: dict[str, Any] = {
+            "id": "msg_0001",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-sonnet-5-6",
+            "content": [{"type": "text", "text": json.dumps(answer)}],
+            "stop_reason": stop_reason,
+            "stop_sequence": None,
+            "usage": {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens},
+            **fields,
+        }
+        return httpx2.Response(200, json=body, headers={"request-id": "req_0001"})
+
+
+@dataclass
 class AuditLog:
     """CloudWatch Logs, by the two calls the worker's role allows. moto's refuses a record dated before
     the last two weeks, as the service does, and this world's clock stands still."""
@@ -256,6 +303,7 @@ class CutWorkerWorld:
 
     def __init__(self) -> None:
         self.bedrock = BedrockStandIn()
+        self.anthropic = AnthropicStandIn()
         self.providers = SearchProviders()
         self.crossref = CrossrefAnswers()
         self.crossref.serve(JOURNAL_DOI, "works-10.5555-jscs.2026.0012.json")
@@ -282,6 +330,7 @@ class CutWorkerWorld:
         self.s3.create_bucket(Bucket=BUCKET)
         self.set_parameter(OPENALEX_PARAMETER, OPENALEX_KEY)
         self.set_parameter(API_DATA_GOV_PARAMETER, API_DATA_GOV_KEY)
+        self.set_parameter(ANTHROPIC_PARAMETER, "placeholder")
         self.jobs = DynamoDbCutJobStore(self.dynamodb, table=TABLE)
         self.results = S3CutResultStore(self.s3, bucket=BUCKET)
 
@@ -304,6 +353,7 @@ class CutWorkerWorld:
             "crossref_transport": httpx.MockTransport(self.crossref.handle),
             "discovery_transport": httpx.MockTransport(self.providers.handle),
             "bedrock": self.bedrock.factory,
+            "anthropic_transport": httpx2.MockTransport(self.anthropic.handle),
             "clock": lambda: self.now,
             "sleep": no_wait,
         }

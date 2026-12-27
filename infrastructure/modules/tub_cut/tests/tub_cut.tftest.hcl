@@ -72,6 +72,7 @@ variables {
     "ssm:GetParameter" = [
       "arn:aws:ssm:us-east-1:111122223333:parameter/debate-dev-tub-cut/openalex-key",
       "arn:aws:ssm:us-east-1:111122223333:parameter/debate-dev-tub-cut/api-data-gov-key",
+      "arn:aws:ssm:us-east-1:111122223333:parameter/debate-dev-tub-cut/anthropic-key",
     ]
     "logs:CreateLogStream" = [
       "arn:aws:logs:us-east-1:111122223333:log-group:debate-dev-tub-audit:*",
@@ -400,7 +401,7 @@ run "worker_function_has_the_settings_adr_0021_gives_it" {
   }
 }
 
-run "worker_environment_is_six_names_and_nothing_that_changes_a_setting" {
+run "worker_environment_is_seven_names_and_nothing_that_changes_a_setting" {
   assert {
     condition = aws_lambda_function.worker[0].environment[0].variables == tomap({
       TUB_CUT_TABLE                      = "debate-dev-tub-cut"
@@ -408,9 +409,10 @@ run "worker_environment_is_six_names_and_nothing_that_changes_a_setting" {
       TUB_AUDIT_LOG_GROUP                = "debate-dev-tub-audit"
       TUB_CUT_OPENALEX_KEY_PARAMETER     = "/debate-dev-tub-cut/openalex-key"
       TUB_CUT_API_DATA_GOV_KEY_PARAMETER = "/debate-dev-tub-cut/api-data-gov-key"
+      TUB_CUT_ANTHROPIC_KEY_PARAMETER    = "/debate-dev-tub-cut/anthropic-key"
       TUB_CUT_FILES_ROOT                 = "/opt/cut-worker"
     })
-    error_message = "The worker's environment is the six names debate_workers.configuration reads: no DEBATE_ variable and no key."
+    error_message = "The worker's environment is the seven names debate_workers.configuration reads: no DEBATE_ variable and no key."
   }
 }
 
@@ -463,18 +465,20 @@ run "provider_keys_are_never_terraforms_to_know" {
     condition = {
       openalex     = [aws_ssm_parameter.provider_key["openalex-key"].name, aws_ssm_parameter.provider_key["openalex-key"].type]
       api_data_gov = [aws_ssm_parameter.provider_key["api-data-gov-key"].name, aws_ssm_parameter.provider_key["api-data-gov-key"].type]
+      anthropic    = [aws_ssm_parameter.provider_key["anthropic-key"].name, aws_ssm_parameter.provider_key["anthropic-key"].type]
       } == {
       openalex     = ["/debate-dev-tub-cut/openalex-key", "SecureString"]
       api_data_gov = ["/debate-dev-tub-cut/api-data-gov-key", "SecureString"]
-    } && length(aws_ssm_parameter.provider_key) == 2
-    error_message = "The two keys are SecureStrings under /debate-<env>-tub-cut/, and there is no contact email (Q14)."
+      anthropic    = ["/debate-dev-tub-cut/anthropic-key", "SecureString"]
+    } && length(aws_ssm_parameter.provider_key) == 3
+    error_message = "The three keys are SecureStrings under /debate-<env>-tub-cut/, and there is no contact email (Q14)."
   }
 
   assert {
     # The placeholder is written through the write-only argument. A parameter made with `value`, even
     # one whose changes are ignored, has the stored key read back into state at the next refresh.
     condition = alltrue([
-      for key in ["openalex-key", "api-data-gov-key"] : aws_ssm_parameter.provider_key[key].value_wo_version == 1
+      for key in ["openalex-key", "api-data-gov-key", "anthropic-key"] : aws_ssm_parameter.provider_key[key].value_wo_version == 1
     ])
     error_message = "The parameters are written with value_wo, so a stored key never reaches Terraform state."
   }

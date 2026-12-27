@@ -154,7 +154,9 @@ def test_strict_links_and_the_refused_hosts_are_off_for_everything_but_a_cut_job
     assert (HttpSettings().strict_links, HttpSettings().refused_hosts) == (False, ())
 
 
-@pytest.mark.parametrize("missing", [name for name in ENVIRONMENT if name != "AWS_REGION"])
+@pytest.mark.parametrize(
+    "missing", [name for name in ENVIRONMENT if name not in {"AWS_REGION", "TUB_CUT_ANTHROPIC_KEY_PARAMETER"}]
+)
 def test_a_cut_job_worker_names_the_variable_it_lacks(missing: str) -> None:
     with pytest.raises(ConfigurationError, match=missing):
         CutWorkerConfiguration.from_environment({**ENVIRONMENT, missing: "  "})

@@ -375,7 +375,6 @@ source_modules = [
     "debate_core.integrations.http_fetcher",
     "debate_core.integrations.html_extractor",
     "debate_core.integrations.pdf_extractor",
-    "debate_workers",
 ]
 forbidden_modules = ["anthropic", "httpx2"]
 
@@ -558,8 +557,8 @@ forbidden_modules = ["defusedxml"]
 # v1-e42-t02 (ADR-0021 (1)). The tub's cut worker is a composition root over the CLI's own cut services,
 # so `debate_workers.container` reaches these libraries through the adapters it builds, and
 # `debate_workers` left the five lists above for this direct form, as the CLI and the API did before it.
-# It stays on the keychain's and the Claude SDK's lists: it reads its keys from Parameter Store, and a
-# web cut runs on Bedrock alone.
+# It left the Claude SDK's list for it too when the card prompts could be routed to Anthropic (v1-e42-t14).
+# It stays on the keychain's: it reads its keys from Parameter Store.
 [[tool.importlinter.contracts]]
 name = "The cut worker reaches its libraries only through debate_core.integrations"
 type = "forbidden"
@@ -576,6 +575,8 @@ forbidden_modules = [
     "pypdf",
     "htmldate",
     "defusedxml",
+    "anthropic",
+    "httpx2",
 ]
 
 # v1-e02-t06-import-boundary-guard. The contracts from here down are the shape of the architecture

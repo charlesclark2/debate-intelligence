@@ -21,9 +21,10 @@ and validated strictly by :func:`~debate_core.application.structured_output.vali
 like every router's answer. An answer that is not JSON, or that the schema refuses, raises
 :class:`~debate_core.application.errors.InvalidModelOutput`, which the structured-output guard
 repairs (v1-e05-t05). So does an answer that stopped for any reason but `end_turn`: `max_tokens`
-(cut off), `refusal` (the model declined; the error names the category, never the explanation),
-and the rest. The route's effort, when it names one, is sent as `output_config.effort`; unset sends
-none and the model's default applies, as on Bedrock.
+(cut off), `refusal` (the model declined: its own kind of that error,
+:class:`~debate_core.application.errors.ModelDeclined`, which names the category and never the
+explanation), and the rest. The route's effort, when it names one, is sent as `output_config.effort`;
+unset sends none and the model's default applies, as on Bedrock.
 
 ## Where a call goes, and as whom
 
@@ -43,7 +44,7 @@ The SDK's own retries are off (`max_retries=0`), so the route's `max_attempts` i
 429 and a 5xx (529, overloaded, among them) are sent again, waiting what a 429's `Retry-After`
 asks for when it says, and otherwise the full-jitter backoff Bedrock waits. A `Retry-After` longer
 than :data:`MAX_RETRY_WAIT_SECONDS` is not waited out: the call fails as rate-limited, carrying the
-wait, which is how a spent monthly limit shows. Nothing else is retried
+wait. A spent limit is never sent again, whatever its status. Nothing else is retried
 (:mod:`debate_core.integrations.claude_platform.failures`).
 """
 
@@ -69,7 +70,12 @@ from botocore.credentials import Credentials
 from botocore.exceptions import BotoCoreError, NoCredentialsError
 from pydantic import BaseModel, JsonValue, SecretStr
 
-from debate_core.application.errors import InvalidModelOutput, ModelUnavailableError, OutputProblem
+from debate_core.application.errors import (
+    InvalidModelOutput,
+    ModelDeclined,
+    ModelUnavailableError,
+    OutputProblem,
+)
 from debate_core.application.model_errors import describe_problems
 from debate_core.application.ports.providers import Clock
 from debate_core.application.structured_output import validate_model_output
@@ -554,8 +560,10 @@ def _structured_output[OutputT: BaseModel](
 ) -> OutputT:
     """The schema instance the message's JSON carries, or `InvalidModelOutput` naming no value."""
 
-    def refuse(problem: OutputProblem) -> InvalidModelOutput:
-        return InvalidModelOutput(
+    def refuse(
+        problem: OutputProblem, kind: type[InvalidModelOutput] = InvalidModelOutput
+    ) -> InvalidModelOutput:
+        return kind(
             prompt.prompt_id,
             prompt.prompt_version,
             describe_problems((problem,)),
@@ -575,14 +583,16 @@ def _structured_output[OutputT: BaseModel](
     stop_reason = message.stop_reason
     if stop_reason != ACCEPTED_STOP_REASON:
         detail = ""
-        if stop_reason == "refusal" and message.stop_details is not None and message.stop_details.category:
+        declined = stop_reason == "refusal"
+        if declined and message.stop_details is not None and message.stop_details.category:
             detail = f" (category {message.stop_details.category})"
         raise refuse(
             OutputProblem(
                 loc=(),
                 type=UNFINISHED_ANSWER,
                 msg=f"the model stopped with {stop_reason!r}{detail}, which is not a finished answer",
-            )
+            ),
+            ModelDeclined if declined else InvalidModelOutput,
         )
     if not parsed:
         raise refuse(OutputProblem(loc=(), type=NOT_JSON, msg="the answer's text is not one JSON document"))

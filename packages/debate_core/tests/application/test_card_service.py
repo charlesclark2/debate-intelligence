@@ -37,6 +37,7 @@ from debate_core.application.card_types import (
     CardFailureReason,
     CutRequest,
     CutResult,
+    EvidenceDoesNotSupportNeed,
     NeedShortfall,
     SourceNotAccessibleError,
 )
@@ -657,7 +658,7 @@ async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapsh
     assert [metadata.prompt_id for metadata in card.generated_by] == ["card.select"]
 
 
-@pytest.mark.parametrize("alignment", ["direct", "partial", "tangential"])
+@pytest.mark.parametrize("alignment", ["direct", "partial"])
 async def test_a_result_says_how_the_evidence_falls_short_of_the_need_and_changes_nothing_for_it(
     alignment: str,
 ) -> None:
@@ -681,6 +682,28 @@ async def test_a_result_says_how_the_evidence_falls_short_of_the_need_and_change
         (CardFailureReason.MODEL_OUTPUT_INVALID, None),
         (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
     ]
+
+
+async def test_an_answer_that_does_not_support_the_need_makes_no_card_and_asks_for_no_underlining() -> None:
+    tangential: dict[str, JsonValue] = {
+        "text": NEWS_TAG,
+        "argument_role": "link",
+        "need_alignment": "tangential",
+        "confidence": 0.8,
+    }
+    router = ScriptedModelRouter([{**NEWS_SELECTION, "tag": tangential}])
+    world = CardWorld(router)
+    source = await world.add_page("news-article")
+
+    with pytest.raises(EvidenceDoesNotSupportNeed) as refused:
+        await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))
+
+    assert str(refused.value) == (
+        "The article does not support what you asked for. Reword the need, or try another article."
+    )
+    assert error_code_of(refused.value) == "EVIDENCE_DOES_NOT_SUPPORT_NEED"
+    assert [call.prompt.prompt_id for call in router.calls] == ["card.select"]
+    assert (await world.cards.list_by_article(source.snapshot.article_id)).items == ()
 
 
 async def test_a_card_with_no_evidence_says_nothing_of_the_need() -> None:

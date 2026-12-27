@@ -126,6 +126,8 @@ class CutFailure(StrEnum):
     NO_ARTICLE_FOUND = "NO_ARTICLE_FOUND"
     LINK_NOT_ALLOWED = "LINK_NOT_ALLOWED"
     ARTICLE_NOT_READABLE = "ARTICLE_NOT_READABLE"
+    ARTICLE_IN_PDF = "ARTICLE_IN_PDF"
+    """The page at the student's link shows its article as a PDF and holds none of it (`v1-e09-t70`)."""
     MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
     MODEL_DECLINED = "MODEL_DECLINED"
     """The AI's own safety checks refused the request, which is never sent again (`v1-e42-t14`)."""
@@ -133,6 +135,8 @@ class CutFailure(StrEnum):
     """The provider will run nothing more this month: its spend limit, or its billing (`v1-e42-t14`)."""
     MODEL_NOT_SET_UP = "MODEL_NOT_SET_UP"
     """The key a route needs is missing, is still the placeholder, or was refused (`v1-e42-t14`)."""
+    ARTICLE_DOES_NOT_SUPPORT = "ARTICLE_DOES_NOT_SUPPORT"
+    """Every article read was cut to an answer that does not support the sentence (`v1-e09-t70`)."""
     NO_VERIFIED_CARD = "NO_VERIFIED_CARD"
     LIMIT_REACHED = "LIMIT_REACHED"
     TOOK_TOO_LONG = "TOOK_TOO_LONG"
@@ -157,12 +161,18 @@ _MESSAGES: Final = {
     CutFailure.ARTICLE_NOT_READABLE: (
         "The article could not be read. It may be behind a paywall, or its site may refuse us. Try another."
     ),
+    CutFailure.ARTICLE_IN_PDF: (
+        "The article on this page is inside a PDF. Try the PDF's own link, or pick another article."
+    ),
     CutFailure.MODEL_UNAVAILABLE: "The model that cuts cards did not answer. Try again in a few minutes.",
     CutFailure.MODEL_DECLINED: (
         "The AI declined this request. Try another article or sentence, or ask your coach."
     ),
     CutFailure.MODEL_LIMIT_REACHED: "Card cutting has used up this month's money. Tell your coach.",
     CutFailure.MODEL_NOT_SET_UP: "Card cutting is not set up right now. Tell your coach.",
+    CutFailure.ARTICLE_DOES_NOT_SUPPORT: (
+        "This article does not support your sentence. Reword the sentence, or try another article."
+    ),
     CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
     CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
     CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",

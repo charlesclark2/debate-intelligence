@@ -51,7 +51,7 @@ from debate_core.application.batch_cut_service import (
     Retrieving,
     batch_candidates,
 )
-from debate_core.application.card_types import CutResult
+from debate_core.application.card_types import CutResult, EvidenceDoesNotSupportNeed
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs.limits import WatchedArticles, WatchedModel
 from debate_core.application.cut_jobs.record import (
@@ -348,11 +348,13 @@ class _Attempt:
             or any(error_code_of_class(InvalidSourceUrl) in entry.reasons for entry in report.entries)
         ):
             return CutFailure.LINK_NOT_ALLOWED
-        read = any(
-            entry.status is BatchEntryStatus.FAILED and entry.snapshot_id is not None
-            for entry in report.entries
-        )
-        return CutFailure.NO_VERIFIED_CARD if read else CutFailure.ARTICLE_NOT_READABLE
+        if self._job.link is not None and articles.last_article_in_pdf:
+            return CutFailure.ARTICLE_IN_PDF
+        read = [entry for entry in report.entries if entry.snapshot_id is not None]
+        if read and all(_UNSUPPORTED in entry.reasons for entry in read):
+            return CutFailure.ARTICLE_DOES_NOT_SUPPORT
+        failed = any(entry.status is BatchEntryStatus.FAILED for entry in read)
+        return CutFailure.NO_VERIFIED_CARD if failed else CutFailure.ARTICLE_NOT_READABLE
 
     # What is watched ---------------------------------------------------------------------------
 
@@ -400,6 +402,8 @@ class _Attempt:
 
 _LINK_REFUSALS: Final = frozenset({"non_public_address", "unsupported_scheme"})
 """The fetch errors that say the link itself may not be followed."""
+
+_UNSUPPORTED: Final = error_code_of_class(EvidenceDoesNotSupportNeed)
 
 
 def describe_failure(problem: BaseException) -> str:

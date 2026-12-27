@@ -21,6 +21,13 @@ now. Each of these 59 reports names no rule (`run.long_explanations`), so `--as-
 did, and 34 of them still reproduce. The 22 made under the rule are v1-e09-t62's one, v1-e09-t58's six, v1-e09-t39's six, v1-e09-t63's three and v1-e09-t54's six. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
 when it kept any, and never writes over one of them.
 
+**Every one was made before an answer that does not support its need stopped making a card** (v1-e09-t70, 2026-12-27).
+A card whose answer said `tangential` was cut and scored then. It is a card not made now: its row is refused with
+`EVIDENCE_DOES_NOT_SUPPORT_NEED`, scores nothing and asks for no markup. No report changes for it. `--as-recorded` reads from
+a report's rows that such cards were cut and cuts them again, and a plain replay writes over no such report. The 24
+dev reports that replay were replayed under the new rule on 2026-12-27, and all 24 reproduced, 11 of them with
+such a card. The reports with held-out cards were not replayed that day.
+
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
 
 * **The schema is in the key.** A `model.repair` call carries the failed answer's whole JSON schema

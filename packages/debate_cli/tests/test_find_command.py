@@ -23,6 +23,8 @@ from typing import Any, Final
 import pytest
 from pydantic import BaseModel
 from tests.fixtures.card.every_page_router import EVERY_PAGE_MARKUP, EVERY_PAGE_TAG, EveryPageRouter
+from tests.fixtures.http.cassettes import transport_with_page
+from tests.fixtures.pdf_pages.journal_pages import DECLARES_A_PDF, HELP, VIEWER, article_page
 from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
@@ -43,6 +45,7 @@ from debate_core.domain.model_contracts import (
 )
 from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_SELECT_PROMPT_ID
 from debate_core.integrations import bedrock
+from debate_core.retrieval.access import ARTICLE_IN_PDF_REASON
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 from debate_core.testing.virtual_time import run_in_virtual_time
 
@@ -50,11 +53,13 @@ from .cards_with_warnings import EVERY_WARNING_FIELDS, assert_every_warning_is_u
 from .ceiling_spending_bedrock import MODEL_CLAIM, usage_records
 from .test_search_command import (
     EVIDENCE_WORD,
+    NEWS_PAGE,
     SECTION,
     TO_THE_LAST_CENT,
     VERIFYING_PAGES,
     PacedProviders,
     Seams,
+    auto_cut,
     bundle_paragraphs,
     joined,
 )
@@ -245,6 +250,26 @@ def test_find_cuts_three_verified_cards_each_for_the_sentence_into_one_bundle_he
     assert [card["verification_status"] for card in manifest["cards"][:3]] == ["VERIFIED"] * 3
     assert EVIDENCE_WORD not in result.stdout
     assert EVIDENCE_WORD not in out.with_name("bundle.report.json").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("command", ["find", "search --auto-cut"])
+def test_a_found_page_that_shows_its_article_as_a_pdf_is_passed_over_before_any_model_call(
+    cutting: Seams, tmp_path: Path, command: str
+) -> None:
+    cutting.articles = transport_with_page(NEWS_PAGE, article_page(VIEWER + HELP, head=DECLARES_A_PDF))
+    cutting.router = ScriptedModelRouter([READING])
+    cutting.card_router = asked = EveryPageRouter()
+    out = tmp_path / "bundle.docx"
+
+    result = find_into(out, "--cards", "2") if command == "find" else auto_cut(out, wanted=2)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    entries = {entry["url"]: entry for entry in report_of(out)["entries"]}
+    passed_over = entries.pop(NEWS_PAGE)
+    assert (passed_over["status"], passed_over["reasons"]) == ("SKIPPED", ["SOURCE_NOT_ACCESSIBLE"])
+    assert passed_over["details"] == [ARTICLE_IN_PDF_REASON]
+    cards = [entry for entry in entries.values() if entry["card_id"] is not None]
+    assert asked.prompts.count(CARD_SELECT_PROMPT_ID) == len(cards) >= 2
 
 
 def test_find_shows_every_warning_cut_shows_and_saves_it_as_auto_cut_does(

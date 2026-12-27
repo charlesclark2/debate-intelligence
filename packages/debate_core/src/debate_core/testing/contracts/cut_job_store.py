@@ -188,6 +188,13 @@ class CutJobStoreContract:
             replace(DONE, passage=PassageCounts()),
             replace(DONE, passage=PassageCounts((MissingCount(TextKind.BOX, 3, 2_467),))),
             replace(DONE, passage=PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE)),
+            replace(DONE, passage=PassageCounts(may_be_only_an_abstract=True)),
+            replace(
+                DONE,
+                passage=PassageCounts(
+                    uncheckable=Uncheckable.PAGE_DOES_NOT_MATCH, may_be_only_an_abstract=True
+                ),
+            ),
             CutJobEnd(at=DONE.at, cost=CutCost(0), failure=CutFailure.NO_ARTICLE_FOUND),
             CutJobEnd(at=DONE.at, cost=UNKNOWN_COST, failure=CutFailure.TOOK_TOO_LONG),
         ],
@@ -196,6 +203,8 @@ class CutJobStoreContract:
             "done-nothing-missing",
             "done-text-missing",
             "done-not-checkable",
+            "done-from-a-short-text",
+            "done-from-a-short-text-and-not-checkable",
             "failed-free",
             "failed-unknown-cost",
         ],

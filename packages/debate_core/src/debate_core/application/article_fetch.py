@@ -222,6 +222,8 @@ class FetchReport(BaseModel):
     snapshot: SnapshotSummary | None = Field(
         description="The stored snapshot; null for every status but ACCESSIBLE."
     )
+    pdf_address: str | None = Field(default=None, exclude=True)
+    """The page's own address for its PDF, which `cut` alone prints (v1-e09-t70). Never in the JSON."""
 
 
 class ArticleFetch:
@@ -329,6 +331,7 @@ class ArticleFetch:
             fetched=outcome.fetched,
             provenance_mode=snapshot.provenance_mode if snapshot is not None else None,
             snapshot=summary,
+            pdf_address=outcome.pdf_address,
         )
 
 

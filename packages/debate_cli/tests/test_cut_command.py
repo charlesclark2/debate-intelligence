@@ -53,7 +53,9 @@ from tests.fixtures.http.cassettes import (
     ReplayTransport,
     cassette_names,
     load_cassette,
+    transport_with_page,
 )
+from tests.fixtures.pdf_pages.journal_pages import DECLARES_A_PDF, HELP, PDF_ADDRESS, VIEWER, article_page
 from typer.testing import CliRunner, Result
 
 from debate_cli.app import create_app
@@ -380,7 +382,6 @@ def test_a_cut_says_it_is_long_by_what_joining_its_passages_kept_or_by_its_words
     [
         ("direct", None),
         ("partial", "This card proves only part of what you asked for."),
-        ("tangential", "This card is near what you asked for but does not prove it."),
     ],
 )
 def test_a_card_that_falls_short_of_its_need_says_so_on_the_screen_and_in_json_only_how(
@@ -414,6 +415,24 @@ def test_a_card_that_falls_short_of_its_need_says_so_on_the_screen_and_in_json_o
         path = tmp_path / f"{as_json}.docx"
         assert "asked for" not in "\n".join(paragraph.text for paragraph in read_paragraphs(path))
         assert not {"need_support", "need_shortfall"} & set(embedded_manifest(path)["cards"][0])
+
+
+def test_an_answer_that_does_not_support_the_need_cuts_no_card_and_says_what_to_do(
+    seams: Seams, data_dir: Path, out: Path
+) -> None:
+    selection, _ = one_paragraph_and_every_word_of_it()
+    selection["tag"] |= {"need_alignment": "tangential"}
+    seams.router = ScriptedModelRouter([selection] * 2)
+
+    person, script = cut_news(out), cut_news(out, json_output=True)
+
+    said = "The article does not support what you asked for. Reword the need, or try another article."
+    assert person.exit_code == script.exit_code == ExitCode.DOMAIN_FAILURE, person.output
+    assert said in " ".join(person.stderr.replace("│", " ").split())
+    error = envelope(script)["error"]
+    assert (error["code"], error["message"]) == ("EVIDENCE_DOES_NOT_SUPPORT_NEED", said)
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
 
 
 def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(
@@ -515,6 +534,26 @@ def test_text_that_is_the_articles_is_said_to_be_left_out_with_how_much_of_each_
         "may show wrongly, such as 104 for 10 to the 4th power. The first comes after “count, each of the "
         "oldest walls would cost”. Do not read this card in a round"
     ) in shown(cut_news(out))
+
+
+def test_a_card_from_a_short_text_beside_a_pdf_says_it_may_be_only_an_abstract_and_never_in_the_docx(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    said = (
+        "This card was cut from a short text on the article's page, which may be only its abstract. The "
+        "whole article is in a PDF."
+    )
+    assert said not in shown(cut_news(out))
+    monkeypatch.setattr(
+        PageTextPassageCheck, "check", lambda *_, **__: PassageCheck(may_be_only_an_abstract=True)
+    )
+
+    result = cut_news(out)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert said in shown(result)
+    assert said not in " ".join(paragraph.text for paragraph in read_paragraphs(out))
+    assert envelope(cut_news(out, json_output=True))["data"]["may_be_only_an_abstract"] is True
 
 
 def test_the_embedded_manifest_verifies_against_the_stored_snapshot(
@@ -792,6 +831,61 @@ def test_every_other_retrieval_status_exit_code_is_3_and_writes_nothing(
         status,
     )
     assert error["details"]["canonical_url"] == url
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
+
+
+JOURNAL_URL: Final = "https://www.meadow-studies.example/article/view/12"
+
+
+@pytest.mark.parametrize(
+    ("status_code", "body", "said"),
+    [
+        (202, b"", "The site accepted the request but sent no document. Open the link in a browser"),
+        (200, b"", "The site accepted the request but sent no document. Open the link in a browser"),
+        (200, b"<p>One moment, please. Loading the article.</p>", "The site sent a page with almost no text"),
+    ],
+    ids=["202 empty", "200 empty", "200 with a line"],
+)
+def test_a_response_with_no_article_in_it_says_so_in_plain_words_and_asks_no_model(
+    seams: Seams, out: Path, status_code: int, body: bytes, said: str
+) -> None:
+    seams.router = counting = CountingRouter(FakeModelRouter(MODEL_OUTPUTS))
+    seams.transport = transport_with_page(JOURNAL_URL, body, status_code=status_code)
+
+    result = cut(JOURNAL_URL, "--need", NEWS_NEED, "--output", str(out), json_output=True)
+
+    assert result.exit_code == ExitCode.RETRIEVAL_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["message"].startswith(f"ERROR: {said}")
+    assert "transport or server" not in result.output
+    assert counting.calls == []
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("head", [DECLARES_A_PDF, ""], ids=["declares its address", "only shows it"])
+def test_a_page_that_shows_its_article_as_a_pdf_is_refused_with_the_pdfs_declared_address_and_asks_no_model(
+    seams: Seams, data_dir: Path, out: Path, head: str
+) -> None:
+    seams.router = counting = CountingRouter(FakeModelRouter(MODEL_OUTPUTS))
+    seams.transport = transport_with_page(JOURNAL_URL, article_page(VIEWER + HELP, head=head))
+    declared = PDF_ADDRESS if head else None
+
+    result = cut(JOURNAL_URL, "--need", NEWS_NEED, "--output", str(out), json_output=True)
+    on_screen = cut(JOURNAL_URL, "--need", NEWS_NEED, "--output", str(out))
+    fetched = runner.invoke(create_app(), ["fetch", JOURNAL_URL, "--json"])
+
+    assert result.exit_code == on_screen.exit_code == ExitCode.RETRIEVAL_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["message"] == (
+        "ERROR: This page shows its article as a PDF, so there is no article text here to cut. Open the PDF "
+        "and run `cut` again with the PDF's own link."
+    )
+    assert error["details"].get("pdf_link") == declared
+    flat = on_screen.stderr.replace("\n", "").replace("│", "").replace(" ", "")
+    assert (f"pdf_link:{PDF_ADDRESS}" in flat) is (declared is not None)
+    assert PDF_ADDRESS not in fetched.output, "only cut prints it"
+    assert counting.calls == []
     assert not out.exists()
     assert stored_cards(data_dir) == []
 

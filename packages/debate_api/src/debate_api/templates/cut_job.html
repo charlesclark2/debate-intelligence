@@ -15,7 +15,8 @@
 {% for name, value in article %}<div><dt>{{ name }}</dt><dd>{{ value or "Not found on the article's page" }}</dd></div>
 {% endfor %}<div><dt>Link</dt><dd><a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">{{ card.link }}<span class="new-tab"> (opens in a new tab)</span></a></dd></div>
 </dl>
-{% if missing_text %}<div class="cut-warning" data-tub-missing-text>
+{% if short_text %}<p class="cut-warning" data-tub-short-text>{{ short_text }}</p>
+{% endif %}{% if missing_text %}<div class="cut-warning" data-tub-missing-text>
 {% for said in missing_text %}<p>{{ said }}</p>
 {% endfor %}<p>Compare the card with the article before you use it. <a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">Open the article<span class="new-tab"> (opens in a new tab)</span></a></p>
 </div>

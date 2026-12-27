@@ -881,6 +881,7 @@ key, and a cut runs as it did before.
 3. Deploy the tub, by [its own runbook](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront),
    from a commit that holds `v1-e42-t14`. **The tub goes before the worker:** an older tub cannot read this task's two new
    outcomes, and one job that ended with either would break that student's *Cut a card* page for up to seven days.
+   The same holds for `v1-e09-t70`'s two outcomes, `ARTICLE_IN_PDF` and `ARTICLE_DOES_NOT_SUPPORT`.
 4. Deploy the worker ([A new image, later](#a-new-image-later)).
 5. Check the key from the worker.
 

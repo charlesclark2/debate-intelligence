@@ -29,6 +29,7 @@ import hashlib
 import json
 from collections.abc import Sequence
 from pathlib import Path
+from shlex import quote
 from typing import Any, Final
 
 from rich.markup import escape
@@ -206,6 +207,16 @@ def not_accessible(report: FetchReport, output: Path) -> CommandFailure:
     """Exit 3: the source is not ACCESSIBLE, so no card was cut and nothing was written."""
     evidence = report.evidence
     marker = evidence.marker.marker_id if evidence is not None and evidence.marker is not None else None
+    means = f"{ACCESS_STATUS_WORDS[report.access_status]}. "
+    hint = "Paywalls and robots rules are never worked around; cut from a source the platform may read."
+    if report.access_status is AccessStatus.ERROR and evidence and evidence.extracted_characters is not None:
+        # What arrived was read, so nothing failed on the way, and the reason says what to do.
+        means = ""
+        hint = (
+            "To cut from text you paste, store it with: debate-research fetch --paste FILE --source-url "
+            f"{quote(report.requested_url)} and cut it with: debate-research cut "
+            f"{quote(report.requested_url)} --from-paste"
+        )
     details: dict[str, JsonValue] = {
         "access_status": report.access_status.value,
         "canonical_url": report.canonical_url,
@@ -215,18 +226,19 @@ def not_accessible(report: FetchReport, output: Path) -> CommandFailure:
         "marker": marker,
         "rules_version": report.rules_version,
     }
+    declared: dict[str, JsonValue] = {"pdf_link": report.pdf_address} if report.pdf_address else {}
     return CommandFailure(
         code=SOURCE_NOT_ACCESSIBLE_CODE,
-        message=f"{report.access_status.value}: {ACCESS_STATUS_WORDS[report.access_status]}. {report.reason}",
+        message=f"{report.access_status.value}: {means}{report.reason}",
         exit_code=ExitCode.RETRIEVAL_FAILURE,
-        details=details,
-        hint=f"No card was cut and nothing was written to {output}. Paywalls and robots rules are never "
-        "worked around; cut from a source the platform may read.",
+        details=details | declared,
+        hint=f"No card was cut and nothing was written to {output}. {hint}",
         panel_details={
             "access_status": report.access_status.value,
             "canonical_url": report.canonical_url,
             "status_code": details["status_code"],
             "marker": marker,
+            **declared,
         },
     )
 

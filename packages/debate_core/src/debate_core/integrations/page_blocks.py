@@ -45,13 +45,14 @@ from __future__ import annotations
 import bisect
 import re
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 from typing import Final, cast
 
 from debate_core.integrations.formula_text import in_one_form
 from debate_core.integrations.page_formulas import Mark, is_written_formula, mark_number, mark_page
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
+from debate_core.integrations.page_pdf import may_be_only_an_abstract
 from debate_core.retrieval.extraction import (
     DocumentKind,
     ExtractionError,
@@ -1167,7 +1168,11 @@ class _Copies:
 
 
 class PageTextPassageCheck:
-    """The :class:`~debate_core.application.ports.passage_check.PassageChecker` for stored web pages."""
+    """The :class:`~debate_core.application.ports.passage_check.PassageChecker` for stored web pages.
+
+    It also says when the page has its article in a PDF and the kept text may be only the abstract
+    (:mod:`~debate_core.integrations.page_pdf`), which is about the page and not the passage.
+    """
 
     def check(self, raw: bytes, *, content_type: str | None, text: str, start: int, end: int) -> PassageCheck:
         try:
@@ -1178,6 +1183,10 @@ class PageTextPassageCheck:
             return PassageCheck(uncheckable=Uncheckable.NOT_A_WEB_PAGE)
         except ExtractionError:
             return PassageCheck(uncheckable=Uncheckable.PAGE_UNREADABLE)
+        short = may_be_only_an_abstract(tree, text)
+        return replace(self._compared(tree, text, start, end), may_be_only_an_abstract=short)
+
+    def _compared(self, tree: HtmlElement, text: str, start: int, end: int) -> PassageCheck:
         reading = read_page(tree, text, mark_page(tree))
         before = len(words_of(text[:start]))
         passage = range(before, before + len(words_of(text[start:end])))

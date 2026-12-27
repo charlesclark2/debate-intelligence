@@ -295,6 +295,16 @@ async def test_a_candidate_with_its_own_need_is_cut_for_it_and_the_others_for_th
     ]
 
 
+async def test_an_article_that_does_not_support_the_need_is_passed_over_for_the_next_one() -> None:
+    run = batch(PAGES, EveryPageRouter(tangential={1}))
+
+    report = await run.cut(["news", "think-tank"], wanted=1)
+
+    assert statuses(report) == [(1, "FAILED"), (2, "VERIFIED")]
+    assert report.entries[0].reasons == ("EVIDENCE_DOES_NOT_SUPPORT_NEED",)
+    assert report.entries[0].card_id is None
+
+
 async def test_an_unverified_card_is_kept_apart_and_never_counts_toward_n() -> None:
     run = batch(PAGES)
 

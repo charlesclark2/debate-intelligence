@@ -177,7 +177,11 @@ _MESSAGES: Final = {
         "This article does not support your sentence. Reword the sentence, or try another article."
     ),
     CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
-    CutFailure.CITE_NOT_CONFIRMED: "Not written yet.",
+    CutFailure.CITE_NOT_CONFIRMED: (
+        "A passage was found, and it matches its article. But who wrote the article, or where and when it "
+        "was published, could not be confirmed, so no card is shown. Try another article, or show your coach "
+        "the link if you gave one."
+    ),
     CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
     CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",
     CutFailure.RESULT_MISSING: "The card is no longer available. Cut it again.",

@@ -17,7 +17,7 @@ coach's own marks on dev's tags call for it.
 * **It can be reviewed and merged on its own.** It touches no card prompt, pin or route, and no status, exit code, ranking, .docx or manifest changes.
 * **The coach has a page of 25 saved tags to mark,** outside the repository. [The rule for reading it](#the-rule-for-the-coachs-reading-of-dev) was committed first.
 * **No model was called and nothing was recorded.**
-* **Two things for the PM:** a ruling on case 2, and [one tag on the page that the coach has already seen](#the-page).
+* **The coach has already seen one of the 25 tags.** [It stays on the page](#the-page), and the marks on the 8 are given with and without it.
 * **The proposal below is kept as it was written.** Where it differs from [the PM's rulings](#the-pms-rulings-2026-12-26), the rulings stand.
 
 ## The note, as built
@@ -33,7 +33,7 @@ coach's own marks on dev's tags call for it.
 * **The need is as the student typed it,** without the argument the model was asked within.
 * **A card with no evidence on it has no note.** Nothing is there to fall short.
 * **It counts as a warning,** so the three commands that cut several cards list it under the table and mark the card "see below".
-* **An auto-cut report already holds the need** at its top level, from before this task. The note adds no need and no tag to it.
+* **An auto-cut report already holds the need** at its top level, from before this task. The note adds no need and no tag to it, and the PM left that as it was.
 
 ## The PM's rulings, 2026-12-26
 
@@ -42,8 +42,7 @@ claims something the card does not argue is still a fault.
 
 **What follows from it:**
 
-* **Case 2 becomes a control,** because by the PM's record its only fault was "may" to "will". **I leave it out for now.** Its old tag may also claim something the cut never says, so the PM
-  rules on it first.
+* **Case 2 is left out, as neither a case nor a control.** Its old tag also claims something the cut never says, so its fault is not only "may" to "will" (PM, second ruling of the day).
 * **Five cases are left: 1, 4, 14, 15 and 16.** They are of four kinds, so they can show that a fault can be mended once, and not that the question works.
 * **"Caution" is out of the draft question.**
 * **The coach's marks on dev come first,** because my count is a model's sorting and the coach has overruled much of it.
@@ -73,14 +72,15 @@ Fixed on 2026-12-26, before the page was made. It is read once and not changed a
 Made after the rule was committed: 25 tags on 13 cards, with 19 cuts, because some samples cut an article differently. A repeated paragraph is grey. It is 5,900 words to read, about 25 minutes.
 
 **The coach has already seen one of the 25 tags.** I quoted it in the chat, with its source sentence, when I asked about "may" and "will". The fixed rule then picked it as one of the 8 on `pf-024`. It is not one of the
-17, so it can't help reach 9. I kept it, because the rule was committed.
+17, so it can't help reach 9.
+The PM ruled that it stays. The report gives the marks on the 8 with it and without it.
 
 ### The twelve questions, answered
 
 | Question | Ruling |
 |---|---|
 | 1. Go on? | Not yet. The rule above is read before anything is built |
-| 2. The pass rule's cases | Five, not six. If the question is ever built, each is named in the result and at least four are mended. The controls are the 14 and case 2. Dev decides |
+| 2. The pass rule's cases | Five, not six. If the question is ever built, each is named in the result and at least four are mended. The controls are the 14, and case 2 is left out. Dev decides |
 | 3. The needs | The PM has all 20, outside the repository. None is used unless the question is built. Three would need the coach's word first |
 | 4. Dev's answers in `t39-golden-3` | Yes, if it is built: a program, with the dev ids from `split.json` first, opens an answer only by a dev card's own request key, only in the folder of dev's samples 4 to 6, and never under `prod-state` |
 | 5. 27 dev cards | Yes, if it is built |
@@ -527,7 +527,7 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 **The task is smaller than its spec,** by the PM's rulings of 2026-12-26. ac2 and ac4 still describe the question, so the spec needs the PM's amendment. I did not edit it.
 
-**`docs/guides/daily-digests.md` is outside the task's packages.** Its table lists every warning line, so it would have been wrong without the new one.
+**`docs/guides/daily-digests.md` is outside the task's packages.** Its table lists every warning line, so it would have been wrong without the new one. The PM approved the row.
 
 From the proposal, both ruled on:
 
@@ -549,7 +549,6 @@ From the proposal, both ruled on:
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
 * **The coach:** mark the tags on the page, about 25 minutes. The session gives its path in the chat.
-* **The PM:** a ruling on case 2.
 * **No command to run.**
 
 ## Follow-up work

@@ -2,7 +2,7 @@
   "format": "card-span-split/1",
   "task": "v1-e09-t03-span-eval-harness",
   "ruled": "PM ruling of 2026-12-02, item 3",
-  "rule": "Cases are grouped by snapshot, so a duplicate pair stays together. Within each (event, source type) stratum the groups are sorted by sha256(\"v1-e09-t03-span-eval-harness/split/1:\" + the group's first case id), and the first floor(groups / 3 + 0.5) groups are held-out. A later case is added by hand and never moves an existing one. In version 2 of the golden set (v1-e09-t37, 2026-12-22) ld-011 is retired and ld-019 takes its place, held-out by the PM's decision before any score on it.",
+  "rule": "Cases are grouped by snapshot, so a duplicate pair stays together. Within each (event, source type) stratum the groups are sorted by sha256(\"v1-e09-t03-span-eval-harness/split/1:\" + the group's first case id), and the first floor(groups / 3 + 0.5) groups are held-out. A later case is added by hand and never moves an existing one. In version 2 of the golden set (v1-e09-t37, 2026-12-22) ld-011 is retired and ld-019 takes its place, held-out by the PM's decision before any score on it. In version 3 (v1-e09-t39, 2026-12-26) ten cards are added, and no case moves. Within each kind (uniqueness; kritik; link and impact together; answers) the new cards were sorted by sha256(\"v1-e09-t39/split/3:\" + the candidate id): the first two uniqueness cards are held-out, by the PM's ruling, and in each other kind the first floor(n / 3 + 0.5). It was committed before any score on them. An eleventh, the held-out kritik card ld-025, was taken out before the version was merged (the coach's decision and the PM's ruling of 2026-12-26): its label left out article text between its two parts. Nothing replaced it and no other card moved.",
   "cases": {
     "ld-003": "dev",
     "ld-006": "dev",
@@ -13,6 +13,11 @@
     "ld-016": "dev",
     "ld-017": "dev",
     "ld-019": "held-out",
+    "ld-020": "dev",
+    "ld-021": "dev",
+    "ld-022": "held-out",
+    "ld-023": "dev",
+    "ld-024": "dev",
     "pf-001": "held-out",
     "pf-003": "held-out",
     "pf-004": "dev",
@@ -34,6 +39,11 @@
     "policy-011": "dev",
     "policy-014": "dev",
     "policy-015": "dev",
-    "policy-016": "held-out"
+    "policy-016": "held-out",
+    "policy-018": "dev",
+    "policy-019": "dev",
+    "policy-020": "held-out",
+    "policy-021": "dev",
+    "policy-022": "held-out"
   }
 }

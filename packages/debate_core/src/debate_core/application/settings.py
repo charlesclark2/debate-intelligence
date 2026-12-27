@@ -1470,6 +1470,17 @@ class ModelSettings(SettingsGroup):
         ),
     )
 
+    card_mark_again_version: PromptVersion | None = Field(
+        default=None,
+        description=(
+            "The card.mark_again version `cut` asks, once, about a card whose accepted card.markup answer "
+            "underlines every word, in dev only (v1-e09-t58, the PM's ruling of 2026-12-26). Unset, no card "
+            "is asked about again. Set, whole sentences are also left off a card they would fill, and `cut` "
+            "says when a card is delivered with every word underlined. It must name a registered "
+            "card.mark_again version. Prod refuses it."
+        ),
+    )
+
     cite_choose_version: PromptVersion | None = Field(
         default=None,
         description=(
@@ -2085,6 +2096,7 @@ def load_settings(
     _refuse_a_card_select_typed_version_in_prod(settings, sources)
     _refuse_a_card_markup_version_in_prod(settings, sources)
     _refuse_whole_sentences_in_prod(settings, sources)
+    _refuse_a_card_mark_again_version_in_prod(settings, sources)
     _refuse_a_cite_choose_version_in_prod(settings, sources)
     settings.attach_field_sources(sources)
     return settings
@@ -2177,6 +2189,18 @@ def _refuse_whole_sentences_in_prod(settings: Settings, sources: Mapping[str, st
             sources,
             "prod underlines what the card.markup version config/promoted.yaml pins marked, and no more",
             "Whole sentences were measured with dev's card.markup version; prod moves only by a promotion",
+        )
+
+
+def _refuse_a_card_mark_again_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
+    """Refuse `models.card_mark_again_version` in prod (`v1-e09-t58`): prod asks about a card's underlining
+    once, and a second question is dev's trial until the PM rules on prod."""
+    if settings.environment is Environment.PROD and settings.models.card_mark_again_version is not None:
+        raise _refused_setting(
+            "models.card_mark_again_version",
+            sources,
+            "prod asks card.markup, at the version config/promoted.yaml pins, and asks nothing more of it",
+            "The second question is dev's trial of card.mark_again; prod moves only when a promotion pins it",
         )
 
 

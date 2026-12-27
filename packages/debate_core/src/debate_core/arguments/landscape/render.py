@@ -54,6 +54,15 @@ id; cards by rank). Nothing here computes a count; the service did.
   one page per school), and in **school_rounds.csv**, one row per team, position and round. schools.csv's
   columns are unchanged, and no circuit-wide file names a tournament or a round.
 
+## What each position argues
+
+Under a position's heading, one line opening :data:`ARGUES_LEAD` gives its description from the taxonomy
+the report was counted with (`v1-e32-t69`): in report.md once, under the first heading the position has
+(an impact block, an aff or a mechanism of "Advantages by affirmative", a CP's or a K's quoted texts, a
+CP's planks), and in schools.md under its heading in **By position**, which opens its page. A table row
+gets none, nor does a position with no description, and no CSV has the line. The sentence is the
+platform's own, yet the bundle scan reads the line for every name, in schools.md too: it is no fixed line.
+
 ## The lines written word for word
 
 Every line report.md writes word for word, with nothing from the caselist in it, is named once, in
@@ -138,6 +147,7 @@ from debate_core.domain.landscape_trends import (
 from debate_core.domain.search_source_links import NoTeamPage
 
 __all__ = [
+    "ARGUES_LEAD",
     "FIXED_LINES",
     "IMPACT_CARD_COLUMNS",
     "PLANK_TABLE_HEADER",
@@ -157,6 +167,10 @@ __all__ = [
     "render_trends_csv",
     "trend_metadata",
 ]
+
+ARGUES_LEAD: Final = "What it argues: "
+"""How a position's one-line description opens, in report.md and schools.md (`v1-e32-t69`). No other line
+opens with it, which is how the bundle scan knows the line in the school view."""
 
 POSITION_COLUMNS: Final = (
     "position_id",
@@ -609,20 +623,22 @@ def render_markdown(report: LandscapeReport, trends: LandscapeTrends | None = No
     theirs (`v1-e32-t04`); without, the new section is `v1-e32-t03`'s.
     """
     affirmative, negative, neither_side = _PART_HEADINGS
+    argues = _Argues(report)
+    # The parts are built in the order they are printed, so a position's first heading takes its line.
     parts = {
         affirmative: [
-            *_positions_section(report, PositionSide.AFF),
-            *_advantages_section(report),
+            *_positions_section(report, PositionSide.AFF, argues),
+            *_advantages_section(report, argues),
             *_kritikal_section(report),
         ],
         negative: [
-            *_positions_section(report, PositionSide.NEG),
-            *_texts_sections(report),
-            *_planks_section(report),
+            *_positions_section(report, PositionSide.NEG, argues),
+            *_texts_sections(report, argues),
+            *_planks_section(report, argues),
         ],
         neither_side: [
             *_no_positions_section(report),
-            *_positions_section(report, PositionSide.BOTH),
+            *_positions_section(report, PositionSide.BOTH, argues),
             *_overviews_section(report),
             *(_new_section(report) if trends is None else _trend_sections(trends)),
             *_unclassified_section(report),
@@ -634,6 +650,21 @@ def render_markdown(report: LandscapeReport, trends: LandscapeTrends | None = No
         if part_lines:
             lines += [_part_heading(part), "", *part_lines]
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _argues_lines(description: str | None) -> list[str]:
+    """What a position argues, as a paragraph under its heading; nothing when it has no description."""
+    return [f"{ARGUES_LEAD}{_cell(description)}", ""] if description else []
+
+
+class _Argues:
+    """What each position argues, given once: at the first heading that asks (`v1-e32-t69`)."""
+
+    def __init__(self, report: LandscapeReport) -> None:
+        self._waiting = dict(report.position_descriptions)
+
+    def under(self, position_id: str) -> list[str]:
+        return _argues_lines(self._waiting.pop(position_id, None))
 
 
 def _contents_section(parts: Mapping[str, Sequence[str]]) -> list[str]:
@@ -741,7 +772,7 @@ def _no_positions_section(report: LandscapeReport) -> list[str]:
     return [] if report.positions else [_ReportLines.POSITIONS_HEADING, "", _ReportLines.NO_POSITION_READ, ""]
 
 
-def _positions_section(report: LandscapeReport, side: PositionSide) -> list[str]:
+def _positions_section(report: LandscapeReport, side: PositionSide, argues: _Argues) -> list[str]:
     """One side's positions by kind, with each advantage's and DA's impact block under its kind's table."""
     on_side = [stats for stats in report.positions if stats.side is side]
     if not on_side:
@@ -763,12 +794,12 @@ def _positions_section(report: LandscapeReport, side: PositionSide) -> list[str]
         ]
         lines.append("")
         if kind in IMPACT_KINDS:
-            lines += _impact_block(report, kind, listed)
+            lines += _impact_block(report, kind, listed, argues)
     return lines
 
 
 def _impact_block(
-    report: LandscapeReport, kind: PositionKind, positions: Sequence[PositionStats]
+    report: LandscapeReport, kind: PositionKind, positions: Sequence[PositionStats], argues: _Argues
 ) -> list[str]:
     """Under an advantages or DAs table: its documents with no labelled impact, then each one's cards."""
     coverage = next(
@@ -789,9 +820,10 @@ def _impact_block(
         cards = [card for card in report.impact_cards if card.position_id == stats.position_id]
         named = f"**{_cell(stats.label)}** (`{stats.position_id}`)"
         if not cards:
-            lines += [f"{named}: no labelled impact card.", ""]
+            lines += [f"{named}: no labelled impact card.", "", *argues.under(stats.position_id)]
         else:
-            lines += [named, "", _ReportLines.IMPACT_TABLE_HEADER, "|---|---|---|---|---|"]
+            lines += [named, "", *argues.under(stats.position_id)]
+            lines += [_ReportLines.IMPACT_TABLE_HEADER, "|---|---|---|---|---|"]
             lines += [
                 f"| {card.rank} | {card.teams_reading:,} | {_cell(card.tag or '')} | "
                 f"{_cell(card.short_cite or '')} | {_cell(card.scenario or '')} |"
@@ -805,7 +837,7 @@ def _impact_block(
     return lines
 
 
-def _advantages_section(report: LandscapeReport) -> list[str]:
+def _advantages_section(report: LandscapeReport, argues: _Argues) -> list[str]:
     """`v1-e32-t15`'s section: each assigned aff's and mechanism's top advantages, then what has no aff."""
     found = report.advantages_by_aff
     if found is None:
@@ -829,6 +861,7 @@ def _advantages_section(report: LandscapeReport) -> list[str]:
             if one.mechanism_of_label is not None
             else f"### {heading}",
             "",
+            *argues.under(one.position_id),
             f"{_count(one.rounds, 'assigned round')} by {_count(one.teams, 'team')}; "
             f"{one.advantage_teams:,} of the teams read an advantage.",
             "",
@@ -986,7 +1019,7 @@ def _chain_table(report: LandscapeReport, kind: PositionKind, position_id: str) 
     return [*lines, ""]
 
 
-def _texts_sections(report: LandscapeReport) -> list[str]:
+def _texts_sections(report: LandscapeReport, argues: _Argues) -> list[str]:
     """`v1-e32-t11`'s negative section: each CP's and K's top texts word for word."""
     texts = report.texts
     if texts is None:
@@ -1033,6 +1066,7 @@ def _texts_sections(report: LandscapeReport) -> list[str]:
             lines += [
                 f"**{_cell(position.label)}** (`{position.position_id}`)",
                 "",
+                *argues.under(position.position_id),
                 _ReportLines.TEXT_TABLE_HEADER,
                 "|---|---|---|",
             ]
@@ -1056,7 +1090,7 @@ def _text_rows(row: QuotedText) -> list[str]:
     return [f"| {row.rank} | {teams} | {_cell(first)} |", *(f"| | | {_cell(line)} |" for line in under)]
 
 
-def _planks_section(report: LandscapeReport) -> list[str]:
+def _planks_section(report: LandscapeReport, argues: _Argues) -> list[str]:
     """`v1-e32-t16`'s negative section, after the CP texts: each CP's planks by the advantage they solve."""
     texts = report.texts
     if texts is None:
@@ -1093,7 +1127,8 @@ def _planks_section(report: LandscapeReport) -> list[str]:
     if not texts.planks:
         return [*lines, _ReportLines.NO_PLANK_PLACED, ""]
     for planks in texts.planks:
-        lines += [f"**{_cell(planks.label)}** (`{planks.position_id}`)", "", *_planks_table(planks)]
+        lines += [f"**{_cell(planks.label)}** (`{planks.position_id}`)", ""]
+        lines += [*argues.under(planks.position_id), *_planks_table(planks)]
     return lines
 
 
@@ -1721,6 +1756,7 @@ def _by_position_section(view: SchoolView, report: LandscapeReport) -> list[str]
                 lines += [
                     f"#### `{stats.position_id}`",
                     "",
+                    *_argues_lines(report.position_descriptions.get(stats.position_id)),
                     "| School | Team code | Side | Rounds | Team page |",
                     "|---|---|---|---|---|",
                 ]

@@ -242,6 +242,152 @@ def test_words_from_further_on_are_appended_after_an_omission_mark_not_underline
     assert _case(world)["omission_cut"] is True
 
 
+def test_the_card_runs_on_unbroken_through_the_words_that_follow_it(world: World) -> None:
+    """Into the next paragraph too, which holds no underline: the parser must still read it as the card's."""
+    short = {"case_id": "ld-001", "selection": {"from": "Plain words", "through": "and more", "words": 31}}
+    assert _repair(world, short) == 0
+    assert _label(world) == 0
+    extend = {"from": "words the cutter skipped", "through": "is read for.", "words": 37}
+    assert _repair(world, {"case_id": "ld-001", "extend": extend}) == 0
+    assert _label(world) == 0
+    assert _expected(world)["segments"] == [[PAGE.index("Plain words"), SECOND_PARAGRAPH[1]]]
+    assert _ranges(world, "underline") == [[FIRST, FIRST + len(WARRANT)]]
+    card_now = golden.team_card(world.fixtures / "ld-001", DebateDocxParser())
+    assert card_now is not None and golden.OMISSION_MARK not in card_now.evidence_text
+    assert _case(world)["omission_cut"] is False
+    assert world.check() == 0
+
+
+@pytest.mark.parametrize(
+    ("extend", "reason"),
+    [
+        ({"from": "the cutter skipped", "through": "is read for."}, "REPAIR_NOT_ADJACENT"),
+        ({"from": "A second paragraph", "through": "is read for."}, "REPAIR_NOT_ADJACENT"),
+        ({"from": f"A {SENTINEL}", "through": "over a decade"}, "REPAIR_NOT_FOUND"),
+        ({"from": "words the cutter", "through": "is read for.", "words": 36}, "REPAIR_WORD_COUNT"),
+    ],
+)
+def test_a_card_is_not_extended_with_words_that_are_not_next_to_it(
+    world: World, capsys: pytest.CaptureFixture[str], extend: dict[str, Any], reason: str
+) -> None:
+    short = {"case_id": "ld-001", "selection": {"from": "Plain words", "through": "and more"}}
+    assert _repair(world, short) == 0
+    assert _label(world) == 0
+    before = tree(world.fixtures)
+    capsys.readouterr()
+    assert _repair(world, {"case_id": "ld-001", "extend": extend}) == 1
+    assert getattr(golden, reason) in capsys.readouterr().out
+    assert tree(world.fixtures) == before
+
+
+# ------------------------------------------------------------------------------------------------
+# Lines of the website that were pasted into the card
+# ------------------------------------------------------------------------------------------------
+
+SIGN_UP = "Sign up for the grid newsletter now!"
+RELATED = "Why ports close Ada Okonkwo Read more"
+CLOSING = "Share this story"
+PASTED_BODY = (
+    f"Plain words {FILLER} {{warrant}} and more {SIGN_UP} words the cutter skipped after the cut.",
+    f"A second {RELATED} paragraph {FILLER} {{warrant}}. {CLOSING}",
+)
+
+
+@pytest.fixture
+def pasted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> World:
+    """One case, recorded and not labelled: its card is the page's words with three lines of the website."""
+    monkeypatch.setattr(snaps, "_checkouts", lambda repository: [REPO_ROOT.resolve()])
+    links = {"accessible": LINK}
+    layout = (("2025-2026", "LD", [card("accessible", LINK, PASTED_BODY)]),)
+    built = build_world(tmp_path, layout, links)
+    snapshot = built.store_page(LINK)
+    built.report("accessible", envelope(LINK, "ACCESSIBLE", snapshot_id=snapshot.snapshot_id))
+    assert built.record("--execute") == 0
+    assert _label(built) != 0
+    capsys.readouterr()
+    return built
+
+
+def _without_the_closing_line(world: World) -> None:
+    through = {"from": "Plain words", "through": f"{WARRANT}."}
+    path = world.fixtures / "ld-001" / golden.EXCERPT_NAME
+    with zipfile.ZipFile(path) as archive:
+        parts = [(name, archive.read(name)) for name in archive.namelist()]
+    path.write_bytes(
+        golden.write_package([(name, data.replace(f" {CLOSING}".encode(), b"")) for name, data in parts])
+    )
+    now = golden.team_card(world.fixtures / "ld-001", DebateDocxParser())
+    assert now is not None and now.evidence_text.endswith(through["through"])
+
+
+def test_the_named_website_lines_come_out_and_the_marks_on_what_stays_do_not_move(pasted: World) -> None:
+    _without_the_closing_line(pasted)
+    before = golden.team_card(pasted.fixtures / "ld-001", DebateDocxParser())
+    assert _repair(pasted, {"case_id": "ld-001", "website_lines": [SIGN_UP, RELATED]}) == 0
+    after = golden.team_card(pasted.fixtures / "ld-001", DebateDocxParser())
+    assert before is not None and after is not None
+
+    def marked(one: Any) -> list[tuple[str, RunEmphasis, str | None]]:
+        return [
+            (one.evidence_text[s.start_offset : s.end_offset], s.emphasis, s.highlight_color)
+            for s in one.formatting_spans
+        ]
+
+    assert marked(after) == marked(before) and len(marked(before)) == 4
+    assert "  " not in after.evidence_text
+    assert _label(pasted) == 0
+    assert _expected(pasted)["segments"] == [[PAGE.index("Plain words"), SECOND_PARAGRAPH[1]]]
+    warrants = [[FIRST, FIRST + len(WARRANT)], [SECOND, SECOND + len(WARRANT)]]
+    assert _ranges(pasted, "underline") == _ranges(pasted, "highlight") == warrants
+    assert pasted.check() == 0
+
+
+@pytest.mark.parametrize(
+    ("lines", "reason"),
+    [
+        pytest.param([SIGN_UP, "Register today"], "REPAIR_NOT_FOUND", id="a-line-the-card-does-not-hold"),
+        pytest.param([SIGN_UP, RELATED, "decade"], "REPAIR_FOUND_TWICE", id="a-line-that-stands-twice"),
+        pytest.param(
+            [SIGN_UP, RELATED, "words the cutter skipped"],
+            "REPAIR_LINE_ON_THE_PAGE",
+            id="article-words",
+        ),
+        pytest.param([SIGN_UP], "REPAIR_NOT_ONE_PASSAGE", id="a-website-line-left-in"),
+        pytest.param(
+            [f"{SIGN_UP} words the cutter", RELATED],
+            "REPAIR_NOT_ONE_PASSAGE",
+            id="a-website-line-with-the-article-s-words",
+        ),
+        pytest.param([{"from": "Sign up", "through": "now!"}, RELATED], "REPAIR_MALFORMED", id="not-exact"),
+        pytest.param([], "REPAIR_MALFORMED", id="no-line"),
+    ],
+)
+def test_a_website_line_is_not_removed(
+    pasted: World, capsys: pytest.CaptureFixture[str], lines: list[Any], reason: str
+) -> None:
+    _without_the_closing_line(pasted)
+    before = tree(pasted.fixtures)
+    assert _repair(pasted, {"case_id": "ld-001", "website_lines": lines}) == 1
+    assert getattr(golden, reason) in capsys.readouterr().out
+    assert tree(pasted.fixtures) == before
+
+
+def test_a_line_at_the_cards_end_is_not_removed(pasted: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """The article's last words could go with it, and what is left would still be one passage of the page."""
+    lines = [SIGN_UP, RELATED, f"the card is read for. {CLOSING}"]
+    assert _repair(pasted, {"case_id": "ld-001", "website_lines": lines}) == 1
+    assert golden.REPAIR_LINE_AT_THE_EDGE in capsys.readouterr().out
+
+
+def test_removing_website_lines_is_a_repair_of_its_own(
+    pasted: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _without_the_closing_line(pasted)
+    both = {"website_lines": [SIGN_UP, RELATED], "underline": {"only": ["Plain words"]}}
+    assert _repair(pasted, {"case_id": "ld-001"} | both) == 1
+    assert golden.REPAIR_MALFORMED in capsys.readouterr().out
+
+
 # ------------------------------------------------------------------------------------------------
 # A new case
 # ------------------------------------------------------------------------------------------------
@@ -272,9 +418,10 @@ def test_a_card_whose_labels_are_stale_is_not_extended(
 ) -> None:
     short = {"case_id": "ld-001", "selection": {"from": "Plain words", "through": "and more"}}
     assert _repair(world, short) == 0
-    append = {"from": "A second paragraph", "through": "is read for."}
-    assert _repair(world, {"case_id": "ld-001", "append": append}) == 1
-    assert golden.REPAIR_NOT_LABELLED in capsys.readouterr().out
+    further = {"from": "A second paragraph", "through": "is read for."}
+    for key in ("append", "extend"):
+        assert _repair(world, {"case_id": "ld-001", key: further}) == 1
+        assert golden.REPAIR_NOT_LABELLED in capsys.readouterr().out
 
 
 def test_a_new_case_is_the_source_text_with_the_coachs_underlining(world: World) -> None:
@@ -355,6 +502,10 @@ def test_a_retired_number_is_not_given_again(world: World) -> None:
         ({"start_at_paragraph": True}, golden.REPAIR_ALREADY_WHOLE),
         (
             {"start_at_paragraph": True, "selection": {"from": "Plain words", "through": "more"}},
+            golden.REPAIR_MALFORMED,
+        ),
+        (
+            {"append": {"from": "A closing", "through": "out."}, "extend": {"from": "A", "through": "out."}},
             golden.REPAIR_MALFORMED,
         ),
         ({"underlines": {}}, golden.REPAIR_MALFORMED),

@@ -1,0 +1,74 @@
+{
+  "search_id": "01MATDF1E593688RZZBW9SBPXM",
+  "query": "health insurance",
+  "block": "Politics DA — Link: health insurance",
+  "argument": "Politics DA",
+  "need": "Link for health insurance: How the plan or action sets the argument off.",
+  "wanted": 1,
+  "concurrency": 2,
+  "card_format": "team-default",
+  "max_cost_usd": null,
+  "verified": 1,
+  "unverified": 0,
+  "complete": true,
+  "stop_reason": "COMPLETE",
+  "search_status": "COMPLETE",
+  "partial_providers": [],
+  "cost_usd": 0.0,
+  "command_cost_usd": 0.0,
+  "bundle": "bundle.docx",
+  "manifest": "bundle.manifest.json",
+  "report": "bundle.report.json",
+  "entries": [
+    {
+      "rank": 1,
+      "url": "https://www.closed-stacks.example/archive/2026/water-rights-ruling",
+      "title": "Health insurance ruling tests the partisan fight in Congress",
+      "status": "SKIPPED",
+      "section": null,
+      "access_status": "ROBOTS_DISALLOWED",
+      "fetched": true,
+      "reasons": [
+        "SOURCE_NOT_ACCESSIBLE"
+      ],
+      "details": [
+        "robots.txt keeps the platform from this URL: robots.txt on www.closed-stacks.example refuses this URL (disallowed)"
+      ],
+      "card_id": null,
+      "snapshot_id": null,
+      "cost_usd": 0.0
+    },
+    {
+      "rank": 2,
+      "url": "https://www.harborreview.example/politics/2026/10/inside-the-tariff-talks",
+      "title": "Inside the health insurance talks: political capital spent",
+      "status": "SKIPPED",
+      "section": null,
+      "access_status": "PAYWALLED",
+      "fetched": true,
+      "reasons": [
+        "SOURCE_NOT_ACCESSIBLE"
+      ],
+      "details": [
+        "The page declares itself paywalled (isAccessibleForFree=false in JSON-LD, found by the HTML extractor)"
+      ],
+      "card_id": null,
+      "snapshot_id": null,
+      "cost_usd": 0.0
+    },
+    {
+      "rank": 3,
+      "url": "https://www.harwell-institute.example/research/opportunity-cost-of-de-extinction",
+      "title": "Health insurance and the opportunity cost of political capital",
+      "status": "VERIFIED",
+      "section": "verified",
+      "access_status": "ACCESSIBLE",
+      "fetched": true,
+      "reasons": [],
+      "details": [],
+      "card_id": "01MATDF1HXJQY8QP56VK8HYCXY",
+      "snapshot_id": "01MATDF1HS259ZVSQ4R609A9FT",
+      "cost_usd": 0.0
+    }
+  ]
+}

@@ -54,11 +54,11 @@ spec:
     on others, so each run records when it asked and what was kept, and those are counted in
     later recordings.
     **Where it goes on.** In dev, for whatever card.markup dev uses, after the PM's ruling on
-    that result. In prod, by the promotion gate: one more report of prod's state on all 30
-    cards, with every saved answer reused, so that only `policy-015`'s second question is asked.
-    The new prompt is pinned in config/promoted.yaml with that report. The web's cut worker gets
-    it with prod's pins, and the session shows that the extra call stays inside a cut's $0.75 or
-    is skipped. With the check off, every committed report replays as it did.
+    that result. (PM record 2026-12-26.) **The six passed, five of six, the coach said yes, and
+    it is on in dev.** The first card is kept when a job runs out of time, which is built here.
+    Prod's half is v1-e09-t68: prod's report and the pin. It waits for golden set version 3's
+    baseline on main, so it left this task, which closes on its first three criteria. With the
+    check off, every committed report replays as it did.
   priority: 2
   constraints:
     packages:
@@ -111,12 +111,8 @@ spec:
         The rule and wording are committed, then six second answers are recorded (operator)
         and read once against the rule. The coach has seen both cards before and after, and
         the PM has ruled on dev.
-    - id: ac4
-      description: >-
-        Prod's report of 30 cards passes the gate with the saved answers reused, and the
-        prompt's pin, constant and named report move together or not at all.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -1,12 +1,12 @@
 {
   "format": "golden-card-expected/1",
   "case_id": "ld-013",
-  "tag": "Helium 3 provides key REEs and renewable energy back on earth.",
+  "tag": "Helium-3 from the Moon could give Earth safer fusion energy that costs less than fossil fuels",
   "cite": {
     "short_cite": null,
     "full_cite": "Kaleigh Harrison Environmental writer says 2025 [contributing writer with Environment Energy Leader, “Mining the Moon: Helium-3 and the Future of Fusion Power ,” E+ELeader, 1/16/26, https://www.environmentenergyleader.com/stories/mining-the-moon-helium-3-and-the-future-of-fusion-power,111846, DOA: 7/28]"
   },
-  "research_need": "Helium 3 provides key REEs and renewable energy back on earth.",
+  "research_need": "Helium-3 from the Moon could give Earth safer fusion energy that costs less than fossil fuels",
   "segments": [
     [
       1067,
@@ -208,7 +208,13 @@
     },
     {
       "start": 1973,
-      "end": 2069,
+      "end": 2126,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2309,
+      "end": 2386,
       "style": "underline",
       "purpose": null
     },
@@ -216,12 +222,6 @@
       "start": 2375,
       "end": 2383,
       "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 2375,
-      "end": 2386,
-      "style": "underline",
       "purpose": null
     },
     {

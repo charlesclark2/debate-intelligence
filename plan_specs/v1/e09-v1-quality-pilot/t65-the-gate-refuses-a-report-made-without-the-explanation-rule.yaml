@@ -1,4 +1,4 @@
-# TASK v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule - The promotion gate refuses a report made without the rule for long explanations
+# TASK v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule - The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case
 # Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,10 +12,10 @@ metadata:
     debate/release: v1.5
     debate/epic: v1-e09-v1-quality-pilot
   annotations:
-    debate/title: "The promotion gate refuses a report made without the rule for long explanations"
+    debate/title: "The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case"
 spec:
-  # Filed by the PM, 2026-12-26, from the review of v1-e09-t62. P3 and small, with no proposal: the
-  # named report of that day was made with the rule, so the next promotion is measured rightly.
+  # Filed by the PM, 2026-12-26, from the review of v1-e09-t62. Small, with no proposal. Raised from P3
+  # to P2 the same day, when the held-out rule for card types joined it: it lands before v1-e42-t13's pin.
   description: >-
     Since v1-e09-t62, an answer whose only fault is a too-long explanation is kept, and code
     shortens the explanation. A report names the revision of that rule in
@@ -41,8 +41,27 @@ spec:
     coach-approved label does not clear it. The fixture of those tests gains the version's text
     and its report's scored cards, so the tests that expect a pass still pass. **This is a
     stated exception** to the rule that earlier gate tests are not edited: the fixture only, and
-    no test's expected verdict.
-  priority: 3
+    no test's expected verdict. It was widened the same day in two ways. The shared helper
+    `tree_files()` in test_compare_evals.py may give its reports `run.long_explanations` at the
+    checkout's revision. And v1-e09-t47's
+    `test_a_repository_with_no_prompt_text_at_all_is_said_to_be_unchecked` is deleted, because
+    it expects the pass that ac3 now refuses.
+    **Each type a typed pin guides needs a held-out case** (PM ruling, 2026-12-26). Since
+    v1-e09-t47, a type counts as measured when a scored golden case of either split has it. The
+    dev cards are the ones a prompt is written and tuned on, so that is too weak. Golden set
+    version 3 shows it: its one kritik, `ld-020`, is on dev, and would let a version that guides
+    kritik through. Now a typed pin passes only if every type its version guides has a scored
+    **held-out** case in the pin's own report. This holds for every type, and the check names
+    none. The split comes from the head's split file, never from the report's own rows. The
+    refusal names the version, the types, and whether each has no case at all or only dev cases.
+    The coach-approved label does not clear it.
+    **It does not block the students' path.** card.select 1.4.0 guides five types, and version 3
+    has held-out cases of each: four uniqueness, two link, two internal link, five impact and
+    one answers. The one answers case is `pf-001`. So if that card is refused in a held-out
+    recording, or leaves the set, the type is unmeasured and the pin is refused. v1-e09-t47's
+    own tests may also need a fixture that says which cards are held-out; the exception above
+    covers them, and no expected verdict changes.
+  priority: 2
   constraints:
     packages:
       - scripts/compare_evals.py
@@ -54,7 +73,8 @@ spec:
       - "A committed report, a pin or config/promoted.yaml changed"
       - "A threshold changed, or a label that turns the refusal off"
       - "A live model call"
-      - "An earlier gate test's expected verdict changed; only the typed tests' fixture gains files and cards"
+      - "An earlier gate test's expected verdict changed, or one deleted other than the test this spec names; the fixtures gain only files, cards, splits and the explanation rule's revision"
+      - "A card type named in the check, or a card moved between splits"
   context:
     - kind: TaskRef
       name: v1-e09-t62-a-too-long-explanation-keeps-its-answer
@@ -76,12 +96,21 @@ spec:
     - id: ac3
       description: >-
         A typed pin with no file under prompts/card is refused with and without the
-        coach-approved label, by a test shown failing first. The earlier typed tests pass
-        with the version's text and scored cards in their fixture, and no expected verdict
-        in them is changed.
+        coach-approved label, by a test shown failing first. It replaces v1-e09-t47's
+        test that expected a pass, which is deleted. The earlier typed tests pass with
+        the version's text and scored cards in their fixture, and no other expected
+        verdict is changed.
     - id: ac4
       description: >-
-        docs/runbooks/prompt-promotion.md states both refusals and what clears each.
+        docs/runbooks/prompt-promotion.md states the three refusals and what clears each.
+    - id: ac5
+      description: >-
+        A typed pin that guides a type with only dev cases scored in its own report is
+        refused, naming the version and the type, with and without the coach-approved label;
+        one whose every type has a scored held-out case passes; and a held-out case that was
+        refused does not count. Each is a test shown failing first or, for the pass, one that
+        stays passing. A test on the committed split and types says that every type
+        card.select 1.4.0 guides has a held-out case.
 status:
   phase: Pending
 ---
@@ -108,7 +137,7 @@ spec:
         description: >-
           The gate refuses a named card report made without the checkout's rule for long
           explanations.
-        estimatedEffort: 1h
+        estimatedEffort: 2h
         acceptanceCriteria:
           - type: test_passes
             name: Explanation rule in the gate checks pass

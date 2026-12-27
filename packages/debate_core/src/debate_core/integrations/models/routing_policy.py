@@ -88,7 +88,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from debate_core.application.ports.model_router import RoutingConfigError
 from debate_core.application.settings import Settings
-from debate_core.application.structured_output import repaired_prompt_id
+from debate_core.application.structured_output import ASKS_AGAIN, route_owner_id
 from debate_core.domain.model_contracts import (
     MAX_OUTPUT_TOKENS,
     MAX_TEMPERATURE,
@@ -502,12 +502,13 @@ def routed_prompt_id(prompt: ModelPrompt, prompt_routes: Collection[str]) -> str
     """The prompt id whose route a call of `prompt` takes, given the ids that have one (v1-e09-t16).
 
     A call's own, except a `model.repair` call whose failed prompt has a route of its own: that prompt's,
-    so a repair is answered by the model of the call it repairs. The router a call is sent to and the
+    so a repair is answered by the model of the call it repairs. A prompt that asks another's request once
+    more goes on that prompt's route in the same way (v1-e09-t58). The router a call is sent to and the
     budget guard's pricer both read it, so the route that answers is the route that is priced.
     """
-    repaired = repaired_prompt_id(prompt)
-    if repaired is not None and repaired in prompt_routes:
-        return repaired
+    owner = route_owner_id(prompt)
+    if owner is not None and owner in prompt_routes:
+        return owner
     return prompt.prompt_id
 
 
@@ -517,6 +518,11 @@ def _check_prompt_route(prompt_id: str, route: ModelRoute) -> None:
     if not _PROMPT_ID.fullmatch(prompt_id):
         raise ValueError(
             f"{where}: {prompt_id!r} is not a prompt id, which is words joined by dots: card.select"
+        )
+    if prompt_id in ASKS_AGAIN:
+        raise ValueError(
+            f"{where}: {prompt_id} asks {ASKS_AGAIN[prompt_id]}'s request once more, on that prompt's route; "
+            "it takes none of its own"
         )
     if route.provider in CLAUDE_PROVIDERS and route.max_tokens is None:
         raise ValueError(

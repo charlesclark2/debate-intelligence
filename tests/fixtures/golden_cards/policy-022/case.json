@@ -1,0 +1,30 @@
+{
+  "case_id": "policy-022",
+  "candidate_id": "policy-a1480d4dea",
+  "event": "Policy",
+  "season": "2026-27",
+  "source_type": "unknown",
+  "length_band": "short",
+  "omission_cut": false,
+  "coach_cut_and_reviewed_for_names": true,
+  "research_need": "ACA Subsidy cuts will be reversed - Dems will make a deal with Trump",
+  "source_link": "https://jrreport.wordandbrown.com/2026/11/10/democrats-could-trade-drug-price-deal-for-aca-subsidy-boost/",
+  "parser_version": "2026.11.03-docx-9",
+  "imported_on": "2026-12-26",
+  "snapshot": {
+    "url": "https://jrreport.wordandbrown.com/2026/11/10/democrats-could-trade-drug-price-deal-for-aca-subsidy-boost/",
+    "canonical_url": "https://jrreport.wordandbrown.com/2026/11/10/democrats-could-trade-drug-price-deal-for-aca-subsidy-boost/",
+    "final_url": "https://jrreport.wordandbrown.com/2026/11/10/democrats-could-trade-drug-price-deal-for-aca-subsidy-boost/",
+    "fetched_on": "2026-12-26",
+    "access_status": "ACCESSIBLE",
+    "provenance_mode": "PUBLISHER_RETRIEVED",
+    "raw_sha256": "f37500e81decd8ac2416b95d4b576379d4d185d8ee05472dc8d00e227865e33b",
+    "raw_byte_size": 126367,
+    "normalized_text_sha256": "6089e7d83c38fb0c5e0cc0132f8b9cf616a7bc1f021952a598b5a6db7ab27fba",
+    "normalized_document_sha256": "331efbb0e394231a46993126fa83a25de336e4d7f59ea0806115d664d3a16e86",
+    "normalizer_version": "evidence-normalizer-v1",
+    "extractor_version": "trafilatura/html-2+trafilatura-2.3.1+readability-lxml-0.9+lxml-6.1.3",
+    "content_type": "text/html; charset=UTF-8",
+    "paragraph_count": 22
+  }
+}

@@ -16,11 +16,13 @@ from datetime import datetime, timedelta
 from typing import Final
 
 import pytest
-from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld
-from tests.fixtures.card.every_page_router import EveryPageRouter
+from pydantic import BaseModel
+from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld, paragraphs_of
+from tests.fixtures.card.every_page_router import EVERY_PAGE_SELECTION, EveryPageRouter
 
 from debate_core.application.article_fetch import FetchReport, SnapshotSummary
 from debate_core.application.budget import BudgetExceededError
+from debate_core.application.card_selection import CardSelector
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs.record import (
     CutCost,
@@ -39,12 +41,15 @@ from debate_core.application.federated_search import SearchTopics
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.passage_check import PassageChecker
+from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.application.tub.audit import AuditAction, AuditRecord
-from debate_core.domain import AccessStatus, SearchStatus, VerificationStatus
+from debate_core.domain import AccessStatus, SearchStatus, SpanStyle, VerificationStatus
+from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_renderer import render_cards_docx
 from debate_core.evidence.format_profile import load_format_profiles
 from debate_core.evidence.manifest import CardManifest
+from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.retrieval.access import AccessEvidence
 from debate_core.retrieval.passage_check import (
     MissingCount,
@@ -56,6 +61,7 @@ from debate_core.retrieval.passage_check import (
 from debate_core.testing.builders import build_candidate_result, build_search
 from debate_core.testing.contracts.cut_job_store import CREATED_AT, DAY, JOB_ID, a_cut_job, reserve
 from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
+from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 pytestmark = pytest.mark.anyio
 
@@ -90,6 +96,8 @@ class Stage:
     pages: Mapping[str, str | Refused] = field(default_factory=lambda: {"news": VERIFYING})
     """What each found page is, in rank order."""
     router: EveryPageRouter = field(default_factory=EveryPageRouter)
+    asked_again: ModelRouter | None = None
+    """When set, it answers instead, and a card with every word underlined is asked about again."""
     search_status: SearchStatus = SearchStatus.COMPLETE
     spent: float | None = 0.25
     card_types: frozenset[CardType] = frozenset()
@@ -139,7 +147,20 @@ class Stage:
         self.opened += 1
         if self.open_error is not None:
             raise self.open_error
-        self.world = CardWorld(watch(self.router), passages=self.passages)
+        router = watch(self.router if self.asked_again is None else self.asked_again)
+        self.world = CardWorld(
+            router,
+            selector=(
+                CardSelector(
+                    StructuredOutputGuard(router, PromptRegistry.load(REPOSITORY_ROOT / "prompts")),
+                    markup_version="1.1.0",
+                    mark_again_version="1.0.0",
+                )
+                if self.asked_again is not None
+                else None
+            ),
+            passages=self.passages,
+        )
         try:
             yield CutPipeline(
                 topics=SearchTopics(known=(TOPIC,)),
@@ -448,6 +469,46 @@ async def test_a_cut_job_fetches_ten_articles_and_no_eleventh() -> None:
 
     assert job.failure is CutFailure.ARTICLE_NOT_READABLE
     assert len(stage.fetched) == 10
+
+
+class SlowMarkup(ScriptedModelRouter):
+    """Answers in order, and each `card.markup` answer arrives 12 and a half minutes into the job."""
+
+    stage: Stage
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        response = await super().generate_structured(task_class, prompt, schema, params)
+        if prompt.prompt_id == "card.markup":
+            self.stage.now += timedelta(minutes=12, seconds=30)
+        return response
+
+
+async def test_a_cut_job_with_no_time_to_ask_again_still_delivers_the_card_it_has() -> None:
+    """v1-e09-t58, the PM's ruling of 2026-12-26: a question about a finished card never costs the card."""
+    whole = {"paragraph": 2, "start_offset": 0, "end_offset": len(paragraphs_of(VERIFYING)[1])}
+    every_word = {
+        "spans": [whole | {"style": "underline", "purpose": None}],
+        "rationale": "All of it carries the warrant.",
+    }
+    router = SlowMarkup([EVERY_PAGE_SELECTION, every_word, every_word])
+    stage = Stage(asked_again=router)
+    router.stage = stage
+
+    job = await stage.run()
+
+    assert [call.prompt.prompt_id for call in router.calls] == ["card.select", "card.markup"]
+    assert (job.state, job.failure) == (CutState.DONE, None)
+    (card,) = CardManifest.model_validate_json(stage.results.manifests[JOB_ID]).cards
+    assert card.verification_status is VerificationStatus.VERIFIED
+    assert [(span.start_offset, span.end_offset, span.style) for span in card.spans] == [
+        (0, len(card.evidence_text), SpanStyle.UNDERLINE)
+    ]
 
 
 async def test_a_cut_job_starts_no_article_after_minute_eight() -> None:

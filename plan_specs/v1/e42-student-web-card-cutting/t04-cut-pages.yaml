@@ -193,7 +193,9 @@ spec:
       description: >-
         Dev's plan, read by the PM before the apply, changes the tub function's role and the
         TubAccounts permission set's description, and nothing else, and after the apply a job deleted on the dev tub is gone from the table and the
-        bucket (operator records).
+        bucket (operator records). (Recorded 2026-12-26, in docs/runbooks/cut-worker.md. The check
+        that the job was stored, before the delete, was skipped, and the PM accepts the finished
+        card on its page in its place. The card itself was bad: v1-e09-t70.)
     # PM ruling, 2026-12-25 (v1-e42-t09's Q1).
     - id: ac6
       description: >-
@@ -227,7 +229,7 @@ spec:
         message; and where the text went to Anthropic, the delete button says what it does
         not delete. By tests for both routes shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

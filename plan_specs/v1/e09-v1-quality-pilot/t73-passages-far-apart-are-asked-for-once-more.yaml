@@ -1,0 +1,133 @@
+# TASK v1-e09-t73-passages-far-apart-are-asked-for-once-more - When the chosen passages lie far apart, card.select is asked once more for one passage
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t73-passages-far-apart-are-asked-for-once-more
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "When the chosen passages lie far apart, card.select is asked once more for one passage"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's cuts on dev. P2, because card selection is the
+  # coach's first priority.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** A card may leave nothing out of its
+    middle, so when card.select names two passages, code keeps everything between them
+    (v1-e09-t43). On the coach's cuts of 2026-12-26 that made one card of about 61,000
+    characters, 57,766 of them between the passages, and one of about 12,700, with 8,679
+    between. The first is VERIFIED and nobody can read it in a round. Both warned the coach.
+    **There is still no limit.** The PM ruled that no length refuses or shortens a card, and
+    that stands. This asks the model a second question, as v1-e09-t58 does for a card with every
+    word underlined: the same request, with a note that the passages lie far apart, that the
+    card would hold all the text between them, and that it should name the one passage that best
+    supports the need.
+    **The first cut is never lost.** It is kept whole, with its warning, when the second answer
+    fails, runs out of time or budget, or is no better by the rule the proposal sets. Code never
+    picks between the passages itself.
+    **What the proposal settles.** How far apart is far, from the gaps in saved dev answers and
+    against the 3,000 characters at which `cut` warns today. Whether the first answer's passages
+    are named in the note. What makes a second answer better. What the question costs, since it
+    sends the article again, for a usual and for a long one.
+    **What is known.** Both long cards came from card.select 1.2.0, which runs when no card type
+    is given. None of the eleven typed cards in the run, on 1.4.0, was joined across a long gap,
+    and v1-e09-t43 found none in 1.4.0's saved answers. So the proposal first says how often
+    this would fire on typed cuts, and compares it with moving untyped cuts to a newer version,
+    which costs no second question. It may recommend that instead.
+    **v1-e09-t63 does not wait.** Its candidate is typed. The proposal checks that no saved dev
+    answer of the candidate would be asked again. If one would, the PM rules before the held-out
+    recording. The setting starts in dev only and refuses in prod.
+    (PM amendment, 2026-12-27.) **Two more joined cards,** with 17,402 and 10,576 characters
+    between their passages, so now 4 cards in 50 commands. Both are untyped, on card.select
+    1.2.0. The one typed cut of the five, on 1.4.0, was not joined. That is more weight for the
+    comparison with a newer version for untyped cuts.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.domain
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - prompts
+      - config
+      - scripts
+      - tests/scripts
+      - tests/evals
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code or a prompt before the PM's ruling on the proposal"
+      - "A length that refuses, shortens or splits a card, or text left out of a card's middle"
+      - "The first cut lost because the second question failed"
+      - "A released prompt version changed"
+      - "A held-out card's text or answer opened"
+      - "A source or card of the coach's run named in the repository"
+      - "A live model call by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the distance, the note, the rule for a better answer and the
+        cost, with counts from saved dev answers, compares a newer version for untyped cuts,
+        and is ruled on.
+    - id: ac2
+      description: >-
+        Passages farther apart than ruled are asked about once, and a nearer or single
+        passage never is, by tests shown failing first.
+    - id: ac3
+      description: >-
+        When the second question fails or gives nothing better, the card is byte for byte
+        the first one, with its warning, by tests.
+    - id: ac4
+      description: >-
+        If the question is built, the operator's recorded dev answers pass the rule the PM
+        set before they were made, or the result is recorded as a miss and nothing is turned
+        on.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t73-passages-far-apart-are-asked-for-once-more-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Passages that lie far apart are asked about once more, and the first cut is kept whole
+    unless the second is better.
+  goalRef:
+    name: v1-e09-t73-passages-far-apart-are-asked-for-once-more
+  graph:
+    nodes:
+      - id: passages-far-apart-are-asked-for-once-m
+        kind: Task
+        name: Far apart passages
+        description: >-
+          Passages that lie far apart are asked about once more, and the first cut is kept
+          whole unless the second is better.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Far apart passages checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, select or joined]
+status:
+  phase: Pending

@@ -405,14 +405,20 @@ the weekly stage skips every caselist, naming this command. Run it once, with a 
 `v1-e40-t19`, after the last hand publish and before the first weekly run whose image carries the
 stage, on a day that is not a Wednesday.
 
-**Not yet run on 2026-12-26.** The run of 2026-12-23 was the first whose image carries the stage, and it
-skipped hsld26, hspolicy26 and hspf26, because the bucket had never been seeded. The rest of that run
-completed. So hspolicy26 has no report of 2026-12-22, and its next one counts the same disclosures.
+**Done on 2026-12-26,** after the new image below. The dry run read `written False already_seeded False`,
+and the seed read `written True` with the same counts: hsld26 44,924 cache entries (32,263 on de-extinction
+1.0.0 and 12,661 on military AI 1.0.0) and hspolicy26 225,186, all on 1.5.1. Do not run it again: from here a
+dry run reads `already_seeded True`. hspf26 has no state on the Mac, so it was not seeded.
+
+The run of 2026-12-23 was the first whose image carries the stage, and it skipped hsld26, hspolicy26 and
+hspf26, because the bucket had never been seeded. The rest of that run completed. So hspolicy26 has no report
+of 2026-12-22, and its next one counts the same disclosures. The run of 2026-12-30 is the first that can
+publish.
 
 **The run's image first, then the seed.** The stage reads `topics.yaml` and the taxonomies its image
-carries, not this checkout's. The image applied on 2026-12-25, `v1.2.0-dev.7`, still has hsld26 on de-extinction through
-2026-12-31, so with a seeded bucket it could publish the week of 2026-12-29 as de-extinction. An image from
-`v1.2.0-dev.35` on has the military AI topic. After any change to a topic's dates or a taxonomy,
+carries, not this checkout's. The image applied on 2026-12-25, `v1.2.0-dev.7`, still had hsld26 on de-extinction
+through 2026-12-31, so with a seeded bucket it could have published the week of 2026-12-29 as de-extinction.
+`v1.2.0-dev.42`, applied on 2026-12-26 before the seed, has the military AI topic. After any change to a topic's dates or a taxonomy,
 [a new image](caselist-cloud-run.md#a-new-image-later) is applied before the first Wednesday it matters for.
 
 First the seed's dry run, which writes nothing:

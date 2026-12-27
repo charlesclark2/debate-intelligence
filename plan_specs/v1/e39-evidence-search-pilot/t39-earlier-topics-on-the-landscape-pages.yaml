@@ -42,6 +42,11 @@ spec:
     Space colonization and public forum never had one. Before the build the operator runs a
     read-only listing, in each environment, of which snapshots are stored; the session writes
     that block and refuses nothing on a guess.
+    **PM amendment, 2026-12-26: the same pages as v1-e32-t71.** That task splits a heavy
+    position into several pages, in the same two files. The proposal may be written beside it,
+    but no code before it is on dev. An earlier topic's addresses then serve the further pages
+    of a split position too, through the same code, and every page stays at 115,200 bytes or
+    less.
   priority: 2
   constraints:
     packages:

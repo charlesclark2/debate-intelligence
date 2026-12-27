@@ -133,6 +133,14 @@ spec:
     - kind: TaskRef
       name: v1-e42-t13-the-coachs-prod-card-selection-moves-provider
       relation: dependsOn
+    # PM ruling, 2026-12-26: a page with no article text became a finished card in the coach's dev web cut.
+    - kind: TaskRef
+      name: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      relation: dependsOn
+    # PM ruling, 2026-12-26: five VERIFIED cards named an author from a menu on the page.
+    - kind: TaskRef
+      name: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-

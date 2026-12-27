@@ -1,0 +1,187 @@
+# TASK v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked - A page with no article text is refused before a model is asked, and an answer that does not support the need is no card
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A page with no article text is refused before a model is asked, and an answer that does not support the need is no card"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's first web cut in dev (v1-e42-t04). P2: it lands
+  # before any student has web cutting.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** The coach cut a card in dev from a
+    journal site's page that shows its article as an embedded PDF. The job ended with a finished
+    card whose whole body was the website's own text: how to open the PDF, and a line about
+    links back to the page. Nothing in it came from the paper. The tag stated the claim the
+    coach had asked for, and nothing in the body supports it.
+    **The cause, from the code on dev and a made-up page of the same kind** (Open Journal
+    Systems' article view). (1) The extractor keeps the site's help text as if it were
+    paragraphs. On a made-up page that also had an abstract, it kept the help text and dropped
+    the abstract. (2) The one check on too little text counts characters: under
+    `articles.access_minimum_characters`, 500, a page is not readable. The made-up page came to
+    533, so it was ACCESSIBLE. Nothing asks whether the text is the article's. (3) card.select
+    has no way to say that nothing fits. Its answer must name at least one passage and a tag. It
+    does say in `need_alignment` whether the evidence is direct, partial or tangential, and no
+    code reads that. (4) The verifier holds a card to its snapshot, and the snapshot held the
+    same words, so the card passed.
+    **Part 1: such a page is refused before any model is called,** in `cut`, `search
+    --auto-cut`, `daily --auto-cut`, `find` and the web's worker, from one shared place. The
+    reason is plain and says what to do: the page shows the article as a PDF, so give the PDF's
+    own link. An automatic cut goes on to its next result, as it does for any page it cannot
+    read. The proposal gives the rule and what it rests on, such as a PDF the page declares or
+    embeds together with how little text is left once the site's own words are out. A longer
+    minimum alone is not the answer. A page already stored as readable under the old rule is
+    judged again, not trusted.
+    **A short real article is never refused for being short.** The proposal runs the rule over
+    every page already stored for the golden cards and the dev sources of the cite and
+    extraction evals, at no cost and with no request, and gives the count of pages it would
+    refuse with the reason for each. None that holds its article may be refused. Made-up pages
+    cover the edges: a real article just over today's minimum, one that also offers a PDF copy,
+    a page with an abstract and a PDF, and a page with the help text alone. An abstract is the
+    authors' own words, so the proposal says what happens to a page that holds only that, and
+    the coach decides.
+    **Whether the tool may follow the page's own link to the PDF** is for the proposal to
+    settle, not assumed. It says which links would count, such as the one a page declares for
+    scholarly indexes, and that the PDF goes through the same fetcher, with its public-address
+    rule, refused hosts, robots rules, access check and size limits, and one more request at
+    most. It says what the cite would name, what a page with two PDFs does, and what the web's
+    time and cost limits leave. It may recommend no.
+    **Part 2: an answer that says the source does not support the need is a reason and not a
+    card.** The proposal compares two ways: (a) code reads the `need_alignment` the model
+    already gives, which needs no new prompt, and (b) card.select gets a real answer for
+    "nothing here supports this", which is a new version whose cuts are measured again. From
+    saved dev answers it counts how many good cuts are already called tangential, since (a)
+    would lose those. `partial` stays a card: v1-e09-t60 has the note for that. For `tangential`
+    this task's ruling goes first.
+    **What waits for it.** v1-e42-t11's deploys and v1-e42-t06's first grant. **v1-e09-t63 does
+    not wait for part 1,** which changes no golden cut as long as no golden page is refused. It
+    does need the ruling on part 2 before its held-out recording: way (a) can turn a golden card
+    into no card, and way (b) changes the prompt it measures. The code touches files v1-e09-t58
+    changes, so it syncs first. v1-e09-t21 changes the same extractor and does not run at the
+    same time.
+    **In the repository,** the page is described only by its kind. Its title, authors, link and
+    text, and the card's, stay out.
+    **Part 3: a response with no document in it says so.** One of the coach's 45 cut commands of
+    2026-12-26 met a server that answered 202 with an empty body, which some sites send while
+    they check for a robot. `cut` called it a transport or server error, said that 0 characters
+    were extracted, and printed a library's traceback above it. An empty body is not handed to
+    an extractor, no library's log reaches the person, and the reason says that the site
+    accepted the request but sent no document, so open the link in a browser and paste the text
+    or try later. The fetcher does not ask again by itself and gets around nothing. This part
+    needs no ruling.
+    (PM amendment, 2026-12-27.) **Part 3 also covers a page with almost nothing on it.** An open
+    access article answered 200 with 130 characters of text. `cut` refused it, rightly, but
+    called it "a transport or server reason", and nothing had failed in the transfer. It may
+    have been a check for a robot, which nobody has confirmed. The reason says that the site
+    sent a page with almost no text, and what to do: open the link in a browser, and paste the
+    text or give the PDF's link. It claims a robot check only when a marker shows one.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.retrieval
+      - debate_core.application
+      - debate_core.evidence
+      - debate_cli
+      - debate_workers
+      - debate_api
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - packages/debate_workers/tests
+      - packages/debate_api/tests
+      - prompts
+      - config
+      - tests/fixtures
+      - tests/evals
+      - docs/data
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "Code or a prompt before the PM's ruling on the proposal"
+      - "A page that holds its article refused, or a rule that is only a longer minimum"
+      - "A link followed outside the fetcher's address, host, robots, access and size rules"
+      - "The page, card or paper of the coach's cut named or quoted in the repository"
+      - "A released prompt version changed"
+      - "A held-out card's text or answer opened"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the rule for part 1 with its count over the stored pages, the
+        answer on the page's own PDF link, and the two ways for part 2 with the count of
+        good dev cuts each would lose, and is ruled on.
+    - id: ac2
+      description: >-
+        On made-up pages of this kind, `cut`, the automatic cuts and the web's worker refuse
+        before any model call, with a reason that says to give the PDF's link, and an
+        automatic cut goes on to its next result, by tests shown failing first.
+    - id: ac3
+      description: >-
+        No stored page that holds its article is refused, with the count in docs/data. A
+        made-up real article just over the minimum, and one that also offers a PDF, are
+        still cut, by tests.
+    - id: ac4
+      description: >-
+        An answer that does not support the need ends as ruled, with a reason and no card,
+        in the same places, by tests shown failing first, and one that is partial or direct
+        is a card as today.
+    - id: ac5
+      description: >-
+        The student's sentences are approved by the coach. A tub from before this task shows
+        a job with the new reason without failing, or the runbook says to deploy the tub
+        first (operator deploys).
+    - id: ac6
+      description: >-
+        A made-up 202, and a 200, with an empty body give the plain reason, with no traceback on
+        the terminal and no model call, by tests shown failing first. So does a made-up 200 with
+        a line or two of text, whose reason names no transport or server fault.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A page with only a website's own text is refused before a model is asked, and an answer that
+    does not support the need is a reason and not a card.
+  goalRef:
+    name: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+  graph:
+    nodes:
+      - id: a-page-with-no-article-text-is-refused
+        kind: Task
+        name: No article text
+        description: >-
+          A page with only a website's own text is refused before a model is asked, and an
+          answer that does not support the need is a reason and not a card.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: No article text checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, packages/debate_workers/tests, -k, extract or access or cut]
+status:
+  phase: Pending

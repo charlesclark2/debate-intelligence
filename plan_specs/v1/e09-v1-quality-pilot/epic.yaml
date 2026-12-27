@@ -538,6 +538,7 @@ spec:
       dependsOn:
       - t15
       - t44
+      - t75
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t21-extraction-keeps-the-whole-argument reports phase Succeeded
@@ -1181,6 +1182,7 @@ spec:
       dependsOn:
       - t24
       - t66
+      - t69
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from reports phase Succeeded
@@ -1458,6 +1460,7 @@ spec:
         goalRef: v1-e09-t64-an-account-name-is-not-a-verified-author
       dependsOn:
       - t59
+      - t71
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t64-an-account-name-is-not-a-verified-author reports phase Succeeded
@@ -1488,7 +1491,7 @@ spec:
         - v1-e09-t66-no-golden-cite-carries-a-cutters-mark
     - id: t65
       kind: Task
-      name: 'The promotion gate refuses a report made without the rule for long explanations'
+      name: 'The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case'
       description: >-
         The gate refuses a named card report made without the checkout's rule for long
         explanations.
@@ -1528,5 +1531,169 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t67-prods-baseline-on-golden-set-version-3
+    - id: t68
+      kind: Task
+      name: 'Prod asks again about a card that comes back with every word underlined'
+      description: >-
+        Prod asks the model once more about a card with every word underlined, by a report
+        that passes the gate.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t68-prod-asks-again-about-a-card-with-every-word-underlined.yaml
+        goalRef: v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined
+      dependsOn:
+      - t58
+      - t67
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined
+    - id: t69
+      kind: Task
+      name: 'The golden importer shows every gap in a card, and refuses one that leaves out the article''s own text'
+      description: >-
+        A golden card that leaves out the article's own text is refused before it becomes a
+        case, unless the coach approves that gap.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t69-a-golden-cards-gaps-are-seen-before-it-is-a-case.yaml
+        goalRef: v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case
+      dependsOn:
+      - t39
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case
+    - id: t70
+      kind: Task
+      name: 'A page with no article text is refused before a model is asked, and an answer that does not support the need is no card'
+      description: >-
+        A page with only a website's own text is refused before a model is asked, and an
+        answer that does not support the need is a reason and not a card.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml
+        goalRef: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      dependsOn:
+      - t44
+      - t58
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+    - id: t71
+      kind: Task
+      name: 'A name from a menu, a list or a credit elsewhere on the page is never the cite''s verified author'
+      description: >-
+        A cite's verified author is read from the article itself, never from a menu or a
+        list elsewhere on the page.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml
+        goalRef: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+      dependsOn:
+      - t59
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+    - id: t72
+      kind: Task
+      name: 'A cite reads the publication, title, authors and date a source states about itself, in encyclopedias and in PDFs'
+      description: >-
+        A cite reads the publication, title, authors and date that a source states about
+        itself, and says plainly what it could not confirm.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t72-a-cite-reads-what-the-source-says-about-itself.yaml
+        goalRef: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      dependsOn:
+      - t59
+      - t71
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t72-a-cite-reads-what-the-source-says-about-itself reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+    - id: t73
+      kind: Task
+      name: 'When the chosen passages lie far apart, card.select is asked once more for one passage'
+      description: >-
+        Passages that lie far apart are asked about once more, and the first cut is kept
+        whole unless the second is better.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml
+        goalRef: v1-e09-t73-passages-far-apart-are-asked-for-once-more
+      dependsOn:
+      - t43
+      - t58
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t73-passages-far-apart-are-asked-for-once-more reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t73-passages-far-apart-are-asked-for-once-more
+    - id: t74
+      kind: Task
+      name: 'A command''s terminal shows only its own lines, and a library''s warnings go to a log'
+      description: >-
+        Warnings and log records from libraries go to a bounded log file, and the terminal
+        shows the command's own lines.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t74-a-commands-terminal-shows-only-its-own-lines.yaml
+        goalRef: v1-e09-t74-a-commands-terminal-shows-only-its-own-lines
+      dependsOn:
+      - t59
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t74-a-commands-terminal-shows-only-its-own-lines reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t74-a-commands-terminal-shows-only-its-own-lines
+    - id: t75
+      kind: Task
+      name: 'A formula or a raised number on a web page is never lost or changed without a word'
+      description: >-
+        Formulas and raised numbers in web articles are kept as the page shows them, and one
+        that cannot be is named.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid.yaml
+        goalRef: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
+      dependsOn:
+      - t44
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
 status:
   phase: Pending

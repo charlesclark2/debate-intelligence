@@ -41,6 +41,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CASES = golden_replay.golden_cases()
 #: A case whose evidence has highlighted, underlined and condensed ranges: the stale render's case.
 HIGHLIGHTED_CASE = "ld-003"
+#: A case whose first underline stands alone and does not start at the card's first word, so that shifting it
+#: by a character moves one end of one run by one.
+UNDERLINED_MID_TEXT = "ld-006"
 
 
 @pytest.fixture(scope="module")
@@ -126,7 +129,7 @@ def test_a_span_shifted_by_one_character_in_the_renderer_fails_naming_case_parag
         return real_layout(card.model_copy(update={"spans": tuple(spans)}))
 
     monkeypatch.setattr(docx_renderer, "lay_out_evidence", shifted)
-    case_dir = CASES[0]
+    case_dir = golden_replay.FIXTURES_DIR / UNDERLINED_MID_TEXT
     _, found = golden_replay.replay_differences(case_dir, profile)
     assert found, "the shifted span went unnoticed"
     first = found[0]

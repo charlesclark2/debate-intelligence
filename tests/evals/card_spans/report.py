@@ -84,6 +84,13 @@ class CardResult:
     """The coach's selection is one the platform cut and the coach kept (v1-e09-t37)."""
     explanations_shortened: int = 0
     """How many of the card's kept answers had their explanation shortened in code (v1-e09-t62)."""
+    second_answer: str | None = None
+    """What became of the second question asked because every word was underlined (`SecondAnswer`,
+    v1-e09-t58); None for a card not asked about again."""
+    every_word_underlined: bool = False
+    """The card was delivered with every word underlined, in a run that checks (v1-e09-t58)."""
+    whole_sentences_left_off: bool = False
+    """Growing to whole sentences was left off the card, which it would have filled (v1-e09-t58)."""
 
 
 @dataclass(frozen=True)
@@ -133,6 +140,12 @@ class RunInfo:
     long_explanations: str | None = None
     """The revision of the rule that keeps an answer whose only fault is a long explanation (v1-e09-t62);
     None for a run that repaired such answers, as every run before the rule did, which has no such key."""
+    checks_every_word: bool = False
+    """Whether a card with every word underlined was asked about again (v1-e09-t58); a run that asked
+    nothing has no `every_word_underlined` key."""
+    only_cards: Sequence[str] = ()
+    """The only cards the run cut, by the ids it was given (v1-e09-t58); a run of a whole split has no such
+    key."""
 
 
 def _mean(values: Sequence[float | None]) -> float | None:
@@ -229,6 +242,29 @@ def _row(result: CardResult) -> dict[str, Any]:
         "output_tokens": result.output_tokens,
         "cost_usd": result.cost_usd,
         **shortened_in_a_row(result.explanations_shortened),
+        **_every_word_in_a_row(result),
+    }
+
+
+def _every_word_in_a_row(result: CardResult) -> dict[str, Any]:
+    """What a card's row adds when every word of it was underlined, or would have been (v1-e09-t58)."""
+    return {
+        **({"second_answer": result.second_answer} if result.second_answer is not None else {}),
+        **({"every_word_underlined": True} if result.every_word_underlined else {}),
+        **({"whole_sentences_left_off": True} if result.whole_sentences_left_off else {}),
+    }
+
+
+def _every_word_in_a_run(results: Sequence[CardResult]) -> dict[str, Any]:
+    """What a run that checks counts: how often it asked again, what was kept, and the step left off."""
+    asked = [result.second_answer for result in results if result.second_answer is not None]
+    return {
+        "every_word_underlined": {
+            "asked_again": len(asked),
+            "second_answers": {became: asked.count(became) for became in sorted(set(asked))},
+            "whole_sentences_left_off": sum(result.whole_sentences_left_off for result in results),
+            "delivered": sum(result.every_word_underlined for result in results),
+        }
     }
 
 
@@ -312,6 +348,8 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
             **long_explanations(
                 run.long_explanations, sum(result.explanations_shortened for result in results)
             ),
+            **(_every_word_in_a_run(results) if run.checks_every_word else {}),
+            **({"only_cards": sorted(run.only_cards)} if run.only_cards else {}),
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
         "route": dict(run.route),
@@ -349,7 +387,7 @@ def exit_status(report: Mapping[str, Any]) -> int:
     return 1 if report["unsupported_text_rate"] > 0 or report["unsupported"]["cards"] > 0 else 0
 
 
-STEM_PROMPT_IDS: Final = ("card.select", "card.extend", "card.trim", "card.markup")
+STEM_PROMPT_IDS: Final = ("card.select", "card.extend", "card.trim", "card.markup", "card.mark_again")
 """The prompts a report's file name carries, those its run used. The report's `prompts` also names
 `model.repair` (v1-e09-t09), which the name leaves out, so a round's report is named as its cassette root
 is."""
@@ -434,6 +472,21 @@ def _shortened(run: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _asked_again(run: Mapping[str, Any]) -> list[str]:
+    """For a run that asks about a card with every word underlined, a paragraph of its counts (v1-e09-t58)."""
+    checked = run.get("every_word_underlined")
+    if checked is None:
+        return []
+    each = ", ".join(f"{name} {count}" for name, count in checked["second_answers"].items())
+    became = f" ({each})" if each else ""
+    return [
+        f"Every word underlined: asked about again {checked['asked_again']}{became}, "
+        f"whole sentences left off {checked['whole_sentences_left_off']}, delivered with every word "
+        f"underlined {checked['delivered']}.",
+        "",
+    ]
+
+
 def _own_routes(report: Mapping[str, Any]) -> str:
     """The card prompts sent on routes of their own (v1-e09-t12), as sentences; "" for none."""
     sentences = []
@@ -484,6 +537,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "",
         *_replayed(run),
         *_shortened(run),
+        *_asked_again(run),
         f"unsupported_text_rate: {_rate(report['unsupported_text_rate'])} ({unsupported['cards']} of "
         f"{unsupported['cards_with_evidence']} cards with evidence; {unsupported['characters']} of "
         f"{unsupported['evidence_characters']} evidence characters)",

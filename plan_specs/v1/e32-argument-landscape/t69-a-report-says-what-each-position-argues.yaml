@@ -29,7 +29,14 @@ spec:
     The added bytes are counted on the newest policy report, the largest, against the page
     budget, before the layout is settled. **v1-e32-t68 also changes the renderer, so the two are
     never open at the same time.** This one goes first, since v1-e32-t68 waits for v1-e32-t67.
-    Published reports are not made again for this; it shows from the next weekly report.
+    Published reports are not made again for this. The weekly run uses the code its image
+    carries, so the lines show from the first weekly report after a new run image with this task
+    is applied (docs/runbooks/caselist-cloud-run.md, A new image, later). `v1.2.0-dev.42`,
+    applied on 2026-12-26, does not have them. (PM amendment, 2026-12-26.)
+    **Pending, 2026-12-26.** The session's report suggests new wording for 20 position
+    descriptions. The coach has not approved any of it. When the coach does, a taxonomy task of
+    its own makes the change and first checks what it does to the saved answers of the
+    classifier, whose prompt holds the descriptions.
   priority: 2
   constraints:
     packages:
@@ -67,7 +74,7 @@ spec:
         The report gives the bytes added to the newest policy report and its heaviest page,
         within the page budget.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

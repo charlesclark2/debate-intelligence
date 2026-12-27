@@ -26,10 +26,17 @@ offsets; the evidence is still sliced from the snapshot at them and verified.
 
 from __future__ import annotations
 
+import itertools
+
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import CardSelection
 
-__all__ = ["cut_partway_through_a_paragraph", "join_passages", "widen_to_paragraph_edges"]
+__all__ = [
+    "cut_partway_through_a_paragraph",
+    "join_passages",
+    "passages_touch",
+    "widen_to_paragraph_edges",
+]
 
 
 def _outer(selection: CardSelection, numbered: NumberedSnapshot) -> tuple[int, int]:
@@ -63,6 +70,14 @@ def join_passages(selection: CardSelection, numbered: NumberedSnapshot) -> tuple
     start, end = numbered.passage_range(joined)
     quoted = sum(stop - begin for begin, stop in map(numbered.passage_range, selection.passages))
     return selection.model_copy(update={"passages": (joined,)}), end - start - quoted
+
+
+def passages_touch(selection: CardSelection, numbered: NumberedSnapshot, text: str) -> bool:
+    """Whether `selection` has several passages and no word of `text`, the snapshot's, lies between any two
+    of them: a break, a space or a sign at most (v1-e09-t57)."""
+    ranges = sorted(map(numbered.passage_range, selection.passages))
+    between = (text[end:start] for (_, end), (start, _) in itertools.pairwise(ranges))
+    return len(ranges) > 1 and not any(sign.isalnum() for gap in between for sign in gap)
 
 
 def cut_partway_through_a_paragraph(selection: CardSelection, numbered: NumberedSnapshot) -> bool:

@@ -39,6 +39,9 @@ spec:
     **They stay warnings.** No card's status, exit code or place in the ranking changes, no card
     is refused, shortened or cut again, and nothing is added to the .docx or its manifest. The
     README's sentences that say these commands do not show the warning go.
+    (PM amendment, 2026-12-26.) **They also show the warning that every word is underlined,**
+    which v1-e09-t58 added to `cut`, in the same way and from the same function. ac1 and ac2
+    cover it like the other three.
   priority: 2
   constraints:
     packages:
@@ -82,7 +85,7 @@ spec:
         passages were joined, and says nothing at 750 or under unless joining alone warrants
         it as today, by tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

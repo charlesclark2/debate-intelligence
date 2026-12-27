@@ -470,3 +470,19 @@ the golden set and changes no card pin, prod route or repair prompt.
 | A stable tag | | None. The stable build stays `v1.1.0`. |
 | `v1-e39-t38` prod, the cookie keys | 2026-12-25 | PASS. `0 added, 1 changed, 0 destroyed`, as the plan the PM read; `Finished`; the old tab got a `302` and a fresh sign-in worked ([the record](evidence-search.md#what-to-record)). |
 | `v1-e40-t02` prod apply B | | Open. The cookie keys it waited for are done. |
+
+## The promotion of 2026-12-26
+
+Dates are Chicago time. It carries `card.markup` 2.0.0, so prod's underlining prompt changes with the next build made
+from `main`.
+
+| Step | Date | Result |
+|---|---|---|
+| The refresh pull request | 2026-12-26 | #1166 merged last, before the checks were read. |
+| The head | 2026-12-26 | PASS. `52d162c9`, `v1.2.0-dev.46`, validated. |
+| `prompt-promotion` | 2026-12-26 | PASS, with no label: the thresholds and floors did not change. |
+| The merge | 2026-12-26 | #1169 merged into `main` as `f4318dba`, a merge commit, with the same files as `52d162c9`. |
+| What `main` pins now | 2026-12-26 | `card.select` 1.1.0, `card.markup` 2.0.0 and `model.repair` 1.0.0, on Sonnet 4.6. |
+| A stable tag | | None. The stable build stays `v1.1.0`, so the coach's prod command line cuts as before. |
+| Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Open. One plan, expected `1 to add, 4 to change, 0 to destroy` ([the blocks](cut-worker.md#prod)), 2026-12-28 or later and never on a Wednesday. Dev's apply for the student's delete was read back on 2026-12-26. It needs no new run image and no tub deploy first. |
+| Prod's tub and cut worker | | Not deployed. Prod's tub stays on `f325570` and answers the cutting pages as not found. |

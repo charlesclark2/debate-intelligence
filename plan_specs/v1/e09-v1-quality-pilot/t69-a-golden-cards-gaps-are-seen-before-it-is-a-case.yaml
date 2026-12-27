@@ -1,0 +1,128 @@
+# TASK v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case - The golden importer shows every gap in a card, and refuses one that leaves out the article's own text
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The golden importer shows every gap in a card, and refuses one that leaves out the article's own text"
+spec:
+  # Filed by the PM, 2026-12-26, from v1-e09-t39's follow-up. P2 and small, with no proposal. It
+  # lands before any more golden cards are imported.
+  description: >-
+    **What went wrong.** `ld-025` was imported for golden set version 3 with a label in two
+    parts and 14,916 characters of the article between them. The card shows no omission mark, so
+    `case.json` said `omission_cut` false, and nothing warned anybody. The PM found it in
+    review, after it had been recorded, and it was taken out. The coach's rule is that no text
+    inside a card is ever left out, and every cut is one unbroken passage (v1-e09-t43), so such
+    a card grades the tool against something it may not do.
+    **What is built.** A label has a gap wherever the card does not hold what the saved page has
+    between the card's first and last words. Each gap is printed when the card first meets its
+    saved page, with the case id, its place, its size in characters and what it is: **the
+    author's running text, a heading, page furniture, or punctuation alone** such as an ellipsis
+    or a paragraph break. Page furniture is what the page or the site puts there: a page header
+    or footer, a footnote, a caption or credit, an ad, a share line, a related link. The import
+    step itself has no page yet, so the check belongs where the page is recorded and where the
+    label is made (`import_golden_card.py record` and `repair`, `label_golden_card.py`). `check
+    --snapshots` prints the gaps of every case already in the set.
+    **A gap of running text is refused.** No label is written and the card does not become a
+    case, unless the coach approves that one gap. The approval is asked for in the terminal by
+    case id, as the coach's other attestation is, and `case.json` records the gap's place, its
+    size and the date, never its text. An approval covers that gap only: if the label or the
+    page changes, it is asked again. No option skips the check. The other three kinds are
+    printed and pass.
+    **In doubt, it is running text.** The kind comes from what the saved page shows, such as
+    where a block stands, its type size and its HTML, as v1-e09-t39 sorted the gaps by script. A
+    gap the script cannot place, or one that mixes running text with anything else, counts as
+    running text. The size alone never decides. Nothing prints a gap's words, on dev or
+    held-out, so a held-out card stays unread.
+    **The cards in the set.** Version 3 has 15 cases with gaps, listed in
+    docs/data/golden-set-versions.md, and none is running text. The script must agree on each,
+    or the report says which it cannot place and why, and the PM rules. No case, label, split or
+    digest changes here. `policy-018`'s two headings are printed though its `case.json` says
+    `omission_cut` false.
+    **When.** After v1-e09-t39, whose branch changes the same importer. v1-e09-t51 and any later
+    round of golden cards wait for it.
+  priority: 2
+  constraints:
+    packages:
+      - scripts/import_golden_card.py
+      - scripts/label_golden_card.py
+      - tests/scripts
+      - tests/golden
+      - tests/fixtures/golden_cards/README.md
+      - docs/data
+    forbidden:
+      - "A case, a label, a split or a golden set version changed"
+      - "A gap's words printed, logged or written to a file in the repository"
+      - "A held-out card's text opened"
+      - "An option that turns the check off, or an approval that covers more than one gap"
+      - "A golden card imported before this is done"
+      - "A live model call"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t39-more-golden-cards-are-repaired-and-added
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each gap is printed with its case id, place, size and kind when a card is recorded,
+        repaired or labelled, and never its words. Tests with made-up pages show each of the
+        four kinds, and one the script cannot place that counts as running text.
+    - id: ac2
+      description: >-
+        A gap of running text is refused with no label written, and passes only with the
+        coach's approval of that gap, which `case.json` records without its text. A card
+        shaped like `ld-025`, two passages with article text between them and no mark, is
+        refused by a test shown failing first.
+    - id: ac3
+      description: >-
+        An approval no longer counts when the gap moves or its size changes, and with no
+        terminal to ask in the card is refused, by tests.
+    - id: ac4
+      description: >-
+        `check --snapshots` prints the gaps of version 3's cases (operator, from the saved
+        pages), and the report compares them with the 15 listed cases. No committed case
+        changes.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A golden card that leaves out the article's own text is refused before it becomes a case,
+    unless the coach approves that gap.
+  goalRef:
+    name: v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case
+  graph:
+    nodes:
+      - id: a-golden-cards-gaps-are-seen-before-it
+        kind: Task
+        name: Gaps in golden cards
+        description: >-
+          A golden card that leaves out the article's own text is refused before it
+          becomes a case, unless the coach approves that gap.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Gaps in golden cards checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, golden]
+status:
+  phase: Pending

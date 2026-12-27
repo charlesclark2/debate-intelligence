@@ -85,6 +85,22 @@ one folder keep both reports.
 A file named just `report.json` in the folder is the last report from before the upgrade: this build
 never reads, replaces or deletes it, so keep it or delete it as you like.
 
+### Cards to check before a round
+
+Some cards need a look before you read them. The table then has a `Check` column that says `see below`, and
+under the table each of those cards is named by its rank and title, with what to check:
+
+| Line | What it means |
+|---|---|
+| `Long cut` | The card is over 750 words, or much of it lies between the passages the model chose. A shorter cut may do. It is not a limit. |
+| `Underlining` | Every word is underlined, so nothing says what to read. Choose what you will read. |
+| `Credentials` | No page states a credential for the author it names. Look them up. |
+| `Left out` or `Not checked` | The card may lack part of its article, or could not be compared with it. Check it against the article first. |
+
+They are the warnings `debate-research cut` gives, in the same words, and `search --auto-cut` and `find` show
+them too. A card with nothing to check has no line. The report keeps them on the card's entry, as counts and
+names. They never change which cards are cut or whether a card is VERIFIED, and they are not in the .docx.
+
 ### What a run cost
 
 The report gives two costs in US dollars, side by side:

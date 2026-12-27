@@ -1,0 +1,216 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "ld-020",
+  "tag": "Turn - we break the accumulation logic. Military AI runs on an investment loop. Every threat or failure justifies more money; Refusal reopens it. ",
+  "cite": {
+    "short_cite": "Suchman 2021",
+    "full_cite": "Suchman 2021 [Lucy Suchman (Professor Emerita of Anthropology of Science and Technology, Lancaster University), \"Six Unexamined Premises Regarding Artificial Intelligence and National Security,\" AI Now Institute, March 31, 2021, https://ainowinstitute.org/publication/six-unexamined-premises-regarding-artificial-intelligence-and-national-security]"
+  },
+  "research_need": "Turn - we break the accumulation logic. Military AI runs on an investment loop. Every threat or failure justifies more money; Refusal reopens it. ",
+  "segments": [
+    [
+      2398,
+      5517
+    ]
+  ],
+  "spans": [
+    {
+      "start": 2598,
+      "end": 2872,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3122,
+      "end": 3146,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 3122,
+      "end": 3174,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3175,
+      "end": 3177,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 3175,
+      "end": 3186,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3187,
+      "end": 3189,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 3187,
+      "end": 3202,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3203,
+      "end": 3237,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 3203,
+      "end": 3238,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3292,
+      "end": 3308,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3309,
+      "end": 3354,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 3309,
+      "end": 3373,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3374,
+      "end": 3376,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 3374,
+      "end": 3389,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3390,
+      "end": 3404,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 3390,
+      "end": 3404,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3481,
+      "end": 3515,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3736,
+      "end": 3746,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3905,
+      "end": 4085,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4108,
+      "end": 4266,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4366,
+      "end": 4410,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4815,
+      "end": 4818,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4819,
+      "end": 4849,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 4819,
+      "end": 4860,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4861,
+      "end": 4899,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 4861,
+      "end": 4915,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4916,
+      "end": 4920,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 4916,
+      "end": 4995,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4950,
+      "end": 4983,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 4996,
+      "end": 5078,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 4996,
+      "end": 5096,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 5097,
+      "end": 5105,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 5097,
+      "end": 5105,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

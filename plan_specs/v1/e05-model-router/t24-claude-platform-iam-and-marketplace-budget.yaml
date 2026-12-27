@@ -23,6 +23,10 @@ spec:
     Marketplace charges for it (today it filters on Service = Bedrock). Start only once the
     coach's Marketplace subscription succeeds; until then anthropic_api serves dev and its spend
     is capped in the Claude Console.
+    (Blocked, 2026-12-26.) The coach tried the subscription once more and setup failed: "AWS
+    account registration is incomplete or revoked". The cut worker uses a Claude API key instead
+    (v1-e42-t14), so nothing waits for this task. It opens again only if AWS accepts the account
+    and there is a reason to leave the key, and is cancelled otherwise.
   priority: 3
   constraints:
     packages:
@@ -51,7 +55,7 @@ spec:
         The operator's dev plan, read by the PM, changes only those before its apply, and
         one live claude_platform_aws call is priced in the usage record (operator).
 status:
-  phase: Pending
+  phase: Blocked
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

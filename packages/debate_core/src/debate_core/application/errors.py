@@ -28,6 +28,7 @@ The hierarchy::
     │   ├── StoreProfileNotConfigured
     │   └── StoreUnavailable
     ├── InvalidModelOutput
+    ├── OutOfTimeError
     └── ProviderError
         ├── ProviderUnavailable
         │   ├── ModelUnavailableError
@@ -78,6 +79,7 @@ __all__ = [
     "ModelRequestRejected",
     "ModelUnavailableError",
     "NotFound",
+    "OutOfTimeError",
     "OutputProblem",
     "ProviderCircuitOpen",
     "ProviderError",
@@ -515,6 +517,15 @@ class InvalidModelOutput(DomainError):
         (v1-e05-t07). `None` when the router reported none, as a replayed or scripted answer may."""
         by_model = "" if model_id is None else f" from {model_id}"
         super().__init__(f"invalid output{by_model} for prompt {prompt_id}@{prompt_version}: {message}")
+
+
+class OutOfTimeError(DomainError):
+    """The time its caller allowed for a piece of work ran out: a call was not started, or was cut off.
+
+    Raised by what watches the clock, as a web cut job's
+    :class:`~debate_core.application.cut_jobs.limits.CutTookTooLong` is, so that a service inside the work
+    can keep what it has already finished without knowing whose clock it was (v1-e09-t58).
+    """
 
 
 # --------------------------------------------------------------------------------------------

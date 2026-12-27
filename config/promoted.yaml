@@ -15,23 +15,26 @@
 # compares it with the report main's copy of this file names, under main's
 # config/eval_thresholds.yaml. docs/runbooks/prompt-promotion.md says how to make a report.
 #
-# The report named below is card.markup 2.0.0 on card.select 1.1.0's own cuts, on version 2 of the golden
-# set, with an answer whose only fault is a long explanation kept and shortened, as cutting does since
-# v1-e09-t62. It reuses v1-e09-t55's recording of 2026-12-25, with three underlinings recorded on 2026-12-26.
-# It passed the comparison with v1-e09-t48's report, main's baseline on that day, and with v1-e09-t55's,
-# which measured the same pins before that rule and was named here until then (the PM's ruling of 2026-12-26).
+# The report named below is the first of three samples of what is pinned here, card.select 1.1.0 with
+# card.markup 2.0.0, on all 41 cases of version 3 of the golden set (v1-e09-t39, 2026-12-26). The PM fixed
+# sample 1 in v1-e09-t67's spec before any score was seen. 13 of its 40 cards were recorded that day, and the
+# other 27 hold the answers saved on version 2. It was compared with no other report, because the gate never
+# compares two versions of the golden set. Until v1-e09-t67 the report named here was v1-e09-t62's, the same
+# pins on version 2.
 #
 # evaluation_only names each prompt that is released only so that an evaluation can record it. No production
 # call sends it and no class pins it. card.extend is v1-e09-t46's second look at a cut, and card.trim is
-# v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25. Promoting one is a pin, and
-# takes its name off this list.
+# v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25. card.mark_again is
+# v1-e09-t58's second question about a card with every word underlined, listed by the PM's ruling of
+# 2026-12-26; dev's `cut` asks it too, since another ruling of that day (config/profiles/dev.toml).
+# Promoting one is a pin, and takes its name off this list.
 #
 # Classes without a golden evaluation are pinned here and gated by name only: the check names each
 # change in its summary and passes it.
 
 format: 1
 
-evaluation_only: [card.extend, card.trim]
+evaluation_only: [card.extend, card.trim, card.mark_again]
 
 task_classes:
   complex_reasoning:
@@ -44,7 +47,7 @@ task_classes:
     golden_evaluation:
       harness: card_spans
       prompts: [card.select, card.markup]
-      report: tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2__explanations-shortened.json
+      report: tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1.json
 
   high_volume:
     model_id: anthropic.claude-haiku-4-5-20251001-v1:0

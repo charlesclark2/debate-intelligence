@@ -1,0 +1,111 @@
+"""When a card is long, and what an auto-cut table says under it (`v1-e09-t57`), on hand-built cuts.
+
+The commands' own tests show the warnings end to end.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+from typing import Final
+
+import pytest
+
+from debate_cli.output import TableSpec
+from debate_cli.presenters import card_notes
+from debate_cli.presenters.batch_report_presenter import AutoCutFiles, batch_report_table, entry_json
+from debate_core.application.batch_cut_service import (
+    BatchEntry,
+    BatchEntryStatus,
+    BatchReport,
+    BatchStopReason,
+)
+from debate_core.application.card_types import CutResult
+from debate_core.domain import AccessStatus
+
+from .cards_with_warnings import EVERY_WARNING, WARNING_LINES, unverified_cut
+
+COLUMNS: Final = ("Rank", "URL", "Access", "Card", "Reasons", "Cost")
+
+
+def cut_entry(rank: int, result: CutResult) -> BatchEntry:
+    return BatchEntry(
+        rank=rank,
+        url=f"https://www.example.org/{rank}",
+        title=f"Result [bold]\n{rank}",
+        status=BatchEntryStatus.CUT,
+        card_status=result.card.verification_status,
+        access_status=AccessStatus.ACCESSIBLE,
+        fetched=True,
+        result=result,
+    )
+
+
+def table_of(*entries: BatchEntry) -> TableSpec:
+    report = BatchReport(wanted=2, entries=entries, stop_reason=BatchStopReason.CANDIDATES_EXHAUSTED)
+    files = AutoCutFiles(report=Path("bundle.report.json"))
+    return batch_report_table(report, ["Providers: COMPLETE"], "Link", files, replay_is_the_default=False)
+
+
+def test_batch_report_says_which_unverified_card_to_check_and_nothing_of_a_card_with_no_warning() -> None:
+    quiet = cut_entry(2, unverified_cut("A short card.", authors_past_the_credentials_limit=5))
+    warned = cut_entry(1, unverified_cut("word " * 751, **EVERY_WARNING))
+
+    table = table_of(warned, quiet)
+    heading, *said = table.lines_below[: 1 + len(WARNING_LINES)]
+
+    assert table.columns == (*COLUMNS, "Check")
+    assert [row[-1] for row in table.rows] == ["see below", ""]
+    assert heading == "Check card 1, \u201cResult [bold] 1\u201d:"
+    assert all(line.startswith(start) for line, start in zip(said, WARNING_LINES, strict=True))
+    assert table.lines_below[len(said) + 1] == "Providers: COMPLETE", "the second card adds no line"
+    alone = table_of(quiet)
+    assert (alone.columns, alone.lines_below[0]) == (COLUMNS, "Providers: COMPLETE")
+    assert list(entry_json(quiet))[-1] == "cost_usd", "how many authors there are is no warning"
+
+
+@pytest.mark.parametrize(
+    ("words", "joined", "fields", "said"),
+    [
+        (750, 0, {}, []),
+        (750, 3000, {}, []),
+        (750, 3001, {"characters_joined": 3001}, ["3001 characters"]),
+        (751, 0, {"card_words": 751}, ["751 words"]),
+        (751, 1500, {"card_words": 751, "characters_joined": 1500}, ["751 words", "1500 characters"]),
+    ],
+)
+def test_batch_report_and_cut_warn_once_of_a_card_over_750_words_or_a_long_join(
+    words: int, joined: int, fields: dict[str, int], said: list[str]
+) -> None:
+    result = unverified_cut("word " * words, characters_joined=joined)
+
+    notes = card_notes.card_notes(result)
+
+    assert [note.label for note in notes] == (["Long cut"] if said else [])
+    assert all(number in notes[0].words for number in said)
+    assert ("lie between the passages" in "".join(note.words for note in notes)) is (
+        "characters_joined" in fields
+    )
+    assert card_notes.card_note_fields(result) == fields
+
+
+def test_batch_report_and_cut_count_a_card_s_words_as_they_are_read() -> None:
+    """A dash or an ellipsis alone is no word, and a dash between two words does not make them one."""
+    ten = "The plan \u2014 a well-known one \u2014 costs $5.3\nbillion--or\u2014more \u2026 "
+
+    exactly, over = (unverified_cut(ten * 75 + extra) for extra in ("", "Yes."))
+
+    assert card_notes.card_note_fields(exactly) == {}
+    assert card_notes.card_note_fields(over) == {"card_words": 751}
+
+
+def test_batch_report_keeps_a_name_with_a_line_break_and_a_colour_code_on_one_line() -> None:
+    """A page can put either in a title or a name. The JSON keeps the name as it is."""
+    raw = "Dana\n\x1b[31mWhitfield"
+    entry = replace(cut_entry(1, unverified_cut("Short.", authors_without_credentials=(raw,))), title=raw)
+
+    heading, credentials, *_ = table_of(entry).lines_below
+
+    assert heading == "Check card 1, \u201cDana [31mWhitfield\u201d:"
+    assert credentials.startswith("  Credentials: none were found for Dana [31mWhitfield: no page")
+    assert entry_json(entry)["authors_without_credentials"] == [raw]

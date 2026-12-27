@@ -59,7 +59,7 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
-from debate_cli.presenters import cut_presenter
+from debate_cli.presenters import card_notes
 from debate_core.application import card_selection
 from debate_core.application.errors import (
     ModelAccessDenied,
@@ -327,20 +327,52 @@ def test_a_verified_card_exit_code_is_0_and_the_docx_holds_tag_cite_underlined_e
     assert card["card_id"] in result.stdout
 
 
-@pytest.mark.parametrize(("most", "said"), [(101, True), (102, False)])
-def test_a_cut_says_how_many_characters_joining_its_passages_kept_when_they_are_many(
-    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most: int, said: bool
+@pytest.mark.parametrize(
+    ("most_joined", "most_words", "touching", "says_joined", "says_words"),
+    [
+        (101, 750, False, True, False),
+        (102, 750, False, False, False),
+        (102, 10, False, True, True),
+        (102, 10, True, False, True),
+    ],
+)
+def test_a_cut_says_it_is_long_by_what_joining_its_passages_kept_or_by_its_words(
+    seams: Seams,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    most_joined: int,
+    most_words: int,
+    touching: bool,
+    says_joined: bool,
+    says_words: bool,
 ) -> None:
-    """P2's second sentence and the paragraph break are 102 characters between the answer's passages."""
-    assert cut_presenter.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
-    monkeypatch.setattr(cut_presenter, "MANY_CHARACTERS_JOINED", most)
+    """P2's second sentence and the paragraph break are 102 characters between the answer's passages.
+
+    Touching, the passages are P2 and P3 whole: only the break's 2 characters lie between them, which the
+    row leaves out and `--json` keeps.
+    """
+    assert card_notes.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
+    monkeypatch.setattr(card_notes, "MANY_CHARACTERS_JOINED", most_joined)
+    monkeypatch.setattr(card_notes, "LONG_CARD_WORDS", most_words)
+    if touching:
+        monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
+        whole = [
+            {"first_paragraph": number, "last_paragraph": number, "start_offset": 0, "end_offset": None}
+            for number in (2, 3)
+        ]
+        _, markup = one_paragraph_and_every_word_of_it()
+        seams.router = ScriptedModelRouter([committed_selection() | {"passages": whole}, markup] * 2)
 
     person = cut_news(tmp_path / "person.docx")
     script = envelope(cut_news(tmp_path / "script.docx", json_output=True))["data"]
 
-    shown = " ".join(re.sub(r"[│┃|]", " ", person.stdout).split())
-    assert ("102 characters lie between the passages the model chose" in shown) is said
-    assert script.get("characters_joined") == (102 if said else None)
+    words = len(EVIDENCE.split())
+    assert ("characters lie between the passages" in shown(person)) is says_joined
+    assert ("102 characters" in shown(person)) is says_joined
+    assert (f"This card is {words} words long" in shown(person)) is says_words
+    assert person.stdout.count("Long cut") == (1 if says_joined or says_words else 0)
+    assert script.get("characters_joined") == (2 if touching else 102 if says_joined else None)
+    assert script.get("card_words") == (words if says_words else None)
 
 
 def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(
@@ -1174,6 +1206,75 @@ def test_a_card_markup_version_no_prompt_file_registers_is_refused_before_any_fe
     assert seams.transport.requested == []
     assert not out.exists()
     assert stored_cards(data_dir) == []
+
+
+# --------------------------------------------------------------------------------------------
+# models.card_mark_again_version: a card with every word underlined (v1-e09-t58)
+# --------------------------------------------------------------------------------------------
+
+
+def one_paragraph_and_every_word_of_it() -> tuple[dict[str, Any], dict[str, Any]]:
+    """A selection of the article's third paragraph, and a card.markup 1.x answer underlining all of it."""
+    selection = committed_selection() | {
+        "passages": [{"first_paragraph": 3, "last_paragraph": 3, "start_offset": 0, "end_offset": None}]
+    }
+    whole = {"paragraph": 3, "start_offset": 0, "end_offset": len(paragraphs_of("news-article")[2])}
+    markup = {
+        "rationale": "All of it carries the warrant.",
+        "spans": [whole | {"style": "underline", "purpose": None}],
+    }
+    return selection, markup
+
+
+@pytest.mark.parametrize("json_output", [False, True], ids=["table", "json"])
+def test_a_card_still_wholly_underlined_after_the_second_question_is_written_and_says_so(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch, json_output: bool
+) -> None:
+    """The card is delivered and its exit code is a finished card's; the coach is told to choose."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARK_AGAIN_VERSION", "1.0.0")
+    selection, every_word = one_paragraph_and_every_word_of_it()
+    router = ScriptedModelRouter([selection, every_word, every_word])
+    seams.router = router
+
+    result = cut_news(out, json_output=json_output)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert prompts_called(router) == ["card.select@1.1.0", "card.markup@1.1.0", "card.mark_again@1.0.0"]
+    assert out.exists()
+    if json_output:
+        assert envelope(result)["data"]["every_word_underlined"] is True
+    else:
+        assert "Every word of this card is underlined" in " ".join(result.output.replace("│", " ").split())
+
+
+def test_a_cut_with_no_card_mark_again_version_set_asks_once_and_says_nothing_new(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
+    selection, every_word = one_paragraph_and_every_word_of_it()
+    router = ScriptedModelRouter([selection, every_word])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert prompts_called(router) == ["card.select@1.1.0", "card.markup@1.1.0"]
+    assert "every_word_underlined" not in envelope(result)["data"]
+
+
+def test_a_card_mark_again_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARK_AGAIN_VERSION", "9.9.9")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    error = envelope(cut_news(out, json_output=True))["error"]
+
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_mark_again_version" in error["message"]
+    assert (router.calls, seams.transport.requested) == ([], [])
 
 
 # --------------------------------------------------------------------------------------------

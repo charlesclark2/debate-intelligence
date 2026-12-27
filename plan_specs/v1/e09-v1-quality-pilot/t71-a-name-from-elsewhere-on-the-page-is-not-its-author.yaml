@@ -1,0 +1,136 @@
+# TASK v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author - A name from a menu, a list or a credit elsewhere on the page is never the cite's verified author
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A name from a menu, a list or a credit elsewhere on the page is never the cite's verified author"
+spec:
+  # Filed by the PM, 2026-12-26, from the coach's cuts on dev. P2, and before v1-e09-t64 and
+  # v1-e09-t72: a VERIFIED card can name the wrong author today.
+  description: >-
+    **Stop at a short proposal; the PM rules before any code.** The coach ran 45 cut commands on
+    dev on 2026-12-26 and got 40 cards. **Five of the twelve VERIFIED cards name an author who
+    did not write the page.** All five come from one site. A sixth card from it is UNVERIFIED
+    and names six people, none of them its author.
+    **The cause, from the code on dev.** The page states no author in its metadata and has no
+    byline under its title. The byline reader then takes the first element classed "author", or
+    one of six like it, anywhere on the page. On this site that is a menu of guest essays, each
+    with its writer's name. The byline is an explicit source, so the name is marked verified.
+    `v1-e09-t59` does not catch it: its author line needs a line under the title, and it
+    corrects a name only when it finds one. A made-up page with such a menu still gives a
+    verified wrong author on `21792cdc`, also when the menu is a `nav` element. cite.choose is
+    shown the same names as candidates, so it can keep them or add more of them.
+    **Part 1: where a name stands decides whether it counts.** A byline, a `rel="author"` link
+    or an `itemprop` author counts only in the article's own column, outside menus, sidebars,
+    footers, comments and lists of other articles, and not inside a link or a list item that
+    leads to another page. `v1-e09-t59` has the reader for a page's own lines. A name from
+    anywhere else is not verified and is not offered to cite.choose as a candidate. The proposal
+    says what happens to a page whose real byline stands outside that column.
+    **Part 2: the page's own "how to cite" line is read.** The same pages end with a section
+    headed "How to Cite This Page", which gives the authors, the year, the title and the book
+    with its editors. The proposal gives the headings and shapes it would trust, how it tells
+    the page's authors from the book's editors, and whether such a line may verify an author. A
+    line that cites another work, such as a reference list, never counts: the title in it has to
+    be this page's own.
+    **Part 3: an interview's author is whoever is speaking.** On a podcast page the cite named
+    the host and the producer, unverified, and the quoted words are the guest's. The coach cites
+    the speaker. The proposal says how the cite could name the person whose words the card
+    quotes, from a speaker's label in the text such as "Name:", and what the card says when it
+    cannot tell. A guess is never verified.
+    **How it is measured.** On v1-e09-t42's 43 cards, replayed free, and on the stored dev
+    sources: every source each part would change, by id, and whether the change is right. No
+    right author may be lost or lose its verified mark without a reason the PM accepts. If a
+    request to cite.choose changes, the proposal gives the calls to record and their cost. The
+    six pages are in the operator's dev store, and are named in the report by article id only.
+    **What waits for it.** The web's worker reads a page with the same code, so v1-e42-t11's
+    deploys and v1-e42-t06's first grant wait. v1-e09-t63 does not: no golden score reads a
+    cite. v1-e09-t64 and v1-e09-t72 change the same files and come after it.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A verified author read from a menu, a sidebar, a list of other articles or a reference list"
+      - "A site's name made the author because nobody was found"
+      - "A page, person, link or card of the coach's run named in the repository: tests use made-up pages"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t59-the-right-author-is-credited
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the rule for each part with its count over the 43 cards and the
+        stored dev sources, by id, and is ruled on.
+    - id: ac2
+      description: >-
+        A made-up page with no byline and a menu of other articles' authors, in a `nav`, a
+        `div` and a list, gives no verified author, and cite.choose is not offered those
+        names, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A page that says how to cite itself is cited to the authors it states, and never to
+        the book's editors or a reference's authors, as ruled, by tests.
+    - id: ac4
+      description: >-
+        A quoted interview names the speaker, or the card says that the coach must check, as
+        ruled, by tests.
+    - id: ac5
+      description: >-
+        On the 43 cards no card's author gets worse and every integrity count stays 0, and
+        the five wrong authors are gone when the six pages are read again (counts only).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A cite's verified author is read from the article itself, never from a menu or a list
+    elsewhere on the page.
+  goalRef:
+    name: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+  graph:
+    nodes:
+      - id: a-name-from-elsewhere-on-the-page-is-no
+        kind: Task
+        name: Names from elsewhere
+        description: >-
+          A cite's verified author is read from the article itself, never from a menu or a
+          list elsewhere on the page.
+        estimatedEffort: 5h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Names from elsewhere checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, author or byline or cite]
+status:
+  phase: Pending

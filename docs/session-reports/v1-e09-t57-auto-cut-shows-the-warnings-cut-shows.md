@@ -16,10 +16,11 @@ the saved report carry the same keys as `cut --json`. A card with no warning add
 
 `cut` now also says when a card is over 750 words, whatever made it long.
 
-No warning changes a status, an exit code, the ranking, the .docx or the manifest. The change is in `debate_cli` alone. Nothing in
-`debate_core`, `debate_api` or `debate_workers` changed, so the students' pages and the cut worker are as they were.
+No warning changes a status, an exit code, the ranking, the .docx or the manifest. The students' pages and the cut worker show what
+they did: `debate_core` gained one yes-or-no fact that only the long-card warning reads, and it is never stored.
 
-**For the PM to look at first:** the [long-card wording](#decisions-and-assumptions), which changed in one place you may not expect.
+**For the PM to look at first:** [the change after the first review](#the-pms-second-rulings-2026-12-26). It needed a few lines in
+`debate_core`, which the first version did not touch.
 
 ## The PM's rulings of 2026-12-26
 
@@ -29,6 +30,21 @@ No warning changes a status, an exit code, the ranking, the .docx or the manifes
 | 2. One function for all four commands | `card_notes.py` holds the words and the JSON keys. They were moved out of `cut_presenter.py`, not copied. |
 | 3. Over 750 words warns, exactly 750 does not | Yes. [How the words are counted](#how-the-words-are-counted). With joined passages it is one warning with both numbers. |
 | 4. Other notes `cut` shows | There is one, `Authors`. Not added: [Follow-up work](#follow-up-work). |
+
+## The PM's second rulings, 2026-12-26
+
+| Ruling | Done |
+|---|---|
+| 1. The long-card warning's new last sentence stands | No change. |
+| 2. Passages that touch: the word count alone | Done. With any word between the passages both numbers stay. `characters_joined` in the JSON, and a warning that joining alone warrants, are as they were. |
+| 3. The `Authors` note stays out | No change. |
+| 4. `Not checked` under every PDF card stays | No change. |
+
+**Why `debate_core` changed.** The command is given only how many characters lay between the passages, and the number cannot say whether
+one of them is a word: a skipped "a" between two spaces is 3 characters, and so are a full stop and a paragraph break. The step that joins
+the passages has the text, so it now also says whether any word lies between them (`passages_touch`, carried as `joined_passages_touch`). A
+break, a space or a punctuation mark is not a word. The field is left out of everything that is saved. The one new case, in `cut`'s
+long-card test, runs the whole command with two passages that touch. It failed first: the row said "2 characters lie between the passages".
 
 ## Sample output
 
@@ -113,6 +129,18 @@ every table row but the `Long cut` row's words. That was a one-off script, not a
 | `scripts/validate_specs.py` | OK |
 | `scripts/check_links.py`, `scripts/check_command_blocks.py`, `scripts/docs_index.py --check-descriptions` | OK |
 
+**After the second rulings,** the changed files' tests, as the PM asked, and those of the code that uses them:
+
+| Check | Result |
+|---|---|
+| `test_batch_report*.py` and the `search`, `daily`, `find` and `cut` command tests | 361 passed |
+| The 23 `debate_core` test files that use the card selector, the cut's result or the joining | 874 passed |
+| The students' cut page and job routes, the cut worker, the card-span harness and the cut runbook | 513 passed |
+| `ruff check packages`, `pyright` (whole project), `lint-imports` | clean, 0 errors, 24 contracts kept |
+
+The affected set was not run again, by the PM's ruling. The run above came before the `debate_core` change, which reaches more test files
+than the 129 chosen then, so those are left to CI as well.
+
 **Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`, 11 files and 158 tests. No file in either
 changed. `v1-e09-t39` merged into `dev` after this branch was cut; the branch is not synced with it.
 
@@ -120,6 +148,8 @@ changed. `v1-e09-t39` merged into `dev` after this branch was cut; the branch is
 
 * **`packages/debate_cli/src`**: `card_notes.py` is new and holds what is said beside a card; `cut_presenter.py` uses it;
   `batch_report_presenter.py` adds the column, the lines and the keys for all three commands.
+* **`packages/debate_core/src`**: whether joined passages touch, found in `evidence/paragraph_edges.py` and carried through
+  `selection_contract.py`, `card_selection.py`, `card_service.py` and `card_types.py`.
 * **`packages/debate_cli/tests`**: the tests above, their helper `cards_with_warnings.py`, and the older build's report as a fixture.
 * **Docs**: the package README, `docs/guides/daily-digests.md` (a section, "Cards to check before a round") and
   `docs/guides/find-the-card.md`, which links to it.
@@ -128,20 +158,21 @@ changed. `v1-e09-t39` merged into `dev` after this branch was cut; the branch is
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 7 (12 cases with the one below) | 0. `cut`'s joined-passages test was rewritten to cover the words too, 2 cases to 3 | about 3, in one process |
+| 7 (13 cases with the two below) | 0. `cut`'s joined-passages test was rewritten to cover the words too, 2 cases to 4 | about 3, in one process |
 
 ## Deviations from the spec
 
 * **Every word underlined** is a fourth warning, by the PM's ruling 1.
+* **Two files in `debate_core.evidence` changed** (`paragraph_edges.py`, `selection_contract.py`), a package the spec does not list. The PM's
+  second ruling 2 cannot be met exactly without them.
 
 ## Decisions and assumptions
 
 * **The long-card row's last sentence changed for a joined card too.** It said "cut again with a narrower --need". `find` and `daily` have
   no such option, and `search`'s `--need` means something else, so it now says "run cut on this article with a narrower --need". That is
   right in all four commands.
-* **Both numbers are given whenever a card is over 750 words and its passages were joined,** not only past 3,000 characters. That is ruling
-  3 as written. When the model names two paragraphs that stand next to each other, the second number is the 2 characters of the break
-  between them, which reads oddly. A floor under which it is left out would be a one-line change if you want one.
+* **Both numbers are given whenever a card is over 750 words and its passages were joined with any word between them,** not only past
+  3,000 characters. That is ruling 3, with the PM's second ruling 2.
 * **The warnings come right under the table,** before the provider lines, so that `see below` points at them.
 * **The first few words of a missing text are shown on the screen,** as `cut` does. They are never in the JSON, the report or the .docx.
 

@@ -56,7 +56,7 @@ from debate_core.evidence.explanations import shorten_explanation
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup
 from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
-from debate_core.evidence.paragraph_edges import join_passages, widen_to_paragraph_edges
+from debate_core.evidence.paragraph_edges import join_passages, passages_touch, widen_to_paragraph_edges
 from debate_core.evidence.selection_contract import (
     CARD_EXTEND_PROMPT_ID,
     CARD_MARK_AGAIN_PROMPT_ID,
@@ -391,6 +391,7 @@ class CardSelector:
         selection = result.output
         if snaps_selection(version):
             selection = snap_selection(selection, numbered)
+        touch = passages_touch(selection, numbered, loaded.normalized.text)
         selection, joined = join_passages(selection, numbered)
         selection = widen_to_paragraph_edges(selection, numbered)
         second_look = None
@@ -414,6 +415,7 @@ class CardSelector:
             snapshot_id=loaded.snapshot.snapshot_id,
             selection=selection,
             characters_joined=joined,
+            joined_passages_touch=touch,
             metadata=result.metadata.with_inputs(
                 snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=()
             ),

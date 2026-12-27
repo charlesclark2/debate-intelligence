@@ -563,7 +563,7 @@ A card is one unbroken passage (`v1-e09-t43`). When the model names several, the
 one's start to the last one's end. When that adds more than 3,000 characters, a `Long cut` row says how many,
 and `--json` carries `characters_joined`: read it for whether one side of the gap is enough. The same row says
 how many words the card has when it is over 750, whatever made it long (`v1-e09-t57`), with both numbers when
-passages were joined too; `--json` carries `card_words`. It is never a limit: some good cards are longer. The
+passages were joined with any words between them; `--json` carries `card_words`. It is never a limit: some good cards are longer. The
 count is of the card's whole body, underlined or not, without its tag and cite; a dash or an ellipsis standing
 alone is no word.
 

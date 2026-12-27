@@ -386,6 +386,11 @@ class GeneratedCardSelection(DomainModel):
         ge=0,
         description="How many characters lay between the answer's passages and were taken into the cut.",
     )
+    joined_passages_touch: bool = Field(
+        default=False,
+        exclude=True,
+        description="Whether the answer's passages were joined with no word between them. Never serialized.",
+    )
     rationale_shortened_from: int | None = Field(
         default=None,
         gt=MAX_RATIONALE_CHARACTERS,

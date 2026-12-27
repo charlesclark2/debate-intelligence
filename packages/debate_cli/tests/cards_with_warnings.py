@@ -53,7 +53,7 @@ def warn_about_every_card(monkeypatch: pytest.MonkeyPatch) -> None:
         return replace(await cut_card(self, request), **EVERY_WARNING)
 
     monkeypatch.setattr(CardService, "cut_card", with_every_warning)
-    monkeypatch.setattr(card_notes, "LONG_CARD_WORDS", 3, raising=False)
+    monkeypatch.setattr(card_notes, "LONG_CARD_WORDS", 3)
 
 
 def warnings_under(stdout: str, rank: int, title: str) -> list[str]:

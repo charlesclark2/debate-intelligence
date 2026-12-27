@@ -10,8 +10,8 @@ never in the document or its manifest:
 * **A long cut** (`v1-e09-t43`, `v1-e09-t57`): past :data:`LONG_CARD_WORDS` words the note says how many the
   card has (`card_words`), for a person to choose a shorter cut. A card leaves nothing out between its first
   and last words, so what lay between the passages the model chose is in it, and the note says how many
-  characters that is (`characters_joined`): beside the words when passages were joined, and alone past
-  :data:`MANY_CHARACTERS_JOINED`. It is one note either way, and never a limit.
+  characters that is (`characters_joined`): beside the words when passages were joined with any word between
+  them, and alone past :data:`MANY_CHARACTERS_JOINED`. It is one note either way, and never a limit.
 * **Every word underlined** (`v1-e09-t58`, `every_word_underlined`): nobody can read that aloud as a card,
   so a person has to choose. The card is delivered whole.
 * **More authors than credentials are looked for** (`v1-e09-t59`, `credentials_limit`): with more than
@@ -146,6 +146,8 @@ def _long_by(result: CutResult) -> tuple[int, int]:
 def _long_cut(result: CutResult) -> CardNote | None:
     """The one note about a long card, whatever made it long."""
     words, joined = _long_by(result)
+    if words and result.joined_passages_touch:
+        joined = 0
     said: list[str] = []
     if words:
         said.append(

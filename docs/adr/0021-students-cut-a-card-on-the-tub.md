@@ -193,6 +193,11 @@ one is refused as too long.
 At the planning figure, prod's month is about 300 cuts. `t06` sets the figures for the whole team from
 the pilot's tallies.
 
+*Amended 2026-12-27 (the coach's choice of 2026-12-26).* The first group is the team's seven debaters, not five
+testers. Prod's caps stay as they are, and `t06` reviews them after the first week. A job starts only when its whole
+$0.75 still fits, so the team's day stops taking new cuts once more than $2.25 is spent, and at most four cuts run at
+once.
+
 **Staying under the environment's $10 and $100.** The web gets a fixed slice, and the command line's
 budget in that environment goes down by the same amount. In prod the CLI keeps $7 a day and $70 a month;
 in dev, $8 and $90. The two can then never pass $10 and $100 together, though neither can see the other's
@@ -577,7 +582,7 @@ Later the same day, on the three questions left:
 | Question | Ruling |
 |---|---|
 | 11. The public statement on students and AI | A: a short page of its own, linked in the website's footer and published before the first prod grant ([`v1-e37-t20`](../../plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml)) |
-| 12. A content filter | A: none beyond the model's own refusals for the five pilot testers. The coach reads a sample of their cards and decides for the team, and tells the school of the gap |
+| 12. A content filter | A: none beyond the model's own refusals for the five pilot testers. The coach reads a sample of their cards and decides for the team, and tells the school of the gap. *2026-12-27: the same holds for the first group of seven debaters, and the decision is part of the review after their first week* |
 | 13. This record | **Accepted** |
 
 On 2026-12-22 the PM ruled on `v1-e42-t02`'s proposal

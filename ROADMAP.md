@@ -65,11 +65,11 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 94 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 77 | 51 | 361 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 78 | 51 | 367 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 29 | 175 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 40 | 32 | 131 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 100 | 65 | 196 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 16 | 7 | 88 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 18 | 7 | 100 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -663,6 +663,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A formula or a raised number on a web page is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid.yaml) `v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid` | Succeeded | 1 | 6.0 |
 | [A card's tag never starts with an author's name and never holds an example](plan_specs/v1/e09-v1-quality-pilot/t76-a-tag-starts-with-its-claim-and-holds-no-example.yaml) `v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example` | Pending | 2 | 4.0 |
 | [A power or a formula in a PDF is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid.yaml) `v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid` | Pending | 1 | 5.0 |
+| [The next candidate for students' cuts passes the promotion gate, under a rule of its own](plan_specs/v1/e09-v1-quality-pilot/t78-the-next-candidate-passes-for-students.yaml) `v1-e09-t78-the-next-candidate-passes-for-students` | Pending | 3 | 6.0 |
 
 
 ### v1.6 — Public team website
@@ -905,10 +906,12 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [A student's web card carries the author's credentials, as the coach's cuts do](plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) `v1-e42-t10-a-students-card-carries-the-authors-credentials` | Pending | 2 | 6.0 |
 | [The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod](plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml) `v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt` | Pending | 7 | 3.0 |
 | [Web cutting has its own routing file and prompt pins, so the coach's command line can move without it](plan_specs/v1/e42-student-web-card-cutting/t12-web-cutting-has-its-own-routing-file-and-pins.yaml) `v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins` | Blocked | 5 | 8.0 |
-| [Prod's command line and cut worker select cards on the candidate that passed](plan_specs/v1/e42-student-web-card-cutting/t13-the-coachs-prod-card-selection-moves-provider.yaml) `v1-e42-t13-the-coachs-prod-card-selection-moves-provider` | Blocked | 8 | 4.0 |
+| [Prod's command line and cut worker select cards on the candidate that passed](plan_specs/v1/e42-student-web-card-cutting/t13-the-coachs-prod-card-selection-moves-provider.yaml) `v1-e42-t13-the-coachs-prod-card-selection-moves-provider` | Blocked | 9 | 4.0 |
 | [The cut worker may send the two card prompts to Claude through Anthropic, and nothing else](plan_specs/v1/e42-student-web-card-cutting/t14-the-cut-worker-reaches-the-newer-model.yaml) `v1-e42-t14-the-cut-worker-reaches-the-newer-model` | Pending | 4 | 8.0 |
 | [A student's card says when every word of it is underlined](plan_specs/v1/e42-student-web-card-cutting/t15-a-students-card-says-when-every-word-is-underlined.yaml) `v1-e42-t15-a-students-card-says-when-every-word-is-underlined` | Pending | 2 | 3.0 |
 | [The cut worker signs in to Anthropic from AWS with a short-lived token, so no key is stored](plan_specs/v1/e42-student-web-card-cutting/t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key.yaml) `v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key` | Pending | 1 | 6.0 |
+| [Cuts with a card type and cuts without one can each have their own models and settings in prod](plan_specs/v1/e42-student-web-card-cutting/t17-typed-and-untyped-cuts-hold-their-routes-apart.yaml) `v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart` | Blocked | 1 | 6.0 |
+| [The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money](plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml) `v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit` | Pending | 2 | 6.0 |
 
 
 ## V2

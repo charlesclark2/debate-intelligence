@@ -739,9 +739,24 @@ Nothing is left to run. The held-out recording and the coach's ten cards are not
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete, as a recorded miss. Read at `41b300d`. The Goal is Succeeded because both arms were recorded and read once.
+
+* **Ruled:** `card.markup` 2.3.0 is adopted nowhere. Dev stays on 2.2.0 on Sonnet 5.6 with whole sentences, prod stays as it is, and there is no further wording round. The held-out
+  recording and the coach's ten cards are not run. Both faults stay open.
+* **Recomputed from the committed reports, with a program of the PM's own:** every ordinary figure, for today and both arms, longer and shorter cards apart, agrees to three
+  decimals. So do conditions 5, 6 and 7: the mean shares, the cards 20 points above by id, no whole cut and no card lost. The cuts have the same counts in all three.
+* **Conditions 1 to 4 leave out the listed sentences, which needs the cards' text.** The PM did not have it, so those figures are the reader's, whose code was read and whose tests
+  pass. The miss does not rest on them. Nine shorter cards have no listed sentence, and there recall is 0.599 and 0.553. To reach 0.718 over all 13, the other four would need 0.986 on
+  Sonnet 5.6, and more than 1 on Sonnet 5.5. They have 0.57 and 0.61 on the ordinary figures.
+* **By event, on dev,** which the report does not give: LD's underline recall falls from 0.445 to 0.396 and 0.372, PF's from 0.588 to 0.438 and 0.441, and Policy's from 0.675 to 0.504
+  and 0.433. So 2.3.0 would also have hurt the students' candidate where it is weakest.
+* **The merge is right.** v1-e09-t63's three rows and its counts are kept, this task's six are added, and 56 of 81 is the sum. It also merges into today's dev with no conflict.
+* **The six reports hold no card text:** every string in them is a case id, a model, a version, a hash, a source type or a setting. No link and no Mac path.
+* **No pin, route or setting names 2.3.0.** The one check in `debate_cli`, outside the spec's packages, is accepted.
+* **Tests in the PM's container:** all 1,018 under `tests/evals/card_spans`, and the 555 of the changed core and `cut` files, docs and specs.
+* **Left to the pull request's CI:** `tests/smoke` and `bucket_mode`. They must be green before the merge.

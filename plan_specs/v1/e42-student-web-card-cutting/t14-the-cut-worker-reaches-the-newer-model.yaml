@@ -141,7 +141,7 @@ spec:
         check shows that the worker can reach the workspace and that its other permissions
         are as before (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -13,8 +13,12 @@ snapshot as stored, and looks at what was not matched, whatever put the snapshot
 A page is a list of *runs*: the text between two block boundaries, whitespace collapsed as a browser
 collapses it. A row of a data table is one run. Hidden text is skipped, except a hidden element holding
 most of the article, which is a page its own script unhides. So neither use sees a paragraph a page hides
-until its reader clicks, nor words in a picture or a frame. A formula's words are in its run's text
-and are not compared, because the extractor writes a formula its own way.
+until its reader clicks, nor words in a picture or a frame.
+
+A formula and a raised number (:mod:`~debate_core.integrations.page_formulas`) are not compared word by word,
+because each version of the extractor writes them its own way. :func:`_missing_signs` looks for each between
+the words around it, in any form, and names one that is not there. It names one that plain characters cannot
+say, and a raised number that may be a note, whatever is there: a person has to look.
 
 ## Judging a run nothing matched
 
@@ -41,10 +45,12 @@ from __future__ import annotations
 import bisect
 import re
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Final, cast
 
+from debate_core.integrations.formula_text import in_one_form
+from debate_core.integrations.page_formulas import Mark, is_written_formula, mark_number, mark_page
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
 from debate_core.retrieval.extraction import (
     DocumentKind,
@@ -59,6 +65,7 @@ from debate_core.retrieval.passage_check import (
     TextKind,
     Uncheckable,
     align_words,
+    word_places,
     words_of,
 )
 
@@ -74,7 +81,7 @@ _SKIPPED: Final = frozenset(
 _INLINE: Final = frozenset(
     {
         "a", "abbr", "acronym", "b", "bdi", "bdo", "big", "br", "cite", "code", "data", "del", "dfn", "em",
-        "font", "i", "img", "ins", "kbd", "mark", "math", "nobr", "picture", "q", "rb", "rt", "ruby", "s",
+        "font", "i", "img", "ins", "kbd", "mark", "nobr", "picture", "q", "rb", "rt", "ruby", "s",
         "samp", "small", "span", "strike", "strong", "sub", "sup", "time", "tspan", "tt", "u", "var", "wbr",
     }
 )  # fmt: skip
@@ -260,6 +267,17 @@ class Standing(Enum):
     NOT_ARTICLE = auto()
 
 
+@dataclass(frozen=True, slots=True)
+class PlacedMark:
+    """A formula or a raised number, and where it stands in its run."""
+
+    mark: Mark
+    words_before: int
+    beside: tuple[str, str]
+    """The letters and digits it touches. They are not among the run's words: a text may run them into it."""
+    text_before: str
+
+
 @dataclass(slots=True, eq=False)
 class Run:
     """The text between two block boundaries of a page."""
@@ -272,6 +290,9 @@ class Run:
     """How many of its characters are links that leave the page."""
     linked_within: int = 0
     first_word: int = 0
+    marks: list[PlacedMark] = field(default_factory=list[PlacedMark])
+    is_formula: bool = False
+    """Whether a formula is all it says: one on a line of its own, its number beside it or not."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -321,7 +342,7 @@ def _is_hidden(element: HtmlElement) -> bool:
         element.get("hidden") is not None
         or "display:none" in style
         or "visibility:hidden" in style
-        or (element.get("aria-hidden") == "true" and _tag(element) != "math")
+        or element.get("aria-hidden") == "true"
     )
 
 
@@ -359,7 +380,8 @@ def _is_data_table(table: HtmlElement) -> bool:
 class _Reader:
     """Walks a page once and collects its runs."""
 
-    def __init__(self, article_length: int) -> None:
+    def __init__(self, article_length: int, marks: Sequence[Mark]) -> None:
+        self._marks = marks
         self._shell = max(_LEAST_HIDDEN_ARTICLE, article_length // 2)
         self.runs: list[Run] = []
         self._data_tables: dict[HtmlElement, bool] = {}
@@ -368,16 +390,23 @@ class _Reader:
     def _start(self, owner: HtmlElement | None = None) -> None:
         self._pieces: list[str] = []
         self._compared: list[str] = []
+        self._placed: list[Mark] = []
+        self._beside_formulas: list[str] = []
+        self._has_formula = False
         self._owner = owner
         self._away = self._within = 0
 
     def _flush(self, row: HtmlElement | None = None) -> None:
         text = " ".join("".join(self._pieces).split())
-        if text and self._owner is not None:
+        if (text or self._placed) and self._owner is not None:
+            words, marks = _words_and_marks("".join(self._compared), self._placed)
+            beside = "".join(self._beside_formulas)
             self.runs.append(
                 Run(
                     text=text,
-                    words=words_of("".join(self._compared)),
+                    words=words,
+                    marks=marks,
+                    is_formula=self._has_formula and _HAS_A_WORD.search(beside) is None,
                     element=self._owner,
                     row=row,
                     linked_away=self._away,
@@ -392,7 +421,11 @@ class _Reader:
         if text.strip() and self._owner is None:
             self._owner = owner
         self._pieces.append(text)
-        self._compared.append(" " if formula else text)
+        self._compared.append(text)
+        if formula:
+            self._has_formula = True
+        else:
+            self._beside_formulas.append(text)
         if link is not None:
             length = len(" ".join(text.split()))
             if link.startswith("#") or not link:
@@ -415,7 +448,8 @@ class _Reader:
             return
         if tag == "a":
             link = (element.get("href") or "").strip()
-        formula = formula or tag == "math"
+        formula = formula or is_written_formula(element)
+        number = mark_number(element)
         if tag in _INLINE and _is_a_note_inside_a_sentence(element):
             return
         block = _is_block(element, tag)
@@ -430,6 +464,8 @@ class _Reader:
         for child in element:
             self.walk(child, link=link, row=inner, formula=formula)
             self._add(child.tail, element, link, formula)
+        if number is not None:
+            self._add_mark(self._marks[number], element)
         if starts_row:
             self._flush(row=element)
         elif block and row is not None:
@@ -437,6 +473,13 @@ class _Reader:
             self._compared.append(" ")
         elif block:
             self._flush()
+
+    def _add_mark(self, mark: Mark, owner: HtmlElement) -> None:
+        self._owner = self._owner if self._owner is not None else owner
+        self._placed.append(mark)
+        self._pieces.append(mark.shown)
+        self._compared.append(_A_MARK)
+        self._has_formula = self._has_formula or mark.is_formula
 
     def _in_data_table(self, row: HtmlElement) -> bool:
         table = next((above for above in row.iterancestors() if _tag(above) == "table"), None)
@@ -447,9 +490,38 @@ class _Reader:
         return self._data_tables[table]
 
 
-def _runs_of(tree: HtmlElement, article_length: int) -> list[Run]:
+_A_MARK: Final = "\uffff"
+"""Stands for a mark in the compared text. No page's text has it: it is no character."""
+_TOUCHES: Final = re.compile(r"[\w.,]*")
+
+
+def _words_and_marks(compared: str, marks: Sequence[Mark]) -> tuple[list[str], list[PlacedMark]]:
+    """A run's words, and its marks among them, each with the letters and digits it touches."""
+    first, *rest = compared.split(_A_MARK)
+    if not rest:
+        return words_of(first), []
+    words: list[str] = []
+    placed: list[PlacedMark] = []
+    piece, said = first, ""
+    for mark, following in zip(marks, rest, strict=True):
+        touching_end = _TOUCHES.match(piece[::-1])
+        assert touching_end is not None, "it matches nothing at least"
+        before = touching_end.group()[::-1]
+        words += words_of(piece[: len(piece) - len(before)])
+        said += piece
+        after = _TOUCHES.match(following)
+        assert after is not None, "it matches nothing at least"
+        placed.append(PlacedMark(mark, len(words), (before, after.group()), said))
+        said += mark.shown
+        # What stands between two marks touches both, and is no word of the run.
+        piece = following[len(after.group()) :]
+        said += after.group()
+    return words + words_of(piece), placed
+
+
+def _runs_of(tree: HtmlElement, article_length: int, marks: Sequence[Mark]) -> list[Run]:
     body = tree.find("body")
-    reader = _Reader(article_length)
+    reader = _Reader(article_length, marks)
     reader.walk(body if body is not None else tree)
     position = 0
     for run in reader.runs:
@@ -463,9 +535,12 @@ def _runs_of(tree: HtmlElement, article_length: int) -> list[Run]:
 # --------------------------------------------------------------------------------------------
 
 
-def read_page(tree: HtmlElement, kept_text: str) -> PageReading:
-    """`tree`'s runs lined up with `kept_text`, and a judgement of every run it does not hold."""
-    runs = _runs_of(tree, len(kept_text))
+def read_page(tree: HtmlElement, kept_text: str, marks: Sequence[Mark] = ()) -> PageReading:
+    """`tree`'s runs lined up with `kept_text`, and a judgement of every run it does not hold.
+
+    `marks` are :func:`~debate_core.integrations.page_formulas.mark_page`'s, of a tree it has marked.
+    """
+    runs = _runs_of(tree, len(kept_text), marks)
     words = [word for run in runs for word in run.words]
     kept_words = words_of(kept_text)
     aligned = align_words(words, kept_words)
@@ -720,6 +795,8 @@ class _Judge:
             return TextKind.POST
         if run.row is not None:
             return TextKind.TABLE
+        if run.is_formula:
+            return TextKind.FORMULA
         if _HEADINGS.intersection(tags):
             return TextKind.HEADING
         if "blockquote" in tags or self._is_called(_QUOTE_NAME, around):
@@ -780,14 +857,14 @@ class _Judge:
             or self._is_called(_CAPTION_NAME, box)
             or self._is_called(_KEYWORDS_NAME, (*box, run.element))
             or self._is_called(_FOOTNOTE_NAME, box)
-            or not bare
+            or (not bare and not run.is_formula)
             or _NOTICE.fullmatch(bare) is not None
             or (_opens_like_a_button_or_a_pointer(run) and not _reads_as_sentence(run))
             or ("figure" in tags and _CAPTION_START.match(run.text) is not None)
             or _tag(run.element) == "text"  # a label inside a drawing
             or (
-                run.row is None and _HAS_A_WORD.search(run.text) is None
-            )  # a formula's pieces, a rule of dots
+                run.row is None and not run.is_formula and _HAS_A_WORD.search(run.text) is None
+            )  # a rule of dots
             or self._is_the_title(run)
             or self._is_a_note(run)
             or any(map(self._announced, box))
@@ -902,6 +979,8 @@ class _Judge:
         return figure is not None and self._shows_something(figure)
 
     def _is_certain(self, run: Run, box: Sequence[HtmlElement], kind: TextKind) -> bool:
+        if kind is TextKind.FORMULA:
+            return True  # a page may set one, and its number, in a table of one row
         if run.row is None and self._is_in_a_grid(box):
             return False
         if len(run.words) >= _REPEAT_WORDS and len(self._places(run.words)[0]) > _MOST_PLACES:
@@ -921,8 +1000,13 @@ def _reads_as_sentence(run: Run) -> bool:
 
 
 def _opens_like_a_button_or_a_pointer(run: Run) -> bool:
-    return run.row is None and (
-        _POINTER.match(run.text) is not None or _LABEL.fullmatch(_without_signs_around(run.text)) is not None
+    return (
+        run.row is None
+        and not run.is_formula
+        and (
+            _POINTER.match(run.text) is not None
+            or _LABEL.fullmatch(_without_signs_around(run.text)) is not None
+        )
     )
 
 
@@ -1094,7 +1178,7 @@ class PageTextPassageCheck:
             return PassageCheck(uncheckable=Uncheckable.NOT_A_WEB_PAGE)
         except ExtractionError:
             return PassageCheck(uncheckable=Uncheckable.PAGE_UNREADABLE)
-        reading = read_page(tree, text)
+        reading = read_page(tree, text, mark_page(tree))
         before = len(words_of(text[:start]))
         passage = range(before, before + len(words_of(text[start:end])))
         if any(gap.start < passage.stop and passage.start < gap.stop for gap in reading.not_compared):
@@ -1102,15 +1186,23 @@ class PageTextPassageCheck:
         on_page = [at for at, at_kept in reading.matched.items() if at_kept in passage]
         if not on_page or len(on_page) < _LEAST_LINED_UP * len(passage):
             return PassageCheck(uncheckable=Uncheckable.PAGE_DOES_NOT_MATCH)
-        return PassageCheck(missing=tuple(_missing(reading, range(min(on_page), max(on_page) + 1))))
+        signs = _missing_signs(reading, text, passage)
+        return PassageCheck(missing=tuple(_missing(reading, range(min(on_page), max(on_page) + 1), signs)))
 
 
-def _missing(reading: PageReading, passage: range) -> Iterator[MissingText]:
+def _missing(
+    reading: PageReading, passage: range, signs: Mapping[int, Sequence[MissingText]]
+) -> Iterator[MissingText]:
     copies = _Copies(reading)
     for index, run in enumerate(reading.runs):
         if index in reading.kept:
             for words in _unmatched_stretches(reading, run, passage):
                 yield MissingText(TextKind.WORDS, len(words), words[:_LONGEST_OPENING])
+            yield from signs.get(index, ())
+        elif run.is_formula:
+            if index in signs and not copies.is_said(index):
+                copies.say(index)
+                yield from signs[index]
         elif (
             run.first_word in passage
             and index in reading.judged
@@ -1119,6 +1211,65 @@ def _missing(reading: PageReading, passage: range) -> Iterator[MissingText]:
         ):
             copies.say(index)
             yield MissingText(reading.judged[index].kind, len(run.text), run.text[:_LONGEST_OPENING])
+
+
+def _missing_signs(reading: PageReading, text: str, passage: range) -> dict[int, list[MissingText]]:
+    """The formulas and raised numbers the passage lacks or changes, by the run each is in.
+
+    One is there when the kept text between the words around it holds it, in some form. A run the text
+    lacks is named whole, so only one that is nothing but a formula has its marks looked for here.
+    """
+    places = word_places(text)
+    on_page = sorted(reading.matched)
+    looked_to: dict[tuple[int, int], int] = {}
+    missing: dict[int, list[MissingText]] = {}
+    text_before = ""
+    for index, run in enumerate(reading.runs):
+        judged = reading.judged.get(index)
+        if index in reading.kept or (
+            run.is_formula and judged is not None and judged.standing is not Standing.NOT_ARTICLE
+        ):
+            for placed in run.marks:
+                at = bisect.bisect_left(on_page, run.first_word + placed.words_before)
+                before = reading.matched[on_page[at - 1]] if at else -1
+                following = reading.matched[on_page[at]] if at < len(on_page) else len(places)
+                if not _is_inside(passage, before, following):
+                    continue
+                between = (
+                    places[before][1] if before >= 0 else 0,
+                    places[following][0] if following < len(places) else len(text),
+                )
+                found_to = _found_to(placed, in_one_form(text[slice(*between)]), looked_to.get(between, 0))
+                if found_to is not None:
+                    looked_to[between] = found_to
+                    continue
+                kind = TextKind.FORMULA if placed.mark.is_formula else TextKind.RAISED_NUMBER
+                said = " ".join(f"{text_before} {placed.text_before}".split())
+                missing.setdefault(index, []).append(
+                    MissingText(kind, placed.mark.characters, said[-_LONGEST_OPENING:])
+                )
+        text_before = f"{text_before} {run.text}"[-_LONGEST_OPENING:]
+    return missing
+
+
+def _is_inside(passage: range, before: int, following: int) -> bool:
+    """Whether what stands between two kept words is in a passage: both are, or a word between them is."""
+    return (before in passage and following in passage) or (
+        max(before + 1, passage.start) < min(following, passage.stop)
+    )
+
+
+def _found_to(placed: PlacedMark, kept: str, start: int) -> int | None:
+    """Where a mark ends in the kept text beside it, all in one form; None when it is not there."""
+    if placed.mark.written is None:
+        return None
+    before, after = placed.beside
+    for form in (placed.mark.written, *placed.mark.tex, *placed.mark.also):
+        looked_for = in_one_form(before + form + after)
+        at = kept.find(looked_for, start)
+        if at >= 0:
+            return at + len(looked_for)
+    return None
 
 
 def _unmatched_stretches(reading: PageReading, run: Run, passage: range) -> Iterator[str]:

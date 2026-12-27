@@ -1,11 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { loadPages } from '@/lib/content'
+import { loadPages, parsePage } from '@/lib/content'
 
-import { expectBuilt, exportDirectory, exportedPagePath } from './built-export'
+import { expectBuilt, exportDirectory, exportedFiles, exportedPagePath, readExported } from './built-export'
 
 /**
  * The core pages parents need, as the build wrote them (v1-e36-t04 acceptance criterion 1):
@@ -56,6 +56,31 @@ describe('the static export', () => {
     for (const slug of CORE_PAGES) {
       const route = loadPages().find((page) => page.slug === slug)!.route
       expectBuilt(xml, 'sitemap.xml').toContain(`${route}</loc>`)
+    }
+  })
+})
+
+/**
+ * A page with `draft: true` is in the repository and nowhere on the site (v1-e37-t20's page waits
+ * this way until it is true). Read from the front matter of every page file, so the check holds for
+ * whichever pages are drafts and says the opposite the day the line is taken out.
+ */
+describe('a draft page', () => {
+  const pages = readdirSync(join(process.cwd(), 'content/pages'))
+    .filter((entry) => entry.endsWith('.md'))
+    .map((entry) => parsePage(entry.replace(/\.md$/, ''), entry, readFileSync(join(process.cwd(), 'content/pages', entry), 'utf8')))
+
+  it('is not exported, and every other page is', () => {
+    expect(pages.filter((page) => existsSync(exportedPagePath(page.slug)) === page.draft).map((page) => page.slug)).toEqual([])
+  })
+
+  it('is named in no exported file, the footers and the sitemap included', () => {
+    for (const page of pages.filter(({ draft }) => draft)) {
+      for (const path of exportedFiles()) {
+        const text = readExported(path)
+        expectBuilt(text, `${path}, for the draft ${page.slug}`).notToContain(page.route.slice(0, -1))
+        expectBuilt(text, `${path}, for the draft ${page.slug}`).notToContain(page.title)
+      }
     }
   })
 })

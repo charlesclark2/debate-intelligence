@@ -505,5 +505,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e37-t20-a-page-on-students-and-ai
+    - id: t21
+      kind: Task
+      name: 'The Debater login link''s setting is saved in the repository, and a command can still override it'
+      description: >-
+        A switch in the site's settings file says whether the footer has the Debater login link,
+        and SITE_DEBATER_LOGIN on a command still wins, on or off.
+      inputs:
+        specRef: plan_specs/v1/e37-calendar-and-announcements/t21-the-debater-login-links-setting-is-saved-in-the-repository.yaml
+        goalRef: v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository
+      dependsOn:
+      - t19
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository
 status:
   phase: Pending

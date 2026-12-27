@@ -418,7 +418,8 @@ publish.
 **The run's image first, then the seed.** The stage reads `topics.yaml` and the taxonomies its image
 carries, not this checkout's. The image applied on 2026-12-25, `v1.2.0-dev.7`, still had hsld26 on de-extinction
 through 2026-12-31, so with a seeded bucket it could have published the week of 2026-12-29 as de-extinction.
-`v1.2.0-dev.42`, applied on 2026-12-26 before the seed, has the military AI topic. After any change to a topic's dates or a taxonomy,
+`v1.2.0-dev.42`, applied on 2026-12-26 before the seed, has the military AI topic, and so has `v1.2.0-dev.56`, applied
+later that day, which also says what each position argues (`v1-e32-t69`). After any change to a topic's dates or a taxonomy,
 [a new image](caselist-cloud-run.md#a-new-image-later) is applied before the first Wednesday it matters for.
 
 First the seed's dry run, which writes nothing:

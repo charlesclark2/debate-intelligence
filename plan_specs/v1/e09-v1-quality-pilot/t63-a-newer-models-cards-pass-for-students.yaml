@@ -151,7 +151,7 @@ spec:
         The report gives the cost of a card, repairs included, and the dearest card's worst
         case, for v1-e42-t11's check of the $0.75 a cut.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

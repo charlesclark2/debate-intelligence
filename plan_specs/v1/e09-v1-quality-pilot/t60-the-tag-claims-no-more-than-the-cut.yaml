@@ -61,7 +61,8 @@ spec:
     changes. It adds no prompt and no call, and touches no pin or route, so it may merge at any
     time, on its own. The report says how often it would show: 31 of 81 of dev's saved answers
     and 9 of 81 of prod's. What a "tangential" answer does is v1-e09-t70's, and its ruling goes
-    first.
+    first. (Ruled 2026-12-26: it makes no card, so v1-e09-t70 takes the note's "tangential"
+    sentence and value out. The note for partial stays.)
     **Part 3, only on a new ruling from the PM: the question that mends tags.** It is asked once
     the cut is settled and before card.markup, sees only the cut, the need and the tag, and
     answers with the tag as it is or a narrower one of at most 20 words. The proposal's draft
@@ -73,7 +74,7 @@ spec:
     more than 0.01, with the changed cards' own figures beside it and dev's state measured again
     first with v1-e09-t58's second question on. (5) One second try in all, named beforehand. (6)
     A program opens dev answers only, by a dev card's own request key.
-    **If it is built, it comes after v1-e09-t63,** whose candidate does not name it. The setting
+    **If it is built, it comes after v1-e09-t78** (v1-e09-t63 missed), whose candidate does not name it. The setting
     is off by default. Before students get checked tags, one later report reads held-out a
     second time, under a rule fixed beforehand. It is recorded once, and a miss keeps the step
     out of prod with no second try.

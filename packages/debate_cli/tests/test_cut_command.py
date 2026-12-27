@@ -502,13 +502,18 @@ def test_text_that_is_the_articles_is_said_to_be_left_out_with_how_much_of_each_
             MissingText(TextKind.HEADING, 5, "Costs"),
             MissingText(TextKind.TABLE, 40, "North 4.2"),
             MissingText(TextKind.TABLE, 30, "South 9.6"),
+            MissingText(TextKind.FORMULA, 6, "By the state's own count, each of the oldest walls would cost"),
+            MissingText(TextKind.RAISED_NUMBER, 1, "a rise of 1.05"),
         )
     )
     monkeypatch.setattr(PageTextPassageCheck, "check", lambda *_, **__: lacking)
 
     assert (
         "This card leaves out part of the article between its first and last words. The page has 3 pieces of "
-        "text there that the card lacks, 75 characters (a table: 70, a heading: 5). The first starts “Costs”."
+        "text there that the card lacks, 75 characters (a table: 70, a heading: 5). The first starts "
+        "“Costs”. The page has 1 formula and 1 raised number inside this passage that the card leaves out or "
+        "may show wrongly, such as 104 for 10 to the 4th power. The first comes after “count, each of the "
+        "oldest walls would cost”. Do not read this card in a round"
     ) in shown(cut_news(out))
 
 
@@ -1225,6 +1230,24 @@ def test_whole_sentences_with_a_markup_version_that_names_none_is_refused_before
     assert error["code"] == "CONFIGURATION_ERROR"
     assert "models.card_markup_whole_sentences" in error["message"]
     assert "card.markup@1.3.0" in error["message"]
+    assert (router.calls, seams.transport.requested) == ([], [])
+
+
+def test_a_markup_version_written_for_whole_sentences_is_refused_with_them_off_before_any_fetch_or_call(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1-e09-t54: card.markup 2.3.0 tells the model that code underlines each sentence it names whole."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "2.3.0")
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_WHOLE_SENTENCES", "false")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    error = envelope(result)["error"]
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_markup_whole_sentences" in error["message"]
+    assert "card.markup@2.3.0" in error["message"]
     assert (router.calls, seams.transport.requested) == ([], [])
 
 

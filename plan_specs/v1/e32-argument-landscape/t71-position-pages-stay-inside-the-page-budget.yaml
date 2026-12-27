@@ -48,6 +48,11 @@ spec:
     **Beside v1-e39-t39.** Both change `pages.py` and `landscape_pages.py`, so their builds do
     not run at the same time, and this one goes first. That task's proposal may be written
     meanwhile.
+    (PM amendment, 2026-12-27.) **Beside the redesign.** v1-e39-t40's first pull request, the
+    shared frame, goes before this task, with one exception. If the weekly run of 2026-12-30
+    puts policy's heaviest page over the budget and that pull request is not on dev, this task
+    goes first and v1-e39-t40 syncs after it. The coach wants the landscape report ready on prod
+    before any student gets cutting, and ready means every page inside the budget (v1-e42-t06).
   priority: 2
   constraints:
     packages:

@@ -432,6 +432,7 @@ LONG_PAGES: Final = {
         f'<div class="{"abc def " * 2000}">{"<p>One small thing was said.</p>" * 5000}</div>',
         (),
     ),
+    "raised numbers by the thousand": (f"<p>{'It grew 1.05<sup>8</sup> times. ' * 4000}</p>", ()),
     "words that repeat, with others among them": (
         f"<p>{'yes no yes <span>perhaps</span> maybe ' * 400}</p>",
         ("yes no yes maybe " * 400,),

@@ -1,0 +1,119 @@
+# TASK v1-e09-t81-whether-underlining-can-get-better-is-measured - Whether underlining can still get better is measured on the longer cuts, starting with a free count
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t81-whether-underlining-can-get-better-is-measured
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Whether underlining can still get better is measured on the longer cuts, starting with a free count"
+spec:
+  # Filed by the PM, 2026-12-27, from the review of v1-e09-t54.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** v1-e09-t54 is closed as a
+    recorded miss. Its new wording dropped half of the wrong sentences and a quarter of the
+    right ones, and found at most 4 of the 70 that were missed on longer cards. Heavy
+    underlining and missed underlining were one trade there, and wording only moved along it.
+    card.markup stays 2.2.0 on Sonnet 5.6 at medium effort, with whole sentences and the second
+    question.
+    **The cut comes first.** On dev's longer cards the tool's cut holds 72% of the coach's
+    underlining, and on LD cards 74%. No underlining can win back the rest. So this task starts
+    only when a new card.select version from v1-e09-t61 is on dev, and it measures on that
+    version's cuts. If v1-e09-t61 finds no version that helps, the PM says whether this task
+    still makes sense.
+    **Step 1, a free count.** From the three saved samples of each card: the precision and
+    recall if a sentence were underlined only when two of the three answers mark it. It makes no
+    model call. The proposal says beforehand what gain would count. If there is none, asking the
+    model several times is ruled out.
+    **Step 2, at most one recording.** Today's wording, 2.2.0, on Sonnet 5.6 at effort high. The
+    committed reports hold no card.markup recording above medium, which the session checks
+    first. The pass rule is committed before the recording. The proposal gives its cost by the
+    budget guard, and the operator records on the PM's go. The rule reads longer and shorter
+    cards, and LD, apart, and counts the cuts that have every word underlined.
+    **Step 3, how far the score can go.** The coach marks about eight dev cards a second time
+    without seeing the first marks, about 45 minutes. That shows how much two honest readings
+    differ, and so what score is the most to hope for. It does not happen before students are
+    cutting, and the coach says when. The new marks never change a golden card.
+    **When.** Students' cutting does not wait for this task, and neither does v1-e09-t78.
+    Highlighting is not part of it.
+  priority: 3
+  constraints:
+    packages:
+      - tests/evals
+      - scripts
+      - prompts/card
+      - config
+      - docs/data
+      - docs/evals
+    forbidden:
+      - "A recording before its pass rule is committed"
+      - "A held-out card read or recorded"
+      - "A second recording in this task"
+      - "A golden card's marks changed"
+      - "The first marks shown to the coach before the second marking"
+      - "A sentence of a card underlined in full only because no choice was made"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t54-the-next-card-markup-chooses-on-every-card
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the free count, what gain would count, the recording's pass rule and
+        cost, and the plan for the second marking, and the PM rules before any recording.
+    - id: ac2
+      description: >-
+        The free count can be run again from the saved answers with no model call, and its
+        result is recorded for longer cards, shorter cards and LD.
+    - id: ac3
+      description: >-
+        The recording, if it is ruled in, is read once against its committed rule (operator
+        records), and any move of dev waits for the PM's ruling.
+    - id: ac4
+      description: >-
+        The coach's second marking of about eight dev cards is recorded as figures, with how
+        much the two readings differ (coach).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t81-whether-underlining-can-get-better-is-measured-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A free count over saved answers, then at most one recording at high effort, then a second
+    marking by the coach, say whether underlining has room to improve.
+  goalRef:
+    name: v1-e09-t81-whether-underlining-can-get-better-is-measured
+  graph:
+    nodes:
+      - id: whether-underlining-can-get-better
+        kind: Task
+        name: Room in underlining
+        description: >-
+          A free count over saved answers, then at most one recording at high effort, then a
+          second marking by the coach, say whether underlining has room to improve.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Room in underlining checks pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, -k, markup]
+status:
+  phase: Pending

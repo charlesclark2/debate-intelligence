@@ -25,7 +25,7 @@ are `v1-e39-t06`'s; the landscape pages are `v1-e39-t17`'s.
 | `copy_card` | Copy card's HTML and text, from a fixed table of emphasis, colour and size styles |
 | `cookies` | the AES-GCM `__Host-` cookies and what each holds |
 | `configuration` | the environment variables, and the cookie keys (the placeholder is refused) |
-| `pages`, `templates/`, `static/` | server-rendered pages, the one first-party script and the one stylesheet |
+| `pages`, `templates/`, `static/` | server-rendered pages, the one first-party script and the one stylesheet (both served without their comments), and the team's logo |
 | `container` | the composition root: Parameter Store, Cognito, the audit log and the search index holder, and uvicorn's app factory |
 
 The rules (lifetimes, who gets a session, the account changes) are in

@@ -1,9 +1,10 @@
-"""Every card already cut whose page says more between its first and last words than the card does.
+"""Every card already cut whose page says more, or something else, between its first and last words.
 
 `v1-e09-t44`, for the coach. A card cut before the extractor kept boxed text may go past a story, a table
-or a heading with no mark. This reads one local store, runs the check `debate-research cut` runs
-(`debate_core.integrations.page_blocks`) over every card in it, and writes the ones that lack text, those
-lacking the most first, then the ones that could not be checked. To fix a card, cut it again.
+or a heading with no mark, and one cut before it kept formulas (`v1-e09-t75`) may have lost one, or have
+104 where its page has 10 to the 4th power. This reads one local store, runs the check `debate-research
+cut` runs (`debate_core.integrations.page_blocks`) over every card in it, and writes the ones that lack
+text, those lacking the most first, then the ones that could not be checked. To fix a card, cut it again.
 
 It asks no site and no model, and changes nothing in the store: the database is opened read-only, and
 each snapshot is loaded by the platform's own reader, which checks its hashes. The list holds the team's
@@ -75,8 +76,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     _write_privately(output, _listed(lacking, unchecked))
     whole = len(checked) - len(lacking) - len(unchecked)
     print(
-        f"{len(checked)} cards: {len(lacking)} lack text, {len(unchecked)} could not be checked, "
-        f"{whole} {'lacks' if whole == 1 else 'lack'} nothing"
+        f"{len(checked)} cards: {len(lacking)} lack text or may show it wrongly, "
+        f"{len(unchecked)} could not be checked, {whole} {'lacks' if whole == 1 else 'lack'} nothing"
     )
     print(f"list: {output}")
     return 0
@@ -114,19 +115,21 @@ def _listed(lacking: Sequence[CheckedCard], unchecked: Sequence[CheckedCard]) ->
     lines = [
         "# Cards that leave out part of their article",
         "",
-        "Each of these goes past text its page shows between the card's first and last words. Do not read",
-        "one in a round until you have looked at the page. To fix it, cut it again. Those missing the most",
-        "come first.",
+        "Each of these goes past text its page shows between the card's first and last words, or may show a",
+        "formula or a raised number wrongly, such as 104 for 10 to the 4th power. Do not read one in a round",
+        "until you have looked at the page. To fix it, cut it again. Those missing the most come first.",
     ]
     for number, one in enumerate(lacking, start=1):
-        counts = one.check.counted()
-        kinds = ", ".join(f"{count.kind.in_words} ({count.characters})" for count in counts.missing)
-        lines += [
-            "",
-            f"## {number}. {one.card.tag}",
-            "",
-            f"* Missing {counts.characters} characters: {kinds}",
-        ]
+        counts = one.check.counted().missing
+        words = [count for count in counts if not count.kind.is_a_sign]
+        signs = [count for count in counts if count.kind.is_a_sign]
+        lines += ["", f"## {number}. {one.card.tag}", ""]
+        if words:
+            kinds = ", ".join(f"{count.kind.in_words} ({count.characters})" for count in words)
+            lines.append(f"* Missing {sum(count.characters for count in words)} characters: {kinds}")
+        if signs:
+            kinds = ", ".join(f"{count.kind.in_words} ({count.pieces})" for count in signs)
+            lines.append(f"* Left out or may be wrong: {kinds}")
         lines += _where(one)
     lines += ["", "# Cards that could not be checked", "", "Nothing is known against these, or for them."]
     for one in unchecked:

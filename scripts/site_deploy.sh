@@ -26,6 +26,10 @@
 # Both are overridable (SITE_TERRAFORM_PROFILE, SITE_PUBLISHER_PROFILE) so that an environment
 # whose state a maintainer cannot read can fall back to debate-admin without editing this file.
 #
+# SITE_DEBATER_LOGIN=on puts the Debater login link to the tub in the footer of every page of this
+# build, and a deploy without it takes the link off again (v1-e37-t19; "The Debater login link" in
+# the runbook says when). The last lines of a deploy say which it was.
+#
 # What it does, in order:
 #
 #   1. checks the tools it needs are on PATH;
@@ -83,6 +87,8 @@ Environment:
   SITE_TERRAFORM_PROFILE   AWS profile for `terraform output`   (default: debate-<env>)
   SITE_PUBLISHER_PROFILE   AWS profile for the sync and the invalidation
                            (default: debate-<env>-site)
+  SITE_DEBATER_LOGIN       on puts the Debater login link in the footer of every page
+                           (default: off, which takes it off a site that has it)
 USAGE
 }
 
@@ -128,6 +134,14 @@ done
 terraform_profile="${SITE_TERRAFORM_PROFILE:-debate-${environment}}"
 publisher_profile="${SITE_PUBLISHER_PROFILE:-debate-${environment}-site}"
 terraform_dir="${REPO_ROOT}/infrastructure/envs/${environment}"
+
+# The build reads anything but `on` as off, so a misspelling would quietly deploy without the link.
+debater_login="${SITE_DEBATER_LOGIN:-off}"
+case "${debater_login}" in
+  on) debater_login_says="Debater login link: on. It is in the footer of every page." ;;
+  off) debater_login_says="Debater login link: off. No page of this build has it." ;;
+  *) fail "SITE_DEBATER_LOGIN is '${debater_login}'. Write on or off, or leave it unset for off." ;;
+esac
 
 # --- The tools this needs ---------------------------------------------------------------------
 #
@@ -222,7 +236,8 @@ echo "site url:     ${site_url}"
 
 step "Building site/ for ${environment} (SITE_ENV=${environment}, SITE_URL=${site_url})"
 
-SITE_ENV="${environment}" SITE_URL="${site_url}" pnpm --dir "${SITE_DIR}" build \
+SITE_ENV="${environment}" SITE_URL="${site_url}" SITE_DEBATER_LOGIN="${debater_login}" \
+  pnpm --dir "${SITE_DIR}" build \
   || fail "the ${environment} build failed. Nothing has been uploaded."
 
 [ -f "${EXPORT_DIR}/index.html" ] || fail "${EXPORT_DIR}/index.html is missing after the build."
@@ -319,6 +334,7 @@ if [ "${dry_run}" = true ]; then
   echo "dry run, not running: aws cloudfront create-invalidation --distribution-id ${distribution_id} --paths /*"
   echo
   echo "Dry run complete. The ${environment} build is clean and nothing was uploaded."
+  echo "${debater_login_says}"
   exit 0
 fi
 
@@ -342,5 +358,6 @@ AWS_PROFILE="${publisher_profile}" aws cloudfront wait invalidation-completed \
 
 echo
 echo "Deployed ${commit_sha} to ${environment}: ${site_url}"
+echo "${debater_login_says}"
 echo "Now smoke-check it:"
 echo "  uv run scripts/site_smoke.py --env ${environment} --url ${site_url} --expect-sha ${commit_sha}"

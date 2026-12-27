@@ -68,6 +68,11 @@ _NOT_IN_A_ROUND: Final = "Do not read this card in a round until you have checke
 _OPENING_WORDS: Final = 8
 """How many of a missing text's words a note shows, for a person to find its place on the page."""
 
+_SIGNS: Final = {
+    TextKind.FORMULA: ("formula", "formulas"),
+    TextKind.RAISED_NUMBER: ("raised number", "raised numbers"),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class CardNote:
@@ -230,17 +235,39 @@ def _passage_note(check: PassageCheck) -> CardNote:
             f"This card could not be compared with its article: {check.uncheckable.in_words}. It may leave "
             f"out part of the article between its first and last words. {_NOT_IN_A_ROUND}",
         )
-    counts = check.counted()
-    pieces = sum(count.pieces for count in counts.missing)
-    kinds = ", ".join(f"{count.kind.in_words}: {count.characters}" for count in counts.missing)
-    unsure = all(count.kind is TextKind.UNCLEAR for count in counts.missing)
-    return CardNote(
-        "Left out",
+    said = [*_of_text_left_out(check), *_of_formulas(check), _NOT_IN_A_ROUND]
+    return CardNote("Left out", " ".join(said))
+
+
+def _of_text_left_out(check: PassageCheck) -> list[str]:
+    missing = [stretch for stretch in check.missing if not stretch.kind.is_a_sign]
+    if not missing:
+        return []
+    counts = [count for count in check.counted().missing if not count.kind.is_a_sign]
+    kinds = ", ".join(f"{count.kind.in_words}: {count.characters}" for count in counts)
+    unsure = all(count.kind is TextKind.UNCLEAR for count in counts)
+    return [
         f"This card {'may leave' if unsure else 'leaves'} out part of the article between its first and last "
-        f"words. The page has {pieces} {'piece' if pieces == 1 else 'pieces'} of text there that the card "
-        f"lacks, {counts.characters} characters ({kinds}). The first starts "
-        f"\u201c{_first_words(check.missing[0])}\u201d. {_NOT_IN_A_ROUND}",
+        f"words. The page has {len(missing)} {'piece' if len(missing) == 1 else 'pieces'} of text there that "
+        f"the card lacks, {sum(count.characters for count in counts)} characters ({kinds}). The first starts "
+        f"\u201c{_first_words(missing[0])}\u201d."
+    ]
+
+
+def _of_formulas(check: PassageCheck) -> list[str]:
+    signs = [stretch for stretch in check.missing if stretch.kind.is_a_sign]
+    if not signs:
+        return []
+    kinds = " and ".join(
+        f"{count.pieces} {_SIGNS[count.kind][count.pieces != 1]}"
+        for count in check.counted().missing
+        if count.kind.is_a_sign
     )
+    before = " ".join(on_one_line(signs[0].opening).split()[-_OPENING_WORDS:])
+    return [
+        f"The page has {kinds} inside this passage that the card leaves out or may show wrongly, such as 104 "
+        f"for 10 to the 4th power. The first comes after \u201c{before}\u201d."
+    ]
 
 
 def _first_words(missing: MissingText) -> str:

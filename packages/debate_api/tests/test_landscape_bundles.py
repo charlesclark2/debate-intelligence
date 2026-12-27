@@ -290,7 +290,11 @@ def test_raw_html_in_a_bundle_is_escaped_never_markup(
         assert re.findall(r"<script\b[^>]*>", text) == [
             f'<script src="{world.app.state.pilot.app_script.path}" defer>'
         ]
-        assert "<img" not in text and "<b " not in text
+        # The one image is the header's logo (v1-e39-t40), matched whole: none comes from the bundle.
+        assert re.findall(r"<img\b[^>]*>", text) == [
+            f'<img src="{world.app.state.pilot.logo.path}" width="74" height="44" alt="Whitefish Bay Debate">'
+        ]
+        assert "<b " not in text
         assert re.search(r"\son[a-z]+=", "".join(re.findall(r"<[a-zA-Z][^>]*>", text))) is None
     world.services.search_index.close()
 

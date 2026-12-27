@@ -157,9 +157,20 @@ None. There is nothing to record. The web's worker has this once it is deployed 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete. Read at `0781d99`, and tried joined with dev `e9f35470`. All five criteria pass.
+
+* **The three rules do what the spec asks.** A name in the `<title>` counts as verified only when the page's own header or copyright line gives the same one. The revision's date is used only when it stands beside the first publication the metadata states. A garbled title gives way only when `og:title` is exactly the heading.
+* **The report's three points are ruled on.**
+  1. A title garbled with `â€™` stays as it is, and that is right: ac4 says a differing letter changes nothing. I tried it. The title stays garbled, and nothing is verified that should not be. The fault this part was filed for has other marks, `«` and `»` where the apostrophes belong. Those are no letters, and a made-up page of that shape now gets its heading. Mending letter garbling is not part of this task.
+  2. A name only the header or the copyright line gives counts only when it calls itself an encyclopedia. Accepted. It is unverified either way.
+  3. A single word in brackets in the title alone is not taken unless it ends in "pedia". Accepted.
+* **Tests.** 9,485 passed on the joined code: core retrieval, domain and evidence, the application tests that touch cites, the cite evals, and the spec and document tests. One failed, `test_a_bundle_holds_the_manifests_and_a_compacted_database_and_nothing_else`, which fails the same way on dev in the PM's container and is not this branch's. 237 others hit setup errors while that machine was busy, and all of their files passed when run again (368 tests). I broke the code eight ways and each was caught.
+* **The one unnamed failure does not block.** The worktree's pytest cache lists three slow tests in `tests/integration/test_e2e_research.py`. They passed three times out of three on the joined code, and on dev. The pull request's CI runs the whole selection and must be green.
+* **I did not repeat the session's replay** of the 43 cards or its reading of the 247 stored sources, which are on the operator's Mac.
+* **Nothing private** is in the diff or the commit messages.
+* **After the merge:** the web cites this way only once its cut worker is deployed from a build that holds this.

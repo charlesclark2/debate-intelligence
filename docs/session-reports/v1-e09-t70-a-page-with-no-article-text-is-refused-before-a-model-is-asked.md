@@ -314,9 +314,19 @@ Before each merge the branch syncs with dev. v1-e09-t21 changes the same extract
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted as a partial merge, read at `3fb5ab7f`. The phase stays InProgress with ac5 open: the coach's free check on the real page, and the deploys with the tub first.
+
+* **Built as ruled.** The coach's two answers are in: an abstract of 500 characters or more is still a card, with the note, and the web has version B's words. Another reason for a refusal wins over the PDF reason, only a page with a PDF loses words, pasted text is never judged, and the 500-character minimum is unchanged. A tangential answer ends before underlining. Partial and direct are as before.
+* **The deviations are fine.** Matching help more narrowly than drafted is the safer side. The note inside `passage_check` is safe for an older tub, which ignores it.
+* **Joined with dev at `6d32eec8`, which holds `v1-e42-t14`.** The PM made that merge. The conflicts were the two the report names, `record.py` and `test_cut_job_record.py`, and all four outcomes stay. `docs/runbooks/cut-worker.md` now names this task's two outcomes in `v1-e42-t14`'s step, so the third operator follow-up is done.
+* **Tests on the joined code, in the PM's container:** 8,882 of the core, worker, command and page tests passed, and 3,301 of the evals, specs, docs, architecture and tub tests. Two failed, `test_a_bundle_holds_the_manifests_and_a_compacted_database_and_nothing_else` and `test_a_run_that_cannot_write_its_digest_marks_nothing_seen`. Both fail the same way there on dev without this branch. Types, imports, links, specs and schemas pass. The browser tests, `tests/smoke` and `bucket_mode` were not run and are the pull request's CI.
+* **Tried by the PM on ten more made-up pages,** with and without a declared PDF. Six shapes of the common journal page were refused both ways, and a long article beside its PDF was read. Three limits, none a reason to hold the merge:
+  * A page that loads its PDF only by script, or only links to it, and declares none in its tags is still read as an article.
+  * Help text padded with about 500 characters of other site text, such as sign-in and license lines, still passes.
+  * So the coach's page may not be caught. **The free check decides that, and no student is given cutting before it passes.**
+* **Not checked by the PM:** the counts over the 271 stored pages, which are on the coach's Mac, and the 24 replayed reports.

@@ -1,4 +1,4 @@
-<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the student's delete, which commit is deployed, a trial cut in dev, later deploys and rollback -->
+<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the student's delete, the Anthropic key and its check, which commit is deployed, a trial cut in dev, later deploys and rollback -->
 # Runbook: the tub's cut worker
 
 **No step here redeploys the tub's own function, `debate-<env>-tub`.** `dev` carries the search index's
@@ -41,7 +41,7 @@ Turn it off after.
 |---|---|---|
 | Function, image repository, role, job table, log group (30 days) | `debate-dev-tub-cut` | `debate-prod-tub-cut` |
 | Result bucket, emptied after seven days | `debate-dev-tub-cuts-a7508de8` | `debate-prod-tub-cuts-a7508de8` |
-| Provider keys | `/debate-dev-tub-cut/openalex-key`, `/debate-dev-tub-cut/api-data-gov-key` | `/debate-prod-tub-cut/openalex-key`, `/debate-prod-tub-cut/api-data-gov-key` |
+| Provider keys, under `/debate-<env>-tub-cut/` | `openalex-key`, `api-data-gov-key` and, from `v1-e42-t14`, `anthropic-key` | The same three |
 | Deployed with | `debate-dev-tub-deployer` | `debate-prod-tub-deployer` |
 
 Terraform makes everything but the function first, because a function needs an image and an image needs a
@@ -62,6 +62,7 @@ repository. The deploy script pushes the image, and a second apply creates the f
 | [Prod](#prod) | The same seven steps, after the promotion, from a `main` worktree | |
 | [The coach's cutting permissions](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) | Later, once each in dev and prod: one plan the PM reads, its apply and its read-back | `debate-admin`, then `debate-<env>-tub-accounts` |
 | [The student's delete](#the-students-delete-v1-e42-t04) | Later, once in dev: one plan the PM reads, its apply and its read-back. Prod gets it with the row above | `debate-admin` |
+| [The Anthropic key](#the-anthropic-key-v1-e42-t14) | Later, once each in dev and prod: one plan the PM reads, its apply, the spending limits, the key and its check | `debate-admin`, the coach in the Claude Console, then `debate-<env>-tub-deployer` |
 | [Which commit is deployed](#which-commit-the-deployed-worker-is-from) | Before cutting is turned on, every time | `debate-admin` |
 | [A trial cut in dev](#a-trial-cut-in-dev) | The coach cuts one card, turns cutting off, and deletes it | the coach, `debate-admin` |
 
@@ -120,6 +121,9 @@ update module.evidence_search.aws_ssoadmin_permission_set.deployer[0]: descripti
 update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.deployer[0]: inline_policy
 ```
 
+Both environments were built from these lines in December 2026. A new one, built after `v1-e42-t14`, has the third
+key's too, `create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]`, and says `18 to add`.
+
 **Send the PM those lines and the file `/tmp/cut-worker-dev-plan.txt`, and wait for the PM's word.** The
 file is the whole plan, with both roles' policies written out. It holds your account id and no key.
 
@@ -151,7 +155,9 @@ key without showing it, and passes it through a file only you can read, which it
 on a command line or in your shell history. **Never paste a key into a chat, a report or a file in the
 repository.**
 
-Paste this first. It prints nothing.
+Paste this first. It prints nothing. [The Anthropic key](#the-anthropic-key-v1-e42-t14) is stored with it too, in its own
+section and after its spending limit is set. For that key it also refuses one that is not a Claude Console key, and the
+one your own command line uses.
 
 **Operator command** (expected runtime seconds)
 Where: your Mac, anywhere
@@ -165,8 +171,19 @@ store_cut_worker_key() {
   case "$key" in
     "" | *[[:space:]]* | *placeholder*) echo "STOP: that is empty, has a space in it, or is the placeholder. Nothing was stored."; return 1 ;;
   esac
+  if [ "$2" = anthropic-key ]; then
+    case "$key" in
+      sk-ant-*) ;;
+      *) echo "STOP: a Claude Console key starts with sk-ant-, and that does not. Nothing was stored."; return 1 ;;
+    esac
+  fi
   key_file=$(mktemp) && printf '%s' "$key" > "$key_file"
   unset key
+  if [ "$2" = anthropic-key ] && grep -qFf "$key_file" ~/.debate-research/dev.env ~/.debate-research/prod.env 2> /dev/null; then
+    rm -f "$key_file"
+    echo "STOP: that is the command line's key, from ~/.debate-research. The worker has one of its own. Nothing was stored."
+    return 1
+  fi
   aws ssm put-parameter --profile debate-admin --region us-east-1 --name "$parameter" \
     --type SecureString --overwrite --value "file://${key_file}" --query Version --output text
   rm -f "$key_file"
@@ -199,8 +216,8 @@ done
 Success looks like two lines, each with the parameter's name, `2`, `False` (it is not the placeholder) and
 the key's length. Check each length against the key you were given.
 
-The worker runs without a key too. OpenAlex then allows fewer searches, and GovInfo is not asked. **To
-change a key later**, repeat this step. The worker reads both at the start of every job, so there is
+The worker runs without these two keys. OpenAlex then allows fewer searches, and GovInfo is not asked. **To
+change a key later**, repeat this step. The worker reads them at the start of every job, so there is
 nothing to deploy.
 
 ## Step 4 — Build and push the image
@@ -312,13 +329,14 @@ first hour.
 
 ```text
 2048 900 arm64 Successful
-TUB_AUDIT_LOG_GROUP, TUB_CUT_API_DATA_GOV_KEY_PARAMETER, TUB_CUT_FILES_ROOT, TUB_CUT_OPENALEX_KEY_PARAMETER, TUB_CUT_RESULT_BUCKET, TUB_CUT_TABLE
+TUB_AUDIT_LOG_GROUP, TUB_CUT_ANTHROPIC_KEY_PARAMETER, TUB_CUT_API_DATA_GOV_KEY_PARAMETER, TUB_CUT_FILES_ROOT, TUB_CUT_OPENALEX_KEY_PARAMETER, TUB_CUT_RESULT_BUCKET, TUB_CUT_TABLE
 3
 0 600
 owner-created-at ACTIVE KEYS_ONLY owner, created_at
 expires_at ENABLED
 ```
-A name starting `DEBATE_` in the second line is wrong: stop, and tell the PM.
+`TUB_CUT_ANTHROPIC_KEY_PARAMETER` is there once [the Anthropic key's apply](#the-anthropic-key-v1-e42-t14) is done. A name
+starting `DEBATE_` in the second line is wrong: stop, and tell the PM.
 
 **The two roles**, by IAM's simulator, which performs no action.
 
@@ -577,8 +595,12 @@ that is the way to stop an account in the meantime. `list` shows nobody with cut
 Paste each block once in a new terminal. They print nothing and do nothing.
 
 The first makes the plan. The saved plan holds secrets in the clear, so only your user can read it. Its JSON is
-read from a pipe and is never a file. If the plan is not exactly the one expected, or you interrupt it, the
+read from a pipe and is never a file. If the plan is not exactly one that is expected, or you interrupt it, the
 saved plan is deleted.
+
+**What it expects, since `v1-e42-t14`.** In dev, where these permissions are applied, the
+[Anthropic key](#the-anthropic-key-v1-e42-t14)'s three changes. In prod, one of two lists: these permissions' five and the
+key's three together, or the key's three alone when the permissions were applied before. It refuses anything else.
 
 **Operator command** (expected runtime seconds)
 Where: your Mac, the terminal the blocks below use
@@ -598,6 +620,7 @@ cutting_access_plan() (
   if env | grep -qE '^(DEBATE_|TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS)'; then echo "STOP: a DEBATE_ or Terraform override is set in this shell"; exit 1; fi
   if [ "$1" = prod ] && [ "$(git branch --show-current)" != main ]; then echo "STOP: prod is planned from a main worktree"; exit 1; fi
   if ! grep -q '"aws_cognito_user_group" "card_cutting"' infrastructure/modules/evidence_search/user_pool.tf; then echo "STOP: this checkout does not hold v1-e42-t09"; exit 1; fi
+  if ! grep -q '"anthropic-key"' infrastructure/modules/tub_cut/parameters.tf; then echo "STOP: this checkout does not hold v1-e42-t14"; exit 1; fi
   if ! grep -qE '^ +value_wo_version += 1$' infrastructure/modules/evidence_search/parameters.tf; then echo "STOP: this checkout is older than v1-e39-t38, and an apply from it would write over the cookie keys"; exit 1; fi
   if [ "$(grep -c -E 'evidence_search_(deployer|accounts)_user_names' "${root}/owner.auto.tfvars")" != 2 ]; then echo "STOP: owner.auto.tfvars lacks the tub's two lines"; exit 1; fi
   if [ "$(grep -cE '^tub_cut_image_digest += "sha256:[0-9a-f]{64}"$' "${root}/owner.auto.tfvars")" != 1 ]; then echo "STOP: owner.auto.tfvars does not hold the cut worker's digest line once"; exit 1; fi
@@ -607,14 +630,22 @@ cutting_access_plan() (
   grep -E '^(Plan:|No changes)' "$text"
   held=$(AWS_PROFILE=debate-admin terraform "-chdir=${root}" show -json cutting-access.tfplan | jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | .change as $c | if $c.actions == ["create"] then "create \(.address)" else "\($c.actions | join("+")) \(.address): \([($c.after // {}) | keys[] | select(($c.before // {})[.] != $c.after[.])] | join(", "))" end' | LC_ALL=C sort) || { echo "STOP: the saved plan could not be read"; exit 1; }
   echo "$held"
-  expected='create module.evidence_search.aws_cognito_user_group.card_cutting
+  the_key='create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]
+update module.tub_cut.aws_iam_role_policy.worker: policy
+update module.tub_cut.aws_lambda_function.worker[0]: environment'
+  permissions_and_key='create module.evidence_search.aws_cognito_user_group.card_cutting
+create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]
 update module.evidence_search.aws_iam_role_policy.function: policy
 update module.evidence_search.aws_lambda_function.pilot: environment
 update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
-update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy'
-  if [ "$held" != "$expected" ]; then echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
+update module.tub_cut.aws_iam_role_policy.worker: policy
+update module.tub_cut.aws_lambda_function.worker[0]: environment'
+  if [ "$held" = "$the_key" ]; then how_many=three
+  elif [ "$1" = prod ] && [ "$held" = "$permissions_and_key" ]; then how_many=eight
+  else echo "STOP: this is not the plan expected, and it is not kept. Send the PM these lines and ${text}"; exit 1; fi
   keep_it=yes
-  echo "OK: the five changes expected and no other. Send the PM these lines and ${text}"
+  echo "OK: the ${how_many} changes expected and no other. Send the PM these lines and ${text}"
 )
 ```
 
@@ -638,69 +669,10 @@ cutting_access_apply() (
 )
 ```
 
-### Dev: the plan
+### Dev: applied on 2026-12-26
 
-`WT` is the up-to-date checkout of `dev` that applies dev, with its `owner.auto.tfvars`.
-
-**Operator command** (expected runtime ~1 min; changes nothing)
-Where: `$WT`, not on a Wednesday
-```bash
-cd "$WT"
-git fetch origin dev --quiet && git switch --quiet --detach origin/dev && git log --oneline -1
-aws sso login --sso-session debate
-cutting_access_plan dev
-```
-Success looks like exactly this:
-
-```text
-Plan: 1 to add, 4 to change, 0 to destroy.
-create module.evidence_search.aws_cognito_user_group.card_cutting
-update module.evidence_search.aws_iam_role_policy.function: policy
-update module.evidence_search.aws_lambda_function.pilot: environment
-update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
-update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
-OK: the five changes expected and no other. Send the PM these lines and /tmp/cutting-access-dev-plan.txt
-```
-
-**Stop here. Send the PM those lines and that file, and wait for the PM's word.** The file is the readable plan.
-It holds your account id, and Terraform hides the secret values in it. Never send the saved plan.
-
-A line that starts `STOP:` says what is wrong. Nothing has changed. The likely ones after a plan are
-`module.tub_cut` lines (the cut worker's applies are not done) and `aws_ssm_parameter.cookie_keys`
-(`v1-e39-t38`'s sitting is not done).
-
-**If the PM refuses the plan,** delete it:
-
-**Operator command** (expected runtime seconds)
-Where: `$WT`
-```bash
-cd "$WT"
-rm -f infrastructure/envs/dev/cutting-access.tfplan /tmp/cutting-access-dev-plan.txt
-```
-Success prints nothing.
-
-### Dev: the apply
-
-After the PM's word, and not on a Wednesday.
-
-The tub's function gets three new settings, so it restarts, and the first search afterwards is slower. Its code
-stays as it is.
-
-**Operator command** (expected runtime ~2 min)
-Where: `$WT`, the terminal that holds the functions
-```bash
-cd "$WT"
-cutting_access_apply dev
-```
-Success looks like `Apply complete! Resources: 1 added, 4 changed, 0 destroyed.` and `OK: applied. The saved
-plan is deleted.` At `STOP:`, do not apply again: make a new plan, and send it to the PM.
-
-**Operator command** (expected runtime seconds; read-only)
-Where: your Mac, anywhere
-```bash
-curl -sS --max-time 60 https://tub.dev.wfbdebate.com/healthz
-```
-Success looks like `{"status":"ok"}`. Anything else: stop, and tell the PM.
+`Plan: 1 to add, 4 to change, 0 to destroy.`, as [recorded below](#what-to-record). There is nothing to do again: a plan in
+dev now holds [the Anthropic key's three changes](#the-anthropic-key-v1-e42-t14) and no more.
 
 ### The read-back: one read allowed, one refused
 
@@ -752,32 +724,17 @@ Send the PM the output of both. Dev is done. Record it in [What to record](#what
 ### Prod
 
 After dev's read-back, and after **the promotion that carries `v1-e42-t09` to `main`**
-([the promotion](dev-to-main-promotion.md)). That is a later one than 2026-12-26's. Before it, from `main` as it
-is then, prod's own cut worker ([all seven steps](#prod)) and prod's sitting of `v1-e39-t38` are done.
+([the promotion](dev-to-main-promotion.md)). Before it, prod's own cut worker ([all seven steps](#prod)) and prod's
+sitting of `v1-e39-t38` are done. `MAIN_WT` is a clean `main` worktree with prod's `owner.auto.tfvars`.
 
-`MAIN_WT` is a clean `main` worktree with prod's `owner.auto.tfvars`. In a new terminal, paste
-[the two functions](#the-two-functions) again first. One block at a time:
+**Which plan it is depends on what `main` holds that day:**
 
-**Operator command** (expected runtime ~1 min; changes nothing)
-Where: `$MAIN_WT`, not on a Wednesday
-```bash
-cd "$MAIN_WT"
-git pull --ff-only
-git status --short
-aws sso login --sso-session debate
-cutting_access_plan prod
-```
-Success looks like nothing from `git status`, and then dev's six lines and `OK:` with
-`/tmp/cutting-access-prod-plan.txt`. **Stop. Send the PM the lines and that file, and wait for the PM's word.** To
-delete a plan the PM refuses, use dev's block with `prod` in both names, from `$MAIN_WT`.
+- **`main` does not hold `v1-e42-t14` yet.** Use this section as it stands **in that `main` worktree**, not here. Its plan
+  is five lines, `1 to add, 4 to change`. Then come back for the checks below.
+- **`main` holds `v1-e42-t14`.** One plan carries both, eight lines: [the Anthropic key, in prod](#prod-the-plan-and-the-apply).
+  Then come back for the checks below.
 
-**Operator command** (expected runtime ~2 min)
-Where: `$MAIN_WT`, after the PM's word and not on a Wednesday
-```bash
-cd "$MAIN_WT"
-cutting_access_apply prod
-```
-Success looks like `Apply complete! Resources: 1 added, 4 changed, 0 destroyed.` and `OK: applied.`
+After the apply, one block at a time:
 
 **Operator command** (expected runtime seconds; read-only)
 Where: your Mac, anywhere
@@ -909,6 +866,266 @@ deleted.` At `STOP:`, do not apply again: make a new plan, and send it to the PM
 
 Then paste [the role check](#step-7--read-it-back), the block that ends `check_cut_worker_roles dev`, again. Success looks like
 sixteen lines that start `ok`.
+
+## The Anthropic key (`v1-e42-t14`)
+
+It gives the cut worker a third key, Claude's own, so that a later routing file may send the two card prompts to Claude
+through Anthropic ([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md#amendment-2026-12-26-a-students-web-cut-may-leave-bedrock)).
+**It turns nothing on.** While every route in `config/model_routing.prod.yaml` is Bedrock's, the worker never asks for this
+key, and a cut runs as it did before.
+
+**The order, the same in dev and in prod, with cutting off throughout:**
+
+1. The plan, the PM's word, and the apply.
+2. The spending limits, then the key. **The limit exists before the key does.**
+3. Deploy the tub, by [its own runbook](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront),
+   from a commit that holds `v1-e42-t14`. **The tub goes before the worker:** an older tub cannot read this task's two new
+   outcomes, and one job that ended with either would break that student's *Cut a card* page for up to seven days.
+4. Deploy the worker ([A new image, later](#a-new-image-later)).
+5. Check the key from the worker.
+
+**Never on a Wednesday,** except to turn cutting or the key off. Dev's steps wait until `v1-e42-t14` is on `dev`, and are done
+before a worker is deployed whose routing file names Anthropic. Without the key, every cut on such a worker ends at once with
+"Card cutting is not set up right now", at $0.
+
+### Dev: the plan
+
+In a new terminal, paste [the two functions](#the-two-functions) first. `WT` is the up-to-date checkout of `dev` that applies
+dev, with its `owner.auto.tfvars`.
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$WT`, not on a Wednesday
+```bash
+cd "$WT"
+git fetch origin dev --quiet && git switch --quiet --detach origin/dev && git log --oneline -1
+aws sso login --sso-session debate
+cutting_access_plan dev
+```
+Success looks like exactly this:
+
+```text
+Plan: 1 to add, 2 to change, 0 to destroy.
+create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]
+update module.tub_cut.aws_iam_role_policy.worker: policy
+update module.tub_cut.aws_lambda_function.worker[0]: environment
+OK: the three changes expected and no other. Send the PM these lines and /tmp/cutting-access-dev-plan.txt
+```
+
+The file also shows **a change to an output**, `tub_cut_provider_key_parameter_names`, which gains `anthropic-key`. That is a
+name and not a resource, so it is in neither count.
+
+**Stop here. Send the PM those lines and that file, and wait for the PM's word.** The file is the readable plan. It holds your
+account id, and Terraform hides the secret values in it. Never send the saved plan. A line that starts `STOP:` says what is
+wrong, and nothing has changed.
+
+**If the PM refuses the plan,** delete it:
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+rm -f infrastructure/envs/dev/cutting-access.tfplan /tmp/cutting-access-dev-plan.txt
+```
+Success prints nothing.
+
+### Dev: the apply
+
+After the PM's word, and not on a Wednesday.
+
+**Operator command** (expected runtime ~2 min)
+Where: `$WT`, the terminal that holds the functions
+```bash
+cd "$WT"
+cutting_access_apply dev
+```
+Success looks like `Apply complete! Resources: 1 added, 2 changed, 0 destroyed.` and `OK: applied. The saved plan is deleted.`
+At `STOP:`, do not apply again: make a new plan, and send it to the PM.
+
+### Dev: the limits, then the key
+
+The coach does this in the [Claude Console](https://platform.claude.com), one screen at a time, in this order. **Never write
+the key, a workspace's id or the organization's id in a chat, a report or a file.**
+
+1. **Make the workspace.** On [Workspaces](https://platform.claude.com/settings/workspaces), create `web-cuts-dev`. *It shows*
+   the new name in the list.
+2. **Set its limit.** On [Spend limits](https://platform.claude.com/spending/spend-limits), under **Workspace limits**: choose
+   `web-cuts-dev`, **Set limit**, $10. *It shows* a monthly spend limit of $10.
+3. **Hold the command line to its own $240.**
+   - On [API keys](https://platform.claude.com/keys/api-keys), find the key your command line uses in dev, and read which
+     workspace it belongs to. *It shows* a workspace's name, perhaps the Default Workspace.
+   - On **Spend limits**, set $240 on **that** workspace, whichever it is. *It shows* $240 beside it. If it says $240 already,
+     go on.
+   - **If the page refuses a limit there, stop and tell the PM, and do not raise the organization's limit.** The way out is
+     then a workspace of its own for the command line.
+   - Anthropic notes that a limit on the Default Workspace may not stop use from the Console itself.
+4. **Only then raise the organization's limit,** with **Adjust limit**, from $240 to $250. *It shows* $250. If the page refuses,
+   the account's own cap is lower: stop, and tell the PM.
+5. **Make the service account.** On [Service accounts](https://platform.claude.com/keys/service-accounts), create
+   `cut-worker-dev`. Then **Add to workspace**, `web-cuts-dev`, as a Workspace Developer. *It shows* the workspace on the
+   account. The key belongs to this account and not to a person, so it does not stop when somebody leaves.
+6. **Make the key.** On **API keys**, **Create key**, and **Somewhere else** if it first offers other ways. Linked account:
+   `cut-worker-dev`. Scope: `web-cuts-dev`. Expires: **Never**. *It shows* the key once. Copy it, and leave the window open
+   until step 7 says `2`. **If the Console does not offer Never, the organization has a maximum key life: stop, make no key,
+   and tell the PM.**
+7. **Store it.** In a new terminal, paste [the function that stores a key](#step-3--store-the-two-provider-keys) first.
+
+   **Operator command** (expected runtime seconds)
+   Where: the terminal that holds the function
+   ```bash
+   store_cut_worker_key dev anthropic-key
+   ```
+   *It shows* `2`: the placeholder was version 1.
+8. **Clear the clipboard.**
+
+   **Operator command** (expected runtime seconds)
+   Where: your Mac, anywhere
+   ```bash
+   pbcopy < /dev/null
+   ```
+   *It shows* nothing. Then close the Console's window.
+9. **See that it is stored.** This prints no key.
+
+   **Operator command** (expected runtime seconds)
+   Where: your Mac, anywhere
+   ```bash
+   aws ssm get-parameter --profile debate-admin --region us-east-1 --name /debate-dev-tub-cut/anthropic-key --with-decryption \
+     --query "[Parameter.Name, Parameter.Version, contains(Parameter.Value, 'placeholder')]" --output text
+   ```
+   *It shows* the parameter's name, `2` and `False`.
+
+### Dev: check it from the worker
+
+After the tub and then the worker are deployed from a commit that holds `v1-e42-t14`. The worker reads its own key and asks
+Anthropic for its list of models. That is not billed, and it holds nothing of ours. It works while cutting is off, and touches
+no job, tally or switch.
+
+**Operator command** (expected runtime ~1 min)
+Where: `$WT`
+```bash
+cd "$WT"
+scripts/tub_cut_deploy.sh dev --check-anthropic-key
+```
+Success looks like `Anthropic accepts the key debate-dev-tub-cut reads.` The other answers:
+
+| It says | What to do |
+|---|---|
+| `Anthropic refused the key` | The key is wrong, disabled or deleted. [Replace it](#replace-the-key) |
+| `holds no key for Anthropic` | The parameter still has the placeholder. Do step 7 |
+| `Anthropic did not say, so nothing is known of the key` | Try again in a few minutes |
+| `cannot check the key` | The worker's image is older than `v1-e42-t14`. Deploy it |
+
+It shows that the permission, the network and the key work. It does not show that a cut works, or that money is left: a
+[trial cut](#a-trial-cut-in-dev) does, once a route is Anthropic's. **Send the PM that line,** and record it in
+[What to record](#what-to-record).
+
+### Prod: the plan and the apply
+
+After the promotion that carries `v1-e42-t14` to `main`, and after dev's check. It may be the same promotion as `v1-e42-t13`'s:
+a merge does not reach a deployed worker. `MAIN_WT` is a clean `main` worktree with prod's `owner.auto.tfvars`. In a new
+terminal, paste [the two functions](#the-two-functions) first.
+
+**Operator command** (expected runtime ~1 min; changes nothing)
+Where: `$MAIN_WT`, not on a Wednesday
+```bash
+cd "$MAIN_WT"
+git pull --ff-only
+git status --short
+aws sso login --sso-session debate
+cutting_access_plan prod
+```
+Success looks like nothing from `git status`, and then **one of these two**. If
+[the coach's permissions](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) are not applied in prod yet:
+
+```text
+Plan: 2 to add, 6 to change, 0 to destroy.
+create module.evidence_search.aws_cognito_user_group.card_cutting
+create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]
+update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
+update module.tub_cut.aws_iam_role_policy.worker: policy
+update module.tub_cut.aws_lambda_function.worker[0]: environment
+OK: the eight changes expected and no other. Send the PM these lines and /tmp/cutting-access-prod-plan.txt
+```
+
+If they are, dev's three lines and `Plan: 1 to add, 2 to change, 0 to destroy.` Either way the file shows the same change to an
+output as dev's. **Stop. Send the PM the lines and that file, and wait for the PM's word.** To delete a plan the PM refuses, use
+dev's block with `prod` in both names, from `$MAIN_WT`.
+
+**Operator command** (expected runtime ~2 min)
+Where: `$MAIN_WT`, after the PM's word and not on a Wednesday
+```bash
+cd "$MAIN_WT"
+cutting_access_apply prod
+```
+Success looks like `Apply complete! Resources: 2 added, 6 changed, 0 destroyed.`, or `1 added, 2 changed` for the three, and
+`OK: applied.` After the eight, make [the coach's permissions' checks](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09)
+in prod too.
+
+### Prod: the limits, the key and its check
+
+[Dev's nine steps](#dev-the-limits-then-the-key) again, with these in place of dev's:
+
+1. The workspace is `web-cuts-prod`.
+2. Its limit: choose `web-cuts-prod`, **Set limit**, $30.
+3. The command line's $240 is already on its workspace. Look that it still is, and change nothing.
+4. The organization's limit goes up by $30, from $250 to $280.
+5. The service account is `cut-worker-prod`, in `web-cuts-prod`.
+6. The key's linked account is `cut-worker-prod` and its scope `web-cuts-prod`. **Never dev's key again:** its cuts would then
+   count against dev's $10.
+7. Store it:
+
+   **Operator command** (expected runtime seconds)
+   Where: the terminal that holds the function
+   ```bash
+   store_cut_worker_key prod anthropic-key
+   ```
+   *It shows* `2`.
+8. Clear the clipboard, as in dev.
+9. See that it is stored. This prints no key.
+
+   **Operator command** (expected runtime seconds)
+   Where: your Mac, anywhere
+   ```bash
+   aws ssm get-parameter --profile debate-admin --region us-east-1 --name /debate-prod-tub-cut/anthropic-key --with-decryption \
+     --query "[Parameter.Name, Parameter.Version, contains(Parameter.Value, 'placeholder')]" --output text
+   ```
+   *It shows* the parameter's name, `2` and `False`.
+
+Then deploy prod's tub, then prod's worker, both from `$MAIN_WT`, and check the key:
+
+**Operator command** (expected runtime ~1 min)
+Where: `$MAIN_WT`
+```bash
+cd "$MAIN_WT"
+scripts/tub_cut_deploy.sh prod --check-anthropic-key
+```
+Success looks like `Anthropic accepts the key debate-prod-tub-cut reads.` Send the PM that line.
+
+### Replace the key
+
+Every summer, and at once if it may have been seen. The worker reads the key when a job starts, so nothing is deployed.
+
+1. Make a second key, as in [dev's step 6](#dev-the-limits-then-the-key), for the same service account and workspace.
+2. Store it as in step 7. *It shows* the next number, `3` the first time. Clear the clipboard.
+3. Run the check. *It shows* that Anthropic accepts the key.
+4. On **API keys**, **Disable** the old key, and run the check again. *It shows* the same. If it says the key was refused, you
+   disabled the new one: **Re-enable** it.
+5. **Delete** the old key.
+
+### Turn it off at once
+
+In this order, on any day, a Wednesday included. The first stops new cuts. The second refuses a running cut's next call.
+
+**Operator command** (expected runtime seconds)
+Where: any checkout that holds `v1-e42-t09`
+```bash
+uv run debate-research tub cutting off --env dev
+```
+Success looks like `Cutting is off in dev.` and what that stops. For prod, `--env prod`.
+
+Then, in the Console, on **API keys**, **Disable** that environment's key. *It shows* the key as disabled. **Re-enable** undoes it.
 
 ## Which commit the deployed worker is from
 
@@ -1064,7 +1281,8 @@ Success looks like `Deployed <commit> to dev's cut worker.` and the digest the f
 A change to `config/cut_worker.toml`, the routing file or a prompt reaches the worker only this way. The tub's
 *Cut a card* page follows the same files from its own image, so turn cutting off, deploy both, and check
 [which commit the worker is from](#which-commit-the-deployed-worker-is-from) before it goes on again. A
-routing file that names another model changes the worker's role too, so plan and apply before you deploy.
+routing file that names another model changes the worker's role too, so plan and apply before you deploy. One that names
+Anthropic needs [its key](#the-anthropic-key-v1-e42-t14) stored first.
 
 ## Rolling back
 
@@ -1131,6 +1349,8 @@ This image holds `v1-e42-t03`, so it settles its jobs and reads the switch. It d
 
 For `v1-e42-t09`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line,
 and the read-back's three lines. Before cutting is turned on: the commit the worker runs, and the check's two `OK:` lines.
+For `v1-e42-t14`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line, that the two
+limits were set before the key, the key's version, and the check's line. No key, no id and no length.
 For `v1-e42-t04`, in dev: the date, the plan's `Plan:` line and who read it, the apply's last line, the count of `ok` lines, the
 commits the worker and the tub run, and the trial cut's cost, its `THERE:` line and its `GONE:` line.
 
@@ -1145,7 +1365,7 @@ commits the worker and the tub run, and the trial cut's cost, its `THERE:` line 
 | The switch | `Cutting is off in dev.` Nobody is in the `card-cutting` group |
 
 **Prod is not applied yet.** The promotion of 2026-12-26 carries `v1-e42-t09`, and the apply is done before prod's
-worker is deployed for `v1-e42-t11`.
+worker is deployed for `v1-e42-t11`, alone or in [one plan with the Anthropic key's](#prod-the-plan-and-the-apply).
 
 **`v1-e42-t04`, dev, 2026-12-26.** The PM read the full plan before the apply.
 

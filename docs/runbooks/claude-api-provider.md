@@ -125,7 +125,9 @@ even if the tool's own were wrong.
 
 Set the Console's monthly spend limit, for the organization or the key's workspace, to **$240**, to
 match `budget_usd_monthly` in `config/profiles/dev.toml` (`v1-e05-t27`). That leaves out the $10 of dev's
-$250 month that web cuts have: they run on Bedrock and never reach the Console. The Console refuses calls
+$250 month that web cuts have. **Once the cut worker has a key of its own (`v1-e42-t14`), the $240 has to be on this key's
+workspace and not only on the organization,** whose limit then covers the web's share too. [The worker's
+runbook](cut-worker.md#dev-the-limits-then-the-key) moves it, in order. The Console refuses calls
 above its own limit whatever the profile says. If the profile's figure changes, change
 the Console's in the same week. No AWS Budgets alarm sees these charges, the whole account's $400
 budget included, because the Claude API bills the Console account, not AWS. `debate-research usage --month`
@@ -198,6 +200,7 @@ tokens a call. A row that is not `accepted` names the error:
 | `refused (ModelRequestRejected: ...)` | The API refused the request itself, for example an unknown model id |
 | `failed (UnpricedModelError: ...)` | The model has no entry in the pricing file (see [Prices](#prices)) |
 | `failed (BudgetExceededError: ...)` | The day's or the month's budget would be passed |
+| `failed (ModelSpendLimitReached: ...)` | A spend limit is used up: one we set in the Console, which the API answers with HTTP 400 and "You have reached your specified ...", or the account's own monthly cap, an HTTP 429 that says so. It is not sent again. Look at [the limits](#the-console-spend-limit) |
 | `failed (ProviderRateLimited: ...)` | Over the account's rate limit tier: wait a minute and run it again |
 
 Paste the table and the totals line into the task's session report. They hold no key, workspace id

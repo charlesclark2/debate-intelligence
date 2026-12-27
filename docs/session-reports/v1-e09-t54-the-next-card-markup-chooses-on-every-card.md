@@ -6,19 +6,18 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t54-the-next-card-markup-chooses-on-every-card.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t54-the-next-card-markup-chooses-on-every-card.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t54-the-next-card-markup-chooses-on-every-card` |
-| Session status | PARTIAL (proposal only; waiting for the PM's ruling) |
+| Session status | PARTIAL (built; the dev recordings wait for the PM's go) |
 
 ## Summary
 
-This is the proposal the spec asks for. Nothing is built: no prompt, code, model call or recording.
+The proposal is approved, the pass rule is final, and `card.markup` 2.3.0 is built. **Nothing is recorded.** Both dev recordings wait for the PM's go.
 
+* **For the coach:** 11 of the 27 warrants missed on longer cards only give a further finding for a reason the coach underlined elsewhere. That is over the PM's mark of 7.
 * **The main cause is which sentences the model picks.** It underlines setup, repeats and extra support that the card could do without. On the golden dev cards the model's own marks make 72% of the extra underlining.
-* **The step that stretches phrases to whole sentences makes the other 28%,** and pushes 6 of the 9 heaviest golden cards over the line. The prompt never tells the model that the step exists.
+* **The step that stretches phrases to whole sentences makes the other 28%,** and pushes 6 of the 9 heaviest golden cards over the line. 2.2.0 never tells the model that the step exists, and 2.3.0 does.
 * **Longer cards are missed in the middle, not at the end.** Inside the cut the tool finds 56% of the coach's underlining on longer cards and 77% on shorter ones. 28 of the 67 sentences it keeps missing are setup or off the tag, and I would not chase those.
 * **To record, on the PM's go:** one new wording, `card.markup` 2.3.0, on Sonnet 5.6 and on Sonnet 5.5. The two dev recordings should cost about $4.00, and their caps total $6.15.
 * **It may well fail.** The last rewording (2.0.0 to 2.2.0, same model) took cards at least 20 points above the coach from 11 to 9 of 17. The rule asks for 9 to 7 of 27, with recall held.
-
-* **For the coach:** 11 of the 27 warrants missed on longer cards are only a further finding for a reason already underlined.
 
 ## The count of further findings
 
@@ -202,13 +201,14 @@ The added costs below are my estimates from token prices, not measurements.
 
 Asking the second question at a lower share, such as 56%, is not offered. It would make the amount a limit.
 
-**Ruled: one wording, two models.** `card.markup` 2.3.0 starts from 2.2.0 and changes only "How much to mark". It would say:
+**Ruled: one wording, two models.** `card.markup` 2.3.0 starts from 2.2.0 and changes only "How much to mark". It says, in the prompt's own style:
 
 * Every sentence you name is underlined whole, so choose sentences. Name one only if all of it is worth underlining.
+* When two sentences do the same job, underline the clearer one and leave the other bare.
 * When several sentences give a finding, study, number or example for the same reason, underline the best one and leave the others bare.
 * When they give different reasons for the claim, underline the best one for each reason.
 * Leave bare the sentences that set up, introduce or qualify, even next to a marked one.
-* Read the middle of a long cut as closely as its ends. The line must not read as a request for more underlining.
+* Read the middle of a long cut as closely as its ends. The line adds that this is no reason to underline more.
 * The "around half" line goes, with no other figure in its place.
 
 The highlight lines, the labels and the answer format stay as they are. **2.3.0 is only true where the step is on,** so it may not be pinned anywhere the step is off.
@@ -327,44 +327,71 @@ All seven were answered on 2026-12-26.
 6. **Does the held-out run wait for v1-e09-t63?** Yes, and v1-e09-t63 does not wait for this.
 7. **No third try and no part-answers on Sonnet 4.6?** Agreed.
 
+## What was built
+
+* **[`card.markup` 2.3.0](../../prompts/card/markup@2.3.0.md),** released and locked. Only the underlining lines of "How much to mark" differ from 2.2.0. "Around half" is gone, with no figure in its place. No released version changed.
+* **It is refused wherever the whole-sentence step is off.** An existing check could hold this, so nothing larger was needed. `CardSelector` refuses the pair before any call, and `cut`, the web worker and the evaluation all build their cards through it. `cut` also refuses it as a configuration error that names the setting, before anything is fetched.
+* **The second question works with it.** A cut that 2.3.0 underlines whole is asked about again with 2.3.0's own request and the same note.
+* **The rule's reader,** [`sentence_choice_rule.py`](../../tests/evals/card_spans/sentence_choice_rule.py). On today's saved answers it gives the figures in section 4.
+* **No pin, route or setting moved,** in dev or prod.
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-next-card-markup-chooses-on-every-c` | Not started | The proposal comes first, and the PM rules on it |
+| `the-next-card-markup-chooses-on-every-c` | In progress | Built. The recordings and the reading are left |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the proposal, then the PM's ruling | NOT RUN | The proposal is written above. The criterion closes with the PM's ruling |
-| ac2: a new version or step, tests failing first | NOT RUN | Nothing may be built before the ruling |
-| ac3: the arms recorded and read once | NOT RUN | Needs the ruling and the operator |
-| Plan node: `uv run pytest tests/evals/card_spans -k markup` | NOT RUN | No code or prompt changed |
+| ac1: the proposal, then the PM's ruling | PASS | The PM approved it on 2026-12-26 with changes, which are in the sections above |
+| ac2: a new version with tests shown failing first; the second question works with it | PASS | See the red runs below. `test_a_cut_2_3_0_underlines_whole_is_asked_about_again_in_its_own_words` passes, and the lock test passes with every earlier entry unchanged |
+| ac3: the arms recorded and read once | NOT RUN | Needs the PM's go and the operator |
+| Plan node: `uv run pytest tests/evals/card_spans -k markup` | PASS | 348 passed in 12 s |
 
-Checks run on this report:
+**Red runs, before the code:**
+
+| Test | Failed because |
+|---|---|
+| The sentence-rule table, the wording and the second question (3 tests) | 2.3.0 did not exist |
+| 2.3.0 with the step off, in `CardSelector` | Again with the prompt in place and no check: nothing was raised |
+| 2.3.0 with the step off, in `cut` | Again with the prompt in place and no check: `cut` went on to the model. With `CardSelector`'s check alone, the error was `INTERNAL_ERROR` and did not name the setting |
+| The pass rule | Six planted changes, among them a limit moved by one, the listed sentences left on one side, and a whole cut not counted. Each failed one test |
+
+**Checks:**
 
 | Command | Result |
 |---|---|
-| `uv run scripts/validate_specs.py` | PASS: 839 files, 42 epics, 774 tasks, no errors |
-| `python scripts/check_links.py` | PASS: every relative link and anchor resolves |
-| `python scripts/check_command_blocks.py` | PASS: no comments in shell blocks (this report has none) |
-| A search of this report for the real cards' file codes, authors, and any five words in a row from their records | PASS: one match, the everyday words "at the end of the" |
+| `scripts/affected_tests.py --run --slow`, under `hard_stop.py 600` | PASS: 10,712 passed in 6 min 18 s, then 45 slow tests in 56 s |
+| `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` | PASS: 0 errors, 24 contracts kept |
+| `uv run scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py` | PASS |
+| Today's saved answers through the rule's reader | Reproduces the figures; fails 1, 4 and 6, as today's pair must |
+| `card.select`'s answers for the recordings, replayed for all three samples | 27 of 27 cards found in each, so only markup is paid for |
+| Both recording blocks, run with a stand-in for `uv` | Three samples and the success line. Each stops when money is short, when a sample fails, and when a `DEBATE_` override is set |
+| `t39-golden-3/dev-state` before and after the replays | Unchanged |
+| A search of this report for the real cards' codes, authors and any five words in a row | PASS |
 
-No tests were run: only this report changed, so nothing is left to CI beyond its document checks.
+**Left to the pull request's CI:** 41 files, 512 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`.
 
 ## Files changed
 
-* `docs/session-reports/`: this report. Nothing else.
+* `prompts/card`, `prompts/prompts.lock.json`: 2.3.0 and its lock entry.
+* `debate_core.application.card_selection`: 2.3.0's sentence rule, and the refusal with the step off.
+* `packages/debate_cli`: the same refusal as a configuration error.
+* `tests/evals/card_spans`: the list of further findings, and the pass rule with its tests.
+* `packages/debate_core/tests`, `packages/debate_cli/tests`: the tests above.
+* `docs/session-reports/`: this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 22 cases: 18 for the pass rule, 4 for 2.3.0 | 0 | about 1.5 |
 
 ## Deviations from the spec
 
+* **`packages/debate_cli` is not in the task's packages.** One check there changed, beside its twin from v1-e09-t45. Without it `cut` still refuses, but with an internal error.
 * **v1-e09-t45's folder holds only held-out material.** The order names `t45-whole-sentences` as holding its answers. By its file names, everything in it is held-out, so I listed it and opened nothing. v1-e09-t45's dev figures were made from v1-e09-t26's Sonnet 5.6 answers, which I used instead.
 * **"Supports the tag, but the card does without it" is a kind I added.** Ten of the 29 bare sentences on the heavy cards fit none of the six kinds in the order.
 
@@ -377,7 +404,125 @@ No tests were run: only this report changed, so nothing is left to CI beyond its
 
 ## Operator follow-ups
 
-None until the PM rules. The recording commands come with the build.
+**Wait for the PM's go on each block.** Neither has been run. Both ask the Claude API only, so no AWS sign-in is needed. Each shows the month's spend first, and stops if less than the arm's cap is left today or this month.
+
+If a block stops, paste what it printed and don't run it again: answers already given are kept and not paid for twice, but a second run gets a fresh cap.
+
+On 2026-12-26 at 19:40 dev had used $92.51 of $240 this month, with $13.19 left for the day. The limit was read from `debate-research usage`. It is $240 since 2026-12-25, and not $120.
+
+### Recording 1: 2.3.0 on Sonnet 5.6 medium, dev
+
+About $2.60 and 17 minutes. Cap $3.75, $1.25 a sample.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t54-the-next-card-markup-chooses-on-every-card
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t54-the-next-card-markup-chooses-on-every-card
+T=${HOME}/.debate-intelligence/t54-markup-2.3.0
+D=${HOME}/.debate-intelligence/t39-golden-3/dev-state
+A=${T}/sonnet-5-6
+F=${A}/routing/routing.yaml
+money_left() { DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["monthly_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=float(sys.argv[1]) else "short", f"{m:.2f}")' ${1}; }
+DEBATE_ENV=dev uv run --frozen debate-research usage
+if [ "$(date +%u)" = 3 ]; then
+  echo "STOP: no recording on a Wednesday"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
+elif ! grep -q '^status: released' ${W}/prompts/card/markup@2.3.0.md; then
+  echo "STOP: this worktree has no released card.markup 2.3.0"
+else
+  B=$(money_left 3.75)
+  if [ "${B%% *}" != ok ]; then
+    echo "STOP: dev has under 3.75 USD left today or this month [${B}]"
+  else
+    mkdir -p ${A}/routing
+    cp ${W}/config/model_pricing.yaml ${A}/routing/model_pricing.yaml
+    cp ${W}/config/model_routing.dev.yaml ${F}
+    DONE=0
+    for N in 4 5 6; do
+      S=${A}/sample-${N}
+      C=${T}/cuts-sample-${N}
+      if [ "$(grep -A5 '^  card.markup:' ${F} | grep -cxE '    model_id: claude-sonnet-5-6|    effort: medium')" != 2 ]; then
+        echo "STOP before sample ${N}: ${F} does not send card.markup to claude-sonnet-5-6 at effort medium"; break
+      fi
+      B=$(money_left 1.25)
+      if [ "${B%% *}" != ok ]; then
+        echo "STOP before sample ${N}: dev has under 1.25 USD left today or this month [${B}]"; break
+      fi
+      echo "== sonnet-5-6 sample ${N}: ${B#* } USD left"
+      mkdir -p ${C}/complex_reasoning
+      cp -R ${D}/sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
+      P=(); [ -d ${S}/cassettes/complex_reasoning ] && P=(--reuse ${S}/cassettes)
+      R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.3.0 --whole-sentences --mark-again-version 1.0.0 --sample ${N} --routing-file ${F} --cassettes ${S}/cassettes --detail ${A}/detail)
+      if "${R[@]}" --model-mode record --max-cost 1.25 "${P[@]}" --reuse ${C} && "${R[@]}" --reports ${S}/reports; then
+        uv run --frozen python -m tests.evals.card_spans.markup_first_answers ${S}
+        DONE=${N}
+      else
+        echo "STOP: sample ${N} failed; no later sample was run. Paste everything above"; break
+      fi
+    done
+    [ ${DONE} = 6 ] && echo "SUCCESS: all three samples of card.markup 2.3.0 on claude-sonnet-5-6 are recorded"
+  fi
+fi
+```
+
+It worked if the last line is `SUCCESS: all three samples of card.markup 2.3.0 on claude-sonnet-5-6 are recorded`.
+
+### Recording 2: 2.3.0 on Sonnet 5.5 medium, dev
+
+About $1.40 and 6 minutes. Cap $2.40, $0.80 a sample.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t54-the-next-card-markup-chooses-on-every-card
+W=/Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t54-the-next-card-markup-chooses-on-every-card
+T=${HOME}/.debate-intelligence/t54-markup-2.3.0
+D=${HOME}/.debate-intelligence/t39-golden-3/dev-state
+A=${T}/sonnet-5-5
+F=${A}/routing/routing.yaml
+money_left() { DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["monthly_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=float(sys.argv[1]) else "short", f"{m:.2f}")' ${1}; }
+DEBATE_ENV=dev uv run --frozen debate-research usage
+if [ "$(date +%u)" = 3 ]; then
+  echo "STOP: no recording on a Wednesday"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell:"; env | grep -oE '^DEBATE_[A-Z_]*'
+elif ! grep -q '^status: released' ${W}/prompts/card/markup@2.3.0.md; then
+  echo "STOP: this worktree has no released card.markup 2.3.0"
+else
+  B=$(money_left 2.40)
+  if [ "${B%% *}" != ok ]; then
+    echo "STOP: dev has under 2.40 USD left today or this month [${B}]"
+  else
+    mkdir -p ${A}/routing
+    cp ${W}/config/model_pricing.yaml ${A}/routing/model_pricing.yaml
+    sed 's/model_id: claude-sonnet-5-6$/model_id: claude-sonnet-5-5/' ${W}/config/model_routing.dev.yaml > ${F}
+    DONE=0
+    for N in 4 5 6; do
+      S=${A}/sample-${N}
+      C=${T}/cuts-sample-${N}
+      if [ "$(grep -A5 '^  card.markup:' ${F} | grep -cxE '    model_id: claude-sonnet-5-5|    effort: medium')" != 2 ]; then
+        echo "STOP before sample ${N}: ${F} does not send card.markup to claude-sonnet-5-5 at effort medium"; break
+      fi
+      B=$(money_left 0.80)
+      if [ "${B%% *}" != ok ]; then
+        echo "STOP before sample ${N}: dev has under 0.80 USD left today or this month [${B}]"; break
+      fi
+      echo "== sonnet-5-5 sample ${N}: ${B#* } USD left"
+      mkdir -p ${C}/complex_reasoning
+      cp -R ${D}/sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
+      P=(); [ -d ${S}/cassettes/complex_reasoning ] && P=(--reuse ${S}/cassettes)
+      R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.3.0 --whole-sentences --mark-again-version 1.0.0 --sample ${N} --routing-file ${F} --cassettes ${S}/cassettes --detail ${A}/detail)
+      if "${R[@]}" --model-mode record --max-cost 0.80 "${P[@]}" --reuse ${C} && "${R[@]}" --reports ${S}/reports; then
+        uv run --frozen python -m tests.evals.card_spans.markup_first_answers ${S}
+        DONE=${N}
+      else
+        echo "STOP: sample ${N} failed; no later sample was run. Paste everything above"; break
+      fi
+    done
+    [ ${DONE} = 6 ] && echo "SUCCESS: all three samples of card.markup 2.3.0 on claude-sonnet-5-5 are recorded"
+  fi
+fi
+```
+
+It worked if the last line is `SUCCESS: all three samples of card.markup 2.3.0 on claude-sonnet-5-5 are recorded`.
 
 ## Follow-up work
 

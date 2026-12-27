@@ -225,7 +225,8 @@ def cite_offer(
     *,
     signers: Sequence[str] = (),
 ) -> CiteOffer:
-    """The candidates `citation`'s choice is among: its own value first, then each harvested one, once."""
+    """The candidates `citation`'s choice is among: its own value first, then each harvested one, once. A
+    revised entry's date is its revision's, so no other is offered (`v1-e09-t82`)."""
     authors: list[AuthorOffer] = []
     if (names := citation.authors.value) is not None:
         authors.append(
@@ -256,9 +257,10 @@ def cite_offer(
                 citation.published_at.raw or "",
             )
         )
+    others = candidates if candidates.revision is None else CitationCandidates()
     for harvested, precision in (
-        *((candidate, DatePrecision.DAY) for candidate in candidates.published_at),
-        *((candidate, DatePrecision.MONTH) for candidate in candidates.published_months),
+        *((candidate, DatePrecision.DAY) for candidate in others.published_at),
+        *((candidate, DatePrecision.MONTH) for candidate in others.published_months),
     ):
         if not any(offer.moment == harvested.value and offer.precision is precision for offer in dates):
             dates.append(DateOffer(harvested.value, precision, harvested.source, harvested.raw))

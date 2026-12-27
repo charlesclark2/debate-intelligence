@@ -105,6 +105,11 @@ class AuthorPlaces:
         return self._column.lines
 
     @property
+    def title_line(self) -> int | None:
+        """Which of the :attr:`lines` is the article's title."""
+        return self._title
+
+    @property
     def title_found(self) -> bool:
         return self._title is not None
 

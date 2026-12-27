@@ -450,6 +450,46 @@ def test_a_worker_that_cannot_be_invoked_fails_the_read_back(world: World) -> No
     assert "could not invoke debate-dev-tub-cut" in run.stderr
 
 
+@pytest.mark.parametrize(
+    ("answer", "passes", "said"),
+    [
+        ("accepted", True, "Anthropic accepts the key"),
+        ("refused", False, "Anthropic refused the key"),
+        ("no-key", False, "holds no key"),
+        ("not-reached", False, "nothing is known of the key"),
+    ],
+)
+def test_the_key_check_says_what_came_of_the_stored_key(
+    world: World, answer: str, passes: bool, said: str
+) -> None:
+    """On a Wednesday too, with no Docker: it builds, pushes and updates nothing (`v1-e42-t14`)."""
+    world.weekday, world.docker_installed = WEDNESDAY, False
+    world.answer = f'{{"anthropic": "{answer}"}}'
+
+    run = world.run("dev", "--check-anthropic-key")
+
+    assert (run.returncode == 0) is passes
+    assert said in run.stdout + run.stderr
+    [invoke] = run.calls_to("aws")
+    assert option(invoke, "--function-name") == "debate-dev-tub-cut"
+    assert option(invoke, "--payload") == '{"check": "anthropic-key"}'
+    assert not run.changed_something
+
+
+@pytest.mark.parametrize("answer", [NOT_CLAIMED, '{"anthropic": "qxzv"}', "null"])
+def test_a_key_check_of_a_worker_that_cannot_answer_it_says_so_and_repeats_nothing(
+    world: World, answer: str
+) -> None:
+    """A worker from before v1-e42-t14 takes the check for a job it does not have."""
+    world.answer = answer
+
+    run = world.run("prod", "--check-anthropic-key")
+
+    assert run.returncode == 1
+    assert "cannot check the key" in run.stderr
+    assert "qxzv" not in run.stdout + run.stderr
+
+
 def test_the_read_back_alone_needs_no_docker_and_changes_nothing(world: World) -> None:
     world.docker_installed = False
     world.weekday = WEDNESDAY

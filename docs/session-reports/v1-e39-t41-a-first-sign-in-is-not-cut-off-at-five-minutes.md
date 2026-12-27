@@ -319,3 +319,150 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **Three corrections to the operator's steps,** in the blocks the PM gives. (1) dev is merged into this branch before the deploy, so the site also gets `v1-e42-t15`'s two warnings. (2) Dev's tub already has the new look, so this deploy does not bring it. (3) Cutting need not stay off. The extra prompt files are pinned nowhere, and the pinned versions, the routes and the card types are the same as in the worker's build (`52d162c9`). Until that worker is deployed again, only the warning about every word underlined is missing.
 * **If Amazon stops the slow sign-in,** no setting of ours changes it, and the limit stays at fifteen minutes. The guide then tells the student to open the link and start again with the authenticator app ready.
 * **Next:** the session records the times, corrects the guide and the ADR, and adds a new PM review section below this one.
+
+## The slow sign-in on dev, 2026-12-27
+
+Added after the PM's review above. Everything before this heading is as it was, so its `PARTIAL` status, its
+`NOT RUN` rows and two of its statements about the deploy are out of date. This part replaces them.
+
+## Summary
+
+**Amazon's page stopped the slow sign-in.** The code was entered about four minutes after the temporary
+password, and the page said "Session expired. Login again." Our own fifteen minutes was never reached. No
+setting of ours changes Amazon's limit, so the guide now carries the remedy: install the app first, and if the
+time runs out, start again from a new window.
+
+The account was not harmed. The new password worked from a new Incognito window, with no reset.
+
+The coach approved the sentences listed above on 2026-12-27. The guide has [new ones](#new-sentences-in-the-guide)
+since then. All five criteria pass, so the Goal is `Succeeded`. For ac4 that is a reading, given in its row.
+
+## What each page did
+
+From the operator, on dev, with one made-up account. The times are to the minute, not from a stopwatch.
+
+| Step | Time | What happened |
+|---|---|---|
+| The deploy, and the new limit | | The deploy printed ok, and the sign-in cookie's `Max-Age` was 900 |
+| Temporary password entered | 4:59 PM | Accepted |
+| New password set | 4:59 PM | Accepted. Set right away, so this page was **not** tested slowly |
+| Code entered on Amazon's two-step page | 5:03 PM | Refused: "Session expired. Login again." |
+| The first tries after that | Not recorded | Neither the new password nor the temporary one signed in |
+| A new Incognito window | Not recorded | The new password worked. The tub's own *Set up your authenticator app* page came next |
+| A code from the first entry in the app | Not recorded | Refused |
+| The new QR code scanned, and its code entered | Not recorded | Accepted, and the search opened |
+| Sign out | Not recorded | "You are signed out", and its link opened the team website |
+| The account | | Removed |
+
+**What this shows, and what it does not:**
+
+- **The two-step page does not wait four minutes.** The code came more than three minutes after the new password
+  was set, which fits AWS's 3 minutes.
+- **It is not proved that the 3 minutes did it.** When the sign-in page was opened was not recorded, so AWS's five
+  minutes for the whole is not ruled out. The page's words are not the "Something went wrong" AWS gives for that one.
+- **The 8 minutes for the password change is not tested.** The guide gives it as Amazon's figure.
+- **Refusing the first entry's code is expected.** The tub's page makes a new key each time it opens.
+
+## Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: accepted at fourteen minutes, refused after fifteen as too slow with the cookie cleared | PASS | As above, and again on this branch with dev merged: the three changed test files, in a run of `144 passed` |
+| ac2: the other checks and lifetimes unchanged | PASS | As above. This part changes no code |
+| ac3: both pages link to the team website, and the first says to try again | PASS | As above. On dev, the link on "You are signed out" opened the team website |
+| ac4: one real first sign-in in dev, slower than five minutes, recorded with what each page said | PASS, by the reading here | The table above. The sign-in was **stopped at about four minutes**, so it is not shown to have passed five. I count it because Amazon ended it, and the steps the PM accepted name that as a result. The password page's time was not measured. If the PM reads ac4 more strictly, the phase goes back to `InProgress` |
+| ac5: the ADR and the guide give the limits found, and the guide says to install the app first | PASS | ADR-0019's *Lifetimes* and the guide's "How long each step has" and "If the time runs out" |
+| Node: First sign-in time checks pass | PASS | As above. No code has changed since, apart from the merge of dev |
+
+## New sentences in the guide
+
+The website's pages have no new sentence. These are in the guide, and **the coach has not seen them.**
+
+**"How long each step has".** Added in the paragraph under the table:
+
+> **It does stop a slow one.** When we tried it on 27 December 2026, the code from the app was entered about four
+> minutes after the temporary password, and the page said *Session expired. Login again.*
+
+**"If the time runs out".** A new part. It replaces the paragraph that began "If a page says that the time ran out":
+
+> Nothing is lost, and your account still works.
+>
+> 1. Close the window, and open <https://tub.wfbdebate.com/> in a new one.
+> 2. Sign in with the password you chose at step 3. If you had not chosen one yet, use the temporary password.
+> 3. If a page asks you to set up the authenticator app again, delete the first entry for the search from your app.
+>    Then scan the new QR code and enter the code it gives. Codes from the first entry no longer work.
+>
+> Ask the coach for a reset only if neither password works from a new window.
+
+**"When something goes wrong".** A new row:
+
+| What you see | What it means | What to do |
+|---|---|---|
+| *Session expired. Login again.* | Amazon's sign-in page ran out of time | Nothing is lost. Close the window, open the link in a new one and start again (which password, and the app) |
+
+**For the coach, "Adding a student".** Its last two sentences now read:
+
+> A student who runs out of time goes on with the same account, from a new window (what they do). Run `reset` only if
+> neither password works from a new window.
+
+## Two corrections to the report above
+
+Both are in the PM's review too.
+
+- **Dev's tub already had the new look** (`v1-e39-t40`), so this deploy did not bring it.
+- **Cutting need not stay off in dev because of this deploy.** No pinned prompt, route or card type that the web
+  worker uses differs from its build (`52d162c9`). The one new pin since then, `card_mark_again_version` in
+  `config/profiles/dev.toml`, is for the `cut` command on the coach's Mac, and the worker refuses that setting.
+
+## Files changed in this part
+
+- **`docs/guides/evidence-search-accounts.md`** and **`docs/adr/0019-…`**: the result above.
+- **The task's spec**: the Goal's phase only.
+
+No code, page or test changed, so no test was added or removed.
+
+## Checks run in this part
+
+| Check | Result |
+|---|---|
+| The three sign-in test files, with `test_tub_cutting.py`, which reads the guide | `144 passed` |
+| `tests/docs`, `tests/specs`, `test_check_command_blocks.py`, `test_validate_specs_epic_graphs.py` | `501 passed` |
+| `validate_specs.py`, with the phase at `Succeeded` | OK |
+| `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | OK |
+| `ruff format --check .`, `ruff check .` | Clean |
+
+I did not run the affected set again. This part changes only documents and the spec's phase, and the PM tested this
+branch joined with dev. The pull request's CI runs the whole selection, with `tests/smoke` and `bucket_mode`, and must
+be green before the merge.
+
+## Deviations from the spec
+
+ac4's reading, in its row above. No spec text was changed.
+
+## For the PM
+
+- **What worked was a new Incognito window.** The guide says "a new window", as you asked. An ordinary Chrome window
+  keeps its cookies when it is closed, and that was not tried. It may be why the first tries failed.
+- **Amazon let the second sign-in through to the tub before the app was set up.** The operator's notes do not say
+  whether Amazon asked for anything besides the password, and I have no explanation for it. The tub held: it starts
+  no session for an account with no authenticator app, and sent this one to set it up first.
+
+## Operator follow-ups
+
+None on dev. Prod's tub gets the new limit with the promotion and deploy that come before the seven accounts.
+
+## Follow-up work
+
+None.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

@@ -477,13 +477,29 @@ sign-in can be completed in the browser that started it. No other lifetime chang
 `state`, PKCE and `nonce` checks.
 
 Managed login has limits of its own, which no setting here changes. This is what AWS's
-documentation said on 2026-12-27, **not yet measured on dev**, and its two pages do not agree:
+documentation said on 2026-12-27, and its two pages do not agree:
 
 | Managed login's limit | What AWS's page says |
 |---|---|
 | Multi-factor authentication | 3 minutes. The page does not say whether that covers setting up an authenticator ([Things to know about authentication](https://docs.aws.amazon.com/cognito/latest/developerguide/authentication-flow-things-to-know.html)) |
 | The forced password change at a first sign-in | 8 minutes (the same page). The app client's *Authentication flow session duration* is for the user pools API |
 | An authentication request as a whole | Cancelled if not complete within five minutes ([User pool managed login](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html)) |
+
+**Tried once on dev, 2026-12-27: managed login stopped a slow first sign-in before the app's limit
+did.** Clock times, to the minute:
+
+- **The two-step page was stopped.** The temporary password and the new one were both entered at 4:59
+  PM, and the authenticator's code at 5:03 PM. The page said "Session expired. Login again." That is
+  more than three minutes on that page, which fits the first row. When the sign-in page was opened was
+  not recorded, so the third row is not ruled out.
+- **The password change was not slow,** so its 8 minutes are still only AWS's figure.
+- **The account was not harmed.** From a new Incognito window the new password worked, with no reset.
+  The app's own *Set up your authenticator app* page came next, and refused a code from the first entry
+  in the authenticator app. Its new QR code worked.
+
+So fifteen minutes in the app does not make a slow sign-in safe. The remedy is the
+[guide's](../guides/evidence-search-accounts.md#if-the-time-runs-out): install the app first, and start
+again from a new window if the time runs out.
 
 The idle timeout matches the managed login cookie's hour: a session that ends from idleness leaves
 no live managed login session behind it.

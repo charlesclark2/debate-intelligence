@@ -63,12 +63,23 @@ you signed in.
 | The search's own *Set up your authenticator app* page, if you see it | 15 minutes |
 
 The times for steps 3 and 4 are from the documentation of Amazon, which runs the sign-in page. Amazon
-also says that it may stop a sign-in that takes more than five minutes in all. So have your phone in
-your hand, and do the steps without a break.
+also says that it may stop a sign-in that takes more than five minutes in all. **It does stop a slow
+one.** When we tried it on 27 December 2026, the code from the app was entered about four minutes after
+the temporary password, and the page said *Session expired. Login again.* So have your phone in your
+hand, and do the steps without a break.
 
-If a page says that the time ran out, nothing is lost. Open <https://tub.wfbdebate.com/> and start
-again. If you had already chosen your own password, use that one. If it is not accepted, use the
-temporary password. If neither works, ask the coach for a reset.
+#### If the time runs out
+
+Nothing is lost, and your account still works.
+
+1. Close the window, and open <https://tub.wfbdebate.com/> in a new one.
+2. Sign in with the password you chose at step 3. If you had not chosen one yet, use the temporary
+   password.
+3. If a page asks you to set up the authenticator app again, delete the first entry for the search from
+   your app. Then scan the new QR code and enter the code it gives. Codes from the first entry no longer
+   work.
+
+Ask the coach for a reset only if neither password works from a new window.
 
 ### Choosing an authenticator app
 
@@ -183,8 +194,9 @@ up later: if it is lost, run `reset`. Give it to the student in person, not by e
 another coach, use `--role coach`.
 
 **Have the student install an authenticator app before they open the link.** The first sign-in is timed
-([how long each step has](#how-long-each-step-has)). A student who runs out of time opens the link and
-starts again with the same account. Run `reset` only if neither password is accepted.
+([how long each step has](#how-long-each-step-has)). A student who runs out of time goes on with the same
+account, from a new window ([what they do](#if-the-time-runs-out)). Run `reset` only if neither password
+works from a new window.
 
 `tub users list --env prod` shows every account's username, role and whether it may cut cards, and nothing
 else, not even whether a student added an email.
@@ -327,6 +339,7 @@ there, and out of dev's $30 and $250 in dev
 | What you see | What it means | What to do |
 |---|---|---|
 | *Sign-in did not finish* | Most often, the sign-in took more than fifteen minutes, or was started in another tab or browser. The page gives the reason | Choose *Try again*. Nothing is lost |
+| *Session expired. Login again.* | Amazon's sign-in page ran out of time | Nothing is lost. Close the window, open the link in a new one and start again ([which password, and the app](#if-the-time-runs-out)) |
 | *Your account is not set up for the search yet* | The account has no role | The coach checks `tub users list`; an account listed with role `none` needs removing and adding again |
 | *That code was not accepted* | The code was old or mistyped | Enter the newest code the app shows; check the phone's clock is set automatically |
 | You are sent back to the sign-in page | You were signed out: an hour without use, twelve hours since signing in, or the coach reset or disabled the account | Sign in again; if that fails, ask the coach |

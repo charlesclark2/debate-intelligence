@@ -43,6 +43,9 @@ not finished cards" section, and never counts toward the number you asked for.
 
 Each card is one unbroken passage: nothing between its first and last word is left out.
 
+When a card needs a look before a round, the table says `see below` and the lines under it name the card and
+say what to check: [Cards to check before a round](daily-digests.md#cards-to-check-before-a-round).
+
 ## The files
 
 Three files are written, as `search --auto-cut` writes them:

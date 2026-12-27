@@ -176,6 +176,7 @@ class CardService:
                 )
             ),
             characters_joined=0 if selected is None else selected.characters_joined,
+            joined_passages_touch=selected is not None and selected.joined_passages_touch,
             authors_without_credentials=resolution.authors_without_credentials,
             authors_past_the_credentials_limit=resolution.authors_past_the_credentials_limit,
             every_word_underlined=cut.every_word_underlined,

@@ -59,7 +59,7 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
-from debate_cli.presenters import cut_presenter
+from debate_cli.presenters import card_notes
 from debate_core.application import card_selection
 from debate_core.application.errors import (
     ModelAccessDenied,
@@ -327,20 +327,52 @@ def test_a_verified_card_exit_code_is_0_and_the_docx_holds_tag_cite_underlined_e
     assert card["card_id"] in result.stdout
 
 
-@pytest.mark.parametrize(("most", "said"), [(101, True), (102, False)])
-def test_a_cut_says_how_many_characters_joining_its_passages_kept_when_they_are_many(
-    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most: int, said: bool
+@pytest.mark.parametrize(
+    ("most_joined", "most_words", "touching", "says_joined", "says_words"),
+    [
+        (101, 750, False, True, False),
+        (102, 750, False, False, False),
+        (102, 10, False, True, True),
+        (102, 10, True, False, True),
+    ],
+)
+def test_a_cut_says_it_is_long_by_what_joining_its_passages_kept_or_by_its_words(
+    seams: Seams,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    most_joined: int,
+    most_words: int,
+    touching: bool,
+    says_joined: bool,
+    says_words: bool,
 ) -> None:
-    """P2's second sentence and the paragraph break are 102 characters between the answer's passages."""
-    assert cut_presenter.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
-    monkeypatch.setattr(cut_presenter, "MANY_CHARACTERS_JOINED", most)
+    """P2's second sentence and the paragraph break are 102 characters between the answer's passages.
+
+    Touching, the passages are P2 and P3 whole: only the break's 2 characters lie between them, which the
+    row leaves out and `--json` keeps.
+    """
+    assert card_notes.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
+    monkeypatch.setattr(card_notes, "MANY_CHARACTERS_JOINED", most_joined)
+    monkeypatch.setattr(card_notes, "LONG_CARD_WORDS", most_words)
+    if touching:
+        monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
+        whole = [
+            {"first_paragraph": number, "last_paragraph": number, "start_offset": 0, "end_offset": None}
+            for number in (2, 3)
+        ]
+        _, markup = one_paragraph_and_every_word_of_it()
+        seams.router = ScriptedModelRouter([committed_selection() | {"passages": whole}, markup] * 2)
 
     person = cut_news(tmp_path / "person.docx")
     script = envelope(cut_news(tmp_path / "script.docx", json_output=True))["data"]
 
-    shown = " ".join(re.sub(r"[│┃|]", " ", person.stdout).split())
-    assert ("102 characters lie between the passages the model chose" in shown) is said
-    assert script.get("characters_joined") == (102 if said else None)
+    words = len(EVIDENCE.split())
+    assert ("characters lie between the passages" in shown(person)) is says_joined
+    assert ("102 characters" in shown(person)) is says_joined
+    assert (f"This card is {words} words long" in shown(person)) is says_words
+    assert person.stdout.count("Long cut") == (1 if says_joined or says_words else 0)
+    assert script.get("characters_joined") == (2 if touching else 102 if says_joined else None)
+    assert script.get("card_words") == (words if says_words else None)
 
 
 def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(

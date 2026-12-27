@@ -145,6 +145,8 @@ class CutResult:
     characters_joined: int = 0
     """How many of the snapshot's characters between the passages `card.select` chose the card quotes too,
     so that nothing between its first and last word is left out (v1-e09-t43)."""
+    joined_passages_touch: bool = False
+    """Whether passages were joined and no word lies between them, only a break (v1-e09-t57)."""
     authors_without_credentials: tuple[str, ...] = ()
     """The cite's authors no page read for it states a credential for (v1-e09-t42). Said beside the card,
     never in its cite."""

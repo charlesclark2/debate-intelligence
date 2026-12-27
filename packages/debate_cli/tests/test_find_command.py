@@ -46,6 +46,7 @@ from debate_core.integrations import bedrock
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 from debate_core.testing.virtual_time import run_in_virtual_time
 
+from .cards_with_warnings import EVERY_WARNING_FIELDS, assert_every_warning_is_under, warn_about_every_card
 from .ceiling_spending_bedrock import MODEL_CLAIM, usage_records
 from .test_search_command import (
     EVIDENCE_WORD,
@@ -244,6 +245,20 @@ def test_find_cuts_three_verified_cards_each_for_the_sentence_into_one_bundle_he
     assert [card["verification_status"] for card in manifest["cards"][:3]] == ["VERIFIED"] * 3
     assert EVIDENCE_WORD not in result.stdout
     assert EVIDENCE_WORD not in out.with_name("bundle.report.json").read_text(encoding="utf-8")
+
+
+def test_find_shows_every_warning_cut_shows_and_saves_it_as_auto_cut_does(
+    finding: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warn_about_every_card(monkeypatch)
+    out = tmp_path / "bundle.docx"
+
+    result = find_into(out, "--cards", "1")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    [entry] = [entry for entry in report_of(out)["entries"] if entry["section"] is not None]
+    assert_every_warning_is_under(result.stdout, entry["rank"], entry["title"])
+    assert {key: entry[key] for key in EVERY_WARNING_FIELDS} == EVERY_WARNING_FIELDS
 
 
 def test_cards_sets_how_many_verified_cards_a_find_stops_at(finding: Seams, tmp_path: Path) -> None:

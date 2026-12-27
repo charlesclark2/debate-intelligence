@@ -217,3 +217,15 @@ def test_co_authors_under_one_another_are_not_a_menu(under_the_title: bool) -> N
 
 def test_away_from_the_title_only_a_persons_name_is_kept() -> None:
     assert cited(page(after=CLASSED.format("Governance Studies Desk")))[0].authors.value is None
+
+
+def test_a_page_with_a_menu_and_its_own_citation_is_cited_to_the_people_that_names() -> None:
+    raw = page(
+        above=menu(CLASSED, *NAV),
+        after=f"<h2>How to Cite This Page</h2><p>Quell, M., and Asher, T. (2023). {TITLE}. "
+        "In O. Vale (ed.), A Book of Tides.</p>",
+    )
+
+    citation, _ = cited(raw)
+
+    assert (citation.authors.value, citation.authors.verified) == (("M. Quell", "T. Asher"), True)

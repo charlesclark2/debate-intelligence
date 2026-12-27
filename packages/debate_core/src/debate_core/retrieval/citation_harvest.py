@@ -45,8 +45,9 @@ source in the order of the lists below. The same value from the same source is l
   inside a byline of the page's own, or an `itemprop="datePublished"`. **Where a name stands decides whether
   it counts** (:mod:`~debate_core.retrieval.author_place`, `v1-e09-t71`): one away from the article's title
   is kept with the source `heuristic`, and one from a menu, a footer, comments or a box about other articles
-  is not read. **Author credentials** come from an explicit
-  author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
+  is not read. A page that names nobody in any other way is cited to the people its own "how to cite" line
+  names (:mod:`~debate_core.retrieval.own_citation`, `v1-e09-t71`). **Author credentials** come from an
+  explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
   `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim
   when they name one of the page's authors in full.
 * **Heuristic** (`heuristic`), never verified: the `<title>` element, which usually carries the
@@ -100,6 +101,7 @@ from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_ur
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.identifiers import detect_identifiers
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
+from debate_core.retrieval.own_citation import read_own_citation
 from debate_core.retrieval.own_column import PageLine, read_own_column
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element, parse_page
 from debate_core.retrieval.person_names import reads_as_a_person
@@ -344,6 +346,8 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
         canonical_url=_once((*json_ld.canonical_url, *meta.canonical_url, *opengraph.canonical_url)),
         dois=tuple(dict.fromkeys((*meta.dois, *json_ld.dois))),
     )
+    if not found.authors and not found.organization_authors:
+        found = replace(found, authors=page.own_citation(found))
     credentials = json_ld.author_credentials
     leading = tagged if _lead(tagged, found) else ()
     if leading:
@@ -734,12 +738,15 @@ class _Page:
     # Byline and bios ----------------------------------------------------------------------------------
 
     @cached_property
-    def places(self) -> AuthorPlaces:
+    def _titles(self) -> tuple[str, ...]:
+        """Every title the page states of itself."""
         titles = (*self.json_ld().title, *self.meta_tags().title, *self.opengraph().title)
-        stated = [title.value for title in (*titles, *self.title_element())]
-        return AuthorPlaces(
-            self.root, stated, [named for kind in self._may_name_the_author for named in kind]
-        )
+        return tuple(title.value for title in (*titles, *self.title_element()))
+
+    @cached_property
+    def places(self) -> AuthorPlaces:
+        named = [named for kind in self._may_name_the_author for named in kind]
+        return AuthorPlaces(self.root, self._titles, named)
 
     @cached_property
     def _may_name_the_author(self) -> tuple[tuple[NamedElement, ...], ...]:
@@ -782,6 +789,13 @@ class _Page:
             authors=(Harvested(names, source, ", ".join(names)),) if names else (),
             published_at=_dates(_BYLINE, *times)[:1],
         )
+
+    def own_citation(self, found: CitationCandidates) -> tuple[Harvested[tuple[str, ...]], ...]:
+        """The authors the page's own "how to cite" line names, for a page that names none in any other way
+        (:mod:`~debate_core.retrieval.own_citation`)."""
+        bodies = [*(candidate.value for candidate in found.publication), urlsplit(self._url).netloc]
+        stated = read_own_citation(self.places.lines, self._titles, bodies=bodies)
+        return () if stated is None else (Harvested(stated.names, _BYLINE, stated.text),)
 
     def _bylined(self, place: Place) -> tuple[str, ...]:
         """The names standing at `place`: the first element's classed as a byline, else every `rel="author"`

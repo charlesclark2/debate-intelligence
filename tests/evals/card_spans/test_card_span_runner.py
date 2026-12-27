@@ -1221,6 +1221,12 @@ DEVS_STATE_ON_GOLDEN_3: Final = tuple(
 """v1-e09-t39's six, the first on version 3 of the golden set, recorded 2026-12-26. Prod's three hold the
 same saved answer for each of the 27 cards that did not change, and config/promoted.yaml names the first of
 the three (v1-e09-t67)."""
+NEWER_MODEL_ON_DEV: Final = tuple(
+    "card.select-1.4.0+card.markup-2.2.0+card.mark_again-1.0.0__claude-sonnet-5-5@high+claude-sonnet-5-6"
+    f"__dev__golden-3__whole-sentences__sample-{number}.json"
+    for number in (4, 5, 6)
+)
+"""v1-e09-t63's three, dev's state above replayed with the second question on, 2026-12-26."""
 TYPE_GUIDANCE_SAMPLES: Final = tuple(
     f"{stem}{number}.json"
     for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)
@@ -1259,7 +1265,7 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     ONE_PASSAGE_PAIR_ALL: REPRODUCES,
     MARKUP_BY_NUMBER_ON_PRODS_CUTS: REPRODUCES,
     PRODS_CUTS_EXPLANATIONS_SHORTENED: REPRODUCES,
-    **dict.fromkeys((*PRODS_STATE_ON_GOLDEN_3, *DEVS_STATE_ON_GOLDEN_3), REPRODUCES),
+    **dict.fromkeys((*PRODS_STATE_ON_GOLDEN_3, *DEVS_STATE_ON_GOLDEN_3, *NEWER_MODEL_ON_DEV), REPRODUCES),
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
@@ -1390,7 +1396,13 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     **dict.fromkeys(MARKUP_BY_OFFSET, {"card.markup": MARKUP_SCHEMA_SINCE_T13}),
     **dict.fromkeys((*MARKUP_BY_NUMBER, *RIGHT_SENTENCES_REPAIRED), {"card.markup": LABELLED_MARKUP_SCHEMA}),
     **dict.fromkeys(
-        (*RIGHT_SENTENCES_NOT_REPAIRED, *WHOLE_SENTENCES, *EVERY_WORD_ASKED_AGAIN, *DEVS_STATE_ON_GOLDEN_3),
+        (
+            *RIGHT_SENTENCES_NOT_REPAIRED,
+            *WHOLE_SENTENCES,
+            *EVERY_WORD_ASKED_AGAIN,
+            *DEVS_STATE_ON_GOLDEN_3,
+            *NEWER_MODEL_ON_DEV,
+        ),
         {},
     ),
     PRODS_BASELINE_ON_GOLDEN_2: {"card.markup": MARKUP_SCHEMA_SINCE_T13, "card.select": SELECTION_SCHEMA},
@@ -1457,7 +1469,7 @@ def test_each_committed_report_records_how_many_cards_it_cut_as_this_checkout_cu
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
     """13 for their markup repairs' schema, 7 for a cut partway through a paragraph, 5 for joined cuts
-    alone; the other 47 reproduce."""
+    alone; the other 50 reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY

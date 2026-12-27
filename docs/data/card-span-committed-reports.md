@@ -7,18 +7,18 @@ It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
 answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), on 2026-12-22 for
 v1-e09-t36's eight, on 2026-12-23 for v1-e09-t18's six, on 2026-12-24 for v1-e09-t26's nine and for the
-other 37 again (v1-e09-t43), and on 2026-12-25 for v1-e09-t48's one, v1-e09-t49's two, v1-e09-t55's one and v1-e09-t45's nine, and on 2026-12-26 for v1-e09-t62's one, v1-e09-t58's six and v1-e09-t39's six. All 47 that reproduce were replayed again that day. **47 of the 72 reports reproduce; 25 are records**, for one or more of three reasons.
+other 37 again (v1-e09-t43), and on 2026-12-25 for v1-e09-t48's one, v1-e09-t49's two, v1-e09-t55's one and v1-e09-t45's nine, and on 2026-12-26 for v1-e09-t62's one, v1-e09-t58's six, v1-e09-t39's six and v1-e09-t63's three. All 47 before v1-e09-t63's were replayed again that day. **50 of the 75 reports reproduce; 25 are records**, for one or more of three reasons.
 
-**The six with `__golden-3` in their name were scored on version 3 of the golden set, the 35 with `__golden-2` on version 2, and the other 31 on version 1.** The set
+**The nine with `__golden-3` in their name were scored on version 3 of the golden set, the 35 with `__golden-2` on version 2, and the other 31 on version 1.** The set
 has been at version 3 since v1-e09-t39 (2026-12-26, [golden-set-versions.md](golden-set-versions.md)). `--as-recorded` reads the version a report was
 scored on, so 6 of those 31 replay against version 1's frozen files. All 6 were replayed that way on 2026-12-24 and
 reproduced. The 35 replay against version 2's frozen files. No report is compared with one on another version. No report was edited.
 `tests/evals/card_spans/test_golden_versions.py` fails if a committed report names a set or a split that is
 not listed.
 
-**All but 13 were made before long explanations were shortened** (v1-e09-t62). Such an answer was repaired then and is kept
+**All but 16 were made before long explanations were shortened** (v1-e09-t62). Such an answer was repaired then and is kept
 now. Each of these 59 reports names no rule (`run.long_explanations`), so `--as-recorded` repairs those answers as its run
-did, and 34 of them still reproduce. The 13 made under the rule are v1-e09-t62's one, v1-e09-t58's six and v1-e09-t39's six. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
+did, and 34 of them still reproduce. The 16 made under the rule are v1-e09-t62's one, v1-e09-t58's six, v1-e09-t39's six and v1-e09-t63's three. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
 when it kept any, and never writes over one of them.
 
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
@@ -64,7 +64,7 @@ when it kept any, and never writes over one of them.
   (`run.cards_cut_as_several_passages`, absent for none), refused before a replay as in reason 2. The counts
   were added to the 25 reports from a replay of their card.select answers; no score changed.
 * **Five reports stop for this reason alone:** v1-e09-t36's five on card.select 1.2.0. All 20 that already
-  stopped have it too. Of the 47 that reproduce, 36 are on card.select 1.4.0, whose prompt asks for one stretch. The
+  stopped have it too. Of the 50 that reproduce, 39 are on card.select 1.4.0, whose prompt asks for one stretch. The
   others are v1-e09-t48's on 1.1.0: 12 of its 30 answers named several passages, and it was recorded with them joined. v1-e09-t49's two are on 1.1.1: the answer used named one passage on every dev card and two on 2 of the 10 held-out cards (`pf-021`, `policy-002`), which were recorded joined.
   v1-e09-t55's is on v1-e09-t48's own cuts, and v1-e09-t62's is the same pair with long explanations shortened. v1-e09-t58's three on `policy-015` ask again about one of those cuts. v1-e09-t39's three of prod's state are v1-e09-t62's pair again, on version 3.
 
@@ -161,6 +161,9 @@ cut as several passages.
 | `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-3__whole-sentences__sample-4` (dev's state on version 3's dev cards, v1-e09-t39) | none | 0 | 0 | reproduces |
 | `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-3__whole-sentences__sample-5` (dev's state on version 3's dev cards, v1-e09-t39) | none | 0 | 0 | reproduces |
 | `card.select-1.4.0+card.markup-2.2.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-3__whole-sentences__sample-6` (dev's state on version 3's dev cards, v1-e09-t39) | none | 0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0+card.mark_again-1.0.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-3__whole-sentences__sample-4` (the same answers with the second question on, v1-e09-t63) | none | 0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0+card.mark_again-1.0.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-3__whole-sentences__sample-5` (the same answers with the second question on, v1-e09-t63) | none | 0 | 0 | reproduces |
+| `card.select-1.4.0+card.markup-2.2.0+card.mark_again-1.0.0__claude-sonnet-5-5@high+claude-sonnet-5-6__dev__golden-3__whole-sentences__sample-6` (the same answers with the second question on, v1-e09-t63) | none | 0 | 0 | reproduces |
 
 ## What a record still serves
 
@@ -172,7 +175,7 @@ cut as several passages.
   grown to whole sentences. A typed cut selects with card.select 1.4.0 on Sonnet 5.5 at high, and v1-e09-t45's six
   `__whole-sentences` samples measured that ([the comparison](card-span-whole-sentences.md)). An untyped cut selects with 1.2.0,
   and that pair is unmeasured. Since 2026-12-26 it also asks `card.mark_again` about a card with every word underlined, and leaves
-  whole sentences off a card they would fill (v1-e09-t58). No committed report measures that on 2.2.0 and Sonnet 5.6. From 2026-12-23 it was card.markup 2.0.0 on Sonnet 4.6, which v1-e09-t18's three measured.
+  whole sentences off a card they would fill (v1-e09-t58). v1-e09-t63's three measure that on version 3's dev cards. No answer among them needed the second question; on `ld-009` in sample 4 whole sentences were left off. From 2026-12-23 it was card.markup 2.0.0 on Sonnet 4.6, which v1-e09-t18's three measured.
 * **Untyped cuts before 2026-12-23** ran card.select 1.2.0 on Sonnet 5.5 at high, with card.markup 1.1.0 on Sonnet
   4.6. The current-schema measurement of that is v1-e09-t17's three 1.2.0-high baseline samples, recorded from
   2026-12-17 on today's schema and cut before v1-e09-t25's move. The committed 1.2.0-high report stays

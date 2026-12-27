@@ -1,0 +1,143 @@
+# TASK v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid - A formula or a raised number on a web page is never lost or changed without a word
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A formula or a raised number on a web page is never lost or changed without a word"
+spec:
+  # Filed by the PM, 2026-12-27, from the hand check of the coach's cuts. P2, and before v1-e09-t21,
+  # v1-e09-t53 and v1-e09-t70, which change the same extractor. No proposal is needed.
+  description: >-
+    **A card lost part of a sentence from its middle, and nothing said so.** The page shows a
+    sum divided by a power and its result. The card has the sum and the result with the power
+    gone, so it gives a wrong sum in the author's name. No text may be left out inside a card,
+    by the rules of the leagues and the coach's own. On another page every power of ten became a
+    plain number: 10 to the 4th reads "104", at 9 places in one card. A third card has one too.
+    **The cause, on made-up pages, on `06de26c5`.** The result is the same with the lock's
+    libraries and with the ones on the coach's Mac. **Dropped whole:** MathML with no TeX note
+    inside it, MathJax's own markup with or without its MathML copy, a formula drawn as an image
+    even when it has alt text, a TeX script, and a formula on a line of its own. **Kept as
+    code:** MathML with a TeX note, KaTeX, and TeX typed into the page. **Changed:** a raised
+    number in `sup` joins the number before it, "1.05" and "8" as "1.058". Which of these the
+    coach's page used is not known yet: its saved page is in the operator's dev store.
+    **v1-e09-t44's check cannot see any of it.** It leaves formulas out on purpose, because the
+    library writes them its own way, and it compares words with the raised number already
+    joined. All of the pages above passed with nothing named.
+    **A second fault turned up beside it.** An empty tag in the middle of a sentence, such as an
+    icon's `i`, a `b` or a `span` with no words, can end the paragraph there: the rest of the
+    sentence was lost in tests with 2 to 16 words after it. A longer rest came back in one test.
+    An empty `span` around a drawing splits the sentence into two paragraphs. The check does
+    name the lost words, so the coach is warned, but the text should not be lost.
+    **What changes, in the extractor.** (1) A raised number after a number, a closing bracket or
+    a symbol is written with "^", as the coach writes it: "10^4", "(0.99)^1000". One that the
+    page marks as a link to a note is not a power and stays as it is today, for v1-e09-t21. An
+    unmarked one after a word or a full stop is not touched, and neither is a lowered number or
+    an ending such as "1st". (2) A formula is written in plain characters when the page's own
+    text for it can be, from its MathML, its TeX note, its label or its alt text, in its own
+    place in the sentence. (3) One that plain characters cannot say, or that has no text on the
+    page, is never guessed and never replaced by a word of ours. (4) An empty tag no longer ends
+    a sentence.
+    **What changes, in the check.** It names a formula or a raised number that the page has and
+    the passage lacks or changes, with the words before it, and `cut` and the web's page then
+    warn as they do for lost text. It reads the saved page, so it also works on a snapshot made
+    before this task. It says nothing when the formula is written in another form with the same
+    value. `scripts/list_cards_missing_text.py` then lists the cards already cut that have the
+    fault, for the coach to cut again.
+    **How it is measured.** On the stored dev pages and the golden pages, with no request: how
+    many have a formula or a raised number, how many lose or change one today, and what is left
+    after. Every changed paragraph is read, or the first 100. A footnote's number turned into a
+    power is the error to look for. **No golden snapshot is remade.** If a golden card's passage
+    would change, the report names it and stops for the PM.
+    **What waits for it.** v1-e42-t06's first grant to a student, since the web's worker reads
+    pages with the same code. v1-e09-t63 does not wait: the golden cards score on their own
+    snapshots.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.evidence
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - tests/fixtures
+      - tests/scripts
+      - scripts
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "A formula guessed, or a word of ours put in the author's sentence"
+      - "A footnote's number written as a power"
+      - "A stored snapshot changed in place, or a golden snapshot remade"
+      - "A card from an older snapshot that no longer verifies"
+      - "A live request in a test, or a real page as a fixture"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up pages with each kind of markup named above, a formula that plain
+        characters can say reads in its place as the page shows it, and a raised number
+        after a number, a bracket or a symbol is written with "^", by tests shown failing
+        first, under a new extractor version.
+    - id: ac2
+      description: >-
+        A formula that cannot be written is named by the check with the words before it, and
+        so is one lost or changed in a snapshot of the old version. The card's warning says
+        so in `cut` and on the web's page, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A note's number, an ordinal's ending and a lowered number are unchanged, and an
+        empty tag in a sentence loses and splits nothing, by tests, the last shown failing
+        first.
+    - id: ac4
+      description: >-
+        The report gives the counts on the stored and golden pages before and after, says
+        what the coach's page used, and names any footnote written as a power. Cards from
+        older snapshots verify, and the coach has the list of cards to cut again, outside
+        the repository.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Formulas and raised numbers in web articles are kept as the page shows them, and one that
+    cannot be is named.
+  goalRef:
+    name: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
+  graph:
+    nodes:
+      - id: a-formula-or-raised-number-is-never-los
+        kind: Task
+        name: Formulas are kept or named
+        description: >-
+          Formulas and raised numbers in web articles are kept as the page shows them, and
+          one that cannot be is named.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Formulas are kept or named checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, formula or set_off_text or page_blocks]
+status:
+  phase: Pending

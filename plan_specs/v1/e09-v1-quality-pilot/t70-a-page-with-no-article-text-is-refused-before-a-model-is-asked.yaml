@@ -77,6 +77,12 @@ spec:
     accepted the request but sent no document, so open the link in a browser and paste the text
     or try later. The fetcher does not ask again by itself and gets around nothing. This part
     needs no ruling.
+    (PM amendment, 2026-12-27.) **Part 3 also covers a page with almost nothing on it.** An open
+    access article answered 200 with 130 characters of text. `cut` refused it, rightly, but
+    called it "a transport or server reason", and nothing had failed in the transfer. It may
+    have been a check for a robot, which nobody has confirmed. The reason says that the site
+    sent a page with almost no text, and what to do: open the link in a browser, and paste the
+    text or give the PDF's link. It claims a robot check only when a marker shows one.
   priority: 2
   constraints:
     packages:
@@ -142,7 +148,8 @@ spec:
     - id: ac6
       description: >-
         A made-up 202, and a 200, with an empty body give the plain reason, with no traceback on
-        the terminal and no model call, by tests shown failing first.
+        the terminal and no model call, by tests shown failing first. So does a made-up 200 with
+        a line or two of text, whose reason names no transport or server fault.
 status:
   phase: Pending
 ---

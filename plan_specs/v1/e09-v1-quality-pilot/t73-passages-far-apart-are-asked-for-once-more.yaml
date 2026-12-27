@@ -42,6 +42,10 @@ spec:
     **v1-e09-t63 does not wait.** Its candidate is typed. The proposal checks that no saved dev
     answer of the candidate would be asked again. If one would, the PM rules before the held-out
     recording. The setting starts in dev only and refuses in prod.
+    (PM amendment, 2026-12-27.) **Two more joined cards,** with 17,402 and 10,576 characters
+    between their passages, so now 4 cards in 50 commands. Both are untyped, on card.select
+    1.2.0. The one typed cut of the five, on 1.4.0, was not joined. That is more weight for the
+    comparison with a newer version for untyped cuts.
   priority: 2
   constraints:
     packages:

@@ -56,6 +56,30 @@ spec:
     **How it is measured.** On v1-e09-t42's 43 cards and the stored dev sources, by id, as in
     v1-e09-t71. A field that becomes verified is checked by hand against its page: none may be
     verified and wrong.
+    (PM amendment, 2026-12-27.) **6. Two small fixes that need no ruling.** A page's structured
+    data may give its address with a marker for the page's own record, such as "#webpage", and
+    the cite prints it. The address in a cite drops what follows "#", as every canonical address
+    does, unless the site uses it to name the document ("#!" or "#/"). And two authors written
+    as one string in a PDF's properties, "A B and C D", became one author with the second one's
+    surname. Such a string is split only when every part reads as a person's name. Both are
+    built first, with tests shown failing first.
+    **7. A title with the site's name on it.** v1-e09-t59 takes the name off when it is exactly
+    the cite's publication. On 3 of the 40 cards no publication was found, so the name stayed on
+    the title. Part 1's rule for what follows a title covers them. "et al." for two authors, on
+    9 cards, came from a build older than v1-e09-t59 and is already right on dev.
+    (PM amendment, 2026-12-27.) **Five more commands, on a build that holds v1-e09-t59, change
+    nothing here.** All 4 cards are UNVERIFIED for the cite alone. On three, two PDFs and one
+    page on a personal site, none of the four required fields is verified, and the page gave no
+    author or title at all. The fourth is a forum post read from a mirror: author and title are
+    verified, the publication is missing and the date is a library's guess. One PDF of a paper
+    from 2003 took 2022 from its creation date (part 3). The first answer of cite.choose failed
+    on all 4, since the cards' records show no repair on card.select or card.markup, and on one
+    the second failed too. So part 5 is the usual case and not a rare one.
+    (PM amendment, 2026-12-27.) **8. A co-author left out of a verified author.** One of the
+    four later cards names one author, marked verified, and the post has two. A name that is
+    right but not all of the names must not read as the whole author. The proposal says where
+    the second name stood on that page, whether the byline reader stopped at the first, and how
+    many of the stored sources have the same fault.
   priority: 2
   constraints:
     packages:
@@ -104,6 +128,10 @@ spec:
       description: >-
         On the 43 cards and the dev sources no field is verified and wrong, no right value
         is lost, and every integrity count stays 0 (counts only).
+    - id: ac6
+      description: >-
+        A cite's address carries no page marker, and two authors in one string of a PDF's
+        properties are two authors, by tests shown failing first.
 status:
   phase: Pending
 ---

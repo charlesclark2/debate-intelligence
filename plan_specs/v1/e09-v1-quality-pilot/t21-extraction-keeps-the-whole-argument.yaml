@@ -36,6 +36,8 @@ spec:
     characters can say it, by the page's own text for it and never by a guess. One that they cannot
     say stays in its place in a form the snapshot marks as a formula. None is lost without a word.
     The verifier compares a card with its own snapshot, so older cards are not affected.
+    (PM amendment 2026-12-27: formulas are now v1-e09-t75's, which goes first. This task starts
+    from its extractor and keeps what it does.)
     (PM amendment 2026-12-25, from the coach's ten real cuts.) **Footnote marks in web
     articles.** Three of the ten had one of these or more, all cut on a build without
     v1-e09-t44: the label "Footnote 12" standing in the text, a footnote's number stuck to the
@@ -71,6 +73,10 @@ spec:
     - kind: TaskRef
       name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
       relation: dependsOn
+    # PM amendment, 2026-12-27: formulas moved there, and it goes first.
+    - kind: TaskRef
+      name: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-
@@ -85,8 +91,8 @@ spec:
     # PM amendment, 2026-12-25 (v1-e09-t44's follow-up).
     - id: ac3
       description: >-
-        A formula in a sentence reads as its page shows it, or is marked as a formula, and one on
-        its own line is kept in its place, by tests on made-up pages shown failing first.
+        v1-e09-t75's tests on formulas and raised numbers pass unedited under this task's
+        extractor. (PM amendment, 2026-12-27: that task now builds what this criterion asked for.)
     - id: ac4
       description: >-
         On made-up pages a footnote's label and number that the page marks as a note's link

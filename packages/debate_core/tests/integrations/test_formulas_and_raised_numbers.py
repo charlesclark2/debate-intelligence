@@ -74,6 +74,7 @@ def test_extract_keeps_a_formula_on_a_line_of_its_own() -> None:
 
 RAISED: Final = {
     "after a number": ("grew by 1.05<sup>8</sup> over that time", "grew by 1.05^8 over that time"),
+    "after a symbol": ("a spread of \u03c3<sup>2</sup> a year", "a spread of \u03c3^2 a year"),
     "of ten, a price": ("a loss of $10<sup>9</sup> a year", "a loss of $10^9 a year"),
     "with a note after it": (
         'grew by 1.05<sup>8</sup><sup><a href="#fn5">5</a></sup> over that time',

@@ -107,7 +107,7 @@ spec:
         older snapshots verify, and the coach has the list of cards to cut again, outside
         the repository.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

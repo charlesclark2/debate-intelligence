@@ -143,7 +143,9 @@ not be the baseline's. A `card.extend` version still a draft is not recorded: th
 v1-e09-t19). The run stops at the cuts `card.select` made, so a new version of it is judged before any markup
 is paid for (`tests/evals/card_spans/select_cuts.py`, and the rule in `worked_examples_rule.py`).
 `--only-card CASE-ID` cuts one card alone, for a version that changes one card's prompt, and the report is
-named for it. No recording, of cuts or of cards, is made with a draft `card.select`.
+named for it. `--leave-out-card CASE-ID` cuts every card but one, for a version that sends that card the words
+an earlier one did, so its saved answer stands (v1-e09-t61): the report's run says so, and its name adds
+`__without-CASE-ID`. No recording, of cuts or of cards, is made with a draft `card.select`.
 
 **Underlining grown to whole sentences** (`--whole-sentences`, v1-e09-t45). Code then grows each phrase a
 labelled `card.markup` version underlines to its whole sentence, after the answer is accepted. The calls are
@@ -422,6 +424,14 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         metavar="CASE-ID",
         help="without --extend-version or --trim-version: cut this card alone, and name it in the report "
         "(v1-e09-t19); may be given more than once; with --as-recorded, the report's",
+    )
+    parser.add_argument(
+        "--leave-out-card",
+        action="append",
+        default=[],
+        metavar="CASE-ID",
+        help="with --cuts-only alone: do not cut this card, and say so in the report and its name "
+        "(v1-e09-t61); may be given more than once",
     )
     parser.add_argument(
         "--from-coachs-cuts",
@@ -1367,6 +1377,10 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
     step = _step_of(arguments.extend_version, arguments.trim_version)
     if arguments.only_card and step is not None:
         raise SetupError("--only-card is for a run without --extend-version or --trim-version")
+    if arguments.leave_out_card and (step is not None or not arguments.cuts_only):
+        raise SetupError("--leave-out-card is for --cuts-only without --extend-version or --trim-version")
+    if arguments.leave_out_card and arguments.only_card:
+        raise SetupError("a run is given --only-card or --leave-out-card, not both")
     if arguments.mark_again_version is not None and arguments.cuts_only:
         raise SetupError("--mark-again-version asks about the markup, and --cuts-only makes none")
     if recording and step is not None and not arguments.reuse:
@@ -1388,6 +1402,11 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         groups = [group for group in groups if not set(group.case_ids).isdisjoint(arguments.only_card)]
         if len(groups) != len(set(arguments.only_card)):
             raise SetupError(f"--only-card names a card the {arguments.split} split does not hold")
+    if arguments.leave_out_card:
+        kept = [group for group in groups if set(group.case_ids).isdisjoint(arguments.leave_out_card)]
+        if len(groups) - len(kept) != len(set(arguments.leave_out_card)):
+            raise SetupError(f"--leave-out-card names a card the {arguments.split} split does not hold")
+        groups = kept
     if not groups:
         raise SetupError(f"the {arguments.split} split holds no case")
     golden_set = golden_set_digest(cases, read_card_types(arguments.card_types))
@@ -1495,6 +1514,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
                 RUN_KEY: golden_set,
                 **({"card_types": NO_CARD_TYPES} if arguments.no_card_types else {}),
                 **({"only_cards": sorted(arguments.only_card)} if arguments.only_card else {}),
+                **({"left_out": sorted(arguments.leave_out_card)} if arguments.leave_out_card else {}),
                 **({"first_cuts": THE_COACHS} if arguments.from_coachs_cuts else {}),
                 **long_explanations(long_rule, shortened),
             },
@@ -1689,6 +1709,7 @@ def _stem(
         stem = f"{stem}{LONG_EXPLANATIONS_SUFFIX}"
     if arguments.sample is not None:
         stem = f"{stem}{SAMPLE_SUFFIX}{arguments.sample}"
+    stem += "".join(f"__without-{card}" for card in sorted(arguments.leave_out_card))
     return stem + "".join(f"__{card}" for card in sorted(arguments.only_card))
 
 

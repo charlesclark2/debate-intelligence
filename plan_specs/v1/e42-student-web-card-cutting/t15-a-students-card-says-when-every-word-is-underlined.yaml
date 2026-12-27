@@ -27,11 +27,10 @@ spec:
     line's. It is judged whether or not the second question was asked, so it also holds when the
     question is off, was refused by the budget, or ran out of time. The card's page then shows
     one plain warning beside the card. A job from before this task has no answer in its record:
-    the page shows no warning for it and never fails on it.
-    **The words** are the coach's to approve before the pull request. The draft: "Every word of
-    this card is underlined, so nothing on it shows what to read. Choose what you will read, and
-    take the underline off the rest, before you use this card in a round." The session shows the
-    coach the page with a made-up card.
+    the page shows no warning for it and never fails on it. **The words,** approved by the coach
+    on 2026-12-27: "Every word of this card is underlined, so nothing on it shows what to read.
+    Choose what you will read, and take the underline off the rest, before you use this card in
+    a round." The session shows the coach the page with a made-up card.
     **The card does not change.** Nothing is shortened, refused or stripped of underlining. The
     Word file and Copy card stay the same card as each other, and the warning is on the page
     alone, as the cite's warning is (v1-e42-t04).
@@ -52,9 +51,9 @@ spec:
     **The coach approved these words on 2026-12-27:** "This card is 2,400 words long. Most cards
     are 750 words or fewer. Before you use it in a round, choose which underlined words you will
     read. To make it shorter, cut it again and ask for one claim, or trim it from its start or
-    its end. Never take words out of the middle." The first number is the card's own. The first
-    warning's words still wait for the coach. A card that is long and has every word underlined
-    shows both warnings, and the session shows the coach that page too.
+    its end. Never take words out of the middle." The first number is the card's own. A card
+    that is long and has every word underlined shows both warnings, and the session shows the
+    coach that page too.
   priority: 2
   constraints:
     packages:
@@ -113,7 +112,7 @@ spec:
         and one limit, and the command line's tests pass unedited but for where they find the
         limit.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

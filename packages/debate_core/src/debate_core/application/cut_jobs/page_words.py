@@ -14,10 +14,13 @@ from typing import Final
 
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutStage, CutState
+from debate_core.evidence.card_length import LONG_CARD_WORDS
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, PassageCounts, TextKind, Uncheckable
 
 __all__ = [
     "cite_check_words",
+    "every_word_underlined_words",
+    "long_card_words",
     "missing_text_words",
     "progress_words",
     "short_text_words",
@@ -109,6 +112,28 @@ def missing_text_words(passage: PassageCounts | None) -> tuple[str, ...]:
 def short_text_words(passage: PassageCounts | None) -> str | None:
     """That the card may be from an abstract alone (`v1-e09-t70`), when the job's record says so."""
     return MAY_BE_ONLY_AN_ABSTRACT if passage is not None and passage.may_be_only_an_abstract else None
+
+
+def every_word_underlined_words(every_word: bool | None) -> str | None:
+    """That nothing on the card shows what to read (`v1-e42-t15`); None when a word is left bare, and for a
+    job recorded before its record kept this."""
+    if not every_word:
+        return None
+    return (
+        "Every word of this card is underlined, so nothing on it shows what to read. Choose what you will "
+        "read, and take the underline off the rest, before you use this card in a round."
+    )
+
+
+def long_card_words(words: int) -> str | None:
+    """That a card of `words` words is long (`v1-e42-t15`), past the command line's own limit; else None."""
+    if words <= LONG_CARD_WORDS:
+        return None
+    return (
+        f"This card is {words:,} words long. Most cards are {LONG_CARD_WORDS} words or fewer. Before you use "
+        "it in a round, choose which underlined words you will read. To make it shorter, cut it again and "
+        "ask for one claim, or trim it from its start or its end. Never take words out of the middle."
+    )
 
 
 def cite_check_words(unconfirmed: Sequence[str]) -> str | None:

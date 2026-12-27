@@ -134,6 +134,7 @@ class OpenCutting:
         failure: CutFailure | None = None,
         passage: PassageCounts | None = None,
         article: SourceSnapshot | None = None,
+        every_word_underlined: bool | None = None,
     ) -> None:
         """What the worker does last: `card` cut from `article`, or `failure`."""
         if card is not None:
@@ -145,7 +146,13 @@ class OpenCutting:
             )
             self.results.write(job_id, manifest=serialize_manifest(manifest), document=WORD_FILE)
         self.jobs.claim(job_id, claim_id="a-claim", now=self.world.clock())
-        end = CutJobEnd(at=self.world.clock(), cost=CutCost(1), failure=failure, passage=passage)
+        end = CutJobEnd(
+            at=self.world.clock(),
+            cost=CutCost(1),
+            failure=failure,
+            passage=passage,
+            every_word_underlined=every_word_underlined,
+        )
         self.jobs.finish(self.jobs.jobs[job_id], claim_id="a-claim", end=end)
 
     def _choices(self) -> CutChoices:

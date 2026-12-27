@@ -32,19 +32,19 @@ spec:
     **The candidate is one whole state for cuts that name a card type,** named before any score
     of it is read: the versions of card.select, card.markup and card.mark_again, each one's
     model and effort, and whole sentences on or off. It takes the card.select version that
-    v1-e09-t61 finds, and a newer card.markup from v1-e09-t54 only if that one passed its own
-    rule. If v1-e09-t61 ends with no version that helps, this task does not measure the old
+    v1-e09-t84 finds, and a newer card.markup from v1-e09-t54 only if that one passed its own
+    rule. If v1-e09-t84 ends with no version that helps, this task does not measure the old
     state again. It goes back to the PM. Cuts with no type stay on prod's present state
     (v1-e42-t17).
     **The pass rule is its own, and it is committed before any recording of the whole state,**
     with a program that reads it. Its limits come from the promotion gate and from the coach's
     two faults, cuts too long and cuts too short. They do not come from the figures above. The
     proposal lists every figure that is known when the rule is written, those of v1-e09-t61's
-    arms among them, says of each condition whether they already meet it, and gives a reason for
-    each limit that differs from v1-e09-t63's. The gate's floors are read by event, LD among
-    them, on the average and in the sample that goes to the gate, whose number is named
-    beforehand. The coach's own reading of real cuts may stand beside the rule and never
-    replaces it.
+    and v1-e09-t84's arms among them, says of each condition whether they already meet it, and
+    gives a reason for each limit that differs from v1-e09-t63's. The gate's floors are read by
+    event, LD among them, on the average and in the sample that goes to the gate, whose number
+    is named beforehand. The coach's own reading of real cuts may stand beside the rule and
+    never replaces it.
     **Dev first: three samples of the whole state,** with every answer already saved used again.
     Parts that passed alone are measured together here, because v1-e09-t19 showed that changes
     do not add up.
@@ -70,10 +70,14 @@ spec:
     words of its own.** The gate counts a type as guided when its text differs from the text
     with no type, and it refuses a pin that guides a type with no scored held-out card. Golden
     set version 3 has no held-out kritik. So while that is true, no version that gives a kritik
-    its own text can be pinned.
-    **The held-out recording also waits for v1-e09-t61's condition 7a,** on the coach's real
-    cuts: no more of them turn from right to long than from long to right, and none loses more
-    than a fifth of the coach's card. Dev's underlining may be recorded before that.
+    its own text can be pinned. **The held-out recording also waits for v1-e09-t84's reading of
+    the coach's real cuts:** no more of them turn from right to long than from long to right,
+    and none loses more than a fifth of the coach's card. Dev's underlining may be recorded
+    before that.
+    (PM amendment, 2026-12-27.) **Held with v1-e09-t84.** v1-e09-t61 closed as a recorded miss
+    and found no version that helps, so there is no candidate to measure. This task now waits
+    for v1-e09-t84, which is held until the coach and the PM say that work on the newer model
+    starts again.
   priority: 2
   constraints:
     packages:
@@ -94,7 +98,7 @@ spec:
       - "A live model call by a session (the operator records)"
   context:
     - kind: TaskRef
-      name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      name: v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t63-a-newer-models-cards-pass-for-students

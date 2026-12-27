@@ -131,6 +131,8 @@ class CutFailure(StrEnum):
     MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
     MODEL_DECLINED = "MODEL_DECLINED"
     """The AI's own safety checks refused the request. `v1-e42-t14` has the worker end a job with it."""
+    ARTICLE_DOES_NOT_SUPPORT = "ARTICLE_DOES_NOT_SUPPORT"
+    """Every article read was cut to an answer that does not support the sentence (`v1-e09-t70`)."""
     NO_VERIFIED_CARD = "NO_VERIFIED_CARD"
     LIMIT_REACHED = "LIMIT_REACHED"
     TOOK_TOO_LONG = "TOOK_TOO_LONG"
@@ -161,6 +163,9 @@ _MESSAGES: Final = {
     CutFailure.MODEL_UNAVAILABLE: "The model that cuts cards did not answer. Try again in a few minutes.",
     CutFailure.MODEL_DECLINED: (
         "The AI declined this request. Try another article or sentence, or ask your coach."
+    ),
+    CutFailure.ARTICLE_DOES_NOT_SUPPORT: (
+        "This article does not support your sentence. Reword the sentence, or try another article."
     ),
     CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
     CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",

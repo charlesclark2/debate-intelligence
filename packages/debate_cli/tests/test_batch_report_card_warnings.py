@@ -103,7 +103,7 @@ def test_batch_report_and_cut_count_a_card_s_words_as_they_are_read() -> None:
 def test_batch_report_keeps_a_name_a_need_and_a_tag_with_a_line_break_and_a_colour_code_on_one_line() -> None:
     """A page can put either in a title or a name, and a model in a tag. The JSON keeps the name as it is."""
     raw = "Dana\n\x1b[31mWhitfield"
-    short = NeedShortfall(NeedAlignment.TANGENTIAL, raw)
+    short = NeedShortfall(NeedAlignment.PARTIAL, raw)
     result = unverified_cut("Short.", authors_without_credentials=(raw,), need_shortfall=short)
     result = replace(result, card=result.card.evolve(tag=raw))
     entry = replace(cut_entry(1, result), title=raw)

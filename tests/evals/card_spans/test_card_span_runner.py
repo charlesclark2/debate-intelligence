@@ -153,7 +153,7 @@ def test_every_invented_card_is_counted_as_worked_out_by_hand(world: InventedWor
     assert [rows[case]["need_alignment"] for case in ("ld-901", "pf-901", "policy-901")] == [
         "direct",
         "partial",
-        "tangential",
+        "partial",
     ]
 
 

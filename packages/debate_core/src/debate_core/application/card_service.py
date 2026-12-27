@@ -14,7 +14,10 @@ what lies between, through the ports and services it is given (architecture prop
    <debate_core.application.snapshot_service.SnapshotService.load>`). The model is shown that text,
    numbered by paragraph, and nothing else.
 3. **Select** (`card.select`), fail-closed, through the injected
-   :class:`~debate_core.application.card_types.CardSelecting`; the tag is the selection's.
+   :class:`~debate_core.application.card_types.CardSelecting`; the tag is the selection's. An answer
+   that says its evidence is only near the need (`tangential`) ends the cut with
+   :class:`~debate_core.application.card_types.EvidenceDoesNotSupportNeed` and no card (v1-e09-t70): a
+   verified card whose text does not support its tag could be read in a round.
 4. **Extract** the selected passages from the snapshot's normalized text
    (:class:`~debate_core.evidence.extractor.EvidenceExtractor`). The evidence text is always that
    slice: no model output ever becomes card text (ADR-0006).
@@ -32,7 +35,7 @@ what lies between, through the ports and services it is given (architecture prop
 
 ## Failures after the snapshot exists are reasons, not exceptions
 
-From step 3 on, nothing that goes wrong with the card stops it being saved: a refused model answer
+From step 3 on, nothing else that goes wrong with the card stops it being saved: a refused model answer
 (``MODEL_OUTPUT_INVALID``), places that do not fit the snapshot (``SPAN_MISMATCH``) and a cite field
 that is missing or unverified (``CITATION_UNVERIFIED``) each become a
 :class:`~debate_core.application.card_types.CardFailure`, the pipeline goes on as far as it can, and
@@ -66,6 +69,7 @@ from debate_core.application.card_types import (
     CardSelecting,
     CutRequest,
     CutResult,
+    EvidenceDoesNotSupportNeed,
     NeedShortfall,
     SourceNotAccessibleError,
 )
@@ -127,9 +131,10 @@ class CardService:
         """Cut, cite, verify and save one card for `request`; see the module docstring.
 
         Raises :class:`~debate_core.application.card_types.SourceNotAccessibleError` for a snapshot that
-        is not ACCESSIBLE, unless a user supplied it, before any model call. Every failure after that
-        which is about the card is a reason on the saved UNVERIFIED card; the rest propagate with
-        nothing saved.
+        is not ACCESSIBLE, unless a user supplied it, before any model call, and
+        :class:`~debate_core.application.card_types.EvidenceDoesNotSupportNeed` for a selection that
+        does not support the need, before the evidence is marked up. Every other failure which is about
+        the card is a reason on the saved UNVERIFIED card; the rest propagate with nothing saved.
         """
         record = await self._articles.get_snapshot(request.snapshot_id)
         attested = record.provenance_mode is ProvenanceMode.USER_SUPPLIED
@@ -153,6 +158,8 @@ class CardService:
         cut = _Cut(card)
         selected = await cut.answer(self._selector.select(loaded, request.research_need, request.card_type))
         if selected is not None:
+            if selected.selection.tag.need_alignment is NeedAlignment.TANGENTIAL:
+                raise EvidenceDoesNotSupportNeed
             cut.generated.append(selected.metadata)
             if selected.second_look is not None and selected.second_look.metadata is not None:
                 cut.generated.append(selected.second_look.metadata)

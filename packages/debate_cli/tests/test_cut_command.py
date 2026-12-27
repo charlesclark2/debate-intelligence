@@ -382,7 +382,6 @@ def test_a_cut_says_it_is_long_by_what_joining_its_passages_kept_or_by_its_words
     [
         ("direct", None),
         ("partial", "This card proves only part of what you asked for."),
-        ("tangential", "This card is near what you asked for but does not prove it."),
     ],
 )
 def test_a_card_that_falls_short_of_its_need_says_so_on_the_screen_and_in_json_only_how(
@@ -416,6 +415,24 @@ def test_a_card_that_falls_short_of_its_need_says_so_on_the_screen_and_in_json_o
         path = tmp_path / f"{as_json}.docx"
         assert "asked for" not in "\n".join(paragraph.text for paragraph in read_paragraphs(path))
         assert not {"need_support", "need_shortfall"} & set(embedded_manifest(path)["cards"][0])
+
+
+def test_an_answer_that_does_not_support_the_need_cuts_no_card_and_says_what_to_do(
+    seams: Seams, data_dir: Path, out: Path
+) -> None:
+    selection, _ = one_paragraph_and_every_word_of_it()
+    selection["tag"] |= {"need_alignment": "tangential"}
+    seams.router = ScriptedModelRouter([selection] * 2)
+
+    person, script = cut_news(out), cut_news(out, json_output=True)
+
+    said = "The article does not support what you asked for. Reword the need, or try another article."
+    assert person.exit_code == script.exit_code == ExitCode.DOMAIN_FAILURE, person.output
+    assert said in " ".join(person.stderr.replace("│", " ").split())
+    error = envelope(script)["error"]
+    assert (error["code"], error["message"]) == ("EVIDENCE_DOES_NOT_SUPPORT_NEED", said)
+    assert not out.exists()
+    assert stored_cards(data_dir) == []
 
 
 def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(

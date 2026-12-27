@@ -8,8 +8,9 @@ says them all; the commands that cut several cards say the warnings (:func:`card
 never in the document or its manifest:
 
 * **Less than was asked for** (`v1-e09-t60`, `need_support`): the model that chose the evidence said that it
-  proves only part of the need, or is only near it, so the note puts the need beside the tag. It is the
-  model's opinion. The JSON has only which of the two it was, never the need or the tag.
+  proves only part of the need, so the note puts the need beside the tag. It is the model's opinion. The
+  JSON has only that it is partial, never the need or the tag. An answer only near the need makes no card
+  (`v1-e09-t70`).
 * **A long cut** (`v1-e09-t43`, `v1-e09-t57`): past :data:`LONG_CARD_WORDS` words the note says how many the
   card has (`card_words`), for a person to choose a shorter cut. A card leaves nothing out between its first
   and last words, so what lay between the passages the model chose is in it, and the note says how many
@@ -39,7 +40,6 @@ from typing import Final
 from debate_cli.output import JsonValue
 from debate_core.application.card_types import CutResult, NeedShortfall
 from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
-from debate_core.evidence.selection_contract import NeedAlignment
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, MissingText, PassageCheck, TextKind
 
 __all__ = [
@@ -153,14 +153,10 @@ def card_warning_fields(result: CutResult) -> dict[str, JsonValue]:
 
 def _need_note(short: NeedShortfall, tag: str) -> CardNote:
     """That the card proves less than was asked for, with the need and the tag to compare."""
-    says = (
-        "This card proves only part of what you asked for."
-        if short.alignment is NeedAlignment.PARTIAL
-        else "This card is near what you asked for but does not prove it."
-    )
     return CardNote(
         "Need",
-        f"{says} You asked for: \u201c{on_one_line(short.need)}\u201d. "
+        "This card proves only part of what you asked for. "
+        f"You asked for: \u201c{on_one_line(short.need)}\u201d. "
         f"The card's tag: \u201c{on_one_line(tag)}\u201d.",
     )
 

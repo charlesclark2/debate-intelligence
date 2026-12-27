@@ -35,7 +35,8 @@ Only the evidence verifier sets VERIFIED
 (:class:`~debate_core.application.evidence_verifier.EvidenceVerifier`).
 A card it did not pass is an UNVERIFIED entry: saved, as every cut card is, and returned apart from
 the VERIFIED ones (:attr:`BatchReport.unverified`), never counted toward N. A failure that is not a
-verdict about a card (a model provider that did not answer, a damaged snapshot) is a FAILED entry
+verdict about a card (a model provider that did not answer, a damaged snapshot, an article that does not
+support the need) is a FAILED entry
 with its error code, and the walk goes on. An exception that is not a
 :class:`~debate_core.application.errors.DomainError` is a bug, and propagates.
 

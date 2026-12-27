@@ -34,7 +34,7 @@ from debate_core.application.cut_jobs.record import (
     CutState,
 )
 from debate_core.application.cut_jobs.runner import WEB_CUT_OWNER_ID, CutJobRunner, CutPipeline
-from debate_core.application.errors import ProviderUnavailable, StoreUnavailable
+from debate_core.application.errors import NotFound, ProviderUnavailable, StoreUnavailable
 from debate_core.application.export_service import ExportService
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search import SearchTopics
@@ -290,6 +290,15 @@ async def test_a_cut_job_goes_on_to_the_next_article_until_one_card_verifies() -
     assert stage.fetched == [url("wall"), url("release"), url("news")]
 
 
+async def test_a_cut_job_goes_on_past_an_article_that_does_not_support_the_sentence() -> None:
+    stage = Stage({"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(tangential={1}))
+
+    job = await stage.run()
+
+    assert job.state is CutState.DONE
+    assert stage.router.prompts == ["card.select", "card.select", "card.markup"]
+
+
 class TwoBoxesAreMissing:
     def check(self, raw: bytes, *, content_type: str | None, text: str, start: int, end: int) -> PassageCheck:
         box = MissingText(TextKind.BOX, 104, "the page's own words")
@@ -362,6 +371,7 @@ async def test_a_cut_job_whose_claim_cannot_be_tried_opens_nothing() -> None:
 # ------------------------------------------------------------------------------------------------
 
 UNAVAILABLE = ProviderUnavailable("bedrock", "no answer")
+REFUSED = NotFound("snapshot", "told to fail")
 OVER = BudgetExceededError.__new__(BudgetExceededError)
 
 
@@ -399,6 +409,33 @@ OVER = BudgetExceededError.__new__(BudgetExceededError)
             250_000,
         ),
         (
+            Stage(router=EveryPageRouter(tangential={1})),
+            a_cut_job(link=LINK),
+            CutFailure.ARTICLE_DOES_NOT_SUPPORT,
+            250_000,
+        ),
+        (
+            Stage(
+                {"wall": Refused(), "news": VERIFYING, "again": VERIFYING},
+                EveryPageRouter(tangential={1, 2}),
+            ),
+            a_cut_job(),
+            CutFailure.ARTICLE_DOES_NOT_SUPPORT,
+            250_000,
+        ),
+        (
+            Stage({"a": VERIFYING, "b": UNVERIFYING}, EveryPageRouter(tangential={1})),
+            a_cut_job(),
+            CutFailure.NO_VERIFIED_CARD,
+            250_000,
+        ),
+        (
+            Stage({"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(tangential={1}, refuse={2: REFUSED})),
+            a_cut_job(),
+            CutFailure.NO_VERIFIED_CARD,
+            None,
+        ),
+        (
             Stage(router=EveryPageRouter(refuse={1: UNAVAILABLE})),
             a_cut_job(),
             CutFailure.MODEL_UNAVAILABLE,
@@ -427,6 +464,10 @@ OVER = BudgetExceededError.__new__(BudgetExceededError)
         "link-to-a-page-with-its-article-in-a-pdf",
         "found-page-with-its-article-in-a-pdf",
         "found-article-at-a-private-address",
+        "link-that-does-not-support-the-sentence",
+        "every-article-read-does-not-support-the-sentence",
+        "one-does-not-support-it-and-one-does-not-verify",
+        "one-does-not-support-it-and-one-could-not-be-cut",
         "model-did-not-answer",
         "over-the-jobs-limit",
         "out-of-time",

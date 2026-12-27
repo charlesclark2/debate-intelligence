@@ -688,9 +688,15 @@ The Goal is Succeeded, closed as a recorded miss. It means that the question was
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete, at `dffee04`: closed as a recorded miss. This does not mean that a version passed.
+
+* **The reading holds.** I ran the committed reader on the three committed reports and got the same table: conditions 1, 2, 3, 3b, 5, 6 and 6c miss. Neither the rule nor any code changed after the recording. `card.select` 1.9.0 is pinned nowhere, and no real cuts are run.
+* **The closing commit** changes only this report and this task's spec. The ruling on each of the three rules is recorded as given, and the four figures are marked as worked out after the result. The two figures for cards cut to exactly 70% are the session's own; I did not work them out again. They change nothing.
+* **Joined with today's dev** (`8de4a6b7`), it merges without a conflict, and 1,455 card-span, spec and document tests pass.
+* **Left to the pull request's CI:** `tests/smoke` and the CLI's `bucket_mode` tests. They must be green before the merge.
+* **Left to the PM:** the new task that owns the coach's answers rule, and holding `v1-e09-t78`. Both go in the next PM batch, which merges after this.

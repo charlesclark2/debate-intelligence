@@ -48,10 +48,19 @@ def _run(case: str, code: str | None, score: float) -> Any:
     )
 
 
-def record(folder: Path, *cases: str, score: float = 1.0, calls: int = 1, exit_code: int = 0) -> int:
-    answer = {
-        "response": {"route": {"model_id": PRICED}, "usage": {"input_tokens": 3000, "output_tokens": 400}}
-    }
+ANSWERED: dict[str, Any] = {"route": {"model_id": PRICED}}
+REFUSED: dict[str, Any] = {"model_id": PRICED, "problems": []}
+
+
+def record(
+    folder: Path,
+    *cases: str,
+    score: float = 1.0,
+    calls: int = 1,
+    exit_code: int = 0,
+    answered: Any = ANSWERED,
+) -> int:
+    answer = {"response": {**answered, "usage": {"input_tokens": 3000, "output_tokens": 400}}}
     script = (
         f"import pathlib\nfor n in range({calls}):\n"
         f"    pathlib.Path({str(folder)!r}, str(n)).write_text({json.dumps(answer)!r})\n"
@@ -61,14 +70,15 @@ def record(folder: Path, *cases: str, score: float = 1.0, calls: int = 1, exit_c
     return recording.main([*cases, "--max-cost", "0.10"], sets=[one], command=(sys.executable, "-c", script))
 
 
+@pytest.mark.parametrize("answered", [ANSWERED, REFUSED], ids=["an answer", "an answer refused"])
 def test_a_recording_names_each_changed_case_its_calls_and_its_cost(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    answered: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert record(tmp_path, "b") == 0
+    assert record(tmp_path, "b", answered=answered) == 0
 
     said = capsys.readouterr().out.splitlines()
     assert "changed: b: author score 1.000, verified" in said
-    assert said[-1].startswith("SUCCESS: 1 call(s), $0.00")
+    assert said[-1].startswith("SUCCESS: 1 call(s), $0.0050, ")
     assert said[-1].endswith("1 changed case(s): b")
 
 

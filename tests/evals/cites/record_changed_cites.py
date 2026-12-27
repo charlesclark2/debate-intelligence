@@ -97,10 +97,9 @@ def _cost(answers: set[Path]) -> float:
     total = 0.0
     for path in answers:
         response = json.loads(path.read_text(encoding="utf-8"))["response"]
-        usage = response["usage"]
-        cost = pricing.structured_cost(
-            response["route"]["model_id"], usage["input_tokens"], usage["output_tokens"]
-        )
+        # An answer that was refused, and then repaired, is recorded without a route.
+        model_id, usage = response.get("route", response)["model_id"], response["usage"]
+        cost = usage and pricing.structured_cost(model_id, usage["input_tokens"], usage["output_tokens"])
         if cost is None:
             raise Stop("an answer was recorded that has no price, so the cost is not known")
         total += cost

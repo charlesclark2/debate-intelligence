@@ -133,7 +133,7 @@ None. Nothing is deployed, recorded or pinned for this task.
 
 ## After the last sync
 
-Rebased onto dev at `d3c8819` on 2026-12-26, with `v1-e09-t39`, `v1-e09-t67` and PM batch 2026-12-26k. Batch 2026-12-27b was not on dev yet.
+Rebased onto dev at `d3c8819`, with `v1-e09-t39`, `v1-e09-t67` and PM batch 2026-12-26k. PM batch 2026-12-27b merged while the affected set ran, so the branch was rebased again, onto `7f56a43`. That batch holds documents and specs only, and it changed none of this branch's commits.
 
 * **One conflict, in `docs/runbooks/prompt-promotion.md`:** the bullet on a type with no scored held-out card, which `v1-e09-t67` had also rewritten. The operator approved the new text before the sync. It says the set has no held-out kritik case, because version 3's one kritik, `ld-020`, is on dev. `v1-e09-t67`'s text let a report that scores `ld-020` pin a kritik version, which ac5 refuses. The spec merged by itself: dev's text, with this task's phase.
 * **ac5 is met,** clause by clause [above](#ac5-clause-by-clause). No code or test changed.
@@ -141,7 +141,7 @@ Rebased onto dev at `d3c8819` on 2026-12-26, with `v1-e09-t39`, `v1-e09-t67` and
 
   > Prompt promotion: pass. No prompt or model change: the diff from main touches none of [the paths the gate reads].
 
-* **Tests:** the five gate files, 304 passed. AFFECTED_RESULT
+* **Tests:** the five gate files, 304 passed. The affected set, once, at `d3c8819`: 115 files, 3,773 passed in 192 s, and none of the slow tests it reached ran. After the second rebase, the 30 files that read documents and specs or test the gate were rerun: 1,043 passed. A wider rerun of what the batch reaches was stopped by its 115-second limit at 55%, with no failure, and is left to CI.
 * **Clean:** `ruff check`, `ruff format --check`, whole-project `pyright`, `lint-imports`, `validate_specs.py` and the document checks.
 
 ## PM review

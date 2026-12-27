@@ -202,6 +202,8 @@ class SourcePage:
     """Each link's text and absolute address, then each JSON-LD person's name and `url`."""
     full_text: str | None = None
     """The page's own `citation_fulltext_html_url`, when it states one."""
+    own_lines: frozenset[str] | None = None
+    """The blocks of the article's own column; None when the page does not tell them apart."""
 
 
 # --------------------------------------------------------------------------------------------
@@ -563,9 +565,12 @@ def bylined_names(
     """The people the page shows as its authors: "By ..." under the title, named in its "About the author",
     or signing it in one of its `closing` paragraphs ("Mara Quell, Professor of Hydrology at ...").
     When the source is `unnamed`, so no metadata names anyone, also the subject of a sentence set under the
-    title ("Mara Quell is legal director of ...")."""
+    title ("Mara Quell is legal director of ..."). A line of a menu, a footer or a comment is not the page's
+    byline (`v1-e09-t71`)."""
     names: list[str] = []
     for block in _masthead(page.blocks, title):
+        if page.own_lines is not None and block not in page.own_lines:
+            continue
         opening = block[:_LONGEST_SUBJECT]
         if (byline := _BYLINE.match(block)) is not None:
             names += re.split(r"\s*(?:,\s*and\b|,|\band\b|&)\s*", byline["names"])
@@ -623,7 +628,13 @@ def read_page(raw: bytes, *, content_type: str | None, url: str) -> SourcePage |
         if address := _address(url, _said(node.get("url"))):
             links.append((name, address))
     full_text = next(iter(facts.meta.get("citation_fulltext_html_url", [])), "")
-    return SourcePage(facts.blocks, tuple(dict.fromkeys(people)), tuple(links), _address(url, full_text))
+    return SourcePage(
+        facts.blocks,
+        tuple(dict.fromkeys(people)),
+        tuple(links),
+        _address(url, full_text),
+        own_lines=frozenset(line.text for line in facts.own_lines),
+    )
 
 
 def _said(value: object) -> str:

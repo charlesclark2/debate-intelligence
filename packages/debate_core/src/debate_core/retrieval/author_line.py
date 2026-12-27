@@ -28,7 +28,7 @@ from typing import Final
 
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_notes import same_person, the_title_line
-from debate_core.retrieval.citation_harvest import PageLine
+from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.person_names import name_words, reads_as_a_person, states_an_office
 
 __all__ = [

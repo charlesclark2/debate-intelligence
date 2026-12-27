@@ -267,7 +267,7 @@ def shows_a_writer(
     """Whether anything on the page shows that a person wrote it: an element for a byline or a bio, an "about
     the author", a bio at its end, or a signature there that is not one of a list (`signed_by`). It need not
     say who: it is enough that we may have missed them."""
-    if text is not None and (text.bylines or text.bios):
+    if text is not None and (text.holds_a_byline or text.bios):
         return True
     if any(has_an_author_heading(line.text) for line in facts.own_lines):
         return True

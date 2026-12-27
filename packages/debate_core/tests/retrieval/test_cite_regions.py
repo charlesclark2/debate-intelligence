@@ -56,6 +56,7 @@ def test_a_page_gives_its_outermost_bylines_its_bios_and_its_visible_text() -> N
             "Harbor Dredging By Mara Quell and Tobin Asher Silt is rising in the harbor. About the author "
             "Mara Quell is a senior fellow at the Tidewater Institute. Tobin Asher teaches hydrology."
         ),
+        holds_a_byline=True,
     )
 
 

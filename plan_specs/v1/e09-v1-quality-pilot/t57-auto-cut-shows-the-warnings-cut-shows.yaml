@@ -85,7 +85,7 @@ spec:
         passages were joined, and says nothing at 750 or under unless joining alone warrants
         it as today, by tests shown failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

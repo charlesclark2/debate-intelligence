@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 94 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 77 | 50 | 361 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 77 | 51 | 361 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 29 | 175 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 40 | 32 | 131 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 100 | 65 | 196 |
@@ -648,7 +648,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A card's tag claims no more than its cut says](plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) `v1-e09-t60-the-tag-claims-no-more-than-the-cut` | InProgress | 3 | 6.0 |
 | [Three rules for where a card starts and stops are each tested alone in card.select](plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml) `v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time` | Pending | 2 | 5.0 |
 | [An answer whose only fault is a too-long explanation is kept, and code shortens the explanation](plan_specs/v1/e09-v1-quality-pilot/t62-a-too-long-explanation-keeps-its-answer.yaml) `v1-e09-t62-a-too-long-explanation-keeps-its-answer` | Succeeded | 2 | 5.0 |
-| [A newer model's cuts and underlining pass the promotion gate, for students and for the coach in prod](plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml) `v1-e09-t63-a-newer-models-cards-pass-for-students` | Pending | 5 | 6.0 |
+| [A newer model's cuts and underlining pass the promotion gate, for students and for the coach in prod](plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml) `v1-e09-t63-a-newer-models-cards-pass-for-students` | Succeeded | 5 | 6.0 |
 | [A site's account name, such as admin, is never a verified author](plan_specs/v1/e09-v1-quality-pilot/t64-an-account-name-is-not-a-verified-author.yaml) `v1-e09-t64-an-account-name-is-not-a-verified-author` | Pending | 2 | 3.0 |
 | [The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case](plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml) `v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule` | Succeeded | 2 | 2.0 |
 | [No golden card's cite carries a cutter's mark, and the importer knows the forms it missed](plan_specs/v1/e09-v1-quality-pilot/t66-no-golden-cite-carries-a-cutters-mark.yaml) `v1-e09-t66-no-golden-cite-carries-a-cutters-mark` | Succeeded | 1 | 1.0 |
@@ -767,7 +767,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [The tub function has 10,240 MB of temporary storage, so a weekly swap fits with a season index held](plan_specs/v1/e39-evidence-search-pilot/t37-function-temporary-storage-raised-to-10240-mb.yaml) `v1-e39-t37-function-temporary-storage-raised-to-10240-mb` | Succeeded | 3 | 2.0 |
 | [The tub's cookie keys stay out of Terraform state, and both keys are replaced in dev and prod](plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml) `v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state` | Succeeded | 2 | 3.0 |
 | [The landscape pages keep each earlier topic's last report](plan_specs/v1/e39-evidence-search-pilot/t39-earlier-topics-on-the-landscape-pages.yaml) `v1-e39-t39-earlier-topics-on-the-landscape-pages` | Pending | 1 | 4.0 |
-| [The tub's pages look like the team's website](plan_specs/v1/e39-evidence-search-pilot/t40-the-tubs-pages-look-like-the-teams-website.yaml) `v1-e39-t40-the-tubs-pages-look-like-the-teams-website` | Pending | 1 | 8.0 |
+| [The tub's pages look like the team's website](plan_specs/v1/e39-evidence-search-pilot/t40-the-tubs-pages-look-like-the-teams-website.yaml) `v1-e39-t40-the-tubs-pages-look-like-the-teams-website` | InProgress | 1 | 8.0 |
 
 
 ### v1.8 — Weekly caselist run in the cloud

@@ -442,6 +442,7 @@ def test_the_key_check_answers_with_one_word_and_touches_no_cut_job(
     cut_world: CutWorkerWorld,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    own_root_logger: logging.Logger,
     stored: str,
     reply: httpx2.Response | Exception | None,
     answer: str,
@@ -452,6 +453,9 @@ def test_the_key_check_answers_with_one_word_and_touches_no_cut_job(
     cut_world.anthropic.replies = [reply]
     worker = cut_world.worker(dynamodb=object(), s3=object(), logs=object())
     monkeypatch.setattr(cut_handler, "_worker", lambda: worker)
+    # The handler replaces the root logger's handlers once: do it here, and let caplog listen beside it.
+    configure_worker_logging(StringIO())
+    own_root_logger.addHandler(caplog.handler)
 
     with caplog.at_level(logging.DEBUG, logger="debate_workers"):
         said = cut_handler.handler({"check": "anthropic-key"}, None)

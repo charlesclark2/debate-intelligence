@@ -494,9 +494,17 @@ All were ruled on by the PM on 2026-12-26. The next PM batch wrote them into the
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, partial: ac1 to ac4 hold. ac5 is the operator's, after the merge.
+
+- **Read:** the code, the Terraform, the runbook and the tests, not only this report. With no route on Anthropic the key is never asked for, and today's Bedrock calls are unchanged. The key reaches no log, plan, state, answer or stored job. A spent limit is recognized strictly and never tried again. Only `card.select`, `card.markup`, `card.mark_again` and their repairs may leave Bedrock.
+- **The six departures are all accepted.** A decline that cost $0 still counts, as ruled.
+- **Tests:** I planted nine faults and eight were caught. The ninth is the check on the shape of the error type written to the log, which no test covers. It is small and does not hold the merge.
+- **The whole suite was run, merged with dev at 819bec5b:** 28,918 passed. All but four of the failures are ones my container shows on dev too.
+- **One test had to be corrected.** The four others came from `test_the_key_check_answers_with_one_word_and_touches_no_cut_job`. It left the worker's log handler in place, so a log test that ran after it could fail, depending on the order. On its first case it also listened to nothing, because the handler removes the test's own listener. The correction is four lines in that test, written by the PM and committed with this review. The worker package's tests then passed five times out of five. No product code changed.
+- **CI must be green before the merge.** The worker's image is first built in the operator's rehearsal.
+- **For the PM's next batch:** the promotion runbook's row for prod's v1-e42-t09 apply, and ADR-0021's note, which says the topic is sent to Anthropic when the request does not hold it.

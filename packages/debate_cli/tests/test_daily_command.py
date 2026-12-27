@@ -51,6 +51,12 @@ from debate_core.integrations import bedrock
 from debate_core.integrations import html_extractor as html_extractor
 from debate_core.integrations.discovery.feed_config import FeedConfig, FeedReview, FeedSource
 
+from .cards_with_warnings import (
+    EVERY_WARNING_FIELDS,
+    MISSING_WORDS,
+    assert_every_warning_is_under,
+    warn_about_every_card,
+)
 from .ceiling_spending_bedrock import bedrock_stand_in, live, usage_records
 from .model_mode_hints import LIVE_MODE_HINT, REFUSED_UNDER_THE_DEFAULT_WORDS, refused_under_the_default_line
 
@@ -1096,6 +1102,23 @@ def test_auto_cut_hands_the_new_results_to_the_batch_each_groups_first_then_the_
     assert (tmp_path / DIGESTS / "politics-2026-09-17.md").is_file()
     assert "Digest: digests/politics-2026-09-17.md" in result.stdout
     assert "2 of 2 cards VERIFIED for Politics daily digest: 2026-09-17" in result.stdout
+
+
+def test_daily_auto_cut_shows_every_warning_cut_shows_and_saves_it_in_the_report(
+    cutting: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warn_about_every_card(monkeypatch)
+
+    result = daily("politics", "--date", "2026-09-17", "--auto-cut", "2")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    text = (tmp_path / DIGESTS / "politics-2026-09-17.report.json").read_text(encoding="utf-8")
+    first, skipped, _ = json.loads(text)["entries"]
+    assert_every_warning_is_under(result.stdout, 1, first["title"])
+    assert result.stdout.count("Check card ") == 2, "the skipped result is no card"
+    assert {key: first[key] for key in EVERY_WARNING_FIELDS} == EVERY_WARNING_FIELDS
+    assert not {*EVERY_WARNING_FIELDS, "card_words"} & set(skipped)
+    assert MISSING_WORDS not in text
 
 
 def test_each_auto_cut_card_is_cut_for_the_need_its_search_was_for(cutting: Seams) -> None:

@@ -28,3 +28,6 @@ synthetic). The DOIs use the `10.5555` test prefix.
 
 Two sentinels are in text a search must never print: `ABSTRACTSENTINEL` in the first work's
 abstract and `SNIPPETSENTINEL` in the first item's description.
+* `auto_cut_report_before_the_card_warnings.json` (v1-e09-t57) is the report `search --auto-cut 1` wrote
+  over `openalex_auto_cut.body.json` at `21792cd`, the build before its entries could carry a card's
+  warnings. Only its three file paths were shortened. It holds no article text.

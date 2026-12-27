@@ -7,7 +7,9 @@ Rendering only. Which results were cut, skipped or failed, and why the run ended
 ## The table
 
 One row per result the batch tried, in rank order: its rank, URL, access status, card status, the
-reason codes and the cost of its model calls. Below it, the search's provider footer (so a partial
+reason codes and the cost of its model calls. When a card has a warning, a last column says "see below",
+and right under the table each such card is named by its rank and title with its warnings, in `cut`'s own
+words (:mod:`debate_cli.presenters.card_notes`, v1-e09-t57). Then the search's provider footer (so a partial
 search is never silent, even when N cards were verified), then where the bundle, its manifest and
 the report were written, and what the model calls cost: the cuts' and, when it is more, the whole
 command's, which `--max-cost` limits (v1-e08-t22).
@@ -19,8 +21,10 @@ command's, which `--max-cost` limits (v1-e08-t22).
 :func:`report_payload`: the run's settings, why it ended, the providers that did not answer in full,
 the cuts' cost (`cost_usd`) and beside it the whole command's (`command_cost_usd`, the budget run's,
 v1-e08-t22), the files, and every entry with its `section`, `verified` or `unverified`, which is
-where its card is in the bundle. It is also the `auto_cut` object of the `--json` output. Like the
-table it holds ranks, URLs, titles, statuses, codes, ids and costs: never evidence text, a tag or a
+where its card is in the bundle, and each warning of its card under the key `cut --json` has for it,
+absent when there is nothing to say, as in a report an older build wrote. It is also the `auto_cut`
+object of the `--json` output. It holds ranks, URLs, titles, statuses, codes, ids, costs and the
+warnings' counts and authors' names: never evidence text, an article's missing words, a tag or a
 cite, which are the bundle's.
 """
 
@@ -31,6 +35,7 @@ from pathlib import Path
 
 from debate_cli.exit_codes import ExitCode
 from debate_cli.output import CommandFailure, JsonValue, TableSpec
+from debate_cli.presenters.card_notes import card_warning_fields, card_warnings
 from debate_cli.presenters.search_presenter import footer_lines
 from debate_core.application.batch_cut_service import (
     BatchEntry,
@@ -130,6 +135,7 @@ def entry_json(entry: BatchEntry) -> dict[str, JsonValue]:
         "card_id": entry.card_id,
         "snapshot_id": entry.snapshot_id,
         "cost_usd": entry.cost_usd,
+        **(card_warning_fields(entry.result) if entry.result is not None else {}),
     }
 
 
@@ -210,7 +216,15 @@ def batch_report_table(
         )
         for entry in report.entries
     ]
-    below = [*footer]
+    warned = {entry.rank: lines for entry in report.entries if (lines := _warning_lines(entry))}
+    columns = ("Rank", "URL", "Access", "Card", "Reasons", "Cost")
+    if warned:
+        columns = (*columns, "Check")
+        rows = [
+            (*row, "see below" if entry.rank in warned else "")
+            for row, entry in zip(rows, report.entries, strict=True)
+        ]
+    below = [*(line for lines in warned.values() for line in lines), *footer]
     if report.unverified:
         below.append(
             f"{len(report.unverified)} UNVERIFIED card(s) are in the bundle's own section, "
@@ -227,12 +241,24 @@ def batch_report_table(
     if replay_is_the_default and refused:
         below.append(_refused_under_the_default(refused))
     return TableSpec(
-        columns=("Rank", "URL", "Access", "Card", "Reasons", "Cost"),
+        columns=columns,
         rows=rows,
         title=_title(report, heading),
         caption=f"Stopped: {_STOP_WORDS[report.stop_reason]}.",
         lines_below=below,
     )
+
+
+def _warning_lines(entry: BatchEntry) -> list[str]:
+    """The card's rank and title, then a line for each of its warnings; nothing when it has none."""
+    warnings = card_warnings(entry.result) if entry.result is not None else ()
+    if not warnings:
+        return []
+    title = " ".join(entry.title.split())
+    return [
+        f"Check card {entry.rank}, \u201c{title}\u201d:",
+        *(f"  {warning.label}: {warning.words}" for warning in warnings),
+    ]
 
 
 def _cost_line(report: BatchReport) -> str:

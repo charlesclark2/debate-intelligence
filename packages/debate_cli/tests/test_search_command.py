@@ -74,6 +74,12 @@ from debate_core.testing.fakes.clock_and_ids import FixedClock
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 from debate_core.testing.virtual_time import VirtualTimeEventLoop, run_in_virtual_time
 
+from .cards_with_warnings import (
+    EVERY_WARNING_FIELDS,
+    MISSING_WORDS,
+    assert_every_warning_is_under,
+    warn_about_every_card,
+)
 from .ceiling_spending_bedrock import bedrock_stand_in, live, usage_records
 from .model_mode_hints import (
     LIVE_MODE_HINT,
@@ -2583,6 +2589,63 @@ def test_auto_cut_report_prints_as_a_table_and_is_named_after_the_bundle_beside_
     assert (report["bundle"], report["manifest"]) == (str(out), str(tmp_path / "bundle.manifest.json"))
     assert report["cost_usd"] == 0.0
     assert all(entry["cost_usd"] == 0.0 for entry in report["entries"])
+
+
+def cards_of(manifest: Path) -> list[dict[str, Any]]:
+    """The manifest's cards without what is new in every run: ids and times."""
+    ids = {"card_id", "article_id", "snapshot_id", "span_id", "created_at", "updated_at", "generated_by"}
+
+    def kept(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: kept(inner) for key, inner in value.items() if key not in ids}
+        return [kept(inner) for inner in value] if isinstance(value, list) else value
+
+    cards: list[dict[str, Any]] = kept(json.loads(manifest.read_bytes())["cards"])
+    return cards
+
+
+def test_auto_cut_shows_every_warning_cut_shows_and_changes_nothing_else(
+    cutting: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plain = auto_cut(tmp_path / "plain.docx")
+    warn_about_every_card(monkeypatch)
+    warned = auto_cut(tmp_path / "warned.docx")
+
+    assert plain.exit_code == warned.exit_code == ExitCode.OK, warned.output
+    before, after = (report_json(tmp_path, bundle)["entries"] for bundle in ("plain", "warned"))
+    cards = [entry for entry in after if entry["section"] is not None]
+    assert len(cards) == 3
+    for entry in cards:
+        assert_every_warning_is_under(warned.stdout, entry["rank"], entry["title"])
+        assert entry["card_words"] > 3
+        assert {key: entry[key] for key in EVERY_WARNING_FIELDS} == EVERY_WARNING_FIELDS
+    assert warned.stdout.count("Check card ") == 3
+    same = ("rank", "url", "status", "section", "access_status", "reasons")
+    assert [[entry[key] for key in same] for entry in after] == [
+        [entry[key] for key in same] for entry in before
+    ]
+    assert MISSING_WORDS in warned.stdout
+    assert MISSING_WORDS not in (tmp_path / "warned.report.json").read_text(encoding="utf-8")
+    assert bundle_paragraphs(tmp_path / "warned.docx") == bundle_paragraphs(tmp_path / "plain.docx")
+    assert cards_of(tmp_path / "warned.manifest.json") == cards_of(tmp_path / "plain.manifest.json")
+
+
+def test_auto_cut_report_of_an_older_build_reads_as_a_report_with_no_warnings(
+    cutting: Seams, tmp_path: Path
+) -> None:
+    """The fixture is the same run's report by the build before v1-e09-t57. A card with nothing to check
+    is still written exactly so, so whatever reads a new report reads an old one."""
+    older = json.loads((FIXTURES / "auto_cut_report_before_the_card_warnings.json").read_text("utf-8"))
+
+    assert auto_cut(tmp_path / "bundle.docx", wanted=1).exit_code == ExitCode.OK
+
+    newer = report_json(tmp_path)
+    for report in (older, newer):
+        for key in ("search_id", "bundle", "manifest", "report"):
+            report[key] = None
+        for entry in report["entries"]:
+            entry["card_id"] = entry["snapshot_id"] = None
+    assert json.dumps(newer) == json.dumps(older)
 
 
 def test_auto_cut_json_output_carries_the_search_and_the_report(cutting: Seams, tmp_path: Path) -> None:

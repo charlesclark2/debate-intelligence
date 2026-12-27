@@ -327,20 +327,33 @@ def test_a_verified_card_exit_code_is_0_and_the_docx_holds_tag_cite_underlined_e
     assert card["card_id"] in result.stdout
 
 
-@pytest.mark.parametrize(("most", "said"), [(101, True), (102, False)])
-def test_a_cut_says_how_many_characters_joining_its_passages_kept_when_they_are_many(
-    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most: int, said: bool
+@pytest.mark.parametrize(
+    ("most_joined", "most_words", "says_joined", "says_words"),
+    [(101, 750, True, False), (102, 750, False, False), (102, 10, True, True)],
+)
+def test_a_cut_says_it_is_long_by_what_joining_its_passages_kept_or_by_its_words(
+    seams: Seams,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    most_joined: int,
+    most_words: int,
+    says_joined: bool,
+    says_words: bool,
 ) -> None:
     """P2's second sentence and the paragraph break are 102 characters between the answer's passages."""
     assert card_notes.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
-    monkeypatch.setattr(card_notes, "MANY_CHARACTERS_JOINED", most)
+    monkeypatch.setattr(card_notes, "MANY_CHARACTERS_JOINED", most_joined)
+    monkeypatch.setattr(card_notes, "LONG_CARD_WORDS", most_words, raising=False)
 
     person = cut_news(tmp_path / "person.docx")
     script = envelope(cut_news(tmp_path / "script.docx", json_output=True))["data"]
 
-    shown = " ".join(re.sub(r"[│┃|]", " ", person.stdout).split())
-    assert ("102 characters lie between the passages the model chose" in shown) is said
-    assert script.get("characters_joined") == (102 if said else None)
+    words = len(EVIDENCE.split())
+    assert ("102 characters" in shown(person)) is says_joined
+    assert (f"This card is {words} words long" in shown(person)) is says_words
+    assert person.stdout.count("Long cut") == (1 if says_joined or says_words else 0)
+    assert script.get("characters_joined") == (102 if says_joined else None)
+    assert script.get("card_words") == (words if says_words else None)
 
 
 def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(

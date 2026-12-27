@@ -2,12 +2,16 @@
 
 `cut`, `search --auto-cut`, `daily --auto-cut` and `find` all hold the same
 :class:`~debate_core.application.card_types.CutResult`. :func:`card_notes` puts what it says about the
-card into words, and :func:`card_note_fields` into JSON, so no command has a wording of its own. A note
-changes no status, no exit code and no place in a ranking, and is never in the document or its manifest:
+card into words, and :func:`card_note_fields` into JSON, so no command has a wording of its own. `cut`
+says them all; the commands that cut several cards say the warnings (:func:`card_warnings`,
+:func:`card_warning_fields`). A note changes no status, no exit code and no place in a ranking, and is
+never in the document or its manifest:
 
-* **A long cut** (`v1-e09-t43`): a card leaves nothing out between its first and last words, so what lay
-  between the passages the model chose is in it. Past :data:`MANY_CHARACTERS_JOINED` characters of that,
-  the note says how many (`characters_joined`), for a person to choose a shorter cut.
+* **A long cut** (`v1-e09-t43`, `v1-e09-t57`): past :data:`LONG_CARD_WORDS` words the note says how many the
+  card has (`card_words`), for a person to choose a shorter cut. A card leaves nothing out between its first
+  and last words, so what lay between the passages the model chose is in it, and the note says how many
+  characters that is (`characters_joined`): beside the words when passages were joined, and alone past
+  :data:`MANY_CHARACTERS_JOINED`. It is one note either way, and never a limit.
 * **Every word underlined** (`v1-e09-t58`, `every_word_underlined`): nobody can read that aloud as a card,
   so a person has to choose. The card is delivered whole.
 * **More authors than credentials are looked for** (`v1-e09-t59`, `credentials_limit`): with more than
@@ -22,6 +26,7 @@ changes no status, no exit code and no place in a ranking, and is never in the d
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -31,11 +36,28 @@ from debate_core.application.card_types import CutResult
 from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
 from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
 
-__all__ = ["MANY_CHARACTERS_JOINED", "CardNote", "card_note_fields", "card_notes"]
+__all__ = [
+    "LONG_CARD_WORDS",
+    "MANY_CHARACTERS_JOINED",
+    "CardNote",
+    "card_note_fields",
+    "card_notes",
+    "card_warning_fields",
+    "card_warnings",
+]
+
+LONG_CARD_WORDS: Final = 750
+"""A card with more words than this is said to be long: the upper end of what `card.select` is told is
+usual (v1-e09-t57, the PM's amendment of 2026-12-25)."""
 
 MANY_CHARACTERS_JOINED: Final = 3000
 """More characters than this between the passages the model chose, and the card's note says how many it
 kept, so a person can choose a shorter cut (v1-e09-t43, the PM's ruling of 2026-12-23)."""
+
+_BETWEEN_WORDS: Final = re.compile(r"\s+|\u2014|--+")
+"""What stands between two words a reader reads: a space, a line's end, an em dash, or one typed as "--"."""
+_INFORMATION: Final = frozenset({"credentials_limit"})
+"""The fields of :func:`card_note_fields` that say something and warn of nothing."""
 
 _NOT_IN_A_ROUND: Final = "Do not read this card in a round until you have checked it against the article."
 _OPENING_WORDS: Final = 8
@@ -48,20 +70,15 @@ class CardNote:
 
     label: str
     words: str
+    is_warning: bool = True
+    """False for information a person need not act on."""
 
 
 def card_notes(result: CutResult) -> tuple[CardNote, ...]:
     """Everything `cut` says beside `result`'s card, in the order it says it."""
     notes: list[CardNote] = []
-    if joined := _many_joined(result):
-        notes.append(
-            CardNote(
-                "Long cut",
-                f"{joined} characters lie between the passages the model chose, and the card quotes them: a "
-                "card may leave nothing out between its first and last words. For a shorter card, cut again "
-                "with a narrower --need, or shorten this one from its start or its end.",
-            )
-        )
+    if long := _long_cut(result):
+        notes.append(long)
     if result.every_word_underlined:
         notes.append(
             CardNote(
@@ -72,7 +89,11 @@ def card_notes(result: CutResult) -> tuple[CardNote, ...]:
         )
     if authors := result.authors_past_the_credentials_limit:
         notes.append(
-            CardNote("Authors", f"{authors} authors. Credentials are looked for only for the first three.")
+            CardNote(
+                "Authors",
+                f"{authors} authors. Credentials are looked for only for the first three.",
+                is_warning=False,
+            )
         )
     if result.authors_without_credentials:
         notes.append(CardNote("Credentials", _no_credentials(result.authors_without_credentials)))
@@ -83,10 +104,11 @@ def card_notes(result: CutResult) -> tuple[CardNote, ...]:
 
 def card_note_fields(result: CutResult) -> dict[str, JsonValue]:
     """The same notes for a program, one key each: counts and names, never the article's words."""
-    joined = _many_joined(result)
+    words, joined = _long_by(result)
     unnamed = result.authors_without_credentials
     authors = result.authors_past_the_credentials_limit
     return {
+        **({"card_words": words} if words else {}),
         **({"characters_joined": joined} if joined else {}),
         **({"every_word_underlined": True} if result.every_word_underlined else {}),
         **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
@@ -95,9 +117,53 @@ def card_note_fields(result: CutResult) -> dict[str, JsonValue]:
     }
 
 
-def _many_joined(result: CutResult) -> int:
-    """How many characters joining the passages kept in the card, or 0 when that is not worth saying."""
-    return result.characters_joined if result.characters_joined > MANY_CHARACTERS_JOINED else 0
+def card_warnings(result: CutResult) -> tuple[CardNote, ...]:
+    """The notes that ask a person to look at the card before a round."""
+    return tuple(note for note in card_notes(result) if note.is_warning)
+
+
+def card_warning_fields(result: CutResult) -> dict[str, JsonValue]:
+    """:func:`card_note_fields`, for the warnings alone."""
+    return {key: value for key, value in card_note_fields(result).items() if key not in _INFORMATION}
+
+
+def _words_read(body: str) -> int:
+    """How many words of a card's body a person reads, underlined or not.
+
+    A dash or an ellipsis standing alone is no word, "policy\u2014which" is two, and "well-known" is one.
+    """
+    return sum(1 for word in _BETWEEN_WORDS.split(body) if any(sign.isalnum() for sign in word))
+
+
+def _long_by(result: CutResult) -> tuple[int, int]:
+    """The card's words and the characters joining kept in it, each 0 when it is not worth saying."""
+    words = _words_read(result.card.evidence_text)
+    if words > LONG_CARD_WORDS:
+        return words, result.characters_joined
+    return 0, result.characters_joined if result.characters_joined > MANY_CHARACTERS_JOINED else 0
+
+
+def _long_cut(result: CutResult) -> CardNote | None:
+    """The one note about a long card, whatever made it long."""
+    words, joined = _long_by(result)
+    said: list[str] = []
+    if words:
+        said.append(
+            f"This card is {words} words long. A card usually runs to {LONG_CARD_WORDS} words at most, so a "
+            "shorter cut may do."
+        )
+    if joined:
+        said.append(
+            f"{joined} characters lie between the passages the model chose, and the card quotes them: a card "
+            "may leave nothing out between its first and last words."
+        )
+    if not said:
+        return None
+    said.append(
+        "For a shorter card, run cut on this article with a narrower --need, or shorten this one from its "
+        "start or its end."
+    )
+    return CardNote("Long cut", " ".join(said))
 
 
 def _no_credentials(authors: Sequence[str]) -> str:

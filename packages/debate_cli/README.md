@@ -556,11 +556,16 @@ evidence for the need is and what to underline, cuts that passage from the store
 (`CitationService`, with Crossref for a DOI) and verifies it; `ExportService` writes it in the
 `--format` profile (`team-default`, `flow` or `plain`, from `config/format_profiles/`) with its
 manifest embedded. The command only parses options, runs the three in order and reports what came
-back; the words are `debate_cli.presenters.cut_presenter`'s.
+back; the words are `debate_cli.presenters.cut_presenter`'s, and what is said beside the card is
+`debate_cli.presenters.card_notes`'s.
 
 A card is one unbroken passage (`v1-e09-t43`). When the model names several, the cut runs from the first
 one's start to the last one's end. When that adds more than 3,000 characters, a `Long cut` row says how many,
-and `--json` carries `characters_joined`: read it for whether one side of the gap is enough.
+and `--json` carries `characters_joined`: read it for whether one side of the gap is enough. The same row says
+how many words the card has when it is over 750, whatever made it long (`v1-e09-t57`), with both numbers when
+passages were joined too; `--json` carries `card_words`. It is never a limit: some good cards are longer. The
+count is of the card's whole body, underlined or not, without its tag and cite; a dash or an ellipsis standing
+alone is no word.
 
 **When a card leaves out part of its article** (`v1-e09-t44`). After the cut, the card is compared with the
 stored copy of its page. When the page shows text between the card's first and last words that the card
@@ -569,7 +574,17 @@ round until you have checked it against the article. A `Not checked` row says th
 two, and why: a card cut from a PDF or from pasted text always has one. Captions, footnotes, advertisements
 and a pull quote that repeats the article are never counted. The row changes neither the card's status nor
 the .docx. `--json` carries `passage_check`, with kinds and counts and none of the text, and has no such key
-when nothing is missing. `search --auto-cut` and `daily --auto-cut` do not show this row.
+when nothing is missing.
+
+**The commands that cut several cards show the same warnings** (`v1-e09-t57`): `search --auto-cut`,
+`daily --auto-cut` and `find`. The table's row for such a card says `see below` under `Check`, and under the
+table each one is named by its rank and title, with its `Long cut`, `Underlining` (every word underlined),
+`Credentials` (an author no page states a credential for) and `Left out` or `Not checked` lines in `cut`'s own
+words. An UNVERIFIED card shows its warnings too, and a card with none adds nothing. In `--json` and the saved
+report the card's entry carries the keys `cut --json` has: `card_words`, `characters_joined`,
+`every_word_underlined`, `authors_without_credentials` and `passage_check`. They hold counts and names, never
+the article's words, and a key is absent when there is nothing to say, as all of them are in a report an older
+build wrote. No warning changes a status, an exit code, the ranking, the .docx or its manifest.
 
 ```console
 $ uv run debate-research cut https://www.example.org/news/2026/10/some-story --need "revival diverts conservation money" --argument "Conservation DA" --output evidence.docx

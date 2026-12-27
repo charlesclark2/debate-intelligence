@@ -6,31 +6,24 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed` |
-| Session status | PARTIAL: built and tested. The coach's approval of the words and the check in dev are open <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built and tested, with the coach's approved words. The cut in dev is open <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
 A web cut now ends with `CITE_NOT_CONFIRMED` when it made no verified card and at least one article's card failed for its cite and nothing else.
 When the passage itself failed, today's code and words stay. The worker decides by the card's reason codes, never by a message's text.
 
-**Look at first:** [the words](#the-words-for-the-coachs-approval), which the coach has not approved yet. The merge waits for that.
+**Look at first:** [the words](#the-words-approved-by-the-coach) a student reads. The coach approved them on 2026-12-27.
 
-The phase stays InProgress. The coach's approval (part of ac2) and the cut in dev (ac4) are not a session's to close.
+The phase stays InProgress, because the cut in dev (ac4) is the operator's.
 
-## The words, for the coach's approval
+## The words, approved by the coach
 
-One sentence group is new. A student reads it under the heading "No card was cut":
+A student reads this under the heading "No card was cut":
 
-> A passage was found, and it matches its article. But who wrote the article, or where and when it was published, could not be confirmed, so no card is shown. Try another article, or show your coach the link if you gave one.
+> A passage was found, and it matches its article. But part of the cite, such as who wrote the article or when it was published, could not be confirmed, so no card is shown. Try another article. If you gave a link, you can also show it to your coach.
 
-**Status: a draft. Not approved.**
-
-* **"If you gave one"** is there because a student can type only a sentence. The page then names no article, so there is no link to show.
-* **One case it does not describe exactly.** The cite check also covers the article's title and its web address. If only one of those is
-  unconfirmed, the student is still told that it is the author or the publication. The brief gives the words this way, so I kept them. If the
-  coach wants it exact, "who wrote the article, or where and when it was published" can become "part of the article's cite, such as who wrote it or when it was published,".
-
-A change to the words is one line in `record.py` and one in `test_cut_job_record.py`.
+**The coach approved these words on 2026-12-27.** They replace this session's draft.
 
 ## The rule
 
@@ -63,7 +56,7 @@ student's *Cut a card* page for up to seven days. The runbook now says both.
 | Criterion | Status | Evidence |
 |---|---|---|
 | ac1: the cite alone gives the new code, a failed passage keeps today's, one article of each kind gives the new one, shown failing first | PASS | `test_cut_job_runner.py`. The failing run is commit `cd757e5` ([below](#shown-failing-first)) |
-| ac2: the page shows the coach's approved words, with the accessibility checks passing unedited | NOT RUN | The page shows the drafted words, and the unedited checks pass in Chromium at all three sizes. **The coach's approval is open** |
+| ac2: the page shows the coach's approved words, with the accessibility checks passing unedited | PASS | [Approved on 2026-12-27](#the-words-approved-by-the-coach). `test_cut_job_record.py` holds them word for word, `test_cut_page.py` finds them on the page, and the unedited checks pass in Chromium at all three sizes |
 | ac3: the counting, the cost, the audit record and the rule that no unverified card is stored or shown are unchanged | PASS | `test_cut_job_runner.py` checks for both endings: one cut counted, the same cost, the whole audit record, and no file stored |
 | ac4: the runbook's order, and one cut in dev that fails on its cite alone (operator) | NOT RUN | The runbook has the order. [The cut in dev](#operator-follow-ups) is the operator's |
 
@@ -131,7 +124,7 @@ The seconds pass 10 because each runner case makes a real cut, so that only the 
 
 * **`v1-e09-t70`, a prerequisite, is InProgress and not Succeeded.** Its code is on dev, and only its deploys are open. The brief said to build this
   task now, so I did.
-* **The words add "if you gave one"** to the brief's text, for the reason above.
+* **The words are the ones the coach approved,** which differ a little from the spec's description of them.
 
 ## Decisions and assumptions
 
@@ -141,7 +134,8 @@ The seconds pass 10 because each runner case makes a real cut, so that only the 
 
 ## Operator follow-ups
 
-**Before the merge:** the coach reads [the words](#the-words-for-the-coachs-approval) and approves or changes them.
+**Wait until `v1-e42-t11` part 1 has merged,** so that dev is deployed once. That one deploy of the tub and one of the worker also serve the other
+tasks the PM's review names. Choose the page in step 6 after that deploy, because more cites can be confirmed by then.
 
 **After the merge: one cut in dev that fails on its cite alone (ac4).** Not on a Wednesday. The PM clears the tub's deploy first, as the runbook
 says. `$WT` is the dev checkout kept for deploys, set up by [the runbook's first block](../runbooks/cut-worker.md#before-you-start), at a commit that holds
@@ -238,9 +232,17 @@ Tell the PM only the date, the commit, and whether the page showed the approved 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, partial. Read at `fcda484`, and tried joined with dev `0d4117b9`. ac1 and ac3 pass. ac2 passes once the page has the words the coach approves, which goes in before the pull request. ac4 is the operator's, so the phase stays InProgress and the pull request is `--partial`.
+
+* **The rule is right.** The new code needs a card whose only reason is `CITATION_UNVERIFIED`. The verifier lists every check that failed, so such a card's passage matched its article. A new kind of failure counts as the passage's. Cutting off, a limit and time run out still come first.
+* **Nothing else moves.** No unverified card is stored or shown, and the counting, the cost and the audit record are as they were.
+* **The words need to be true in every case.** The cite check covers five things: the author, the title, the publication, the date and the web address. The draft names three as if they were all. The PM recommends "part of the cite, such as who wrote the article or when it was published", which is true whichever one failed and no longer to read. "If you gave one" becomes a sentence of its own.
+* **Tests.** 1,917 passed for the cut jobs and the worker, and 465 for the site, the specs and the documents. I broke the rule three ways and each was caught.
+* **The one failure in the session's run,** a time check in `test_doctor.py`, does not block. The pull request's CI runs the whole selection and must be green.
+* **Building before `v1-e09-t70` is Succeeded** is accepted: its code is on dev, and only its deploys are open.
+* **One round of dev deploys.** The operator's steps wait until `v1-e42-t11` part 1 has merged. Then one deploy of the tub and one of the worker serve this task, `v1-e09-t70`, `v1-e09-t82`, `v1-e42-t15` and `v1-e42-t11`. In step 6, choose the page after that deploy, because more cites can be confirmed by then.

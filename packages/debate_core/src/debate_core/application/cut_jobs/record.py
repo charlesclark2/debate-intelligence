@@ -178,9 +178,9 @@ _MESSAGES: Final = {
     ),
     CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
     CutFailure.CITE_NOT_CONFIRMED: (
-        "A passage was found, and it matches its article. But who wrote the article, or where and when it "
-        "was published, could not be confirmed, so no card is shown. Try another article, or show your coach "
-        "the link if you gave one."
+        "A passage was found, and it matches its article. But part of the cite, such as who wrote the "
+        "article or when it was published, could not be confirmed, so no card is shown. Try another article. "
+        "If you gave a link, you can also show it to your coach."
     ),
     CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
     CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",

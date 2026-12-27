@@ -163,9 +163,9 @@ def test_a_cite_not_confirmed_is_said_as_a_passage_that_matched_and_no_part_of_t
     message = failure_message(CutFailure.CITE_NOT_CONFIRMED)
 
     assert message == (
-        "A passage was found, and it matches its article. But who wrote the article, or where and when it "
-        "was published, could not be confirmed, so no card is shown. Try another article, or show your coach "
-        "the link if you gave one."
+        "A passage was found, and it matches its article. But part of the cite, such as who wrote the "
+        "article or when it was published, could not be confirmed, so no card is shown. Try another article. "
+        "If you gave a link, you can also show it to your coach."
     )
 
 

@@ -151,7 +151,7 @@ spec:
         the terminal and no model call, by tests shown failing first. So does a made-up 200 with
         a line or two of text, whose reason names no transport or server fault.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

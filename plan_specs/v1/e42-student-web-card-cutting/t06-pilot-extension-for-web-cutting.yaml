@@ -63,6 +63,16 @@ spec:
     every page is inside the page budget. Four: the coach has read the pages on the live site.
     Until the weekly run's home moves to prod, somebody publishes each new week by hand, and the
     pages show which week they hold.
+    (PM amendment 2026-12-27.) **The school has answered.** On 2026-12-26 the activities
+    director approved students' cuts using Anthropic, by text message, and IT was told and
+    approved. Neither set a condition, and no formal school or district rule governs AI use now.
+    The coach told the director that all debate students would use it, and confirms that none is
+    under 13. Zero retention is not granted. The policy's version 1.29 records this in open
+    question 6 and in the E42 gate's item 1. The coach
+    confirms that the message to the school said that Anthropic may keep a request for up to 30
+    days. The school's part of this task is met.
+    (PM amendment 2026-12-27.) **The way in.** The website's footer carries the Debater login
+    link (v1-e37-t19) from the day of the first grant. The coach turns it on that day.
   priority: 2
   constraints:
     packages:
@@ -88,6 +98,10 @@ spec:
     # PM rulings, 2026-12-17 (v1-e42-t01, Q11 and Q12).
     - kind: TaskRef
       name: v1-e37-t20-a-page-on-students-and-ai
+      relation: dependsOn
+    # The coordinator, 2026-12-27: students come in from the team website.
+    - kind: TaskRef
+      name: v1-e37-t19-a-debater-login-link-in-the-footer
       relation: dependsOn
     # PM amendment, 2026-12-23: nor drop boxed text without saying so.
     - kind: TaskRef

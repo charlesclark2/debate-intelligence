@@ -31,6 +31,16 @@ spec:
     does not wait for web cutting. Draft two corrections to the website publishing policy for the
     coach to approve: wfbdebate.com is the public site, where the policy still says wfbdebate.org;
     and the tub's sign-in pages are named as covered by the data-use policy.
+    (PM amendment 2026-12-27.) **When the link is turned on.** All seven debaters start together
+    (v1-e39-t10, v1-e42-t06), so the day the search pilot opens to the whole team is the day of
+    the first grant. This task therefore lands before that day, beside v1-e37-t20's page.
+    Turning the link on stays the operator's step: the coach deploys the site with the flag on,
+    that day, after the grants work. The address may be opened directly before then.
+    **One session may do v1-e37-t20's page too.** It adds the page with `draft: true`, which
+    keeps it out of the build, and with the words v1-e37-t20 asks for. The coach
+    approved the words on 2026-12-26, and the draft line stays all the same, because the page
+    is not true until web cutting is ready. A later small change removes it. This task closes
+    without it.
   priority: 2
   constraints:
     packages:
@@ -43,7 +53,7 @@ spec:
       - docs/runbooks
       - docs/policies
     forbidden:
-      - "The link active in prod before the search pilot opens to the whole team"
+      - "The link active in prod before the day of the first debater's grant"
       - "A website policy change the coach has not approved"
       - "A form, script, iframe, cookie or request to the tub from a page of the site"
       - "A tenth link in the header"

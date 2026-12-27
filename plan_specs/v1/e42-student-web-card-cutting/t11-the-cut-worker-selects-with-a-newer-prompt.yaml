@@ -103,6 +103,9 @@ spec:
     tub, the worker, the runbook's check, then cutting on. An old tub may not read a new job's
     record, and an old worker refuses a card type, so either order alone has a gap. With cutting
     off no job is made between the two. This replaces "the worker before the tub".
+    (PM amendment, 2026-12-27.) **Beside the redesign.** v1-e39-t40's first pull request, the
+    shared frame, goes before this task only if it is on dev when v1-e42-t15 is ready to build.
+    Otherwise this task goes first and v1-e39-t40 syncs after it.
   priority: 2
   constraints:
     packages:

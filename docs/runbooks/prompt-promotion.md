@@ -297,7 +297,8 @@ The PM's ruling of 2026-12-24 (`v1-e09-t35`, question 6). Both run on Sonnet 4.6
 provider, key or policy, and they reach the command line and web cutting together.
 
 1. **After v1.1.0, prod's baseline moves to version 2 of the golden set,** promoted by itself
-   ([below](#moving-the-baseline-to-a-new-golden-set)). **Done on 2026-12-25** (#1131).
+   ([below](#moving-the-baseline-to-a-new-golden-set)). **Done on 2026-12-25** (#1131). The set is at version 3 since
+   2026-12-26, so the baseline moves again, by itself, before the next card change (`v1-e09-t67`).
 2. **card.select 1.1.1 with card.markup 2.0.0 failed the gate on 2026-12-25** (`v1-e09-t49`), and nothing is pinned.
    Held-out selection F1 fell from 0.688 to 0.600, and LD came to 0.653, under its floor of 0.66. Both are the cut's.
    Underline recall passed everywhere.
@@ -324,13 +325,13 @@ web cut with a type chosen. Every other cut keeps the untyped pin. So does a cut
 paragraph for, which for 1.4.0 is **kritik**.
 
 **What has to happen first.** The check never compares two versions of the golden set, so `main`'s baseline and floors
-have to be on the set's current version. Since 2026-12-25 both are on version 2 (`v1-e09-t48`, #1131), which meets steps 1
-and 2. In this order:
+have to be on the set's current version, which is version 3 since 2026-12-26. `v1-e09-t67` put version 3's baseline and
+floors on `dev`, and steps 1 and 2 are met once a promotion has taken both to `main`. In this order:
 
-1. The baseline moves to version 2, in a baseline-only promotion
+1. The baseline moves to version 3, in a baseline-only promotion
    ([below](#moving-the-baseline-to-a-new-golden-set)). No typed pin may be on `dev` when that promotion is
    made: a typed pin is a card change, and a baseline-only promotion carries none.
-2. Floors for version 2, with the PM's ruling, are on `main`. They can travel in the same promotion.
+2. Floors for version 3, with the PM's ruling, are on `main`. They can travel in the same promotion.
 3. No newer version of the golden set lands on `dev` before the typed pin has reached `main`. A new version needs
    both baselines made again.
 
@@ -376,8 +377,9 @@ apply to each alone.
 | A new version of the golden set | Both baselines move together, in a baseline-only promotion | The same |
 
 * **A type with no scored golden card is refused** (v1-e09-t47,
-  [step 9](#what-the-check-does)). The golden set has no kritik case, so a version that guides kritik, such as 1.5.0,
-  cannot be pinned until the set has one and the typed report scores it. 1.4.0 does not guide kritik.
+  [step 9](#what-the-check-does)). Version 3 of the golden set has one kritik case, `ld-020`, on dev, and none held-out.
+  So a version that guides kritik, such as 1.5.0, can be pinned only with a typed report that scores that case. The
+  2-point rule reads held-out alone, so it says nothing about kritik. 1.4.0 does not guide kritik.
 * **An untyped pin on 1.4.0 or later** needs a report cut with no types, because an untyped cut sends that version
   other text. Add `--no-card-types` to both commands; the report is named `<name>__no-types`.
 * **Prod still refuses `models.card_select_typed_version`.** That setting is dev's trial, and there it goes before
@@ -385,16 +387,30 @@ apply to each alone.
 
 ## Moving the baseline to a new golden set
 
-**Done for version 2 on 2026-12-25** (`v1-e09-t48`, #1131): `main`'s baseline and floors are version 2's, so a card
-promotion can be compared again. The steps stay here for the next version.
+**Version 3's baseline and floors are on `dev` since 2026-12-26** (`v1-e09-t67`), so steps 1 and 2 below are done for it.
+Step 3, the promotion to `main`, is the operator's. Until it merges:
+
+* **No card change can be promoted,** because `main`'s baseline is version 2's.
+* **No card pin, card route or repair prompt changes on `dev`,** typed pins included. A baseline-only promotion that
+  carries one fails.
+* **No further file goes under `prompts/card/`.** One beside the new floors needs the `coach-approved` label
+  ([below](#changing-thresholds-the-coach-approved-label)), even when nothing pins it. `mark_again.md` (`v1-e09-t58`) is
+  already on `dev`, so this promotion needs the label unless another has taken that file to `main` first.
+
+Version 2's moved on 2026-12-25 (`v1-e09-t48`, #1131). The steps stay here for the next version.
 
 **When a card promotion needs this.** The check never compares two versions, so while `main`'s baseline is on an older
 version than the set, it refuses every change to a card prompt, its route or its repair prompt. A promotion that
 changes none of them passes, and the summary says which version the baseline is on.
 
+**Version 3's recording** (`v1-e09-t39`, 2026-12-26). Three samples of card.select 1.1.0 and card.markup 2.0.0 on Sonnet
+4.6, for **$2.10**. Only the changed and added cards were asked, and the other 27 hold their saved version 2 answers. **The
+baseline is sample 1,** which the PM fixed before any score was seen. It is not recorded again, and no other sample takes
+its place. Its figures are in
+[golden-set-versions.md](../data/golden-set-versions.md#prods-state-cardselect-110-and-cardmarkup-200-on-sonnet-46).
+
 **Version 2's recording** (`v1-e09-t48`, 2026-12-25). It cost **$1.78**: all 30 cards, one sample, card.select
-and card.markup 1.1.0 on Sonnet 4.6. It is `main`'s baseline until a promotion carries `v1-e09-t55`'s pin, so step 1 below is done and is not
-run again: a second recording would be a second sample. The saved version 1 answers could not be reused, because their
+and card.markup 1.1.0 on Sonnet 4.6. The saved version 1 answers could not be reused, because their
 repairs carried an answer schema that has changed since.
 
 **When** (the PM's ruling of 2026-12-24): after v1.1.0 is tagged, from a checkout that has `v1-e09-t43`. That task joins a
@@ -428,33 +444,36 @@ uv run scripts/run_card_span_eval.py --split all --routing-file config/model_rou
    * once a typed version is pinned, all of this holds for the typed report too.
 
    The summary says the baseline moved, from which report to which.
-4. **The next promotion can change a card,** compared on version 2 on both sides.
+4. **The next promotion can change a card,** compared on the new version on both sides.
 
 ## The thresholds: `config/eval_thresholds.yaml`
 
-These are the PM's rulings of 2026-12-03, and of 2026-12-25 for the event floors.
+These are the PM's rulings of 2026-12-03, and of 2026-12-26 for the event floors.
 
 | Rule | Split and aggregate | Value |
 |---|---|---|
 | `unsupported_text_rate`, and no unsupported card | every split | 0 |
 | Refused cards may not rise | `all` | the baseline's count |
 | Selection F1 and underline recall may drop at most | held-out, macro (mean per card) | 2 points (0.02) |
-| Event floors, selection F1 / underline recall | `all`, macro | Policy 0.61 / 0.36, LD 0.66 / 0.31, PF 0.41 / 0.27 |
+| Event floors, selection F1 / underline recall | `all`, macro | Policy 0.68 / 0.52, LD 0.70 / 0.53, PF 0.50 / 0.48 |
 
 * **Why held-out.** v1-e09-t09 tunes on dev. On `all`, dev gains can hide held-out losses: dev +5
   points and held-out −6 comes out at +1.3 on `all`.
 * **Why macro.** A pooled figure follows the longest cards. On held-out, `pf-021` held 42% of the coach's selected
-  characters in version 1 of the golden set. In version 2 `pf-003` and `policy-002` hold 47% between them.
-* **The floors** are prod's version 2 baseline of 2026-12-25 (`v1-e09-t48`) less 5 points, rounded down. They stay
-  fixed when the baseline moves.
-* **LD's selection floor is close.** card.select 1.4.0 with card.markup 1.1.0 scored 0.707, 0.721 and 0.596 on LD in
-  its three version 2 recordings, so the third is under 0.66. A candidate that fails on LD alone goes to the PM with its
-  per-card scores. It is not recorded again in the hope of passing, and no floor is lowered to fit it.
-* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`: version 2 on `dev` and
-  on `main` since 2026-12-25. Against a report on another version the check shows them and does not
-  apply them. It refuses a card change until `main`'s floors are the current version's. The file records the PM's ruling
+  characters in version 1 of the golden set. In version 3 `pf-003` and `policy-002` hold 38% between them.
+* **The floors** are prod's version 3 baseline of 2026-12-26 (sample 1 of `v1-e09-t39`'s three) less 5 points, rounded
+  down. They stay fixed when the baseline moves.
+* **A sound candidate can fall under a floor by chance.** On version 2, card.select 1.4.0 with card.markup 1.1.0 scored
+  0.707, 0.721 and 0.596 on LD's selection F1 in its three recordings, and that floor was 0.66. A candidate that fails on
+  LD alone goes to the PM with its per-card scores. It is not recorded again in the hope of passing, and no floor is
+  lowered to fit it. All three samples of prod's state clear version 3's floors.
+* **The 2-point rule can fail by chance too.** Prod's own third version 3 sample is 2.4 points under the first on held-out
+  underline recall. The PM kept the rule on 2026-12-26.
+* **The floors belong to one version of the golden set,** `event_floors.golden_set_version`: version 3 on `dev`
+  since 2026-12-26, and on `main` once `v1-e09-t67`'s promotion merges. Against a report on another version the check
+  shows them and does not apply them. It refuses a card change until `main`'s floors are the current version's. The file records the PM's ruling
   on them: `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
-* **One held-out card is a tenth of the macro mean.** So a 2-point drop is one card losing 0.20 F1.
+* **One held-out card is a thirteenth of the macro mean.** So a 2-point drop is one card losing 0.26 F1.
   The gate is meant to be conservative: a false fail is acceptable, a false pass is not.
 
 ## Changing thresholds: the `coach-approved` label

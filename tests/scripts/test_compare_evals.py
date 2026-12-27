@@ -400,31 +400,29 @@ def test_the_committed_thresholds_are_the_pms_ruling() -> None:
     assert dict(committed.max_drop) == {"selection_f1": 0.02, "underline_recall": 0.02}
     assert (committed.floors_split, committed.floors_aggregate) == ("all", "macro")
     assert {event: dict(values) for event, values in committed.floors.items()} == {
-        "Policy": {"selection_f1": 0.61, "underline_recall": 0.36},
-        "LD": {"selection_f1": 0.66, "underline_recall": 0.31},
-        "PF": {"selection_f1": 0.41, "underline_recall": 0.27},
+        "Policy": {"selection_f1": 0.68, "underline_recall": 0.52},
+        "LD": {"selection_f1": 0.70, "underline_recall": 0.53},
+        "PF": {"selection_f1": 0.50, "underline_recall": 0.48},
     }
 
 
-def test_prods_baseline_meets_the_committed_floors_and_a_recording_under_ld_s_does_not() -> None:
-    """On version 2 of the golden set. The other recording is card.select 1.4.0's third there: 0.596 on LD,
-    the spread the PM ruled no floor is lowered for (v1-e09-t48)."""
+def test_prods_baseline_meets_the_committed_floors_and_a_report_under_ld_s_does_not() -> None:
+    """On version 3 of the golden set (v1-e09-t67). The report under LD's floor is invented, because every
+    committed report of all of version 3's cards meets the floors."""
     committed = ce.parse_thresholds(
         (REPO_ROOT / "config" / "eval_thresholds.yaml").read_text(encoding="utf-8")
     )
-    baseline, under_ld = (
-        json.loads((REPO_ROOT / REPORTS / f"{name}.json").read_text(encoding="utf-8"))
-        for name in (
-            "card.select-1.1.0+card.markup-1.1.0__anthropic.claude-sonnet-4-6__golden-2",
-            "card.select-1.4.0+card.markup-1.1.0__claude-sonnet-5-5@high+anthropic.claude-sonnet-4-6"
-            "__golden-2__sample-6",
-        )
+    name = (
+        "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3"
+        "__explanations-shortened__sample-1"
     )
+    baseline = json.loads((REPO_ROOT / REPORTS / f"{name}.json").read_text(encoding="utf-8"))
+    under_ld = invented_report(events_whole={"Policy": (0.68, 0.52), "LD": (0.69, 0.53), "PF": (0.50, 0.48)})
 
-    assert ce.compare(None, baseline, committed, golden_version=2).passed
-    (problem,) = ce.compare(None, under_ld, committed, golden_version=2).problems
+    assert ce.compare(None, baseline, committed, golden_version=3).passed
+    (problem,) = ce.compare(None, under_ld, committed, golden_version=3).problems
     assert "LD's selection_f1" in problem
-    assert "0.596" in problem
+    assert "0.690" in problem
 
 
 @pytest.mark.parametrize(

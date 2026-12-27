@@ -160,8 +160,8 @@ held-out look, after its pass rule is committed. So nothing here scores dev's st
 
 #### The floors for version 3
 
-**The PM approved these on 2026-12-26,** LD's after `ld-025` was taken out. `config/eval_thresholds.yaml` still holds version 2's floors until `v1-e09-t67` writes them.
-The rule is version 2's: prod's baseline for each event over both splits, less 5 points, rounded down. The baseline is sample 1, which `v1-e09-t67` names.
+**The PM approved these on 2026-12-26,** LD's after `ld-025` was taken out. `config/eval_thresholds.yaml` holds them since `v1-e09-t67`, and the gate applies them once they are on `main`.
+The rule is version 2's: prod's baseline for each event over both splits, less 5 points, rounded down. The baseline is sample 1, which `config/promoted.yaml` names since `v1-e09-t67`.
 
 | Event | Selection F1: sample 1 → floor | Underline recall: sample 1 → floor | Lowest underline recall of the three samples |
 |---|---|---|---|
@@ -215,7 +215,7 @@ The held-out gaps were sorted by a script, and nobody read their text. It used w
 ### What version 3 still needs
 
 * **Dev's state on held-out:** `v1-e09-t63`, one look.
-* **Prod's baseline and floors on `main`:** `v1-e09-t67`, with nothing to record. **Once version 3 is on `main`, no card change can be promoted until both move,** because the
+* **Prod's baseline and floors on `main`:** `v1-e09-t67` put both on dev, with nothing recorded. A baseline-only promotion takes them to `main`. **Until it does, no card change can be promoted,** because the
   gate refuses to compare across versions. The steps are in the [promotion runbook](../runbooks/prompt-promotion.md#moving-the-baseline-to-a-new-golden-set).
 
 ## Version 2

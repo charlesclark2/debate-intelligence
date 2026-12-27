@@ -150,7 +150,7 @@ spec:
         and shorter cards apart, with the number of cuts that have every word underlined,
         and any move of dev waits for the PM's ruling.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -6,18 +6,213 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t54-the-next-card-markup-chooses-on-every-card.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t54-the-next-card-markup-chooses-on-every-card.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t54-the-next-card-markup-chooses-on-every-card` |
-| Session status | PARTIAL (built; the dev recordings wait for the PM's go) |
+| Session status | COMPLETE |
 
 ## Summary
 
-The proposal is approved, the pass rule is final, and `card.markup` 2.3.0 is built. **Nothing is recorded.** Both dev recordings wait for the PM's go.
+**Neither arm passes.** `card.markup` 2.3.0 was recorded on Sonnet 5.6 and on Sonnet 5.5, and read once against the committed rule. Both fail conditions 2, 3 and 4. Dev stays on 2.2.0.
 
-* **For the coach:** 11 of the 27 warrants missed on longer cards only give a further finding for a reason the coach underlined elsewhere. That is over the PM's mark of 7.
-* **The main cause is which sentences the model picks.** It underlines setup, repeats and extra support that the card could do without. On the golden dev cards the model's own marks make 72% of the extra underlining.
-* **The step that stretches phrases to whole sentences makes the other 28%,** and pushes 6 of the 9 heaviest golden cards over the line. 2.2.0 never tells the model that the step exists, and 2.3.0 does.
-* **Longer cards are missed in the middle, not at the end.** Inside the cut the tool finds 56% of the coach's underlining on longer cards and 77% on shorter ones. 28 of the 67 sentences it keeps missing are setup or off the tag, and I would not chase those.
-* **To record, on the PM's go:** one new wording, `card.markup` 2.3.0, on Sonnet 5.6 and on Sonnet 5.5. The two dev recordings should cost about $4.00, and their caps total $6.15.
-* **It may well fail.** The last rewording (2.0.0 to 2.2.0, same model) took cards at least 20 points above the coach from 11 to 9 of 17. The rule asks for 9 to 7 of 27, with recall held.
+* **Heavy underlining nearly goes away.** Cards at least 20 points above the coach fall from 9 to 2 on Sonnet 5.6 and 1 on Sonnet 5.5.
+* **Too much of the coach's underlining goes with it.** With the listed sentences left out, recall falls from 0.600 to 0.500 and 0.459, and the rule asks for 0.580. F1 falls from 0.485 to 0.469 and 0.465.
+* **Longer cards got worse, not better.** Recall inside their cuts falls from 0.632 to 0.530 and 0.475. Of the 70 coach's sentences there that today's version misses, Sonnet 5.6 finds none and Sonnet 5.5 finds 4.
+* **I recommend no further wording round.** The reasons are under [What the next wording should learn](#what-the-next-wording-should-learn).
+* **2.3.0 stays in the prompt library as a tested version that is not in use.** No pin names it. The held-out recording and the coach's ten cards are not run.
+* **Both faults stay open:** heavy underlining, and longer cards.
+* **Spend:** $3.46 for the markup of both arms, against caps of $6.15.
+
+## The reading
+
+`sentence_choice_rule.py --today` gave the committed figures first. Then each arm was read once, from the replays with `card.mark_again` on. This is what it printed:
+
+**Sonnet 5.6**
+
+```text
+Sonnet 5.6: fails 2, 3, 4
+
+| | Asks | Figure | Holds |
+|---|---|---|---|
+| 1 | Precision at least 0.497 | 0.528 | yes |
+| 2 | Recall at least 0.580, F1 at least 0.485 | 0.500, 0.469 | no |
+| 3 | Longer cards: recall inside the cut at least 0.632, precision at least 0.441 | 0.530, 0.496 | no |
+| 4 | Shorter cards: precision at least 0.525, recall at least 0.718 | 0.563, 0.651 | no |
+| 5 | Mean share at most 0.473 | 0.348 | yes |
+| 6 | At most 7 cards 20 points above the coach, at most 3 of them longer | 2, 1 longer | yes |
+| 7 | No cut with every word underlined, and no card lost | 0, 0 | yes |
+
+Target, not a condition: recall inside longer cuts 0.682: not met
+Ordinary figures: precision 0.529, recall 0.442, F1 0.452; longer, inside the cut 0.462, precision 0.497; shorter, precision 0.562, recall 0.591
+20 points above the coach: ld-009, pf-010
+```
+
+**Sonnet 5.5**
+
+```text
+Sonnet 5.5: fails 2, 3, 4
+
+| | Asks | Figure | Holds |
+|---|---|---|---|
+| 1 | Precision at least 0.497 | 0.577 | yes |
+| 2 | Recall at least 0.580, F1 at least 0.485 | 0.459, 0.465 | no |
+| 3 | Longer cards: recall inside the cut at least 0.632, precision at least 0.441 | 0.475, 0.553 | no |
+| 4 | Shorter cards: precision at least 0.525, recall at least 0.718 | 0.604, 0.605 | no |
+| 5 | Mean share at most 0.473 | 0.303 | yes |
+| 6 | At most 7 cards 20 points above the coach, at most 3 of them longer | 1, 1 longer | yes |
+| 7 | No cut with every word underlined, and no card lost | 0, 0 | yes |
+
+Target, not a condition: recall inside longer cuts 0.682: not met
+Ordinary figures: precision 0.581, recall 0.413, F1 0.451; longer, inside the cut 0.407, precision 0.555; shorter, precision 0.610, recall 0.571
+20 points above the coach: pf-010
+```
+
+**The range over the three samples,** each sample read alone:
+
+| | Today | Sonnet 5.6 | Sonnet 5.5 |
+|---|---|---|---|
+| **Listed sentences left out** | | | |
+| Precision | 0.475 to 0.479 | 0.523 to 0.534 | 0.544 to 0.601 |
+| Recall | 0.581 to 0.620 | 0.498 to 0.503 | 0.433 to 0.474 |
+| F1 | 0.471 to 0.494 | 0.466 to 0.472 | 0.435 to 0.482 |
+| Longer cards, recall inside the cut | 0.599 to 0.695 | 0.477 to 0.585 | 0.451 to 0.520 |
+| Longer cards, precision | 0.453 to 0.469 | 0.477 to 0.516 | 0.513 to 0.582 |
+| Shorter cards, precision | 0.489 to 0.499 | 0.554 to 0.572 | 0.578 to 0.622 |
+| Shorter cards, recall | 0.754 to 0.796 | 0.644 to 0.658 | 0.576 to 0.629 |
+| **Ordinary figures** | | | |
+| Precision | 0.481 to 0.482 | 0.522 to 0.535 | 0.551 to 0.608 |
+| Recall | 0.542 to 0.584 | 0.441 to 0.445 | 0.397 to 0.426 |
+| F1 | 0.466 to 0.491 | 0.452 to 0.452 | 0.428 to 0.467 |
+| Longer cards, recall inside the cut | 0.531 to 0.604 | 0.424 to 0.503 | 0.388 to 0.442 |
+| Longer cards, precision | 0.456 to 0.471 | 0.477 to 0.518 | 0.516 to 0.584 |
+| Shorter cards, precision | 0.494 to 0.507 | 0.554 to 0.571 | 0.588 to 0.634 |
+| Shorter cards, recall | 0.733 to 0.772 | 0.587 to 0.596 | 0.557 to 0.581 |
+| Mean share | 0.468 to 0.477 | 0.330 to 0.364 | 0.286 to 0.320 |
+| Cards 20 points above the coach | 9 to 9 | 1 to 4 | 0 to 2 |
+
+**The paired difference from today,** ordinary figures, card by card, with its 95% range (`scripts/compare_card_span_reports.py`):
+
+| | Sonnet 5.6 | Sonnet 5.5 |
+|---|---|---|
+| Precision | +0.047 (+0.014 to +0.081) | +0.100 (+0.048 to +0.154) |
+| Recall | -0.119 (-0.165 to -0.074) | -0.148 (-0.197 to -0.101) |
+| F1 | -0.028 (-0.062 to +0.006) | -0.028 (-0.071 to +0.015) |
+
+A miss does not prove that the wording is no better. It says this version did not meet this rule on these 27 cards.
+
+## What changed
+
+Counts from saved answers. **A sentence counts as marked when at least two of three samples mark it.** The cuts are the same in all three columns.
+
+### Heavy underlining
+
+| | Today | Sonnet 5.6 | Sonnet 5.5 |
+|---|---|---|---|
+| Mean share (the coach's is 0.342) | 0.473 | 0.348 | 0.303 |
+| Mean share before the whole-sentence step | 0.383 | 0.348 | 0.288 |
+| Touched sentences marked only as a phrase | 293 of 578 (51%) | 1 of 378 (0.3%) | 26 of 322 (8%) |
+| Cards at 56% or more | 9 | 2 | 1 |
+| Cards 20 points above the coach | 9 | 2: `ld-009`, `pf-010` | 1: `pf-010` |
+| Highest single answer | 88%, `pf-010` sample 4 | 88%, `ld-009` sample 4 | 87%, `ld-009` sample 4 |
+
+Today's nine are `ld-003`, `ld-009`, `pf-008`, `pf-010`, `pf-026`, `pf-027`, `pf-033`, `policy-003` and `policy-019`.
+
+### Sentences dropped
+
+Of the 192 sentences today's version marks, 97 on longer cards and 95 on shorter ones:
+
+| | Sonnet 5.6, longer | Sonnet 5.6, shorter | Sonnet 5.5, longer | Sonnet 5.5, shorter |
+|---|---|---|---|---|
+| Bare in the coach's card: rightly dropped | 16 of 36 | 21 of 36 | 24 of 36 | 26 of 36 |
+| The coach's, on the list: rightly dropped | 2 of 2 | 3 of 3 | 1 of 2 | 1 of 3 |
+| The coach's, on the unsure list | 1 of 2 | 2 of 4 | 2 of 2 | 2 of 4 |
+| The coach's, on neither: **wrongly dropped** | 16 of 57 | 10 of 52 | 21 of 57 | 15 of 52 |
+| All dropped | 35 of 97 | 36 of 95 | 48 of 97 | 44 of 95 |
+
+Sonnet 5.6 drops 51% of the bare sentences and 24% of the coach's on neither list. Sonnet 5.5 drops 69% and 33%.
+
+### The wrongly dropped sentences, by kind
+
+This is my own reading, one pass, not checked by anyone else. There are 42 different sentences, and both arms drop 20 of them.
+
+| Kind | Sonnet 5.6 (longer, shorter) | Coach underlined only part | Sonnet 5.5 (longer, shorter) | Coach underlined only part |
+|---|---|---|---|---|
+| Claim | 2 (0, 2) | 2 | 1 (0, 1) | 1 |
+| Warrant that gives a different reason | 4 (4, 0) | 4 | 12 (6, 6) | 11 |
+| Warrant for a reason still marked elsewhere | 9 (6, 3) | 7 | 9 (7, 2) | 7 |
+| Internal link | 3 (2, 1) | 1 | 4 (3, 1) | 2 |
+| Impact | 0 | 0 | 0 | 0 |
+| Setup or qualifier | 7 (3, 4) | 7 | 9 (4, 5) | 7 |
+| Off the tag | 1 (1, 0) | 1 | 1 (1, 0) | 1 |
+| All | 26 (16, 10) | 22 | 36 (21, 15) | 29 |
+
+The 9 warrants whose reason is still marked elsewhere may be right to drop by the coach's rule. They were not on the committed list, so they count against the arm here and in the rule.
+
+### Sentences gained
+
+* **Sonnet 5.6 gains none,** right or wrong, on either group.
+* **Sonnet 5.5 gains 6.** Five are the coach's: 4 on longer cards, one of them on the unsure list, and 1 on a shorter card. One, on a longer card, is wrong.
+* Today's version misses 70 of the coach's sentences inside longer cuts and 24 inside shorter ones, listed and unsure ones included.
+
+### Thin marks
+
+| | Today | Sonnet 5.6 | Sonnet 5.5 |
+|---|---|---|---|
+| Cards with a mean share under 0.15 | 0 | 0 | 3: `ld-016`, `ld-023`, `policy-015` |
+| Single answers under 0.15, of 81 | 1 | 2 | 7 |
+| Cards with no sentence marked that states the claim | 1: `pf-010` | 2: `pf-010`, `policy-015` | 2: `pf-010`, `policy-015` |
+| Cards with no warrant marked | 0 | 0 | 0 |
+
+The coach's own share of `ld-023`'s cut is 0.10, so a thin mark is right there. The last two rows are my own reading. `pf-010` has the tag fault noted under Follow-up work.
+
+### The coach's read-aloud stretches
+
+Read-text completeness falls from 0.658 to 0.542 on Sonnet 5.6 and 0.491 on Sonnet 5.5. The coach reads 402 stretches aloud on these cards. This passes or fails nothing.
+
+| | Sonnet 5.6 | Sonnet 5.5 |
+|---|---|---|
+| Stretches covered today and not by the arm | 61 of 265 | 81 of 265 |
+| In a wrongly dropped sentence | 43 | 64 |
+| In a sentence on the list | 10 | 5 |
+| In a sentence on the unsure list | 8 | 12 |
+| Stretches newly covered | 0 | 8 |
+
+### Sonnet 5.5 on both wordings
+
+The same cuts, in all 51 answers, on the 17 cards that have saved 2.2.0 answers. Both columns are after the whole-sentence step, on the ordinary figures.
+
+| | 2.2.0 | 2.3.0 |
+|---|---|---|
+| Precision | 0.503 | 0.565 |
+| Recall | 0.552 | 0.393 |
+| F1 | 0.491 | 0.431 |
+| Recall inside the cut | 0.661 | 0.478 |
+| Mean share | 0.440 | 0.300 |
+| Mean share before the step | 0.361 | 0.286 |
+| Cards at 56% or more | 3 | 1 |
+| Cards 20 points above the coach | 4 | 1 |
+
+So the wording does it on the same model as well. It is not only the move from Sonnet 5.6 to 5.5.
+
+## What the next wording should learn
+
+2.3.0 changed all of these lines at once, so each is a likely cause and not a proven one. A sentence can fit more than one line. The counts are of wrongly dropped sentences, Sonnet 5.6 then Sonnet 5.5.
+
+| Line | What it could explain | How many |
+|---|---|---|
+| "Leave unmarked the sentences that set up, introduce or qualify" | Setup and qualifiers | 7, 9 |
+| "Underline one only when all of it is worth underlining" | Sentences the coach underlined only in part | 22 of 26, 29 of 36 |
+| "Underline the clearer one" | A claim, or a reason, that another marked sentence gives | 11, 10 |
+| "Underline the best one for each reason" | A warrant whose reason is still marked; if read too strictly, also a different reason or an internal link | 9, 9; then 7, 16 more |
+| The loss of "around half" | Any kind, and best the reasons and links no line asks to drop | 7, 16 |
+
+* **The coach marks setup too.** That line does what it says, and it costs 7 and 9 of the coach's sentences.
+* **"All of it" is not singled out by the counts.** The coach underlined only part of 85% of the sentences Sonnet 5.6 wrongly drops, and also of 87% of those it keeps.
+* **Telling the model about whole sentences probably did the most.** Today's model marks 0.383 of the cut and the step adds 0.090. Told of the step, Sonnet 5.6 spends about the same share, 0.348, on whole sentences, and so on a third fewer of them. Today marks 17 of its 26 wrongly dropped sentences only as a phrase, against 42 of the 83 it keeps.
+* **"Best one for each reason" works in part.** All 5 listed sentences go on Sonnet 5.6. But on Sonnet 5.5, 12 dropped warrants gave a reason that nothing else marked gives.
+
+**Recommendation: no further wording round.**
+
+* **Two rewordings have now traded recall for precision** and left F1 level or lower: 2.0.0 to 2.2.0, and 2.2.0 to 2.3.0.
+* **A milder 2.3.0 would probably miss too.** If scores move in a straight line between the two versions, Sonnet 5.6 gains the 0.020 of precision only after losing 0.039 of recall, and the rule allows 0.020. Sonnet 5.5 loses 0.028.
+* **No wording has reached the missed sentences on longer cards.** Together the two arms found 4 of 70.
 
 ## The count of further findings
 
@@ -333,13 +528,13 @@ All seven were answered on 2026-12-26.
 * **It is refused wherever the whole-sentence step is off.** An existing check could hold this, so nothing larger was needed. `CardSelector` refuses the pair before any call, and `cut`, the web worker and the evaluation all build their cards through it. `cut` also refuses it as a configuration error that names the setting, before anything is fetched.
 * **The second question works with it.** A cut that 2.3.0 underlines whole is asked about again with 2.3.0's own request and the same note.
 * **The rule's reader,** [`sentence_choice_rule.py`](../../tests/evals/card_spans/sentence_choice_rule.py). On today's saved answers it gives the figures in section 4.
-* **No pin, route or setting moved,** in dev or prod.
+* **No pin, route or setting moved,** in dev or prod. 2.3.0 is a tested version that is not in use.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-next-card-markup-chooses-on-every-c` | In progress | Built. The recordings and the reading are left |
+| `the-next-card-markup-chooses-on-every-c` | Done | Built, recorded and read once. Neither arm passes |
 
 ## Acceptance criteria
 
@@ -347,7 +542,7 @@ All seven were answered on 2026-12-26.
 |---|---|---|
 | ac1: the proposal, then the PM's ruling | PASS | The PM approved it on 2026-12-26 with changes, which are in the sections above |
 | ac2: a new version with tests shown failing first; the second question works with it | PASS | See the red runs below. `test_a_cut_2_3_0_underlines_whole_is_asked_about_again_in_its_own_words` passes, and the lock test passes with every earlier entry unchanged |
-| ac3: the arms recorded and read once | NOT RUN | Needs the PM's go and the operator |
+| ac3: the arms recorded and read once, longer and shorter cards apart, with the whole cuts | PASS | Two arms, three samples each, recorded by the operator on 2026-12-27. [The reading](#the-reading) gives longer and shorter cards apart, and 0 cuts with every word underlined in either arm. Dev has not moved |
 | Plan node: `uv run pytest tests/evals/card_spans -k markup` | PASS | 348 passed in 12 s |
 
 **Red runs, before the code:**
@@ -381,6 +576,8 @@ All seven were answered on 2026-12-26.
 * `packages/debate_cli`: the same refusal as a configuration error.
 * `tests/evals/card_spans`: the list of further findings, and the pass rule with its tests.
 * `packages/debate_core/tests`, `packages/debate_cli/tests`: the tests above.
+* `tests/evals/baselines/card_spans`: the six replayed reports, and their pins in `test_card_span_runner.py`.
+* `docs/data`: [the comparison](../data/card-span-markup-one-for-each-reason.md), and the six rows and counts in the list of committed reports.
 * `docs/session-reports/`: this report.
 
 ## Tests added and removed
@@ -402,17 +599,22 @@ All seven were answered on 2026-12-26.
 * The folder also holds the four later cuts. They are left out of every count of the 40. One of them has 66% underlined, as the spec says.
 * The scripts and counts that hold card text are in this session's scratch folder on this Mac, and not in the repository.
 
-## Operator follow-ups
+## The recordings as they were run
 
-**Wait for the PM's go on each block.** Neither has been run. Both ask the Claude API only, so no AWS sign-in is needed. Each shows the month's spend first, and stops if less than the arm's cap is left today or this month.
+**Don't run these again.** Both are done.
 
-If a block stops, paste what it printed and don't run it again: answers already given are kept and not paid for twice, but a second run gets a fresh cap.
+The blocks I first wrote stopped before any call. They asked for the second question in the recording step, and a recording with saved cuts then lets the model be asked that question only. The operator ran two steps for each sample: a recording without `--mark-again-version`, then a replay with it.
 
-On 2026-12-26 at 19:40 dev had used $92.51 of $240 this month, with $13.19 left for the day. The limit was read from `debate-research usage`. It is $240 since 2026-12-25, and not $120.
+The blocks below are my first ones with that one change. I did not have the operator's own text. The folders the runs left hold both steps for all six samples.
+
+| Arm | Sample 4 | Sample 5 | Sample 6 | Total | Cap |
+|---|---|---|---|---|---|
+| Sonnet 5.6 | $0.74 | $0.73 | $0.72 | $2.19 | $3.75 |
+| Sonnet 5.5 | $0.41 | $0.44 | $0.41 | $1.27 | $2.40 |
+
+These are the markup calls and the one repair, priced from the saved answers' tokens. The reports' own costs are higher, $1.29 to $1.30 and $0.98 to $1.01 a sample, because they also count the saved `card.select` answers, which were not paid for again.
 
 ### Recording 1: 2.3.0 on Sonnet 5.6 medium, dev
-
-About $2.60 and 17 minutes. Cap $3.75, $1.25 a sample.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t54-the-next-card-markup-chooses-on-every-card
@@ -452,8 +654,8 @@ else
       mkdir -p ${C}/complex_reasoning
       cp -R ${D}/sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
       P=(); [ -d ${S}/cassettes/complex_reasoning ] && P=(--reuse ${S}/cassettes)
-      R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.3.0 --whole-sentences --mark-again-version 1.0.0 --sample ${N} --routing-file ${F} --cassettes ${S}/cassettes --detail ${A}/detail)
-      if "${R[@]}" --model-mode record --max-cost 1.25 "${P[@]}" --reuse ${C} && "${R[@]}" --reports ${S}/reports; then
+      R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.3.0 --whole-sentences --sample ${N} --routing-file ${F} --cassettes ${S}/cassettes --detail ${A}/detail)
+      if "${R[@]}" --model-mode record --max-cost 1.25 "${P[@]}" --reuse ${C} && "${R[@]}" --mark-again-version 1.0.0 --reports ${S}/reports; then
         uv run --frozen python -m tests.evals.card_spans.markup_first_answers ${S}
         DONE=${N}
       else
@@ -465,11 +667,7 @@ else
 fi
 ```
 
-It worked if the last line is `SUCCESS: all three samples of card.markup 2.3.0 on claude-sonnet-5-6 are recorded`.
-
 ### Recording 2: 2.3.0 on Sonnet 5.5 medium, dev
-
-About $1.40 and 6 minutes. Cap $2.40, $0.80 a sample.
 
 ```zsh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t54-the-next-card-markup-chooses-on-every-card
@@ -509,8 +707,8 @@ else
       mkdir -p ${C}/complex_reasoning
       cp -R ${D}/sample-${N}/cassettes/complex_reasoning/card.select ${C}/complex_reasoning/
       P=(); [ -d ${S}/cassettes/complex_reasoning ] && P=(--reuse ${S}/cassettes)
-      R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.3.0 --whole-sentences --mark-again-version 1.0.0 --sample ${N} --routing-file ${F} --cassettes ${S}/cassettes --detail ${A}/detail)
-      if "${R[@]}" --model-mode record --max-cost 0.80 "${P[@]}" --reuse ${C} && "${R[@]}" --reports ${S}/reports; then
+      R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.4.0 --markup-version 2.3.0 --whole-sentences --sample ${N} --routing-file ${F} --cassettes ${S}/cassettes --detail ${A}/detail)
+      if "${R[@]}" --model-mode record --max-cost 0.80 "${P[@]}" --reuse ${C} && "${R[@]}" --mark-again-version 1.0.0 --reports ${S}/reports; then
         uv run --frozen python -m tests.evals.card_spans.markup_first_answers ${S}
         DONE=${N}
       else
@@ -522,10 +720,13 @@ else
 fi
 ```
 
-It worked if the last line is `SUCCESS: all three samples of card.markup 2.3.0 on claude-sonnet-5-5 are recorded`.
+## Operator follow-ups
+
+Nothing is left to run. The held-out recording and the coach's ten cards are not run, because neither arm passed.
 
 ## Follow-up work
 
+* **Both faults stay open:** heavy underlining, and the sentences missed on longer cards.
 * **The tag on `pf-010` says the opposite of the need.** This is a selection or tag fault, for v1-e09-t60.
 * **Two of the 40 real cards have under 10% underlined** because their cuts are far too long. This is a selection fault, as the order says.
 

@@ -205,9 +205,18 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, complete. Read at `c2b294d`, then again at `cfd3e25` after two small changes the PM asked for.
+
+* **One function gives the words and the keys to all four commands.** `cut`'s own output changes in the long-card row, in `card_words`, and in how a name with control characters is shown.
+* **A warning changes nothing else.** Status, exit code, ranking, the .docx and the manifest are the same with and without warnings. No article text reaches the JSON or the saved report.
+* **The word count is right at its edge:** 750 words says nothing and 751 warns. Brackets, line breaks and colour codes in a title or a name can't break the table or the lines below it.
+* **The two passages that touch:** `debate_core` now says whether a word lies between joined passages. The guard has already refused passages that overlap, so the check of neighbours is enough. The field is never saved, it is in no model request, and only the long-card warning reads it. So the students' pages and the cut worker show what they did. The two `debate_core.evidence` files outside the spec's list are accepted.
+* **Batch 2026-12-26k's addition to this spec,** the warning that every word is underlined, is built and tested.
+* **Tests:** the reviewer planted seven breaks at `c2b294d`, all caught. The whole affected set ran at `cfd3e25` merged with dev: 14,310 passed, and 42 of the slow tests. What failed is in files this branch does not change, and fails the same way on dev in the reviewer's container (install, deploy and browser tests). The pull request's CI must be green on them, and on `tests/smoke` and `bucket_mode`.
+
+**The PM's rulings stand:** the new last sentence of the long-card warning, and the `Authors` note left out of these commands.

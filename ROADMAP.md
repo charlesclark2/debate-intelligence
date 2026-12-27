@@ -62,14 +62,14 @@ v2.3's extension work.
 |---|---|---|---|---|---|
 | [v1.0](plan_specs/releases/v1.0.yaml) | Foundation & verified evidence core | 3 | 55 | 55 | 252 |
 | [v1.1](plan_specs/releases/v1.1.yaml) | Caselist evidence store | 4 | 129 | 109 | 560 |
-| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 114 | 94 | 424 |
+| [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 94 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 75 | 47 | 352 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 77 | 50 | 361 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 35 | 29 | 175 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 40 | 32 | 131 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 100 | 65 | 196 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 15 | 7 | 82 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 16 | 7 | 88 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -426,6 +426,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [A landscape report says in one line what each position argues](plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml) `v1-e32-t69-a-report-says-what-each-position-argues` | Succeeded | 2 | 2.0 |
 | [A model writes a short summary of what teams argue on each position, and the coach judges it before any debater sees one](plan_specs/v1/e32-argument-landscape/t70-a-written-summary-of-each-position.yaml) `v1-e32-t70-a-written-summary-of-each-position` | Pending | 5 | 8.0 |
 | [A position's page in the school view is split before it passes the page budget, with every team kept](plan_specs/v1/e32-argument-landscape/t71-position-pages-stay-inside-the-page-budget.yaml) `v1-e32-t71-position-pages-stay-inside-the-page-budget` | Pending | 2 | 4.0 |
+| [One command copies dev's finished landscape report to prod, after checking that it was accepted](plan_specs/v1/e32-argument-landscape/t72-devs-finished-landscape-report-is-copied-to-prod.yaml) `v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod` | Pending | 2 | 4.0 |
 
 #### [E33 — Evidence File Builder](plan_specs/v1/e33-file-builder/epic.yaml)
 
@@ -634,7 +635,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The promotion gate refuses a typed pin that guides a card type with no golden case](plan_specs/v1/e09-v1-quality-pilot/t47-the-gate-refuses-a-card-type-nothing-measured.yaml) `v1-e09-t47-the-gate-refuses-a-card-type-nothing-measured` | Succeeded | 2 | 2.0 |
 | [Prod's baseline is recorded on version 2 of the golden set and promoted by itself](plan_specs/v1/e09-v1-quality-pilot/t48-prods-baseline-on-golden-set-version-2.yaml) `v1-e09-t48-prods-baseline-on-golden-set-version-2` | Succeeded | 3 | 3.0 |
 | [card.select 1.1.1, which cuts one passage, is measured with card.markup 2.0.0 on prod's model](plan_specs/v1/e09-v1-quality-pilot/t49-card-select-1-1-1-measured-with-markup-2-0-0.yaml) `v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0` | Succeeded | 4 | 6.0 |
-| [Prod's own settings file may hold a Claude API key, and only the card prompts may use it](plan_specs/v1/e09-v1-quality-pilot/t50-prods-settings-file-allows-the-claude-key.yaml) `v1-e09-t50-prods-settings-file-allows-the-claude-key` | Blocked | 3 | 4.0 |
+| [Prod's own settings file may hold a Claude API key, and only the card prompts may use it](plan_specs/v1/e09-v1-quality-pilot/t50-prods-settings-file-allows-the-claude-key.yaml) `v1-e09-t50-prods-settings-file-allows-the-claude-key` | Pending | 3 | 4.0 |
 | [The kritik guidance is tested on new kritik cards that it was not drafted from](plan_specs/v1/e09-v1-quality-pilot/t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from.yaml) `v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from` | Pending | 3 | 4.0 |
 | [An author's credentials are looked for by name when no linked page states them](plan_specs/v1/e09-v1-quality-pilot/t52-credentials-found-by-a-search-for-the-author.yaml) `v1-e09-t52-credentials-found-by-a-search-for-the-author` | Pending | 1 | 5.0 |
 | [Footnotes and running lines come out of a PDF's passages, and nothing the author wrote in the body is lost](plan_specs/v1/e09-v1-quality-pilot/t53-footnotes-come-out-of-pdf-passages.yaml) `v1-e09-t53-footnotes-come-out-of-pdf-passages` | Pending | 2 | 6.0 |
@@ -644,14 +645,14 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [search, daily and find show, for each card they cut, the warnings that cut shows](plan_specs/v1/e09-v1-quality-pilot/t57-auto-cut-shows-the-warnings-cut-shows.yaml) `v1-e09-t57-auto-cut-shows-the-warnings-cut-shows` | Succeeded | 3 | 2.0 |
 | [A card that comes back with every word underlined is marked up once more by the model](plan_specs/v1/e09-v1-quality-pilot/t58-a-card-with-every-word-underlined-is-asked-again.yaml) `v1-e09-t58-a-card-with-every-word-underlined-is-asked-again` | Succeeded | 2 | 3.0 |
 | [A cite credits the people who wrote the source, or the organization that did](plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml) `v1-e09-t59-the-right-author-is-credited` | Succeeded | 2 | 5.0 |
-| [A card's tag claims no more than its cut says](plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) `v1-e09-t60-the-tag-claims-no-more-than-the-cut` | Pending | 2 | 6.0 |
+| [A card's tag claims no more than its cut says](plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) `v1-e09-t60-the-tag-claims-no-more-than-the-cut` | InProgress | 3 | 6.0 |
 | [Three rules for where a card starts and stops are each tested alone in card.select](plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml) `v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time` | Pending | 2 | 5.0 |
 | [An answer whose only fault is a too-long explanation is kept, and code shortens the explanation](plan_specs/v1/e09-v1-quality-pilot/t62-a-too-long-explanation-keeps-its-answer.yaml) `v1-e09-t62-a-too-long-explanation-keeps-its-answer` | Succeeded | 2 | 5.0 |
 | [A newer model's cuts and underlining pass the promotion gate, for students and for the coach in prod](plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml) `v1-e09-t63-a-newer-models-cards-pass-for-students` | Pending | 5 | 6.0 |
 | [A site's account name, such as admin, is never a verified author](plan_specs/v1/e09-v1-quality-pilot/t64-an-account-name-is-not-a-verified-author.yaml) `v1-e09-t64-an-account-name-is-not-a-verified-author` | Pending | 2 | 3.0 |
-| [The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case](plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml) `v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule` | Pending | 2 | 2.0 |
+| [The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case](plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml) `v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule` | Succeeded | 2 | 2.0 |
 | [No golden card's cite carries a cutter's mark, and the importer knows the forms it missed](plan_specs/v1/e09-v1-quality-pilot/t66-no-golden-cite-carries-a-cutters-mark.yaml) `v1-e09-t66-no-golden-cite-carries-a-cutters-mark` | Succeeded | 1 | 1.0 |
-| [Prod's baseline and event floors move to version 3 of the golden set](plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml) `v1-e09-t67-prods-baseline-on-golden-set-version-3` | InProgress | 2 | 2.0 |
+| [Prod's baseline and event floors move to version 3 of the golden set](plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml) `v1-e09-t67-prods-baseline-on-golden-set-version-3` | Succeeded | 2 | 2.0 |
 | [Prod asks again about a card that comes back with every word underlined](plan_specs/v1/e09-v1-quality-pilot/t68-prod-asks-again-about-a-card-with-every-word-underlined.yaml) `v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined` | Pending | 2 | 3.0 |
 | [The golden importer shows every gap in a card, and refuses one that leaves out the article's own text](plan_specs/v1/e09-v1-quality-pilot/t69-a-golden-cards-gaps-are-seen-before-it-is-a-case.yaml) `v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case` | Pending | 1 | 4.0 |
 | [A page with no article text is refused before a model is asked, and an answer that does not support the need is no card](plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml) `v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked` | Pending | 2 | 6.0 |
@@ -659,7 +660,9 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A cite reads the publication, title, authors and date a source states about itself, in encyclopedias and in PDFs](plan_specs/v1/e09-v1-quality-pilot/t72-a-cite-reads-what-the-source-says-about-itself.yaml) `v1-e09-t72-a-cite-reads-what-the-source-says-about-itself` | Pending | 2 | 8.0 |
 | [When the chosen passages lie far apart, card.select is asked once more for one passage](plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml) `v1-e09-t73-passages-far-apart-are-asked-for-once-more` | Pending | 2 | 5.0 |
 | [A command's terminal shows only its own lines, and a library's warnings go to a log](plan_specs/v1/e09-v1-quality-pilot/t74-a-commands-terminal-shows-only-its-own-lines.yaml) `v1-e09-t74-a-commands-terminal-shows-only-its-own-lines` | Pending | 1 | 3.0 |
-| [A formula or a raised number on a web page is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid.yaml) `v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid` | Pending | 1 | 6.0 |
+| [A formula or a raised number on a web page is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid.yaml) `v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid` | Succeeded | 1 | 6.0 |
+| [A card's tag never starts with an author's name and never holds an example](plan_specs/v1/e09-v1-quality-pilot/t76-a-tag-starts-with-its-claim-and-holds-no-example.yaml) `v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example` | Pending | 2 | 4.0 |
+| [A power or a formula in a PDF is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid.yaml) `v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid` | Pending | 1 | 5.0 |
 
 
 ### v1.6 — Public team website
@@ -895,7 +898,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop](plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) `v1-e42-t03-spend-caps-and-rate-limits` | Succeeded | 2 | 6.0 |
 | [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Succeeded | 6 | 6.0 |
 | [Smoke checks and an operator-run dev journey for web cutting](plan_specs/v1/e42-student-web-card-cutting/t05-web-cutting-smoke-and-dev-journey.yaml) `v1-e42-t05-web-cutting-smoke-and-dev-journey` | Pending | 1 | 3.0 |
-| [The student pilot's five testers cut cards on prod, and the go or no-go for the team is recorded](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 9 | 2.0 |
+| [The team's seven debaters cut cards on prod, and their first week is reviewed](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 10 | 2.0 |
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
 | [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Succeeded | 1 | 8.0 |
 | [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Succeeded | 2 | 8.0 |
@@ -905,6 +908,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [Prod's command line and cut worker select cards on the candidate that passed](plan_specs/v1/e42-student-web-card-cutting/t13-the-coachs-prod-card-selection-moves-provider.yaml) `v1-e42-t13-the-coachs-prod-card-selection-moves-provider` | Blocked | 8 | 4.0 |
 | [The cut worker may send the two card prompts to Claude through Anthropic, and nothing else](plan_specs/v1/e42-student-web-card-cutting/t14-the-cut-worker-reaches-the-newer-model.yaml) `v1-e42-t14-the-cut-worker-reaches-the-newer-model` | Pending | 4 | 8.0 |
 | [A student's card says when every word of it is underlined](plan_specs/v1/e42-student-web-card-cutting/t15-a-students-card-says-when-every-word-is-underlined.yaml) `v1-e42-t15-a-students-card-says-when-every-word-is-underlined` | Pending | 2 | 3.0 |
+| [The cut worker signs in to Anthropic from AWS with a short-lived token, so no key is stored](plan_specs/v1/e42-student-web-card-cutting/t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key.yaml) `v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key` | Pending | 1 | 6.0 |
 
 
 ## V2

@@ -43,10 +43,12 @@ from typing import Any, Final, cast
 from urllib.parse import urljoin, urlsplit
 
 from debate_core.retrieval.arxiv_abstract import arxiv_link
-from debate_core.retrieval.author_names import is_one_full_name, natural_order
+from debate_core.retrieval.author_names import is_one_full_name
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.citation_harvest import page_facts
 from debate_core.retrieval.json_ld import json_ld_people
+from debate_core.retrieval.page_title import folded, is_the_title, letters, title_forms
+from debate_core.retrieval.person_names import CREDENTIAL, ROLE, TITLES, name_words
 from debate_core.retrieval.public_suffix import registrable_domain
 
 __all__ = [
@@ -59,13 +61,11 @@ __all__ = [
     "full_text_link",
     "has_an_author_heading",
     "is_a_bio",
-    "name_words",
     "names_in_full",
     "on_the_same_site",
     "read_page",
     "same_person",
     "says_author_at",
-    "states_an_office",
     "the_title_line",
     "under_the_title",
     "unstated_words",
@@ -85,48 +85,14 @@ _READ_AHEAD: Final = 2 * MAX_NOTE_CHARS
 """How far from a name its sentences are read: past the longest note, so a cut note is the same."""
 _LONGEST_SUBJECT: Final = 400
 
-_TITLES: Final = frozenset(
-    ("dr", "prof", "professor", "mr", "mrs", "ms", "mx", "sir", "hon", "honorable", "the", "ambassador")
-    + ("amb", "senator", "sen", "rep", "representative", "governor", "gov", "judge", "justice", "gen")
-    + (
-        "general",
-        "col",
-        "colonel",
-        "lt",
-        "lieutenant",
-        "maj",
-        "major",
-        "capt",
-        "captain",
-        "sgt",
-        "adm",
-        "rev",
-    )
-)
-_SUFFIXES: Final = frozenset(("jr", "sr", "ii", "iii", "iv", "phd", "md", "jd", "esq"))
-_ROLE: Final = (
-    r"(?:professor|lecturer|fellow|researcher|scholar|scientist|economist|analyst|editor|writer|reporter|"
-    r"journalist|correspondent|columnist|contributor|director|president|chair|chairman|chairwoman|"
-    r"chairperson|chief|officer|counsel|attorney|lawyer|advis[eo]r|associate|student|candidate|intern|"
-    r"(?:co-?)?founder|manager|head|lead|leader|dean|engineer|physician|ambassador|secretary|producer|"
-    r"historian|consultant|strategist|specialist|expert|member|coordinator|teacher|instructor|librarian|"
-    r"investigator|executive|partner|minister|judge|veteran|publisher|philosopher|physicist|"
-    r"statistician|activist|organizer|geographer|surgeon|nurse|diplomat|planner|blogger|novelist|"
-    r"commissioner|mayor|trustee|spokes(?:man|woman|person)|[a-z]+ologist)s?"
-)
-_INSTITUTION: Final = (
-    r"(?:university|université|universität|college|institute|institution|cent(?:er|re)|school|foundation|"
-    r"department|laboratory|lab|council|academy|association|society|ministry|project|program(?:me)?)"
-)
-_ROLE_WORD: Final = re.compile(rf"\b{_ROLE}\b", re.IGNORECASE)
-_CREDENTIAL: Final = re.compile(rf"\b(?:{_ROLE}|{_INSTITUTION})\b", re.IGNORECASE)
+_ROLE_WORD: Final = re.compile(rf"\b{ROLE}\b", re.IGNORECASE)
 _AUTHOR_AT: Final = re.compile(r"\bauthors?\s+at\b", re.IGNORECASE)
 _WORK: Final = re.compile(
     r"\b(?:covers|teaches|writes (?:about|for|on)|reports (?:on|for)|works (?:at|for|as)|leads|directs|edits|"
     r"researches|studies|specializes)\b"
 )
 _ROLE_LINE: Final = re.compile(
-    rf"(?:[\w&’'.-]+ ){{0,5}}?{_ROLE}(?:\s+emerit(?:us|a))?"
+    rf"(?:[\w&’'.-]+ ){{0,5}}?{ROLE}(?:\s+emerit(?:us|a))?"
     r"(?=$|\s*[,/|(–—-]|\s+(?:at|of|for|and|with|in|on|to)\b)",
     re.IGNORECASE,
 )
@@ -180,14 +146,14 @@ _THAT: Final = re.compile(
     r"(?P<that>\s+that)\b"
 )
 _SPOKEN_TO: Final = re.compile(
-    rf"\b{_SPEAKING}\s+(?:(?:the|an?|its|then|former)\s+)*(?:{_ROLE}\s+)*(?:(?:Dr|Mr|Ms|Mrs|Prof)\.\s+)?"
+    rf"\b{_SPEAKING}\s+(?:(?:the|an?|its|then|former)\s+)*(?:{ROLE}\s+)*(?:(?:Dr|Mr|Ms|Mrs|Prof)\.\s+)?"
     rf"(?P<name>{_NAME}|[A-ZÀ-ÖØ-Þ][\w’'-]+)"
 )
 _NAMED: Final = re.compile(rf"(?P<before>work(?:s|ed|ing)? with|[\w’'-]+|,)\s+(?P<name>{_NAME})")
 _WITH_A_ROLE: Final = re.compile(
-    rf"{_NAMED.pattern},\s+(?!(?:and|or|where|as)\b)(?:[\w&’'.-]+\s+){{0,5}}?(?i:{_ROLE})\b"
+    rf"{_NAMED.pattern},\s+(?!(?:and|or|where|as)\b)(?:[\w&’'.-]+\s+){{0,5}}?(?i:{ROLE})\b"
 )
-_ROLE_THEN_NAME: Final = re.compile(rf"\b(?:{_ROLE}\s+)+(?P<name>{_NAME})")
+_ROLE_THEN_NAME: Final = re.compile(rf"\b(?:{ROLE}\s+)+(?P<name>{_NAME})")
 _NOT_A_PERSON_AFTER: Final = re.compile(
     r"at|of|for|in|from|on|the|an?|to|with|by|its|his|her|their|via|and|,|near|than|since|as|includ(?:es|ing)|"
     r"is|was|are|has|holds|held|received|earned|won|covers|covered|teaches|taught|leads|led|directs|directed|"
@@ -197,7 +163,7 @@ _NOT_A_PERSON_AFTER: Final = re.compile(
 News, editor of ...", against "that Dana Pike, chief economist at ..."."""
 _ONLY_THEY: Final = re.compile(r"(?:They|Their)\b")
 _SIGNED: Final = re.compile(
-    rf"(?:^|\band\s+|;\s*)(?P<name>{_NAME}),\s+(?:[\w&’'.-]+\s+){{0,3}}?(?i:{_ROLE})\b"
+    rf"(?:^|\band\s+|;\s*)(?P<name>{_NAME}),\s+(?:[\w&’'.-]+\s+){{0,3}}?(?i:{ROLE})\b"
 )
 _SIGNATURE_CHARS: Final = 400
 _ABOUT_HEADING: Final = re.compile(
@@ -236,17 +202,13 @@ class SourcePage:
     """Each link's text and absolute address, then each JSON-LD person's name and `url`."""
     full_text: str | None = None
     """The page's own `citation_fulltext_html_url`, when it states one."""
+    own_lines: frozenset[str] | None = None
+    """The blocks of the article's own column; None when the page does not tell them apart."""
 
 
 # --------------------------------------------------------------------------------------------
 # Names
 # --------------------------------------------------------------------------------------------
-
-
-def _bare(text: str) -> str:
-    """`text` without accents, in one case, its apostrophes alike."""
-    folded = unicodedata.normalize("NFKD", text.replace("’", "'"))
-    return "".join(c for c in folded if not unicodedata.combining(c)).casefold()
 
 
 def _plain(text: str) -> str:
@@ -258,22 +220,10 @@ def _plain(text: str) -> str:
     )
 
 
-def name_words(name: str) -> list[str]:
-    """The words of a person's name in natural order, without titles, suffixes and points, and without the
-    outlet some sites write into the name ("Mara Quell, Harbor News")."""
-    before, _, after = name.partition(",")
-    outlet = len(before.split()) > 1 and len(after.split()) > 1
-    stated = before if outlet else natural_order(name)
-    if " " not in stated.strip():
-        stated = stated.replace("-", " ")
-    words = [word.strip(".,()") for word in stated.replace("’", "'").split()]
-    return [word for word in words if word and word.lower().replace(".", "") not in _TITLES | _SUFFIXES]
-
-
 def same_person(first: str, second: str) -> bool:
     """Whether two names read as one person: the same surname, and first names that agree or one name
     wholly within the other ("Mara Quell" and "Mara Quell, Harbor News")."""
-    mine, theirs = ([_bare(word) for word in name_words(name)] for name in (first, second))
+    mine, theirs = ([folded(word) for word in name_words(name)] for name in (first, second))
     if not mine or not theirs:
         return False
     if len(mine) == 1 or len(theirs) == 1:
@@ -318,7 +268,7 @@ def _mentions(block: str, name: str, *, first_name_alone: bool = False) -> list[
             before = text[max(0, match.start() - 80) : match.start()].split()
             previous = before[-1].strip("“\"'(") if before else ""
             is_name = re.fullmatch(r"[A-Z][a-zA-Z'-]*\.?", previous) is not None
-            if not is_name or _bare(previous).strip(".") in _TITLES:
+            if not is_name or folded(previous).strip(".") in TITLES:
                 spans.append(match.span())
     return sorted(spans)[:_MENTIONS_READ]
 
@@ -344,7 +294,7 @@ def author_notes(
     rest = [
         other
         for other in others
-        if not same_person(other, name) and not _bare(other).startswith(_bare(name).strip())
+        if not same_person(other, name) and not folded(other).startswith(folded(name).strip())
     ][:_OTHERS_READ]
     entries = [f"{stated}: {said}" for stated, said in page.people if said and same_person(stated, name)]
     subject: list[str] = []
@@ -385,11 +335,6 @@ def _without_author_at(note: str) -> str:
     return " ".join(said for said in _sentences(note) if not says_author_at(said) or _states_role(said))
 
 
-def states_an_office(text: str) -> bool:
-    """Whether `text` holds a role's word or an institution's: "Staff Writer", "Harbor Institute"."""
-    return _CREDENTIAL.search(text) is not None
-
-
 def _states_role(text: str) -> bool:
     return _ROLE_WORD.search(text) is not None or _WORK.search(text) is not None
 
@@ -408,7 +353,7 @@ def _sentences_about(
     first, *after = _sentences(block[start : start + _READ_AHEAD])
     if (turns := _turns_to_another(first, name)) is not None:
         first = first[:turns].rstrip(" ,;:—–-")
-        return first if _CREDENTIAL.search(first) or _states_role(first) else None
+        return first if CREDENTIAL.search(first) or _states_role(first) else None
     kept = [first]
     for sentence in (*after, *blocks[index + 1 : index + 3]):
         if sum(map(len, kept)) + len(sentence) > MAX_NOTE_CHARS:
@@ -451,7 +396,7 @@ def _is_another(match: re.Match[str], name: str) -> bool:
     before = match.groupdict().get("before", "").casefold()
     return (
         _NOT_A_PERSON_AFTER.fullmatch(before) is None
-        and _CREDENTIAL.search(match["name"]) is None
+        and CREDENTIAL.search(match["name"]) is None
         and not same_person(match["name"], name)
     )
 
@@ -496,7 +441,7 @@ def _set_beside(
     if beside:
         short = len(beside.split()) <= 8 and beside[0].isupper() and not any(c.isdigit() for c in beside)
         states = _ROLE_LINE.match(beside) is not None or (
-            _CREDENTIAL.search(beside) is not None and len(beside) <= 250
+            CREDENTIAL.search(beside) is not None and len(beside) <= 250
         )
         if not states and not (short and (by or titled)):
             beside = ""
@@ -519,8 +464,8 @@ def _is_a_title(lead: str) -> bool:
         return False
     if re.search(r"[\d,:;!?]", lead):
         return False
-    words = {_bare(word).strip(".,") for word in lead.split()}
-    return _ROLE_WORD.search(lead) is not None or bool(words & (_TITLES - {"the", "mr", "mrs", "ms", "mx"}))
+    words = {folded(word).strip(".,") for word in lead.split()}
+    return _ROLE_WORD.search(lead) is not None or bool(words & (TITLES - {"the", "mr", "mrs", "ms", "mx"}))
 
 
 def _labelled(
@@ -571,10 +516,6 @@ def _cut(text: str) -> str:
 # --------------------------------------------------------------------------------------------
 
 
-def _letters(text: str) -> str:
-    return "".join(c for c in _bare(text) if c.isalnum())
-
-
 def _masthead(blocks: Sequence[str], title: str | None) -> Sequence[str]:
     """The lines from the title on."""
     start = the_title_line(blocks, title)
@@ -583,25 +524,16 @@ def _masthead(blocks: Sequence[str], title: str | None) -> Sequence[str]:
 
 def the_title_line(blocks: Sequence[str], title: str | None) -> int | None:
     """Which of `blocks` is the title: the last place the first half of the page sets it as a line."""
-    wanted = [_letters(part) for part in _title_forms(title or "")]
+    wanted = [letters(part) for part in title_forms(title or "")]
     if not any(wanted):
         return None
     longest = len(title or "") + 80
     places = [
         index
         for index, block in enumerate(blocks[: max(len(blocks) // 2, 40)])
-        if len(block) <= longest and _is_the_title(_letters(block), wanted)
+        if len(block) <= longest and is_the_title(letters(block), wanted)
     ]
     return places[-1] if places else None
-
-
-def _title_forms(title: str) -> tuple[str, ...]:
-    """`title`, and without the site's name metadata often adds ("Silt Rises | Harbor News")."""
-    return title, *(title.rpartition(mark)[0] for mark in (" | ", " - ", " – ", " — ") if mark in title)
-
-
-def _is_the_title(line: str, forms: Sequence[str]) -> bool:
-    return any(line == form or (len(form) >= 20 and line.startswith(form[:60])) for form in forms if form)
 
 
 def under_the_title(page: SourcePage, title: str | None) -> str | None:
@@ -622,8 +554,8 @@ def is_a_bio(paragraph: str) -> bool:
     subject = _SUBJECT.match(paragraph[:_LONGEST_SUBJECT])
     return (
         subject is not None
-        and _CREDENTIAL.search(subject["name"]) is None
-        and _CREDENTIAL.search(_sentences(paragraph)[0]) is not None
+        and CREDENTIAL.search(subject["name"]) is None
+        and CREDENTIAL.search(_sentences(paragraph)[0]) is not None
     )
 
 
@@ -633,13 +565,16 @@ def bylined_names(
     """The people the page shows as its authors: "By ..." under the title, named in its "About the author",
     or signing it in one of its `closing` paragraphs ("Mara Quell, Professor of Hydrology at ...").
     When the source is `unnamed`, so no metadata names anyone, also the subject of a sentence set under the
-    title ("Mara Quell is legal director of ...")."""
+    title ("Mara Quell is legal director of ..."). A line of a menu, a footer or a comment is not the page's
+    byline (`v1-e09-t71`)."""
     names: list[str] = []
     for block in _masthead(page.blocks, title):
+        if page.own_lines is not None and block not in page.own_lines:
+            continue
         opening = block[:_LONGEST_SUBJECT]
         if (byline := _BYLINE.match(block)) is not None:
             names += re.split(r"\s*(?:,\s*and\b|,|\band\b|&)\s*", byline["names"])
-        elif unnamed and (subject := _SUBJECT.match(opening)) and _CREDENTIAL.search(_sentences(block)[0]):
+        elif unnamed and (subject := _SUBJECT.match(opening)) and CREDENTIAL.search(_sentences(block)[0]):
             names.append(subject["name"])
     for index, block in enumerate(page.blocks):
         if (heading := _ABOUT_HEADING.match(block)) is None:
@@ -658,7 +593,7 @@ def bylined_names(
         if (
             is_one_full_name(name)
             and len(name_words(name)) > 1
-            and _CREDENTIAL.search(name) is None
+            and CREDENTIAL.search(name) is None
             and not any(same_person(name, other) for other in kept)
         ):
             kept.append(name)
@@ -693,7 +628,13 @@ def read_page(raw: bytes, *, content_type: str | None, url: str) -> SourcePage |
         if address := _address(url, _said(node.get("url"))):
             links.append((name, address))
     full_text = next(iter(facts.meta.get("citation_fulltext_html_url", [])), "")
-    return SourcePage(facts.blocks, tuple(dict.fromkeys(people)), tuple(links), _address(url, full_text))
+    return SourcePage(
+        facts.blocks,
+        tuple(dict.fromkeys(people)),
+        tuple(links),
+        _address(url, full_text),
+        own_lines=frozenset(line.text for line in facts.own_lines),
+    )
 
 
 def _said(value: object) -> str:
@@ -745,12 +686,12 @@ def _is_the_page(address: str, url: str) -> bool:
 def author_link(page: SourcePage, name: str, url: str) -> str | None:
     """The page `url` links to as `name`'s: a link whose whole text, or a JSON-LD entry whose name, is the
     author's own, on the page's own site. Never the site's front page, a search or the page itself."""
-    wanted = [_bare(word) for word in name_words(name)]
+    wanted = [folded(word) for word in name_words(name)]
     if len(wanted) < 2:
         return None
     for text, address in page.links:
         if (
-            [_bare(word) for word in name_words(_BY_START.sub("", text))] == wanted
+            [folded(word) for word in name_words(_BY_START.sub("", text))] == wanted
             and on_the_same_site(address, url)
             and urlsplit(address).path.strip("/")
             and "search" not in urlsplit(address).path.lower().split("/")
@@ -802,7 +743,7 @@ noun: "Affiliation: Center for Tidal Research" makes nobody a researcher."""
 
 
 def _words(text: str) -> list[str]:
-    bare = _bare(text).replace("ph.d", "phd")
+    bare = folded(text).replace("ph.d", "phd")
     bare = re.sub(r"(?<=\b\w)\.(?=\w\b)", "", bare)
     bare = re.sub(r"'s\b|(?<=s)'(?=\s|$)", "", bare)
     return [word for word in re.split(r"[\W_]+", bare) if word]

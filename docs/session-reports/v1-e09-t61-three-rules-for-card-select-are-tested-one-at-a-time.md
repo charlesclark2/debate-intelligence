@@ -6,27 +6,103 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time` |
-| Session status | IN PROGRESS: the proposal waits for the PM's ruling |
+| Session status | PARTIAL: the length line is built and waits for its recording |
 
 ## Summary
 
-**This is a proposal. No prompt, code, model call or recording has been made, and the PM rules before any is.**
+**The length line is built, its rule is committed, and nothing is recorded yet.** The PM ruled on the proposal on 2026-12-27, and the coach approved the words the same day, with one change.
 
-* **Record the length line first, alone,** as a new version built on 1.4.0. The counts agree with the PM's first thought, for a
-  stronger reason than `ld-017`. Dev cuts come out near one size whatever the argument's size: median 280, 381 and 314 words where the
-  coach's cards have 159, 415 and 1,052. So one line may be behind both faults.
-* **I would not reuse 1.8.0's line as it stands.** It says when to go on and not when to stop. Beside the examples it added words outside
-  the coach's card and cut `policy-011` short. The proposed line keeps its first half and adds what makes a card finished.
-* **No rule here reaches setup before the claim, except for uniqueness.** Setup is the largest kind of extra text in the untyped real
-  cuts. And 24 of the 33 long real cuts have no type, so none of the three rules reaches them until they are cut with one.
-* **`ld-017` alone may not clear LD's floor.** Cut whole, it lifts the forecast to 0.547 on the mean but only 0.529 in sample 4,
-  where the floor is 0.53. One more of `ld-020`, `ld-021` and `ld-006` has to improve.
-* **Only the length line can bring LD to its floor.** The answers and uniqueness rules can add almost nothing there, and `card.markup` now stays as it is.
-* **Cost:** about $5.95 for everything below if each step is reached, with caps of $11.45. The first step is $1.75.
+* **`card.select` 1.9.0** is 1.4.0 with one line changed, for the five guided types. A kritik and a cut with no type render exactly as 1.4.0. It is released, locked and pinned nowhere.
+* **The pass rule and its reader** are in [`length_line_rule.py`](../../tests/evals/card_spans/length_line_rule.py), committed before any recording. 1.4.0 against itself fails only where a gain is asked for. A made-up arm that runs every
+  short card on to the end of its source fails on precision.
+* **One limit differs by a word from the proposal.** Condition 6 is 1,683 words and not 1,682, because the runner counts 1.4.0's own average as 1,682.67. [Why](#the-final-pass-rule).
+* **1.4.0's general rule and the new line now differ** for uniqueness, link, internal-link and answers cards. [What to watch](#where-140s-general-rule-and-the-new-line-differ).
+* **The recording is one paste:** 26 cards, three samples, about $1.65, at most $3.00. [The block](#operator-follow-ups) waits for the PM to read it and the coach to run it.
 
-[The questions for the PM](#questions-for-the-pm) are at the end of the proposal, each with a recommendation.
+## The ruling, and what is built
+
+### The rulings of 2026-12-27
+
+| Who | Ruling |
+|---|---|
+| PM | The length line first and alone. A kritik does not get it, because the promotion gate would count kritik as guided, and no held-out kritik has a score |
+| PM | Conditions on F1 and precision are added to the pass rule. Condition 7, on real cuts, is split and comes only after 1 to 6c pass |
+| PM | The answers and uniqueness rules wait until `v1-e09-t78`'s candidate has its answer. 1.6.0's uniqueness paragraph is dropped. No trim, and no arm on Sonnet 4.6 |
+| PM | 1.4.0's general rule about consequences stays as it is in this version |
+| Coach | The line is approved, with one change: consequences belong only to impact cards |
+
+### The words of 1.9.0
+
+> A card is as long as the argument it holds. Some are a single paragraph, and some run section after section. Do not pad a short argument, and do not stop a long one because it is getting long. **The card is finished when it holds …** If the next
+> paragraphs carry that same argument on, the card goes on, and a short aside does not end it when the argument comes back. If they turn to another claim, take up another objection, or go into detail the claim does not need, the card ends before them.
+> Never cut more than the argument, and never stop partway through the warrant.
+
+| Type | The sentence in bold goes on |
+|---|---|
+| Impact | the claim, the reasons and evidence the author gives for it, and every consequence the author draws from it. |
+| Uniqueness, link, internal-link, answers | the claim, and the reasons and evidence the author gives for it. |
+| Kritik, or no type | Not sent. They keep 1.4.0's line on 250 to 750 words |
+
+The gate's own reader finds exactly the five types in it.
+
+### What the coach's change means for the dev cards that stop early
+
+Six dev cards that are not impact cards stop before the coach's end in some sample. I read what the coach's card holds after the tool's cut:
+
+| Card | Type | Coach's words after the cut | What they are | Does the new sentence still ask for them? |
+|---|---|---|---|---|
+| `ld-013` | internal link | 54 | The outlook, and what success depends on | Not consequences. Neither sentence clearly asks for them |
+| `ld-016` | link | 68 | **Consequences,** drawn as a closing lesson | No |
+| `ld-020` | kritik | 275 | More of the same argument, and its conclusion | It gets no new line |
+| `ld-021` | link | 864, in sample 5 | Mostly reasons and evidence. **The last 93 are consequences,** after an 18-word question | Yes, but for the end |
+| `ld-023` | link | 128 | Replies by officials and a further figure | Not consequences. Neither sentence clearly asks for them |
+| `pf-010` | answers | 174, in sample 4 | Evidence for the claim | Yes |
+
+* **So the coach's text runs into consequences on two cards,** `ld-016` and `ld-021`. A cut that stops before them loses 68 and 93 words, or 111 with the question.
+* **`ld-016` stays right even so:** its F1 is 0.958 today without them. `ld-021` would still hold about 90% of its card.
+* **No limit was changed for this.** On `ld-013` and `ld-023` the new sentence may leave the cut where it is, so those two are less likely to improve.
+
+### Where 1.4.0's general rule and the new line differ
+
+Every card is still told by 1.4.0's general rule to run "through each reason, each piece of evidence and the consequence the author draws from them." For uniqueness, link, internal-link and answers cards, the new line now calls a card finished without the
+consequences. The PM left the general rule alone in this version, so that only one line changes. After the recording I report where those cards end, by paragraph number. **If they run long, that rule is the next thing to change.**
+
+### The final pass rule
+
+Three new samples, numbered 7, 8 and 9, are read against 1.4.0's saved samples 4, 5 and 6. All must hold. Each number is an average of three samples unless it says otherwise.
+
+| # | Condition | 1.4.0 today |
+|---|---|---|
+| 1 | The 8 short cards: recall up by 0.10 or more | 0.399 |
+| 2 | The same without `ld-017`: recall does not fall | 0.444 |
+| 3 | Forecast over all 40 cards, on average and in **sample 7** alone: LD underline recall 0.53, and selection F1 0.68 for Policy, 0.70 for LD and 0.50 for PF | LD recall 0.521. LD F1 0.707, and 0.696 in its first sample |
+| 3b | The LD dev cuts hold 0.80 of the coach's underlining | 0.738 |
+| 4 | The 11 right cards: no F1 down by over 0.05 on average, and none over 0.10 below 1.4.0's lowest in any sample. `ld-009` and `ld-024` are read by their lowest sample alone | |
+| 5 | The other 8 cards: no recall over 0.10 below 1.4.0's lowest in any sample | |
+| 6 | The 7 long cards: at most 1,683 words a sample outside the coach's cards | 1,682.67 |
+| 6b | The 8 short cards: precision 0.90 or more | 0.995 |
+| 6c | All 27 cards: precision 0.848 or more, and F1 above 0.746 | 0.860 and 0.7456 |
+
+* **It is a forecast and never the gate.** For the floors, prod's published held-out averages stand in for figures nobody has recorded. The other floors the gate reads are on underlining for Policy and PF, which cuts cannot show.
+* **Condition 6 moved from 1,682 to 1,683, before any recording.** My first count was one word lower a sample than the runner's. With 1,682, 1.4.0 would have failed against itself by a fraction of a word.
+* **In 6c, 0.848 is 1.4.0's lowest sample rounded up:** that sample is 0.8478. I kept the ruled number, so an arm at exactly that sample's figure would miss.
+* **A forecast averages identical cuts.** A cut that matches a saved one takes the average of the matching samples. So sample 7 would read 0.499 for LD recall if 1.4.0 were read again, where that one sample alone had 0.502.
+
+**What the rule does with two made-up arms:**
+
+| Arm | Fails | Figures |
+|---|---|---|
+| 1.4.0 against itself | 1, 3 (LD recall on average and in sample 7, LD F1 in sample 7), 3b, and 6c's F1 | Every one is a gain it lacks |
+| The coach's card and everything after it, on the seven short cards that can change | 6b and 6c's precision | Precision 0.831 on the short cards and 0.811 on all 27. Its recall there is 0.919 and its F1 0.833, so recall and F1 alone would pass it |
+
+### `ld-020` is left out
+
+1.9.0 sends a kritik word for word what 1.4.0 sends, and a test holds that. So its three saved answers stand as samples 7, 8 and 9, and it is not asked. The tool's saved-answer key includes the version number, so it would not find them by itself. A new option,
+`--leave-out-card`, leaves the card out and says so in the report and its name, and the rule takes the saved ones. `v1-e09-t78` will need the kritik's cut on 1.9.0 for its underlining, at about $0.02 a sample.
 
 ## The proposal
+
+This is the proposal as it was ruled on. Where it differs from [the ruling above](#the-ruling-and-what-is-built), the ruling stands. The table of [what each arm could reach](#lds-underlining-in-each-arms-cuts) was made again without `ld-020`.
 
 ### What was read
 
@@ -296,20 +372,22 @@ So 1.7.0 would miss condition 1, and the others conditions 4 and 6. **The line o
 
 No arm is recorded yet, so these are the most each could reach, and not predictions. "Whole" means that the cut holds all of the coach's underlining there.
 
-| Arm | LD dev cards it can change | LD underlining held, now 0.738 | Forecast for LD, floor 0.53: mean | In samples 4, 5, 6 |
-|---|---|---|---|---|
-| 1.4.0, today | | 0.738 | 0.521 | 0.502, 0.548, 0.513 |
-| Length line, `ld-017` whole and no other change | `ld-017` | 0.822 | 0.547 | 0.529, 0.574, 0.540 |
-| Length line, every card that stops early runs to the coach's end | `ld-013`, `ld-016`, `ld-017`, `ld-020`, `ld-021` | 0.931 | 0.593 | 0.564, 0.635, 0.579 |
-| The same, but `ld-017` stays as it is | the other four | 0.847 | 0.566 | 0.537, 0.609, 0.553 |
-| Answers rule | `ld-009` | 0.750 | 0.524 | 0.511, 0.548, 0.513 |
-| Uniqueness start | `ld-024` | 0.738 | 0.521 | 0.502, 0.548, 0.513 |
-| All three together | those above | 0.943 | 0.595 | 0.572, 0.635, 0.579 |
+| Arm | LD dev cards it can change | LD underlining held, now 0.738 | LD underline recall, floor 0.53: mean | In the first sample | Conditions 1 to 6c it would miss |
+|---|---|---|---|---|---|
+| 1.4.0, today | | 0.738 | 0.521 | 0.499 | 1, 3, 3b, 6c |
+| Length line, `ld-017` whole and no other change | `ld-017` | 0.822 | 0.548 | 0.525 | 3, in the first sample |
+| Length line, every card that stops early runs to the coach's end | `ld-013`, `ld-016`, `ld-017`, `ld-021`, `ld-023` | 0.874 | 0.568 | 0.538 | none |
+| The same, but `ld-017` stays as it is | the other four | 0.790 | 0.542 | 0.512 | 1, 3, 3b |
+| Answers rule | `ld-009` | 0.750 | 0.520 | 0.507 | 1, 3, 3b |
+| Uniqueness start | `ld-024` | 0.738 | 0.521 | 0.498 | 1, 3, 3b |
+| All three together | those above | 0.887 | 0.567 | 0.545 | none |
+
+**`ld-020` is in none of these** (PM ruling, 2026-12-27): no arm here changes a kritik. The figures come from the committed rule, which is why some differ from the first table by a few thousandths.
 
 * **The answers and uniqueness rules cannot bring LD to the floor.** `ld-009` is the only LD answers card, already whole in two samples of three, and the answers rule is not aimed at its late start. `ld-024` is already whole in all three. Both are worth
   testing for the coach's other fault, and neither should be recorded for LD's sake.
 * **The length line can, but it needs more than `ld-017`** to be safe in every sample.
-* **What it cannot reach** is the part lost before the start, on `ld-006`, `ld-009`, `ld-020` and `ld-021`. That is 0.069 of the 0.262 lost today.
+* **What it cannot reach** is the part lost before the start, on `ld-006`, `ld-009` and `ld-021`, and all that is lost on `ld-020`.
 * **What the saved arms held.** `v1-e09-t19`'s answers count on only four LD cards (`ld-006`, `ld-009`, `ld-016` and `ld-017`). There 1.4.0 holds 0.688, 1.7.0 holds 0.783 and 1.8.0 holds 0.977. 1.8.0 also had the examples, so this shows
   that Sonnet 5.5 can hold these arguments and not that the line does it alone.
 * **If the length line misses condition 3,** no version from this task brings LD to its floor. `v1-e09-t78` then goes back to the PM, as its spec says.
@@ -395,48 +473,137 @@ answers and uniqueness cards, since the other types would be asked what step 1 a
 
 | Node | Status | Notes |
 |---|---|---|
-| `three-rules-for-card-select-are-tested` | Not started | Waits for the PM's ruling on this proposal |
+| `three-rules-for-card-select-are-tested` | Partly done | The length line is built and its rule committed. The recording waits for the operator |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, and the PM's ruling before anything is built | NOT RUN | The proposal is above. The PM has not ruled yet |
-| ac2: each version differs from its base only in the text it tests | NOT RUN | No version is built before the ruling |
-| ac3: each ruled arm recorded alone and read once | NOT RUN | Nothing is recorded before the ruling |
-| ac4: the PM's ruling for each of the three recorded | NOT RUN | Waits for the ruling |
-| Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | NOT RUN | No code or test changed |
+| ac1: the proposal, and the PM's ruling before anything is built | PASS | [The proposal](#the-proposal) was committed at `bd30da7` and `2b47907`. The PM ruled on 2026-12-27, and the first prompt or code came after, in `4cb74ba` |
+| ac2: each version differs from its base only in the text it tests | PASS for 1.9.0 | `pytest packages/debate_core/tests/application/test_card_select_length_line.py` → 7 passed. Seen failing first: 4 types failed on the first wording. The other two versions are not built, by the PM's ruling |
+| ac3: each ruled arm recorded alone and read once | NOT RUN | No session can record. [The block](#operator-follow-ups) waits for the coach |
+| ac4: the PM's ruling for each of the three recorded | NOT RUN | The rulings are above, and the length line's outcome waits for its recording. Until a prompt in use carries the answers rule, this task still owns it |
+| Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | 344 passed |
+
+The task stays InProgress.
 
 ## Files changed
 
-* `docs/session-reports/`: this report, and nothing else.
+* `prompts/card/select@1.9.0.md`, `prompts/prompts.lock.json`: the new version and its lock entry.
+* `scripts/run_card_span_eval.py`: `--leave-out-card`, for `--cuts-only` alone.
+* `tests/evals/card_spans/`: the pass rule, its reader and their tests, and the tests of the new option.
+* `tests/evals/baselines/card_cuts/`: 1.4.0's saved cuts on golden set version 3, samples 4, 5 and 6, replayed offline as counts.
+* `packages/debate_core/tests/application/test_card_select_length_line.py`: the wording by type.
+* `plan_specs/`: the ruling, in this task's own spec.
+* `docs/session-reports/`: this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 45 cases: 33 for the rule, 7 for the wording by type, 5 for the option | 0 | about 3 |
 
-No test, lint or type check was run, because only this report changed. `scripts/validate_specs.py`, `scripts/check_links.py` and `scripts/check_command_blocks.py` were run on it.
+**Why more than 25:** 19 of the 33 are one table that puts each ruled limit just past its edge, and 8 are one table of reports the rule must refuse. Each takes milliseconds.
+
+**Planted breaks:** 18, and the tests caught 15 at first. The three they missed were a card that varies being read on average too, words outside averaged over cards, and `ld-017` left in condition 2. The tests now catch all 18.
+
+**Checks:**
+
+| Command | Result |
+|---|---|
+| `scripts/affected_tests.py --run --slow`, under `hard_stop.py 600` | PASS: 8,686 passed and 2 expected failures in 5 min 28 s, then 1 slow test in 21 s |
+| `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` | PASS: 0 errors, 24 contracts kept |
+| `scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py` | PASS |
+| The new line against the 27 dev sources and the 44 real ones, any five words in a row | None shared |
+
+**Left to the pull request's CI:** 6 files, 31 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`.
+
+**The block, tried with a stand-in for the model.** The runner, budget guard, usage log and reader were the real ones, in a scratch folder. Only the provider's network call was replaced, by 1.4.0's saved dev answers.
+
+| Case | Result |
+|---|---|
+| All goes well | 78 calls in three samples, the table, one verdict, SUCCESS |
+| The provider fails at call 40 | STOP at sample 8. Pasted again, it reuses all 39 paid answers and finishes, then SUCCESS |
+| Each call bills four times as much | The guard refuses the next call at $0.81 of $1.00, then STOP |
+| Under $3.00 left, a Wednesday, a `DEBATE_` override, or an uncommitted change | STOP with its reason, and no call |
 
 ## Deviations from the spec
 
-* **The needs and types of the real cuts could not be read from the files,** as the PM's prompt asked, because the records do not hold them. Question 7 asks for them.
+* **The needs and types of the real cuts were not in the files,** as the PM's first order asked. The PM has since put them on the coach's Mac: 45 needs, and a type on 13. They are not opened yet, since the real cuts come after step 1.
+* **Condition 6 reads 1,683 and not 1,682.** [Why](#the-final-pass-rule).
 
 ## Decisions and assumptions
 
-* **One reader sorted the extra text of the real cuts.** Another reader might move some words between "more proof" and "another point". The word counts before the start and after the end do not depend on that.
-* **New version numbers are given at build,** as the next free ones, because `v1-e09-t70` may also add a `card.select` version.
-* **The scripts behind these counts are not committed.** They read private files and are outside the repository.
+* **One reader sorted the extra text of the real cuts,** and the coach's text after the short cuts. Another reader might sort a few passages differently.
+* **A refused cut scores 0 everywhere,** as in the gate. The rule adds no condition of its own for refusals, and the reader prints how many there were.
+* **1.9.0 is the next free number.** If `v1-e09-t70` needs a `card.select` version, it takes the one after.
+* **This branch is behind dev** by `v1-e09-t54`'s merge, which added `card.markup` 2.3.0. It touches the same lock file in another place. Nothing in this recording reads it.
 
 ## Operator follow-ups
 
-None until the PM rules.
+**Step 1: record the length line on dev. Only after the PM has read this block.**
+
+* **What it does:** asks Sonnet 5.5 for 26 cuts, three times, then reads them by the rule at no cost.
+* **Cost:** about $1.65. Each sample stops at $1.00, so $3.00 at most.
+* **Time:** about 10 minutes, going by the saved answers' 5 seconds a call.
+* **It stops by itself** when money is short, on a Wednesday, with a `DEBATE_` override set, with uncommitted code, or at the first failure or cap. It can be pasted again: answers already paid for are used and not asked again.
+* **Success** is a last line that starts with SUCCESS. The line may pass or miss: the line above it, "Verdict on dev", says which.
+
+```zsh
+cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+T=${HOME}/.debate-intelligence/t61-length-line
+V=prompts/card/select@1.9.0.md
+F=config/model_routing.dev.yaml
+money_left() { DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["monthly_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=float(sys.argv[1]) else "short", f"{m:.2f}")' ${1}; }
+if [ "$(date +%u)" = 3 ]; then
+  echo "STOP: no recording on a Wednesday"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: DEBATE_ overrides are set in this shell: $(env | grep -oE '^DEBATE_[A-Z_]*' | tr '\n' ' ')"
+elif ! grep -q '^status: released' ${V} || ! grep -q '"1.9.0"' prompts/prompts.lock.json; then
+  echo "STOP: this worktree has no released card.select 1.9.0"
+elif [ -n "$(git status --porcelain -- prompts config packages scripts tests/evals/card_spans tests/evals/baselines tests/fixtures)" ]; then
+  echo "STOP: the prompt, the rule or the code has changes that are not committed"
+elif [ "$(grep -A5 '^  card.select:' ${F} | grep -cxE '    provider: anthropic_api|    model_id: claude-sonnet-5-5|    effort: high')" != 3 ]; then
+  echo "STOP: ${F} does not send card.select to claude-sonnet-5-5 at effort high"
+else
+  B=$(money_left 3.00)
+  if [ "${B%% *}" != ok ]; then
+    echo "STOP: dev has under 3.00 USD left today or this month, or its usage could not be read [${B}]"
+  else
+    DONE=0
+    for N in 7 8 9; do
+      C=${T}/sample-${N}/cassettes
+      B=$(money_left 1.00)
+      if [ "${B%% *}" != ok ]; then
+        echo "STOP before sample ${N}: dev has under 1.00 USD left today or this month, or its usage could not be read [${B}]"; break
+      fi
+      echo "== sample ${N}: ${B#* } USD left"
+      P=(); [ -d ${C}/complex_reasoning ] && P=(--reuse ${C})
+      R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.9.0 --cuts-only --leave-out-card ld-020 --sample ${N} --cassettes ${C} --detail ${T}/detail)
+      if "${R[@]}" --model-mode record --max-cost 1.00 "${P[@]}" && "${R[@]}" --reports ${T}/reports; then
+        DONE=${N}
+      else
+        echo "STOP: sample ${N} failed or reached its cap, and no later sample was run. Paste everything above"; break
+      fi
+    done
+    if [ ${DONE} = 9 ]; then
+      if uv run --frozen python -m tests.evals.card_spans.length_line_rule ${T}/reports/card.select-1.9.0__*__sample-{7,8,9}__without-ld-020__cuts.json(N); then
+        echo "SUCCESS: all three samples of card.select 1.9.0 are recorded and read. Paste everything above"
+      else
+        echo "STOP: the three samples are recorded, and the reading failed. Paste everything above"
+      fi
+    fi
+  fi
+fi
+```
+
+**Then paste everything it printed back here.** It holds counts, scores and case ids, and no card text.
 
 ## Follow-up work
 
-* A second claim in the same article: no task owns it (question 10).
-* Untyped cuts on a newer version: `v1-e09-t73` (question 9).
+* A second claim in the same article: the PM files a P3 task.
+* Untyped cuts on a newer version: `v1-e09-t73`.
+* The answers and uniqueness rules: they wait for `v1-e09-t78`'s candidate, with their words, pass rules and costs [as proposed](#rule-1-when-an-answers-card-stops).
 
 ## PM review
 

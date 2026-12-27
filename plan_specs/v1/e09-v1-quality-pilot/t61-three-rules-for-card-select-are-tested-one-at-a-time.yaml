@@ -89,6 +89,19 @@ spec:
     The third test has its cards: version 3 has
     four uniqueness cards on dev. **What helps here goes into the next candidate,** v1-e09-t78, which
     waits for this task. Its pass rule is not written from this task's results.
+    (PM ruling on the proposal, 2026-12-27.) **The length line goes first and alone,** as
+    card.select 1.9.0 on 1.4.0, for the five guided types. The coach approved its words that day,
+    with one change: only an impact card is told that it is finished once it holds every
+    consequence the author draws. **A kritik does not get the line.** The promotion gate counts a
+    type as guided when its text differs from the text with no type, and no held-out kritik has a
+    score, so a version that sends a kritik other text could not be pinned. A kritik and a cut
+    with no type render exactly as 1.4.0, and `ld-020` keeps its saved answers. **The answers and
+    uniqueness rules wait** until v1-e09-t78's candidate has its answer: they add almost nothing
+    for LD and would hold up students' cutting. 1.6.0's uniqueness paragraph is dropped. The
+    proposed words, pass rules and costs of both stay in the session report. card.trim is not
+    recorded, and Sonnet 4.6 gets no arm. **So ac3 and ac4 are read for the length line first.**
+    Its rule is `tests/evals/card_spans/length_line_rule.py`, and a condition on 16 real cuts
+    follows only if it passes on dev.
   priority: 2
   constraints:
     packages:

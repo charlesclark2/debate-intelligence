@@ -54,7 +54,7 @@ spec:
       coach can turn web cutting off, each proven by a named test.
   - id: ac3
     description: >-
-      The pilot testers' week of web cutting and the go or no-go for the whole team are recorded.
+      The seven debaters' first week of web cutting and its review are recorded.
 status:
   phase: Pending
 ---
@@ -317,6 +317,14 @@ spec:
       inputs:
         goalRef: v1-e37-t20-a-page-on-students-and-ai
         specRef: plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml
+    - id: ext-v1-e37-t19-a-debater-login-link-in-the-footer
+      kind: External
+      name: 'Prerequisite from E37: A Debater login link in the website''s footer opens the tub at tub.wfbdebate.com'
+      description: >-
+        Cross-epic prerequisite owned by v1-e37-calendar-and-announcements.
+      inputs:
+        goalRef: v1-e37-t19-a-debater-login-link-in-the-footer
+        specRef: plan_specs/v1/e37-calendar-and-announcements/t19-a-debater-login-link-in-the-footer.yaml
     - id: ext-v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
       kind: External
       name: 'Prerequisite from E09: Text inside an article is never dropped without a word: boxes, sidebars and epigraphs are kept or named'
@@ -327,9 +335,9 @@ spec:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml
     - id: t06
       kind: Task
-      name: 'The student pilot''s five testers cut cards on prod, and the go or no-go for the team is recorded'
+      name: 'The team''s seven debaters cut cards on prod, and their first week is reviewed'
       description: >-
-        The pilot's testers cut on prod; the decision is recorded.
+        The seven debaters cut on prod; their first week is reviewed.
       inputs:
         specRef: plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml
         goalRef: v1-e42-t06-pilot-extension-for-web-cutting
@@ -339,6 +347,7 @@ spec:
       - ext-v1-e39-t10-pilot-smoke-and-review
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - ext-v1-e37-t20-a-page-on-students-and-ai
+      - ext-v1-e37-t19-a-debater-login-link-in-the-footer
       - ext-v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
       - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
       - ext-v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
@@ -605,5 +614,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t15-a-students-card-says-when-every-word-is-underlined
+    - id: t16
+      kind: Task
+      name: 'The cut worker signs in to Anthropic from AWS with a short-lived token, so no key is stored'
+      description: >-
+        AWS signs a short-lived token for the cut worker that Anthropic accepts, and the stored
+        key is deleted.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key.yaml
+        goalRef: v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key
+      dependsOn:
+      - t14
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key
 status:
   phase: Pending

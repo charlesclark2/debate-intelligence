@@ -124,19 +124,19 @@ under a quarter.
 ## The coach's beta
 
 [The checklist](../runbooks/evidence-search.md#the-coachs-beta-v1-e39-t10), on prod, once every item of
-the promotion above is ticked (`v1-e39-t10` ac2, ac6). One column per tester, numbered in the order
+the promotion above is ticked (`v1-e39-t10` ac2, ac6). One column per debater, numbered in the order
 they started, never named; each cell yes, no, or the count asked for. The coach keeps the screenshots.
 
 **Each tester's first sign-in**
 
-| | Tester 1 | Tester 2 | Tester 3 | Tester 4 | Tester 5 |
-|---|---|---|---|---|---|
-| Date | | | | | |
-| Device (Chromebook, phone, other) | | | | | |
-| Factors managed login offered (authenticator, email, both) | | | | | |
-| Factor chosen | | | | | |
-| The pilot's authenticator page appeared afterwards | | | | | |
-| Reached the search page signed in, without help | | | | | |
+| | Debater 1 | Debater 2 | Debater 3 | Debater 4 | Debater 5 | Debater 6 | Debater 7 |
+|---|---|---|---|---|---|---|---|
+| Date | | | | | | | |
+| Device (Chromebook, phone, other) | | | | | | | |
+| Factors managed login offered (authenticator, email, both) | | | | | | | |
+| Factor chosen | | | | | | | |
+| The pilot's authenticator page appeared afterwards | | | | | | | |
+| Reached the search page signed in, without help | | | | | | | |
 
 **On a school Chromebook, on the school's network**
 
@@ -163,10 +163,11 @@ they started, never named; each cell yes, no, or the count asked for. The coach 
 **Found in the beta**: each problem as one line, what it was and what was done (fixed in which deploy,
 or accepted by the coach), with no tester named.
 
-## The student pilot, and the decision
+## The debaters' first week, and its review
 
-Three to five debaters, prod accounts, at least a week (`v1-e39-t10` ac3), after the PM's go on the
-beta. Tallies are counts over the pilot's dates, counted from the audit log group's `searched`,
+Seven debaters with prod accounts, searching and cutting, for their first week (`v1-e42-t06`). No
+search-only week comes before it (the coach, 2026-12-26).
+Tallies are counts over the pilot's dates, counted from the audit log group's `searched`,
 `card-viewed`, `card-copied` and `cards-downloaded` records; only the counts are copied here (data-use
 policy, E39 gate items 4, 8 and 9). Themes are what debaters said, summarised by the coach, never
 quoted with an identity.
@@ -188,5 +189,5 @@ quoted with an identity.
 |---|---:|---|
 | | | |
 
-**The decision**: go or no-go for the whole team, the date, who decided (the coach, with the PM), and
+**The review**: whether cutting goes on, the caps from then on, the decision on a content filter, the date, who decided (the coach, with the PM), and
 the reasons in a sentence each.

@@ -81,8 +81,7 @@ spec:
     job gives back its count and its dollars as v1-e42-t03 rules. A type is never guessed. Once
     the pair is pinned, the coach's own check in dev follows the same rule. If what passes is an
     untyped version, none of this is built.
-    The worker is deployed before the tub, because it refuses a type it does not offer. The
-    first pull request that pins a typed version also rewords the two texts in settings.py that
+    The first pull request that pins a typed version also rewords the two texts in settings.py that
     say prod selects with one version "whatever the card's type". v1-e09-t47 comes before any
     pin that guides kritik, and 1.4.0 does not guide it.
     (PM ruling 2026-12-26, on v1-e42-t04.) **The downloaded file and Copy card are the same
@@ -97,6 +96,16 @@ spec:
     builds. It too shows nothing until v1-e42-t10. If that task finds that it needs something
     from the worker for this, its report says what is missing, and this task supplies it. Both
     are in place in an environment before any student has the grant there.
+    (PM ruling, 2026-12-27.) **The code may be written before the pins exist,** against made-up
+    pins in its tests. The deploys wait for v1-e42-t13's. A session starts it on the PM's word,
+    since `scripts/task start` sees an unfinished prerequisite.
+    (PM ruling, 2026-12-27.) **The order of the deploys, in each environment:** cutting off, the
+    tub, the worker, the runbook's check, then cutting on. An old tub may not read a new job's
+    record, and an old worker refuses a card type, so either order alone has a gap. With cutting
+    off no job is made between the two. This replaces "the worker before the tub".
+    (PM amendment, 2026-12-27.) **Beside the redesign.** v1-e39-t40's first pull request, the
+    shared frame, goes before this task only if it is on dev when v1-e42-t15 is ready to build.
+    Otherwise this task goes first and v1-e39-t40 syncs after it.
   priority: 2
   constraints:
     packages:

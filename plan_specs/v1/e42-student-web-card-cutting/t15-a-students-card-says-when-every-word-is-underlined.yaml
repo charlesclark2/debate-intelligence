@@ -38,6 +38,11 @@ spec:
     **The deploys.** A tub older than the worker may meet a record it does not know, so the tub
     is deployed first and the report says what an old tub does with a new record. Both go with
     the next deploys that v1-e42-t11 needs. Web cutting stays off.
+    (PM ruling, 2026-12-27.) It merges after v1-e09-t70 and v1-e42-t14, which change the same
+    record. It may be built before them.
+    (PM amendment, 2026-12-27.) **Beside the redesign.** v1-e39-t40's first pull request, the
+    shared frame, goes before this task only if it is on dev when v1-e42-t15 is ready to build.
+    Otherwise this task goes first and v1-e39-t40 syncs after it.
   priority: 2
   constraints:
     packages:

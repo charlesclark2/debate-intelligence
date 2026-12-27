@@ -88,6 +88,14 @@ spec:
     answer the need. If code will drop such a card, the candidate is scored with that rule on.
     If card.select gets a new version for it, that version is in the candidate or comes after
     it, as the PM rules. This task does not wait for v1-e09-t70's code otherwise.
+    (PM amendment, 2026-12-27.) **The pin needs two reports, so the proposal covers both.**
+    v1-e42-t13 moves card.markup and the routes, and the gate then compares cuts with a card
+    type and cuts with none, each with main's baseline, and both must pass. The dev samples
+    above are the typed state only. The proposal gives the smallest honest way to have the
+    second report: which card.select version cuts with no type, what is already saved, and what
+    has to be recorded on dev and on held-out, with its cost. That half is part of the one
+    candidate, named before any score, and not a second arm. The proposal also says beforehand
+    what a miss on one half alone means. The gate is not made weaker for it.
   priority: 2
   constraints:
     packages:
@@ -143,7 +151,7 @@ spec:
         The report gives the cost of a card, repairs included, and the dearest card's worst
         case, for v1-e42-t11's check of the $0.75 a cut.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

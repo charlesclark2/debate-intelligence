@@ -14,8 +14,9 @@ metadata:
   annotations:
     debate/title: "The tub's pages look like the team's website"
 spec:
-  # Filed by the PM, 2026-12-26, from the coach's request of that day. P3: no student's access waits
-  # for it.
+  # Filed by the PM, 2026-12-26, from the coach's request of that day. P3 then: no student's
+  # access waits for it. Raised to P2 on 2026-12-27, from the coach's goal of 2026-12-26: students cut
+  # cards in a tub that looks like the team's own.
   description: >-
     The coach tried the cut pages in dev and found the tub's pages plain but working, and would
     like them to look more professional. This is a design pass over the whole tub: search, the
@@ -42,7 +43,22 @@ spec:
     **Other tasks change these templates too,** among them v1-e32-t71, v1-e39-t39, v1-e42-t10,
     v1-e42-t11 and v1-e42-t15. No page is restyled while one of them has it open. The work may
     merge a few pages at a time, the shared frame and stylesheet first.
-  priority: 3
+    (PM amendment, 2026-12-27.) **The pictures are made outside this task's session.** The
+    proposal with its directions is being made apart from the repository, for the coach to
+    choose from. This task starts once the coach has chosen and the PM has ruled, and its
+    session begins from both and does not draw new directions. Its report records the choice,
+    the ruling and their dates, which is ac1, and holds no picture. What the proposal still
+    owes, such as what the look adds to a page's size, how the tub keeps in step with the
+    website's values and the order of the pages, the session gives in its report before it
+    changes a page.
+    (PM amendment, 2026-12-27.) **Its place in line.** The first pull request holds the shared
+    frame and stylesheet, and gives the Cut a card pages that frame and nothing else. It goes
+    before v1-e32-t71, v1-e39-t39, v1-e42-t10, v1-e42-t11 and v1-e42-t15, which change the same
+    templates. **It does not hold up students' cutting.** If that pull request is not on dev
+    when v1-e42-t15 is ready to build, v1-e42-t15 and v1-e42-t11 go first, and this task syncs
+    after them. The same holds for v1-e32-t71 if the weekly run of 2026-12-30 puts policy's
+    heaviest page over the budget.
+  priority: 2
   constraints:
     packages:
       - debate_api
@@ -85,7 +101,7 @@ spec:
         The coach looks at the pages on the dev tub, on a Chromebook if one is at hand, and
         accepts them (operator deploys the tub).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

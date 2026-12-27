@@ -116,6 +116,7 @@ def test_only_an_older_version_of_the_rules_is_outdated() -> None:
             f"trafilatura/html-1{libraries}",
             f"readability-lxml/html-1{libraries}",
             f"trafilatura/html-2{libraries}",
+            f"{HTML_RULES_VERSION}{libraries}",
             f"trafilatura/html-10{libraries}",
             "pypdf/pdf-layout-1+pypdf-6.0.0",
             "user-supplied-text-1",
@@ -124,6 +125,7 @@ def test_only_an_older_version_of_the_rules_is_outdated() -> None:
     assert [version for version, answer in outdated.items() if answer] == [
         f"trafilatura/html-1{libraries}",
         f"readability-lxml/html-1{libraries}",
+        f"trafilatura/html-2{libraries}",
     ]
 
 

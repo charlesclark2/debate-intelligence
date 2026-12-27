@@ -7,6 +7,9 @@ says them all; the commands that cut several cards say the warnings (:func:`card
 :func:`card_warning_fields`). A note changes no status, no exit code and no place in a ranking, and is
 never in the document or its manifest:
 
+* **Less than was asked for** (`v1-e09-t60`, `need_support`): the model that chose the evidence said that it
+  proves only part of the need, or is only near it, so the note puts the need beside the tag. It is the
+  model's opinion. The JSON has only which of the two it was, never the need or the tag.
 * **A long cut** (`v1-e09-t43`, `v1-e09-t57`): past :data:`LONG_CARD_WORDS` words the note says how many the
   card has (`card_words`), for a person to choose a shorter cut. A card leaves nothing out between its first
   and last words, so what lay between the passages the model chose is in it, and the note says how many
@@ -32,8 +35,9 @@ from dataclasses import dataclass
 from typing import Final
 
 from debate_cli.output import JsonValue
-from debate_core.application.card_types import CutResult
+from debate_core.application.card_types import CutResult, NeedShortfall
 from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
+from debate_core.evidence.selection_contract import NeedAlignment
 from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
 
 __all__ = [
@@ -64,6 +68,11 @@ _NOT_IN_A_ROUND: Final = "Do not read this card in a round until you have checke
 _OPENING_WORDS: Final = 8
 """How many of a missing text's words a note shows, for a person to find its place on the page."""
 
+_SIGNS: Final = {
+    TextKind.FORMULA: ("formula", "formulas"),
+    TextKind.RAISED_NUMBER: ("raised number", "raised numbers"),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class CardNote:
@@ -78,6 +87,8 @@ class CardNote:
 def card_notes(result: CutResult) -> tuple[CardNote, ...]:
     """Everything `cut` says beside `result`'s card, in the order it says it."""
     notes: list[CardNote] = []
+    if short := result.need_shortfall:
+        notes.append(_need_note(short, result.card.tag))
     if long := _long_cut(result):
         notes.append(long)
     if result.every_word_underlined:
@@ -108,7 +119,9 @@ def card_note_fields(result: CutResult) -> dict[str, JsonValue]:
     words, joined = _long_by(result)
     unnamed = result.authors_without_credentials
     authors = result.authors_past_the_credentials_limit
+    short = result.need_shortfall
     return {
+        **({"need_support": {"alignment": short.alignment.value}} if short else {}),
         **({"card_words": words} if words else {}),
         **({"characters_joined": joined} if joined else {}),
         **({"every_word_underlined": True} if result.every_word_underlined else {}),
@@ -131,6 +144,20 @@ def card_warnings(result: CutResult) -> tuple[CardNote, ...]:
 def card_warning_fields(result: CutResult) -> dict[str, JsonValue]:
     """:func:`card_note_fields`, for the warnings alone."""
     return {key: value for key, value in card_note_fields(result).items() if key not in _INFORMATION}
+
+
+def _need_note(short: NeedShortfall, tag: str) -> CardNote:
+    """That the card proves less than was asked for, with the need and the tag to compare."""
+    says = (
+        "This card proves only part of what you asked for."
+        if short.alignment is NeedAlignment.PARTIAL
+        else "This card is near what you asked for but does not prove it."
+    )
+    return CardNote(
+        "Need",
+        f"{says} You asked for: \u201c{on_one_line(short.need)}\u201d. "
+        f"The card's tag: \u201c{on_one_line(tag)}\u201d.",
+    )
 
 
 def _words_read(body: str) -> int:
@@ -208,17 +235,39 @@ def _passage_note(check: PassageCheck) -> CardNote:
             f"This card could not be compared with its article: {check.uncheckable.in_words}. It may leave "
             f"out part of the article between its first and last words. {_NOT_IN_A_ROUND}",
         )
-    counts = check.counted()
-    pieces = sum(count.pieces for count in counts.missing)
-    kinds = ", ".join(f"{count.kind.in_words}: {count.characters}" for count in counts.missing)
-    unsure = all(count.kind is TextKind.UNCLEAR for count in counts.missing)
-    return CardNote(
-        "Left out",
+    said = [*_of_text_left_out(check), *_of_formulas(check), _NOT_IN_A_ROUND]
+    return CardNote("Left out", " ".join(said))
+
+
+def _of_text_left_out(check: PassageCheck) -> list[str]:
+    missing = [stretch for stretch in check.missing if not stretch.kind.is_a_sign]
+    if not missing:
+        return []
+    counts = [count for count in check.counted().missing if not count.kind.is_a_sign]
+    kinds = ", ".join(f"{count.kind.in_words}: {count.characters}" for count in counts)
+    unsure = all(count.kind is TextKind.UNCLEAR for count in counts)
+    return [
         f"This card {'may leave' if unsure else 'leaves'} out part of the article between its first and last "
-        f"words. The page has {pieces} {'piece' if pieces == 1 else 'pieces'} of text there that the card "
-        f"lacks, {counts.characters} characters ({kinds}). The first starts "
-        f"\u201c{_first_words(check.missing[0])}\u201d. {_NOT_IN_A_ROUND}",
+        f"words. The page has {len(missing)} {'piece' if len(missing) == 1 else 'pieces'} of text there that "
+        f"the card lacks, {sum(count.characters for count in counts)} characters ({kinds}). The first starts "
+        f"\u201c{_first_words(missing[0])}\u201d."
+    ]
+
+
+def _of_formulas(check: PassageCheck) -> list[str]:
+    signs = [stretch for stretch in check.missing if stretch.kind.is_a_sign]
+    if not signs:
+        return []
+    kinds = " and ".join(
+        f"{count.pieces} {_SIGNS[count.kind][count.pieces != 1]}"
+        for count in check.counted().missing
+        if count.kind.is_a_sign
     )
+    before = " ".join(on_one_line(signs[0].opening).split()[-_OPENING_WORDS:])
+    return [
+        f"The page has {kinds} inside this passage that the card leaves out or may show wrongly, such as 104 "
+        f"for 10 to the 4th power. The first comes after \u201c{before}\u201d."
+    ]
 
 
 def _first_words(missing: MissingText) -> str:

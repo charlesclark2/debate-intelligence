@@ -63,6 +63,13 @@ spec:
     v1-e09-t63. If this reaches main first, its report is the baseline v1-e09-t63's candidate is
     read against, and it is the same sample. v1-e09-t65 also edits the gate's script, so the two
     do not run at the same time.
+    (PM ruling, 2026-12-27.) **The report waits for v1-e09-t63's result.** The session first
+    builds and shows what needs no recording: the first card delivered when time runs out, and
+    the gate and prod's pins taking the prompt. That part may merge on its own, with nothing
+    pinned. If v1-e09-t63 passes, its state replaces Sonnet 4.6 for these prompts and holds the
+    second question, so no report is made on Sonnet 4.6: v1-e42-t13 pins the prompt with the
+    report that passed, and ac2 to ac4 are closed as answered there. If v1-e09-t63 misses, the
+    report above is made as written, on the PM's go.
   priority: 2
   constraints:
     packages:

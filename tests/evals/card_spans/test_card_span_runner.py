@@ -1229,6 +1229,12 @@ DEVS_STATE_ON_GOLDEN_3: Final = tuple(
 """v1-e09-t39's six, the first on version 3 of the golden set, recorded 2026-12-26. Prod's three hold the
 same saved answer for each of the 27 cards that did not change, and config/promoted.yaml names the first of
 the three (v1-e09-t67)."""
+NEWER_MODEL_ON_DEV: Final = tuple(
+    "card.select-1.4.0+card.markup-2.2.0+card.mark_again-1.0.0__claude-sonnet-5-5@high+claude-sonnet-5-6"
+    f"__dev__golden-3__whole-sentences__sample-{number}.json"
+    for number in (4, 5, 6)
+)
+"""v1-e09-t63's three, dev's state above replayed with the second question on, 2026-12-26."""
 TYPE_GUIDANCE_SAMPLES: Final = tuple(
     f"{stem}{number}.json"
     for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)
@@ -1268,14 +1274,15 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     ONE_PASSAGE_PAIR_ALL: REPRODUCES,
     MARKUP_BY_NUMBER_ON_PRODS_CUTS: REPRODUCES,
     PRODS_CUTS_EXPLANATIONS_SHORTENED: REPRODUCES,
-    **dict.fromkeys((*PRODS_STATE_ON_GOLDEN_3, *DEVS_STATE_ON_GOLDEN_3), REPRODUCES),
+    **dict.fromkeys((*PRODS_STATE_ON_GOLDEN_3, *DEVS_STATE_ON_GOLDEN_3, *NEWER_MODEL_ON_DEV), REPRODUCES),
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure: 53. All but eleven are on card.select 1.4.0 given
+* **Reproduces:** replayed and compared figure for figure: 56. All but eleven are on card.select 1.4.0 given
   the coach's type, whose prompt asks for one stretch of whole paragraphs: the three samples of v1-e09-t17's
   guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six, v1-e09-t26's nine, v1-e09-t45's nine,
-  v1-e09-t58's three on pf-010, v1-e09-t39's three of dev's state and v1-e09-t54's six. The others are prod's
+  v1-e09-t58's three on pf-010, v1-e09-t39's three of dev's state, v1-e09-t63's three
+  and v1-e09-t54's six. The others are prod's
   1.1.0 on version 2 of the golden set (v1-e09-t48), recorded after v1-e09-t43 joined its cuts, 1.1.1 on the
   dev cards and on all 30 (v1-e09-t49), and prod's cuts marked up with 2.0.0 (v1-e09-t55), again with long
   explanations shortened (v1-e09-t62), policy-015 of them asked about again three times (v1-e09-t58), and
@@ -1405,7 +1412,13 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
     },
     **dict.fromkeys((*MARKUP_BY_NUMBER, *RIGHT_SENTENCES_REPAIRED), {"card.markup": LABELLED_MARKUP_SCHEMA}),
     **dict.fromkeys(
-        (*RIGHT_SENTENCES_NOT_REPAIRED, *WHOLE_SENTENCES, *EVERY_WORD_ASKED_AGAIN, *DEVS_STATE_ON_GOLDEN_3),
+        (
+            *RIGHT_SENTENCES_NOT_REPAIRED,
+            *WHOLE_SENTENCES,
+            *EVERY_WORD_ASKED_AGAIN,
+            *DEVS_STATE_ON_GOLDEN_3,
+            *NEWER_MODEL_ON_DEV,
+        ),
         {},
     ),
     PRODS_BASELINE_ON_GOLDEN_2: {"card.markup": MARKUP_SCHEMA_SINCE_T13, "card.select": SELECTION_SCHEMA},
@@ -1472,7 +1485,7 @@ def test_each_committed_report_records_how_many_cards_it_cut_as_this_checkout_cu
 
 def test_every_committed_report_that_does_not_replay_has_its_reason() -> None:
     """13 for their markup repairs' schema, 7 for a cut partway through a paragraph, 5 for joined cuts
-    alone; the other 53 reproduce."""
+    alone; the other 56 reproduce."""
     reasons = COMMITTED_REPORTS_THAT_DO_NOT_REPLAY
     assert sorted(reasons) == sorted(
         n for n, s in COMMITTED_REPORTS_REPRODUCE.items() if s is DOES_NOT_REPLAY

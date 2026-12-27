@@ -1,0 +1,235 @@
+"""The tub's look in Chromium (`v1-e39-t40`): what only a browser shows of the shared frame and the pages.
+
+The browser, the app in-process and the checks every page passes (the edge's CSP, no sideways scroll,
+axe) are `test_search_pages_in_chromium.py`'s. The landscape pages are the synthetic caselist's, as
+`debate_core` writes its report: its tables are wider than a phone. Everything on the pages is made up.
+
+Marked `slow`, as that file is.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from importlib.resources import files
+from pathlib import Path
+from typing import Any, Final
+
+import pytest
+from playwright.sync_api import Browser, Page, Playwright, expect, sync_playwright
+
+from .test_search_pages_in_chromium import VIEWPORTS, Pilot
+
+pytestmark = pytest.mark.slow
+
+CORE_GOLDEN: Final = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "landscape" / "golden"
+REPORT: Final = "/landscape/synthpolicy26"
+LANDSCAPE_PAGES: Final = (
+    "/landscape",
+    REPORT,
+    REPORT + "/report/negative",
+    REPORT + "/schools",
+    REPORT + "/schools/birchmoor",
+    REPORT + "/schools/birchmoor/qq",
+    REPORT + "/positions/spending-da",
+)
+PHONE: Final = VIEWPORTS["phone 390x844"]
+
+
+@pytest.fixture(scope="module")
+def playwright() -> Iterator[Playwright]:
+    with sync_playwright() as started:
+        yield started
+
+
+@pytest.fixture(scope="module")
+def chromium(playwright: Playwright) -> Iterator[Browser]:
+    launched = playwright.chromium.launch(channel="chromium")
+    yield launched
+    launched.close()
+
+
+def eventually(page: Page, true: str) -> None:
+    """Wait for a scroll to happen: `wait_for_function` evaluates a string, which the edge's CSP refuses."""
+    for _ in range(40):
+        if page.evaluate(true):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"never true: {true}")
+
+
+@pytest.fixture
+def landscape(make_landscape_world: Any, landscape_store: Any) -> Iterator[Any]:
+    """The landscape pages over the synthetic caselist's golden bundle."""
+    made = make_landscape_world(
+        landscape_objects=landscape_store(
+            {
+                f"reports/landscape/synthpolicy26/2026-09-15/{name}": (CORE_GOLDEN / name).read_bytes()
+                for name in ("report.md", "schools.md")
+            }
+        )
+    )
+    yield made
+    made.services.search_index.close()
+
+
+@pytest.mark.parametrize("viewport", list(VIEWPORTS))
+def test_every_landscape_page_fits_the_screen_and_is_axe_clean(
+    landscape: Any, chromium: Browser, viewport: str
+) -> None:
+    pilot = Pilot(landscape, chromium, VIEWPORTS[viewport])
+    pilot.sign_in_as_student()
+    try:
+        for path in LANDSCAPE_PAGES:
+            answer = pilot.page.goto(pilot.origin + path)
+            assert answer is not None and answer.status == 200, path
+            pilot.check_page()
+        assert pilot.foreign == []
+    finally:
+        pilot.close()
+
+
+def test_a_table_wider_than_a_phone_is_reached_and_scrolled_by_keyboard(
+    landscape: Any, chromium: Browser
+) -> None:
+    pilot = Pilot(landscape, chromium, PHONE)
+    pilot.sign_in_as_student()
+    page = pilot.page
+    try:
+        page.goto(pilot.origin + REPORT + "/report/negative")
+        pilot.tab_to(".landscape-body table")
+        focused = "document.activeElement"
+        assert page.evaluate(f"{focused}.scrollWidth > {focused}.clientWidth") is True
+        page.keyboard.press("ArrowRight")
+        eventually(page, f"{focused}.scrollLeft > 0")
+        # A table that fits is no stop of its own.
+        fits = "Array.from(document.querySelectorAll('.landscape-body table:not([tabindex])'))"
+        assert page.evaluate(
+            f"{fits}.length > 0 && {fits}.every((one) => one.scrollWidth <= one.clientWidth)"
+        )
+    finally:
+        pilot.close()
+
+
+# ------------------------------------------------------------------------------------------------
+# The column from 64rem, the bar below it
+# ------------------------------------------------------------------------------------------------
+
+SCROLL_BARS: Final = """
+(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("::-webkit-scrollbar { width: 15px; height: 15px; }");
+  document.adoptedStyleSheets = [sheet];
+})();
+"""
+"""Scroll bars that take room, as on Windows and a Chromebook with a mouse; macOS and headless hide them."""
+
+
+def signed_in(world: Any, browser: Browser, width: int, height: int, *, coach: bool = False) -> Pilot:
+    pilot = Pilot(world, browser, {"viewport": {"width": width, "height": height}})
+    pilot.sign_in_as_student("coach.one" if coach else "debater.one", *(["coach"] if coach else []))
+    return pilot
+
+
+def test_no_page_scrolls_sideways_beside_a_scroll_bar_or_on_either_side_of_64rem(
+    every_surface_world: Any,
+    playwright: Playwright,
+) -> None:
+    world = every_surface_world
+    paths = ("/", "/search?q=zephyr", world.card_path("featured"), "/landscape/synthpolicy26/report/negative")
+    browser = playwright.chromium.launch(channel="chromium", ignore_default_args=["--hide-scrollbars"])
+    for width, column in ((1366, True), (1280, True), (1024, True), (1023, False), (390, False)):
+        pilot = signed_in(world, browser, width, 500)
+        pilot.context.add_init_script(SCROLL_BARS)
+        for path in paths:
+            pilot.page.goto(pilot.origin + path)
+            pilot.check_page()
+            header = pilot.page.locator(".site-header").bounding_box()
+            main = pilot.page.locator("main").bounding_box()
+            assert header is not None and main is not None
+            if column:
+                assert (header["x"], header["width"], main["x"]) == (0, 224, 224), (width, path)
+            else:
+                assert main["x"] == 0 and main["y"] >= header["y"] + header["height"], (width, path)
+        taken = pilot.page.evaluate("window.innerWidth - document.documentElement.clientWidth")
+        assert taken == 15, "the page has a scroll bar that takes room"
+        pilot.close()
+    browser.close()
+
+
+def test_a_short_wide_screen_reaches_every_menu_link_and_sign_out(landscape: Any, chromium: Browser) -> None:
+    """The column stays in view, so what does not fit it scrolls inside it: by keyboard and by wheel."""
+    pilot = signed_in(landscape, chromium, 1024, 400, coach=True)
+    page = pilot.page
+    try:
+        page.goto(pilot.origin + REPORT + "/report/negative")
+        page.evaluate("window.scrollTo(0, 600)")
+        assert page.locator(".bar").bounding_box() == {"x": 0, "y": 0, "width": 224, "height": 400}
+        assert page.locator(".site-header li").count() == 5
+        whole = """(one) => {
+            const box = one.getBoundingClientRect();
+            return box.top >= 0 && box.bottom <= window.innerHeight;
+        }"""
+        out = page.locator(".site-header button")
+        assert out.evaluate(whole) is False, "the menu is taller than the screen, or this shows nothing"
+
+        page.mouse.move(100, 200)
+        page.mouse.wheel(0, 400)
+        eventually(
+            page,
+            "document.querySelector('.site-header button').getBoundingClientRect().bottom <= innerHeight",
+        )
+        assert out.evaluate(whole) is True
+        assert page.evaluate("window.scrollY") == 600, "the column scrolled, not the page"
+
+        page.locator(".site-name a").focus()
+        for reached in ("Search", "Landscape", "Your account", "Coach", "Team website", "Sign out"):
+            page.keyboard.press("Tab")
+            focused = page.locator(":focus")
+            expect(focused).to_have_text(reached)
+            assert focused.evaluate(whole) is True, reached
+            # The ring is the light blue on navy, 6.51 to 1.
+            assert focused.evaluate("(one) => getComputedStyle(one).outlineColor") == "rgb(185, 180, 232)"
+        pilot.check_page()
+    finally:
+        pilot.close()
+
+
+@pytest.mark.parametrize("viewport", list(VIEWPORTS))
+def test_the_cart_sits_at_the_top_of_the_pages_own_column(
+    every_surface_world: Any, chromium: Browser, viewport: str
+) -> None:
+    pilot = Pilot(every_surface_world, chromium, VIEWPORTS[viewport])
+    pilot.sign_in_as_student()
+    page = pilot.page
+    try:
+        page.goto(pilot.origin + every_surface_world.card_path("download"))
+        page.get_by_role("button", name="Add to cart").click()
+        header, cart, main = (
+            page.locator(one).bounding_box() for one in (".site-header", "[data-tub-cart]", "main")
+        )
+        assert header is not None and cart is not None and main is not None
+        assert cart["x"] == main["x"] and cart["y"] + cart["height"] == main["y"]
+        if viewport.startswith("phone"):
+            assert cart["y"] == header["y"] + header["height"]
+        else:
+            assert (cart["x"], cart["y"]) == (224, 0)
+        pilot.check_page()
+    finally:
+        pilot.close()
+
+
+def test_a_browser_reads_the_same_rules_in_the_stylesheet_as_served_and_as_written(
+    auth_world: Any, chromium: Browser
+) -> None:
+    """The half of `test_tub_look.py`'s comparison only a browser can make: no space a rule needs is gone."""
+    page = chromium.new_page()
+    rules = """(css) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        return Array.from(sheet.cssRules, (rule) => rule.cssText);
+    }"""
+    written = page.evaluate(rules, files("debate_api").joinpath("static", "app.css").read_text())
+    served = page.evaluate(rules, auth_world.app.state.pilot.app_stylesheet.content.decode())
+    page.close()
+
+    assert len(written) > 150 and served == written

@@ -37,6 +37,7 @@ from debate_core.application.card_types import (
     CardFailureReason,
     CutRequest,
     CutResult,
+    NeedShortfall,
     SourceNotAccessibleError,
 )
 from debate_core.application.errors import (
@@ -66,6 +67,7 @@ from debate_core.evidence.selection_contract import (
     GeneratedCardMarkup,
     GeneratedCardSelection,
     MarkupSpan,
+    NeedAlignment,
     SelectedPassage,
 )
 from debate_core.evidence.verification_types import (
@@ -653,6 +655,51 @@ async def test_a_markup_the_guard_refused_is_saved_unverified_holding_the_snapsh
     assert card.evidence_text == SEGMENT_ONE + BETWEEN + SEGMENT_TWO
     assert (card.spans, card.tag) == ((), NEWS_TAG)
     assert [metadata.prompt_id for metadata in card.generated_by] == ["card.select"]
+
+
+@pytest.mark.parametrize("alignment", ["direct", "partial", "tangential"])
+async def test_a_result_says_how_the_evidence_falls_short_of_the_need_and_changes_nothing_for_it(
+    alignment: str,
+) -> None:
+    """The need is the student's own words, without the argument the model was asked within."""
+    tag: dict[str, JsonValue] = {
+        "text": NEWS_TAG,
+        "argument_role": "link",
+        "need_alignment": alignment,
+        "confidence": 0.8,
+    }
+    # The markup is refused, so the tag and its evidence stand on an UNVERIFIED card.
+    world = scripted_world({**NEWS_SELECTION, "tag": tag}, HIGHLIGHT_NOT_UNDERLINED, HIGHLIGHT_NOT_UNDERLINED)
+    source = await world.add_page("news-article")
+    request = news_request(source.snapshot.snapshot_id)
+
+    result = await world.card_service.cut_card(request)
+
+    short = None if alignment == "direct" else NeedShortfall(NeedAlignment(alignment), request.need)
+    assert result.need_shortfall == short
+    assert codes(result) == [
+        (CardFailureReason.MODEL_OUTPUT_INVALID, None),
+        (CardFailureReason.EVIDENCE_UNVERIFIED, ReasonCode.CARD_INCOMPLETE),
+    ]
+
+
+async def test_a_card_with_no_evidence_says_nothing_of_the_need() -> None:
+    """The selection answers part of the need, and none of it could be placed on the card."""
+    partial: dict[str, JsonValue] = {
+        "text": NEWS_TAG,
+        "argument_role": "link",
+        "need_alignment": "partial",
+        "confidence": 0.8,
+    }
+    router = ScriptedModelRouter([{**NEWS_SELECTION, "tag": partial}])
+    guard = StructuredOutputGuard(router, CardWorld().registry)
+    world = CardWorld(router, selector=SelectionOffTheEnd(CardSelector(guard)))
+    source = await world.add_page("news-article")
+
+    result = await world.card_service.cut_card(news_request(source.snapshot.snapshot_id))
+
+    assert codes(result)[0] == (CardFailureReason.SPAN_MISMATCH, None)
+    assert result.need_shortfall is None
 
 
 class SelectionOffTheEnd:

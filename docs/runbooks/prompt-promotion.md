@@ -153,8 +153,12 @@ Before, it was repaired: a second call that chose the evidence afresh.
   report made the other way.
 * **The comparison says so when its two reports differ in this,** with both counts, and when a report was not made with the
   checkout's revision. It is a note under the table and fails nothing, so read it before crediting a prompt with a change in score.
+* **A report the head names must be made with the checkout's revision** (v1-e09-t65,
+  [step 9](#what-the-check-does)). `main`'s baseline may lack the rule or have another revision: that stays the note.
 * Changing what the rule keeps or how it shortens raises `LONG_EXPLANATION_REVISION`, in
-  `debate_core/evidence/explanations.py` and in `scripts/compare_evals.py`. A test ties the two.
+  `debate_core/evidence/explanations.py` and in `scripts/compare_evals.py`. A test ties the two. **The same pull request
+  must name a new report made with the new revision,** and a new typed report when a typed version is pinned. Otherwise
+  the check refuses every promotion that follows.
 
 Before committing, check that every string value in the report is an ID, enum, digest, version or
 date, as v1-e09-t03 did. Then commit the `.json` and the `.md`, and name the `.json` in
@@ -176,7 +180,7 @@ On every pull request into `main`, and on a dispatch of any branch:
    * `tests/evals/baselines/card_spans/`;
    * `tests/evals/card_spans/golden_sets/versions.json` and `tests/evals/card_spans/split.json`.
 
-   The two refusals of step 9 are checked even then.
+   The refusals of step 9 are checked even then.
 2. **The head is consistent.** The head's `config/promoted.yaml` must agree with the head's prod
    routing file and lock.
 3. **Classes with no golden evaluation** are `high_volume`, `deep_audit`, `embeddings`, `rerank`, and
@@ -241,21 +245,25 @@ On every pull request into `main`, and on a dispatch of any branch:
    its own report, baseline and verdict, and **both must pass**. With no typed pin on either side, nothing in the
    check differs from steps 1 to 7.
 
-9. **A report that did not measure what prod would run** (v1-e09-t47). Two refusals, on every pull request and for
-   every report the head names. `main`'s baseline is not asked either question, and **the `coach-approved` label
-   clears neither**.
+9. **A report that did not measure what prod would run** (v1-e09-t47, v1-e09-t65). Four refusals, on every pull request
+   and for every report the head names. `main`'s baseline is asked none of them, and **no label clears any,
+   `coach-approved` included**.
 
    | Refused | What clears it |
    |---|---|
-   | A typed pin whose version guides a card type that no scored golden case of **its own report** has. The refusal names the version and each such type | Cases of that type in the golden set and a new report, or a version that does not guide the type |
+   | A typed pin whose version guides a card type that no scored **held-out** case of **its own report** has. The refusal names the version and each such type, and says whether the type has no scored case at all or only dev ones | Held-out cases of that type in the golden set and a new report, or a version that does not guide the type |
+   | A typed pin whose version has no file under `prompts/card`, also when that folder holds no file at all | That version's released file, or a typed pin whose file is there |
+   | A named report whose `run.long_explanations` does not name this checkout's revision of the rule for long explanations. No field is no revision, and a named report that is not there is refused too. The refusal names the report and both revisions | A report made with this checkout's rule, named in `config/promoted.yaml` |
    | A named report whose `run.whole_sentences` is not what prod runs, in either direction. The refusal names the report and both values | A report made the way prod underlines |
 
    * **The types come from the version's own text,** never from a list. The check reads `card_type == "..."` and
      `card_type in (...)`. A version that tests the type another way, or guides types it does not name, is refused too,
      because its types cannot be listed.
+   * **Whether a case is held-out comes from the head's `split.json`,** never from the report's own rows.
    * **Not a case:** a card the report lists as refused, and a card outside the golden set's split file, such as one of
      `v1-e09-t24`'s separate kritik set. The kritik paragraph was drafted from those cards.
-   * **A type with one case passes.** The summary prints the golden set's cases by type, so read how thin a type is.
+   * **A type with one held-out case passes.** The summary's typed part prints the golden set's cases by type, then the
+     scored held-out cases of the report by type and the types with only dev ones. Read how thin a type is.
    * **What prod runs** is `models.card_markup_whole_sentences` in `config/profiles/prod.toml`, or the settings' default
      (off) when the file does not name it. A report without the field was made without the step. Prod's settings refuse
      the step today, so every report made with it is refused.
@@ -298,7 +306,7 @@ provider, key or policy, and they reach the command line and web cutting togethe
 
 1. **After v1.1.0, prod's baseline moves to version 2 of the golden set,** promoted by itself
    ([below](#moving-the-baseline-to-a-new-golden-set)). **Done on 2026-12-25** (#1131). The set is at version 3 since
-   2026-12-26, so the baseline moves again, by itself, before the next card change (`v1-e09-t67`).
+   2026-12-26, and `main`'s baseline is too (`v1-e09-t67`, #1180).
 2. **card.select 1.1.1 with card.markup 2.0.0 failed the gate on 2026-12-25** (`v1-e09-t49`), and nothing is pinned.
    Held-out selection F1 fell from 0.688 to 0.600, and LD came to 0.653, under its floor of 0.66. Both are the cut's.
    Underline recall passed everywhere.
@@ -325,8 +333,8 @@ web cut with a type chosen. Every other cut keeps the untyped pin. So does a cut
 paragraph for, which for 1.4.0 is **kritik**.
 
 **What has to happen first.** The check never compares two versions of the golden set, so `main`'s baseline and floors
-have to be on the set's current version, which is version 3 since 2026-12-26. `v1-e09-t67` put version 3's baseline and
-floors on `dev`, and steps 1 and 2 are met once a promotion has taken both to `main`. In this order:
+have to be on the set's current version, which is version 3 since 2026-12-26. Version 3's baseline and
+floors are on `main` since that day (`v1-e09-t67`, #1180), which meets steps 1 and 2. In this order:
 
 1. The baseline moves to version 3, in a baseline-only promotion
    ([below](#moving-the-baseline-to-a-new-golden-set)). No typed pin may be on `dev` when that promotion is
@@ -337,7 +345,7 @@ floors on `dev`, and steps 1 and 2 are met once a promotion has taken both to `m
 
 **Then the typed report.** It is recorded on prod's routing file and at the pinned `card.markup`, and the harness
 gives each golden card its type. The recording calls the model. Nobody has recorded 1.4.0 on prod's model: expect
-about $2, which is what 1.1.0 cost there for the same 30 cards.
+about $2.40. Prod's state, on 1.1.0, cost about $2.37 for version 3's 40 cards.
 
 ```zsh
 uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 2.0.0 --model-mode record --max-cost 4 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
@@ -376,10 +384,10 @@ apply to each alone.
 | The typed pin is taken out | As before | No evidence needed |
 | A new version of the golden set | Both baselines move together, in a baseline-only promotion | The same |
 
-* **A type with no scored golden card is refused** (v1-e09-t47,
-  [step 9](#what-the-check-does)). Version 3 of the golden set has one kritik case, `ld-020`, on dev, and none held-out.
-  So a version that guides kritik, such as 1.5.0, can be pinned only with a typed report that scores that case. The
-  2-point rule reads held-out alone, so it says nothing about kritik. 1.4.0 does not guide kritik.
+* **A type with no scored held-out golden card is refused** (v1-e09-t47, v1-e09-t65,
+  [step 9](#what-the-check-does)). The golden set has no held-out kritik case: version 3's one kritik, `ld-020`, is on
+  dev. So a version that guides kritik, such as 1.5.0, cannot be pinned until the set has a held-out one and the typed
+  report scores it. 1.4.0 does not guide kritik.
 * **An untyped pin on 1.4.0 or later** needs a report cut with no types, because an untyped cut sends that version
   other text. Add `--no-card-types` to both commands; the report is named `<name>__no-types`.
 * **Prod still refuses `models.card_select_typed_version`.** That setting is dev's trial, and there it goes before
@@ -387,15 +395,15 @@ apply to each alone.
 
 ## Moving the baseline to a new golden set
 
-**Version 3's baseline and floors are on `dev` since 2026-12-26** (`v1-e09-t67`), so steps 1 and 2 below are done for it.
-Step 3, the promotion to `main`, is the operator's. Until it merges:
+**Done for version 3 on 2026-12-26** (`v1-e09-t67`, #1180): its baseline and floors are on `main`, so a card change can
+be promoted again. For the next version, from the merge of the new baseline into `dev` until its promotion merges:
 
-* **No card change can be promoted,** because `main`'s baseline is version 2's.
+* **No card change can be promoted,** because `main`'s baseline is the older version's.
 * **No card pin, card route or repair prompt changes on `dev`,** typed pins included. A baseline-only promotion that
   carries one fails.
 * **No further file goes under `prompts/card/`.** One beside the new floors needs the `coach-approved` label
-  ([below](#changing-thresholds-the-coach-approved-label)), even when nothing pins it. `mark_again.md` (`v1-e09-t58`) is
-  already on `dev`, so this promotion needs the label unless another has taken that file to `main` first.
+  ([below](#changing-thresholds-the-coach-approved-label)), even when nothing pins it. #1180 needed it for
+  `mark_again.md` (`v1-e09-t58`).
 
 Version 2's moved on 2026-12-25 (`v1-e09-t48`, #1131). The steps stay here for the next version.
 
@@ -470,7 +478,7 @@ These are the PM's rulings of 2026-12-03, and of 2026-12-26 for the event floors
 * **The 2-point rule can fail by chance too.** Prod's own third version 3 sample is 2.4 points under the first on held-out
   underline recall. The PM kept the rule on 2026-12-26.
 * **The floors belong to one version of the golden set,** `event_floors.golden_set_version`: version 3 on `dev`
-  since 2026-12-26, and on `main` once `v1-e09-t67`'s promotion merges. Against a report on another version the check
+  and on `main` since 2026-12-26. Against a report on another version the check
   shows them and does not apply them. It refuses a card change until `main`'s floors are the current version's. The file records the PM's ruling
   on them: `ruled: {by: <who>, date: <YYYY-MM-DD>}`. Changed floors without a new ruling are refused.
 * **One held-out card is a thirteenth of the macro mean.** So a 2-point drop is one card losing 0.26 F1.
@@ -488,7 +496,7 @@ A promotion whose diff from `main` changes the thresholds **and** a card prompt 
 * **Only Charlie applies `coach-approved`**, after the coach has agreed to the threshold change. The
   check re-runs when the label is added or removed.
 * The label does not switch the thresholds to the head's. Main's still gate the promotion.
-* The label is for thresholds only. It clears no other refusal, the two of [step 9](#what-the-check-does) included.
+* The label is for thresholds only. It clears no other refusal, those of [step 9](#what-the-check-does) included.
 
 ## Making the check required
 

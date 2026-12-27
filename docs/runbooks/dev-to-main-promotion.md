@@ -29,7 +29,9 @@ or `TF_*` override. **No prod step runs on a Wednesday**, the cloud run's day.
 2. **The refresh pull request, then the hold.** The hold starts with one merge still to make: the
    open **Refresh generated files** pull request. `ci` on a pull request into `main` refuses a stale
    `ROADMAP.md` or `docs/README.md`, which every task merge into `dev` leaves behind. So merge that
-   pull request first, wait for the new head's pre-release, and only then read `validate-dev`, on
+   pull request first. Check that its branch's parent is the head of `dev`: `git rev-parse` on the
+   branch's head commit with `^`. The pull request's title never names a commit, so a check that looks
+   for one there always stops. Then wait for the new head's pre-release, and only then read `validate-dev`, on
    that head. From there until the promotion merges, the PM holds every merge into `dev`: each one
    moves the head, needs another refresh, and starts this step again.
 3. **The gates** on the promotion pull request:
@@ -486,3 +488,18 @@ from `main`.
 | A stable tag | | None. The stable build stays `v1.1.0`, so the coach's prod command line cuts as before. |
 | Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Open. One plan, expected `1 to add, 4 to change, 0 to destroy` ([the blocks](cut-worker.md#prod)), 2026-12-28 or later and never on a Wednesday. Dev's apply for the student's delete was read back on 2026-12-26. It needs no new run image and no tub deploy first. |
 | Prod's tub and cut worker | | Not deployed. Prod's tub stays on `f325570` and answers the cutting pages as not found. |
+
+## The second promotion of 2026-12-26
+
+Dates are Chicago time. It is a baseline-only promotion for the card prompts: `main`'s baseline and event floors move
+to version 3 of the golden set (`v1-e09-t67`), and no pin or route changes.
+
+| Step | Date | Result |
+|---|---|---|
+| The refresh pull request | 2026-12-26 | #1176 merged last, before the checks were read. The first check of it looked for the `dev` commit in its title, which never holds one, and stopped. It was changed to read the branch's parent (step 2 above). |
+| The head | 2026-12-26 | PASS. `d3c88192`, `v1.2.0-dev.54`, validated. |
+| `prompt-promotion` | 2026-12-26 | PASS as a baseline-only promotion, once the operator had applied `coach-approved`. The label was needed because the new floors travelled with `prompts/card/mark_again.md` (`v1-e09-t58`), which nothing pins. |
+| The merge | 2026-12-26 | #1180 merged into `main` as `db7631e1`, a merge commit, with the same files as `d3c88192`. |
+| What `main` pins now | 2026-12-26 | As before: `card.select` 1.1.0, `card.markup` 2.0.0 and `model.repair` 1.0.0, on Sonnet 4.6. The baseline is sample 1 on version 3. |
+| A stable tag | | None. The stable build stays `v1.1.0`. |
+| Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Still open, as in the promotion before this one. |

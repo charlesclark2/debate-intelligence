@@ -57,7 +57,10 @@ same day.** In each environment this amendment is in force once that version is 
 points 2 and 4 stand as written.
 
 1. **A student's web cut may use the newer model for two calls,** `card.select` and `card.markup`, and their repairs. Reading
-   the sentence stays on Bedrock, and so does everything that touches disclosed or camp text.
+   the sentence stays on Bedrock, and so does everything that touches disclosed or camp text. *PM ruling, 2026-12-27: the
+   second question about a card with every word underlined, `card.mark_again` and its repair, is part of marking the card
+   up. It goes where `card.markup` goes, for the web and for the coach's command line. The policy's version 1.27 allows
+   "choosing the passage and marking it up", so its words do not change.*
 2. **The promotion gate does not move.** Cutting stays off for students until a candidate passes on held-out cards
    ([`v1-e09-t63`](../../plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml)).
 3. **How the worker reaches Claude: Claude Platform on AWS is tried once more, and a Claude API key is the fallback.**

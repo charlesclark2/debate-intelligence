@@ -1366,14 +1366,15 @@ spec:
       kind: Task
       name: 'A card''s tag claims no more than its cut says'
       description: >-
-        A card's tag keeps the source's caution and scope, and the coach is told when a cut
-        supports only part of the need.
+        The coach is told when a cut supports only part of the need, and the coach's own
+        marks decide whether a tag that claims too much is mended by a question.
       inputs:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml
         goalRef: v1-e09-t60-the-tag-claims-no-more-than-the-cut
       dependsOn:
       - t45
       - t55
+      - t57
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t60-the-tag-claims-no-more-than-the-cut reports phase Succeeded
@@ -1695,5 +1696,46 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
+    - id: t76
+      kind: Task
+      name: 'A card''s tag never starts with an author''s name and never holds an example'
+      description: >-
+        A later card.select version tells the model to start a tag with its claim and to
+        leave examples out.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t76-a-tag-starts-with-its-claim-and-holds-no-example.yaml
+        goalRef: v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example
+      dependsOn:
+      - t60
+      - t61
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example
+    - id: t77
+      kind: Task
+      name: 'A power or a formula in a PDF is never lost or changed without a word'
+      description: >-
+        Powers and formulas in a PDF are kept as the page shows them, and one that cannot be
+        is named.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid.yaml
+        goalRef: v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid
+      dependsOn:
+      - t75
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid
 status:
   phase: Pending

@@ -1,0 +1,114 @@
+# TASK v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example - A card's tag never starts with an author's name and never holds an example
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A card's tag never starts with an author's name and never holds an example"
+spec:
+  # Filed by the PM, 2026-12-27, from the coach's two rules of 2026-12-26 on v1-e09-t60's proposal.
+  # P3.
+  description: >-
+    **Stop at a proposal; the PM rules before any prompt, code or recording.** The coach gave
+    two rules for tags. **A tag never starts with an author's name:** it starts with the claim,
+    and the cite names the author. **An example belongs in an extension of the evidence and not
+    in the tag.** No card.select version says either, so nothing tells the model.
+    **Why it is a version of its own.** card.select writes the tag in the same answer that names
+    the passages, so new words about tags can move the cuts. The new version differs from its
+    base in the tag rule alone. The base is the version dev uses by then, after v1-e09-t61 has
+    said which of its three changes stays. Untyped cuts use another version, so the proposal
+    says whether they need the same words, and what prod's would need.
+    **The proposal starts from saved dev answers, at no cost:** how many tags start with the
+    name of an author in the card's cite, which a program can count, and how many hold an
+    example, which is a reading. If almost none do, it may recommend waiting until card.select
+    changes for another reason, and carrying the two rules then. A tag may still name a person
+    when the claim is about that person.
+    **If v1-e09-t60 does not build its question,** the proposal says whether the faults that
+    task names, such as a term a listener cannot know, are worth a line in the same version.
+    "May" in the source and "will" in the tag is not a fault, by the coach's rule of 2026-12-26,
+    and no wording here asks for caution.
+    **A pass rule is fixed before any recording.** The cuts and the underlining get no worse on
+    dev in three samples, fewer tags break the two rules, and the coach reads the changed tags
+    without being told which are new. Prod and the web's worker follow through the promotion
+    gate.
+  priority: 3
+  constraints:
+    packages:
+      - prompts/card
+      - prompts/prompts.lock.json
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+      - config
+    forbidden:
+      - "A prompt, code or a recording before the PM's ruling on the proposal"
+      - "A released prompt version changed, or a pin in config/promoted.yaml"
+      - "A rule in code that rewrites a tag, or refuses a card for its tag"
+      - "A golden card's text or a close paraphrase of it in a prompt"
+      - "A held-out card's text or answer opened"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t60-the-tag-claims-no-more-than-the-cut
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal counts both faults in the saved dev tags, gives the words, the base
+        version, the pass rule and the cost, or recommends waiting, and is ruled on.
+    - id: ac2
+      description: >-
+        What is ruled in differs from its base only in the tag rule, by a test shown failing
+        first.
+    - id: ac3
+      description: >-
+        It is recorded (operator) and read once against the rule, with the coach's marks as
+        counts, or the report says which later version carries the two rules.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A later card.select version tells the model to start a tag with its claim and to leave
+    examples out.
+  goalRef:
+    name: v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example
+  graph:
+    nodes:
+      - id: a-tag-starts-with-its-claim-and-holds-n
+        kind: Task
+        name: Tag wording
+        description: >-
+          A later card.select version tells the model to start a tag with its claim and to
+          leave examples out.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Tag wording checks pass
+            command: uv
+            args: [run, pytest, tests/evals/card_spans, -k, select or selection]
+status:
+  phase: Pending

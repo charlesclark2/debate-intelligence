@@ -20,8 +20,9 @@ from debate_core.application.batch_cut_service import (
     BatchReport,
     BatchStopReason,
 )
-from debate_core.application.card_types import CutResult
+from debate_core.application.card_types import CutResult, NeedShortfall
 from debate_core.domain import AccessStatus
+from debate_core.evidence.selection_contract import NeedAlignment
 
 from .cards_with_warnings import EVERY_WARNING, WARNING_LINES, unverified_cut
 
@@ -99,13 +100,18 @@ def test_batch_report_and_cut_count_a_card_s_words_as_they_are_read() -> None:
     assert card_notes.card_note_fields(over) == {"card_words": 751}
 
 
-def test_batch_report_keeps_a_name_with_a_line_break_and_a_colour_code_on_one_line() -> None:
-    """A page can put either in a title or a name. The JSON keeps the name as it is."""
+def test_batch_report_keeps_a_name_a_need_and_a_tag_with_a_line_break_and_a_colour_code_on_one_line() -> None:
+    """A page can put either in a title or a name, and a model in a tag. The JSON keeps the name as it is."""
     raw = "Dana\n\x1b[31mWhitfield"
-    entry = replace(cut_entry(1, unverified_cut("Short.", authors_without_credentials=(raw,))), title=raw)
+    short = NeedShortfall(NeedAlignment.TANGENTIAL, raw)
+    result = unverified_cut("Short.", authors_without_credentials=(raw,), need_shortfall=short)
+    result = replace(result, card=result.card.evolve(tag=raw))
+    entry = replace(cut_entry(1, result), title=raw)
 
-    heading, credentials, *_ = table_of(entry).lines_below
+    heading, need, credentials, *_ = table_of(entry).lines_below
 
-    assert heading == "Check card 1, \u201cDana [31mWhitfield\u201d:"
-    assert credentials.startswith("  Credentials: none were found for Dana [31mWhitfield: no page")
+    name = "Dana [31mWhitfield"
+    assert heading == f"Check card 1, \u201c{name}\u201d:"
+    assert need.endswith(f"You asked for: \u201c{name}\u201d. The card's tag: \u201c{name}\u201d.")
+    assert credentials.startswith(f"  Credentials: none were found for {name}: no page")
     assert entry_json(entry)["authors_without_credentials"] == [raw]

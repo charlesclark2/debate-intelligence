@@ -375,6 +375,47 @@ def test_a_cut_says_it_is_long_by_what_joining_its_passages_kept_or_by_its_words
     assert script.get("card_words") == (words if says_words else None)
 
 
+@pytest.mark.parametrize(
+    ("alignment", "says"),
+    [
+        ("direct", None),
+        ("partial", "This card proves only part of what you asked for."),
+        ("tangential", "This card is near what you asked for but does not prove it."),
+    ],
+)
+def test_a_card_that_falls_short_of_its_need_says_so_on_the_screen_and_in_json_only_how(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, alignment: str, says: str | None
+) -> None:
+    """The need is shown beside the tag, each on one line and as typed. A script gets neither."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
+    selection, markup = one_paragraph_and_every_word_of_it()
+    selection["tag"] |= {"need_alignment": alignment, "text": "Revival [on loan]\ncosts elephants"}
+    markup["spans"][0]["end_offset"] = 40
+    seams.router = ScriptedModelRouter([selection, markup] * 2)
+    need = "revival [always]\n\x1b[31mcosts elephants"
+
+    person, script = (
+        cut(NEWS_URL, "--need", need, "--output", str(tmp_path / f"{as_json}.docx"), json_output=as_json)
+        for as_json in (False, True)
+    )
+
+    assert person.exit_code == script.exit_code == ExitCode.OK, person.output
+    said = (
+        f"{says} You asked for: “revival [always] [31mcosts elephants”. "
+        "The card's tag: “Revival [on loan] costs elephants”."
+    )
+    assert (said in shown(person)) is (says is not None)
+    assert ("Need" in shown(person)) is (says is not None)
+    data = envelope(script)["data"]
+    assert data["status"] == "VERIFIED"
+    assert data.get("need_support") == (None if says is None else {"alignment": alignment})
+    assert "elephants" not in json.dumps(data)
+    for as_json in (False, True):
+        path = tmp_path / f"{as_json}.docx"
+        assert "asked for" not in "\n".join(paragraph.text for paragraph in read_paragraphs(path))
+        assert not {"need_support", "need_shortfall"} & set(embedded_manifest(path)["cards"][0])
+
+
 def test_an_author_with_no_credentials_is_named_beside_the_card_and_never_in_it(
     seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -461,13 +502,18 @@ def test_text_that_is_the_articles_is_said_to_be_left_out_with_how_much_of_each_
             MissingText(TextKind.HEADING, 5, "Costs"),
             MissingText(TextKind.TABLE, 40, "North 4.2"),
             MissingText(TextKind.TABLE, 30, "South 9.6"),
+            MissingText(TextKind.FORMULA, 6, "By the state's own count, each of the oldest walls would cost"),
+            MissingText(TextKind.RAISED_NUMBER, 1, "a rise of 1.05"),
         )
     )
     monkeypatch.setattr(PageTextPassageCheck, "check", lambda *_, **__: lacking)
 
     assert (
         "This card leaves out part of the article between its first and last words. The page has 3 pieces of "
-        "text there that the card lacks, 75 characters (a table: 70, a heading: 5). The first starts “Costs”."
+        "text there that the card lacks, 75 characters (a table: 70, a heading: 5). The first starts "
+        "“Costs”. The page has 1 formula and 1 raised number inside this passage that the card leaves out or "
+        "may show wrongly, such as 104 for 10 to the 4th power. The first comes after “count, each of the "
+        "oldest walls would cost”. Do not read this card in a round"
     ) in shown(cut_news(out))
 
 

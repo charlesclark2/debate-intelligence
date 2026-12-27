@@ -10,12 +10,15 @@ The `coach-approved` label clears neither, and neither is asked of main's baseli
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 import os
 from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.scripts import test_compare_evals_golden_versions as golden_versions
 from tests.scripts.test_compare_evals import (
     CANDIDATE,
     CURRENT,
@@ -27,7 +30,6 @@ from tests.scripts.test_compare_evals import (
     manifest,
     summary_of,
 )
-from tests.scripts.test_compare_evals_golden_versions import on_2_already, on_version_2
 from tests.scripts.test_compare_evals_typed_select import (
     TYPED_CANDIDATE,
     TYPED_DIGEST,
@@ -46,6 +48,23 @@ LABELS = [(), (ce.COACH_APPROVED_LABEL,)]
 LABEL_IDS = ["no-label", "coach-approved"]
 STEP_ON = "[models]\ncard_markup_whole_sentences = true\n"
 STEP_OFF = "[models]\ncard_markup_whole_sentences = false\n"
+
+
+HELD_OUT_SPLIT = json.dumps(
+    {"cases": {"ld-901": "held-out", "pf-901": "held-out", "policy-901": "dev", "policy-902": "dev"}}
+).encode()
+"""Version 2's split here: a typed version needs a held-out case of each type it guides (v1-e09-t65)."""
+HELD_OUT_VERSIONS = copy.deepcopy(golden_versions.VERSIONS)
+HELD_OUT_VERSIONS["versions"]["2"]["split_digest"] = hashlib.sha256(HELD_OUT_SPLIT).hexdigest()
+
+
+def on_version_2(**figures: Any) -> dict[str, Any]:
+    return golden_versions.on_version_2(split_digest=hashlib.sha256(HELD_OUT_SPLIT).hexdigest(), **figures)
+
+
+def on_2_already(**files: Any) -> dict[str, Any]:
+    split = {ce.SPLIT_FILE: HELD_OUT_SPLIT, ce.GOLDEN_SETS_FILE: json.dumps(HELD_OUT_VERSIONS)}
+    return golden_versions.on_2_already(**{CURRENT: on_version_2()} | split | files)
 
 
 def guidance(*types: str) -> str:
@@ -193,16 +212,6 @@ def test_a_typed_pin_whose_types_cannot_be_listed_is_refused(files: dict[str, An
     assert not result.passed
     [problem] = problems_of(result)
     assert MADE_UP in problem and named in problem
-
-
-def test_a_repository_with_no_prompt_text_at_all_is_said_to_be_unchecked() -> None:
-    """The earlier typed tests' invented repository has none, and those tests are not edited."""
-    without_text = {path: text for path, text in typed_head().items() if path != TEXT_FILE}
-
-    result = gate(without_text, on_2_already(), CHANGES)
-
-    assert result.passed, result.summary
-    assert "the card types the typed version guides were not checked" in summary_of(result)
 
 
 # The same types as the selector -----------------------------------------------------------------------

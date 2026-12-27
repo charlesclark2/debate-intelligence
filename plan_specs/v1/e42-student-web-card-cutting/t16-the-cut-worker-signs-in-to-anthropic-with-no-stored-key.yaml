@@ -1,0 +1,116 @@
+# TASK v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key - The cut worker signs in to Anthropic from AWS with a short-lived token, so no key is stored
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The cut worker signs in to Anthropic from AWS with a short-lived token, so no key is stored"
+spec:
+  # Filed by the PM, 2026-12-27, from v1-e42-t14's proposal. P3: later, and nothing waits for it.
+  description: >-
+    **Proposal first; the PM rules before any code.** v1-e42-t14 gives each environment's cut
+    worker a Claude API key, kept in Parameter Store. A stored key has to be replaced by hand,
+    and it works for anyone who copies it. Anthropic also accepts a short-lived token that AWS
+    signs for a program's own role ("workload identity federation"), so there would be no key to
+    keep, leak or replace. v1-e42-t14's session found this on 2026-12-26 in Anthropic's public
+    documentation. ADR-0023 did not consider it. It is not Claude Platform on AWS, which refused
+    the account: the requests and the bill go to Anthropic as they do with a key.
+    **What the proposal settles.** What has to be set up on each side: an account-wide AWS
+    setting, a new permission for the worker's role, and a rule and a service account at
+    Anthropic. Whether the account-wide setting changes anything else in the account. Whether
+    the organization can use it, read in the Console by the coach. How the token is limited to
+    one workspace, so that v1-e42-t14's monthly limits still hold. How long a token lasts
+    against the longest job, and what the student sees when signing in fails, in v1-e42-t14's
+    own outcomes. How to turn it off at once. Where the ids the worker needs are kept, because
+    none may be in the repository. If it is not clearly simpler or safer than a key replaced
+    once a year, the proposal says so and the task closes.
+    **What does not change:** which calls may leave Bedrock, the models, the routes, the caps,
+    what is sent, and what Anthropic keeps. The key works until the new way has been checked in
+    that environment, dev first. Then the coach deletes it. The runbook and ADR-0023 say what is
+    then true.
+    **It holds nothing up.** Students' cutting starts with the key.
+  priority: 3
+  constraints:
+    packages:
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_core.integrations.claude_platform
+      - packages/debate_core/tests
+      - config/cut_worker.toml
+      - infrastructure
+      - tests/infrastructure
+      - scripts/tub_cut_deploy.sh
+      - tests/scripts
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A call, route, model, cap or prompt changed"
+      - "The stored key deleted in an environment before the new way is checked there"
+      - "An account, organization, workspace, rule or service account id in the repository"
+      - "A live model call, a Console change, a deploy, or a Terraform plan or apply by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t14-the-cut-worker-reaches-the-newer-model
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The PM has ruled on a proposal that answers each point above, with the documentation
+        pages it read and their dates.
+    - id: ac2
+      description: >-
+        The worker signs in with a token and no stored key, starts no job's model call when
+        signing in fails, and ends that job with v1-e42-t14's plain message, by tests shown
+        failing first.
+    - id: ac3
+      description: >-
+        No token, id or role name is in a log, an error, a plan or the repository, and the
+        request still holds nothing that says who asked, by tests.
+    - id: ac4
+      description: >-
+        The PM has read each plan, and after the operator's apply and deploy the worker's key
+        check passes with the stored key deleted, dev first and prod later (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    AWS signs a short-lived token for the cut worker that Anthropic accepts, and the stored key
+    is deleted.
+  goalRef:
+    name: v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key
+  graph:
+    nodes:
+      - id: the-cut-worker-signs-in-to-anthropic-wit
+        kind: Task
+        name: Worker signs in with no key
+        description: >-
+          AWS signs a short-lived token for the cut worker that Anthropic accepts, and the
+          stored key is deleted.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Worker signs in with no key checks pass
+            command: uv
+            args: [run, pytest, packages/debate_workers/tests]
+status:
+  phase: Pending

@@ -572,9 +572,11 @@ stored copy of its page. When the page shows text between the card's first and l
 lacks, a `Left out` row says how much, of what kind, and its first few words. Do not read that card in a
 round until you have checked it against the article. A `Not checked` row says that nobody could compare the
 two, and why: a card cut from a PDF or from pasted text always has one. Captions, footnotes, advertisements
-and a pull quote that repeats the article are never counted. The row changes neither the card's status nor
-the .docx. `--json` carries `passage_check`, with kinds and counts and none of the text, and has no such key
-when nothing is missing.
+and a pull quote that repeats the article are never counted. The same row counts the formulas and raised
+numbers on the page that the card leaves out or may show wrongly (`v1-e09-t75`), and gives the words before the
+first one. `104` for 10 to the 4th power is one, and so is a formula the card has only as code, because it
+cannot be written on one line. The row changes neither the card's status nor the .docx. `--json` carries
+`passage_check`, with kinds and counts and none of the text, and has no such key when nothing is missing.
 
 **The commands that cut several cards show the same warnings** (`v1-e09-t57`): `search --auto-cut`,
 `daily --auto-cut` and `find`. The table's row for such a card says `see below` under `Check`, and under the

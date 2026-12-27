@@ -1,0 +1,145 @@
+# TASK v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit - The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money"
+spec:
+  # Filed by the PM, 2026-12-27, from the coach's request of 2026-12-26.
+  description: >-
+    **The coach asked for this on 2026-12-26,** while testing cuts on the dev site: 3 cuts a day
+    stopped the only person who uses it. ADR-0021 (3) gives the coach a student's limits. This
+    changes that for the coach alone. **A student's limits do not change, and no student can
+    ever go past them.**
+    **What the coach can go past.** The limits of the coach's own account: the cuts a day, the
+    account's $1.50 a day, and the 6 requests an hour. The $1.50 is among them because a cut
+    starts only while its whole $0.75 still fits, so at usual costs it would stop the coach a
+    few cuts later all the same.
+    **What stays for everyone.** $0.75 a cut, one cut at a time, the coach's switch, the checks
+    on the sentence and the link, and the whole site's money: $2 a day and $10 a month in dev,
+    $3 and $30 in prod. Those are part of the $400 a month that the coach set as a hard limit.
+    When the site's money is used up, the page tells the coach that plainly. Today's words would
+    tell the coach to ask the coach.
+    **On the page.** Under the limits nothing changes. Once one is reached, the page says which
+    one, how many cuts the coach has made today and what they cost, and offers one more cut past
+    the limit. The coach chooses it for that cut; it is not a setting that stays on. The form
+    stays filled in. Only the coach is shown a dollar figure. The new words go to the coach in
+    the session's report before the merge.
+    **The server decides.** It takes the coach's role from the signed-in session, never from the
+    form. The same choice sent from a student's account, or in an environment that does not
+    allow it, is refused as today and starts nothing. The counts still go up, so the day's true
+    number and cost are always there, and the site's tallies are checked in the same single
+    write as today.
+    **Recorded.** The job and its `cut-requested` audit record say that the cut went past the
+    limit, and `tub cutting usage` shows how many did for each day. A record from before this
+    reads as a cut within the limits. The deployed worker must be able to read a job written by
+    a newer tub, and a test shows it, so that the site can be deployed without the worker.
+    **Dev on, prod off.** It is built once, with one value for each environment beside the caps
+    in the code. Prod's is off, because there the coach's extra cuts would use up the $3 a day
+    that the students share. Turning it on in prod is the coach's decision and a later change.
+    **When.** After v1-e42-t14, which changes the same files. It waits for no candidate and no
+    promotion, and no student's access waits for it. It syncs with v1-e42-t15 and with
+    v1-e39-t40's next part, which change the same pages. No proposal is needed. ADR-0021 (2),
+    (3) and (4) get a dated line each.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations.cut_jobs
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - packages/debate_workers/tests
+      - docs/adr
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "A student's limit raised, or a way for a student's account to go past one"
+      - "The site's day or month, or the $0.75 a cut, raised or skipped"
+      - "The coach's role taken from anything but the signed-in session"
+      - "Prod's value turned on"
+      - "A tally changed by hand, or a cut left out of a count"
+      - "A dollar figure shown to a student"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t04-cut-pages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t14-the-cut-worker-reaches-the-newer-model
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        In dev, the coach at the daily count, at the account's dollars or at the hour's requests
+        can choose one more cut and it starts, by tests shown failing first. Without the choice
+        it is refused as today.
+    - id: ac2
+      description: >-
+        The same request from a student's account, with or without the grant to cut, and any
+        such request in prod, is refused and reserves nothing, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A cut past the limit is still refused when the site's day or month has no room for
+        $0.75, when another of the coach's cuts is running and when cutting is off, by tests of
+        the fake and the DynamoDB store.
+    - id: ac4
+      description: >-
+        The page shows the coach the day's count and cost and the choice only once a limit is
+        reached, keeps what was typed, and shows a student neither. It passes the page tests for
+        accessibility.
+    - id: ac5
+      description: >-
+        The job, its audit record and `tub cutting usage` show which cuts went past the limit,
+        and records from before read as within it, by tests.
+    - id: ac6
+      description: >-
+        After dev's tub is deployed, the coach makes one cut past the daily limit there, and
+        `tub cutting usage` shows it (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    On the page, the coach can choose to go past an account's daily and hourly limits for one
+    more cut, where the environment allows it, and each such cut is recorded.
+  goalRef:
+    name: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+  graph:
+    nodes:
+      - id: the-coach-may-go-past-the-coachs-own-limit
+        kind: Task
+        name: Coach past own limit
+        description: >-
+          On the page, the coach can choose to go past an account's daily and hourly limits for
+          one more cut, where the environment allows it, and each such cut is recorded.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Coach past own limit checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, packages/debate_cli/tests, -k, cut]
+status:
+  phase: Pending

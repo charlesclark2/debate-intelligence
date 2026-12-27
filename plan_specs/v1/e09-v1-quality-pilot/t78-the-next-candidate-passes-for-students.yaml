@@ -1,0 +1,150 @@
+# TASK v1-e09-t78-the-next-candidate-passes-for-students - The next candidate for students' cuts passes the promotion gate, under a rule of its own
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t78-the-next-candidate-passes-for-students
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The next candidate for students' cuts passes the promotion gate, under a rule of its own"
+spec:
+  # Filed by the PM, 2026-12-27, because v1-e09-t63's candidate missed on dev.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** v1-e09-t63's candidate
+    missed on dev, on 4 of its 12 conditions, so that try ended. Students' web cutting, and the
+    coach's newer models in prod, wait for a state that passes. **This task closes as Succeeded
+    only when a state has passed the promotion gate on held-out.** A miss ends a try and not the
+    task: it stays open with its figures, and the PM and the coach say what comes next. So a
+    task that waits for this one waits for a pass, and never only for an answer.
+    **What the first try showed.** Typed cuts on the newer models beat prod's overall: selection
+    F1 0.746 against 0.657, and underline recall 0.561 against 0.518. LD held them back. With
+    prod's held-out figures standing in, LD's underline recall came to 0.521 on average and
+    0.502 in the lowest sample, where the gate's floor is 0.53. LD recall is lost about equally
+    in the cut (`ld-017`, `ld-020` and `ld-021`) and in the underlining (the other seven). Short
+    cuts still held under half of the coach's cut on 3 cards, and 3 of the 5 cards that prod
+    cuts right came out clearly worse.
+    **The candidate is one whole state for cuts that name a card type,** named before any score
+    of it is read: the versions of card.select, card.markup and card.mark_again, each one's
+    model and effort, and whole sentences on or off. It takes the card.select version that
+    v1-e09-t61 finds, and a newer card.markup from v1-e09-t54 only if that one passed its own
+    rule. If v1-e09-t61 ends with no version that helps, this task does not measure the old
+    state again. It goes back to the PM. Cuts with no type stay on prod's present state
+    (v1-e42-t17).
+    **The pass rule is its own, and it is committed before any recording of the whole state,**
+    with a program that reads it. Its limits come from the promotion gate and from the coach's
+    two faults, cuts too long and cuts too short. They do not come from the figures above. The
+    proposal lists every figure that is known when the rule is written, those of v1-e09-t61's
+    arms among them, says of each condition whether they already meet it, and gives a reason for
+    each limit that differs from v1-e09-t63's. The gate's floors are read by event, LD among
+    them, on the average and in the sample that goes to the gate, whose number is named
+    beforehand. The coach's own reading of real cuts may stand beside the rule and never
+    replaces it.
+    **Dev first: three samples of the whole state,** with every answer already saved used again.
+    Parts that passed alone are measured together here, because v1-e09-t19 showed that changes
+    do not add up.
+    **Held-out has one look, and nobody has used it.** v1-e09-t63 recorded nothing there, and no
+    newer model has a held-out answer on golden set version 3. It is recorded once, only after
+    dev passes and on the PM's go, and compared by the gate with main's baseline on the same
+    version. **A miss there ends the use of version 3's held-out cards for this,** and the PM
+    and the coach decide what a further try would be read on.
+    **In place before held-out.** The ruling on part 2 of v1-e09-t70, on what happens when
+    card.select says that the evidence does not answer the need, so that the candidate is scored
+    with that rule on. The first part of v1-e09-t68 on dev, because without it the gate refuses
+    a correct report of a state with the second question. If that task's own report has become
+    prod's baseline by then, dev is read against it. **`pf-001` is the only held-out answers
+    card.** If the recording refuses it, the pin is refused too (v1-e09-t65), and the proposal
+    says so.
+    **The recording goes through `anthropic_api`,** the provider prod would use (ADR-0023). The
+    proposal gives each step's cost, with its worst case by the budget guard, and each step has
+    its own go. The report gives a card's cost, repairs included, and the dearest card's worst
+    case, for v1-e42-t11's check of the $0.75 a cut.
+    **What passing brings.** The typed report goes to v1-e42-t13, which pins the state.
+    v1-e42-t17 can start as soon as dev passes.
+  priority: 2
+  constraints:
+    packages:
+      - scripts/run_card_span_eval.py
+      - tests/scripts
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "Code or a recording before the PM's ruling on the proposal"
+      - "The pass rule or the candidate changed after a recording of it"
+      - "v1-e09-t63's state recorded or read again as a new candidate"
+      - "A held-out recording before dev has passed, or a second one"
+      - "A held-out card's text or answer opened, or words written from a held-out result"
+      - "A threshold, a golden label or a released prompt version changed"
+      - "A pin or a prod route changed here"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t63-a-newer-models-cards-pass-for-students
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t67-prods-baseline-on-golden-set-version-3
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal names one whole state, its own pass rule with a reason for each limit,
+        every figure known when it was written, the sample that goes to the gate and the cost of
+        each step, and the PM rules before any code or recording.
+    - id: ac2
+      description: >-
+        The rule and its reader are committed before the first recording of the whole state, and
+        dev's three samples are read once against them.
+    - id: ac3
+      description: >-
+        Held-out is recorded once, after dev passes and on the PM's go, and the promotion gate
+        passes the typed report against main's baseline on the same golden set version. Until a
+        state has passed, this task is not closed as Succeeded.
+    - id: ac4
+      description: >-
+        The report gives the cost of a card, repairs included, and the dearest card's worst
+        case.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t78-the-next-candidate-passes-for-students-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A second whole state for cuts that name a card type is named, read on dev against its own
+    committed rule, and recorded once on held-out if dev passes.
+  goalRef:
+    name: v1-e09-t78-the-next-candidate-passes-for-students
+  graph:
+    nodes:
+      - id: the-next-candidate-passes-for-students
+        kind: Task
+        name: Next candidate for students
+        description: >-
+          A second whole state for cuts that name a card type is named, read on dev against its
+          own committed rule, and recorded once on held-out if dev passes.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Next candidate for students checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, tests/evals/card_spans, -k, card_span or compare_evals or rule]
+status:
+  phase: Pending

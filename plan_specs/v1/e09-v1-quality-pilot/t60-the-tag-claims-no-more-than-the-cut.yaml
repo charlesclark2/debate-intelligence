@@ -73,7 +73,7 @@ spec:
     more than 0.01, with the changed cards' own figures beside it and dev's state measured again
     first with v1-e09-t58's second question on. (5) One second try in all, named beforehand. (6)
     A program opens dev answers only, by a dev card's own request key.
-    **If it is built, it comes after v1-e09-t63,** whose candidate does not name it. The setting
+    **If it is built, it comes after v1-e09-t78** (v1-e09-t63 missed), whose candidate does not name it. The setting
     is off by default. Before students get checked tags, one later report reads held-out a
     second time, under a rule fixed beforehand. It is recorded once, and a miss keeps the step
     out of prod with no second try.

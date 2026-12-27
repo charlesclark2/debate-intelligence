@@ -110,12 +110,17 @@ def recorded_prompts() -> frozenset[str]:
     return frozenset(manifest.prompt_routes)
 
 
+ASKS_AGAIN = {"card.mark_again": "card.markup", "card.select_again": "card.select"}
+"""Each second question, and the prompt whose request it sends again, to the model that answered it."""
+
+
 def belongs(
     policy: RoutingPolicy, recorded: frozenset[str], task_class: TaskClass, prompt: ModelPrompt
 ) -> ResolvedRoute:
-    """Where a call belongs: the own route of the prompt the manifest records, for that prompt's calls and
-    their repairs, and its class's route for every other call."""
-    for prompt_id in (repaired_prompt_id(prompt), prompt.prompt_id):
+    """Where a call belongs: the own route of the prompt the manifest records, for that prompt's calls, the
+    question that asks one again, and their repairs, and its class's route for every other call."""
+    for asked in (repaired_prompt_id(prompt), prompt.prompt_id):
+        prompt_id = ASKS_AGAIN.get(asked or "", asked)
         if prompt_id is not None and prompt_id in recorded:
             return policy.for_prompt(prompt_id).resolve(task_class)
     return policy.class_policy.resolve(task_class)
@@ -176,9 +181,10 @@ def prod_with_card_select_on_its_own_route(tmp_path: Path) -> Settings:
 
 
 def is_card_select_s(call: tuple[TaskClass, ModelPrompt]) -> bool:
-    """Whether `call` is card.select's or a repair of it."""
+    """Whether `call` is card.select's, the question that asks its request again (v1-e09-t73), or a repair of
+    either."""
     _, prompt = call
-    return "card.select" in (prompt.prompt_id, repaired_prompt_id(prompt))
+    return not {"card.select", "card.select_again"}.isdisjoint((prompt.prompt_id, repaired_prompt_id(prompt)))
 
 
 def test_the_repository_ships_a_card_select_repair_and_prod_routes_only_the_prompts_the_manifest_records(

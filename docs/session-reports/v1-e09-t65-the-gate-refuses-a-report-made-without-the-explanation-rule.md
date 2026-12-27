@@ -127,9 +127,18 @@ None. Nothing is deployed, recorded or pinned for this task.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, complete, at `c767c4e`.
+
+* **All three refusals hold,** with and without `coach-approved`, and on a diff that moves nothing. `main`'s baseline is asked none of them. The reviewer planted nine breaks of its own, and the new tests caught each one.
+* **The held-out refusal matches ac5** as PM batch 2026-12-26k words it: the split comes from the head's split file, a refused card does not count, no type is named in the check, and a test holds the committed set to a held-out case of each type `card.select` 1.4.0 guides.
+* **The earlier gate tests change in their fixtures only.** No assertion, expected verdict or parameter changed, apart from the one deleted test the PM ruled on.
+* **`v1-e09-t67` can still pass.** In a scratch copy with `v1-e09-t58`, `v1-e09-t39` and batch 26k merged in, a promotion that names prod's sample 1 on version 3 passes this gate against `main` as it is today. That report names the rule's revision, so either order of merging works.
+* **Version 3 keeps every type 1.4.0 guides on held-out:** impact 5 cases, uniqueness 4, link 2, internal link 2, and answers 1, `pf-001`. It is not refused in any of prod's three reports. If it is ever refused or retired, 1.4.0 cannot be pinned.
+* **Tests:** 626 of the gate, golden version and document tests pass, and ruff and pyright are clean on the script.
+
+**It merges after `v1-e09-t39`, batch 2026-12-26k and `v1-e09-t67`,** with one more sync. That sync also corrects the runbook's sentence that the golden set has no kritik case: version 3 has one, on dev only.

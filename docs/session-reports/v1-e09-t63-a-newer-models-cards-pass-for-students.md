@@ -6,19 +6,17 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t63-a-newer-models-cards-pass-for-students` |
-| Session status | PARTIAL: the PM has ruled and the rule is committed; the dev replay comes next |
+| Session status | COMPLETE: the candidate misses on dev, and the try ends |
 
 ## Summary
 
-This is the proposal only. No code was changed, nothing was recorded or replayed, and no model was called.
+**The newer models' typed cuts miss the rule on dev, so the try ends there.** Held-out was not recorded, nothing is pinned, and no money was spent.
 
-* **On figures already published, the lead state would miss the rule on dev.** Its cuts are clearly better than prod's (selection F1 0.746 against 0.657 on dev), but its LD cards
-  are underlined too little. With prod's own held-out LD figures put beside its dev figures, LD underline recall comes to 0.521, where the gate's floor is 0.53.
-* **I recommend committing the rule as written and reading the free replay against it.** If it misses, as I expect, the try ends on dev for $0 and the held-out look stays unused.
-* **The gate does ask for two reports,** one for typed cuts and one for untyped. The best untyped version, `card.select` 1.2.0, only equals prod on the cards with saved
-  answers (F1 0.558 against 0.558). I recommend leaving untyped cuts on prod's present state, which needs a small routing task first.
-* **The gate has a fault to fix before any pin.** With `card.mark_again` pinned, a correct report of this candidate is refused.
-* **Expected cost if dev passes:** $0.92 if untyped cuts stay as they are, or $4.93 if they move too. The caps add up to $1.60 and $8.90.
+* **Eight of the twelve conditions hold and four miss:** the LD floors (4), the overall F1 gain, by 0.001 (5), short cuts still under half (7), and cards that are right today (11). The known figures said the same four would.
+* **The cuts are better than prod's overall:** selection F1 rises from 0.657 to 0.746, and underline recall from 0.518 to 0.561.
+* **The LD floor is the miss the gate itself would see.** With prod's held-out figures standing in, LD underline recall comes to 0.521 on the average and 0.502 in sample 4, where the gate's floor is 0.53.
+* **LD recall is lost about equally in the cut and in the underlining.** Three cards lose most of it in the cut (`ld-017`, `ld-020`, `ld-021`), and the other seven in the underlining.
+* **The gate still has its fault with `card.mark_again`.** It is on dev after `v1-e09-t65`, and three test cases are [ready for `v1-e09-t68`](#the-gates-fault-three-cases-for-v1-e09-t68) to copy.
 
 ## The PM's rulings, 2026-12-26
 
@@ -58,9 +56,125 @@ This is the proposal only. No code was changed, nothing was recorded or replayed
 `tests/evals/card_spans/test_newer_model_rule.py` holds these sets: 40 passed in 0.83 s. It also feeds prod's own dev answers through the reader as if they were the candidate's. They give prod's published
 figures on `all` to within 0.001.
 
+## The result on dev
+
+`v1-e09-t39`'s samples 4, 5 and 6 were replayed with `card.mark_again` 1.0.0 on, from the `dev-state` folders alone. Every call was answered from a saved answer. The rule was committed first (`11a29eb`), then the
+three reports (`c7fd4c0`), and they were read once after that.
+
+| | Condition | Figure | Holds |
+|---|---|---|---|
+| 1 | No unsupported text in any sample | 0 cards | yes |
+| 2 | No card refused in any sample | 0 of 81 | yes |
+| 3 | Underline recall down by at most 0.02 | 0.518 to 0.561: +0.043 | yes |
+| 4 | Floors on `all`, a forecast, on the average | [below](#condition-4-the-forecast-of-the-gates-floors) | **no** |
+| 4 | The same in sample 4 | below | **no** |
+| 5 | All 27: F1 up by 0.09 or more | 0.6566 to 0.7456: +0.0890 | **no** |
+| 6 | Too short: F1 up by 0.10 or more | 0.6804 to 0.7826: +0.1022 | yes |
+| 7 | Too short: at most 2 cards with under half inside | 3: `ld-020`, `ld-021`, `pf-010` | **no** |
+| 8 | Too long: F1 down by at most 0.02 | 0.609 to 0.672: +0.063 | yes |
+| 9 | Too long: characters outside at least halved | 26,589 to 6,612 | yes |
+| 10 | Too long: inside down by at most 0.05 | 0.850 to 0.886: +0.036 | yes |
+| 11 | Right today: no card's F1 down by over 0.05 on average | `ld-009` -0.074, `ld-017` -0.838, `pf-011` +0.000, `pf-024` -0.269, `policy-019` -0.184 | **no** |
+| 11 | Right today: none down by over 0.10 in any one sample | `ld-009` -0.222, `ld-017` -0.838, `pf-011` +0.000, `pf-024` -0.308, `policy-019` -0.184 | **no** |
+| 12 | Every cut one unbroken run of whole paragraphs | 0 that are not | yes |
+
+### Condition 4, the forecast of the gate's floors
+
+Prod's own held-out figures stand in for the candidate's, so this is a forecast and not the gate.
+
+| Event | Measure | Floor | On the average | Holds | In sample 4 | Holds |
+|---|---|---|---|---|---|---|
+| Policy | Selection F1 | 0.68 | 0.829 | yes | 0.788 | yes |
+| Policy | Underline recall | 0.52 | 0.663 | yes | 0.657 | yes |
+| LD | Selection F1 | 0.70 | 0.707 | yes | 0.696 | **no** |
+| LD | Underline recall | 0.53 | 0.521 | **no** | 0.502 | **no** |
+| PF | Selection F1 | 0.50 | 0.696 | yes | 0.693 | yes |
+| PF | Underline recall | 0.48 | 0.612 | yes | 0.600 | yes |
+
+**What the second question changed:** only `ld-009` in sample 4, where whole sentences were left off because they would have underlined the whole cut. Its underline recall went from 0.634 to 0.536 and its
+precision from 0.420 to 0.528. The question was never asked, so Sonnet 5.6 has still not answered one.
+
+### Where each LD card's recall is lost
+
+Shares of the coach's underlined characters, the candidate's averaged over three samples. "In the cut" is text the cut left out. "In the underlining" is text the cut held and nobody underlined. With recall,
+they add up to 1. This table decides nothing.
+
+| Card | Prod: recall | In the cut | In the underlining | Candidate: recall | In the cut | In the underlining | Candidate loses most in |
+|---|---|---|---|---|---|---|---|
+| `ld-003` | 0.802 | 0.000 | 0.198 | 0.802 | 0.000 | 0.198 | The underlining |
+| `ld-006` | 0.729 | 0.091 | 0.180 | 0.456 | 0.206 | 0.337 | The underlining |
+| `ld-009` | 0.655 | 0.000 | 0.345 | 0.673 | 0.122 | 0.204 | The underlining |
+| `ld-013` | 0.504 | 0.496 | 0.000 | 0.504 | 0.216 | 0.280 | The underlining |
+| `ld-016` | 0.124 | 0.876 | 0.000 | 0.509 | 0.078 | 0.413 | The underlining |
+| `ld-017` | 0.490 | 0.000 | 0.510 | 0.121 | 0.843 | 0.036 | The cut |
+| `ld-020` | 0.493 | 0.224 | 0.283 | 0.189 | 0.633 | 0.178 | The cut |
+| `ld-021` | 0.561 | 0.324 | 0.115 | 0.238 | 0.524 | 0.238 | The cut |
+| `ld-023` | 0.490 | 0.000 | 0.510 | 0.490 | 0.000 | 0.510 | The underlining |
+| `ld-024` | 0.563 | 0.127 | 0.310 | 0.471 | 0.000 | 0.529 | The underlining |
+| Average | 0.541 | 0.214 | 0.245 | 0.445 | 0.262 | 0.293 | |
+
+* **Recall falls by 0.096 against prod,** 0.049 of it in the cut and 0.047 in the underlining.
+* **The cut** loses far more on `ld-017`, `ld-020` and `ld-021`, and gives much back on `ld-016` and `ld-013`.
+* **On `ld-016` and `ld-013` the longer cut brings in text that is then not underlined,** so about half of what the cut gained does not reach recall on `ld-016`, and none of it does on `ld-013`.
+* **`ld-006` and `ld-024`** lose more in the underlining than prod does.
+
+### A card's cost, for `v1-e42-t11`
+
+**These are dev's figures,** since nothing was recorded on held-out. A typed card costs $0.051 on average over 81 dev cards, and the dearest $0.083 (`policy-003`). No card needed a repair. By the guard's worst case, the
+dearest golden page fits under $0.75 with every step repaired: its last call comes to $0.64. [Section 9](#9-figures-for-v1-e42-t11) has the working and the two cases that do not fit.
+
+### The gate's fault, three cases for `v1-e09-t68`
+
+`card.mark_again` always goes on `card.markup`'s route. `_answered_by_problems` expects the class's model for it, so it refuses a correct report when both card prompts have routes of their own. `v1-e09-t65` is merged and did not
+touch this. I left `scripts/compare_evals.py` alone, and ran these cases in a scratch copy of dev at `3e28672`: **the second fails and the other two pass.** They go at the end of `tests/scripts/test_compare_evals.py`
+and use its helpers:
+
+```python
+MARKUP_MODEL = "claude-model-markup"
+MARK_AGAIN_DIGESTS = {**DIGESTS, ("card.mark_again", "1.0.0"): "4" * 64}
+
+
+@pytest.mark.parametrize(
+    ("class_model", "own_routes", "second_question"),
+    [
+        (MODEL, ("card.select", "card.markup"), False),
+        (MODEL, ("card.select", "card.markup"), True),
+        (SELECT_MODEL, ("card.markup",), True),
+    ],
+    ids=["no-second-question", "second-question-goes-where-markup-goes", "class-on-the-select-model"],
+)
+def test_the_second_question_is_answered_on_card_markup_s_route(
+    class_model: str, own_routes: tuple[str, ...], second_question: bool
+) -> None:
+    """`card.mark_again` may have no route of its own, so the class's model never answers it."""
+    routes = {"card.select": SELECT_ROUTE, "card.markup": SELECT_ROUTE | {"model_id": MARKUP_MODEL}}
+    prod = {prompt_id: routes[prompt_id] for prompt_id in own_routes}
+    pins = {**PINS, "card.mark_again": "1.0.0"} if second_question else PINS
+    report = hybrid_report(prod, answered_by=[MARKUP_MODEL, SELECT_MODEL], model=class_model)
+    if second_question:
+        digest = MARK_AGAIN_DIGESTS["card.mark_again", "1.0.0"]
+        report["prompts"].append({"prompt_id": "card.mark_again", "version": "1.0.0", "body_sha256": digest})
+
+    assert (
+        ce.match_problems(
+            report,
+            pins=pins,
+            lock=MARK_AGAIN_DIGESTS,
+            route={**ROUTE, "model_id": class_model},
+            split_digest=SPLIT_DIGEST,
+            golden_sets=ONE_SET,
+            prompt_routes=prod,
+        )
+        == []
+    )
+```
+
+The second fails with: `answered_by is ['claude-model-markup', 'claude-model-select']; the promoted routes send the report's calls to ['claude-model-markup', 'claude-model-select', 'invented.model-large']`.
+
 ## The proposal
 
-This is the text the PM ruled on. Only section 3's table has changed since: its rows are numbered, and condition 4 says it is a forecast.
+This is the text the PM ruled on, as it stood before the replay (`1029068` has it whole). Changed since: section 3's table is numbered and calls condition 4 a forecast, sections 7 and 8 have their notes on open tasks
+corrected, and the recording blocks and the questions are replaced by a line each.
 
 ### What was known when the rule was written
 
@@ -206,7 +320,7 @@ of its 81 either. In older samples 1.4.0 called 2 of 60 tangential, both `pf-022
 
 ### 7. `pf-001`, the only held-out answers card
 
-**If it is refused, the gate fails.** Refused cards on `all` would rise from 0 to 1, and the card would score 0. Once `v1-e09-t65` lands, the answers type would also count as unmeasured, because a
+**If it is refused, the gate fails.** Refused cards on `all` would rise from 0 to 1, and the card would score 0. Since `v1-e09-t65` merged, the answers type would also count as unmeasured, because a
 refused card is not scored. No label clears either. The recording is not repeated in the hope of an answer.
 
 ### 8. What could change the state after it passes
@@ -214,7 +328,7 @@ refused card is not scored. No label clears either. The recording is not repeate
 * **`v1-e09-t54` and `v1-e09-t61`** make new versions of `card.markup` and `card.select`. Each goes through the gate by itself, and this report stays valid for the state it names.
 * **`v1-e09-t68`** pins the second question for prod's present state. If it reaches main first, its report becomes the baseline, and dev must be read against that before held-out.
 * **`v1-e09-t73`** adds a question about passages far apart. No typed dev cut has any, but some untyped ones do, so an untyped half would need its answer first.
-* **`v1-e09-t65`** changes the gate, and `v1-e09-t51` the golden set. **No new golden set version may reach dev before the pin reaches main.**
+* **`v1-e09-t65`** is merged, and refuses a report made without this checkout's rule for long explanations. This state's reports have it. **`v1-e09-t51`** changes the golden set. **No new golden set version may reach dev before the pin reaches main.**
 * **`v1-e09-t21`, `t53`, `t75` and `t77`** change text extraction. The golden pages are saved copies, so scores hold, but live pages may differ from what was measured.
 * **The report stays valid** while the golden set, split, prompt texts, models, efforts, output limits, whole-sentence setting and tidying rules are the ones it records. The
   proof is an `--as-recorded` replay on the day of the pin.
@@ -228,7 +342,7 @@ refused card is not scored. No label clears either. The recording is not repeate
 | The whole class on Sonnet 5.5, `card.markup` on its own route, `card.mark_again` pinned | matches |
 
 `card.mark_again` always goes on `card.markup`'s route, and the routing policy forbids it one of its own. The gate does not know that and expects the class's model. The fix is for `_answered_by_problems` to
-read the same rule (`ASKS_AGAIN`). `v1-e09-t68` would not notice, since everything it pins is on Sonnet 4.6.
+read the same rule (`ASKS_AGAIN`). The PM gave it to the first part of `v1-e09-t68`, whose own pins would not show it, since they are all on Sonnet 4.6.
 
 ### 9. Figures for `v1-e42-t11`
 
@@ -252,121 +366,74 @@ read the same rule (`ASKS_AGAIN`). `v1-e09-t68` would not notice, since everythi
 
 ### 10. The operator's blocks, in draft
 
-**None of these is to be run yet.** Each waits for its own go, and they are pasted one at a time. The three on newer models need the Claude key in `~/.debate-research/dev.env`. The held-out blocks
-write their output to a file, so no score is seen before the recording is complete.
-
-**Untyped dev, only if question 2 is ruled that way.** Cuts first, about $0.66, cap $0.60 a sample:
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t63-a-newer-models-cards-pass-for-students
-T=${HOME}/.debate-intelligence/t63-newer-model
-S=${HOME}/.debate-intelligence/t17-type-guidance-synced
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ -e ${T}/untyped-cuts ]; then echo "STOP: ${T}/untyped-cuts exists; nothing was run"; else DONE=0; for N in 1 2 3; do R=${T}/untyped-cuts/reused-${N}; mkdir -p ${R}/complex_reasoning && cp -R ${S}/baseline-sample-${N}/cassettes/complex_reasoning/card.select ${R}/complex_reasoning/ && uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 0.60 --split dev --sample ${N} --select-version 1.2.0 --cuts-only --routing-file config/model_routing.dev.yaml --reuse ${R} --cassettes ${T}/untyped-cuts/sample-${N}/cassettes --detail ${T}/detail && DONE=${N} || { echo "STOP: sample ${N} failed; no later sample was run"; break; }; done; if [ ${DONE} = 3 ]; then echo "SUCCESS: three samples of untyped dev cuts are recorded"; fi; fi
-```
-
-It worked if the last line is `SUCCESS: three samples of untyped dev cuts are recorded`.
-
-**Untyped dev, underlining,** about $2.43, cap $1.30 a sample:
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t63-a-newer-models-cards-pass-for-students
-T=${HOME}/.debate-intelligence/t63-newer-model
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ -e ${T}/untyped-dev ]; then echo "STOP: ${T}/untyped-dev exists; nothing was run"; else DONE=0; for N in 1 2 3; do if uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 1.30 --split dev --sample ${N} --select-version 1.2.0 --markup-version 2.2.0 --mark-again-version 1.0.0 --whole-sentences --routing-file config/model_routing.dev.yaml --reuse ${T}/untyped-cuts/sample-${N}/cassettes --cassettes ${T}/untyped-dev/sample-${N}/cassettes --detail ${T}/detail; then DONE=${N}; else echo "STOP: sample ${N} failed; no later sample was run"; break; fi; done; if [ ${DONE} = 3 ]; then echo "SUCCESS: three samples of untyped dev cards are recorded"; fi; fi
-```
-
-It worked if the last line is `SUCCESS: three samples of untyped dev cards are recorded`.
-
-**Typed held-out, once,** about $0.92, cap $1.60. Dev's answers are reused, so only the 13 held-out cards are asked:
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t63-a-newer-models-cards-pass-for-students
-T=${HOME}/.debate-intelligence/t63-newer-model
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ -e ${T}/typed-all ]; then echo "STOP: ${T}/typed-all exists; nothing was run"; else mkdir -p ${T}/typed-all && if uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 1.60 --split all --sample 4 --select-version 1.4.0 --markup-version 2.2.0 --mark-again-version 1.0.0 --whole-sentences --routing-file config/model_routing.dev.yaml --reuse ${HOME}/.debate-intelligence/t39-golden-3/dev-state/sample-4/cassettes --cassettes ${T}/typed-all/cassettes --detail ${T}/detail > ${T}/typed-all/output.txt 2>&1; then echo "SUCCESS: typed held-out is recorded"; else echo "STOP: the recording failed; do not run it again, and do not open its output"; fi; fi
-```
-
-It worked if the last line is `SUCCESS: typed held-out is recorded`.
-
-**Untyped held-out, once, only if question 2 is ruled that way,** straight after the typed one and before any score is read. About $0.92, cap $1.60:
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t63-a-newer-models-cards-pass-for-students
-T=${HOME}/.debate-intelligence/t63-newer-model
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ -e ${T}/untyped-all ]; then echo "STOP: ${T}/untyped-all exists; nothing was run"; else mkdir -p ${T}/untyped-all && if uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 1.60 --split all --sample 1 --select-version 1.2.0 --markup-version 2.2.0 --mark-again-version 1.0.0 --whole-sentences --routing-file config/model_routing.dev.yaml --reuse ${T}/untyped-dev/sample-1/cassettes --cassettes ${T}/untyped-all/cassettes --detail ${T}/detail > ${T}/untyped-all/output.txt 2>&1; then echo "SUCCESS: untyped held-out is recorded"; else echo "STOP: the recording failed; do not run it again, and do not open its output"; fi; fi
-```
-
-It worked if the last line is `SUCCESS: untyped held-out is recorded`.
-
-**Prod's noise, only if the PM wants it.** About $1.68 on Bedrock, cap $1.90 a sample:
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t63-a-newer-models-cards-pass-for-students
-T=${HOME}/.debate-intelligence/t63-newer-model/prod-noise
-if env | grep -q '^DEBATE_'; then echo "STOP: DEBATE_ overrides are set in this shell"; elif [ -e ${T} ]; then echo "STOP: ${T} exists; nothing was run"; elif ! aws sts get-caller-identity --profile debate-dev-bedrock >/dev/null 2>&1; then echo "STOP: no AWS session; run aws sso login --sso-session debate, then this again"; else DONE=0; for N in 2 3; do if uv run --frozen scripts/run_card_span_eval.py --model-mode record --max-cost 1.90 --split held-out --sample ${N} --select-version 1.1.0 --markup-version 2.0.0 --routing-file config/model_routing.prod.yaml --only-card ld-007 --only-card ld-015 --only-card ld-019 --only-card pf-001 --only-card pf-003 --only-card pf-014 --only-card pf-021 --only-card pf-035 --only-card policy-002 --only-card policy-005 --cassettes ${T}/sample-${N}/cassettes --detail ${T}/detail; then DONE=${N}; else echo "STOP: sample ${N} failed; no later sample was run"; break; fi; done; if [ ${DONE} = 3 ]; then echo "SUCCESS: two more samples of prod on ten held-out cards are recorded"; fi; fi
-```
-
-It worked if the last line is `SUCCESS: two more samples of prod on ten held-out cards are recorded`.
+The recording blocks were not used, because the candidate missed on dev.
 
 ### Questions for the PM
 
-1. **Is the pass rule in section 3 committed as written, though known figures say the lead state misses it?** I recommend yes. The LD floor is the gate's own, so softer conditions elsewhere would
-   not change the outcome. On your word I run the free replay and read it once.
-2. **Do untyped cuts move to the newer models, or stay on prod's present state?** I recommend they stay, with a routing task filed before `v1-e42-t13`. 1.2.0 shows no gain over prod, and its miss
-   would also sink the typed half. If no such task is wanted, the untyped half is 1.2.0 as priced.
-3. **If dev misses, what comes next?** I recommend that the held-out look stays unused, and that `v1-e09-t61` and `v1-e09-t54` take up the short LD cuts and thin LD underlining. The next
-   candidate then gets the look.
-4. **Is prod's noise recorded first?** I recommend no. It costs $1.68 and no result changes this try.
-5. **Part 2 of `v1-e09-t70`?** I recommend that a tangential card stays a card for this try, and that any new `card.select` version follows through the gate. The typed candidate called none of its 81
-   dev cuts tangential, so dropping them gains nothing measurable and could fail the gate on one card.
-6. **Who fixes the gate's check of the second question?** I recommend `v1-e09-t65`, which already changes `scripts/compare_evals.py`, with a test of the case in section 8. It must land before
-   `v1-e42-t13`. Putting the whole class on Sonnet 5.5 would also pass, but it would shape prod's routes to suit a check.
+The six questions were answered by [the PM's rulings](#the-pms-rulings-2026-12-26).
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-newer-models-cards-pass-for-students` | Proposal written | Waits for the PM's ruling. Nothing else is started. |
+| `a-newer-models-cards-pass-for-students` | Done, a recorded miss | Rule committed, dev replayed and read once. Held-out not recorded. |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, and the PM's ruling before anything is recorded | NOT RUN | The proposal is above. The ruling is open. |
-| ac2: dev read once against the committed rule | NOT RUN | No replay before the ruling. The figures known beforehand are listed. |
-| ac3: held-out recorded once, if dev passes | NOT RUN | Needs dev to pass and the PM's go. |
-| ac4: a card's cost with repairs, and the dearest card's worst case | NOT RUN | Dev's figures are in section 9. The final ones need the held-out recording, or the PM's ruling that dev's are enough. |
-| Node: `uv run pytest tests/scripts -k "card_span or compare_evals"` | NOT RUN | No code was changed. |
+| ac1: the proposal, and the PM's ruling before anything is recorded | PASS | The proposal was committed in `1029068`, and the PM ruled on 2026-12-26. Nothing was recorded at any time. |
+| ac2: dev read once against the committed rule, long and short cuts apart, known figures named | PASS | `python -m tests.evals.card_spans.newer_model_rule` on the three reports → "Passes on dev: no". Conditions 6 to 10 read the two groups apart. "What was known when the rule was written" lists the known figures. |
+| ac3: held-out recorded once, if dev passes; if either misses, the report says so and nothing is pinned | PASS | Answered by the dev miss. Held-out was not recorded, and nothing is pinned. |
+| ac4: a card's cost with repairs, and the dearest card's worst case | PASS | Dev's figures, by the PM's ruling: $0.051 a card, and $0.64 of $0.75 at the dearest page's last call. |
+| Node: `uv run pytest tests/scripts -k "card_span or compare_evals"` | PASS | 270 passed in 40 s |
 
 ## Files changed
 
-* This report. The start commit also set the Goal to `InProgress`.
+* `tests/evals/card_spans/newer_model_rule.py`, the rule's reader, and `test_newer_model_rule.py`.
+* `tests/evals/baselines/card_spans/`: the three replayed reports, each a JSON and a Markdown file.
+* `tests/evals/card_spans/test_card_span_runner.py` and `docs/data/card-span-committed-reports.md`: the three reports are listed as ones that reproduce, now 50 of 75.
+* The task spec: its Goal phase only. And this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 8 test functions, 40 cases, in `test_newer_model_rule.py`; and 9 cases of three existing tests, one for each new committed report | 0 | About 2 to 4 |
 
-No test was run, because no code changed. `scripts/validate_specs.py`, `scripts/check_command_blocks.py --base origin/dev` and `scripts/check_links.py`
-pass, and `zsh -n` accepts the five draft blocks. The blocks have not been run, even with stand-ins; that comes before any go.
+**What the new tests catch:** a ruled limit that moves, a report of another state averaged in, a card in the wrong group, or a forecast that weighs dev and held-out differently from the gate.
+
+| Check | Result |
+|---|---|
+| Affected set, `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 5,105 passed and 2 xfailed in 143 files, then 1 slow test passed; exit 0. Afterwards I added one check to `test_newer_model_rule.py` and ran that file again: 40 passed |
+| `ruff check .`, `ruff format --check`, `pyright` (whole project), `lint-imports` | All pass; 0 type errors; 24 contracts kept |
+| `scripts/validate_specs.py`, `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | All pass |
+| `--as-recorded` on each of the three reports | Each reproduces |
+| Ten deliberate breaks in the reader, in a scratch copy | Nine were caught. The tenth read a right card's best sample as its worst; the check added afterwards catches it. The reader itself has not changed since `11a29eb` |
+
+**Left to the pull request's CI:** 3 files with 9 tests, from `tests/smoke` and the CLI's `bucket_mode`. I changed no file in either.
 
 ## Deviations from the spec
 
-* **The spec plans one report, but the gate asks for two.** Section 2 gives the two ways to meet that. The spec needs the PM's choice.
+* **The spec planned one report, but the gate asks for two.** The PM ruled that untyped cuts stay on prod's present state, so the candidate was the typed half alone.
+* **ac3 and ac4 close without a held-out recording,** by the PM's ruling for a dev miss.
 * **The spec's cost line is out of date.** It says about $0.06 a card and $5.30 for three samples of 30 cards. The lead state costs $0.051 a card, and dev is not paid for again.
 
 ## Decisions and assumptions
 
 * **`v1-e09-t56`'s two groups were rebuilt** as "too long today" and "too short today", from prod's committed counts on all 27 dev cards.
-* **The three-sample LD figures include the second question's effect on `ld-009`,** worked out from `v1-e09-t58`'s published numbers and not from a replay.
+* **The proposal's figures were worked out before the replay,** from `v1-e09-t39`'s reports and `v1-e09-t58`'s published numbers for `ld-009`. The replay gives the same figures.
+* **Prod's held-out stand-ins are the published averages, to three decimal places.** That moves a forecast by under 0.001, and no verdict is that close.
 
 ## Operator follow-ups
 
-None now. The drafts in section 10 each wait for the PM's go.
+None.
 
 ## Follow-up work
 
-* **`v1-e09-t65`:** the gate refuses a correct report when `card.mark_again` is pinned and `card.markup` has its own route (question 6).
-* **A new task before `v1-e42-t13`,** if question 2 is ruled as recommended: typed and untyped cuts hold their routes and settings apart.
+* **`v1-e09-t68`, first part:** the gate refuses a correct report when `card.mark_again` is pinned and both card prompts have routes of their own. The test cases are above.
+* **The next candidate** gets the unused held-out look, under a rule of its own that is committed first (the PM's ruling 3).
+* **The task that keeps typed and untyped cuts apart** is filed, Blocked until a candidate passes on dev.
 * **`v1-e42-t14`:** `config/cut_worker.toml` says the worker refuses any provider but Bedrock. That has to change before the worker can run this state.
 
 ## PM review

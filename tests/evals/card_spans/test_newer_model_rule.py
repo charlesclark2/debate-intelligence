@@ -159,6 +159,9 @@ def test_the_coachs_own_cuts_pass_and_one_bad_sample_is_seen_in_the_sample_for_t
             row["scores"]["underline_recall"] = 0.3
     assert _failed(candidate) == ["4, sample 4"]
 
+    _row(candidate["sample 6"], "ld-017")["scores"]["selection_f1"] = 0.88
+    assert _failed(candidate) == ["4, sample 4", "11, one sample"]
+
 
 def _unsupported(report: dict[str, Any]) -> None:
     report["cards"][0]["unsupported"] = ["body"]

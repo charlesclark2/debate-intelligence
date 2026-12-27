@@ -25,6 +25,10 @@ spec:
     pool (no live providers or models) and reports NDCG@10 and precision@10 per query and overall, by
     config variant (BM25-only, hybrid, hybrid+rerank). This task does NOT tune ranking weights (changes go
     through E15 tasks) and is not the prompt promotion gate itself.
+    (PM amendment, 2026-12-27.) **It starts from E43's find test set.** The rubric, the grading
+    page and the first 20 or so sentences come from there, so this task's first step adds to
+    that set and does not begin a new one. The set is private to the team, and this task's rules
+    on what the repository may hold are read again then.
   priority: 2
   constraints:
     packages: [evals/search_relevance, debate_core.retrieval]

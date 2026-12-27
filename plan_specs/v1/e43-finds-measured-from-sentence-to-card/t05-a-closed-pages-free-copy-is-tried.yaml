@@ -1,0 +1,121 @@
+# TASK v1-e43-t05-a-closed-pages-free-copy-is-tried - When an article's page is closed, a free copy the search already knows is tried
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t05-a-closed-pages-free-copy-is-tried
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "When an article's page is closed, a free copy the search already knows is tried"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** Search results from OpenAlex, Semantic
+    Scholar and Crossref can carry the address of a free copy. `batch_candidates()` in
+    batch_cut_service.py passes on the main link alone, so a closed page is skipped even when a
+    legal copy is known.
+    **What is built.** In `find`, `search --auto-cut`, `daily --auto-cut` and the web's cut,
+    when the main page is closed or refused as holding no article, the free copy's address is
+    fetched once. It goes through the same fetcher, with its public-address rule, refused hosts,
+    robots rules, access check and size limits. It counts toward a web job's articles, time and
+    money. The address comes from the search result alone and is never guessed.
+    **A free copy may be another version.** It can be a draft whose words differ from the
+    published article. The card records and names the copy it was cut from. When the source says
+    that it is a draft, or does not say, the card tells the reader. The page numbers and date of
+    the published version are never put on a draft's words as if they were its own.
+    **Many free copies are PDFs, and most cards cut from a PDF are UNVERIFIED for their cite**
+    (v1-e09-t79 has the count). The web shows a student only a verified card. So the proposal
+    says how many of the test finds' free copies are PDFs, and what may confirm their cites. If
+    few would give a verified card before v1-e09-t72, it says that this waits for that task.
+    **Beside v1-e09-t79.** That task follows a PDF the journal's own page declares. This one
+    follows an address the search already has, on any allowed site. Whichever is second uses the
+    first one's shared place, and an article is never fetched twice by the two.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.domain
+      - debate_core.integrations
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "An address guessed, or a second copy tried after the first fails"
+      - "A paywall, a login, a robots rule or a challenge got around"
+      - "A cite that calls a draft the published version, or a field verified that was not before"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t02-each-find-reports-its-stages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives when the free copy is tried, how a draft is told and named, what
+        confirms its cite, how many test finds it could rescue and how many of those are PDFs,
+        and the PM rules before any code.
+    - id: ac2
+      description: >-
+        On made-up closed, open, refused and draft pages, the free copy is tried only when the
+        main page fails, once, under every rule of the fetcher, by tests shown failing first.
+    - id: ac3
+      description: >-
+        The card and its saved record name the copy it was cut from, and a draft's card says so
+        in the command line and on the web, by tests.
+    - id: ac4
+      description: >-
+        The report says how many finds on the test set reach a full article with and without it,
+        and how many of the added cards are verified (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t05-a-closed-pages-free-copy-is-tried-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    An automatic cut that meets a closed page tries the free copy its search result names, under
+    the same rules, and the card says which copy it was cut from.
+  goalRef:
+    name: v1-e43-t05-a-closed-pages-free-copy-is-tried
+  graph:
+    nodes:
+      - id: a-closed-pages-free-copy-is-tried
+        kind: Task
+        name: Free copy
+        description: >-
+          An automatic cut that meets a closed page tries the free copy its search result names,
+          under the same rules, and the card says which copy it was cut from.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Free copy checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, batch or access or cite]
+status:
+  phase: Pending

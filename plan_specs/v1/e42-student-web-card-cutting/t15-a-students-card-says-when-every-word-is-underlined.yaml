@@ -49,12 +49,12 @@ spec:
     from the finished card when the page is opened, by the command line's own count and its own
     limit, which move to one place that both use. So nothing is added to the record for it, and
     it shows on older cards too. The command line's note does not change.
-    **The words are a proposal, for the coach to approve** with the first warning's: "This card
-    is 2,400 words long. Most cards are 750 words or fewer. Before you use it in a round, choose
-    which underlined words you will read. To make it shorter, cut it again and ask for one
-    claim, or trim it from its start or its end. Never take words out of the middle." The first
-    number is the card's own. A card that is long and has every word underlined shows both
-    warnings, and the session shows the coach that page too.
+    **The coach approved these words on 2026-12-27:** "This card is 2,400 words long. Most cards
+    are 750 words or fewer. Before you use it in a round, choose which underlined words you will
+    read. To make it shorter, cut it again and ask for one claim, or trim it from its start or
+    its end. Never take words out of the middle." The first number is the card's own. The first
+    warning's words still wait for the coach. A card that is long and has every word underlined
+    shows both warnings, and the session shows the coach that page too.
   priority: 2
   constraints:
     packages:

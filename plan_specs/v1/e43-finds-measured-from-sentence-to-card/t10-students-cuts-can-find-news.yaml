@@ -1,0 +1,105 @@
+# TASK v1-e43-t10-students-cuts-can-find-news - A student's cut can find news
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t10-students-cuts-can-find-news
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A student's cut can find news"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** The web's cut worker searches four
+    sources, OpenAlex, Crossref, the Federal Register and GovInfo. None is news, and two are
+    government documents, which the coach avoids. Many uniqueness cards come from news.
+    **First, whether it is needed.** From the find test set, with no new search: how many
+    sentences lose a relevant result when only the web's four sources are used. If few do, the
+    proposal recommends not building this.
+    **Where the feeds' history lives.** A feed shows only its latest entries, and the command
+    line keeps 30 days of them on the coach's Mac. The worker's own disk is not kept. The
+    proposal says where the history lives, what fills it and what that costs, and how the site's
+    network and permission rules change. Adding a source to the web changes ADR-0021, and the
+    coach approves the list.
+    **The limits stand.** A job's time, articles and money stay as they are.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - config
+      - infrastructure
+      - docs/adr
+      - docs/runbooks
+      - docs/data
+    forbidden:
+      - "Code before the ruling on the proposal"
+      - "A source added to the web that the coach has not approved"
+      - "A web cut's limits raised"
+      - "A Terraform plan or apply by a session"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t01-a-test-set-of-real-finds
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t02-each-find-reports-its-stages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the count of what is missed today, the sources, where the history
+        lives and its cost, and the PM and the coach rule before any code.
+    - id: ac2
+      description: >-
+        Uniqueness sentences in the test set gain relevant results with the feeds, and a job's
+        time stays inside today's limit, recorded as counts (operator).
+    - id: ac3
+      description: >-
+        A feed that fails or an empty history leaves the other sources working, by tests shown
+        failing first.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t10-students-cuts-can-find-news-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    The web's cut searches the news feeds the command line searches, if the find test set shows
+    that sentences go without them.
+  goalRef:
+    name: v1-e43-t10-students-cuts-can-find-news
+  graph:
+    nodes:
+      - id: students-cuts-can-find-news
+        kind: Task
+        name: News on the web
+        description: >-
+          The web's cut searches the news feeds the command line searches, if the find test set
+          shows that sentences go without them.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: News on the web checks pass
+            command: uv
+            args: [run, pytest, packages/debate_workers/tests, packages/debate_core/tests, -k, cut or feed]
+status:
+  phase: Pending

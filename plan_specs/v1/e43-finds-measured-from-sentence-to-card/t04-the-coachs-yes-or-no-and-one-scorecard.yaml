@@ -1,0 +1,106 @@
+# TASK v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard - The coach's yes or no on each card is counted, and one command prints the scorecard
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "The coach's yes or no on each card is counted, and one command prints the scorecard"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** When the coach reviews a card, one
+    question matters most: would you let a debater read this after five minutes of fixing? The
+    answers are not counted anywhere.
+    **The yes or no.** The coach answers for each card before reading any written review of it.
+    The answers stay with the coach's private review files, by card id, with the card's event
+    and versions. The coach can begin at once, since writing down an answer needs no code.
+    **The scorecard.** One command prints, for a named version: recall and nDCG@10 on the find
+    set, the share of tried articles opened in full, selection F1 and underlining from the card
+    evals, the support score, how often a find rightly ended with no card, the coach's yes rate,
+    the cost of a card the coach accepts, and the middle and slowest-tenth times. A measure with
+    no figure says so and is never shown as zero. Highlighting is not on it.
+    **What is committed.** Counts and rates by event and version, with how many cards each rests
+    on. Under 10 cards the command prints the count and no rate.
+  priority: 2
+  constraints:
+    packages:
+      - scripts
+      - tests/scripts
+      - tests/evals
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A card's text, title, link, id or a written review in the repository"
+      - "A rate shown for fewer than 10 cards, or a missing figure shown as zero"
+      - "Highlighting scored, changed or used to decide anything"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t01-a-test-set-of-real-finds
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t02-each-find-reports-its-stages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t03-a-test-set-for-support
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives where the answers are kept, how each figure is worked out and what is
+        printed, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        30 cards have an answer given before their written review was read, and the counts match
+        the review files (coach, operator).
+    - id: ac3
+      description: >-
+        One command prints the scorecard for a named version, and two runs on the same saved
+        data match, by tests on made-up data shown failing first.
+    - id: ac4
+      description: >-
+        The first scorecard is in docs/data, with no card's text, title, link or name.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    The coach's answer on each reviewed card becomes an acceptance rate, and one command prints
+    every measure of a find for a named version.
+  goalRef:
+    name: v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard
+  graph:
+    nodes:
+      - id: the-coachs-yes-or-no
+        kind: Task
+        name: Scorecard
+        description: >-
+          The coach's answer on each reviewed card becomes an acceptance rate, and one command
+          prints every measure of a find for a named version.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Scorecard checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, scorecard]
+status:
+  phase: Pending

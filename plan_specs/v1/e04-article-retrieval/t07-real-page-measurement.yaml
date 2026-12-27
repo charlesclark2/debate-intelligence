@@ -15,6 +15,8 @@ metadata:
     debate/title: "How extraction and access classification behave on real pages, measured in place"
 spec:
   # Filed by the PM, 2026-10-25, from the follow-ups of v1-e04-t03 and v1-e04-t04, accepted by the PM (2026-10-25).
+  # Cancelled by the PM, 2026-12-27, and folded into v1-e43-t02, which counts what happens to every
+  # article a find tries, with this task's hand check of pages called paywalled or blocked.
   description: >-
     Every E04 fixture is synthetic, so no one knows how the rules fare on real pages. Over a
     sample of real public pages and open-access PDFs the coach chooses (news, think tanks,
@@ -46,7 +48,7 @@ spec:
         The operator's run over the coach's sample is recorded in docs/data as counts and
         hosts only, and sent to the PM (operator).
 status:
-  phase: Pending
+  phase: Cancelled
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

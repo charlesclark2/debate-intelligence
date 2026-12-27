@@ -1,0 +1,119 @@
+# TASK v1-e43-t08-a-second-reader-checks-support - A second reader is tested on whether a cut supports its tag
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t08-a-second-reader-checks-support
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A second reader is tested on whether a cut supports its tag"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** Nobody but the model that
+    chose the passage asks whether it supports the tag. A second reader sees only the tag and
+    the cut. It answers supports, partly or does not, and names the sentence numbers it relied
+    on.
+    **The comparison.** Haiku 4.5, Haiku 5.5, Sonnet, an open checker run by the operator on the
+    coach's Mac, and the cutting model's own grade, on v1-e43-t03's set. The open checker adds
+    no dependency to the installed tool.
+    **The rule, committed before the recording.** A reader passes if it catches at least 80% of
+    the pairs that do not support, near misses counted apart and shown, and wrongly flags at
+    most 10% of those that do. If none passes, the task closes as a recorded miss.
+    **Quietly first.** A reader that passes scores 30 real cards out of sight, and its answers
+    are compared with the coach's yes or no. Then the PM rules on whether the coach sees a note,
+    beside the note v1-e09-t60 already gives. It never refuses a card, marks one UNVERIFIED or
+    changes a tag in this task.
+    **Students' cuts are not in it.** The data-use policy lets a student's cut leave Amazon only
+    for choosing and marking the passage. A reader on Bedrock would need no change to that. One
+    at Anthropic would, and that is the coach's to approve. The report says which reader won and
+    what it would need.
+    **What is not a fault:** a source's "may" with a tag's "will", by the coach's rule.
+  priority: 2
+  constraints:
+    packages:
+      - prompts
+      - config
+      - debate_core.application
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - tests/evals
+      - scripts
+      - tests/scripts
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A card refused, marked UNVERIFIED or changed because of this reader"
+      - "A student's sentence, article or card sent to it"
+      - "A note shown before the PM's ruling on the hidden scores"
+      - "A second recording under the same rule"
+      - "A new dependency in an installed package"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t03-a-test-set-for-support
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e43-t04-the-coachs-yes-or-no-and-one-scorecard
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the question, the readers, the cost by the budget guard and the rule,
+        committed before the recording, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        Every reader is scored on the same pairs, near and far apart and by event, and the
+        result is in docs/data, a miss included (operator records).
+    - id: ac3
+      description: >-
+        If one passes, its hidden answers on 30 real cards are compared with the coach's yes or
+        no and given as counts (coach, operator).
+    - id: ac4
+      description: >-
+        No card, status, exit code or page changes, by test, unless the PM has ruled on the
+        note.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t08-a-second-reader-checks-support-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    Small models are compared as a second reader that sees only the tag and the cut, and one
+    becomes a note to the coach only after it has proved itself.
+  goalRef:
+    name: v1-e43-t08-a-second-reader-checks-support
+  graph:
+    nodes:
+      - id: a-second-reader-checks-support
+        kind: Task
+        name: Second reader
+        description: >-
+          Small models are compared as a second reader that sees only the tag and the cut, and
+          one becomes a note to the coach only after it has proved itself.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Second reader checks pass
+            command: uv
+            args: [run, pytest, tests/evals, packages/debate_core/tests, -k, support]
+status:
+  phase: Pending

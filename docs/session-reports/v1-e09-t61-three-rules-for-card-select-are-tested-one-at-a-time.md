@@ -6,18 +6,118 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time` |
-| Session status | PARTIAL: the length line is built and waits for its recording |
+| Session status | PARTIAL: the length line is recorded and misses. What comes next is the PM's ruling |
 
 ## Summary
 
-**The length line is built, its rule is committed, and nothing is recorded yet.** The PM ruled on the proposal on 2026-12-27, and the coach approved the words the same day, with one change.
+**The length line misses on dev.** The coach recorded it on 2026-12-27, and the rule committed before that says no on conditions 1, 2, 3, 3b, 5, 6 and 6c. No limit moved. `card.select` 1.9.0 is pinned nowhere, the real cuts are not run, and the
+coach marks nothing.
 
-* **`card.select` 1.9.0** is 1.4.0 with one line changed, for the five guided types. A kritik and a cut with no type render exactly as 1.4.0. It is released, locked and pinned nowhere.
-* **The pass rule and its reader** are in [`length_line_rule.py`](../../tests/evals/card_spans/length_line_rule.py), committed before any recording. 1.4.0 against itself fails only where a gain is asked for. A made-up arm that runs every
-  short card on to the end of its source fails on precision.
-* **One limit differs by a word from the proposal.** Condition 6 is 1,683 words and not 1,682, because the runner counts 1.4.0's own average as 1,682.67. [Why](#the-final-pass-rule).
-* **1.4.0's general rule and the new line now differ** for uniqueness, link, internal-link and answers cards. [What to watch](#where-140s-general-rule-and-the-new-line-differ).
-* **The recording is one paste:** 26 cards, three samples, about $1.65, at most $3.00. [The block](#operator-follow-ups) waits for the PM to read it and the coach to run it.
+* **It helped impact cards only.** `pf-024` is whole and `ld-017` is far longer in two samples of three. The short cards' recall rose by 0.054 where 0.10 was asked.
+* **It made both faults worse elsewhere.** `ld-013`, `ld-021`, `pf-010` and `policy-014` are shorter, and `policy-003` has 864 words outside the coach's card, from 253.
+* **1.4.0's general rule is not what makes cards long.** The four other types do not end later than before. The new extra text is all before the start.
+* **LD's floor is lost at the start of two cards.** If `ld-006` and `ld-021` were cut whole, 1.4.0 would meet every condition of this rule. The line reaches neither.
+
+[The result](#the-result-of-step-1) gives the conditions, the cards and [three questions for the PM](#what-comes-next-for-the-pm). The full tables are in [`card-span-length-line.md`](../data/card-span-length-line.md).
+
+## The result of step 1
+
+Recorded 2026-12-27 on Sonnet 5.5 at effort high, samples 7, 8 and 9: 78 calls, no repair, no refusal, $1.57 of the $3.00 cap. The free replay gives the same table as the coach's paste.
+
+### Conditions
+
+| | Asks | Figure | Holds |
+|---|---|---|---|
+| 1 | Too short: recall up by 0.10 or more | 0.399 to 0.453: +0.054 | no |
+| 2 | Too short without ld-017: recall does not fall | 0.444 to 0.429: -0.015 | no |
+| 3, average | LD underline recall on all, by forecast, 0.53 or more | 0.546 | yes |
+| 3, sample 7 | LD underline recall on all, by forecast, 0.53 or more | 0.527 | no |
+| 3, average | Policy selection F1 on all, by forecast, 0.68 or more | 0.792 | yes |
+| 3, sample 7 | Policy selection F1 on all, by forecast, 0.68 or more | 0.792 | yes |
+| 3, average | LD selection F1 on all, by forecast, 0.70 or more | 0.720 | yes |
+| 3, sample 7 | LD selection F1 on all, by forecast, 0.70 or more | 0.669 | no |
+| 3, average | PF selection F1 on all, by forecast, 0.50 or more | 0.703 | yes |
+| 3, sample 7 | PF selection F1 on all, by forecast, 0.50 or more | 0.717 | yes |
+| 3b | LD dev cuts hold 0.80 or more of the coach's underlining | 0.738 to 0.758: +0.020 | no |
+| 4, average | Right today: no F1 down by over 0.05 on average | lowest is ld-023 +0.000 | yes |
+| 4, one sample | Right today: no F1 below 1.4.0's lowest by over 0.10 in any sample | lowest is ld-016 +0.000 | yes |
+| 5 | The other 8: no recall below 1.4.0's lowest by over 0.10 in any sample | ld-013 -0.270 | no |
+| 6 | Too long: at most 1,683 words a sample outside the coach's cards | 1,683 to 2,413 | no |
+| 6b | Too short: precision 0.90 or more | 0.995 to 0.998: +0.004 | yes |
+| 6c | All 27: precision 0.848 or more | 0.8596 to 0.8420 | no |
+| 6c | All 27: F1 above 0.746 | 0.7456 to 0.7397 | no |
+
+Where the reader prints "3, sample 7" twice, they are LD's underline recall and LD's F1. "6c" twice is precision and F1.
+
+### The cuts, by paragraph number
+
+| Card | Type | Coach: paragraphs | 1.4.0: samples 4, 5, 6 | 1.9.0: samples 7, 8, 9 | What changed |
+|---|---|---|---|---|---|
+| `pf-024` | impact | 1-35 | 1-17, 1-17, 3-17 | 1-36 in all | Better: whole, and 14 words over |
+| `ld-017` | impact | 1-54 | 1-3 in all | 1-3, 1-54, 1-42 | Better in two samples, and unchanged in sample 7 |
+| `ld-016` | link | 1-17 | 1-16 in all | 1-16, 1-17, 1-16 | Better in one sample |
+| `ld-009` | answers | 72-83 | 82-83, 72-83, 72-83 | 72-83 in all | Whole each time. 1.4.0 already does this in two of three |
+| `ld-013` | internal link | 5-8 | 5-7 in all | 5-6 in all | **Worse:** ends a paragraph sooner. Condition 5 |
+| `ld-021` | link | 1-17 | 13-17, 2-4, 13-17 | 2-4 in all | **Worse:** 184 words of 1,052 |
+| `pf-010` | answers | 6-13 | 9-10, 9-13, 10-13 | 9-10, 9-10, 10-10 | **Worse:** ends three paragraphs early every time |
+| `policy-014` | impact | 10-14 | 10-11, 10-14, 10-11 | 10-11 in all | **Worse:** 1.4.0 found the end once in three |
+| `policy-003` | answers | 41-47 | 43-51, 41-51, 41-47 | 34-51 in all | **Longer:** 864 words outside the coach's card, from 253 |
+| `policy-015` | answers | 59-61 | 55-61, 55-61, 57-61 | 55-61 in all | Longer by 77 words on average |
+| `ld-024` | uniqueness | 9-18 | 1-18, 10-18, 1-18 | 1-18 in all | Longer by 42 words on average |
+| `pf-033` | impact | 3-8 | 3-6 in all | 3-6, 3-6, 2-6 | Longer by 74 words in one sample |
+| `ld-006` | internal link | 1-13 | 4-13, 7-13, 8-13 | 7-13 in all | Still starts late |
+| `pf-008` | link | 6-15 | 12-15, 12-17, 14-15 | 12-15, 12-15, 14-15 | Still starts late |
+
+The other 12 cards asked about start and end where 1.4.0 did in every sample.
+
+### Which cards fail which condition
+
+| Condition | What fails it |
+|---|---|
+| 1 and 2, short cards' recall | `ld-017` (+0.54) and `pf-024` (+0.53) rise. `policy-014` (-0.24), `pf-010` (-0.22), `ld-021` (-0.11) and `ld-006` (-0.06) fall |
+| 3, first sample, and 3b | `ld-017` stopped at paragraph 3 again in sample 7. `ld-013` and `ld-021` lost more |
+| 5 | `ld-013` alone, in all three samples |
+| 6 | `policy-003` gives 611 of the 730 added words. `policy-015` gives 77 and `ld-024` 42. Without `policy-003` it would still miss |
+| 6c | Precision through `policy-003`, and F1 through the same cards as above |
+
+### Where the four other types end
+
+| Type | Cuts | 1.4.0: past the coach's end, at it, short of it | 1.9.0: past, at, short |
+|---|---|---|---|
+| link | 18 | 4, 7, 7 | 3, 7, 8 |
+| internal link | 9 | 0, 6, 3 | 0, 6, 3 |
+| answers | 27 | 5, 21, 1 | 6, 18, 3 |
+| uniqueness | 12 | 3, 9, 0 | 3, 9, 0 |
+
+* **They do not run long at the end,** so the general rule about consequences is not the next thing to change on this evidence. Only `ld-016` ended later than any 1.4.0 cut of it, once, and that was the coach's own end.
+* **They end sooner on three cards.** On `ld-013` and `pf-010` the text lost is context and evidence, not consequences. So the coach's change does not explain it by itself.
+* **My reading of why, which one arm cannot prove:** the new line also tells a card to end when the text turns "to another claim". On `ld-021`, `pf-010` and `policy-014` the cut ends just where the author takes up a next question, a next finding or a
+  next harm in the same argument.
+* **`policy-003` now starts seven paragraphs early,** at the author's account of the view they answer. The answers paragraph asks for that, and with no usual length named the cut takes all of it.
+
+### What the answers saved say about other versions
+
+This was worked out after the result was known. It is for choosing what to try, and passes nothing. "Whole" is a ceiling.
+
+| State read by the committed rule | LD underline recall, floor 0.53: average, first sample | LD F1, floor 0.70: average, first sample | LD underlining held, 0.80 | Misses |
+|---|---|---|---|---|
+| 1.4.0 | 0.521, 0.499 | 0.707, 0.696 | 0.738 | 1, 3, 3b, 6c |
+| 1.9.0, as recorded | 0.546, 0.527 | 0.720, 0.669 | 0.758 | 1, 2, 3, 3b, 5, 6, 6c |
+| The line for impact cards alone, from the answers saved | 0.538, 0.499 | 0.745, 0.696 | 0.793 | 3 in the first sample, 3b |
+| The same, if `ld-017` were whole every time | 0.548, 0.525 | 0.767, 0.756 | 0.822 | 3 in the first sample |
+| 1.4.0, if `ld-006` and `ld-021` were whole | 0.553, 0.544 | 0.766, 0.740 | 0.811 | none |
+| Impact line as recorded, and those two whole | 0.570, 0.544 | 0.803, 0.740 | 0.866 | none |
+
+* **The line for impact cards alone** meets 1, 2, 4, 5, 6, 6b and 6c, and still misses LD's floor in the first sample. Even with `ld-017` whole every time it would miss there.
+* **The larger loss for LD is before the start** of `ld-006` and `ld-021`. 1.4.0's link and internal-link paragraphs already ask for an early start, so the words are there and are not followed. New words may not be followed either.
+
+### What comes next, for the PM
+
+1. **Is 1.9.0 closed as a miss?** I recommend yes. The real cuts are not run, and the coach is not asked for the 4 types or the 16 marks.
+2. **Does `v1-e09-t78` come back to you?** Its spec says so when this task ends with no version that helps. I recommend holding it, since nothing recorded here clears LD's floor.
+3. **What is tried next?** I recommend a start rule for link and internal-link cards first, alone on 1.4.0, because it is the only change not yet tried whose ceiling is over LD's floor in every sample. It touches 9 dev cards, at about $0.43 for three samples. It
+   needs new words from the coach and its own rule, so I have written none. The line for impact cards alone is the second choice: 4 cards, about $0.27, with a new version, new samples and a rule that allows for `ld-017` and `pf-024` having suggested it.
+   The answers and uniqueness rules were to wait for `v1-e09-t78`'s candidate. If there is none now, you may want to let them go ahead as proposed.
 
 ## The ruling, and what is built
 
@@ -65,7 +165,7 @@ Six dev cards that are not impact cards stop before the coach's end in some samp
 ### Where 1.4.0's general rule and the new line differ
 
 Every card is still told by 1.4.0's general rule to run "through each reason, each piece of evidence and the consequence the author draws from them." For uniqueness, link, internal-link and answers cards, the new line now calls a card finished without the
-consequences. The PM left the general rule alone in this version, so that only one line changes. After the recording I report where those cards end, by paragraph number. **If they run long, that rule is the next thing to change.**
+consequences. The PM left the general rule alone in this version, so that only one line changes. **The recording shows that they do not end later than before:** [where they end](#where-the-four-other-types-end).
 
 ### The final pass rule
 
@@ -473,7 +573,7 @@ answers and uniqueness cards, since the other types would be asked what step 1 a
 
 | Node | Status | Notes |
 |---|---|---|
-| `three-rules-for-card-select-are-tested` | Partly done | The length line is built and its rule committed. The recording waits for the operator |
+| `three-rules-for-card-select-are-tested` | Partly done | The length line is recorded and misses. The answers and uniqueness rules wait, by the PM's ruling |
 
 ## Acceptance criteria
 
@@ -481,8 +581,8 @@ answers and uniqueness cards, since the other types would be asked what step 1 a
 |---|---|---|
 | ac1: the proposal, and the PM's ruling before anything is built | PASS | [The proposal](#the-proposal) was committed at `bd30da7` and `2b47907`. The PM ruled on 2026-12-27, and the first prompt or code came after, in `4cb74ba` |
 | ac2: each version differs from its base only in the text it tests | PASS for 1.9.0 | `pytest packages/debate_core/tests/application/test_card_select_length_line.py` → 7 passed. Seen failing first: 4 types failed on the first wording. The other two versions are not built, by the PM's ruling |
-| ac3: each ruled arm recorded alone and read once | NOT RUN | No session can record. [The block](#operator-follow-ups) waits for the coach |
-| ac4: the PM's ruling for each of the three recorded | NOT RUN | The rulings are above, and the length line's outcome waits for its recording. Until a prompt in use carries the answers rule, this task still owns it |
+| ac3: each ruled arm recorded alone and read once | PASS for the length line | Recorded by the coach on 2026-12-27 and read once: MISSES. The paired result is in [`card-span-length-line.md`](../data/card-span-length-line.md). The other two wait for `v1-e09-t78`'s candidate, by the PM's ruling |
+| ac4: the PM's ruling for each of the three recorded | NOT RUN | The PM has not ruled on the miss yet. No prompt in use carries the coach's answers rule, so this task still owns it |
 | Node: `uv run pytest tests/evals/card_spans -k "select or selection"` | PASS | 344 passed |
 
 The task stays InProgress.
@@ -492,8 +592,9 @@ The task stays InProgress.
 * `prompts/card/select@1.9.0.md`, `prompts/prompts.lock.json`: the new version and its lock entry.
 * `scripts/run_card_span_eval.py`: `--leave-out-card`, for `--cuts-only` alone.
 * `tests/evals/card_spans/`: the pass rule, its reader and their tests, and the tests of the new option.
-* `tests/evals/baselines/card_cuts/`: 1.4.0's saved cuts on golden set version 3, samples 4, 5 and 6, replayed offline as counts.
+* `tests/evals/baselines/card_cuts/`: 1.4.0's saved cuts on golden set version 3, samples 4, 5 and 6, and 1.9.0's samples 7, 8 and 9, as counts.
 * `packages/debate_core/tests/application/test_card_select_length_line.py`: the wording by type.
+* `docs/data/card-span-length-line.md`: the paired result.
 * `plan_specs/`: the ruling, in this task's own spec.
 * `docs/session-reports/`: this report.
 
@@ -515,6 +616,8 @@ The task stays InProgress.
 | `ruff format --check`, `ruff check`, `pyright` (whole project), `lint-imports` | PASS: 0 errors, 24 contracts kept |
 | `scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py` | PASS |
 | The new line against the 27 dev sources and the 44 real ones, any five words in a row | None shared |
+
+**After the recording** only documents and saved counts changed, and no code, so the affected set was not run again. `tests/evals/card_spans` and the wording tests: 1,027 passed. `tests/docs`, `tests/specs` and the tests of the document scripts: 498 passed. The reader gives the coach's table from the committed reports.
 
 **Left to the pull request's CI:** 6 files, 31 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`.
 
@@ -541,67 +644,11 @@ The task stays InProgress.
 
 ## Operator follow-ups
 
-**Step 1: record the length line on dev. Only after the PM has read this block.**
-
-* **What it does:** asks Sonnet 5.5 for 26 cuts, three times, then reads them by the rule at no cost.
-* **Cost:** about $1.65. Each sample stops at $1.00, so $3.00 at most.
-* **Time:** about 10 minutes, going by the saved answers' 5 seconds a call.
-* **It stops by itself** when money is short, on a Wednesday, with a `DEBATE_` override set, with uncommitted code, or at the first failure or cap. It can be pasted again: answers already paid for are used and not asked again.
-* **Success** is a last line that starts with SUCCESS. The line may pass or miss: the line above it, "Verdict on dev", says which.
-
-```zsh
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
-T=${HOME}/.debate-intelligence/t61-length-line
-V=prompts/card/select@1.9.0.md
-F=config/model_routing.dev.yaml
-money_left() { DEBATE_ENV=dev uv run --frozen debate-research --json usage | python3 -I -c 'import json,sys; l=json.load(sys.stdin)["data"]["limits"]; m=min(l["daily_remaining_usd"],l["monthly_remaining_usd"],l["accrued_remaining_usd"]); print("ok" if m>=float(sys.argv[1]) else "short", f"{m:.2f}")' ${1}; }
-if [ "$(date +%u)" = 3 ]; then
-  echo "STOP: no recording on a Wednesday"
-elif env | grep -q '^DEBATE_'; then
-  echo "STOP: DEBATE_ overrides are set in this shell: $(env | grep -oE '^DEBATE_[A-Z_]*' | tr '\n' ' ')"
-elif ! grep -q '^status: released' ${V} || ! grep -q '"1.9.0"' prompts/prompts.lock.json; then
-  echo "STOP: this worktree has no released card.select 1.9.0"
-elif [ -n "$(git status --porcelain -- prompts config packages scripts tests/evals/card_spans tests/evals/baselines tests/fixtures)" ]; then
-  echo "STOP: the prompt, the rule or the code has changes that are not committed"
-elif [ "$(grep -A5 '^  card.select:' ${F} | grep -cxE '    provider: anthropic_api|    model_id: claude-sonnet-5-5|    effort: high')" != 3 ]; then
-  echo "STOP: ${F} does not send card.select to claude-sonnet-5-5 at effort high"
-else
-  B=$(money_left 3.00)
-  if [ "${B%% *}" != ok ]; then
-    echo "STOP: dev has under 3.00 USD left today or this month, or its usage could not be read [${B}]"
-  else
-    DONE=0
-    for N in 7 8 9; do
-      C=${T}/sample-${N}/cassettes
-      B=$(money_left 1.00)
-      if [ "${B%% *}" != ok ]; then
-        echo "STOP before sample ${N}: dev has under 1.00 USD left today or this month, or its usage could not be read [${B}]"; break
-      fi
-      echo "== sample ${N}: ${B#* } USD left"
-      P=(); [ -d ${C}/complex_reasoning ] && P=(--reuse ${C})
-      R=(uv run --frozen scripts/run_card_span_eval.py --split dev --select-version 1.9.0 --cuts-only --leave-out-card ld-020 --sample ${N} --cassettes ${C} --detail ${T}/detail)
-      if "${R[@]}" --model-mode record --max-cost 1.00 "${P[@]}" && "${R[@]}" --reports ${T}/reports; then
-        DONE=${N}
-      else
-        echo "STOP: sample ${N} failed or reached its cap, and no later sample was run. Paste everything above"; break
-      fi
-    done
-    if [ ${DONE} = 9 ]; then
-      if uv run --frozen python -m tests.evals.card_spans.length_line_rule ${T}/reports/card.select-1.9.0__*__sample-{7,8,9}__without-ld-020__cuts.json(N); then
-        echo "SUCCESS: all three samples of card.select 1.9.0 are recorded and read. Paste everything above"
-      else
-        echo "STOP: the three samples are recorded, and the reading failed. Paste everything above"
-      fi
-    fi
-  fi
-fi
-```
-
-**Then paste everything it printed back here.** It holds counts, scores and case ids, and no card text.
+**None now.** The block for step 1 was run on 2026-12-27 and ended with SUCCESS. It is in this report at commit `519de58`. The saved answers are on the coach's Mac, in `~/.debate-intelligence/t61-length-line`, and a next version can be compared with them.
 
 ## Follow-up work
 
-* A second claim in the same article: the PM files a P3 task.
+* A second claim in the same article: `v1-e09-t83`, filed by the PM.
 * Untyped cuts on a newer version: `v1-e09-t73`.
 * The answers and uniqueness rules: they wait for `v1-e09-t78`'s candidate, with their words, pass rules and costs [as proposed](#rule-1-when-an-answers-card-stops).
 

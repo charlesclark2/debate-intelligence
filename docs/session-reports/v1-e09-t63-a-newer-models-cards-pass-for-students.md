@@ -441,9 +441,17 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, complete, as a recorded miss. The candidate, typed cuts by the newer models, misses four of the twelve conditions on dev. The try ends here: held-out was not recorded, nothing is pinned, and no model was called.
+
+* **The order holds.** The rule was committed alone (`11a29eb`), then the three replays (`c7fd4c0`), and the reading came after. The rule's reader has not changed since `11a29eb`.
+* **The figures hold.** I ran the reader on the committed reports and got the report's table. I also worked out the totals, the event forecasts, the cards that are right today and the cost with a separate script, and they agree. The replays differ from v1-e09-t39's reports on `ld-009` in sample 4 only, as the report says.
+* **Condition 4 is a forecast,** because prod's held-out figures stand in for the candidate's. It is not the gate's own result.
+* **The next candidate** gets the held-out look under a rule of its own, committed first. Nothing here changes a limit or a label.
+* **The gate's fault goes to v1-e09-t68.** I ran the report's three cases against dev at `6664998`: the second fails and the other two pass.
+* **Checks:** merged with dev at `6664998` there is no conflict, 1,786 tests passed for the card evaluation, the gate, specs, docs and architecture, and lint, format, specs and links are clean. The diff holds counts, scores and case ids, with no card text, name or path.
+* **Task status:** Succeeded means that the question was answered. It does not mean that a newer model may cut for students. A task that waits for a passing candidate still waits.

@@ -314,7 +314,7 @@ to durable storage or share them with the model provider", with an exception for
 as child sexual abuse material.
 
 *Amended 2026-12-26 (`v1-e42-t14`, policy version 1.27).* When a routing file sends the card prompts to Anthropic, the
-sentence, the topic and the article's text go to Anthropic's own service for those calls, under the terms in
+sentence and the article's text go to Anthropic's own service for those calls, under the terms in
 [ADR-0023](0023-which-provider-runs-the-card-prompts-in-prod.md#amendment-2026-12-26-a-students-web-cut-may-leave-bedrock).
 Who asked is not sent there either.
 

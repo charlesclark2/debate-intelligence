@@ -153,9 +153,16 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, partial. Read at `81b5954`. Only ac3, the promotion to `main`, is open, and it is the operator's.
+
+* **The baseline is the right report.** `config/promoted.yaml` names sample 1 of `v1-e09-t39`'s recording of prod's state, the sample fixed before any score was seen. It holds all 41 cases in 40 rows, with none refused and no unsupported text, and it was made with the rule for long explanations. No pin, route, prompt or committed report changed.
+* **The six floors are right.** I worked them out again from the report: each event's mean less 5 points, rounded down. They are the ones ruled on 2026-12-26.
+* **The gate against `main` at `f4318db`,** run on this branch alone and again with dev at `1615d0b` merged in: it fails with no label, only for want of `coach-approved`, and passes with it as a baseline-only promotion. The label is needed because `mark_again.md` (`v1-e09-t58`) is on dev and not yet on `main`.
+* **The tests:** the gate's tests and the promotion manifest's, 267, pass with that dev merged in. The made-up report under LD's floor is a fair replacement, because every committed version 3 report of all cards meets the floors.
+* **Until the promotion has merged,** nothing that adds or changes a card prompt, a card pin or a card route may merge into `dev`.
+* **CI must cover** `tests/smoke` and the CLI's `bucket_mode`, and be green before the merge.

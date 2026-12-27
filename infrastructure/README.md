@@ -79,11 +79,11 @@ Both roots call [`modules/static_site`](modules/static_site/); only prod also ca
 | | dev | prod |
 |---|---|---|
 | Site | `https://dev.wfbdebate.com/` — the preview, never indexable | `https://wfbdebate.com/` — what parents see |
-| Other names | — | `www.wfbdebate.com`, `wfbdebate.org`, `www.wfbdebate.org`, all 301 to the apex |
+| Other names | — | `www.wfbdebate.com`, a 301 to the apex |
 | Bucket | `debate-dev-site-a7508de8` | `debate-prod-site-a7508de8` |
 | Publisher profile | `debate-dev-site` | `debate-prod-site` |
 
-The hosted zones came with the domain registration and are read with `aws_route53_zone` data
+The hosted zone came with the domain registration and is read with `aws_route53_zone` data
 sources. **Terraform never creates or destroys a zone here**: a `destroy` that took one with it
 would strand the domain. Name-server changes and anything at the registrar are operator steps.
 

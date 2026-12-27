@@ -1,7 +1,8 @@
-# The two provider keys (Q14): OpenAlex's and api.data.gov's, each a SecureString under
-# /debate-<env>-tub-cut/. Terraform creates them with a placeholder, and the coach stores the real keys
-# (docs/runbooks/cut-worker.md). The worker reads a placeholder as no key at all: OpenAlex then allows
-# fewer searches and GovInfo is not asked. There is no contact email.
+# The three provider keys: OpenAlex's and api.data.gov's (Q14), and Anthropic's (v1-e42-t14), each a
+# SecureString under /debate-<env>-tub-cut/. Terraform creates them with a placeholder, and the coach stores
+# the real keys (docs/runbooks/cut-worker.md). The worker reads a placeholder as no key at all: OpenAlex then
+# allows fewer searches, GovInfo is not asked, and a cut whose route is Anthropic's ends before it spends.
+# While no route is, Anthropic's is never asked for. There is no contact email.
 #
 # **The placeholder is written with `value_wo`, a write-only argument.** With `value`, even under
 # `ignore_changes`, the provider reads the stored key back at every refresh and Terraform saves it in
@@ -16,6 +17,7 @@ locals {
   provider_keys = {
     "openalex-key"     = "OpenAlex's API key"
     "api-data-gov-key" = "The api.data.gov key GovInfo's search takes"
+    "anthropic-key"    = "The Claude Console key the card prompts are sent with, when they are routed there"
   }
 
   provider_key_names = { for key, _ in local.provider_keys : key => "${local.parameter_path}/${key}" }

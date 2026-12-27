@@ -27,7 +27,10 @@ from pydantic import BaseModel, ConfigDict, SecretStr
 from debate_core.application.errors import (
     InvalidModelOutput,
     ModelAccessDenied,
+    ModelDeclined,
     ModelRequestRejected,
+    ModelSpendLimitReached,
+    ModelTimedOut,
     ModelUnavailableError,
     ProviderRateLimited,
 )
@@ -189,9 +192,11 @@ def message(
     return httpx2.Response(200, json=body, headers={"request-id": request_id})
 
 
-def failure(status: int, kind: str, *, headers: dict[str, str] | None = None) -> httpx2.Response:
+def failure(
+    status: int, kind: str, *, headers: dict[str, str] | None = None, text: str | None = None, **more: Any
+) -> httpx2.Response:
     """An error response as the Messages API writes one."""
-    body = {"type": "error", "error": {"type": kind, "message": f"synthetic {kind}"}}
+    body = {"type": "error", "error": {"type": kind, "message": text or f"synthetic {kind}", **more}}
     return httpx2.Response(status, json=body, headers={"request-id": "req_failed", **(headers or {})})
 
 
@@ -556,6 +561,7 @@ async def test_an_answer_that_did_not_finish_is_invalid_output_with_its_usage(
 
     assert [problem.type for problem in raised.value.problems] == [UNFINISHED_ANSWER]
     assert stop_reason in str(raised.value)
+    assert isinstance(raised.value, ModelDeclined) is (stop_reason == "refusal")
     assert raised.value.usage is not None and raised.value.usage.input_tokens == 120
 
 
@@ -566,6 +572,7 @@ async def test_a_refusal_names_its_category_and_never_its_explanation(make_route
     with pytest.raises(InvalidModelOutput) as raised:
         await choose(make_router(api))
 
+    assert type(raised.value) is ModelDeclined
     assert "category cyber" in str(raised.value)
     assert "t23-explanation-text" not in str(raised.value)
 
@@ -629,7 +636,7 @@ async def test_a_rate_limit_that_outlasts_the_attempts_is_provider_rate_limited(
 async def test_a_retry_after_longer_than_the_cap_fails_at_once_carrying_the_wait(
     make_router: MakeRouter, waits: Waits
 ) -> None:
-    """A spent monthly limit answers 429 with a long wait; no call waits it out."""
+    """Longer than a student, or a command, would wait."""
     asked = MAX_RETRY_WAIT_SECONDS + 1
     api = MessagesApi([failure(429, "rate_limit_error", headers={"retry-after": str(int(asked))})])
 
@@ -676,6 +683,60 @@ async def test_a_refused_request_is_not_retried(
     assert str(raised.value).startswith("anthropic_api")
 
 
+ORGANIZATION_LIMIT = (
+    "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC."
+)
+WORKSPACE_LIMIT = ORGANIZATION_LIMIT.replace("API usage", "workspace API usage")
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        failure(400, "invalid_request_error", text=ORGANIZATION_LIMIT),
+        failure(400, "invalid_request_error", text=WORKSPACE_LIMIT),
+        failure(
+            429,
+            "rate_limit_error",
+            text="You have reached your API usage limits: your organization has crossed its threshold.",
+            details={"error_code": "enforced_spend_limit_reached"},
+        ),
+        failure(402, "billing_error"),
+    ],
+    ids=["our-organizations-limit", "our-workspaces-limit", "the-accounts-own-cap", "billing"],
+)
+async def test_a_spent_limit_is_said_to_be_one_and_is_sent_once(
+    make_router: MakeRouter, waits: Waits, refusal: httpx2.Response
+) -> None:
+    api = MessagesApi([refusal, message()])
+
+    with pytest.raises(ModelSpendLimitReached) as raised:
+        await choose(make_router(api))
+
+    assert (len(api.requests), waits.slept) == (1, [])
+    assert raised.value.http_status == refusal.status_code
+
+
+@pytest.mark.parametrize(
+    ("status", "kind", "text"),
+    [
+        (400, "invalid_request_error", "Your specified API usage limits have been reached."),
+        (400, "invalid_request_error", f"Error: {ORGANIZATION_LIMIT}"),
+        (400, "invalid_request_error", "max_tokens is too large"),
+        (400, "another_error", ORGANIZATION_LIMIT),
+        (404, "invalid_request_error", ORGANIZATION_LIMIT),
+    ],
+    ids=["reworded", "not-at-the-start", "an-ordinary-400", "another-type", "another-status"],
+)
+async def test_a_refusal_short_of_every_sign_of_a_spent_limit_is_an_ordinary_one(
+    make_router: MakeRouter, status: int, kind: str, text: str
+) -> None:
+    with pytest.raises(ModelRequestRejected) as raised:
+        await choose(make_router(MessagesApi([failure(status, kind, text=text)])))
+
+    assert type(raised.value) is ModelRequestRejected
+    assert (raised.value.http_status, raised.value.error_type) == (status, kind)
+
+
 @pytest.mark.parametrize(
     ("provider", "task_class", "setting"),
     [
@@ -704,10 +765,11 @@ async def test_a_timeout_or_lost_connection_is_unavailable_and_not_retried(
 ) -> None:
     api = MessagesApi([transport_error, message()])
 
-    with pytest.raises(ModelUnavailableError):
+    with pytest.raises(ModelUnavailableError) as raised:
         await choose(make_router(api))
 
     assert (len(api.requests), waits.slept) == (1, [])
+    assert isinstance(raised.value, ModelTimedOut) is isinstance(transport_error, httpx2.ReadTimeout)
 
 
 async def test_no_sdk_error_leaves_the_router(make_router: MakeRouter) -> None:

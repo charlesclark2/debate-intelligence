@@ -1,7 +1,9 @@
 # `domain_redirect` module
 
-A domain that exists only to send people somewhere else: `wfbdebate.org` and
-`www.wfbdebate.org` answer every request with a 301 to the same path on `wfbdebate.com`.
+A domain that exists only to send people somewhere else: every request to its names gets a 301 to
+the same path on `wfbdebate.com`. It was written for `wfbdebate.org` and `www.wfbdebate.org`, whose
+registration failed three times on 2026-09-20. The runbook below records no later success, and prod
+passes no redirect domains.
 Spec: [`v1-e36-t02-site-hosting`](../../../plan_specs/v1/e36-team-website/t02-site-hosting.yaml).
 Decision: [ADR-0012](../../../docs/adr/0012-web-hosting.md).
 Operator steps: [docs/runbooks/team-website.md](../../../docs/runbooks/team-website.md).

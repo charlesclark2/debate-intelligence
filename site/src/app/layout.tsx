@@ -9,7 +9,7 @@ import {
   loadGuardedContent,
   loadSiteSettings,
 } from '@/lib/content'
-import { debaterLoginNavigationItem } from '@/lib/feature-flags'
+import { debaterLoginLink } from '@/lib/feature-flags'
 import { consentGuardedContent, loadMediaConsent } from '@/lib/media-consent'
 import { enforcePublishingPolicy } from '@/lib/publishing-policy'
 import { resultsGuardedContent } from '@/lib/results'
@@ -73,16 +73,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   // The header carries the pages content/site.yaml names, in that order; the footer carries
   // everything else published. See buildNavigation in src/lib/content.ts.
   const { primary, utility } = buildNavigation()
-  const items = [...primary]
-  const debaterLogin = debaterLoginNavigationItem(settings.debaterLoginLabel)
-  if (debaterLogin) {
-    items.push(debaterLogin)
-  }
 
   return (
     <html lang="en">
       <body>
-        <SiteFrame items={items} strings={settings} utilityLinks={utility}>
+        <SiteFrame
+          debaterLogin={debaterLoginLink(settings.debaterLogin)}
+          items={primary}
+          strings={settings}
+          utilityLinks={utility}
+        >
           {children}
         </SiteFrame>
       </body>

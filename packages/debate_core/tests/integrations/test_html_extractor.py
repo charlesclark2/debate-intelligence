@@ -9,8 +9,11 @@ UnsupportedContentType for what is not HTML. Every sample is synthetic; nothing 
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from importlib.metadata import version
+from logging.handlers import QueueHandler
+from queue import SimpleQueue
 from typing import Final
 
 import pytest
@@ -306,3 +309,22 @@ def test_a_page_over_the_byte_limit_is_refused_before_it_is_parsed() -> None:
     assert TrafilaturaExtractor(max_bytes=len(body)).extract(fetched(body)).paragraphs
     with pytest.raises(DocumentTooLarge):
         TrafilaturaExtractor(max_bytes=len(body) - 1).extract(fetched(body))
+
+
+@pytest.mark.parametrize("body", [b"<html><body></body></html>", b"<p>Please wait a moment.</p>"])
+def test_a_page_with_nothing_to_read_puts_no_library_log_in_front_of_a_person(
+    body: bytes,
+) -> None:
+    """readability logs its own traceback for a page it finds nothing in (v1-e09-t70).
+
+    A handler on the root logger hears what a terminal shows. `caplog` hears more: pytest gives its handler
+    to every logger that does not propagate.
+    """
+    heard: SimpleQueue[logging.LogRecord] = SimpleQueue()
+    listener = QueueHandler(heard)
+    logging.getLogger().addHandler(listener)
+    try:
+        TrafilaturaExtractor().extract(fetched(body))
+    finally:
+        logging.getLogger().removeHandler(listener)
+    assert heard.empty()

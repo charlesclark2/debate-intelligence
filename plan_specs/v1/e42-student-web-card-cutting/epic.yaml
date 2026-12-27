@@ -344,6 +344,7 @@ spec:
       dependsOn:
       - t05
       - t11
+      - t19
       - ext-v1-e39-t10-pilot-smoke-and-review
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - ext-v1-e37-t20-a-page-on-students-and-ai
@@ -402,7 +403,7 @@ spec:
       dependsOn:
       - t08
       - ext-v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
-      - ext-v1-e09-t63-a-newer-models-cards-pass-for-students
+      - ext-v1-e09-t78-the-next-candidate-passes-for-students
       - t14
       - t13
       - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
@@ -480,14 +481,14 @@ spec:
       inputs:
         goalRef: v1-e09-t50-prods-settings-file-allows-the-claude-key
         specRef: plan_specs/v1/e09-v1-quality-pilot/t50-prods-settings-file-allows-the-claude-key.yaml
-    - id: ext-v1-e09-t63-a-newer-models-cards-pass-for-students
+    - id: ext-v1-e09-t78-the-next-candidate-passes-for-students
       kind: External
-      name: 'Prerequisite from E09: A newer model''s cuts and underlining pass the promotion gate, for students and for the coach in prod'
+      name: 'Prerequisite from E09: The next candidate for students'' cuts passes the promotion gate, under a rule of its own'
       description: >-
         Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
       inputs:
-        goalRef: v1-e09-t63-a-newer-models-cards-pass-for-students
-        specRef: plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml
+        goalRef: v1-e09-t78-the-next-candidate-passes-for-students
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t78-the-next-candidate-passes-for-students.yaml
     - id: ext-v1-e09-t67-prods-baseline-on-golden-set-version-3
       kind: External
       name: 'Prerequisite from E09: Prod''s baseline and event floors move to version 3 of the golden set'
@@ -560,7 +561,8 @@ spec:
       - ext-v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
       - t14
       - t15
-      - ext-v1-e09-t63-a-newer-models-cards-pass-for-students
+      - t17
+      - ext-v1-e09-t78-the-next-candidate-passes-for-students
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t13-the-coachs-prod-card-selection-moves-provider reports phase Succeeded
@@ -634,5 +636,88 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key
+    - id: t17
+      kind: Task
+      name: 'Cuts with a card type and cuts without one can each have their own models and settings in prod'
+      description: >-
+        Prod can move cuts with a card type to a newer state while cuts with no type keep
+        today's, and the gate checks each part against its own report.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t17-typed-and-untyped-cuts-hold-their-routes-apart.yaml
+        goalRef: v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart
+      dependsOn:
+      - t14
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart
+    - id: t18
+      kind: Task
+      name: 'The coach can choose to go past the coach''s own daily and hourly cutting limits, and never past the site''s money'
+      description: >-
+        On the page, the coach can choose to go past an account's daily and hourly limits for
+        one more cut, where the environment allows it, and each such cut is recorded.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml
+        goalRef: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      dependsOn:
+      - t04
+      - t14
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+    - id: t19
+      kind: Task
+      name: 'When a passage held up and only its cite could not be confirmed, the web says so'
+      description: >-
+        A cut whose passage matched its article but whose cite could not be confirmed ends with
+        a reason of its own, in true words.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml
+        goalRef: v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
+      dependsOn:
+      - t04
+      - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
+    - id: t20
+      kind: Task
+      name: 'Ten cuts asked for at once are tried with no paid call, and the limits are weighed'
+      description: >-
+        Ten web cuts asked for at once are tried with a made-up model, and the measured waits
+        lead to a proposal for the limits.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t20-ten-cuts-at-once-are-tried-with-no-paid-call.yaml
+        goalRef: v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call
+      dependsOn:
+      - t11
+      - t18
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call
 status:
   phase: Pending

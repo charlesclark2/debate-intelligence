@@ -188,6 +188,13 @@ class CutJobStoreContract:
             replace(DONE, passage=PassageCounts()),
             replace(DONE, passage=PassageCounts((MissingCount(TextKind.BOX, 3, 2_467),))),
             replace(DONE, passage=PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE)),
+            replace(DONE, passage=PassageCounts(may_be_only_an_abstract=True)),
+            replace(
+                DONE,
+                passage=PassageCounts(
+                    uncheckable=Uncheckable.PAGE_DOES_NOT_MATCH, may_be_only_an_abstract=True
+                ),
+            ),
             CutJobEnd(at=DONE.at, cost=CutCost(0), failure=CutFailure.NO_ARTICLE_FOUND),
             CutJobEnd(at=DONE.at, cost=UNKNOWN_COST, failure=CutFailure.TOOK_TOO_LONG),
         ],
@@ -196,6 +203,8 @@ class CutJobStoreContract:
             "done-nothing-missing",
             "done-text-missing",
             "done-not-checkable",
+            "done-from-a-short-text",
+            "done-from-a-short-text-and-not-checkable",
             "failed-free",
             "failed-unknown-cost",
         ],
@@ -333,6 +342,58 @@ class CutJobStoreContract:
         left = replace(left, held_until=CREATED_AT + LONGEST_JOB)
         assert (team, store.account_day(ACCOUNT, DAY)) == (left, left)
         assert accounts == {ACCOUNT}
+
+    @pytest.mark.parametrize(
+        ("sent_to", "end", "anthropics"),
+        [
+            (ModelCompany.ANTHROPIC, replace(DONE, anthropic_cost=CutCost(100_000)), 100_000),
+            (ModelCompany.ANTHROPIC, replace(DONE, anthropic_cost=CutCost(0)), 0),
+            (ModelCompany.ANTHROPIC, replace(DONE, cost=UNKNOWN_COST, anthropic_cost=UNKNOWN_COST), 750_000),
+            (ModelCompany.ANTHROPIC, CutJobEnd(DONE.at, CutCost(0), CutFailure.COULD_NOT_START), 0),
+            (ModelCompany.ANTHROPIC, None, 750_000),
+            (ModelCompany.AMAZON, replace(DONE, anthropic_cost=CutCost(0)), 0),
+            (ModelCompany.AMAZON, replace(DONE, cost=UNKNOWN_COST, anthropic_cost=CutCost(0)), 0),
+            (ModelCompany.AMAZON, None, 0),
+            (None, DONE, 0),
+        ],
+        ids=[
+            "known",
+            "ended-before-anthropic-was-asked",
+            "unknown",
+            "never-started",
+            "never-ended",
+            "on-bedrock",
+            "on-bedrock-unknown",
+            "on-bedrock-never-ended",
+            "from-before-the-company-was-kept",
+        ],
+    )
+    def test_a_tally_keeps_apart_what_anthropic_bills_for_cut_jobs(
+        self,
+        store: SwitchedCutJobStore,
+        sent_to: ModelCompany | None,
+        end: CutJobEnd | None,
+        anthropics: int,
+    ) -> None:
+        """A cost nobody knows is the whole reservation there too (`v1-e42-t14`)."""
+        job = reserve(store, a_cut_job(sent_to=sent_to))
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        if end is not None:
+            assert store.finish(job, claim_id="first", end=end)
+
+        assert store.team_day(DAY)[0].anthropic_microusd == anthropics
+        assert store.account_day(ACCOUNT, DAY).anthropic_microusd == anthropics
+
+    @pytest.mark.parametrize("cost", [CutCost(3_000), CutCost(0)], ids=["billed", "not-billed"])
+    def test_a_declined_cut_job_is_counted_whatever_it_cost(
+        self, store: SwitchedCutJobStore, cost: CutCost
+    ) -> None:
+        job = reserve(store, a_cut_job())
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert store.finish(job, claim_id="first", end=CutJobEnd(DONE.at, cost, CutFailure.MODEL_DECLINED))
+
+        for tally in (store.team_day(DAY)[0], store.account_day(ACCOUNT, DAY)):
+            assert (tally.cuts, tally.declined, tally.committed_microusd) == (1, 1, cost.microusd)
 
     def test_a_cut_job_counts_against_chicagos_day_and_month(self, store: SwitchedCutJobStore) -> None:
         new_year = datetime(2027, 1, 1, 6, tzinfo=UTC)

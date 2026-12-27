@@ -13,7 +13,7 @@ The answers are paragraph, sentence and word numbers only, written by hand, and 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any, Final
 
 from pydantic import BaseModel
@@ -65,10 +65,14 @@ class EveryPageRouter:
     `refuse` maps a 1-based `card.select` call number to the exception that call raises instead, so a
     test can have the third cut's first call refused by the budget guard. `prompts` keeps every
     structured call's prompt id, in the order the calls were made, and `selections` every `card.select`
-    prompt whole, its version and variables with it (v1-e09-t17).
+    prompt whole, its version and variables with it (v1-e09-t17). `tangential` holds the numbers of the
+    `card.select` calls whose answer says that its evidence does not support the need (v1-e09-t70).
     """
 
-    def __init__(self, *, refuse: dict[int, Exception] | None = None) -> None:
+    def __init__(
+        self, *, refuse: dict[int, Exception] | None = None, tangential: Collection[int] = ()
+    ) -> None:
+        self._tangential = frozenset(tangential)
         self._inner = ScriptedModelRouter()
         self._refuse = dict(refuse or {})
         self._selections = 0
@@ -89,7 +93,10 @@ class EveryPageRouter:
             refused = self._refuse.get(self._selections)
             if refused is not None:
                 raise refused
-            self._inner.enqueue(EVERY_PAGE_SELECTION)
+            tag = EVERY_PAGE_SELECTION["tag"]
+            if self._selections in self._tangential:
+                tag = {**tag, "need_alignment": "tangential"}
+            self._inner.enqueue({**EVERY_PAGE_SELECTION, "tag": tag})
         elif prompt.prompt_id == CARD_MARKUP_PROMPT_ID:
             self._inner.enqueue(EVERY_PAGE_MARKUP)
         # Enqueued and taken in one step, with nothing awaited between: no other cut's call can take it.

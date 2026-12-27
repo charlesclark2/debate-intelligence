@@ -135,6 +135,10 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
 so its role may append to the audit log. A student may delete a job, so the tub's role gains the two
 deletes with the code that uses them, in `v1-e42-t04`, and not before.
 
+*Amended 2026-12-26 (`v1-e42-t14`).* The worker's own provider keys are three: Anthropic's joins the two search
+providers'. The worker sends Anthropic the two card prompts, the second question about the underlining, and their
+repairs, and refuses any other call there. That needs no permission in AWS but the key's own parameter.
+
 *Amended by the PM, 2026-12-22 (ruling 4 on the same proposal).* The job table has one index, on `owner` and
 `created_at`, that holds keys only. The tub's role may query that index and not the table. `tub users remove`
 finds an account's jobs through the same index, but it runs as the coach's `TubAccounts` permission set, which
@@ -309,6 +313,11 @@ logging (policy 1.19 and 1.20). AWS's page says that under `none` it "doesn't wr
 to durable storage or share them with the model provider", with an exception for content its systems flag
 as child sexual abuse material.
 
+*Amended 2026-12-26 (`v1-e42-t14`, policy version 1.27).* When a routing file sends the card prompts to Anthropic, the
+sentence and the article's text go to Anthropic's own service for those calls, under the terms in
+[ADR-0023](0023-which-provider-runs-the-card-prompts-in-prod.md#amendment-2026-12-26-a-students-web-cut-may-leave-bedrock).
+Who asked is not sent there either.
+
 | Kept | For |
 |---|---|
 | The sentence or link, the card and its `.docx` | **7 days**, then no longer readable; erased by DynamoDB and S3 expiry within days after. Sooner if the student deletes the job |
@@ -342,6 +351,10 @@ cutting before then.
 **Failures are named in plain words:** no article found; the page could not be reached; the site does not
 allow automated reading; the article is behind a paywall; the article is too long; nothing in it supports
 the sentence; the words could not be confirmed; it took too long; a cap; cutting is off.
+
+*Added 2026-12-26 (`v1-e42-t14`):* the month's money at Anthropic is used up; card cutting is not set up, when Anthropic
+refuses our key or there is none. A tub that meets an outcome it does not know shows "something went wrong", and does not
+fail.
 
 ### (7) Models and prompts: prod's, in both environments
 
@@ -394,6 +407,12 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
    drafted from them. The gate also refuses a card report made with the whole-sentence step while prod runs without
    it, or the other way round. A report made as prod underlines clears that one ([the
    runbook](../runbooks/prompt-promotion.md#what-the-check-does), step 9).
+8. **Added 2026-12-26 (`v1-e42-t14`): the worker can now do what point 6 allows, and no route has moved.** It refuses to
+   start when the routing file sends anything off Bedrock but `card.select`, `card.markup` or `card.mark_again`, or sends
+   those to a provider other than Anthropic, so point 4's rule still holds for every other call. `card.mark_again` is the
+   underlining's second question, which the PM ruled in on 2026-12-26. The key's home is Parameter Store, stored by the coach
+   ([the runbook](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14)). Only a job with such a route reads it. A call that
+   fails there ends the job, and is never sent to another provider or model.
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

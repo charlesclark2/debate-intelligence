@@ -361,6 +361,26 @@ def test_a_cut_page_warns_of_missing_text_above_the_buttons_and_the_card_still_c
     assert cutting.world.browser.get(whole + "/copy").json() == warned, "the warning is on the page alone"
 
 
+def test_a_cut_page_says_a_card_may_be_from_an_abstract_and_an_older_record_says_nothing(
+    cutting: OpenCutting,
+) -> None:
+    said = (
+        "This card was cut from a short text on the article's page, which may be only its abstract. The "
+        "whole article is in a PDF."
+    )
+
+    path = finished(cutting, passage=PassageCounts(may_be_only_an_abstract=True))
+
+    page = markup(cutting, path)
+    assert said in words(page)
+    assert page.index("data-tub-short-text") < page.index("data-tub-copy=")
+    assert "abstract" not in cutting.world.browser.get(path + "/copy").text
+    for older in (PassageCounts(), None):
+        assert "data-tub-short-text" not in markup(
+            cutting, finished(OpenCutting(cutting.world), passage=older)
+        )
+
+
 def test_a_cut_page_has_no_warning_for_a_card_that_lacks_nothing(cutting: OpenCutting) -> None:
     page = markup(cutting, finished(cutting, passage=PassageCounts()))
 

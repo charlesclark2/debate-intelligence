@@ -17,6 +17,8 @@ spec:
   # Filed by the PM, 2026-12-25, from the coach's decision of 2026-12-25: track the spending, and
   # keep it at or under $400 a month in total. The PM reads "total" as all of the platform: model
   # calls in dev and prod, through Bedrock and the Claude API, and the AWS bill.
+  # Succeeded by the PM, 2026-12-27: the budgets and the first month's reading are recorded in the
+  # session report, under After the merge.
   description: >-
     **The split adds up to $400.** Dev's models get $250 a month with a $30 daily backstop.
     Prod's get $100 a month and keep $10 a day. $50 is kept for hosting on AWS. The
@@ -173,7 +175,7 @@ spec:
         --aws`. The report says whether hosting is inside $50 and whether billed and logged
         model spend agree, with no billed amount (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

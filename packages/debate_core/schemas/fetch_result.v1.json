@@ -430,6 +430,12 @@
           ],
           "default": null,
           "description": "The thresholds the truncation heuristic used, when it ran."
+        },
+        "article_in_pdf": {
+          "default": false,
+          "description": "The page shows or declares a PDF of its article and has too little other text to be one (v1-e09-t70); absent when that did not decide.",
+          "title": "Article In Pdf",
+          "type": "boolean"
         }
       },
       "title": "AccessEvidence",

@@ -1,0 +1,119 @@
+# TASK v1-e43-t02-each-find-reports-its-stages - Each find reports how many articles it found, opened, was refused and cut, with time and cost
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t02-each-find-reports-its-stages
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "Each find reports how many articles it found, opened, was refused and cut, with time and cost"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** A find's report names
+    each article it tried and what became of it. Nothing adds these up across finds or says how
+    long each stage took. So nobody can say how often a sentence reaches a full article, or what
+    a usable card costs.
+    **What is built.** For `find`, `search --auto-cut` and the web's cut: how many articles were
+    found, tried, opened in full, closed, refused and for which kind of reason, cut and
+    verified, and the seconds and dollars of each stage. The stages add up to the articles
+    tried. One command adds the figures of many reports.
+    **The web's cut** keeps the counts where the proposal says. A field an older tub cannot read
+    would break a student's page, so any new field comes with the order of the deploys and a
+    test.
+    **It takes over v1-e04-t07,** which would have measured page access apart. So for the test
+    sentences the record also gives the PDFs refused as unreadable, the pages whose markup was
+    refused, how often the second way of reading a page was used, and a check by hand of every
+    page called paywalled or blocked, free articles on metered sites included. That task's count
+    of words joined at a line's end is v1-e09-t53's now.
+    **Then one run.** The operator runs the test sentences once in dev, for at most $2, and the
+    figures go to docs/data as the baseline.
+    **Order.** It changes the automatic cut's code, so it starts after v1-e09-t70 and v1-e09-t73
+    are on dev.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - scripts
+      - tests/scripts
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A sentence, a link, a title or a name in a log or a committed record"
+      - "A page behind a paywall, a login, a robots rule or a challenge opened"
+      - "A cut's result, order or limit changed"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t01-a-test-set-of-real-finds
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t73-passages-far-apart-are-asked-for-once-more
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the stages, where each count is kept, what the web's record gains,
+        and the cost of the one run, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        On made-up finds that cover every ending, the counts add up to the articles tried and
+        the seconds and dollars to the command's own, by tests shown failing first.
+    - id: ac3
+      description: >-
+        No sentence, link, title or name is in a log or in the added figures, by test, and an
+        older record still opens.
+    - id: ac4
+      description: >-
+        The run on the test sentences and the hand check are recorded in docs/data as counts,
+        with the middle and the slowest tenth of the times (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t02-each-find-reports-its-stages-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A find's report counts what happened to its articles at each stage, with the seconds and the
+    dollars, so it can be seen where finds fail.
+  goalRef:
+    name: v1-e43-t02-each-find-reports-its-stages
+  graph:
+    nodes:
+      - id: each-find-reports-its-stages
+        kind: Task
+        name: Find stages
+        description: >-
+          A find's report counts what happened to its articles at each stage, with the seconds
+          and the dollars, so it can be seen where finds fail.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Find stages checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, batch or find]
+status:
+  phase: Pending

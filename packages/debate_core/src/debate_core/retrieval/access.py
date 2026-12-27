@@ -43,16 +43,18 @@ Any other response without a whole document is ERROR: no response at all, a 1xx 
 the first that answers decides:
 
 1. A challenge marker (headers, and the page when it is HTML): BLOCKED.
-2. Bytes no extractor reads (:func:`~debate_core.retrieval.extraction.document_kind`): UNSUPPORTED_TYPE.
-3. The extractor's :class:`~debate_core.retrieval.extraction.PaywallMarkerFound` (schema.org
+2. No bytes, or only spaces (`v1-e09-t70`): ERROR. The site accepted the request and sent no document, as
+   some do while they check for a robot. Only a marker says that is what happened.
+3. Bytes no extractor reads (:func:`~debate_core.retrieval.extraction.document_kind`): UNSUPPORTED_TYPE.
+4. The extractor's :class:`~debate_core.retrieval.extraction.PaywallMarkerFound` (schema.org
    `isAccessibleForFree: false`, which t04 reads and refuses on): PAYWALLED.
-4. A paywall marker in an HTML page: PAYWALLED.
-5. Any other extraction refusal: UNSUPPORTED_TYPE for `UnsupportedContentType` and for
+5. A paywall marker in an HTML page: PAYWALLED.
+6. Any other extraction refusal: UNSUPPORTED_TYPE for `UnsupportedContentType` and for
    `EncryptedDocument` (PM ruling, 2026-10-25), ERROR for
    `DocumentTooLarge`, `TooManyPages`, `UnreadableDocument` and any refusal not listed.
-6. No extraction at all: ERROR, since nothing says the text is complete.
-7. The truncation heuristic (below): PAYWALLED or ERROR.
-8. Otherwise ACCESSIBLE.
+7. No extraction at all: ERROR, since nothing says the text is complete.
+8. The truncation heuristic (below): PAYWALLED or ERROR.
+9. Otherwise ACCESSIBLE.
 
 ## Markers
 
@@ -78,8 +80,12 @@ value that is not a positive whole number is no declaration. Then:
 
 * with a declared length, fewer extracted words than `truncation_ratio` times that length is
   PAYWALLED: the page says there is more than it gave;
+* a page that shows or declares its article as a PDF (`v1-e09-t70`) is ERROR when fewer than
+  `minimum_characters` of its text are anything but the site's words on opening one, and the reason says
+  to give the PDF's own link. The minimum is the same for every page; what counts toward it is not;
 * with or without one, fewer extracted characters than `minimum_characters` is ERROR: too little
-  text to be an article, and nothing on the page to say why. t04's empty extraction (no paragraphs,
+  text to be an article, and nothing on the page to say why, so the reason says what to do and
+  guesses at no cause. t04's empty extraction (no paragraphs,
   0 characters, `fallback_used`) lands here, or on the first rule when a length is declared.
 
 With no declared length the minimum is the only test of length, and a page passes it only with no
@@ -128,6 +134,7 @@ from debate_core.retrieval.fetch_types import (
 from debate_core.retrieval.json_ld import json_ld_nodes
 
 __all__ = [
+    "ARTICLE_IN_PDF_REASON",
     "EXTRACTOR_MARKER_ID",
     "PAYWALL_RULES_FILE",
     "AccessClassifier",
@@ -331,6 +338,14 @@ class AccessEvidence(DomainModel):
     thresholds: AccessThresholds | None = Field(
         default=None, description="The thresholds the truncation heuristic used, when it ran."
     )
+    article_in_pdf: bool = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        description=(
+            "The page shows or declares a PDF of its article and has too little other text to be one "
+            "(v1-e09-t70); absent when that did not decide."
+        ),
+    )
 
 
 class AccessDecision(DomainModel):
@@ -383,6 +398,15 @@ _STATUS_REASONS: Final = {
     451: "The server withholds the document for legal reasons (451)",
 }
 _NO_CONTENT: Final = frozenset({204, 205})
+ARTICLE_IN_PDF_REASON: Final = (
+    "This page shows its article as a PDF, so there is no article text here to cut. Open the PDF and run "
+    "`cut` again with the PDF's own link."
+)
+"""The PM's words for the coach's commands (v1-e09-t70). The web has its own."""
+_NO_DOCUMENT: Final = (
+    "The site accepted the request but sent no document. Open the link in a browser and paste the text, or "
+    "try again later"
+)
 _PARTIAL_CONTENT: Final = 206
 
 _WORD_COUNT: Final = re.compile(r"\d{1,3}(?:,\d{3})+|\d+")
@@ -479,6 +503,8 @@ class AccessClassifier:
             return self._marked(
                 MarkerCategory.CHALLENGE, challenge, evidence, "A bot challenge was served, with"
             )
+        if not fetched.body.strip():
+            return self._decision(AccessStatus.ERROR, _NO_DOCUMENT, evidence.evolve(extracted_characters=0))
         if unsupported is not None:
             return self._decision(AccessStatus.UNSUPPORTED_TYPE, _sentence(str(unsupported)), evidence)
         if isinstance(extraction, ExtractionError):
@@ -506,10 +532,14 @@ class AccessClassifier:
                 "The document was not extracted, so nothing shows its text is complete",
                 evidence,
             )
-        return self._truncation(extraction, page, evidence)
+        return self._truncation(extraction, page, evidence, kind)
 
     def _truncation(
-        self, content: ExtractedContent, page: _PageSignals, evidence: AccessEvidence
+        self,
+        content: ExtractedContent,
+        page: _PageSignals,
+        evidence: AccessEvidence,
+        kind: DocumentKind | None,
     ) -> AccessDecision:
         thresholds = self._thresholds
         words = len(content.text.split())
@@ -529,11 +559,19 @@ class AccessClassifier:
                 f"{thresholds.truncation_ratio:.0%} of them: the rest is withheld",
                 evidence,
             )
+        pdf = content.article_pdf
+        if pdf is not None and pdf.characters_beside_it < thresholds.minimum_characters:
+            return self._decision(
+                AccessStatus.ERROR, ARTICLE_IN_PDF_REASON, evidence.evolve(article_in_pdf=True)
+            )
         if characters < thresholds.minimum_characters:
+            under = f"under the {thresholds.minimum_characters}-character minimum for an article"
             return self._decision(
                 AccessStatus.ERROR,
-                f"Only {characters} characters were extracted, under the {thresholds.minimum_characters}-"
-                "character minimum for an article",
+                f"The site sent a page with almost no text: {characters} characters, {under}. Open the link "
+                "in a browser, and paste the text or give the PDF's link"
+                if kind is DocumentKind.HTML
+                else f"Only {characters} characters were extracted, {under}",
                 evidence,
             )
         of_declared = f" of {declared[0]} declared" if declared else ""

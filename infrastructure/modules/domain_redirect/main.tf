@@ -1,9 +1,10 @@
 # A domain that exists only to send people somewhere else.
 #
-# wfbdebate.org and www.wfbdebate.org were registered alongside wfbdebate.com so that neither
-# spelling reaches a stranger's site. They are not a second copy of the website: every request to
-# them is answered with a 301 to the same path on wfbdebate.com, so there is one address in
-# search results, one address on a flyer, and one place content actually lives.
+# It was written for wfbdebate.org and www.wfbdebate.org, and prod does not use it: registering
+# wfbdebate.org failed three times on 2026-09-20, and docs/runbooks/team-website.md records no
+# later success. Were such names in hand, they would not be a second copy of the website: every
+# request to them is answered with a 301 to the same path on wfbdebate.com, so there is one
+# address in search results, one address on a flyer, and one place content actually lives.
 #
 # Decision: ADR-0012. Spec: v1-e36-t02-site-hosting.
 #

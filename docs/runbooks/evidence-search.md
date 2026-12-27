@@ -2410,7 +2410,7 @@ fetch ceiling, in proportion.
 ## The landscape pages
 
 `v1-e39-t17`, under data-use policy 1.16 and the E39 gate's item 11. A signed-in member, student or
-coach, opens **Landscape** in the header and reads each caselist's newest landscape report and its
+coach, opens **Landscape** in the menu and reads each caselist's newest landscape report and its
 school view, rendered on the server from the bundle's own `report.md` and `schools.md`.
 
 - **What it reads.** At most every five minutes, before answering, an environment lists
@@ -2489,7 +2489,7 @@ Success looks like four lines ending `302 private, no-store`.
 
 Then signed in as the coach, in a browser on `https://tub.dev.wfbdebate.com/`:
 
-1. **Landscape** in the header lists `hspolicy26` with its newest snapshot's date, a link to
+1. **Landscape** in the menu lists `hspolicy26` with its newest snapshot's date, a link to
    the report and one to positions by school.
 2. **The report** shows its title, its header and one contents list (`Affirmative`, `Negative`,
    `Neither side` with their sections, once the bundle is in `v1-e32-t20`'s shape). Each part's link

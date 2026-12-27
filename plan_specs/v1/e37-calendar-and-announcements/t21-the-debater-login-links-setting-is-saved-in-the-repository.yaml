@@ -1,0 +1,119 @@
+# TASK v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository - The Debater login link's setting is saved in the repository, and a command can still override it
+# Epic: E37 — Calendar & Announcements (Coach-Editable) | Release: v1.6 (Public team website) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.6
+    debate/epic: v1-e37-calendar-and-announcements
+  annotations:
+    debate/title: "The Debater login link's setting is saved in the repository, and a command can still override it"
+spec:
+  # Filed by the PM, 2026-12-27, from the review of v1-e37-t19.
+  description: >-
+    v1-e37-t19 puts the Debater login link in the footer of a build whose SITE_DEBATER_LOGIN is
+    on. That setting belongs to one deploy and is saved nowhere. So once the link is on, any
+    later prod deploy run without it takes the link off the live site. The coach's guide gives
+    the plain command in step 8 of "Publish a change", and that is the command most later
+    deploys will use.
+    **The switch.** One true or false value in `site/content/site.yaml`, beside the link's words
+    and addresses, false until the coach turns it on. The file's own check refuses any other
+    value. A comment beside it says in plain words what it does and when it may be changed.
+    **The command still wins, both ways.** With SITE_DEBATER_LOGIN unset, a build follows the
+    file. With it `on` or `off`, the build follows the command, whatever the file says. So
+    neither the first day nor taking the link off in a hurry waits for a merge. The deploy
+    script passes the setting on only when it is set, goes on refusing any other word, and says
+    as it starts and as it ends whether the link is on and whether the file or the command
+    decided that. When the two differ it says so, because the next plain deploy will follow the
+    file.
+    **The documents.** The runbook's section "The Debater login link" turns the link on with the
+    command on the day and then saves the switch in a small change. It no longer asks for the
+    setting in front of every later deploy. To take the link off for good, both steps are
+    needed, and it says that. The coach's guide keeps its plain command and gains one line on
+    what the last line of the deploy says about the link. `site/README.md` says that the deploy
+    blocks refuse a leftover `SITE_` variable. v1-e37-t19's session found no such check, so this
+    task looks and corrects the sentence if that is so.
+    **When.** After v1-e37-t19, and before the first prod deploy that follows the link going on.
+    No student's first day waits for it: until it lands, the command carries the setting, as the
+    runbook says. Turning the switch on is the coach's step, on or after the day of the first
+    grant, and not this task's.
+  priority: 2
+  constraints:
+    packages:
+      - site/content
+      - site/src
+      - site/tests
+      - site/README.md
+      - scripts
+      - tests/scripts
+      - docs/runbooks
+      - docs/guides
+    forbidden:
+      - "The switch set to true by this task"
+      - "The link's words, addresses or place in the footer changed"
+      - "The command's setting made weaker than the file's"
+      - "A page's text or a policy changed"
+  context:
+    - kind: TaskRef
+      name: v1-e37-t19-a-debater-login-link-in-the-footer
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With SITE_DEBATER_LOGIN unset, a build has the link in every page's footer when the
+        switch is true and nowhere in the export when it is false, by tests shown failing first.
+    - id: ac2
+      description: >-
+        `on` and `off` on the command each win over either value of the switch, and any other
+        word or switch value is refused, by tests.
+    - id: ac3
+      description: >-
+        The deploy script says whether the link is on and which of the two decided, and says
+        when they differ, by tests.
+    - id: ac4
+      description: >-
+        The switch is false when this task merges, and changing it to true needs no test edited,
+        by a run of the site's tests and export checks with each value.
+    - id: ac5
+      description: >-
+        The runbook, the coach's guide and `site/README.md` say what the deploy now does.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.6
+    debate/epic: v1-e37-calendar-and-announcements
+spec:
+  description: >-
+    A switch in the site's settings file says whether the footer has the Debater login link, and
+    SITE_DEBATER_LOGIN on a command still wins, on or off.
+  goalRef:
+    name: v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository
+  graph:
+    nodes:
+      - id: the-link-setting-is-saved
+        kind: Task
+        name: Saved link setting
+        description: >-
+          A switch in the site's settings file says whether the footer has the Debater login
+          link, and SITE_DEBATER_LOGIN on a command still wins, on or off.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Saved link setting checks pass
+            command: uv
+            args: [run, pytest, tests/scripts/test_site_deploy.py]
+status:
+  phase: Pending

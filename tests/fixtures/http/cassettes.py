@@ -32,6 +32,7 @@ __all__ = [
     "UnrecordedRequest",
     "cassette_names",
     "load_cassette",
+    "transport_with_page",
 ]
 
 CASSETTE_DIRECTORY: Final = Path(__file__).parent / "cassettes"
@@ -131,3 +132,23 @@ class ReplayTransport(httpx.AsyncBaseTransport):
         return httpx.Response(
             answer.status_code, headers=list(answer.headers), content=answer.body, request=request
         )
+
+
+def transport_with_page(url: str, body: bytes, *, status_code: int = 200) -> ReplayTransport:
+    """Every committed cassette, and `body` as the web page at `url`: a test's own made-up page.
+
+    A host no cassette holds has no robots.txt. One that a cassette holds keeps its own.
+    """
+    robots = str(httpx.URL(url).copy_with(raw_path=b"/robots.txt"))
+    page = (("content-type", "text/html; charset=utf-8"),)
+
+    def made_up(*interactions: Interaction) -> Cassette:
+        return Cassette("made-up", "made-up", url, "the test's own page", interactions)
+
+    return ReplayTransport(
+        [
+            made_up(Interaction("GET", robots, 404, (), b"", None)),
+            *map(load_cassette, cassette_names()),
+            made_up(Interaction("GET", url, status_code, page, body, None)),
+        ]
+    )

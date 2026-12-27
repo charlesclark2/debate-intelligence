@@ -45,12 +45,18 @@ class HandLog:
 class HandTallies:
     by_day: dict[date, int]
     """Microdollars committed, by day."""
+    anthropics: int = 0
+    """How many of each day's are Anthropic's to bill."""
 
     def account_day(self, account: str, day: date) -> Tally:
         raise AssertionError("the month is the team's, whoever asked for the cuts")
 
     def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
-        return Tally(cuts=1, committed_microusd=self.by_day.get(day, 0)), frozenset({"someone"})
+        spent = self.by_day.get(day, 0)
+        return (
+            Tally(cuts=1, committed_microusd=spent, anthropic_microusd=self.anthropics if spent else 0),
+            frozenset({"someone"}),
+        )
 
 
 @dataclass
@@ -115,6 +121,19 @@ def test_what_we_logged_counts_when_aws_has_billed_less_so_far() -> None:
 
     assert month.billed_above_logged_usd == 0.0
     assert month.total_usd == 139.0
+
+
+def test_what_anthropic_bills_for_web_cuts_hides_no_aws_charge() -> None:
+    """Left in the comparison, its $3 would cover $3 AWS charged above what we logged."""
+    days = {date(2026, 12, 1): 2_000_000, date(2026, 12, 10): 1_500_000}
+
+    month = service(web_prod=lambda: HandTallies(days, anthropics=1_500_000)).so_far()
+
+    assert [part.anthropic_usd for part in month.web_cuts] == [0.0, 3.0]
+    assert month.web_cuts[1].read == 3.5, "whoever bills it, it is the web's share"
+    # Bedrock 40 + 20 and web cuts 0.5 + 0.5, so $9 of AWS's $70 is new.
+    assert (month.logged_on_aws_usd, month.billed_above_logged_usd) == (61.0, 9.0)
+    assert month.total_usd == 148.0
 
 
 def expired() -> HandTallies:

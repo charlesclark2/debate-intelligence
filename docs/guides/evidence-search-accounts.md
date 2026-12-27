@@ -46,9 +46,9 @@ If at step 4 you chose **email** instead, the search then asks you to set up the
 as well, on its own *Set up your authenticator app* page; that is expected. Scan its QR code the
 same way and enter a code. Email codes are only a backup; your account needs the app first.
 
-**On a shared Chromebook, sign out when you finish**: the *Sign out* button at the top of every page.
-The search also signs you out on its own after an hour without using it, and twelve hours after you
-signed in.
+**On a shared Chromebook, sign out when you finish**: the *Sign out* button is in the menu on every
+page. The search also signs you out on its own after an hour without using it, and twelve hours after
+you signed in.
 
 ### Choosing an authenticator app
 
@@ -70,7 +70,7 @@ authenticator app shows for the team evidence search.
 You can add an email address as a second way to get a sign-in code, for a day your phone is not with
 you. It is optional. The search uses it only to send you codes.
 
-1. Sign in and open **Your account** (the link at the top of the page).
+1. Sign in and open **Your account** (in the menu).
 2. Under *Backup email*, enter your address and choose **Send a code**.
 3. Enter the six-digit code from the email and choose **Confirm**.
 

@@ -65,6 +65,7 @@ from debate_core.application.cut_jobs.spending import (
     Tally,
     job_day,
     job_month,
+    reserved_at_anthropic,
     settlement_of,
     submission_hour,
     team_refusal,
@@ -299,7 +300,7 @@ class DynamoDbCutJobStore:
             {
                 "Update": self._reserved(
                     _account_day_key(job.owner, job_day(job.created_at)),
-                    until,
+                    job,
                     limit_microusd=caps.account_day_microusd,
                     most_cuts=caps.account_day_cuts,
                 )
@@ -307,14 +308,14 @@ class DynamoDbCutJobStore:
             {
                 "Update": self._reserved(
                     _team_day_key(job_day(job.created_at)),
-                    until,
+                    job,
                     limit_microusd=caps.team_day_microusd,
                     account=job.owner,
                 )
             },
             {
                 "Update": self._reserved(
-                    _team_month_key(job.created_at), until, limit_microusd=caps.team_month_microusd
+                    _team_month_key(job.created_at), job, limit_microusd=caps.team_month_microusd
                 )
             },
         ]
@@ -363,13 +364,14 @@ class DynamoDbCutJobStore:
     def _reserved(
         self,
         key: Mapping[str, Any],
-        until: datetime,
+        job: CutJob,
         *,
         limit_microusd: int,
         most_cuts: int | None = None,
         account: str | None = None,
     ) -> dict[str, Any]:
-        """One tally with one more whole reservation on it, if that stays within its limits."""
+        """One tally with `job`'s whole reservation on it, if that stays within its limits."""
+        until = job.created_at + LONGEST_JOB
         room = "(attribute_not_exists(committed) OR committed <= :room)"
         added = "cuts :one, committed :whole, held :whole, at_full_price :one"
         values: dict[str, Any] = {
@@ -385,6 +387,10 @@ class DynamoDbCutJobStore:
         if account is not None:
             added += ", accounts :account"
             values[":account"] = {"SS": [account]}
+        at_anthropic = reserved_at_anthropic(job.sent_to)
+        if at_anthropic:
+            added += ", anthropic :anthropic"
+            values[":anthropic"] = {"N": str(at_anthropic)}
         return {
             "TableName": self._table,
             "Key": key,
@@ -543,8 +549,9 @@ class DynamoDbCutJobStore:
             "ConditionExpression": "held_by = :job",
             "ExpressionAttributeValues": {":over": _moment(end.at), ":job": {"S": job.job_id}},
         }
+        settlement = settlement_of(end, job.sent_to)
         settled = [
-            {"Update": self._settled(key, settlement_of(end)) | {"TableName": self._table}}
+            {"Update": self._settled(key, settlement) | {"TableName": self._table}}
             for key in (
                 _account_day_key(job.owner, job_day(job.created_at)),
                 _team_day_key(job_day(job.created_at)),
@@ -562,12 +569,17 @@ class DynamoDbCutJobStore:
     def _settled(key: Mapping[str, Any], settlement: Settlement) -> dict[str, Any]:
         return {
             "Key": key,
-            "UpdateExpression": "ADD cuts :cuts, committed :committed, held :held, at_full_price :full",
+            "UpdateExpression": (
+                "ADD cuts :cuts, committed :committed, held :held, at_full_price :full, "
+                "declined :declined, anthropic :anthropic"
+            ),
             "ExpressionAttributeValues": {
                 ":cuts": {"N": str(settlement.cuts)},
                 ":committed": {"N": str(settlement.committed_microusd)},
                 ":held": {"N": str(-RESERVED_MICROUSD)},
                 ":full": {"N": str(settlement.at_full_price)},
+                ":declined": {"N": str(settlement.declined)},
+                ":anthropic": {"N": str(settlement.anthropic_microusd)},
             },
         }
 
@@ -659,6 +671,8 @@ def _tally_of(item: _Item) -> Tally:
         held_microusd=number("held"),
         at_full_price=number("at_full_price"),
         held_until=(_moment_of(item["held_until"]) if "held_until" in item else None),
+        declined=number("declined"),
+        anthropic_microusd=number("anthropic"),
     )
 
 
@@ -714,22 +728,27 @@ def _end_attributes(end: CutJobEnd) -> dict[str, Any]:
 
 def _passage_attribute(passage: PassageCounts) -> dict[str, Any]:
     """Kinds and counts of what the card's passage goes past, by kind. No word of a page is in it."""
+    short = {"may_be_only_an_abstract": {"BOOL": True}} if passage.may_be_only_an_abstract else {}
     if passage.uncheckable is not None:
-        return {"M": {"uncheckable": {"S": passage.uncheckable.value}}}
+        return {"M": {"uncheckable": {"S": passage.uncheckable.value}, **short}}
     counts = {
         one.kind.value: {"M": {"pieces": {"N": str(one.pieces)}, "characters": {"N": str(one.characters)}}}
         for one in passage.missing
     }
-    return {"M": {"missing": {"M": counts}}}
+    return {"M": {"missing": {"M": counts}, **short}}
 
 
 def _passage_of(item: _Item) -> PassageCounts | None:
-    """None when the job made no card, or its record is older than the check (v1-e09-t44)."""
+    """None when the job made no card, or its record is older than the check (v1-e09-t44).
+
+    `may_be_only_an_abstract` is written only when it is so, and a record older than it (v1-e09-t70) has none.
+    """
     if "passage_check" not in item:
         return None
     kept = item["passage_check"]["M"]
+    short = "may_be_only_an_abstract" in kept
     if "uncheckable" in kept:
-        return PassageCounts(uncheckable=Uncheckable(kept["uncheckable"]["S"]))
+        return PassageCounts(uncheckable=Uncheckable(kept["uncheckable"]["S"]), may_be_only_an_abstract=short)
     missing = kept["missing"]["M"]
     return PassageCounts(
         tuple(
@@ -740,8 +759,19 @@ def _passage_of(item: _Item) -> PassageCounts | None:
             )
             for kind in TextKind
             if kind.value in missing
-        )
+        ),
+        may_be_only_an_abstract=short,
     )
+
+
+def _failure_of(code: str) -> CutFailure:
+    """`code` as this build knows it. The worker may be newer than the tub, and a code the tub refused to
+    read would take the student's whole page with it, so one it does not know is our own error."""
+    try:
+        return CutFailure(code)
+    except ValueError:
+        logger.warning("a cut job ended with a code this build does not know")
+        return CutFailure.INTERNAL_ERROR
 
 
 def _job_of(item: _Item) -> CutJob:
@@ -773,7 +803,7 @@ def _job_of(item: _Item) -> CutJob:
         claim_id=text("claim_id"),
         started_at=moment("started_at"),
         finished_at=moment("finished_at"),
-        failure=CutFailure(failure) if failure is not None else None,
+        failure=_failure_of(failure) if failure is not None else None,
         cost=cost,
         passage=_passage_of(item),
         sent_to=ModelCompany(sent_to) if sent_to is not None else None,

@@ -14,7 +14,7 @@ so the corpus reuses the invented samples that `v1-e04-t03` ([`../access/`](../a
 `v1-e04-t04` ([`../extraction/`](../extraction/README.md)) wrote by hand, each served at an invented
 address under an `example` domain as the response it imitates. No source or recording date exists to
 record, so the table says how each cassette was made instead. How the pipeline behaves on real pages
-is measured in place by `v1-e04-t07` and never committed.
+is measured in place by `v1-e43-t02` and never committed.
 
 | Cassette | Kind | Served as | Made from | Expected |
 |---|---|---|---|---|

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { InstagramLinkSettings } from '@/lib/content'
+import type { DebaterLoginLink } from '@/lib/feature-flags'
 
 import { MAIN_CONTENT_ID } from './landmark-ids'
 import type { NavigationItem } from './SiteNav'
@@ -29,11 +30,14 @@ export interface SiteFrameStrings {
  */
 export function SiteFrame({
   children,
+  debaterLogin = null,
   items,
   strings,
   utilityLinks = [],
 }: {
   children: ReactNode
+  /** The footer's link to the tub, or null in a build without it, which is the default. */
+  debaterLogin?: DebaterLoginLink | null
   items: NavigationItem[]
   strings: SiteFrameStrings
   /** The footer's links: the published pages the header navigation does not carry. */
@@ -52,6 +56,7 @@ export function SiteFrame({
         {children}
       </main>
       <SiteFooter
+        debaterLogin={debaterLogin}
         instagram={strings.instagram}
         navigationLabel={strings.footerNavigationLabel}
         note={strings.footerNote}

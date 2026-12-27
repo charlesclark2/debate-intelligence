@@ -131,10 +131,32 @@ def test_every_way_a_cut_job_fails_has_a_sentence_a_student_can_read() -> None:
         assert "$" not in message
 
 
-def test_a_request_the_ai_declined_has_a_message_of_its_own() -> None:
-    assert failure_message(CutFailure.MODEL_DECLINED) == (
-        "The AI declined this request. Try another article or sentence, or ask your coach."
-    )
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        (
+            CutFailure.MODEL_DECLINED,
+            "The AI declined this request. Try another article or sentence, or ask your coach.",
+        ),
+        (
+            CutFailure.ARTICLE_IN_PDF,
+            "The article on this page is inside a PDF. Try the PDF's own link, or pick another article.",
+        ),
+        (
+            CutFailure.ARTICLE_DOES_NOT_SUPPORT,
+            "This article does not support your sentence. Reword the sentence, or try another article.",
+        ),
+        (
+            CutFailure.MODEL_LIMIT_REACHED,
+            "Card cutting has used up this month's money. Tell your coach.",
+        ),
+        (CutFailure.MODEL_NOT_SET_UP, "Card cutting is not set up right now. Tell your coach."),
+    ],
+)
+def test_a_failure_the_student_can_act_on_has_the_words_that_were_approved(
+    failure: CutFailure, message: str
+) -> None:
+    assert failure_message(failure) == message
 
 
 def test_a_cut_jobs_repr_leaves_out_what_the_student_typed() -> None:

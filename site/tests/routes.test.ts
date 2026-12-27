@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { generateStaticParams } from '@/app/[slug]/page'
 import sitemap from '@/app/sitemap'
-import { COMPOSED_SLUGS, HOME_SLUG, loadPages, loadRoutedPages } from '@/lib/content'
+import { COMPOSED_SLUGS, HOME_SLUG, loadPages, loadRoutedPages, loadSiteSettings } from '@/lib/content'
 
 /**
  * The core pages parents need (v1-e36-t04 acceptance criterion 1, the tournament schedule from
@@ -53,9 +53,11 @@ describe('the core pages exist as content', () => {
   })
 
   // The navigation is a single row from --breakpoint-nav up. "Accessibility", at 13 characters,
-  // is the longest label that still fits beside the lockup on a 360px phone once the menu opens.
-  it('gives each page a navigation label short enough for the nav bar', () => {
-    for (const page of pages) {
+  // is the longest label that still fits beside the lockup on a 360px phone once the menu opens. The
+  // footer's list wraps, so a page only the footer carries may have a longer one (v1-e37-t20).
+  it('gives each page in the header a navigation label short enough for the nav bar', () => {
+    const inHeader = new Set(loadSiteSettings().primaryNavigation)
+    for (const page of pages.filter(({ slug }) => inHeader.has(slug))) {
       expect(page.navLabel.length, `${page.filePath} navLabel`).toBeLessThanOrEqual(13)
     }
   })

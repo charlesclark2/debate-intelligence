@@ -699,7 +699,8 @@ changed in between: go back to the plan. Never `-target`, and never edit the bud
 
 **The budgets' first reading, the next day.** AWS Budgets recalculates a budget's spend a few times a
 day, so read it the day after the apply, not on the first of a month (this month has no billed day
-yet), and not before this month has a billed model call. The block reads all four budgets' limits and the
+yet), and not before this month has a billed model call. The block reads the limit of every budget whose name
+starts with `debate-` (six: the four here and the two tubs', from [evidence-search.md](evidence-search.md)) and the
 account budget's notices, then the model budget's limit, actual and forecast spend and four notices, then Cost Explorer's total for the same month under the same
 filter (the same four services AND the same four usage types). It reads the account id into a shell
 variable and never prints it.
@@ -708,7 +709,7 @@ variable and never prints it.
 Where: any terminal on your Mac
 ```bash
 ACCOUNT_ID=$(aws sts get-caller-identity --profile debate-admin --query Account --output text)
-echo "== all four budgets: name and limit (USD)"
+echo "== every debate budget: name and limit (USD)"
 aws budgets describe-budgets --profile debate-admin --account-id "$ACCOUNT_ID" --query 'Budgets[?starts_with(BudgetName, `debate-`)].[BudgetName, BudgetLimit.Amount]' --output text | sort
 echo "== the account budget's notices"
 aws budgets describe-notifications-for-budget --profile debate-admin --account-id "$ACCOUNT_ID" --budget-name debate-shared-account-monthly --query 'Notifications[].[NotificationType, ComparisonOperator, Threshold, ThresholdType]' --output text | sort
@@ -720,7 +721,7 @@ echo "== Cost Explorer, this month so far, under the budget's filter (USD)"
 aws ce get-cost-and-usage --profile debate-admin --time-period Start=$(date -v1d +%F),End=$(date +%F) --granularity MONTHLY --metrics UnblendedCost --filter '{"And":[{"Dimensions":{"Key":"SERVICE","Values":["Amazon Bedrock","Claude Haiku 4.5 (Amazon Bedrock Edition)","Claude Sonnet 4.6 (Amazon Bedrock Edition)","Cohere Rerank v3.5 (Amazon Bedrock Edition)"]}},{"Dimensions":{"Key":"USAGE_TYPE","Values":["USE1-MP:USE1_InputTokenCount-Units","USE1-MP:USE1_OutputTokenCount-Units","USE1-MP:USE1_search_units-Units","USE1-TitanEmbeddingV2-Text-input-tokens"]}}]}' --query 'ResultsByTime[0].Total.UnblendedCost.Amount' --output text
 unset ACCOUNT_ID
 ```
-Success looks like `25.0` for dev and prod, `400.0` for the account and `350.0` for the model budget; the
+Success looks like `25.0` for dev and prod, `10.0` for each tub, `400.0` for the account and `350.0` for the model budget; the
 account's three notices, `ACTUAL` at `300.0` and `360.0` and `FORECASTED` at `400.0`; the model budget's
 four, `ACTUAL GREATER_THAN 262.5 ABSOLUTE_VALUE`, the same at `315.0` and `350.0`, and `FORECASTED
 GREATER_THAN 350.0 ABSOLUTE_VALUE`; and an actual spend

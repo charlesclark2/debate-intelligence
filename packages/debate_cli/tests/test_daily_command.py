@@ -33,7 +33,8 @@ import yaml
 from pydantic import BaseModel
 from tests.fixtures.card.every_page_router import EVERY_PAGE_TAG, EveryPageRouter
 from tests.fixtures.citation.citation_world import CrossrefAnswers
-from tests.fixtures.http.cassettes import ReplayTransport, cassette_names, load_cassette
+from tests.fixtures.http.cassettes import ReplayTransport, cassette_names, load_cassette, transport_with_page
+from tests.fixtures.pdf_pages.journal_pages import DECLARES_A_PDF, HELP, VIEWER, article_page
 from typer.testing import CliRunner, Result
 
 from debate_cli import container as container_module
@@ -50,6 +51,7 @@ from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
 from debate_core.integrations import bedrock
 from debate_core.integrations import html_extractor as html_extractor
 from debate_core.integrations.discovery.feed_config import FeedConfig, FeedReview, FeedSource
+from debate_core.retrieval.access import ARTICLE_IN_PDF_REASON
 
 from .cards_with_warnings import (
     EVERY_WARNING_FIELDS,
@@ -1102,6 +1104,22 @@ def test_auto_cut_hands_the_new_results_to_the_batch_each_groups_first_then_the_
     assert (tmp_path / DIGESTS / "politics-2026-09-17.md").is_file()
     assert "Digest: digests/politics-2026-09-17.md" in result.stdout
     assert "2 of 2 cards VERIFIED for Politics daily digest: 2026-09-17" in result.stdout
+
+
+def test_auto_cut_passes_over_a_page_that_shows_its_article_as_a_pdf_and_asks_no_model_about_it(
+    cutting: Seams, tmp_path: Path
+) -> None:
+    cutting.articles = transport_with_page(NEWS_PAGE, article_page(VIEWER + HELP, head=DECLARES_A_PDF))
+
+    result = daily("politics", "--date", "2026-09-17", "--auto-cut", "1")
+
+    assert result.exit_code == ExitCode.OK, result.output
+    report = json.loads((tmp_path / DIGESTS / "politics-2026-09-17.report.json").read_text(encoding="utf-8"))
+    by_url = {entry["url"]: entry for entry in report["entries"]}
+    assert (by_url[NEWS_PAGE]["status"], by_url[NEWS_PAGE]["details"]) == ("SKIPPED", [ARTICLE_IN_PDF_REASON])
+    assert by_url[THINK_TANK_PAGE]["status"] == "VERIFIED"
+    assert isinstance(cutting.card_router, NeedRecordingRouter)
+    assert len(cutting.card_router.research_needs) == 1
 
 
 def test_daily_auto_cut_shows_every_warning_cut_shows_and_saves_it_in_the_report(

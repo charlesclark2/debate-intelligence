@@ -110,7 +110,7 @@ class InMemoryCutJobStore(_MayFail):
                     )
             until = job.created_at + LONGEST_JOB
             for key, tally in zip(_tallies_of(job), (account, day, month), strict=True):
-                self.tallies[key] = tally.reserved(until)
+                self.tallies[key] = tally.reserved(until, job.sent_to)
             self.places[job.owner] = (job.job_id, until)
             self.jobs[job.job_id] = job
             return CutCreation()
@@ -163,8 +163,9 @@ class InMemoryCutJobStore(_MayFail):
         if not self._changed(job.job_id, allowed, lambda held: held.ended(end)):
             return False
         with self._lock:
+            settlement = settlement_of(end, job.sent_to)
             for key in _tallies_of(job):
-                self.tallies[key] = self.tallies.get(key, Tally()).settled(settlement_of(end))
+                self.tallies[key] = self.tallies.get(key, Tally()).settled(settlement)
             if self.places.get(job.owner, (None,))[0] == job.job_id:
                 self.places[job.owner] = (job.job_id, end.at)
         return True

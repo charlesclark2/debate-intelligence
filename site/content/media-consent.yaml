@@ -242,6 +242,8 @@ permittedNamePhrases:
   # The accessibility statement, and the holiday the practice calendar skips.
   - Web Content Accessibility Guidelines
   - Martin Luther King Jr
+  # The law named on content/pages/students-and-ai.md (v1-e37-t20). An act of Congress, not a person.
+  - Children's Online Privacy Protection Act
   # Ordinary words that begin a sentence or a heading immediately before a reviewed phrase, and so
   # end up inside the same run of capitals. They cover one word each and permit nothing on their
   # own, because a single capitalised word is never a run.

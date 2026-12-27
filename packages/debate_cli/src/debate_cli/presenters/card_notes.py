@@ -8,8 +8,9 @@ says them all; the commands that cut several cards say the warnings (:func:`card
 never in the document or its manifest:
 
 * **Less than was asked for** (`v1-e09-t60`, `need_support`): the model that chose the evidence said that it
-  proves only part of the need, or is only near it, so the note puts the need beside the tag. It is the
-  model's opinion. The JSON has only which of the two it was, never the need or the tag.
+  proves only part of the need, so the note puts the need beside the tag. It is the model's opinion. The
+  JSON has only that it is partial, never the need or the tag. An answer only near the need makes no card
+  (`v1-e09-t70`).
 * **A long cut** (`v1-e09-t43`, `v1-e09-t57`): past :data:`LONG_CARD_WORDS` words the note says how many the
   card has (`card_words`), for a person to choose a shorter cut. A card leaves nothing out between its first
   and last words, so what lay between the passages the model chose is in it, and the note says how many
@@ -25,6 +26,8 @@ never in the document or its manifest:
 * **Text the card leaves out** (`v1-e09-t44`, `passage_check`): the article's page shows text between the
   card's first and last words that the card lacks, or nobody could tell. The words quote the start of that
   text, so a person can find the place; the JSON has kinds and counts only.
+* **Perhaps only an abstract** (`v1-e09-t70`, `may_be_only_an_abstract`): the article's page has the whole
+  article in a PDF, and the text the card was cut from is as short as an abstract. `cut` alone says it.
 """
 
 from __future__ import annotations
@@ -37,8 +40,7 @@ from typing import Final
 from debate_cli.output import JsonValue
 from debate_core.application.card_types import CutResult, NeedShortfall
 from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
-from debate_core.evidence.selection_contract import NeedAlignment
-from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
+from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, MissingText, PassageCheck, TextKind
 
 __all__ = [
     "LONG_CARD_WORDS",
@@ -61,7 +63,7 @@ kept, so a person can choose a shorter cut (v1-e09-t43, the PM's ruling of 2026-
 
 _BETWEEN_WORDS: Final = re.compile(r"\s+|\u2014|--+")
 """What stands between two words a reader reads: a space, a line's end, an em dash, or one typed as "--"."""
-_INFORMATION: Final = frozenset({"credentials_limit"})
+_INFORMATION: Final = frozenset({"credentials_limit", "may_be_only_an_abstract"})
 """The fields of :func:`card_note_fields` that say something and warn of nothing."""
 
 _NOT_IN_A_ROUND: Final = "Do not read this card in a round until you have checked it against the article."
@@ -111,6 +113,8 @@ def card_notes(result: CutResult) -> tuple[CardNote, ...]:
         notes.append(CardNote("Credentials", _no_credentials(result.authors_without_credentials)))
     if check := _passage_warning(result):
         notes.append(_passage_note(check))
+    if _may_be_only_an_abstract(result):
+        notes.append(CardNote("Short text", MAY_BE_ONLY_AN_ABSTRACT, is_warning=False))
     return tuple(notes)
 
 
@@ -128,6 +132,7 @@ def card_note_fields(result: CutResult) -> dict[str, JsonValue]:
         **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
         **({"credentials_limit": {"authors": authors, "first": MAX_AUTHORS_WITH_QUALS}} if authors else {}),
         **({"passage_check": _counts(check)} if (check := _passage_warning(result)) else {}),
+        **({"may_be_only_an_abstract": True} if _may_be_only_an_abstract(result) else {}),
     }
 
 
@@ -148,14 +153,10 @@ def card_warning_fields(result: CutResult) -> dict[str, JsonValue]:
 
 def _need_note(short: NeedShortfall, tag: str) -> CardNote:
     """That the card proves less than was asked for, with the need and the tag to compare."""
-    says = (
-        "This card proves only part of what you asked for."
-        if short.alignment is NeedAlignment.PARTIAL
-        else "This card is near what you asked for but does not prove it."
-    )
     return CardNote(
         "Need",
-        f"{says} You asked for: \u201c{on_one_line(short.need)}\u201d. "
+        "This card proves only part of what you asked for. "
+        f"You asked for: \u201c{on_one_line(short.need)}\u201d. "
         f"The card's tag: \u201c{on_one_line(tag)}\u201d.",
     )
 
@@ -208,6 +209,10 @@ def _no_credentials(authors: Sequence[str]) -> str:
         f"none were found for {named}: no page read for this cite states one. Look them up before you read "
         "the card."
     )
+
+
+def _may_be_only_an_abstract(result: CutResult) -> bool:
+    return result.passage is not None and result.passage.may_be_only_an_abstract
 
 
 def _passage_warning(result: CutResult) -> PassageCheck | None:

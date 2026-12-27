@@ -471,6 +471,16 @@ class UsageLog:
             unpriced_calls=sum(1 for record in records if record.estimated_cost_usd is None),
         )
 
+    def claude_api_usd(self) -> float:
+        """What every call in this log to the first-party Claude API cost, by its model ids. For a log that
+        holds one piece of work, as a cut job's does; a month's is :meth:`model_month`'s."""
+        return sum(
+            record.estimated_cost_usd or 0.0
+            for path in sorted(self.directory.glob("*.jsonl"))
+            for record in self._read_path(path)
+            if record.model_id.startswith(CLAUDE_API_MODEL_PREFIX)
+        )
+
     def _month_records(self, month: CalendarMonth) -> list[UsageRecord]:
         return [
             record

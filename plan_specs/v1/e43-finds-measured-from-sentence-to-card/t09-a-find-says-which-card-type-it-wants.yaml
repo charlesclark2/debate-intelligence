@@ -1,0 +1,105 @@
+# TASK v1-e43-t09-a-find-says-which-card-type-it-wants - A find tells the cutter which type of card the sentence wants
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t09-a-find-says-which-card-type-it-wants
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "A find tells the cutter which type of card the sentence wants"
+spec:
+  # Filed by the PM, 2026-12-27, from the evidence roadmap the coach approved that day.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** `find` reads an argument and a need
+    from the sentence, prints them, and cuts with no card type. `search --auto-cut` works the
+    type out from the same two and passes it on (v1-e09-t17). Knowing the type raised selection
+    F1 by 0.068 on the 30 golden cards of that time.
+    **What is built.** `find` passes the type by the same rule as `search --auto-cut`. The
+    research need the model is told stays the coach's sentence. When the reading fell open, or
+    names no need, or its need gives no type, the cut is untyped as today.
+    **The type has to be right first.** A wrong type could be worse than none. The coach says
+    the type for each of the test sentences, and the inferred one must match on at least 85% of
+    them, 17 of 20. If it does not, nothing is turned on and the report shows where it goes
+    wrong.
+    **Prod does not change** until a typed version of card.select has passed the promotion gate.
+    Dev uses the typed version set there after v1-e09-t61. The web is not part of this: a
+    student names the type on the page, and a type is never guessed there (v1-e42-t11).
+  priority: 2
+  constraints:
+    packages:
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A type guessed for a web cut"
+      - "A prompt, pin or prod setting changed"
+      - "A sentence of the coach's, an article's title, link or text, a card's text or a name in the repository"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e43-t01-a-test-set-of-real-finds
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the rule from a sentence to a type, when no type is passed, and the
+        match on the test sentences, and the PM rules before any code.
+    - id: ac2
+      description: >-
+        `find` cuts with the type when one is read and untyped when it is not, and its report
+        says which, by tests shown failing first.
+    - id: ac3
+      description: >-
+        The inferred type matches the coach's on at least 85% of the test sentences, recorded as
+        counts by event, or the change stays off (coach, operator).
+    - id: ac4
+      description: >-
+        Prod's cuts and every web cut are unchanged, by tests.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t09-a-find-says-which-card-type-it-wants-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    A find passes on the card type it already works out from the sentence, so the guidance for
+    that type is used when it cuts.
+  goalRef:
+    name: v1-e43-t09-a-find-says-which-card-type-it-wants
+  graph:
+    nodes:
+      - id: a-find-says-which-card-type
+        kind: Task
+        name: Card type in find
+        description: >-
+          A find passes on the card type it already works out from the sentence, so the guidance
+          for that type is used when it cuts.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Card type in find checks pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, find]
+status:
+  phase: Pending

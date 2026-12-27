@@ -24,11 +24,13 @@ from debate_workers.configuration import CutWorkerConfiguration
 from debate_workers.container import CutWorker
 from debate_workers.worker_logging import configure_worker_logging
 
-__all__ = ["NOT_CLAIMED", "CutWorkerFailed", "handler"]
+__all__ = ["ANTHROPIC_KEY_CHECK", "NOT_CLAIMED", "CutWorkerFailed", "handler"]
 
 logger = logging.getLogger(__name__)
 
 NOT_CLAIMED: Final = "not-claimed"
+ANTHROPIC_KEY_CHECK: Final = "anthropic-key"
+"""What the deploy script's `--check-anthropic-key` asks for, as `{"check": "anthropic-key"}`."""
 
 
 class CutWorkerFailed(Exception):
@@ -45,6 +47,8 @@ def handler(event: Mapping[str, object], context: object) -> dict[str, str]:
     configure_worker_logging()
     try:
         worker = _worker()
+        if event.get("check") == ANTHROPIC_KEY_CHECK:
+            return {"anthropic": asyncio.run(worker.check_anthropic_key())}
         job_id = str(event.get("job_id", ""))
         job = asyncio.run(worker.run(job_id)) if is_job_id(job_id) else None
         if job is None:

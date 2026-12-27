@@ -6,8 +6,9 @@
 
 locals {
   # The two routes a cut calls: the sentence is read on high_volume, and the card is selected and marked
-  # up on complex_reasoning. The file's other routes are not granted. A route that has left Bedrock is
-  # granted nothing here, and the worker itself refuses to start on it (ADR-0021 (7) 4).
+  # up on complex_reasoning. The file's other routes are not granted, and a route off Bedrock needs none.
+  # The worker refuses to start on one, but for the card prompts' own routes to Anthropic, which it calls
+  # with the key in parameters.tf and not with this role (ADR-0021 (7) 4, v1-e42-t14).
   worker_routes = [
     for name, route in yamldecode(file(var.routing_file)).routes : route
     if contains(["complex_reasoning", "high_volume"], name) && route.provider == "bedrock"

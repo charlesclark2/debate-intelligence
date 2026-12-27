@@ -14,7 +14,9 @@ export type SiteEnvironment = 'dev' | 'prod'
 
 export const DEFAULT_SITE_URL = 'http://localhost:3000'
 
-export function readSiteEnvironment(env: NodeJS.ProcessEnv = process.env): SiteEnvironment {
+export function readSiteEnvironment(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): SiteEnvironment {
   return env.SITE_ENV === 'prod' ? 'prod' : 'dev'
 }
 

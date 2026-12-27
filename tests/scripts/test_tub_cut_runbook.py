@@ -176,6 +176,59 @@ def test_a_key_is_not_stored_on_a_wednesday(pasted: Pasted) -> None:
     assert pasted.calls == []
 
 
+THE_WORKERS_KEY = "sk-ant-" + "made-up-for-a-test"
+THE_COMMAND_LINES_KEY = "sk-ant-" + "the-command-lines-own"
+
+
+@pytest.mark.parametrize(
+    ("typed", "name", "says"),
+    [
+        (THE_WORKERS_KEY, "anthropic-key", ""),
+        ("another-services-key", "anthropic-key", "STOP: a Claude Console key starts with"),
+        (THE_COMMAND_LINES_KEY, "anthropic-key", "STOP: that is the command line's key"),
+        ("another-services-key", "openalex-key", ""),
+    ],
+    ids=["the-workers-own", "another-services", "the-command-lines", "a-search-key"],
+)
+@pytest.mark.parametrize("held_in", ["dev.env", "prod.env"])
+def test_the_workers_claude_key_is_a_claude_key_and_not_the_command_lines(
+    pasted: Pasted, tmp_path: Path, typed: str, name: str, says: str, held_in: str
+) -> None:
+    [store] = [block for block in blocks() if block.startswith("store_cut_worker_key() {")]
+    (tmp_path / ".debate-research").mkdir()
+    (tmp_path / ".debate-research" / held_in).write_text(f"A_KEY={THE_COMMAND_LINES_KEY}\n", encoding="utf-8")
+    (tmp_path / "typed").write_text(f"{typed}\n", encoding="utf-8")
+    (tmp_path / "files").mkdir()
+
+    said = pasted.run(
+        f"{store}\nstore_cut_worker_key dev {name}".replace("/dev/tty", str(tmp_path / "typed")),
+        HOME=str(tmp_path),
+        TMPDIR=str(tmp_path / "files"),
+    )
+
+    assert says in said
+    assert ("STOP" in said, len(pasted.calls)) == (bool(says), 0 if says else 1), said
+    assert typed not in said
+    assert not any(typed in word for call in pasted.calls for word in call)
+    assert not list((tmp_path / "files").iterdir())
+
+
+def test_the_key_is_stored_after_its_limit_and_checked_from_the_worker() -> None:
+    section = RUNBOOK.read_text(encoding="utf-8").split("\n## The Anthropic key", 1)[1].split("\n## ", 1)[0]
+    for environment in ("dev", "prod"):
+        steps = [
+            section.index(words)
+            for words in (
+                f"cutting_access_plan {environment}\n",
+                f"cutting_access_apply {environment}\n",
+                f"`web-cuts-{environment}`, **Set limit**",
+                f"store_cut_worker_key {environment} anthropic-key\n",
+                f"tub_cut_deploy.sh {environment} --check-anthropic-key\n",
+            )
+        ]
+        assert steps == sorted(steps)
+
+
 @pytest.mark.parametrize("environment", ["dev", "prod"])
 def test_an_apply_applies_the_saved_plan_of_its_own_environment(pasted: Pasted, environment: str) -> None:
     pasted.run(blocks()[order(environment)[1]])

@@ -312,6 +312,7 @@ spec:
       - t33
       - t35
       - t38
+      - t41
       - t07
       - t08
       acceptanceCriteria:
@@ -939,5 +940,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e39-t40-the-tubs-pages-look-like-the-teams-website
+    - id: t41
+      kind: Task
+      name: 'A first sign-in to the tub is not cut off at five minutes, and a stopped one says how to go on'
+      description: >-
+        The tub waits longer than five minutes for a first sign-in, Cognito's own limits are
+        written down, and the two signed-out pages lead back.
+      inputs:
+        specRef: plan_specs/v1/e39-evidence-search-pilot/t41-a-first-sign-in-is-not-cut-off-at-five-minutes.yaml
+        goalRef: v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes
+      dependsOn:
+      - t05
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes
 status:
   phase: Pending

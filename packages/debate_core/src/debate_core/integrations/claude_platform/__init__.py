@@ -20,12 +20,16 @@ with no key set fails when the router is built, naming the setting, before any c
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import importlib
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING
 
 from pydantic import JsonValue, SecretStr
 
 from debate_core.application.ports.model_router import ModelRouter
+from debate_core.application.ports.providers import Clock
 from debate_core.application.settings import Settings
 from debate_core.domain.model_contracts import ModelProvider
 from debate_core.integrations import bedrock
@@ -35,9 +39,16 @@ from debate_core.integrations.models.factory import RealRouterFactory
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.routing_policy import CLAUDE_PROVIDERS, RoutingPolicy
 
+if TYPE_CHECKING:
+    import httpx2
+
+    from debate_core.integrations.claude_platform.reachability import KeyAnswer
+
 __all__ = [
     "CLAUDE_EXTRA",
     "ClaudeNotInstalledError",
+    "claude_http_client",
+    "claude_key_answer",
     "claude_model_router",
     "claude_provider_findings",
     "claude_router_factories",
@@ -63,12 +74,16 @@ def claude_model_router(
     api_key: SecretStr | None = None,
     workspace_id: str | None = None,
     render_prompt: PromptRenderer = refuse_unregistered_prompt,
+    http_client: Callable[[], httpx2.AsyncClient] | None = None,
+    clock: Clock | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> ModelRouter:
     """The Claude router for `provider`'s routes in a validated policy; a `RealRouterFactory` once bound.
 
     Raises :class:`ClaudeNotInstalledError` when the SDK is missing, and a configuration error naming
     the setting when `provider` needs a key or a workspace id that is not set. Nothing is sent and no
-    credential is read until the first call.
+    credential is read until the first call. A caller that closes its connections when its work ends gives
+    `http_client`, and one with a clock of its own `clock` and `sleep`, as the cut worker does for each job.
     """
     require_claude_sdk()
     from debate_core.integrations.claude_platform.router import ClaudeModelRouter  # noqa: PLC0415
@@ -80,7 +95,25 @@ def claude_model_router(
         workspace_id=workspace_id,
         aws_profile=aws_profile,
         render_prompt=render_prompt,
+        http_client=http_client,
+        clock=clock,
+        sleep=sleep,
     )
+
+
+def claude_http_client(transport: httpx2.AsyncBaseTransport | None = None) -> httpx2.AsyncClient:
+    """The HTTP client the SDK sends through, for a caller that closes it. A test gives `transport`."""
+    require_claude_sdk()
+    import anthropic  # noqa: PLC0415
+
+    return anthropic.DefaultAsyncHttpxClient(transport=transport)
+
+
+async def claude_key_answer(api_key: SecretStr, http: httpx2.AsyncClient) -> KeyAnswer:
+    """What the Claude API says of `api_key`, by one list of models, which is not billed (`v1-e42-t14`)."""
+    from debate_core.integrations.claude_platform.reachability import key_answer  # noqa: PLC0415
+
+    return await key_answer(api_key, http)
 
 
 def claude_router_factories(

@@ -79,7 +79,7 @@ spec:
         The runbook says when and how the operator turns the link on and off, and the website
         policy's two corrections are drafted in the report for the coach.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

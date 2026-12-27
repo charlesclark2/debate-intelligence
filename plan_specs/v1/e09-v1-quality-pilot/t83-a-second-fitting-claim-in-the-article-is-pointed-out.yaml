@@ -1,0 +1,113 @@
+# TASK v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out - When an article holds a second claim that fits the need, the card's page says so
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "When an article holds a second claim that fits the need, the card's page says so"
+spec:
+  # Filed by the PM, 2026-12-27, from the ruling on v1-e09-t61's proposal.
+  description: >-
+    **Stop at a proposal; the PM rules before any code, prompt or recording.** An article can
+    hold two claims that each fit the need. In the check of the coach's 40 cuts of 2026-12-26, 4
+    cards held two separate claims in one. The better answer is two cards. v1-e09-t61's proposal
+    asked for this as its own task, and the PM agreed on 2026-12-27.
+    **What is built.** The card holds one claim. When the article makes a second one that fits
+    the need, a note says so, in words that let the reader ask for it: on the student's finished
+    card and in `cut`. The coach approves the words. The reader decides whether to cut again,
+    and a second cut counts and costs as any other. **No code splits a cut,** shortens it or
+    makes a second card by itself.
+    **The proposal settles** where the second claim comes from. card.select reads the whole
+    article, so it may be able to name one in the same answer, but that changes a prompt, and a
+    changed prompt has to show that the first card gets no worse. The proposal also says how the
+    note names the claim without quoting words that no check has compared with the article, how
+    often it would show and how often wrongly, and what it costs. If no way is sound, it says so
+    and nothing is built.
+    **When.** After v1-e09-t61, whose version this builds on. No student's first cut waits for
+    it, and neither does v1-e09-t78.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.domain
+      - debate_cli
+      - debate_workers
+      - debate_api
+      - prompts/card
+      - tests/evals
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - packages/debate_workers/tests
+      - packages/debate_api/tests
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code, a prompt or a recording before the PM's ruling on the proposal"
+      - "A cut split or shortened by code"
+      - "A second card made, or a second model call paid for, without the reader asking"
+      - "A held-out card's text or answer opened"
+      - "A card, source or link of the coach's named in the repository"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal says where the second claim comes from, how the note is worded, how often
+        it would be right on dev and what it costs, and the PM rules before any code, prompt or
+        recording.
+    - id: ac2
+      description: >-
+        If it is built, a made-up article with two fitting claims gives one card with the note,
+        and one with a single claim gives no note, on the web's page and in `cut`, by tests
+        shown failing first.
+    - id: ac3
+      description: >-
+        The card's text is the same with the note as without it, by a test, and no cut is split
+        or made without the reader asking.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A card whose article also makes another claim that fits the need carries a short note, so
+    the reader can ask for a second card.
+  goalRef:
+    name: v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out
+  graph:
+    nodes:
+      - id: a-second-fitting-claim
+        kind: Task
+        name: Second claim
+        description: >-
+          A card whose article also makes another claim that fits the need carries a short note,
+          so the reader can ask for a second card.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Second claim checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, select or cut]
+status:
+  phase: Pending

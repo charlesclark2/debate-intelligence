@@ -1,0 +1,133 @@
+# TASK v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia - An encyclopedia entry's cite names its encyclopedia, and a garbled title gives way to the page's heading
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "An encyclopedia entry's cite names its encyclopedia, and a garbled title gives way to the page's heading"
+spec:
+  # Filed by the PM, 2026-12-27, out of v1-e09-t72, with one fault from the coach's cuts on the dev site.
+  description: >-
+    **Why it is its own task.** This was part 1 of v1-e09-t72. The PM split it out on
+    2026-12-27, because it is small, needs no model call, and the rest of that task starts with
+    a long proposal. Eleven of the coach's stored cards are UNVERIFIED for the publication
+    alone, and so was one of the coach's cuts on the dev site, where a card that is not verified
+    is never shown.
+    **1. The publication.** Such an entry's metadata gives its author, title and date and never
+    names the encyclopedia. The page's `<title>` does, in parentheses after the entry's own
+    title. **The rule:** when the `<title>` is exactly the title the page's metadata states,
+    then one name in parentheses, and that same name also stands in the page's own header or in
+    its copyright line, that name is the publication, and it is verified. Either place alone
+    gives the name and leaves it unverified. A name found only in the article's text, a link
+    list or the references never counts. A publication the page's metadata states still comes
+    first, and nothing changes for a page that has one.
+    **2. The date of a revised entry.** The page states when it was first published and, beside
+    it, a later "substantive revision". The cite takes the first, and the quoted text is the
+    second's. **The coach ruled on 2026-12-27 that the cite shows the year of the revision.**
+    Only a revision date the page states beside its first publication is used, as the date it
+    states. An entry with no revision keeps its first publication, and no other kind of page
+    changes, so a news page's "updated" time is not read as a revision.
+    **3. A garbled title.** One page's structured data held its title with broken characters
+    where the apostrophes belong, while its heading and its `og:title` were right. When the
+    structured title and the heading differ only in characters that are not letters or digits,
+    and `og:title` agrees with the heading, the cite takes the heading's. Any other difference
+    changes nothing.
+    **How it is checked.** On every stored dev source and v1-e09-t42's 43 cards, replayed at no
+    cost: each field that changes, by article id, checked by hand against its page. If any would
+    be verified and wrong, the session stops and tells the PM. If the request to cite.choose
+    changes for any of the 43 cards, it also stops, with the list. The web never asks
+    cite.choose.
+    **When.** After v1-e09-t71 is on dev, since both change citation_harvest.py. It needs no
+    pin, route or golden report, because no golden score reads a cite. The web's worker has it
+    once it is deployed from a build that holds it.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - packages/debate_workers/tests
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "A publication verified from one place alone, from the address or from a model's answer"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages"
+      - "A prompt, pin or route changed"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t59-the-right-author-is-credited
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A made-up entry whose `<title>` and header, or `<title>` and copyright line, name the
+        same encyclopedia gets a verified publication, and one with only one of them gets an
+        unverified one, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A name in parentheses that is part of the entry's own title, and a page whose metadata
+        names its publication, read as they did before, by tests.
+    - id: ac3
+      description: >-
+        A made-up revised entry shows the year of its revision, one never revised shows its
+        first publication, and an article with an "updated" time keeps its published date, by
+        tests, the first shown failing first.
+    - id: ac4
+      description: >-
+        A made-up garbled title gives the heading's, and a heading that differs in a letter or a
+        digit changes nothing, by tests shown failing first.
+    - id: ac5
+      description: >-
+        The report lists every stored dev source and every one of the 43 cards that changes, by
+        id, with whether each change is right. None is verified and wrong, and every integrity
+        count stays 0.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A page that names its publication only in its title and in its own header or copyright line
+    gets a verified publication, and a title with broken characters is replaced by the page's
+    heading.
+  goalRef:
+    name: v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia
+  graph:
+    nodes:
+      - id: an-entry-names-its-encyclopedia
+        kind: Task
+        name: Encyclopedia publication
+        description: >-
+          A page that names its publication only in its title and in its own header or copyright
+          line gets a verified publication, and a title with broken characters is replaced by
+          the page's heading.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Encyclopedia publication checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, cite or citation or harvest]
+status:
+  phase: Pending

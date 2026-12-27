@@ -746,9 +746,9 @@ def _whole_sentences(settings: Settings, markup_version: str) -> bool:
     which prod's settings refuse (`v1-e09-t45`).
 
     With a `markup_version` that names no sentences there is nothing to grow by, which is refused here,
-    before anything is fetched or asked.
+    before anything is fetched or asked. So is a version written for the step with it off (`v1-e09-t54`).
     """
-    from debate_core.application.card_selection import markup_sentence_rule
+    from debate_core.application.card_selection import MARKUP_FOR_WHOLE_SENTENCES, markup_sentence_rule
     from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID
 
     whole_sentences = settings.models.card_markup_whole_sentences
@@ -757,6 +757,13 @@ def _whole_sentences(settings: Settings, markup_version: str) -> bool:
             "invalid configuration: models.card_markup_whole_sentences is on, and "
             f"{CARD_MARKUP_PROMPT_ID}@{markup_version} names no sentences to grow the underlining to; set "
             "models.card_markup_version to 2.0.0 or later, or turn it off",
+            field="models.card_markup_whole_sentences",
+        )
+    if markup_version in MARKUP_FOR_WHOLE_SENTENCES and not whole_sentences:
+        raise ConfigurationError(
+            "invalid configuration: models.card_markup_whole_sentences is off, and "
+            f"{CARD_MARKUP_PROMPT_ID}@{markup_version} tells the model that whole sentences are underlined; "
+            "turn it on, or set models.card_markup_version to another version",
             field="models.card_markup_whole_sentences",
         )
     return whole_sentences

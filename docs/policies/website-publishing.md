@@ -3,11 +3,11 @@
 
 | | |
 |---|---|
-| Policy version | 1.6 |
-| Status | **Approved**, version 1.6, 2026-12-03. See [Approval](#approval). |
+| Policy version | 1.7 |
+| Status | **Approved**, version 1.7, 2026-12-26. See [Approval](#approval). |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e36-t01-publishing-policy implementation session, 2026-09-20 |
-| Applies to | Everything published on the public Whitefish Bay debate team website at `wfbdebate.org`, in the dev preview and in prod, and every source the site is built from |
+| Applies to | Everything published on the public Whitefish Bay debate team website at `wfbdebate.com`, in the dev preview and in prod, and every source the site is built from |
 | Approved by | Charlie Clark, product owner and head coach, 2026-09-20 |
 | Next review | Start of the 2027-28 season, or sooner if the district's conditions, the media-consent process, or domain ownership change |
 
@@ -33,12 +33,13 @@ gave them.
 **In scope**
 
 - Every page of the public team website, in both environments: the dev preview distribution and
-  the prod distribution at `wfbdebate.org` (`v1-e36-t02`).
+  the prod distribution at `wfbdebate.com` (`v1-e36-t02`).
 - Every file the site is built from: `site/content/`, `site/config/`, `site/public/`, and any
   content source a later task adds (a hosted content management system, a sheet, a calendar feed).
 - Everything E37 adds: the events calendar, announcements, and the parent email-updates signup.
 - Everything E38 adds: the donation page and the opt-in donor recognition section.
-- Anything else served from the team's domains before the V2 authenticated application exists.
+- Anything else served from the team's domain before the V2 authenticated application exists, except
+  the tub, named below.
 
 **Out of scope, and covered elsewhere.** These are cross-referenced, not restated here; where a
 rule below touches one of them, the other document governs its own subject.
@@ -48,6 +49,7 @@ rule below touches one of them, the other document governs its own subject.
 | Disclosed evidence, OpenCaselist and OpenEv camp files | [`docs/policies/caselist-data-use.md`](caselist-data-use.md) |
 | The district's donation process, the approved payment destination, receipts and donor opt-in wording | [`docs/policies/donations.md`](donations.md) (`v1-e38-t01`) |
 | The V2 authenticated application in `web/`, its accounts, uploads and the debate tub | Architecture proposal §14, [ADR-0013](../adr/0013-two-environments-and-dev-main-promotion.md), and the `v2-e35` gates in [caselist-data-use.md](caselist-data-use.md#v2-e35--debate-tub-v21). When the V2 app mounts under the same domain, this policy still governs the public pages beside it |
+| The tub, the team's evidence site for its debaters, at `tub.wfbdebate.com`, its sign-in pages at `auth.tub.wfbdebate.com`, and the dev copies of both | [`docs/policies/caselist-data-use.md`](caselist-data-use.md). The website may link to the tub. This policy still governs the page that carries the link |
 | Hosting, TLS, security headers, deploys and cache invalidation mechanics | `v1-e36-t02`, `v1-e36-t05`, ADR-0012 |
 | The district's own website, the school's social media accounts, and anything a tournament, Tabroom or the National Speech and Debate Association publishes | Not ours. This policy cannot reach them, and [Removal on request](#removal-on-request) says so to requesters |
 
@@ -86,26 +88,26 @@ this policy is stricter, this policy governs.
 
 ## Domains and continuity
 
-`wfbdebate.org` is the public site. `wfbdebate.com` redirects to it and serves no content of its
-own; every rule in this policy applies to whatever either name resolves to.
+`wfbdebate.com` is the public site, and its only domain. Every rule in this policy applies to
+whatever that name resolves to.
 
 | | |
 |---|---|
-| Registrant of both domains | **Charlie Clark, personally. Not the district.** |
-| Who renews them | Charlie, at his own expense, from his own registrar account |
-| What the district owns | The approval, the school's name and marks, and the media-consent records. Not the domains, not the AWS account, not the site's content |
+| Registrant of the domain | **Charlie Clark, personally. Not the district.** |
+| Who renews it | Charlie, at his own expense, from his own registrar account |
+| What the district owns | The approval, the school's name and marks, and the media-consent records. Not the domain, not the AWS account, not the site's content |
 
 This is the site's single largest continuity risk and is written down rather than left implicit.
 
-1. **Auto-renewal is on for both domains**, and the registrar account's contact address is one
+1. **Auto-renewal is on for the domain**, and the registrar account's contact address is one
    Charlie will still read after he stops coaching. A lapsed domain does not merely take the site
    down; it lets someone else register a name that parents associate with the school.
-2. **If Charlie stops coaching, or at his request at any time, both domains, the AWS account that
-   serves them and the content repository are offered to the district or to the incoming head
+2. **If Charlie stops coaching, or at his request at any time, the domain, the AWS account that
+   serves it and the content repository are offered to the district or to the incoming head
    coach**, at no charge, as a transfer. The site is not handed to a successor informally while
    the registration stays in a former coach's name.
-3. **If no successor takes them**, the site is taken down and both domains are allowed to expire
-   or are parked with no content, rather than left running unmaintained. An unmaintained site
+3. **If no successor takes them**, the site is taken down and the domain is allowed to expire
+   or is parked with no content, rather than left running unmaintained. An unmaintained site
    still naming students is a live obligation nobody is meeting.
 4. **A takedown under 3 removes content, not just DNS.** Objects are deleted from the prod bucket
    and a CloudFront invalidation is issued, because pointing a domain elsewhere leaves the content
@@ -719,7 +721,7 @@ policy without the answer; **open** means the answer is still needed before the 
 
 ## Approval
 
-**Version 1.6 of this policy is approved.** The core pages (`v1-e36-t04`), the first prod deploy
+**Version 1.7 of this policy is approved.** The core pages (`v1-e36-t04`), the first prod deploy
 (`v1-e36-t05`), announcements and the calendar (E37) and the donation page (E38) may proceed, each
 still subject to the [Pre-publication checklist](#pre-publication-checklist). **`v1-e36-t04` may
 include student photographs**, now that the district has confirmed its form covers website
@@ -733,10 +735,11 @@ Version 1.5 was approved together with version 1.0 of the [donations policy](don
 
 | Field | Value |
 |---|---|
-| Policy version | 1.6 |
+| Policy version | 1.7 |
 | Approved by | **Charlie Clark** |
 | Role | Product owner and head coach |
-| Approval date | **2026-12-03** for version 1.6; **2026-12-02** for version 1.5; **2026-11-14** for version 1.4; **2026-11-02** for version 1.3; **2026-10-27** for version 1.2; **2026-09-30** for version 1.1; **2026-09-20** for version 1.0 |
+| Approval date | **2026-12-26** for version 1.7; **2026-12-03** for version 1.6; **2026-12-02** for version 1.5; **2026-11-14** for version 1.4; **2026-11-02** for version 1.3; **2026-10-27** for version 1.2; **2026-09-30** for version 1.1; **2026-09-20** for version 1.0 |
+| Changes in version 1.7 | Two corrections, no rule changed. `wfbdebate.com` is the public site and its only domain. The tub and its sign-in pages are covered by the data-use policy. Approved by Charlie Clark on 2026-12-26 |
 | Changes in version 1.6 | **Rules loosened, with Charlie's approval: names after the season rolls over.** [Consent renewal and the start-of-season check](#consent-renewal-and-the-start-of-season-check) 1: consent is checked as of each item's date, so an announcement or a result keeps the names its own season's consent allowed, and a new item needs current-season consent. Photographs are not covered: each needs a current-season form. Rules 2, 3 and 4, [Students](#students) 1 and 2 and its Name row, the lapsed-consent paragraph of [Removal on request](#removal-on-request) and [Pre-publication checklist](#pre-publication-checklist) item 17 read accordingly. Removal on request still reaches every season's items at once, and [Graduated students](#graduated-students) is unchanged. Charlie's ruling A of 2026-12-03, built by `v1-e37-t16`, and approved by Charlie on 2026-12-03 in the PM batch of that day. Until 1 August 2027 no item is from an earlier season |
 | Changes in version 1.5 | **Two corrections for the donations policy. It loosens nothing.** (1) The donations policy exists: [Scope](#scope) and [References](#references) no longer call `docs/policies/donations.md` "not yet written" (the PM's review of `v1-e38-t01`, 2026-11-13). (2) The district has no online account for gifts, so there is no payment URL: [Donations](#donations) 2 and 3 and [Pre-publication checklist](#pre-publication-checklist) item 9 read "the approved payment URL or, where there is none, the approved check instructions". Every guard on a URL still applies to a URL, and the same guard now covers the check instructions. Ruled by the PM on 2026-12-02 in `v1-e38-t01`, written by that task's session, and approved by Charlie on 2026-12-02 together with version 1.0 of the donations policy |
 | Changes in version 1.4 | **One rule loosened, with Charlie's approval.** [Results and awards](#results-and-awards) 1: a speaker award is an individual's award, so in a partner event it names the speaker alone, and its team-level form is "a Whitefish Bay debater". Charlie, 2026-11-14: "It is an individual award, so it should name the speaker alone." The site's results check refuses one partner named until `v1-e37-t17` builds the rule, and no speaker award in a partner event is published before it does. Recorded by the PM in the PM batch of 2026-11-14 |

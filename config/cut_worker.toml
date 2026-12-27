@@ -6,8 +6,8 @@
 # debate_core.application.cut_jobs.worker_settings loads it, and refuses to start on a file that loosens
 # what ADR-0021 fixes.
 #
-# NEVER put a secret in this file. It is committed. The two provider keys are read from Parameter Store
-# once a job has been claimed.
+# NEVER put a secret in this file. It is committed. The provider keys are read from Parameter Store once a
+# job has been claimed, and Anthropic's only when a route below needs it (v1-e42-t14).
 
 [http]
 # Links come from students (v1-e42-t07): only ports 80 and 443, and no user name or password in a link.
@@ -35,7 +35,8 @@ enabled = ["openalex", "crossref", "federal_register", "govinfo"]
 
 [models]
 # Prod's routes and the promoted prompts, in dev too: a dev trial must show what prod will do. The worker
-# refuses a route on any provider but Bedrock.
+# refuses a route on any provider but Bedrock, except that card.select, card.markup and card.mark_again may
+# go to Anthropic by routes of their own (v1-e42-t14).
 routing_file = "config/model_routing.prod.yaml"
 # ADR-0021 (2): the most one job may spend, held by the BudgetGuard before each call. The day's and the
 # month's limits are the reservation's (v1-e42-t03), since a worker sees only its own job's calls.

@@ -1626,6 +1626,7 @@ spec:
       dependsOn:
       - t59
       - t71
+      - t82
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t72-a-cite-reads-what-the-source-says-about-itself reports phase Succeeded
@@ -1737,5 +1738,131 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid
+    - id: t78
+      kind: Task
+      name: 'The next candidate for students'' cuts passes the promotion gate, under a rule of its own'
+      description: >-
+        A second whole state for cuts that name a card type is named, read on dev against its
+        own committed rule, and recorded once on held-out if dev passes.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t78-the-next-candidate-passes-for-students.yaml
+        goalRef: v1-e09-t78-the-next-candidate-passes-for-students
+      dependsOn:
+      - t61
+      - t63
+      - t67
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t78-the-next-candidate-passes-for-students reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t78-the-next-candidate-passes-for-students
+    - id: t79
+      kind: Task
+      name: 'When a journal''s page declares its article''s PDF, the tool reads that PDF and takes the cite from the page'
+      description: >-
+        A page that is refused because its article is in a PDF leads to that PDF by the page's
+        own declared link, and the card's cite comes from the journal's page.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page.yaml
+        goalRef: v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page
+      dependsOn:
+      - t70
+      - t72
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page
+    - id: t80
+      kind: Task
+      name: 'An interview''s author is whoever speaks the words read aloud, and is never called verified'
+      description: >-
+        A card cut from an interview names the person whose words are read aloud, unverified,
+        with a note to check, or says that the speaker could not be told.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t80-an-interviews-author-is-whoever-is-speaking.yaml
+        goalRef: v1-e09-t80-an-interviews-author-is-whoever-is-speaking
+      dependsOn:
+      - t72
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t80-an-interviews-author-is-whoever-is-speaking reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t80-an-interviews-author-is-whoever-is-speaking
+    - id: t81
+      kind: Task
+      name: 'Whether underlining can still get better is measured on the longer cuts, starting with a free count'
+      description: >-
+        A free count over saved answers, then at most one recording at high effort, then a
+        second marking by the coach, say whether underlining has room to improve.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t81-whether-underlining-can-get-better-is-measured.yaml
+        goalRef: v1-e09-t81-whether-underlining-can-get-better-is-measured
+      dependsOn:
+      - t54
+      - t61
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t81-whether-underlining-can-get-better-is-measured reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t81-whether-underlining-can-get-better-is-measured
+    - id: t82
+      kind: Task
+      name: 'An encyclopedia entry''s cite names its encyclopedia, and a garbled title gives way to the page''s heading'
+      description: >-
+        A page that names its publication only in its title and in its own header or copyright
+        line gets a verified publication, and a title with broken characters is replaced by the
+        page's heading.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t82-an-encyclopedia-entry-names-its-encyclopedia.yaml
+        goalRef: v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia
+      dependsOn:
+      - t59
+      - t71
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia
+    - id: t83
+      kind: Task
+      name: 'When an article holds a second claim that fits the need, the card''s page says so'
+      description: >-
+        A card whose article also makes another claim that fits the need carries a short note,
+        so the reader can ask for a second card.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t83-a-second-fitting-claim-in-the-article-is-pointed-out.yaml
+        goalRef: v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out
+      dependsOn:
+      - t61
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out
 status:
   phase: Pending

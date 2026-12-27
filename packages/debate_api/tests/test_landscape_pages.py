@@ -31,6 +31,9 @@ from debate_core.domain.landscape_pages import PAGE_FRAME_ALLOWANCE, LandscapePa
 from debate_core.domain.landscape_schools import RoundStance, SchoolRound, SchoolRow, SchoolSide
 from debate_core.testing.landscape_report import read_synthetic_caselist, synthetic_staleness
 
+TEAM_WEBSITE: Final = "https://example.test/"
+"""The menu's one link to another host (`v1-e39-t40`), from the test's own `https://tub.example.test`."""
+
 PAGE_BUDGET: Final = 150 * 1024
 """ADR-0019 (b) 1, as `test_search_pages.py` holds every search page to it: the page, its script and
 its stylesheet."""
@@ -179,6 +182,27 @@ def test_each_part_is_its_own_page_with_every_heading_anchored(
         ("/landscape/synthpolicy26/report/neither-side", "Neither side"),
     ]
     assert part.count('aria-current="page"') == 1
+
+
+@pytest.mark.parametrize(
+    ("path", "sections"),
+    [
+        (PARTS[0], [("#affirmative-positions", "Affirmative positions")]),
+        (
+            PARTS[1],
+            [("#negative-positions", "Negative positions"), ("#counterplan-texts", "Counterplan texts")],
+        ),
+        (PARTS[2], [("#overviews", "Overviews"), ("#unclassified", "Unclassified")]),
+    ],
+)
+def test_a_part_lists_its_own_sections_and_no_other_parts(
+    member: Any, path: str, sections: list[tuple[str, str]]
+) -> None:
+    """`v1-e39-t40`. Every one lands on a heading of this page: the test above holds their ids."""
+    part = main_of(page(member, path))
+    listed = part.split('<nav class="in-part" aria-label="In this part">', 1)[1].split("</nav>", 1)[0]
+
+    assert links_in(listed) == sections
 
 
 def test_every_contents_link_lands_on_a_heading_of_its_part(member: Any) -> None:
@@ -436,9 +460,11 @@ def test_every_landscape_page_has_the_sites_own_header_with_its_search_link_and_
 ) -> None:
     header = member.browser.get(path).text.split('<main id="main">', 1)[0]
 
-    assert '<p class="site-name"><a href="/">Team evidence search</a></p>' in header
+    logo = f'<img src="{member.app.state.pilot.logo.path}" width="74" height="44" alt="Whitefish Bay Debate">'
+    assert f'<p class="site-name"><a href="/">{logo}<span>Team evidence search</span></a></p>' in header
     assert '<li><a href="/">Search</a></li>' in header
-    assert '<li><a href="/landscape">Landscape</a></li>' in header
+    assert '<li><a href="/landscape" aria-current="page">Landscape</a></li>' in header
+    assert '<li><a href="https://example.test/">Team website</a></li>' in header
     assert "data-tub-cart " in header
 
 
@@ -454,12 +480,17 @@ def test_every_landscape_page_loads_only_the_pilots_script_and_stylesheet_with_n
     assert re.findall(r"<link\b[^>]*>", text) == [
         f'<link rel="stylesheet" href="{state.app_stylesheet.path}">'
     ]
-    assert "<style" not in text.lower() and "<img" not in text.lower()
+    assert "<style" not in text.lower()
+    # One image since v1-e39-t40: the team's logo, served by the tub itself.
+    assert re.findall(r"<img\b[^>]*>", text, re.IGNORECASE) == [
+        f'<img src="{state.logo.path}" width="74" height="44" alt="Whitefish Bay Debate">'
+    ]
     for tag in re.findall(r"<[a-zA-Z][^>]*>", text):
         assert re.search(r"\s(?:style|on[a-z]+)=", tag, re.IGNORECASE) is None, (path, tag)
         for address in re.findall(r'\s(?:src|href|action)="([^"]*)"', tag):
             own = address.startswith(("/", "#")) and not address.startswith("//")
-            assert own or address.startswith("https://opencaselist.com/synthpolicy26/"), (path, address)
+            out = address == TEAM_WEBSITE or address.startswith("https://opencaselist.com/synthpolicy26/")
+            assert own or out, (path, address)
 
 
 # --------------------------------------------------------------------------------------------

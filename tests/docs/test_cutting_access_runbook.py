@@ -1,4 +1,5 @@
-"""The runbook's blocks that apply the coach's cutting permissions and check them (`v1-e42-t09`, ac8).
+"""The runbook's blocks that apply the coach's cutting permissions and the cut worker's third key, and check
+them (`v1-e42-t09`, ac8; `v1-e42-t14`, ac5).
 
 The functions are read out of `docs/runbooks/cut-worker.md` and run as the operator pastes them, with
 `terraform`, `aws` and `date` stubbed and `/tmp` a folder of the test's own. A saved plan holds secrets in
@@ -23,6 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNBOOK = REPO_ROOT / "docs" / "runbooks" / "cut-worker.md"
 USER_POOL = Path("infrastructure/modules/evidence_search/user_pool.tf")
 PARAMETERS = Path("infrastructure/modules/evidence_search/parameters.tf")
+THE_WORKERS_KEYS = Path("infrastructure/modules/tub_cut/parameters.tf")
 SPENDING = Path("packages/debate_core/src/debate_core/application/cut_jobs/spending.py")
 THE_TUBS_NAMES = 'evidence_search_deployer_user_names = ["x"]\nevidence_search_accounts_user_names = ["x"]\n'
 THE_WORKERS_IMAGE = f'tub_cut_image_digest = "sha256:{"ab" * 32}"\n'
@@ -30,7 +32,7 @@ TUESDAY, WEDNESDAY = "2", "3"
 
 _MODULE = "module.evidence_search."
 _ACCOUNTS = "aws_ssoadmin_permission_set"
-EXPECTED = {
+THE_COACHS_PERMISSIONS = {
     _MODULE + "aws_cognito_user_group.card_cutting": {
         "actions": ["create"],
         "before": None,
@@ -46,6 +48,21 @@ EXPECTED = {
         }.items()
     },
 }
+THE_KEY = {
+    'module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]': {
+        "actions": ["create"],
+        "before": None,
+        "after": {"type": "SecureString"},
+    },
+    **{
+        "module.tub_cut." + address: {"actions": ["update"], "before": {changed: 1}, "after": {changed: 2}}
+        for address, changed in {
+            "aws_iam_role_policy.worker": "policy",
+            "aws_lambda_function.worker[0]": "environment",
+        }.items()
+    },
+}
+BOTH = THE_COACHS_PERMISSIONS | THE_KEY
 COOKIE_KEYS = {"actions": ["update"], "before": {"value_wo_version": None}, "after": {"value_wo_version": 1}}
 
 TERRAFORM = r"""
@@ -84,15 +101,18 @@ class World:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.checkout, self.stubs, self.tmp = root / "checkout", root / "stubs", root / "the-tmp-folder"
-        self.directory = self.checkout / "infrastructure" / "envs" / "dev"
-        for directory in (self.stubs, self.tmp, self.directory, (self.checkout / USER_POOL).parent):
+        envs = self.checkout / "infrastructure" / "envs"
+        for directory in (self.stubs, self.tmp, envs / "dev", envs / "prod"):
             directory.mkdir(parents=True)
-        shutil.copy(REPO_ROOT / USER_POOL, self.checkout / USER_POOL)
+        for file in (USER_POOL, THE_WORKERS_KEYS):
+            (self.checkout / file).parent.mkdir(parents=True)
+            shutil.copy(REPO_ROOT / file, self.checkout / file)
         (self.checkout / PARAMETERS).write_text("  value_wo_version = 1\n")
-        self.tfvars = self.directory / "owner.auto.tfvars"
-        self.tfvars.write_text(THE_TUBS_NAMES + THE_WORKERS_IMAGE)
-        self.saved = self.directory / "cutting-access.tfplan"
-        self.plan(EXPECTED)
+        for environment in ("dev", "prod"):
+            (envs / environment / "owner.auto.tfvars").write_text(THE_TUBS_NAMES + THE_WORKERS_IMAGE)
+        self.saved = envs / "dev" / "cutting-access.tfplan"
+        self.saved_for_prod = envs / "prod" / "cutting-access.tfplan"
+        self.plan(THE_KEY)
         write_stub(self.stubs, "terraform", TERRAFORM)
         write_stub(self.stubs, "aws", AWS)
         (self.stubs / "date").write_text('#!/bin/bash\n[ "$TZ" = America/Chicago ] && echo "$WEEKDAY"\n')
@@ -153,38 +173,86 @@ def test_the_expected_plan_is_kept_for_the_pm_where_only_the_coach_can_read_it(
 
     said = world.run("cutting_access_plan dev", shell=shell)
 
-    assert "OK: the five changes expected and no other." in said
+    assert "OK: the three changes expected and no other." in said
     assert stat.S_IMODE(world.saved.stat().st_mode) == 0o600
     [text] = world.tmp.iterdir()
     assert stat.S_IMODE(text.stat().st_mode) == 0o600
     assert not list(world.checkout.rglob("*.json"))
 
 
+def without(changes: dict[str, dict[str, object]], address: str) -> dict[str, dict[str, object]]:
+    assert address in changes
+    return {name: change for name, change in changes.items() if name != address}
+
+
 @pytest.mark.parametrize(
-    "changes",
-    [
-        EXPECTED | {"module.evidence_search.aws_ssm_parameter.cookie_keys": COOKIE_KEYS},
-        dict(list(EXPECTED.items())[1:]),
-        EXPECTED
-        | {
-            "module.evidence_search.aws_lambda_function.pilot": {
-                "actions": ["update"],
-                "before": {"environment": 1, "image_uri": 1},
-                "after": {"environment": 2, "image_uri": 2},
-            }
-        },
-        {},
-    ],
-    ids=["the-cookie-keys-too", "no-group", "the-tubs-image-too", "nothing"],
+    ("changes", "says"),
+    [(BOTH, "OK: the eight changes expected"), (THE_KEY, "OK: the three changes expected")],
+    ids=["with-the-coachs-permissions", "the-key-alone"],
 )
-def test_any_other_plan_stops_and_is_not_kept(world: World, changes: dict[str, dict[str, object]]) -> None:
+def test_prods_plan_is_kept_when_it_is_one_of_the_two_lists(
+    world: World, changes: dict[str, dict[str, object]], says: str
+) -> None:
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=world.checkout, check=True)
     world.plan(changes)
 
-    said = world.run("cutting_access_plan dev")
+    said = world.run("cutting_access_plan prod")
+
+    assert says in said
+    assert world.saved_for_prod.exists()
+    assert not world.saved.exists()
+
+
+THE_ROLE = "module.tub_cut.aws_iam_role_policy.worker"
+THE_TUBS_ROLE = _MODULE + "aws_iam_role_policy.function"
+THE_TUB_REDEPLOYED = {
+    _MODULE + "aws_lambda_function.pilot": {
+        "actions": ["update"],
+        "before": {"environment": 1, "image_uri": 1},
+        "after": {"environment": 2, "image_uri": 2},
+    }
+}
+
+
+@pytest.mark.parametrize(
+    ("environment", "changes"),
+    [
+        ("dev", without(THE_KEY, THE_ROLE)),
+        ("dev", THE_KEY | {_MODULE + "aws_ssm_parameter.cookie_keys": COOKIE_KEYS}),
+        ("dev", BOTH),
+        ("dev", {}),
+        ("prod", without(BOTH, THE_TUBS_ROLE)),
+        ("prod", BOTH | {_MODULE + "aws_ssm_parameter.cookie_keys": COOKIE_KEYS}),
+        ("prod", BOTH | THE_TUB_REDEPLOYED),
+        ("prod", without(THE_KEY, THE_ROLE)),
+        ("prod", THE_COACHS_PERMISSIONS),
+        ("prod", {}),
+    ],
+    ids=[
+        "dev-one-missing",
+        "dev-one-extra",
+        "dev-with-the-coachs-permissions-again",
+        "dev-nothing",
+        "prod-one-of-eight-missing",
+        "prod-one-extra",
+        "prod-the-tubs-image-too",
+        "prod-one-of-three-missing",
+        "prod-the-coachs-permissions-alone",
+        "prod-nothing",
+    ],
+)
+def test_any_other_plan_stops_and_is_not_kept(
+    world: World, environment: str, changes: dict[str, dict[str, object]]
+) -> None:
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=world.checkout, check=True)
+    world.plan(changes)
+
+    said = world.run(f"cutting_access_plan {environment}")
 
     assert "STOP: this is not the plan expected" in said
     assert "OK:" not in said
     assert not world.saved.exists()
+    assert not world.saved_for_prod.exists()
 
 
 @BOTH_SHELLS
@@ -239,6 +307,7 @@ def test_neither_block_reaches_terraform_when_it_should_not(world: World) -> Non
     ("file", "text", "stop"),
     [
         (USER_POOL, "", "does not hold v1-e42-t09"),
+        (THE_WORKERS_KEYS, "", "does not hold v1-e42-t14"),
         (PARAMETERS, "", "older than v1-e39-t38"),
         (Path("infrastructure/envs/dev/owner.auto.tfvars"), THE_WORKERS_IMAGE, "lacks the tub's two lines"),
         (Path("infrastructure/envs/dev/owner.auto.tfvars"), THE_TUBS_NAMES, "cut worker's digest line"),

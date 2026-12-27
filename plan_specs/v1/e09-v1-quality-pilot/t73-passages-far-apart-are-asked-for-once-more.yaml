@@ -46,6 +46,36 @@ spec:
     between their passages, so now 4 cards in 50 commands. Both are untyped, on card.select
     1.2.0. The one typed cut of the five, on 1.4.0, was not joined. That is more weight for the
     comparison with a newer version for untyped cuts.
+    (PM amendment, 2026-12-27.) **It covers card.select 1.1.0 on Sonnet 4.6 as well,** the
+    version prod and the web's cut worker run. One of the coach's cuts on the dev site joined
+    three distant passages into about 11,900 words. Nothing in the step depends on a version: it
+    belongs in the shared selector, after the first answer and before the passages are joined
+    for card.markup, so a cut is still marked up once. The proposal says for 1.1.0 and for 1.2.0
+    apart how often the step would act and what it would cost, and the two may be ruled on
+    apart.
+    **What is known for 1.1.0.** On version 3 of the golden set, two of the 27 dev cards,
+    `pf-027` and `pf-033`, carry over 3,000 characters more than the coach's, the same two in
+    all three saved samples, and no LD card does. So the golden set can show that the step does
+    no harm, and it can say little about how much it helps. The proposal says what else would
+    show that, such as the coach's own long cuts, kept outside the repository. **Sonnet 4.6 is
+    the risk:** with card.select 1.1.1 it was told that a card is one passage, and it chose the
+    later half of `pf-027`, which held none of the coach's card on version 2, and missed the
+    gate. Here it is asked only when the passages lie far apart, so the other cards stay as they
+    are.
+    **The trim is compared with it.** card.trim 1.0.0 (v1-e09-t56) was made for 1.1.0's joined
+    cuts. It is built, its pass rule is committed, and it was never recorded. It is shown only
+    the cut and can only take paragraphs off its ends. The proposal says which of the two to
+    record, or neither. The PM rules before either is recorded, and only one is.
+    **Moving prod is a promotion.** It changes which text prod cuts, so its words are a prompt
+    file of its own, listed as evaluation only until it is pinned. The pass rule is committed
+    before a recording. If the step passes on dev, all 40 cards are recorded in three samples on
+    prod's route, starting again from prod's saved answers, and the held-out part is opened
+    once. The promotion gate then decides, with the `coach-approved` label for a new prompt. The
+    proposal shows that the gate sees whether the step is on, in the named report and in what
+    prod runs. Today it would not. It also shows that the worst case of a cut, by the budget
+    guard, stays inside the web's $0.75 or leaves the first cut whole, and that a job short of
+    time keeps the first cut. The worker refuses any prompt that is not promoted, and that
+    stays. It gets the step from the pin.
   priority: 2
   constraints:
     packages:
@@ -53,6 +83,9 @@ spec:
       - debate_core.evidence
       - debate_core.domain
       - debate_cli
+      - debate_workers
+      - packages/debate_workers/tests
+      - docs/runbooks
       - packages/debate_core/tests
       - packages/debate_cli/tests
       - prompts
@@ -96,6 +129,12 @@ spec:
         If the question is built, the operator's recorded dev answers pass the rule the PM
         set before they were made, or the result is recorded as a miss and nothing is turned
         on.
+    - id: ac5
+      description: >-
+        If the step is ruled in for prod, the gate refuses a pin whose named report was made
+        with the step in another state than prod's, and the cut worker asks the second
+        question only when it is pinned and keeps the first cut when money or time is short,
+        by tests shown failing first.
 status:
   phase: Pending
 ---

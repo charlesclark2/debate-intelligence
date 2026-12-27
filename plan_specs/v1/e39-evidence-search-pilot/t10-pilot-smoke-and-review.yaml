@@ -109,6 +109,10 @@ spec:
     - kind: TaskRef
       name: v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state
       relation: dependsOn
+    # PM ruling 2026-12-27: a first sign-in has time to set up the authenticator app.
+    - kind: TaskRef
+      name: v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes
+      relation: dependsOn
   acceptanceCriteria:
     - id: ac1
       description: >-

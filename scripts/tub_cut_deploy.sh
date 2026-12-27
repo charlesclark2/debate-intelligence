@@ -7,6 +7,7 @@
 #     scripts/tub_cut_deploy.sh prod
 #     scripts/tub_cut_deploy.sh dev --dry-run
 #     scripts/tub_cut_deploy.sh dev --read-back
+#     scripts/tub_cut_deploy.sh dev --check-anthropic-key
 #
 # Spec: plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml. Decision: ADR-0021.
 # Operator steps, including the first deploy into an environment: docs/runbooks/cut-worker.md.
@@ -40,6 +41,10 @@
 #
 # --dry-run runs steps 1 to 5 and makes no AWS call. --read-back runs step 8 alone, with no Docker.
 #
+# --check-anthropic-key asks the deployed worker whether Anthropic accepts the key stored for it
+# (v1-e42-t14). The worker asks for one list of models, which is not billed, and answers with one of four
+# words. It works while cutting is off, touches no job, and never shows the key.
+#
 # A push or an update is refused on a Wednesday, the weekly caselist run's day.
 #
 # Written for bash 3.2, which is what macOS ships.
@@ -60,13 +65,15 @@ readonly NO_SUCH_JOB="00000000000000000000000000000000"
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/tub_cut_deploy.sh <dev|prod> [--dry-run | --read-back]
+Usage: scripts/tub_cut_deploy.sh <dev|prod> [--dry-run | --read-back | --check-anthropic-key]
 
   dev          deploy dev's cut worker (debate-dev-tub-cut)
   prod         deploy prod's cut worker (debate-prod-tub-cut); refused unless the checkout is
                clean, on main, and equal to origin/main
   --dry-run    build the image and stop: no push, no update, no AWS call
   --read-back  only invoke the deployed worker with a job id that does not exist
+  --check-anthropic-key
+               only ask the deployed worker whether Anthropic accepts its stored key
 
 This script never deploys the tub itself, which is scripts/tub_deploy.sh's.
 USAGE
@@ -93,8 +100,8 @@ while [ $# -gt 0 ]; do
       [ -z "${environment}" ] || fail "give exactly one environment, not '${environment}' and '$1'."
       environment="$1"
       ;;
-    --dry-run | --read-back)
-      [ "${mode}" = "deploy" ] || fail "give one of --dry-run and --read-back, not both."
+    --dry-run | --read-back | --check-anthropic-key)
+      [ "${mode}" = "deploy" ] || fail "give one of --dry-run, --read-back and --check-anthropic-key, not both."
       mode="${1#--}"
       ;;
     -h | --help)
@@ -133,7 +140,7 @@ fi
 
 # --- The tools this needs ---------------------------------------------------------------------
 
-if [ "${mode}" != "read-back" ]; then
+if [ "${mode}" = "deploy" ] || [ "${mode}" = "dry-run" ]; then
   if ! command -v docker > /dev/null 2>&1; then
     fail "Docker is not installed or not on PATH, and this script builds the worker's image with it. Install Docker Desktop, then run this again. Nothing has been built or pushed."
   fi
@@ -159,28 +166,50 @@ aws_worker() {
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/tub-cut-image.XXXXXX")"
 trap 'rm -rf "${work_dir}"' EXIT
 
-# --- The read-back ----------------------------------------------------------------------------
+# --- The read-back, and the check of the key --------------------------------------------------
 
-read_back() {
-  step "Invoking ${resource_name} with a job id that does not exist"
-
-  local answer_file="${work_dir}/answer.json" function_error answer
+# Invokes the worker with $1, and leaves its answer in ${answer}.
+answer=""
+ask_worker() {
+  local answer_file="${work_dir}/answer.json" function_error
   : > "${answer_file}"
   function_error="$(
     aws_worker lambda invoke --function-name "${resource_name}" \
       --invocation-type RequestResponse --cli-binary-format raw-in-base64-out --cli-read-timeout 180 \
-      --payload "{\"job_id\": \"${NO_SUCH_JOB}\"}" \
+      --payload "$1" \
       --query FunctionError --output text "${answer_file}"
   )" || fail "could not invoke ${resource_name} with profile ${deploy_profile}."
   answer="$(cat "${answer_file}")"
   if [ "${function_error}" != "None" ]; then
     fail "the worker failed to start or to reach its table: ${answer}. Read its log group ${resource_name}."
   fi
+}
+
+read_back() {
+  step "Invoking ${resource_name} with a job id that does not exist"
+  ask_worker "{\"job_id\": \"${NO_SUCH_JOB}\"}"
   if [ "$(printf '%s' "${answer}" | tr -d '[:space:]')" != '{"outcome":"not-claimed"}' ]; then
     fail "the worker answered '${answer}', not {\"outcome\": \"not-claimed\"}."
   fi
   echo "${answer}"
 }
+
+check_anthropic_key() {
+  step "Asking ${resource_name} whether Anthropic accepts its key"
+  ask_worker '{"check": "anthropic-key"}'
+  case "$(printf '%s' "${answer}" | tr -d '[:space:]')" in
+    '{"anthropic":"accepted"}') echo "Anthropic accepts the key ${resource_name} reads." ;;
+    '{"anthropic":"refused"}') fail "Anthropic refused the key ${resource_name} reads. Make a new one and store it (docs/runbooks/cut-worker.md)." ;;
+    '{"anthropic":"no-key"}') fail "${resource_name} holds no key for Anthropic: it is missing, or is still the placeholder." ;;
+    '{"anthropic":"not-reached"}') fail "Anthropic did not say, so nothing is known of the key. Try again in a few minutes." ;;
+    *) fail "${resource_name} cannot check the key: the build it runs is older than v1-e42-t14. Deploy it first." ;;
+  esac
+}
+
+if [ "${mode}" = "check-anthropic-key" ]; then
+  check_anthropic_key
+  exit 0
+fi
 
 if [ "${mode}" = "read-back" ]; then
   read_back

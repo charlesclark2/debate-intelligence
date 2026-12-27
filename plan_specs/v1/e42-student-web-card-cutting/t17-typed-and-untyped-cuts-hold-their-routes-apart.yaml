@@ -1,0 +1,134 @@
+# TASK v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart - Cuts with a card type and cuts without one can each have their own models and settings in prod
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "Cuts with a card type and cuts without one can each have their own models and settings in prod"
+spec:
+  # Filed by the PM, 2026-12-27, from v1-e09-t63's proposal and the PM's ruling on it of 2026-12-26.
+  description: >-
+    **Why.** The state v1-e09-t63 measured is for cuts that name a card type, and so is the next
+    one. The PM ruled on 2026-12-26 that cuts with no type stay on prod's present state: on the
+    newer models they show no gain over it, and a miss on that half would sink the other.
+    **Today the two cannot be kept apart.** Prod's routes are kept by prompt and not by version,
+    so when card.select moves to a newer model, a cut with no type moves with it, even with its
+    pin left alone. card.markup has one pin for both, and so do the second question about a card
+    with every word underlined and the whole-sentence step.
+    **What is built.** For a cut with a type and a cut with none, prod can hold apart: the route
+    of card.select, the route and pin of card.markup, whether the second question is asked, and
+    whether whole sentences are underlined. That reaches the routing file, config/promoted.yaml,
+    the code that picks a prompt and its route for a cut, and the promotion gate. **Both parts
+    begin equal to what prod runs, so no cut changes.** A repair still goes on the route of the
+    call it repairs, and the second question on card.markup's route for that part.
+    **The gate stays as strict.** A part whose state changed needs its own report, and passes by
+    the rules in force. A part that did not change is already main's baseline and needs none.
+    Its summary names both parts and says which one changed. A change to one part that also
+    reaches the other is refused.
+    **Who is affected.** Students' cuts always name a type, because v1-e42-t11's worker refuses
+    a job without one. The coach's cuts in prod with no type keep today's models. The session
+    says how `cut` tells the coach which part a cut used, since giving a type is what gets the
+    newer one.
+    **A short proposal first:** the shape of each file, what an old file without the new parts
+    means, which places read these settings today, and how the gate names the two reports. The
+    PM rules, and the build follows in the same session.
+    **Beside the other tasks.** v1-e42-t14 comes first, because it changes which calls the
+    worker may send where. The first part of v1-e09-t68 also comes first, because it changes the
+    same check in the gate. That task may still be open then, so it is named here and not as a
+    prerequisite. v1-e42-t12 is another split, between the command line and the web, and is not
+    needed for this.
+    (Blocked by the PM, 2026-12-27.) Blocked until a candidate for typed cuts passes its
+    committed rule on dev. v1-e09-t63's missed, so that is now v1-e09-t78's. No prerequisite is
+    named for it, because that task closes only after held-out and this one can start sooner.
+    Nothing needs it before then. When one passes, the PM sets it to Pending, and it can be
+    built while the held-out recording is made.
+  priority: 2
+  constraints:
+    packages:
+      - config
+      - debate_core.application
+      - debate_core.integrations.models
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - scripts
+      - tests/scripts
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A change of model, prompt version, pin or threshold"
+      - "A gate that asks less of a part that changed than it asks today"
+      - "A provider for a call that v1-e42-t14's rule does not allow"
+      - "A live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t14-the-cut-worker-reaches-the-newer-model
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal is ruled on by the PM before any code.
+    - id: ac2
+      description: >-
+        With today's values, every cut in prod sends the same requests as before, with and
+        without a type, on the command line and in the cut worker, by tests.
+    - id: ac3
+      description: >-
+        On made-up settings where only the typed part moves, a typed cut uses the new routes,
+        pin, second question and whole-sentence setting, and an untyped cut sends exactly what
+        it sends today, repairs included, by tests shown failing first.
+    - id: ac4
+      description: >-
+        The gate asks for a report of each part that changed and of no other, and refuses a
+        change to one part that reaches the other, by tests shown failing first. No label clears
+        that refusal.
+    - id: ac5
+      description: >-
+        docs/runbooks/prompt-promotion.md says how to promote one part alone, and ADR-0021 (7)
+        has a dated line for the split.
+status:
+  phase: Blocked
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    Prod can move cuts with a card type to a newer state while cuts with no type keep today's,
+    and the gate checks each part against its own report.
+  goalRef:
+    name: v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart
+  graph:
+    nodes:
+      - id: typed-and-untyped-cuts-hold-their-routes
+        kind: Task
+        name: Typed and untyped apart
+        description: >-
+          Prod can move cuts with a card type to a newer state while cuts with no type keep
+          today's, and the gate checks each part against its own report.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Typed and untyped apart checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_workers/tests, tests/scripts, -k, routing or promotion or compare_evals or select]
+status:
+  phase: Pending

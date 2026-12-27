@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t63-a-newer-models-cards-pass-for-students` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling |
+| Session status | PARTIAL: the PM has ruled and the rule is committed; the dev replay comes next |
 
 ## Summary
 
@@ -20,7 +20,47 @@ This is the proposal only. No code was changed, nothing was recorded or replayed
 * **The gate has a fault to fix before any pin.** With `card.mark_again` pinned, a correct report of this candidate is refused.
 * **Expected cost if dev passes:** $0.92 if untyped cuts stay as they are, or $4.93 if they move too. The caps add up to $1.60 and $8.90.
 
+## The PM's rulings, 2026-12-26
+
+1. **The pass rule is committed as written,** though known figures say it misses. No limit moves. Sample 4 stays the sample for the gate, and "halved" stays 5 to 2.
+2. **Untyped cuts stay on prod's present state.** The candidate is the typed half alone. The task that keeps typed and untyped cuts apart is filed, Blocked until a candidate passes on dev.
+3. **If dev misses, the try ends.** Held-out stays unused, and the next candidate gets that look under a rule of its own, committed first. No changed rule or label is proposed from these figures.
+4. **Prod's noise is not recorded.**
+5. **A tangential card stays a card for this try.** A new `card.select` version from `v1-e09-t70` goes through the gate later by itself.
+6. **The gate's fault with `card.mark_again` goes to `v1-e09-t68`,** in its first part. `scripts/compare_evals.py` is left alone here.
+
+## The rule, committed before the replay
+
+* **The candidate:** typed cuts alone, as in the "Typed cuts" column of section 1.
+* **The conditions, their limits and the two card groups** are the numbered table in section 3. All twelve must hold.
+* **What a miss means:** one condition missed ends the try. Held-out is not recorded, nothing is pinned, and the same state is not tried there again.
+* **Condition 4 is a forecast of the gate and not the gate.** Prod's own held-out figures stand in for the candidate's, which nobody has recorded.
+* **The reader** is `tests/evals/card_spans/newer_model_rule.py`. It prints each condition, its limit, its figure and whether it holds, and refuses a report of any other state. It reads dev rows only.
+
+**The reader on made-up figures.** A set that meets every limit exactly passes. Each set below changes one figure, and only the condition named fails:
+
+| Condition | Made-up figure that fails it |
+|---|---|
+| 1, unsupported text | 1 card |
+| 2, refusals | 1 card |
+| 3, underline recall | 0.520 to 0.499 |
+| 4, floors: 12 sets, each event and measure, on the average and in sample 4 | the floor less 0.001 |
+| 5, all 27, F1 | 0.650 to 0.739 |
+| 6, too short, F1 | 0.600 to 0.699 |
+| 7, too short, under half | 3 cards |
+| 8, too long, F1 | 0.700 to 0.679 |
+| 9, too long, characters outside | 20,000 to 10,001 |
+| 10, too long, inside | 0.850 to 0.799 |
+| 11, right today, on average | -0.051 |
+| 11, right today, in one sample | -0.101 |
+| 12, unbroken cuts | 1 that is not |
+
+`tests/evals/card_spans/test_newer_model_rule.py` holds these sets: 40 passed in 0.83 s. It also feeds prod's own dev answers through the reader as if they were the candidate's. They give prod's published
+figures on `all` to within 0.001.
+
 ## The proposal
+
+This is the text the PM ruled on. Only section 3's table has changed since: its rows are numbered, and condition 4 says it is a forecast.
 
 ### What was known when the rule was written
 
@@ -95,20 +135,20 @@ Cards are grouped by prod's larger error in sample 1, text outside the coach's c
 
 "Inside" is the share of the coach's underlined text that the cut contains.
 
-| Condition | Source of the limit | Known figure | Expected |
-|---|---|---|---|
-| No text that is not in the source, in any sample | Gate | 0 | holds |
-| No card refused, in any sample | Gate; t56's ninth | 0 of 81 | holds |
-| Underline recall no more than 0.02 below prod's | Gate's allowance, read on dev | 0.562 against 0.518, before the second question | holds |
-| Each event, with prod's own held-out figures beside it, clears its floor on `all`: on the mean, and in sample 4 | Gate's floors | LD recall 0.521 on the mean and 0.502 in sample 4, floor 0.53; LD F1 0.696 in sample 4, floor 0.70 | **misses** |
-| All 27: selection F1 up by 0.09 or more | t56's first | +0.0890 | **misses by 0.001** |
-| Too short: F1 up by 0.10 or more | t56's second | +0.102 | holds |
-| Too short: cards with under half inside at least halved, from 5 to 2 at most | t56's sixth, 6 to 3 | 3: `ld-020`, `ld-021`, `pf-010` | **misses** |
-| Too long: F1 down by no more than 0.02 | t56's third, the gate's allowance | +0.063 | holds |
-| Too long: text outside at least halved | t56's fourth | 26,589 to 6,612 characters | holds |
-| Too long: inside down by no more than 0.05 | t56's fifth | 0.850 to 0.886 | holds |
-| Cards right today (F1 0.90 or more): none down by over 0.05 on average, or 0.10 in one sample | t56's seventh | `ld-017` 0.999 to 0.161; `pf-024`, `policy-019` and `ld-009` also fall too far | **misses** |
-| Every cut is one unbroken run of whole paragraphs | t56's eighth; the code does this | holds | holds |
+| | Condition | Source of the limit | Known figure | Expected |
+|---|---|---|---|---|
+| 1 | No text that is not in the source, in any sample | Gate | 0 | holds |
+| 2 | No card refused, in any sample | Gate; t56's ninth | 0 of 81 | holds |
+| 3 | Underline recall no more than 0.02 below prod's | Gate's allowance, read on dev | 0.562 against 0.518, before the second question | holds |
+| 4 | Each event, with prod's own held-out figures beside it, clears its floor on `all`: on the mean, and in sample 4 | Gate's floors; a forecast of the gate, since prod's figures stand in for the candidate's | LD recall 0.521 on the mean and 0.502 in sample 4, floor 0.53; LD F1 0.696 in sample 4, floor 0.70 | **misses** |
+| 5 | All 27: selection F1 up by 0.09 or more | t56's first | +0.0890 | **misses by 0.001** |
+| 6 | Too short: F1 up by 0.10 or more | t56's second | +0.102 | holds |
+| 7 | Too short: cards with under half inside at least halved, from 5 to 2 at most | t56's sixth, 6 to 3 | 3: `ld-020`, `ld-021`, `pf-010` | **misses** |
+| 8 | Too long: F1 down by no more than 0.02 | t56's third, the gate's allowance | +0.063 | holds |
+| 9 | Too long: text outside at least halved | t56's fourth | 26,589 to 6,612 characters | holds |
+| 10 | Too long: inside down by no more than 0.05 | t56's fifth | 0.850 to 0.886 | holds |
+| 11 | Cards right today (F1 0.90 or more): none down by over 0.05 on average, or 0.10 in one sample | t56's seventh | `ld-017` 0.999 to 0.161; `pf-024`, `policy-019` and `ld-009` also fall too far | **misses** |
+| 12 | Every cut is one unbroken run of whole paragraphs | t56's eighth; the code does this | holds | holds |
 
 * **The LD floor is the one that decides.** It is the gate's own arithmetic. For sample 4 to clear it, the four held-out LD cards would need underline recall of 0.807, where prod has 0.711.
   Policy and PF clear their floors easily.

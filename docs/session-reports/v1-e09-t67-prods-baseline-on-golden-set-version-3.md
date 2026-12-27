@@ -6,40 +6,119 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t67-prods-baseline-on-golden-set-version-3` |
-| Session status | IN PROGRESS <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: the session's work is done. ac3 needs the operator's promotion, so the phase stays InProgress <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-<!-- 3-6 sentences: what was built, how it fits the epic, anything the PM should look at first. -->
+**Prod's baseline and event floors are version 3's on this branch.** `config/promoted.yaml` names sample 1 of `v1-e09-t39`'s
+recording of prod's state on all 41 cases, and `config/eval_thresholds.yaml` holds the six floors the PM ruled on 2026-12-26.
+No pin, route, prompt or committed report changed. No model was called and nothing was recorded.
+
+* **The gate refuses this branch only for want of the `coach-approved` label,** because `prompts/card/mark_again.md` is on dev
+  and not on `main`. Run again as if the label were there, it passes as a baseline-only promotion ([below](#the-gate-against-main)).
+* **What is open is ac3,** the promotion to `main`. Until it merges, `dev` must take no card prompt, pin or route.
+
+## What was checked first
+
+| Condition | Result |
+|---|---|
+| `main` pins what dev pins, on the same prod route | Holds. `origin/main` (`f4318db`) and `origin/dev` (`06de26c`) both pin card.select 1.1.0, card.markup 2.0.0 and model.repair 1.0.0, on Sonnet 4.6 at 16,384 tokens. `config/model_routing.prod.yaml` is the same file in both |
+| Version 3 is current on dev, with 41 cases and no `ld-025` | Holds. `split.json` lists 41 cases, and names `ld-025` only in the text of its rule |
+| Sample 1 is on dev and complete | Holds. 41 cases in 40 rows (`policy-002` and `policy-016` are one card), split `all`, none refused, 0 unsupported characters |
+
+## The floors, worked out again
+
+From sample 1's own figures: each event's mean per card over both splits, less 5 points, rounded down. **None differs from the ruling.**
+
+| Event | Cards | Selection F1 | Floor | Underline recall | Floor |
+|---|---|---|---|---|---|
+| Policy | 12 | 0.7314 | **0.68** | 0.5727 | **0.52** |
+| LD | 14 | 0.7596 | **0.70** | 0.5895 | **0.53** |
+| PF | 14 | 0.5554 | **0.50** | 0.5390 | **0.48** |
+
+## The gate against main
+
+Run on `1744964`, which holds every change but this report, against `origin/main` at `f4318db`:
+
+```bash
+uv run scripts/compare_evals.py gate --main-ref refs/remotes/origin/main --head-ref HEAD
+```
+
+**With no label: FAIL, exit 1, for one reason.** Its summary, less the list of changed paths and the table of figures shown and not gated:
+
+> **Prompt promotion: FAIL**
+>
+> Failed:
+> * this diff changes `config/eval_thresholds.yaml` and a card prompt or complex_reasoning's model; that needs the coach's approval, the `coach-approved` label, which Charlie applies
+>
+> The thresholds are main's.
+>
+> **Card selection** (complex_reasoning): card.select 1.1.0, card.markup 2.0.0 on `anthropic.claude-sonnet-4-6` at max_tokens 16384; main promotes card.select 1.1.0, card.markup 2.0.0 on `anthropic.claude-sonnet-4-6` at max_tokens 16384.
+> Candidate: `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1.json`, matched.
+>
+> A baseline-only promotion: main's baseline moves from `…__golden-2__explanations-shortened.json`, scored on version 2 of the golden set, to `…__golden-3__explanations-shortened__sample-1.json`, on version 3, because the golden set has a new version. main and the head promote the same card pins, routes, providers, efforts and repair prompt, and the new report scores every card with none refused.
+>
+> Gated rules: unsupported text rate 0.000, and 0 unsupported cards in the run, on all, on dev and on held-out: all pass.
+>
+> No old figure is shown: the two reports were scored on different cards, so they are not compared. main's floors are version 2's, so none is applied; a card change waits for floors of version 3.
+
+The one file under `prompts/card` that differs from `main` is `mark_again.md`. The prod route does not differ.
+
+**As if the label were there** (`--labels-json '["coach-approved"]'`): **pass, exit 0.** The same baseline-only text, and in place of
+the failure: "`config/eval_thresholds.yaml` and a card prompt or model changed together; the pull request carries `coach-approved`."
 
 ## Plan nodes
 
-<!-- One row per Plan graph node, in the order they were completed. -->
-
 | Node | Status | Notes |
 |---|---|---|
-| | | |
+| `prods-baseline-on-golden-set-version-3` | In progress | The report is named and the floors are in. The promotion is the operator's |
 
 ## Acceptance criteria
 
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| | | |
+| ac1 `config/promoted.yaml` names sample 1 of prod's state on all 41 cases, and main's pins match it | PASS | The checks above. The gate says the report is "matched", and `test_promotion_manifest.py` holds the name |
+| ac2 the six floors, `golden_set_version: 3`, who ruled and the date; the runbook says version 3, and its kritik sentence is corrected | PASS | `ruled: {by: the PM, date: 2026-12-26}`. Two tests hold the figures, the version and the ruling. The runbook says that version 3 has one kritik case, `ld-020`, on dev and none held-out |
+| ac3 the gate passes as a baseline-only promotion, and the report and floors are on `main` | NOT RUN | It is the operator's promotion, after this branch merges. The preview above passes with the label |
+| Node: `tests/scripts -k compare_evals` | PASS | Its three files with `test_promotion_manifest.py`: 285 passed |
+
+**Other checks**
+
+| Check | Result |
+|---|---|
+| Affected set, `affected_tests.py --run --slow`, once | 250 test files: 8,062 passed in 302 s, then its 1 slow test passed. Exit 0 |
+| `test_card_span_runner.py` | 344 passed |
+| `ruff check`, `ruff format --check`, `pyright` (whole project), `lint-imports` | clean; 0 errors; 24 contracts kept |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | OK |
+
+**Left to CI:** 41 files, 331 tests: `tests/smoke` and the CLI's `bucket_mode`. This branch changes no file in either.
+
+**The changed tests fail when they should.** Before the edits, the new config failed exactly four tests, the ones that pinned the old
+report or floors. In a copy of the commit I then broke the config four ways, and each was caught:
+
+| Break | Tests that failed |
+|---|---|
+| LD's selection floor put back to 0.66 | 2 |
+| The floors marked as version 2's | 2 |
+| The version 2 report named again | 1 of the 3 run; `test_promotion_manifest.py`, not run in the copy, also pins the name |
+| PF's selection floor put above the baseline, at 0.56 | 2 |
 
 ## Files changed
 
-<!-- Group by package or directory; one line on why each group changed. -->
+* **`config/promoted.yaml`:** `golden_evaluation.report` and the comment about it. No pin.
+* **`config/eval_thresholds.yaml`:** the six floors, their golden set version, the ruling and the comment. No other threshold.
+* **Tests that pin the promoted report or the floors:** `test_compare_evals.py`, `test_compare_evals_golden_versions.py` and
+  `test_promotion_manifest.py`. In `test_card_span_runner.py` only two comments changed.
+* **Documents:** the promotion runbook, `golden-set-versions.md` and `card-span-committed-reports.md`.
 
 ## Tests added and removed
 
-<!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying
-why. Evidence text, removals, access control and spending limits keep their thorough tests. -->
-
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| | | |
+| 0 | 0 | 0 |
+
+Four tests moved to version 3, and two of them have new names. **The one that shows a report failing on LD uses a made-up report,** 0.69 on LD's
+selection F1 with every other figure at its floor. All three committed version 3 reports on all cards meet every floor, so none could show it.
 
 ## Deviations from the spec
 
@@ -47,21 +126,27 @@ None.
 
 ## Decisions and assumptions
 
-<!-- Choices the spec left open, with the reasoning. -->
+* **The runbook's risk note on LD is reworded.** It said LD's floor was close, which was measured on version 2. It now gives that
+  spread as version 2's, keeps the rule for a candidate that fails on LD alone, and adds that the 2-point rule can fail by chance too.
+* **Three other places in the runbook spoke of version 2 as current** and were brought up to date: the order of the next card
+  promotions, what a typed pin waits for, and the weight of one held-out card (one of 13 now, so 2 points is one card losing 0.26).
 
 ## Operator follow-ups
 
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
-
-None.
+1. **Merge this into `dev`, marked partial.** ac3 cannot pass before the promotion.
+2. **Until the promotion to `main` has merged, these must not merge into `dev`:**
+   * **any card prompt:** a new or changed file under `prompts/card`, pinned or not;
+   * **any card pin,** typed pins included, or a change to the repair prompt. `v1-e09-t68`, which pins `v1-e09-t58`'s second question for prod, is one;
+   * **any card route** in `config/model_routing.prod.yaml`.
+3. **Then the promotion to `main`,** by [dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md), not on a Wednesday. It needs the
+   `coach-approved` label, unless another promotion has taken `mark_again.md` to `main` first. Only Charlie applies it, once the coach has agreed.
+   The `prompt-promotion` summary should say "A baseline-only promotion", to the `__golden-3__explanations-shortened__sample-1` report.
+4. **After it,** ac3 is met and the Goal can be set to `Succeeded`.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **The runbook's typed recording still quotes version 2's cost,** about $2 for 30 cards. Version 3 has 40 cards, and prod's state
+  costs about $2.37 for them. It is for whoever next records a typed version (`v1-e09-v1-quality-pilot`).
 
 ## PM review
 

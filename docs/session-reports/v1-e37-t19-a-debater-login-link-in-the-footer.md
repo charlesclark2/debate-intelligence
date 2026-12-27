@@ -216,9 +216,23 @@ Nothing is needed before the merge. Every block is in the runbook.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, complete. Read at `b4e130f`. `v1-e37-t20` stays Blocked and its page stays a draft.
+
+* **Built twice in the PM's container, as prod.** Off: none of the 15 pages has the link, and no file of the export holds its words or the tub's address. On: all 15 have it once,
+  in the footer, to `https://tub.wfbdebate.com/`, and no header has it. The 154 export checks pass both ways, and so do the 1,411 unit tests and the typecheck.
+* **The deploy script** refused `On`, `true` and `on` with a space after it, each before any build. Its 25 tests pass.
+* **The page's body is the approved text, word for word** (232 words compared by program). It is a draft, and no file of either build holds it.
+* **The setting is saved nowhere, which is the one weakness.** A small E37 task saves it in `site.yaml`, with the command's setting still winning both ways, so that turning the link
+  off never waits for a merge. It lands before the first prod deploy after the link goes on.
+* **When the link goes on:** the day of the first debater's grant, once one debater has signed in on prod, and after a promotion has carried this to `main`. Not at this merge.
+* **The first sign-in's five minutes:** agreed, it is short. The account page already gives 15 minutes for the same setup (`ENROLMENT_LIFETIME`). An E39 task looks at it, and at
+  Cognito's own limit, before debaters get accounts.
+* **The website policy:** the coach decided on 2026-12-27 that `wfbdebate.com` is the site's only name. The correction names no other domain and says nothing about one having been
+  registered. It replaces correction 1 above, and still needs the coach's approval of the words.
+* **The page's two sentences** ("One part of it" and "Parents can ask us") go to the coach with replacements. Nothing changes on the page until the coach approves them.
+* **Left to the pull request's CI:** `tests/smoke` and `bucket_mode`. They must be green before the merge.

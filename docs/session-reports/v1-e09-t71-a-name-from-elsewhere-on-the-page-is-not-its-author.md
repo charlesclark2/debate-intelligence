@@ -221,9 +221,16 @@ from the title to be unverified. One passes a new field.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete, at `1704def`.
+
+* **Parts 1 and 2 match the rulings of 2026-12-27.** One function decides where a name stands, and the byline, `rel="author"`, `itemprop`, the byline's date and the byline excerpts all use it. The "how to cite" line is read last, and one doubt refuses it. Metadata, JSON-LD and `v1-e09-t59`'s author line are untouched.
+* **The two faults found in review are fixed.** I ran my own made-up pages on the code before and after. A related article on one line under the title no longer beats the page's own byline, and a publication or a body in a "how to cite" line is refused.
+* **The counts are taken from this report,** because the stored articles are on the operator's machine: 110 verified authors before, 103 after part 1 and 109 after part 2, with the five wrong authors now right. Two right authors lose their mark, `01MA7RM9E47D2BY1N58CWCX85S` and `01MAGZ8QKBXFQKRVKZBXQYQXKD`, both accepted in the rulings, and `01MADXS88JMD77JNF8SHPN6QJD` gains one.
+* **Joined with dev at `4981b127`,** which holds `v1-e09-t70`: no conflict, and 2,403 related tests pass.
+* **The two shapes left open do not block this.** No stored page has a wrong author by either, and closing either changes a recorded request. They go to `v1-e09-t72`, which records `cite.choose` again if it needs to. So does the date that takes today's day when a page states only a month.
+* **Left to CI:** `tests/smoke` and the CLI's `bucket_mode`. They must be green before the merge.

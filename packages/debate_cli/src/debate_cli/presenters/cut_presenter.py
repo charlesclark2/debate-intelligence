@@ -15,22 +15,9 @@ document holds (ExportService). This module only puts those answers into words a
   references and the SHA-256 of the manifest bytes embedded in the document. Never evidence text or
   a model's words, as no `--json` payload carries them (:mod:`debate_cli.output`). The manifest itself,
   evidence included, is the one in the .docx.
-* **A long cut** (`v1-e09-t43`): a card leaves nothing out between its first and last words, so what lay
-  between the passages the model chose is in it. Past :data:`MANY_CHARACTERS_JOINED` characters of that,
-  the table and the payload (`characters_joined`) say how many, for a person to choose a shorter cut.
-* **An author with no credentials** (`v1-e09-t42`): when no page read for the cite states one, the table
-  and the payload (`authors_without_credentials`) name the author, so a person knows whom to look up.
-  Never in the cite or the document, where it could be read in a round.
-* **More authors than credentials are looked for** (`v1-e09-t59`): with more than three, the table and the
-  payload (`credentials_limit`) say how many there are, and that only the first three were looked for. It
-  is information, not a warning: no exit code changes for it, and the cite and the document never hold it.
-* **Text the card leaves out** (`v1-e09-t44`): when the article's page shows text between the card's first and
-  last words that the card lacks, or nobody could tell, the table says so, and that the card must not be read
-  in a round until someone has looked. The table shows the first few words, so a person can find the place;
-  the payload (`passage_check`) has kinds and counts only. Never in the document. Nothing missing, no row.
-* **Every word underlined** (`v1-e09-t58`): when the card kept underlines all of its words, the table and
-  the payload (`every_word_underlined`) say so, because nobody can read that aloud as a card: a person has to
-  choose. The card is delivered whole. Never in the document.
+* **The notes beside the card**: what it says of the card's length, its underlining, its authors and the text
+  it leaves out are :mod:`debate_cli.presenters.card_notes`'s, one row and one key each, shared with
+  `search --auto-cut`, `daily --auto-cut` and `find` (`v1-e09-t57`).
 * **The failures**: a source that is not ACCESSIBLE (exit 3, the status with the canonical URL) and a
   card that is not VERIFIED (exit 4, each reason). Exit codes are :class:`~debate_cli.exit_codes.ExitCode`'s;
   a cut that could not run at all is an exception, which the root group maps (exit 1 or 3).
@@ -48,17 +35,15 @@ from rich.markup import escape
 
 from debate_cli.exit_codes import ExitCode
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, TableSpec
+from debate_cli.presenters.card_notes import card_note_fields, card_notes
 from debate_core.application.article_fetch import SOURCE_NOT_ACCESSIBLE_CODE, FetchReport, SnapshotSummary
 from debate_core.application.card_types import CardFailure, CardFailureReason, CutResult
-from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
 from debate_core.domain import AccessStatus, ProvenanceMode
-from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
 
 __all__ = [
     "ACCESS_STATUS_WORDS",
     "CARD_UNVERIFIED_CODE",
     "FAILURE_REASON_WORDS",
-    "MANY_CHARACTERS_JOINED",
     "STAGES",
     "CutProgress",
     "cut_payload",
@@ -91,14 +76,6 @@ FAILURE_REASON_WORDS: Final[dict[CardFailureReason, str]] = {
     CardFailureReason.EVIDENCE_UNVERIFIED: "the verifier did not pass the evidence against its snapshot",
 }
 """What each reason a card is UNVERIFIED means, before its own detail."""
-
-MANY_CHARACTERS_JOINED: Final = 3000
-"""More characters than this between the passages the model chose, and `cut` says how many it kept, so a
-person can choose a shorter cut (v1-e09-t43, the PM's ruling of 2026-12-23)."""
-
-_NOT_IN_A_ROUND: Final = "Do not read this card in a round until you have checked it against the article."
-_OPENING_WORDS: Final = 8
-"""How many of a missing text's words the table shows, for a person to find its place on the page."""
 
 _LABEL_WIDTH: Final = 8
 """Each progress line starts with its stage padded to this width, so the lines align."""
@@ -171,9 +148,6 @@ def cut_payload(
     """The cut as one JSON object: `data` on exit 0, `error.details` on exit 4. No evidence text."""
     manifest: dict[str, Any] = json.loads(manifest_bytes)
     snapshot = report.snapshot
-    joined = _many_joined(result)
-    unnamed = result.authors_without_credentials
-    authors = result.authors_past_the_credentials_limit
     return {
         "card_id": result.card.card_id,
         "status": result.verification.status.value,
@@ -197,72 +171,8 @@ def cut_payload(
             "snapshots": manifest["snapshots"],
             "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         },
-        **({"characters_joined": joined} if joined else {}),
-        **({"every_word_underlined": True} if result.every_word_underlined else {}),
-        **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
-        **({"credentials_limit": {"authors": authors, "first": MAX_AUTHORS_WITH_QUALS}} if authors else {}),
-        **({"passage_check": _counts(warning)} if (warning := _passage_warning(result)) else {}),
+        **card_note_fields(result),
     }
-
-
-def _passage_warning(result: CutResult) -> PassageCheck | None:
-    """The passage check when it has something to say: text is missing, or it could not be told."""
-    check = result.passage
-    return check if check is not None and (check.missing or check.uncheckable is not None) else None
-
-
-def _counts(check: PassageCheck) -> dict[str, JsonValue]:
-    counts = check.counted()
-    return {
-        "missing": [
-            {"kind": count.kind.value, "pieces": count.pieces, "characters": count.characters}
-            for count in counts.missing
-        ],
-        "uncheckable": counts.uncheckable.value if counts.uncheckable is not None else None,
-    }
-
-
-def _passage_row(check: PassageCheck) -> tuple[str, str]:
-    """What the card leaves out, or that nobody could tell, in words a coach reads."""
-    if check.uncheckable is not None:
-        return (
-            "Not checked",
-            f"This card could not be compared with its article: {check.uncheckable.in_words}. It may leave "
-            f"out part of the article between its first and last words. {_NOT_IN_A_ROUND}",
-        )
-    counts = check.counted()
-    pieces = sum(count.pieces for count in counts.missing)
-    kinds = ", ".join(f"{count.kind.in_words}: {count.characters}" for count in counts.missing)
-    unsure = all(count.kind is TextKind.UNCLEAR for count in counts.missing)
-    return (
-        "Left out",
-        f"This card {'may leave' if unsure else 'leaves'} out part of the article between its first and last "
-        f"words. The page has {pieces} {'piece' if pieces == 1 else 'pieces'} of text there that the card "
-        f"lacks, {counts.characters} characters ({kinds}). The first starts "
-        f"\u201c{escape(_first_words(check.missing[0]))}\u201d. {_NOT_IN_A_ROUND}",
-    )
-
-
-def _first_words(missing: MissingText) -> str:
-    """A page's words, for :func:`rich.markup.escape`: a table reads "[on loan]" as a style."""
-    words = "".join(sign if sign.isprintable() else " " for sign in missing.opening).split()
-    whole = missing.characters <= len(missing.opening)
-    # An opening shorter than its text may end inside a word.
-    kept = words[:_OPENING_WORDS] if whole or len(words) == 1 else words[:-1][:_OPENING_WORDS]
-    return " ".join(kept) + ("" if whole and len(kept) == len(words) else "\u2026")
-
-
-def _no_credentials(authors: Sequence[str]) -> str:
-    """The sentence that says no credential was found, naming each author."""
-    return (
-        f"none were found for {', '.join(authors)}: no page read for this cite states one. Look them up "
-        "before you read the card."
-    )
-
-
-def _many_joined(result: CutResult) -> int:
-    """How many characters joining the passages kept in the card, or 0 when that is not worth saying."""
-    return result.characters_joined if result.characters_joined > MANY_CHARACTERS_JOINED else 0
 
 
 def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: FetchReport) -> TableSpec:
@@ -283,29 +193,8 @@ def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: Fetc
         ("Model calls", calls or "none"),
         ("Manifest", f"version {manifest['manifest_version']}, SHA-256 {manifest['sha256']}"),
     ]
-    if joined := _many_joined(result):
-        rows.append(
-            (
-                "Long cut",
-                f"{joined} characters lie between the passages the model chose, and the card quotes them: a "
-                "card may leave nothing out between its first and last words. For a shorter card, cut again "
-                "with a narrower --need, or shorten this one from its start or its end.",
-            )
-        )
-    if result.every_word_underlined:
-        rows.append(
-            (
-                "Underlining",
-                "Every word of this card is underlined, so nothing on it says what to read. Choose what you "
-                "will read, and take the underline off the rest, before you use the card in a round.",
-            )
-        )
-    if authors := result.authors_past_the_credentials_limit:
-        rows.append(("Authors", f"{authors} authors. Credentials are looked for only for the first three."))
-    if result.authors_without_credentials:
-        rows.append(("Credentials", _no_credentials(result.authors_without_credentials)))
-    if warning := _passage_warning(result):
-        rows.append(_passage_row(warning))
+    # A table cell reads "[on loan]" as a style.
+    rows += [(note.label, escape(note.words)) for note in card_notes(result)]
     return TableSpec(
         title=f"{result.verification.status.value} card {result.card.card_id}",
         columns=("Field", "Value"),

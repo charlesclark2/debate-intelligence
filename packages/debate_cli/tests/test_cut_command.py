@@ -59,7 +59,7 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
-from debate_cli.presenters import cut_presenter
+from debate_cli.presenters import card_notes
 from debate_core.application import card_selection
 from debate_core.application.errors import (
     ModelAccessDenied,
@@ -332,8 +332,8 @@ def test_a_cut_says_how_many_characters_joining_its_passages_kept_when_they_are_
     seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, most: int, said: bool
 ) -> None:
     """P2's second sentence and the paragraph break are 102 characters between the answer's passages."""
-    assert cut_presenter.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
-    monkeypatch.setattr(cut_presenter, "MANY_CHARACTERS_JOINED", most)
+    assert card_notes.MANY_CHARACTERS_JOINED == 3000, "the PM's ruling of 2026-12-23"
+    monkeypatch.setattr(card_notes, "MANY_CHARACTERS_JOINED", most)
 
     person = cut_news(tmp_path / "person.docx")
     script = envelope(cut_news(tmp_path / "script.docx", json_output=True))["data"]

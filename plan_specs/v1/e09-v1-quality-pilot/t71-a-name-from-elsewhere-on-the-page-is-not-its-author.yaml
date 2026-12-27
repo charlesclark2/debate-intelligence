@@ -100,7 +100,7 @@ spec:
         On the 43 cards no card's author gets worse and every integrity count stays 0, and
         the five wrong authors are gone when the six pages are read again (counts only).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

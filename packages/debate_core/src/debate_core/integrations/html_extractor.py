@@ -58,6 +58,7 @@ from lxml import etree
 from readability import Document as ReadabilityDocument  # pyright: ignore[reportMissingTypeStubs]
 
 from debate_core.domain.enums import CitationFieldSource
+from debate_core.integrations.library_logs import silence
 from debate_core.integrations.page_blocks import put_back
 from debate_core.integrations.page_formulas import write_plainly
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
@@ -84,6 +85,8 @@ __all__ = [
     "HtmlDateReader",
     "TrafilaturaExtractor",
 ]
+
+silence("trafilatura", "readability", "htmldate", "courlan")
 
 PRIMARY_NAME: Final = "trafilatura"
 FALLBACK_NAME: Final = "readability-lxml"

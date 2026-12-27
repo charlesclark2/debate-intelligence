@@ -479,7 +479,14 @@ FAILURES: Mapping[str, tuple[FailureCase, AccessStatus, str]] = {
     "too-short-to-be-an-article": (
         FailureCase(body=SHORT_BODY),
         AccessStatus.ERROR,
-        "Only 41 characters were extracted, under the 500-character minimum for an article",
+        "The site sent a page with almost no text: 41 characters, under the 500-character minimum for an "
+        "article. Open the link in a browser, and paste the text or give the PDF's link",
+    ),
+    "accepted-with-no-document": (
+        FailureCase(body=b"", status_code=202),
+        AccessStatus.ERROR,
+        "The site accepted the request but sent no document. Open the link in a browser and paste the text, "
+        "or try again later",
     ),
     "image": (
         FailureCase(body=PNG_BODY, content_type="image/png"),

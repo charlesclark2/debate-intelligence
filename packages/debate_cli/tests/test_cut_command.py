@@ -796,6 +796,45 @@ def test_every_other_retrieval_status_exit_code_is_3_and_writes_nothing(
     assert stored_cards(data_dir) == []
 
 
+def serve(seams: Seams, url: str, body: bytes, *, status_code: int = 200) -> None:
+    """Answer `url`, on a host of its own that has no robots.txt, with a made-up page."""
+    robots = str(httpx.URL(url).copy_with(raw_path=b"/robots.txt"))
+    html = (("content-type", "text/html; charset=utf-8"),)
+    pages = (
+        Interaction("GET", robots, 404, (), b"", None),
+        Interaction("GET", url, status_code, html, body, None),
+    )
+    seams.transport = ReplayTransport([Cassette("made-up", "made-up", url, "this test", pages)])
+
+
+JOURNAL_URL: Final = "https://www.meadow-studies.example/article/view/12"
+
+
+@pytest.mark.parametrize(
+    ("status_code", "body", "said"),
+    [
+        (202, b"", "The site accepted the request but sent no document. Open the link in a browser"),
+        (200, b"", "The site accepted the request but sent no document. Open the link in a browser"),
+        (200, b"<p>One moment, please. Loading the article.</p>", "The site sent a page with almost no text"),
+    ],
+    ids=["202 empty", "200 empty", "200 with a line"],
+)
+def test_a_response_with_no_article_in_it_says_so_in_plain_words_and_asks_no_model(
+    seams: Seams, out: Path, status_code: int, body: bytes, said: str
+) -> None:
+    seams.router = counting = CountingRouter(FakeModelRouter(MODEL_OUTPUTS))
+    serve(seams, JOURNAL_URL, body, status_code=status_code)
+
+    result = cut(JOURNAL_URL, "--need", NEWS_NEED, "--output", str(out), json_output=True)
+
+    assert result.exit_code == ExitCode.RETRIEVAL_FAILURE, result.output
+    error = envelope(result)["error"]
+    assert error["message"].startswith(f"ERROR: {said}")
+    assert "transport or server" not in result.output
+    assert counting.calls == []
+    assert not out.exists()
+
+
 # --------------------------------------------------------------------------------------------
 # An UNVERIFIED card: exit 4, every reason, the banner (ac3)
 # --------------------------------------------------------------------------------------------

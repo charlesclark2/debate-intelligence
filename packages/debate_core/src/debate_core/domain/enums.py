@@ -65,7 +65,7 @@ class AccessStatus(StrEnum):
     platform will not read, whatever its declared type."""
 
     ERROR = "ERROR"
-    """Retrieval failed for a transport or server reason."""
+    """Retrieval failed for a transport or server reason, or what arrived holds no article's text."""
 
 
 class VerificationStatus(StrEnum):

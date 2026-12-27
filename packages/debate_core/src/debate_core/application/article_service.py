@@ -25,7 +25,8 @@ storage arrive in its constructor (architecture proposal §6), and the compositi
    the canonicalizer guessed, such as an AMP page's `www.` host (PM amendment 2026-10-19).
 5. **Extract**, for a 2xx response, through the
    :class:`~debate_core.application.ports.providers.ContentExtractor` port (v1-e04-t04). A refusal
-   is caught as the :class:`~debate_core.retrieval.extraction.ExtractionError` it is.
+   is caught as the :class:`~debate_core.retrieval.extraction.ExtractionError` it is. A response with
+   an empty body is given to no extractor (`v1-e09-t70`).
 6. **Classify** with :class:`~debate_core.retrieval.access.AccessClassifier` (v1-e04-t03), from the
    fetch result and what extraction made of it, under thresholds built from settings.
 7. **Anything but ACCESSIBLE ends here**, UNSUPPORTED_TYPE included: the article found in step 2,
@@ -447,8 +448,10 @@ class ArticleService:
                 yield by_fetched_url
 
     def _extract(self, fetched: FetchResult) -> ExtractedContent | ExtractionError | None:
-        """What the extractor made of a 2xx document, or its refusal; None for any other response."""
+        """What the extractor made of a 2xx document, or its refusal; None when it was given none."""
         if fetched.error is not None or fetched.status_code is None or not 200 <= fetched.status_code < 300:
+            return None
+        if not fetched.body.strip():
             return None
         try:
             return self._extractor.extract(fetched)

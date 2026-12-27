@@ -53,14 +53,14 @@ spec:
     taken off evaluation_only, the prompt added to those the named report measures, the call
     site's constant and the named report. `models.card_mark_again_version` stays a dev setting
     that prod refuses, since prod asks through its pin. The gate already treats a further prompt
-    pinned for cutting a card as a card change that the named report must record (v1-e09-t56),
-    so its code should not need to change. The session shows that with this prompt.
+    pinned for cutting a card as a card change that the named report must record (v1-e09-t56).
+    One check in it does need to change, by the amendment of 2026-12-27 below.
     **The web says it first.** v1-e42-t15 is on dev before this pin, so that a student's page
     can say that every word is underlined. It belongs to a later release, so it is named here
     and not as a prerequisite.
     **When.** After v1-e09-t67's baseline and floors are on main, since the gate compares
     nothing before that. Before v1-e42-t13, which pins the students' state. It does not hold up
-    v1-e09-t63. If this reaches main first, its report is the baseline v1-e09-t63's candidate is
+    v1-e09-t63. If this reaches main first, its report is the baseline v1-e09-t78's candidate is
     read against, and it is the same sample. v1-e09-t65 also edits the gate's script, so the two
     do not run at the same time.
     (PM ruling, 2026-12-27.) **The report waits for v1-e09-t63's result.** The session first
@@ -70,6 +70,22 @@ spec:
     second question, so no report is made on Sonnet 4.6: v1-e42-t13 pins the prompt with the
     report that passed, and ac2 to ac4 are closed as answered there. If v1-e09-t63 misses, the
     report above is made as written, on the PM's go.
+    (PM amendment, 2026-12-27, from v1-e09-t63.) **The first part also mends a fault in the
+    gate.** card.mark_again always goes on card.markup's route, and the routing policy forbids
+    it one of its own. The gate does not know that. When card.markup has its own route and
+    card.mark_again is pinned, it expects the second question's answers from the class's model
+    and refuses a correct report. Nothing pinned today shows it, because everything is on Sonnet
+    4.6, and v1-e42-t13's promotion would meet it. The fix is for `_answered_by_problems` in
+    scripts/compare_evals.py to follow the rule the code already has, `ASKS_AGAIN`. Three cases
+    from v1-e09-t63's report become tests: card.select and card.markup each on a route of its
+    own with no second question, which matches today; the same with card.mark_again pinned,
+    which is refused today and must match; and the whole class on the newer model with
+    card.markup on its own route and card.mark_again pinned, which matches today. A report whose
+    second question was answered by any other model is still refused.
+    (PM ruling, 2026-12-27.) **v1-e09-t63 missed, so the report on Sonnet 4.6 is made as
+    written,** on the PM's go, after the first part. Prod's present state stays in use until
+    v1-e09-t78's candidate passes, and until then this is what stops a prod card from coming
+    back with every word underlined.
   priority: 2
   constraints:
     packages:
@@ -106,7 +122,9 @@ spec:
       description: >-
         The report names the tests on dev that show the first card delivered whole when a
         job's time runs out during the second question or its repair, on the command line
-        and in the cut worker.
+        and in the cut worker. The gate expects the second question's answers from
+        card.markup's route, by tests of v1-e09-t63's three cases, the refused one shown
+        failing first.
     - id: ac2
       description: >-
         Prod's report on golden set version 3 has the second question on, reuses sample 1's

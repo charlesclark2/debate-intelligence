@@ -205,7 +205,7 @@ exit 0
                 _terraform_outputs(environment), encoding="utf-8"
             )
 
-    def deploy(self, *arguments: str) -> DeployRun:
+    def deploy(self, *arguments: str, login: str | None = None) -> DeployRun:
         self.write_stubs()
         self.write_state()
         self.call_log.write_text("", encoding="utf-8")
@@ -214,8 +214,15 @@ exit 0
         environment["PATH"] = f"{self.stub_dir}:{environment['PATH']}"
         environment["STUB_CALL_LOG"] = str(self.call_log)
         # The script must not inherit a real profile from the operator's shell.
-        for variable in ("AWS_PROFILE", "SITE_TERRAFORM_PROFILE", "SITE_PUBLISHER_PROFILE"):
+        for variable in (
+            "AWS_PROFILE",
+            "SITE_TERRAFORM_PROFILE",
+            "SITE_PUBLISHER_PROFILE",
+            "SITE_DEBATER_LOGIN",
+        ):
             environment.pop(variable, None)
+        if login is not None:
+            environment["SITE_DEBATER_LOGIN"] = login
 
         completed = subprocess.run(
             [str(self.root / "scripts" / "site_deploy.sh"), *arguments],
@@ -375,6 +382,35 @@ def test_version_json_records_the_commit_and_the_environment(world: World) -> No
     assert version["environment"] == "dev"
     assert version["siteUrl"] == DEV_URL.rstrip("/")
     assert version["builtAt"].endswith("+00:00")
+
+
+@pytest.mark.parametrize(
+    ("login", "built_with", "said"),
+    [
+        (None, "off", "Debater login link: off. No page of this build has it."),
+        ("on", "on", "Debater login link: on. It is in the footer of every page."),
+    ],
+)
+def test_the_debater_login_link_is_built_as_asked_and_the_deploy_says_so_at_the_end(
+    world: World, login: str | None, built_with: str, said: str
+) -> None:
+    """A deploy that forgets the setting takes the link off the live site, so the last lines say which."""
+    marker = world.root / "login.log"
+    world.stub_extra["pnpm"] = f'echo "${{SITE_DEBATER_LOGIN:-unset}}" > "{marker}"\n'
+
+    run = world.deploy("prod", login=login)
+
+    assert run.returncode == 0, run.output
+    assert marker.read_text(encoding="utf-8").strip() == built_with
+    assert said in run.stdout[run.stdout.index("Deployed ") :]
+
+
+def test_a_misspelled_login_setting_is_refused_before_the_build(world: World) -> None:
+    run = world.deploy("prod", login="On")
+
+    assert run.returncode != 0
+    assert "SITE_DEBATER_LOGIN is 'On'" in run.stderr
+    assert run.calls_to("pnpm") == []
 
 
 # --------------------------------------------------------------------------------------

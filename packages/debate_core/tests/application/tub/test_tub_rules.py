@@ -159,7 +159,7 @@ def test_a_time_in_the_future_is_not_trusted(moved: str) -> None:
     )
 
 
-def test_a_sign_in_transaction_lasts_five_minutes_and_a_pending_enrolment_fifteen() -> None:
+def test_a_sign_in_transaction_and_a_pending_enrolment_each_last_fifteen_minutes() -> None:
     transaction = new_sign_in_transaction("/", NOW)
     enrolment = PendingEnrolment(
         subject="sub-1",
@@ -172,8 +172,8 @@ def test_a_sign_in_transaction_lasts_five_minutes_and_a_pending_enrolment_fiftee
         refresh_token="refresh",
     )
 
-    assert transaction_is_current(transaction, NOW + timedelta(minutes=4, seconds=59))
-    assert not transaction_is_current(transaction, NOW + timedelta(minutes=5))
+    assert transaction_is_current(transaction, NOW + timedelta(minutes=14, seconds=59))
+    assert not transaction_is_current(transaction, NOW + timedelta(minutes=15))
     assert enrolment_is_current(enrolment, NOW + timedelta(minutes=14, seconds=59))
     assert not enrolment_is_current(enrolment, NOW + timedelta(minutes=15))
 

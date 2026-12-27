@@ -1,16 +1,17 @@
-"""What a label repair changed, on answers already saved (v1-e09-t37, ac6): offline, and no model is asked.
+"""What a label repair changed, on answers already saved (v1-e09-t37, v1-e09-t39). Offline: no model is asked.
 
-For each committed report scored on version 1 that holds a card, it takes the answer saved on the operator's
-machine and scores it twice: against version 1's label and against the current one. The answer is the same,
+For each committed report scored on one version (`--from-version`, the one before the current) that holds a
+card, it takes the answer saved on the operator's machine and scores it twice: against that version's label
+and against a later one's (`--to-version`, the current). The answer is the same,
 so the difference is the labels' effect. It is never a model's or a prompt's, and nothing is chosen from it.
 
 Only a card whose question did not change can be read this way: the model was asked with the old tag, so a
 card with a new tag, or a new article, needs a new recording and is refused. A saved answer counts only when
-it gives the committed report's own counts under version 1's label.
+it gives the committed report's own counts under the label the report was scored on.
 
 It prints scores and case ids only, and writes nothing:
 
-    .venv/bin/python -m tests.evals.card_spans.label_effect --card ld-007 --card pf-001
+    .venv/bin/python -m tests.evals.card_spans.label_effect --card ld-016 --card ld-017
 """
 
 from __future__ import annotations
@@ -34,7 +35,6 @@ from tests.evals.card_spans.metrics import CaseCounts, ModelMarks, case_scores, 
 
 BASELINES: Final = Path(__file__).resolve().parents[1] / "baselines" / "card_spans"
 DEFAULT_ANSWERS: Final = Path("~/.debate-intelligence")
-SCORED_ON: Final = 1
 SHOWN: Final = ("selection_f1", "underline_precision", "underline_recall")
 
 
@@ -71,7 +71,7 @@ def _same_question(case_id: str, old: Mapping[str, GoldenCase], new: Mapping[str
 def _saved_counts(
     row: Mapping[str, Any], text: str, case: GoldenCase, details: Sequence[Path]
 ) -> tuple[ModelMarks | None, CaseCounts]:
-    """The saved answer that gives `row`'s own counts under version 1's label, and those counts."""
+    """The saved answer that gives `row`'s own counts under the label it was scored on, and those counts."""
     for path in details:
         for saved in json.loads(path.read_text(encoding="utf-8"))["cards"]:
             if saved["case_ids"] != row["case_ids"]:
@@ -91,15 +91,16 @@ def label_effects(
     baselines: Path,
     answers: Path,
     snapshots: Path,
+    scored_on: int,
 ) -> list[LabelEffect]:
-    """Every version 1 report's answer to each of `case_ids`, scored under both labels."""
+    """The answer to each of `case_ids` in every report scored on version `scored_on`, under both labels."""
     for case_id in case_ids:
         _same_question(case_id, old, new)
     texts = {case_id: load_text(old[case_id], snapshots).text for case_id in case_ids}
     effects = []
     for path in sorted(baselines.glob("*.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
-        if golden_set_version(golden_set_of(report)) != SCORED_ON:
+        if golden_set_version(golden_set_of(report)) != scored_on:
             continue
         rows = [row for row in report["cards"] if row["case_ids"][0] in texts]
         details = sorted(answers.glob(f"**/{path.stem}/detail.json")) if rows else []
@@ -146,17 +147,22 @@ def render(effects: Sequence[LabelEffect]) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score saved answers under the old label and the new one.")
     parser.add_argument("--card", action="append", required=True, help="a case id; once per card")
+    parser.add_argument("--from-version", type=int, default=CURRENT_VERSION - 1, help="the reports' version")
+    parser.add_argument(
+        "--to-version", type=int, default=CURRENT_VERSION, help="the version of the new label"
+    )
     parser.add_argument("--answers", type=Path, default=DEFAULT_ANSWERS, help="the folder of local details")
     parser.add_argument("--snapshots", type=Path, default=DEFAULT_SNAPSHOTS)
     arguments = parser.parse_args(argv)
     try:
         effects = label_effects(
             arguments.card,
-            old={case.case_id: case for case in golden_set_files(SCORED_ON).cases()},
-            new={case.case_id: case for case in golden_set_files(CURRENT_VERSION).cases()},
+            old={case.case_id: case for case in golden_set_files(arguments.from_version).cases()},
+            new={case.case_id: case for case in golden_set_files(arguments.to_version).cases()},
             baselines=BASELINES,
             answers=arguments.answers.expanduser(),
             snapshots=arguments.snapshots.expanduser(),
+            scored_on=arguments.from_version,
         )
     except SetupError as error:
         print(f"error: {error}", file=sys.stderr)

@@ -4,7 +4,8 @@ The table below is copied by hand from the ruling, not from `split.json` or from
 and the rule are each checked against what was ruled. Held-out cases are never used to tune a prompt.
 
 The ruling was on version 1 of the golden set, which is frozen (v1-e09-t37). Version 2's split is the same
-with `ld-011` retired and `ld-019`, its replacement, held-out by the PM's decision of 2026-12-22.
+with `ld-011` retired and `ld-019`, its replacement, held-out by the PM's decision of 2026-12-22. Version 3
+adds ten cards, split by the rule the PM approved on 2026-12-26 before any score on them (v1-e09-t39).
 """
 
 from __future__ import annotations
@@ -70,6 +71,11 @@ RULED_DEV: Final = frozenset(
     }
 )
 
+ADDED_HELD_OUT: Final = frozenset({"ld-022", "policy-020", "policy-022"})
+ADDED_DEV: Final = frozenset(
+    {"ld-020", "ld-021", "ld-023", "ld-024", "policy-018", "policy-019", "policy-021"}
+)
+
 
 def _corpus() -> list[SplitCase]:
     cases = []
@@ -92,11 +98,11 @@ def test_the_frozen_split_is_the_ruled_one() -> None:
     assert {case for case, split in assignments.items() if split == DEV} == RULED_DEV
 
 
-def test_the_committed_split_moves_no_case_and_gives_the_retired_one_s_place_to_its_replacement() -> None:
+def test_the_committed_split_moves_no_case_and_adds_the_new_ones_where_they_were_put() -> None:
     assignments = read_split()
     held_out = {case for case, split in assignments.items() if split == HELD_OUT}
-    assert held_out == (RULED_HELD_OUT - {"ld-011"}) | {"ld-019"}
-    assert {case for case, split in assignments.items() if split == DEV} == RULED_DEV
+    assert held_out == (RULED_HELD_OUT - {"ld-011"}) | {"ld-019"} | ADDED_HELD_OUT
+    assert {case for case, split in assignments.items() if split == DEV} == RULED_DEV | ADDED_DEV
 
 
 def test_the_rule_gives_the_ruled_split_over_the_corpus_it_was_ruled_on() -> None:
@@ -113,7 +119,7 @@ def test_the_rule_gives_the_ruled_split_over_the_corpus_it_was_ruled_on() -> Non
 def test_every_case_in_the_corpus_is_in_exactly_one_split() -> None:
     case_ids = [case.case_id for case in _corpus()]
     check_covers(read_split(), case_ids)
-    assert len(case_ids) == len(set(case_ids)) == 31
+    assert len(case_ids) == len(set(case_ids)) == 41
 
 
 def test_a_new_case_with_no_split_fails() -> None:

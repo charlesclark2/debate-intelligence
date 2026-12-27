@@ -1,0 +1,212 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "policy-018",
+  "tag": "Funding alone doesn’t solve – structural and planning problems will delay delivery of new icebreakers – Humpert 25",
+  "cite": {
+    "short_cite": null,
+    "full_cite": "Malte Humpert. 1/2/25. Senior Fellow and Founder of the Arctic Institute. High North News. “US Coast Guard Starts Construction of First New Heavy Icebreaker in 50 years”. January 2, 2025. https://www.highnorthnews.com/en/us-coast-guard-starts-construction-first-new-heavy-icebreaker-50-years"
+  },
+  "research_need": "Funding alone doesn’t solve – structural and planning problems will delay delivery of new icebreakers – Humpert 25",
+  "segments": [
+    [
+      244,
+      1006
+    ],
+    [
+      1034,
+      1982
+    ],
+    [
+      2024,
+      2777
+    ]
+  ],
+  "spans": [
+    {
+      "start": 244,
+      "end": 255,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 256,
+      "end": 287,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 256,
+      "end": 290,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 291,
+      "end": 294,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 291,
+      "end": 303,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 304,
+      "end": 312,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 304,
+      "end": 402,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 673,
+      "end": 728,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 729,
+      "end": 736,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 729,
+      "end": 736,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 737,
+      "end": 778,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 737,
+      "end": 858,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1239,
+      "end": 1403,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1404,
+      "end": 1450,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1404,
+      "end": 1452,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2024,
+      "end": 2069,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2070,
+      "end": 2103,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2070,
+      "end": 2112,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2113,
+      "end": 2129,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2113,
+      "end": 2129,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2254,
+      "end": 2355,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2356,
+      "end": 2389,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2356,
+      "end": 2431,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2432,
+      "end": 2461,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2432,
+      "end": 2463,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2531,
+      "end": 2543,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2531,
+      "end": 2558,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2559,
+      "end": 2643,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2559,
+      "end": 2657,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2658,
+      "end": 2687,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2658,
+      "end": 2775,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

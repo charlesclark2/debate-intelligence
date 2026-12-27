@@ -1,0 +1,294 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "ld-024",
+  "tag": "Additionally, inequality in the United States is high and continues to rise",
+  "cite": {
+    "short_cite": null,
+    "full_cite": "Anshu Siripurapu ’22. 20 April 2022. “The U.S. Inequality Debate”. Council on Foreign Relations. https://www.cfr.org/backgrounder/us-inequality-debate"
+  },
+  "research_need": "Additionally, inequality in the United States is high and continues to rise",
+  "segments": [
+    [
+      855,
+      4521
+    ]
+  ],
+  "spans": [
+    {
+      "start": 869,
+      "end": 879,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 880,
+      "end": 918,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 880,
+      "end": 935,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 936,
+      "end": 946,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 936,
+      "end": 950,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 951,
+      "end": 1006,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 951,
+      "end": 1007,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1055,
+      "end": 1083,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1089,
+      "end": 1118,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1123,
+      "end": 1169,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1175,
+      "end": 1196,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1257,
+      "end": 1263,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1257,
+      "end": 1287,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1288,
+      "end": 1291,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1288,
+      "end": 1291,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1374,
+      "end": 1393,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1374,
+      "end": 1393,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1487,
+      "end": 1490,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1491,
+      "end": 1512,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1491,
+      "end": 1512,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1544,
+      "end": 1548,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1549,
+      "end": 1560,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1549,
+      "end": 1560,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1561,
+      "end": 1588,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1561,
+      "end": 1592,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1593,
+      "end": 1620,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1593,
+      "end": 1641,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1642,
+      "end": 1657,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1642,
+      "end": 1699,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2018,
+      "end": 2078,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2651,
+      "end": 2702,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2755,
+      "end": 2767,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2768,
+      "end": 2800,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2768,
+      "end": 2807,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2808,
+      "end": 2810,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2808,
+      "end": 2810,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2811,
+      "end": 2833,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2811,
+      "end": 2956,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2957,
+      "end": 2978,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2957,
+      "end": 2978,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3018,
+      "end": 3041,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 3018,
+      "end": 3060,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3072,
+      "end": 3139,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3330,
+      "end": 3419,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 3598,
+      "end": 3647,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4300,
+      "end": 4399,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

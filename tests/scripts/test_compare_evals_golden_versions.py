@@ -556,7 +556,9 @@ def test_new_floors_are_refused_without_a_ruling_of_their_own(at_main: str, at_h
 # The committed files -----------------------------------------------------------------------------
 
 
-def test_the_committed_baseline_and_floors_are_the_current_version_s() -> None:
+def test_the_committed_baseline_and_floors_are_version_2_s_until_a_baseline_only_promotion_moves_them() -> (
+    None
+):
     root = Path(__file__).resolve().parents[2]
     versions = ce.parse_golden_sets((root / ce.GOLDEN_SETS_FILE).read_text(encoding="utf-8"))
     floors = ce.parse_thresholds((root / ce.THRESHOLDS_FILE).read_text(encoding="utf-8"))
@@ -564,12 +566,12 @@ def test_the_committed_baseline_and_floors_are_the_current_version_s() -> None:
     report = promoted["task_classes"]["complex_reasoning"]["golden_evaluation"]["report"]
 
     assert (versions.current, floors.floors_version, floors.floors_ruled) == (
-        2,
+        3,
         2,
         ("the PM", date(2026, 12, 25)),
     )
     assert versions.version_of(json.loads((root / report).read_text(encoding="utf-8"))) == 2
-    assert versions.split_digests[2] == hashlib.sha256((root / ce.SPLIT_FILE).read_bytes()).hexdigest()
+    assert versions.split_digests[3] == hashlib.sha256((root / ce.SPLIT_FILE).read_bytes()).hexdigest()
 
 
 def test_the_invented_lock_holds_what_the_invented_reports_ran() -> None:

@@ -1,0 +1,30 @@
+{
+  "case_id": "policy-020",
+  "candidate_id": "policy-5bb3265b0f",
+  "event": "Policy",
+  "season": "2025-26",
+  "source_type": "news",
+  "length_band": "short",
+  "omission_cut": false,
+  "coach_cut_and_reviewed_for_names": true,
+  "research_need": "The Plan is already happening – funding was in the 2025 reconciliation bill",
+  "source_link": "https://breakingdefense.com/2025/05/gop-reconciliation-bill-includes-over-9b-for-new-icebreaker-ships/",
+  "parser_version": "2026.11.03-docx-9",
+  "imported_on": "2026-12-26",
+  "snapshot": {
+    "url": "https://breakingdefense.com/2025/05/gop-reconciliation-bill-includes-over-9b-for-new-icebreaker-ships/",
+    "canonical_url": "https://breakingdefense.com/2025/05/gop-reconciliation-bill-includes-over-9b-for-new-icebreaker-ships/",
+    "final_url": "https://breakingdefense.com/2025/05/gop-reconciliation-bill-includes-over-9b-for-new-icebreaker-ships/",
+    "fetched_on": "2026-12-26",
+    "access_status": "ACCESSIBLE",
+    "provenance_mode": "PUBLISHER_RETRIEVED",
+    "raw_sha256": "56c8598d91e4750e06732316e80fdb2155da4fda6a1808364b35767869ea380e",
+    "raw_byte_size": 153872,
+    "normalized_text_sha256": "f82acec16a59882361494018e7f8e02f30f310b7ec6e842151146af8cc634e2b",
+    "normalized_document_sha256": "3164766ea14739f6059d7f84cb05fd54323704b3321f96288ae983d58389b6ea",
+    "normalizer_version": "evidence-normalizer-v1",
+    "extractor_version": "trafilatura/html-2+trafilatura-2.3.1+readability-lxml-0.9+lxml-6.1.3",
+    "content_type": "text/html; charset=UTF-8",
+    "paragraph_count": 13
+  }
+}

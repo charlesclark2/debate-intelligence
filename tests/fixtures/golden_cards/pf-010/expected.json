@@ -9,7 +9,7 @@
   "research_need": "People don’t trust the government to use data",
   "segments": [
     [
-      564,
+      1894,
       4999
     ]
   ],
@@ -47,6 +47,12 @@
     {
       "start": 3491,
       "end": 3499,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 4605,
+      "end": 4708,
       "style": "underline",
       "purpose": null
     }

@@ -1,0 +1,156 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "ld-023",
+  "tag": "New health care spending trades-off with new defense spending",
+  "cite": {
+    "short_cite": null,
+    "full_cite": "Kevin Freking, 4-16, 26,  Federal News Network, https://federalnewsnetwork.com/budget/2026/04/trumps-budget-director-defends-white-house-plan-for-massive-boost-in-military-spending/"
+  },
+  "research_need": "New health care spending trades-off with new defense spending",
+  "segments": [
+    [
+      0,
+      4200
+    ]
+  ],
+  "spans": [
+    {
+      "start": 226,
+      "end": 235,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 226,
+      "end": 235,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 236,
+      "end": 240,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 249,
+      "end": 255,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 256,
+      "end": 270,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 256,
+      "end": 271,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 278,
+      "end": 285,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 286,
+      "end": 343,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 286,
+      "end": 343,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 407,
+      "end": 427,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 407,
+      "end": 427,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 428,
+      "end": 436,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1116,
+      "end": 1127,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1117,
+      "end": 1127,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1128,
+      "end": 1139,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1140,
+      "end": 1181,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1140,
+      "end": 1182,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1247,
+      "end": 1248,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1249,
+      "end": 1310,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 1249,
+      "end": 1310,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 1311,
+      "end": 1354,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 2875,
+      "end": 2906,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 2875,
+      "end": 2907,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

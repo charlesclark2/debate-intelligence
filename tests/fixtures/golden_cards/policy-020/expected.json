@@ -1,0 +1,156 @@
+{
+  "format": "golden-card-expected/1",
+  "case_id": "policy-020",
+  "tag": "The Plan is already happening – funding was in the 2025 reconciliation bill",
+  "cite": {
+    "short_cite": null,
+    "full_cite": "Lee Ferran. 5/1. May 1, 2025. Lee Ferran is the managing editor of Breaking Defense and has reported on military budgets and spending for a decade.  “GOP Reconciliation Bill Includes over $9 Billion for New Icebreaker Ships”. Breaking Defense. https://breakingdefense.com/2025/05/gop-reconciliation-bill-includes-over-9b-for-new-icebreaker-ships/"
+  },
+  "research_need": "The Plan is already happening – funding was in the 2025 reconciliation bill",
+  "segments": [
+    [
+      13,
+      1066
+    ]
+  ],
+  "spans": [
+    {
+      "start": 13,
+      "end": 39,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 13,
+      "end": 39,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 73,
+      "end": 81,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 73,
+      "end": 86,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 87,
+      "end": 112,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 87,
+      "end": 122,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 123,
+      "end": 142,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 123,
+      "end": 143,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 226,
+      "end": 242,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 226,
+      "end": 290,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 291,
+      "end": 332,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 291,
+      "end": 354,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 355,
+      "end": 391,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 355,
+      "end": 426,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 569,
+      "end": 578,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 579,
+      "end": 586,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 579,
+      "end": 586,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 685,
+      "end": 709,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 685,
+      "end": 709,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 710,
+      "end": 718,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 710,
+      "end": 733,
+      "style": "underline",
+      "purpose": null
+    },
+    {
+      "start": 734,
+      "end": 771,
+      "style": "highlight",
+      "purpose": null
+    },
+    {
+      "start": 734,
+      "end": 772,
+      "style": "underline",
+      "purpose": null
+    }
+  ]
+}

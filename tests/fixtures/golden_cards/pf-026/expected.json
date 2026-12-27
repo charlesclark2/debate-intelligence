@@ -10,7 +10,7 @@
   "segments": [
     [
       0,
-      760
+      662
     ]
   ],
   "spans": [
@@ -287,72 +287,6 @@
     {
       "start": 470,
       "end": 518,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 664,
-      "end": 667,
-      "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 664,
-      "end": 667,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 668,
-      "end": 673,
-      "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 668,
-      "end": 673,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 674,
-      "end": 699,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 700,
-      "end": 711,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 712,
-      "end": 722,
-      "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 712,
-      "end": 722,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 723,
-      "end": 727,
-      "style": "highlight",
-      "purpose": null
-    },
-    {
-      "start": 723,
-      "end": 727,
-      "style": "underline",
-      "purpose": null
-    },
-    {
-      "start": 728,
-      "end": 760,
       "style": "underline",
       "purpose": null
     }

@@ -50,6 +50,10 @@ spec:
     promotion, and no student's access waits for it. It syncs with v1-e42-t15 and with
     v1-e39-t40's next part, which change the same pages. No proposal is needed. ADR-0021 (2),
     (3) and (4) get a dated line each.
+    (PM amendment, 2026-12-27, from the review of v1-e42-t14.) **One small test is added here.**
+    When a call to Anthropic fails, the worker logs the error's type only when it has the shape
+    of one, and nothing tests that. A test shows that any other text is not logged. No product
+    code changes for it.
   priority: 2
   constraints:
     packages:

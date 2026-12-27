@@ -43,6 +43,18 @@ spec:
     (PM amendment, 2026-12-27.) **Beside the redesign.** v1-e39-t40's first pull request, the
     shared frame, goes before this task only if it is on dev when v1-e42-t15 is ready to build.
     Otherwise this task goes first and v1-e39-t40 syncs after it.
+    (PM amendment, 2026-12-27.) **The page also says when a card is long.** On the command line
+    a card of more than 750 words gets a note (v1-e09-t57), and a student sees nothing. No cap
+    shortens or refuses a long card, so the page has to say it. The number of words is counted
+    from the finished card when the page is opened, by the command line's own count and its own
+    limit, which move to one place that both use. So nothing is added to the record for it, and
+    it shows on older cards too. The command line's note does not change.
+    **The words are a proposal, for the coach to approve** with the first warning's: "This card
+    is 2,400 words long. Most cards are 750 words or fewer. Before you use it in a round, choose
+    which underlined words you will read. To make it shorter, cut it again and ask for one
+    claim, or trim it from its start or its end. Never take words out of the middle." The first
+    number is the card's own. A card that is long and has every word underlined shows both
+    warnings, and the session shows the coach that page too.
   priority: 2
   constraints:
     packages:
@@ -54,10 +66,14 @@ spec:
       - packages/debate_workers/tests
       - debate_api
       - packages/debate_api/tests
+      # PM ruling, 2026-12-27: the command line's count of words and its limit are shared with the page.
+      - debate_cli
+      - packages/debate_cli/tests
       - docs/runbooks
     forbidden:
       - "A card refused, shortened or stripped of underlining"
-      - "The warning put in the Word file or in what Copy card copies"
+      - "Either warning put in the Word file or in what Copy card copies"
+      - "The command line's note on a long cut changed, or a long card refused or shortened"
       - "A setting, a pin, a prompt or a limit changed, or the second question turned on for the web"
       - "Any word of the card, the article or the student's sentence added to the record or a log"
       - "A live model call, or a deploy by a session"
@@ -87,7 +103,15 @@ spec:
         the warning, by test.
     - id: ac4
       description: >-
-        The coach has approved the words, and the report gives them and the date (operator).
+        The coach has approved the words of both warnings, and the report gives them and the
+        date (operator).
+    - id: ac5
+      description: >-
+        The card's page shows the approved warning, with the card's own count, for a card of
+        more than 750 words and not for one of 750, and a long card with every word underlined
+        shows both, by tests shown failing first. The command line and the page use one count
+        and one limit, and the command line's tests pass unedited but for where they find the
+        limit.
 status:
   phase: Pending
 ---
@@ -120,6 +144,6 @@ spec:
           - type: test_passes
             name: Every word underlined, on the web checks pass
             command: uv
-            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, packages/debate_workers/tests, -k, cut and underlined]
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, packages/debate_workers/tests, -k, cut and (underlined or long)]
 status:
   phase: Pending

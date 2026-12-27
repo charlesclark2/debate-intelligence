@@ -486,7 +486,7 @@ from `main`.
 | The merge | 2026-12-26 | #1169 merged into `main` as `f4318dba`, a merge commit, with the same files as `52d162c9`. |
 | What `main` pins now | 2026-12-26 | `card.select` 1.1.0, `card.markup` 2.0.0 and `model.repair` 1.0.0, on Sonnet 4.6. |
 | A stable tag | | None. The stable build stays `v1.1.0`, so the coach's prod command line cuts as before. |
-| Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Open. One plan, expected `1 to add, 4 to change, 0 to destroy` ([the blocks](cut-worker.md#prod)), 2026-12-28 or later and never on a Wednesday. Dev's apply for the student's delete was read back on 2026-12-26. It needs no new run image and no tub deploy first. |
+| Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Open. One plan, 2026-12-28 or later and never on a Wednesday. From a `main` without `v1-e42-t14` it reads `1 to add, 4 to change, 0 to destroy`. From a `main` that holds it, `2 to add, 6 to change, 0 to destroy`, or `1 to add, 2 to change, 0 to destroy` if the first five were already applied. Use [the runbook](cut-worker.md#prod-the-plan-and-the-apply) of the checkout that applies it. Dev's apply for the student's delete was read back on 2026-12-26. It needs no new run image and no tub deploy first. |
 | Prod's tub and cut worker | | Not deployed. Prod's tub stays on `f325570` and answers the cutting pages as not found. |
 
 ## The second promotion of 2026-12-26

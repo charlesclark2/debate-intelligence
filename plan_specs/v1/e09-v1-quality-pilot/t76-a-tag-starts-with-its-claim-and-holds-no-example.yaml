@@ -23,9 +23,9 @@ spec:
     in the tag.** No card.select version says either, so nothing tells the model.
     **Why it is a version of its own.** card.select writes the tag in the same answer that names
     the passages, so new words about tags can move the cuts. The new version differs from its
-    base in the tag rule alone. The base is the version dev uses by then, after v1-e09-t61 has
-    said which of its three changes stays. Untyped cuts use another version, so the proposal
-    says whether they need the same words, and what prod's would need.
+    base in the tag rule alone. The base is the version dev uses by then. v1-e09-t61 changed
+    nothing there (2026-12-27), so today that is 1.4.0 for a typed cut. Untyped cuts use another
+    version, so the proposal says whether they need the same words, and what prod's would need.
     **The proposal starts from saved dev answers, at no cost:** how many tags start with the
     name of an author in the card's cite, which a program can count, and how many hold an
     example, which is a reading. If almost none do, it may recommend waiting until card.select

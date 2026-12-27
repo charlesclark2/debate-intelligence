@@ -49,6 +49,7 @@ regenerates it on `dev` ([`v1-e01-t16`](../plan_specs/v1/e01-repo-foundation/t16
 | [data/landscape-model-evaluation.md](data/landscape-model-evaluation.md) | The landscape model stage's evaluations against the coach's labels, broken down: counts and taxonomy ids only |
 | [data/landscape/first-run-policy.md](data/landscape/first-run-policy.md) | Counts from the first Policy argument landscape reports on hspolicy26 (`v1-e32-t05`): classification coverage, review queue and scan; aggregates only |
 | [data/openev-release-manifest.md](data/openev-release-manifest.md) | The camp release manifest's member-row fields, including OpenEv's own camp word from the pull's listing |
+| [data/pages-that-show-a-pdf.md](data/pages-that-show-a-pdf.md) | The web pages stored on the coach's Mac under the rule for an article that is inside a PDF: how many show or declare one, how many are refused or change, and where the abstract note's cut-off comes from |
 | [data/parsed-card-store.md](data/parsed-card-store.md) | Layout and record shapes of the parsed card store that caselist parse writes |
 | [data/parser-corpus-health.md](data/parser-corpus-health.md) | The parser over the real corpus in place: parse success rate, failures by reason, cards and timing; counts only (v1-e31-t05 ac5) |
 | [data/parser-eval-2026-10.md](data/parser-eval-2026-10.md) | Parser evaluation baseline on 2026.10.18-docx-5: per-unit scores for the labelled tiers |

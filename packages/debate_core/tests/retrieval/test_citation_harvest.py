@@ -62,6 +62,11 @@ def harvested(body: str = "", head: str = "", url: str = "https://site.example/a
     return harvest_page(page(body, head), content_type=HTML, retrieved_url=url)
 
 
+def bylined(body: str) -> CitationCandidates:
+    """What a page with `body` under its title states."""
+    return harvested(f"<h1>Silt Rises</h1>{body}", "<title>Silt Rises</title>")
+
+
 def utc(year: int, month: int, day: int, hour: int = 0, minute: int = 0) -> datetime:
     return datetime(year, month, day, hour, minute, tzinfo=UTC)
 
@@ -238,7 +243,7 @@ def test_nothing_else_on_the_page_becomes_a_credential() -> None:
 def test_a_byline_without_links_is_split_into_names_before_the_first_comma() -> None:
     body = '<p class="byline">By Jane Smith and Lee Park, Staff Writers</p>'
 
-    assert values(harvested(body).authors) == [(("Jane Smith", "Lee Park"), BYLINE)]
+    assert values(bylined(body).authors) == [(("Jane Smith", "Lee Park"), BYLINE)]
 
 
 def test_byline_links_name_the_authors() -> None:
@@ -246,7 +251,7 @@ def test_byline_links_name_the_authors() -> None:
         '<div class="byline">By <a href="/a">Jane Smith</a> &amp; <a href="/b">Lee Park</a> | Updated</div>'
     )
 
-    assert values(harvested(body).authors) == [(("Jane Smith", "Lee Park"), BYLINE)]
+    assert values(bylined(body).authors) == [(("Jane Smith", "Lee Park"), BYLINE)]
 
 
 def test_a_signed_name_loses_its_sign_and_a_link_to_more_is_no_name() -> None:
@@ -256,13 +261,13 @@ def test_a_signed_name_loses_its_sign_and_a_link_to_more_is_no_name() -> None:
         ' <a href="#">+ Asher, T</a> <a href="/t">View profile</a></div>'
     )
 
-    assert values(harvested(body).authors) == [(("Quell, M", "Asher, T"), BYLINE)]
+    assert values(bylined(body).authors) == [(("Quell, M", "Asher, T"), BYLINE)]
 
 
 def test_a_rel_author_link_names_an_author() -> None:
     body = '<p>Story by <a rel="author" href="/staff/jane">Jane Smith</a></p>'
 
-    assert values(harvested(body).authors) == [(("Jane Smith",), BYLINE)]
+    assert values(bylined(body).authors) == [(("Jane Smith",), BYLINE)]
 
 
 def test_a_time_inside_a_byline_is_a_byline_date() -> None:

@@ -29,10 +29,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, cast
 
-from debate_core.retrieval.author_line import looks_like_a_persons_name, names_a_body
-from debate_core.retrieval.author_notes import has_an_author_heading, is_a_bio, states_an_office
+from debate_core.retrieval.author_notes import has_an_author_heading, is_a_bio
 from debate_core.retrieval.citation_harvest import ORGANIZATION_TYPES, PageFacts, PageText, organization_name
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
+from debate_core.retrieval.person_names import looks_like_a_persons_name, names_a_body, states_an_office
 
 __all__ = ["Issuer", "is_a_statement", "issuer_of", "shows_a_writer", "signers"]
 
@@ -267,7 +267,7 @@ def shows_a_writer(
     """Whether anything on the page shows that a person wrote it: an element for a byline or a bio, an "about
     the author", a bio at its end, or a signature there that is not one of a list (`signed_by`). It need not
     say who: it is enough that we may have missed them."""
-    if text is not None and (text.bylines or text.bios):
+    if text is not None and (text.holds_a_byline or text.bios):
         return True
     if any(has_an_author_heading(line.text) for line in facts.own_lines):
         return True

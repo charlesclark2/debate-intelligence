@@ -68,7 +68,7 @@ def test_the_chooser_is_shown_the_pages_candidates_and_regions_and_its_choice_is
     assert call.prompt.prompt_id == CITE_CHOOSE_PROMPT_ID
     variables = call.prompt.variables
     assert variables["url"] == URL
-    assert variables["authors"] == "1. Dana Editor (meta_tag)\n2. Mara Quell (byline)"
+    assert variables["authors"] == "1. Dana Editor (meta_tag)\n2. Mara Quell (heuristic)"
     assert variables["dates"] == "(none)"
     listed = variables["regions"]
     assert isinstance(listed, str)

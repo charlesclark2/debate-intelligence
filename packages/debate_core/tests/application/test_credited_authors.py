@@ -22,7 +22,7 @@ from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain import Article
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.models.prompt_registry import PromptRegistry
-from debate_core.retrieval.author_line import reads_as_a_person
+from debate_core.retrieval.person_names import reads_as_a_person
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 REPOSITORY: Final = Path(__file__).resolve().parents[4]

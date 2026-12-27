@@ -309,6 +309,10 @@ Before each merge the branch syncs with dev. v1-e09-t21 changes the same extract
 * **Catalogue pages:** 5 stored pages hold only a record of a document, with no article text and no PDF sign. No card was cut from any.
 * **Help text in a language other than English** is not recognised, so such a page can still pass.
 
+## After the merge
+
+**2026-12-27, the coach's free check: passed.** On dev at `4981b127`, `debate-research cut` on the journal page that caused this task was refused with the sentence that the page shows its article as a PDF. The exit code was 3, and no model was called. This was the operator's first follow-up. The deploys are still open, so the phase stays InProgress.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

@@ -153,8 +153,12 @@ Before, it was repaired: a second call that chose the evidence afresh.
   report made the other way.
 * **The comparison says so when its two reports differ in this,** with both counts, and when a report was not made with the
   checkout's revision. It is a note under the table and fails nothing, so read it before crediting a prompt with a change in score.
+* **A report the head names must be made with the checkout's revision** (v1-e09-t65,
+  [step 9](#what-the-check-does)). `main`'s baseline may lack the rule or have another revision: that stays the note.
 * Changing what the rule keeps or how it shortens raises `LONG_EXPLANATION_REVISION`, in
-  `debate_core/evidence/explanations.py` and in `scripts/compare_evals.py`. A test ties the two.
+  `debate_core/evidence/explanations.py` and in `scripts/compare_evals.py`. A test ties the two. **The same pull request
+  must name a new report made with the new revision,** and a new typed report when a typed version is pinned. Otherwise
+  the check refuses every promotion that follows.
 
 Before committing, check that every string value in the report is an ID, enum, digest, version or
 date, as v1-e09-t03 did. Then commit the `.json` and the `.md`, and name the `.json` in
@@ -176,7 +180,7 @@ On every pull request into `main`, and on a dispatch of any branch:
    * `tests/evals/baselines/card_spans/`;
    * `tests/evals/card_spans/golden_sets/versions.json` and `tests/evals/card_spans/split.json`.
 
-   The two refusals of step 9 are checked even then.
+   The refusals of step 9 are checked even then.
 2. **The head is consistent.** The head's `config/promoted.yaml` must agree with the head's prod
    routing file and lock.
 3. **Classes with no golden evaluation** are `high_volume`, `deep_audit`, `embeddings`, `rerank`, and
@@ -241,21 +245,25 @@ On every pull request into `main`, and on a dispatch of any branch:
    its own report, baseline and verdict, and **both must pass**. With no typed pin on either side, nothing in the
    check differs from steps 1 to 7.
 
-9. **A report that did not measure what prod would run** (v1-e09-t47). Two refusals, on every pull request and for
-   every report the head names. `main`'s baseline is not asked either question, and **the `coach-approved` label
-   clears neither**.
+9. **A report that did not measure what prod would run** (v1-e09-t47, v1-e09-t65). Four refusals, on every pull request
+   and for every report the head names. `main`'s baseline is asked none of them, and **no label clears any,
+   `coach-approved` included**.
 
    | Refused | What clears it |
    |---|---|
-   | A typed pin whose version guides a card type that no scored golden case of **its own report** has. The refusal names the version and each such type | Cases of that type in the golden set and a new report, or a version that does not guide the type |
+   | A typed pin whose version guides a card type that no scored **held-out** case of **its own report** has. The refusal names the version and each such type, and says whether the type has no scored case at all or only dev ones | Held-out cases of that type in the golden set and a new report, or a version that does not guide the type |
+   | A typed pin whose version has no file under `prompts/card`, also when that folder holds no file at all | That version's released file, or a typed pin whose file is there |
+   | A named report whose `run.long_explanations` does not name this checkout's revision of the rule for long explanations. No field is no revision, and a named report that is not there is refused too. The refusal names the report and both revisions | A report made with this checkout's rule, named in `config/promoted.yaml` |
    | A named report whose `run.whole_sentences` is not what prod runs, in either direction. The refusal names the report and both values | A report made the way prod underlines |
 
    * **The types come from the version's own text,** never from a list. The check reads `card_type == "..."` and
      `card_type in (...)`. A version that tests the type another way, or guides types it does not name, is refused too,
      because its types cannot be listed.
+   * **Whether a case is held-out comes from the head's `split.json`,** never from the report's own rows.
    * **Not a case:** a card the report lists as refused, and a card outside the golden set's split file, such as one of
      `v1-e09-t24`'s separate kritik set. The kritik paragraph was drafted from those cards.
-   * **A type with one case passes.** The summary prints the golden set's cases by type, so read how thin a type is.
+   * **A type with one held-out case passes.** The summary's typed part prints the golden set's cases by type, then the
+     scored held-out cases of the report by type and the types with only dev ones. Read how thin a type is.
    * **What prod runs** is `models.card_markup_whole_sentences` in `config/profiles/prod.toml`, or the settings' default
      (off) when the file does not name it. A report without the field was made without the step. Prod's settings refuse
      the step today, so every report made with it is refused.
@@ -376,10 +384,10 @@ apply to each alone.
 | The typed pin is taken out | As before | No evidence needed |
 | A new version of the golden set | Both baselines move together, in a baseline-only promotion | The same |
 
-* **A type with no scored golden card is refused** (v1-e09-t47,
-  [step 9](#what-the-check-does)). Version 3 of the golden set has one kritik case, `ld-020`, on dev, and none held-out.
-  So a version that guides kritik, such as 1.5.0, can be pinned only with a typed report that scores that case. The
-  2-point rule reads held-out alone, so it says nothing about kritik. 1.4.0 does not guide kritik.
+* **A type with no scored held-out golden card is refused** (v1-e09-t47, v1-e09-t65,
+  [step 9](#what-the-check-does)). The golden set has no held-out kritik case: version 3's one kritik, `ld-020`, is on
+  dev. So a version that guides kritik, such as 1.5.0, cannot be pinned until the set has a held-out one and the typed
+  report scores it. 1.4.0 does not guide kritik.
 * **An untyped pin on 1.4.0 or later** needs a report cut with no types, because an untyped cut sends that version
   other text. Add `--no-card-types` to both commands; the report is named `<name>__no-types`.
 * **Prod still refuses `models.card_select_typed_version`.** That setting is dev's trial, and there it goes before
@@ -488,7 +496,7 @@ A promotion whose diff from `main` changes the thresholds **and** a card prompt 
 * **Only Charlie applies `coach-approved`**, after the coach has agreed to the threshold change. The
   check re-runs when the label is added or removed.
 * The label does not switch the thresholds to the head's. Main's still gate the promotion.
-* The label is for thresholds only. It clears no other refusal, the two of [step 9](#what-the-check-does) included.
+* The label is for thresholds only. It clears no other refusal, those of [step 9](#what-the-check-does) included.
 
 ## Making the check required
 

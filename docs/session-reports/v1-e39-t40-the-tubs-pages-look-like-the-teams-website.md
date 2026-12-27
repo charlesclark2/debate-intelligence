@@ -257,9 +257,24 @@ on dev after the merge. The smallest fix, not built, is two lines in that filter
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-26
 
-**Notes:**
+**Notes:** Accepted, first part only. Read at `bfbf8eca`. The Goal stays InProgress, with ac2 (the second session's pages) and ac5 (the coach's look) open.
+
+* **The pictures match direction C.** Search, the card page and a landscape part were set beside the coach's pictures at both widths. The differences are the *Team website* link,
+  which was asked for after the pictures, and *Sign out* after the menu on a phone. **Ruled right:** what is seen follows the Tab order at both widths.
+* **A card is unchanged.** Every rule for a card's emphasis, highlight and size is the same before and after, and the copy and download tests pass unedited.
+* **The two extra test changes are as narrow as reported.** One matches the logo's tag whole and refuses any other image. The other compares with the script as served, and
+  `test_tub_look.py` holds that only comment lines are gone.
+* **Golden pages checked again:** in all 66, everything after the header is the same but for the section list on the seven part pages. The header differs only by the frame.
+* **The two faults:** at `b8015c5`, before the fix, four card-page cases and the phone landscape case fail in the PM's container for that reason. They pass now.
+* **Looked at in Chromium:** the cart with a card in it, at both widths, and the coach's menu at 1024 by 400. Both are right.
+* **Sizes agree:** 11,951, 10,705 and 1,675 bytes as served. Nothing under `infrastructure` changes, so the security policy is as it was.
+* **Tests in the PM's container:** 1,544 fast tests passed. Of the 39 browser tests run, 36 passed. The three that failed are
+  `test_search_filter_page_open_and_copy_a_card_by_keyboard`, which fail there on dev's own code too and passed on the coach's Mac.
+* **For the second session, ruled:** the two lines in `ci.yml` go in it, with their test. One small thing seen in the pictures goes with them: at 1366 pixels the dates in a landscape table
+  break over two lines.
+* **Left to the pull request's CI:** `tests/smoke` and `bucket_mode`. They must be green before the merge.

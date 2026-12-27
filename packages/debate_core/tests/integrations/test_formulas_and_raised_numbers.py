@@ -82,6 +82,23 @@ RAISED: Final = {
     ),
     "below zero": ("a chance of 10<sup>-4</sup> a year", "a chance of 10^-4 a year"),
     "after a sum in brackets": ("a chance of (0.99)<sup>1000</sup> now", "a chance of (0.99)^1000 now"),
+    "a sum with a letter in brackets": ("a cost of (1 + r)<sup>8</sup> now", "a cost of (1 + r)^8 now"),
+    "a difference in brackets": ("a cost of (1 - 0.1)<sup>8</sup> now", "a cost of (1 - 0.1)^8 now"),
+    # A whole number and a fraction, which is no power.
+    "a mixed fraction": ("rose 5<sup>3</sup>/<sub>4</sub> feet", "rose 5 3/4 feet"),
+    "a mixed fraction with a fraction's slash": (
+        "rose 5<sup>3</sup>&frasl;<sub>4</sub> feet",
+        "rose 5 3/4 feet",
+    ),
+    "a mixed fraction with a division slash": (
+        "rose 5<sup>1</sup>\u2215<sub>2</sub> feet",
+        "rose 5 1/2 feet",
+    ),
+    "a mixed fraction in parts": (
+        "rose 5<span><sup>3</sup></span><span>/</span><span><sub>4</sub></span> feet",
+        "rose 5 3/4 feet",
+    ),
+    "a fraction alone": ("rose <sup>3</sup>/<sub>4</sub> of a foot", "rose 3/4 of a foot"),
     # What is not a power, or may not be one, stays as it was.
     "a note after a year": (
         "found by the state (2020).<sup>3</sup> It held",
@@ -159,6 +176,8 @@ def test_a_formula_plain_characters_cannot_say_is_left_out_whole_and_named_with_
         (MARKUPS["MathJax drawn by the site, its TeX a label"], "", TextKind.FORMULA),
         ("1.05<sup>8</sup>", "1.058", TextKind.RAISED_NUMBER),
         ("1.05<sup>8</sup>", "1.05", TextKind.RAISED_NUMBER),
+        ("5<sup>3</sup>/<sub>4</sub>", "53/4", TextKind.RAISED_NUMBER),
+        ("5<sup>1</sup>&frasl;<sub>2</sub>", "51\u20442", TextKind.RAISED_NUMBER),
         # Each may be a power or a note, so it is kept as it was and named.
         ("7 R<sup>2</sup>", "7 R2", TextKind.RAISED_NUMBER),
         ("half (Ellis)<sup>3</sup>", "half (Ellis)3", TextKind.RAISED_NUMBER),
@@ -180,6 +199,9 @@ def test_a_formula_or_raised_number_an_older_snapshot_lost_or_changed_is_named(
         (NOTED, "10^4"),
         ("10<sup>4</sup>", "10\u2074"),
         ("10<sup>4</sup>", "10^4"),
+        ("5<sup>3</sup>/<sub>4</sub>", "5 3/4"),
+        ("5<sup>3</sup>/<sub>4</sub>", "5\u00be"),
+        ("5<sup>3</sup>/<sub>4</sub>", "5-3/4"),
         ("90<sup><a href='#fn4'>4</a></sup>", "904"),
         ("the 4<sup>th</sup> of it", "the 4th of it"),
         ("9 km<sup>2</sup>", "9 km2"),
@@ -187,6 +209,88 @@ def test_a_formula_or_raised_number_an_older_snapshot_lost_or_changed_is_named(
 )
 def test_a_formula_or_raised_number_that_is_there_in_some_form_is_not_named(on_page: str, kept: str) -> None:
     assert named(on_page, kept) == []
+
+
+UNCLEAR: Final = {
+    **{
+        f"after {before}": (f"{before}<sup>7</sup>", f"{before}7", 1)
+        for before in (
+            "half (45%)",
+            "half (n = 45)",
+            "half (p &lt; 0.05)",
+            "half (3)",
+            "half (1-2)",
+            "half (+2.1)",
+            "half (1.1, 1.4)",
+            "the seven (G7)",
+            "the jets (F-16)",
+            "on September 11",
+            "on Sept. 10",
+            "in Figure 3",
+            "in Fig. 3.2",
+            "in Table 10",
+            "on page 12",
+            "under Article 5",
+            "since 9/11",
+            "since COVID-19",
+        )
+    },
+    "a fraction raised whole": ("of 5<sup>3/4</sup>", "of 53/4", 1),
+    "a nought for a degree sign": ("of 90<sup>0</sup>F", "of 900F", 1),
+    "in the middle of a count": (
+        "low.<sup>10</sup> It had 40<sup>11</sup>, 60<sup>12</sup>, 80<sup>13</sup> more.<sup>14</sup> So it",
+        "low.10 It had 4011, 6012, 8013 more.14 So it",
+        3,
+    ),
+    "at the end of a count": (
+        "low.<sup>10</sup> It had 40<sup>11</sup> and 60<sup>12</sup>",
+        "low.10 It had 4011 and 6012",
+        2,
+    ),
+}
+
+
+@pytest.mark.parametrize("unclear", UNCLEAR)
+def test_a_raised_number_no_formula_there_would_hold_is_unchanged_and_named(unclear: str) -> None:
+    on_page, kept, times = UNCLEAR[unclear]
+    kept = kept.replace("&lt;", "<")
+    page = article_with(f"<p>{BEFORE} {on_page} for each house.</p>")
+    assert extracted(page) == (*OPENING, f"{BEFORE} {kept} for each house.", *CLOSING)
+    assert [kind for kind, _ in named(on_page, kept)] == [TextKind.RAISED_NUMBER] * times
+
+
+SILENT: Final = {
+    "a note that runs a script": ('90<sup onclick="show(4)">4</sup>', "904"),
+    "a note with a title": ('90<sup title="See the report.">4</sup>', "904"),
+    "a note whose abbreviation has a title": ('90<sup><abbr title="See the report.">4</abbr></sup>', "904"),
+    **{
+        f"a note with {name}": (f'90<sup {name}="4">4</sup>', "904")
+        for name in ("data-ref", "data-cite", "data-fn")
+    },
+    "a linked note after brackets": ('half (45%)<sup><a href="#n7">7</a></sup>', "half (45%)7"),
+    "a linked note after a day": ('on September 11<sup><a href="#n4">4</a></sup>', "on September 114"),
+    "square metres": ("1,200 m<sup>2</sup>", "1,200 m2"),
+    "a weight for each square metre": ("9 kg/m<sup>2</sup>", "9 kg/m2"),
+    "a degree sign": ("90<sup>o</sup>F", "90oF"),
+}
+
+
+@pytest.mark.parametrize("silent", SILENT)
+def test_a_note_the_page_marks_a_unit_and_a_degree_are_unchanged_and_not_named_beside_a_formula(
+    silent: str,
+) -> None:
+    on_page, kept = SILENT[silent]
+    page = article_with(f"<p>{BEFORE} {on_page} for each house.</p>")
+    assert extracted(page) == (*OPENING, f"{BEFORE} {kept} for each house.", *CLOSING)
+    assert named(on_page, kept) == []
+
+
+def test_text_with_only_a_formulas_role_is_read_when_its_label_cannot_be() -> None:
+    on_page = '<span role="math" aria-label="ten to the fourth">10<sup>4</sup></span>'
+    page = article_with(f"<p>{BEFORE} {on_page} for each house.</p>")
+    assert extracted(page) == (*OPENING, f"{BEFORE} 10^4 for each house.", *CLOSING)
+    assert named(on_page, "10^4") == []
+    assert [kind for kind, _ in named(on_page, "104")] == [TextKind.RAISED_NUMBER]
 
 
 @pytest.mark.parametrize(

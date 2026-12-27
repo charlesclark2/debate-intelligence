@@ -47,6 +47,9 @@ spec:
     applies it. An unpinned file does not stop a baseline-only promotion. The session runs the
     gate against main, with no label, and says which case it is. If the report has a refused,
     missing or unsupported card, the gate refuses it, and the task comes back to the PM.
+    **Done, 2026-12-26, #1180.** Prod's version 3 baseline and the six floors are on main
+    (`db7631e1`), by a baseline-only promotion that carried the coach-approved label for
+    v1-e09-t58's unpinned prompt file. A card change can be promoted again.
   priority: 2
   constraints:
     packages:
@@ -86,7 +89,7 @@ spec:
         The gate passes the promotion as a baseline-only one, and the report and floors are
         on main (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

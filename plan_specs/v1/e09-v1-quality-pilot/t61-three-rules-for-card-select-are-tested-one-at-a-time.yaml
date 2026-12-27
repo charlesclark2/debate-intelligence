@@ -138,7 +138,7 @@ spec:
         The PM's ruling for each of the three is recorded. If none carries the coach's
         answers rule into a prompt in use, the report says who owns that rule next.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

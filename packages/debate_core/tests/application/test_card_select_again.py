@@ -142,6 +142,12 @@ def _second(selected: GeneratedCardSelection) -> SecondSelection | None:
     return None if selected.selected_again is None else selected.selected_again.second
 
 
+def _second_call(selected: GeneratedCardSelection) -> str | None:
+    """The prompt the kept second answer came from, as the selection's record names it."""
+    again = selected.selected_again
+    return None if again is None or again.metadata is None else again.metadata.prompt_id
+
+
 # --------------------------------------------------------------------------------------------
 # When the model is asked again, and what it is sent
 # --------------------------------------------------------------------------------------------
@@ -155,7 +161,7 @@ async def test_a_gap_of_one_character_over_the_distance_is_asked_about_once(sele
     assert _second(selected) is SecondSelection.KEPT
     assert selected.characters_joined == 0
     assert (selected.metadata.prompt_id, selected.metadata.prompt_version) == ("card.select", "1.1.0")
-    assert selected.selected_again.metadata.prompt_id == "card.select_again"
+    assert _second_call(selected) == "card.select_again"
 
 
 @pytest.mark.parametrize(
@@ -252,7 +258,7 @@ async def test_the_first_cut_is_kept_whole_otherwise(
     assert _second(selected) is became
     assert selected.selection == unasked.selection
     assert selected.characters_joined == unasked.characters_joined == AT_THE_DISTANCE + 5
-    assert selected.selected_again.metadata is None
+    assert _second_call(selected) is None
 
 
 async def test_a_second_answer_the_guard_refuses_once_is_repaired_and_kept(select: Select) -> None:
@@ -287,11 +293,14 @@ async def test_a_card_records_the_call_that_chose_it(
     assert [made.prompt_id for made in result.metadata] == recorded
 
 
-@pytest.mark.parametrize("beside", [{"extend_version": "1.0.0"}, {"trim_version": "1.0.0"}])
+@pytest.mark.parametrize(("extend", "trim"), [("1.0.0", None), (None, "1.0.0")], ids=["look", "trim"])
 def test_the_question_is_not_set_beside_a_second_look_or_a_trim(
-    registry: PromptRegistry, beside: dict[str, str]
+    registry: PromptRegistry, extend: str | None, trim: str | None
 ) -> None:
     with pytest.raises(ValueError, match="not both"):
         CardSelector(
-            StructuredOutputGuard(ScriptedModelRouter([]), registry), select_again_version="1.0.0", **beside
+            StructuredOutputGuard(ScriptedModelRouter([]), registry),
+            select_again_version="1.0.0",
+            extend_version=extend,
+            trim_version=trim,
         )

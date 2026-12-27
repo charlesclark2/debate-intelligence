@@ -54,7 +54,7 @@ function rulesBroken(document: Document, config: DonationConfig): string[] {
 describe('site/config/donations.json', () => {
   it('holds the policy version and the check instructions exactly as docs/policies/donations.md gives them', () => {
     expect(todaysConfig).toEqual({
-      policyVersion: '1.0',
+      policyVersion: '1.1',
       checkInstructions: {
         payee: 'Whitefish Bay School District',
         memoLine: 'Debate',

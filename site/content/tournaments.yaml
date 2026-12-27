@@ -42,20 +42,9 @@ season: '2026-27'
 
 # The day this file was last changed. Update it with every edit: the page shows it, and calendar
 # apps are given it as the time each entry was issued.
-revised: 2026-12-14
+revised: 2026-12-27
 
 tournaments:
-  - id: blake-2026
-    name: Blake
-    start: 2026-12-19
-    end: 2026-12-21
-    events: [policy, lincoln-douglas, public-forum]
-    held: in-person
-    where: Minneapolis, Minnesota
-    overnight: yes
-    status: confirmed
-    notes: Varsity only.
-
   - id: madison-west-2027
     name: Madison West
     start: 2027-01-02

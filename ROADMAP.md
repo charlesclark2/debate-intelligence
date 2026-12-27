@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 95 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 83 | 52 | 397 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 83 | 53 | 397 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 36 | 30 | 181 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 32 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 100 | 65 | 196 |
@@ -657,7 +657,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [Prod asks again about a card that comes back with every word underlined](plan_specs/v1/e09-v1-quality-pilot/t68-prod-asks-again-about-a-card-with-every-word-underlined.yaml) `v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined` | Pending | 2 | 3.0 |
 | [The golden importer shows every gap in a card, and refuses one that leaves out the article's own text](plan_specs/v1/e09-v1-quality-pilot/t69-a-golden-cards-gaps-are-seen-before-it-is-a-case.yaml) `v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case` | Pending | 1 | 4.0 |
 | [A page with no article text is refused before a model is asked, and an answer that does not support the need is no card](plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml) `v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked` | InProgress | 2 | 6.0 |
-| [A name from a menu, a list or a credit elsewhere on the page is never the cite's verified author](plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml) `v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author` | Pending | 1 | 5.0 |
+| [A name from a menu, a list or a credit elsewhere on the page is never the cite's verified author](plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml) `v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author` | Succeeded | 1 | 5.0 |
 | [A cite reads the publication, title, authors and date a source states about itself, in encyclopedias and in PDFs](plan_specs/v1/e09-v1-quality-pilot/t72-a-cite-reads-what-the-source-says-about-itself.yaml) `v1-e09-t72-a-cite-reads-what-the-source-says-about-itself` | Pending | 3 | 8.0 |
 | [When the chosen passages lie far apart, card.select is asked once more for one passage](plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml) `v1-e09-t73-passages-far-apart-are-asked-for-once-more` | Pending | 2 | 5.0 |
 | [A command's terminal shows only its own lines, and a library's warnings go to a log](plan_specs/v1/e09-v1-quality-pilot/t74-a-commands-terminal-shows-only-its-own-lines.yaml) `v1-e09-t74-a-commands-terminal-shows-only-its-own-lines` | Pending | 1 | 3.0 |

@@ -72,10 +72,22 @@ spec:
     second question about a card with every word underlined is part of marking the card up,
     which the policy's version 1.27 allows (ADR-0023). It goes to the same model as card.markup.
     (PM ruling, 2026-12-27.) **The order with its neighbors.** v1-e09-t70, this task and
-    v1-e42-t15 all change a job's record and its messages, and merge in that order. In prod, one
+    v1-e42-t15 all change a job's record and its messages. This task merges before v1-e42-t15
+    and v1-e42-t13. It does not wait for v1-e09-t70: whichever of the two is finished first
+    merges first, and the other syncs. In prod, one
     Terraform plan may carry this task's change and v1-e42-t09's waiting half when both are
     ready. The PM reads it line by line as before, and the runbook gives the count to expect for
     each case.
+    (PM rulings on the proposal, 2026-12-26.) **All twelve recommendations are accepted,** and
+    the session's report records them. Four points add to it. The provider's spend limit is
+    recognized strictly, by its status, its error type and the first words of its message. A
+    limit that is spent is not tried again. Any other refused request ends the job as
+    MODEL_UNAVAILABLE, and is not sent again or repaired. The tub reads an outcome code it does
+    not know as INTERNAL_ERROR, and that is built here.
+    **The packages are widened** to what the proposal showed the work touches: the Claude
+    adapter, the job store, the deploy script and its tests, the worker's packaging, and the
+    page on model spend. The key check is an option on the deploy script. It answers with one of
+    four fixed words, makes no billed call and touches no job.
   priority: 2
   constraints:
     packages:
@@ -83,6 +95,8 @@ spec:
       - packages/debate_workers/tests
       - debate_core.application
       - debate_core.integrations.models
+      - debate_core.integrations.claude_platform
+      - debate_core.integrations.cut_jobs
       - packages/debate_core/tests
       - debate_cli
       - packages/debate_cli/tests
@@ -90,13 +104,23 @@ spec:
       - infrastructure
       - tests/infrastructure
       - tests/docs
+      - scripts/tub_cut_deploy.sh
+      - tests/scripts
+      - pyproject.toml
+      - packages/debate_workers/pyproject.toml
+      - uv.lock
+      # Only a pinned message or JSON key:
+      - packages/debate_api/tests
+      - tests/smoke
       - docs/adr
       - docs/runbooks
+      - docs/process
     forbidden:
       - "Code before the PM's ruling on the proposal"
       - "A call other than card.select, card.markup, card.mark_again and their repairs sent off Bedrock"
       - "A route, pin, prompt or threshold changed"
       - "A failed call sent again to another provider or to a model that has not passed"
+      - "A template or a style of the tub's pages changed: v1-e39-t40 is redesigning them"
       - "A key created, read or printed by a session, or an account's or a workspace's id in the repository"
       - "Anything that says who the student is in a request, or a student's sentence in a log or a usage report"
       - "The $0.75 a cut, or any cap, raised"

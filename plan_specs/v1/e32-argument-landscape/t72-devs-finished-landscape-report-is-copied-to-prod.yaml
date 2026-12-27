@@ -1,0 +1,134 @@
+# TASK v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod - One command copies dev's finished landscape report to prod, after checking that it was accepted
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "One command copies dev's finished landscape report to prod, after checking that it was accepted"
+spec:
+  # Filed by the PM, 2026-12-27. P2 and small, with no proposal.
+  description: >-
+    **Why.** The live tub reads prod's bucket only, and the weekly run writes its landscape
+    report to dev's. The coach wants the report on the live site before any student gets cutting
+    (2026-12-26), and a new one each week after that. Prod cannot build the same report itself,
+    because it has no saved classifications. Until the weekly run's home moves to prod (ADR-0020
+    (7)), the finished report has to be copied, and today that is a long shell block that checks
+    little.
+    **What is built.** One small command in two steps, each a dry run unless told to write. The
+    first runs in dev: it reads the eight files of one caselist's week and checks them, and
+    saves them in a new directory beside the data directory. The second runs in prod: it checks
+    again and uploads them. **No process holds both environments' credentials,** as with the
+    hand publish of a week's disclosures. The files are copied byte for byte and never built
+    again. `report.md` goes up last, because the tub shows a week only when that file is there.
+    Each file is read back and its digest compared. A second run with nothing new uploads
+    nothing. The local copy names schools, so it is deleted at the end, after a stop too.
+    **The check that the report was accepted.** That the files are in dev's bucket is not taken
+    as proof. The first step scans them again with the publish's own scan, against that week's
+    disclosures in dev, and compares the hits with the acceptances saved in dev's bucket
+    (`landscape_scan.py`, `landscape_state.py`). One hit that no acceptance covers stops the
+    copy. The message gives the number of open hits and the runbook's step for reading them, and
+    never a hit's words. This command accepts nothing itself.
+    **What else stops it,** each with its own plain reason and nothing written to prod: a
+    Wednesday in Chicago; dev's run lock held; one of the eight files missing; a file whose
+    digest differs from the one recorded for it; a report without v1-e32-t69's lines; a week
+    whose disclosures prod does not hold, since a removal in prod could not then reach the
+    school views; and a removal recorded in dev or prod after the report was written. The
+    session finds the surest way to tell the last one and says so in its report. A page over the
+    page budget is named with its size and stops nothing, as in the run itself.
+    **What it does not do.** It does not publish the week's disclosures, which stays the hand
+    publish that comes first (docs/runbooks/caselist-cutover.md). It does not run by itself. It
+    does not hold the first grant of cutting, because the PM's shell block can do the first
+    copies. When the weekly run's home moves to prod, the command and its runbook section are
+    deleted.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - docs/runbooks
+    forbidden:
+      - "A hit's words, a school, a team code or a path in the output, a log, a test or the repository: tests use made-up names"
+      - "A scan hit accepted, or a report built or changed, by this command"
+      - "One process that holds dev's and prod's credentials"
+      - "A new scan rule, or a change to what the weekly run writes"
+      - "A write to prod without the flag that asks for it"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t57-school-rounds-fit-the-page-budget-and-are-checked-at-report-time
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t69-a-report-says-what-each-position-argues
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On a made-up report in two made-up buckets, both steps end with the eight files in prod
+        byte for byte, `report.md` last and each read back, and a second run uploads nothing, by
+        tests shown failing first.
+    - id: ac2
+      description: >-
+        A report with one scan hit that no saved acceptance covers is refused before prod is
+        written to, and the message holds the count and no word of the hit. The same report
+        passes once the acceptance is saved, by tests.
+    - id: ac3
+      description: >-
+        Every other stop listed above refuses with its own reason and leaves prod's bucket
+        unchanged, by a test of each.
+    - id: ac4
+      description: >-
+        Neither step prints or logs a school, a team code or a path, --json included, and the
+        local copy is gone after a success, a stop and an interruption, by tests.
+    - id: ac5
+      description: >-
+        docs/runbooks/caselist-cutover.md gives the weekly order as command blocks: the week's
+        disclosures first, then the two steps for each caselist, with what a good run prints and
+        what each stop means.
+    - id: ac6
+      description: >-
+        The operator copies one real week of hsld26 and hspolicy26 with it, not on a Wednesday,
+        and the live site shows that week (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    The report the coach read in dev reaches prod unchanged each week, and never with a scan hit
+    nobody accepted.
+  goalRef:
+    name: v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod
+  graph:
+    nodes:
+      - id: devs-finished-landscape-report-is-copied
+        kind: Task
+        name: Landscape copy
+        description: >-
+          The report the coach read in dev reaches prod unchanged each week, and never with a
+          scan hit nobody accepted.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Landscape copy checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, landscape_copy]
+status:
+  phase: Pending

@@ -30,6 +30,24 @@ spec:
     (Blocked, 2026-12-17.) Blocked until the
     coach has approved the words and web cutting is ready for its first grant in prod; the PM then
     sets it to Pending. It is published before that grant, which v1-e42-t06 waits for.
+    (PM amendment 2026-12-27.) **The page may be built as a draft now,** in v1-e37-t19's
+    session, with `draft: true`, which keeps it out of the build. This task stays Blocked, and
+    the page stays unpublished, until the coach has approved the words. The new words name
+    Anthropic, say that it may keep the sentence and the article for up to 30 days, or longer if
+    a request is flagged, and say how a parent can ask about a student's requests (the policy's
+    E42 gate). The coach confirmed on 2026-12-26 that no debate student is under 13, which
+    settles the second half of the draft's second point. The sentence about the law is still the
+    coach's and the school's to approve.
+    (PM amendment 2026-12-27.) **The words are approved.** On 2026-12-26 the coach approved the
+    page's whole text, with Anthropic named. The coach and the school are both comfortable with
+    the sentence about following the law, and the coach has already talked with the team about
+    checking sources, so the draft's four points are settled apart from the last: the page is
+    published only when every sentence is true. The PM gives the approved text to the session,
+    which puts it in as written. If the code or the policy shows that a sentence is not true,
+    the session changes nothing, reports it, and the coach approves any new words. **The page
+    stays a draft in the repository, and this task stays Blocked,** until web cutting is ready
+    for its first grant in prod. Then the PM sets it to Pending, the draft line goes, and
+    publishing it stays the coach's step.
   priority: 2
   constraints:
     packages:

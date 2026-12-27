@@ -51,6 +51,13 @@ spec:
     owes, such as what the look adds to a page's size, how the tub keeps in step with the
     website's values and the order of the pages, the session gives in its report before it
     changes a page.
+    (PM amendment, 2026-12-27.) **Its place in line.** The first pull request holds the shared
+    frame and stylesheet, and gives the Cut a card pages that frame and nothing else. It goes
+    before v1-e32-t71, v1-e39-t39, v1-e42-t10, v1-e42-t11 and v1-e42-t15, which change the same
+    templates. **It does not hold up students' cutting.** If that pull request is not on dev
+    when v1-e42-t15 is ready to build, v1-e42-t15 and v1-e42-t11 go first, and this task syncs
+    after them. The same holds for v1-e32-t71 if the weekly run of 2026-12-30 puts policy's
+    heaviest page over the budget.
   priority: 2
   constraints:
     packages:

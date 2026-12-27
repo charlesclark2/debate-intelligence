@@ -95,7 +95,7 @@ spec:
         id, with whether each change is right. None is verified and wrong, and every integrity
         count stays 0.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

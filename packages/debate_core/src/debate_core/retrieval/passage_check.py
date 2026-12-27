@@ -30,6 +30,7 @@ __all__ = [
     "TextKind",
     "Uncheckable",
     "align_words",
+    "word_places",
     "words_of",
 ]
 
@@ -48,11 +49,20 @@ class TextKind(StrEnum):
     """Words missing from the middle of a paragraph the snapshot has."""
     UNCLEAR = "UNCLEAR"
     """Text that may be the article or may be furniture, which a person decides."""
+    FORMULA = "FORMULA"
+    """A formula the card lacks, has changed, or has only as code (v1-e09-t75)."""
+    RAISED_NUMBER = "RAISED_NUMBER"
+    """A power the card lacks or has joined to the number before it, or a raised number that may be one."""
 
     @property
     def in_words(self) -> str:
         """What a person is told."""
         return _KINDS_IN_WORDS[self]
+
+    @property
+    def is_a_sign(self) -> bool:
+        """Whether it stands for a formula or a raised number, which is named by the words before it."""
+        return self in {TextKind.FORMULA, TextKind.RAISED_NUMBER}
 
 
 _KINDS_IN_WORDS: Final = {
@@ -65,6 +75,8 @@ _KINDS_IN_WORDS: Final = {
     TextKind.PARAGRAPH: "a paragraph",
     TextKind.WORDS: "words from inside a paragraph",
     TextKind.UNCLEAR: "text that may not be the article's",
+    TextKind.FORMULA: "a formula",
+    TextKind.RAISED_NUMBER: "a raised number",
 }
 
 
@@ -93,7 +105,11 @@ _REASONS_IN_WORDS: Final = {
 
 @dataclass(frozen=True, slots=True)
 class MissingText:
-    """One stretch of the page the passage goes past. `opening` is page text: shown, never recorded."""
+    """One stretch of the page the passage goes past, or a formula it lacks or changes.
+
+    `opening` is page text, shown and never recorded: the stretch's first words, or, for a formula or a raised
+    number (:attr:`TextKind.is_a_sign`), the last words before it.
+    """
 
     kind: TextKind
     characters: int
@@ -162,6 +178,14 @@ def words_of(text: str) -> list[str]:
     A soft hyphen only says where a word may be broken, so it does not break one here.
     """
     return [match.group().casefold() for match in _WORD.finditer(text.replace(_SOFT_HYPHEN, ""))]
+
+
+_WORD_IN_PLACE: Final = re.compile(rf"[^\W_]+(?:{_SOFT_HYPHEN}+[^\W_]+)*")
+
+
+def word_places(text: str) -> list[tuple[int, int]]:
+    """Where each of :func:`words_of`'s words stands in `text`."""
+    return [match.span() for match in _WORD_IN_PLACE.finditer(text)]
 
 
 @dataclass(frozen=True, slots=True)

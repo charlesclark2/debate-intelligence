@@ -502,13 +502,18 @@ def test_text_that_is_the_articles_is_said_to_be_left_out_with_how_much_of_each_
             MissingText(TextKind.HEADING, 5, "Costs"),
             MissingText(TextKind.TABLE, 40, "North 4.2"),
             MissingText(TextKind.TABLE, 30, "South 9.6"),
+            MissingText(TextKind.FORMULA, 6, "By the state's own count, each of the oldest walls would cost"),
+            MissingText(TextKind.RAISED_NUMBER, 1, "a rise of 1.05"),
         )
     )
     monkeypatch.setattr(PageTextPassageCheck, "check", lambda *_, **__: lacking)
 
     assert (
         "This card leaves out part of the article between its first and last words. The page has 3 pieces of "
-        "text there that the card lacks, 75 characters (a table: 70, a heading: 5). The first starts “Costs”."
+        "text there that the card lacks, 75 characters (a table: 70, a heading: 5). The first starts "
+        "“Costs”. The page has 1 formula and 1 raised number inside this passage that the card leaves out or "
+        "may show wrongly, such as 104 for 10 to the 4th power. The first comes after “count, each of the "
+        "oldest walls would cost”. Do not read this card in a round"
     ) in shown(cut_news(out))
 
 

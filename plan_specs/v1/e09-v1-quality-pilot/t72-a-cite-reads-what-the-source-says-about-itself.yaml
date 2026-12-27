@@ -82,7 +82,7 @@ spec:
     many of the stored sources have the same fault.
     (PM amendment, 2026-12-27.) **Part 1 is now v1-e09-t82,** the publication and the date of a
     revised entry. It comes first and this task builds on it. The proposal here covers parts 2
-    to 8 and the next one.
+    to 11.
     (PM amendment, 2026-12-27.) **9. A story republished by another outlet.** On one of the
     coach's web cuts, a local station's page carried a national network's story. The cite named
     the station alone. The byline gave the network in parentheses after the author's name. The
@@ -90,6 +90,16 @@ spec:
     shows both, and how many stored sources have the same shape. The station did publish the
     page, so the cite today is incomplete and not false, and no student's first grant waits for
     this.
+    (PM amendment, 2026-12-27.) **10. Two author shapes v1-e09-t71 left open.** Another
+    article's entry right under the title still gives a wrong verified author when the writer's
+    name stands on its own line above the link, or when the link has fewer than four words and
+    is no heading. No stored page has either. Closing the first takes the right author from
+    01MA7H2VMHB9EPAQNVMQC5ZYCP and changes case-04's request. Closing the second changes
+    pf-021's. The proposal weighs both, and records again if it closes them.
+    (PM amendment, 2026-12-27.) **11. A page that states only a month gets today's day in its
+    date.** So the date of three stored articles changes from one day to the next:
+    01MATAN3C5PNV99JZEJ2JTK4R1, 01M9VT6DWXBDRZKXYC9N454NKT and 01MAR5H3BDZX9FT9ZMA98TYMM4. A
+    cite shows only what the page states.
   priority: 2
   constraints:
     packages:

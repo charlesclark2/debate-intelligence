@@ -1,0 +1,145 @@
+# TASK v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one - Prod's cut and dev's cut of the same article are shown to a second reader, who picks one, tested on saved dev cuts
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Prod's cut and dev's cut of the same article are shown to a second reader, who picks one, tested on saved dev cuts"
+spec:
+  # Filed by the PM, 2026-12-27, from a count on saved dev cuts. P2.
+  description: >-
+    **Stop at a proposal; the PM rules before any code, prompt or recording.** The last tries at
+    better cuts changed the wording or the model, and they missed. This changes the method.
+    Prod's version and dev's version each cut the article, and a second reader sees the article,
+    the claim and both cuts, and picks one. **It never edits, joins or shortens a cut.**
+    **Why it may work.** On the 27 dev cards, three saved samples each, the two versions fail on
+    different cards. Mean selection F1 is 0.657 for prod's version and 0.746 for dev's. If the
+    better of the two were always picked it would be 0.832, and on the ten LD cards 0.903,
+    against 0.793 for prod's and 0.718 for dev's. These were counted from saved answers with no
+    model call. The session counts them again first.
+    **The limits of those figures.** 0.832 is a ceiling and not a forecast. **It was found on
+    the same 27 cards this test uses,** so a pass here proves nothing about other cards. **The
+    gain sits in about six cards:** without the best two, the average gain is 0.042, half of the
+    whole. The reader has to win about two thirds of the difference just to match dev, and a
+    coin flip does worse than dev. Always taking the longer cut, with no reader, gives 0.776.
+    **Only a test on saved dev cuts is in scope.** No article is cut again. The reader is asked
+    only where the two cuts differ. **Each pair is shown in both orders,** because such readers
+    can favor a position, and the proposal says what counts as the pick when the two answers
+    disagree. The reader is not told which version made a cut. The proposal names the saved
+    samples, how they are paired, the reader's model, and its question.
+    **The stop rules are committed before anything is recorded.** The idea stops unless all
+    three hold: selection F1 on the 27 cards is at least 0.786; LD's is at least 0.793, which is
+    prod's; and there is still a gain over dev's cut when the two cards that gain most are left
+    out. The proposal says how each is read over the three samples and how large the last gain
+    must be. How often the reader changes its pick with the order is reported beside them.
+    **Cost.** The estimate is $1.50 to $4 for the whole test, **so the cap is $4.** The dry run
+    prices it with the budget guard. If it comes to more, the test asks about fewer samples, and
+    the cap does not move.
+    **What a pass leads to, each a later step with its own ruling:** the held-out cards, then
+    the coach's blind reading of the cards where the pick changed the cut, then prod. None of it
+    is built here. **If the test misses, the idea is closed** and the result is written down.
+    **Open question: may a student's cut use this reader?** A student's cut would then use two
+    providers and a third call. The data-use policy lets a student's cut go to Anthropic for
+    choosing the passage and marking it up, and for nothing else. **Nobody has settled whether
+    picking between two cuts counts as choosing the passage.** Before any student's cut could
+    use the reader, the PM confirms it from the policy's words, or the coach approves a change
+    to them.
+    **When.** After the tasks queued for the debaters (v1-e09-t73, v1-e42-t15, v1-e09-t82,
+    v1-e39-t41, v1-e42-t19 and v1-e42-t11), and ahead of v1-e42-t18 and E43's builds. No
+    student's first cut waits for it. It writes no new wording for card.select, so v1-e09-t84
+    stays held. **v1-e43-t08 is another question:** its reader says whether a finished cut
+    supports its tag.
+  priority: 2
+  constraints:
+    packages:
+      - prompts/card
+      - prompts/prompts.lock.json
+      - config
+      - debate_core.application
+      - packages/debate_core/tests
+      - scripts
+      - tests/scripts
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "Code, a prompt or a recording before the PM's ruling on the proposal"
+      - "A cut edited, joined, shortened or made again"
+      - "A held-out card's text, cut or score opened, also where a saved report holds both sets"
+      - "The reader used in `cut`, `find`, prod or the web"
+      - "A student's sentence, article or card sent to the reader"
+      - "The policy question written down as settled"
+      - "A stop rule changed after a recording, or a second recording under the same rule"
+      - "More than $4 spent on the test"
+      - "A released prompt version changed, or a pin in config/promoted.yaml"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t63-a-newer-models-cards-pass-for-students
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the counts again from the saved cuts, the pairs, the reader and its
+        question, the stop rules, and the cost by the budget guard, and the PM rules before any
+        code or recording.
+    - id: ac2
+      description: >-
+        A pair goes to the reader in both orders without naming the versions, the reader can
+        answer only with one of the two cuts, and the cut it picks is unchanged, by tests shown
+        failing first.
+    - id: ac3
+      description: >-
+        The stop rules are committed before the recording (operator). The result is in
+        docs/data, by event, with the two best cards in and out, and with how often the order
+        changed the pick, a miss included.
+    - id: ac4
+      description: >-
+        No prompt, route or setting that `cut`, `find` or the web's worker uses changes, by
+        test. The report leaves the policy question open and names what each later step would
+        need.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    On cuts already saved, a second reader picks the better of prod's cut and dev's, and rules
+    set beforehand say whether the idea goes on.
+  goalRef:
+    name: v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one
+  graph:
+    nodes:
+      - id: a-second-reader-picks-a-cut
+        kind: Task
+        name: A second reader picks one of two saved cuts
+        description: >-
+          On cuts already saved, a second reader picks the better of prod's cut and dev's, and
+          rules set beforehand say whether the idea goes on.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: A second reader picks one of two saved cuts checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, tests/evals, tests/scripts, -k, card_span or reader]
+status:
+  phase: Pending

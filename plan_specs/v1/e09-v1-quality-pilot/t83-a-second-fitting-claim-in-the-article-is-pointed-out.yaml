@@ -31,8 +31,8 @@ spec:
     note names the claim without quoting words that no check has compared with the article, how
     often it would show and how often wrongly, and what it costs. If no way is sound, it says so
     and nothing is built.
-    **When.** After v1-e09-t61, whose version this builds on. No student's first cut waits for
-    it, and neither does v1-e09-t78.
+    **When.** After v1-e09-t61, which closed on 2026-12-27 with dev still on card.select 1.4.0,
+    so this builds on that. No student's first cut waits for it, and neither does v1-e09-t78.
   priority: 3
   constraints:
     packages:

@@ -1,0 +1,131 @@
+# TASK v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model - The next wording for card.select on the newer model, tried on more than the few cards that suggested it
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The next wording for card.select on the newer model, tried on more than the few cards that suggested it"
+spec:
+  # Filed by the PM, 2026-12-27, from the ruling on v1-e09-t61's miss. P3, and held.
+  description: >-
+    **Held. It starts only when the coach and the PM say that work on the newer model starts
+    again.** Then: stop at a proposal, and the PM rules before any prompt, code or recording.
+    **Why it exists.** v1-e09-t61 closed as a recorded miss on 2026-12-27. Its new line on
+    length made some cards better and others worse, and it missed seven of its conditions on
+    dev, LD's underline recall among them. card.select 1.9.0 is pinned nowhere, and dev stays on
+    1.4.0 for typed cuts. The report and docs/data/card-span-length-line.md have the figures.
+    **What it holds, each a change of its own.** **(1) The coach's rule for answers cards**
+    (2026-12-26): the card stops once its claim is proved, and new reasons still go in. It is a
+    rule and not a guess, and no prompt in use carries it. **This task owns it until one does.**
+    **(2) Where a uniqueness card starts:** at the first claim or warrant it uses. 1.6.0's
+    paragraph is dropped, and the new words go to the coach first. The words, pass rules and
+    costs for both are in v1-e09-t61's report. **(3) A start rule for link and internal-link
+    cards,** which has no words yet. **(4) The line on length for impact cards alone.**
+    **What is already known about (3) and (4), worked out after the result.** They guide a
+    choice and pass nothing. (3) passes only if two dev cards come out nearly whole in every
+    sample, and 1.4.0 already holds a line like it that the model does not follow. (4) on the
+    saved answers misses LD's floor in the first sample.
+    **A wording is not fitted to two or three dev cards.** That is the risk here: each idea
+    comes from a few cards, and words aimed at them say little about the next card. So the
+    proposal says, for each wording, how many cards it can change and which ones suggested it.
+    The cards that suggested it are read apart and cannot carry the pass. It also says what
+    other cards it is read on: more cards the coach has cut of that type, or the coach's real
+    cuts, marked before the result is seen. If there are too few, it asks for cards first and
+    records nothing.
+    **The coach's real cuts are read before a version joins a candidate.** This was v1-e09-t61's
+    condition 7a and moves here: no more of them turn from right to long than from long to
+    right, and none loses more than a fifth of the coach's card. They stay with the operator,
+    with counts only in reports.
+    **A kritik gets no words of its own** while the golden set has no scored held-out kritik,
+    because the gate refuses such a pin (v1-e09-t65). **There is no limit on length,** and no
+    code shortens or refuses a card.
+  priority: 3
+  constraints:
+    packages:
+      - prompts/card
+      - prompts/prompts.lock.json
+      - debate_core.application
+      - packages/debate_core/tests
+      - scripts/run_card_span_eval.py
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+      - config
+    forbidden:
+      - "Any work before the coach and the PM reopen the newer model"
+      - "A prompt, code or a recording before the PM's ruling on the proposal"
+      - "Two changes in one arm before each has been read alone"
+      - "A pass that rests on the cards that suggested the wording"
+      - "The pass rule changed after a recording"
+      - "A held-out card's text or answer opened, or words written from a held-out card's result"
+      - "A golden card's text or a close paraphrase of it in a prompt"
+      - "A limit or a rule in code that refuses or shortens a card"
+      - "A released prompt version changed, or a pin in config/promoted.yaml"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The coach and the PM have said that work on the newer model starts again. The proposal
+        gives each wording, the cards it can change, the cards that suggested it, what else it
+        is read on, its pass rule and its cost, and the PM rules before anything is built.
+    - id: ac2
+      description: >-
+        Each ruled version differs from its base only in the text it tests, and other types and
+        a cut with no type render as before, by tests shown failing first.
+    - id: ac3
+      description: >-
+        Each ruled arm is recorded alone (operator) and read once against a rule committed
+        before it, with the cards that suggested it apart, and the result is in docs/data, a
+        miss included.
+    - id: ac4
+      description: >-
+        A version that passes on the golden cards has been read on the coach's real cuts before
+        it joins v1-e09-t78's candidate. If none passes, the report says who owns the answers
+        rule next.
+status:
+  phase: Blocked
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The rules v1-e09-t61 did not adopt, and two ideas nobody has tried, wait here until work on
+    the newer model starts again.
+  goalRef:
+    name: v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model
+  graph:
+    nodes:
+      - id: the-next-wording-for-card-select
+        kind: Task
+        name: The next card.select wording
+        description: >-
+          The rules v1-e09-t61 did not adopt, and two ideas nobody has tried, wait here until
+          work on the newer model starts again.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The next card.select wording checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application, tests/evals, -k, card_select or span]
+status:
+  phase: Pending

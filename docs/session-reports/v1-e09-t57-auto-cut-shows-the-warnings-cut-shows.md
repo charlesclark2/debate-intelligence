@@ -134,12 +134,13 @@ every table row but the `Long cut` row's words. That was a one-off script, not a
 | Check | Result |
 |---|---|
 | `test_batch_report*.py` and the `search`, `daily`, `find` and `cut` command tests | 361 passed |
-| The 23 `debate_core` test files that use the card selector, the cut's result or the joining | 874 passed |
+| The 22 `debate_core` test files that use the card selector, the cut's result or the joining | 874 passed |
 | The students' cut page and job routes, the cut worker, the card-span harness and the cut runbook | 513 passed |
 | `ruff check packages`, `pyright` (whole project), `lint-imports` | clean, 0 errors, 24 contracts kept |
 
-The affected set was not run again, by the PM's ruling. The run above came before the `debate_core` change, which reaches more test files
-than the 129 chosen then, so those are left to CI as well.
+The affected set was not run again, by the PM's ruling. The run above came before the `debate_core` change, which takes
+the selection from 129 test files to 489, because the root `conftest.py` reaches `selection_contract.py`. What is not listed here is left to
+CI, which runs all 489.
 
 **Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`, 11 files and 158 tests. No file in either
 changed. `v1-e09-t39` merged into `dev` after this branch was cut; the branch is not synced with it.

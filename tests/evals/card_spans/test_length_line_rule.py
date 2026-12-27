@@ -133,6 +133,8 @@ def test_1_4_0_against_itself_fails_only_where_a_gain_is_asked_for() -> None:
     assert round(figures.ld_underline_recall.average, 3) == 0.521
     assert round(figures.f1_by_event["LD"].named_sample, 3) == 0.696
     assert round(figures.ld_underlining_held.after, 3) == 0.738
+    assert figures.long_words_outside.after == pytest.approx(1682.67, abs=0.01)
+    assert figures.right_average == dict.fromkeys(sorted(RIGHT_TODAY - VARY_ON_THEIR_OWN), 0)
     assert [one.number for one in judge(figures) if not one.holds] == [
         "1",
         "3, average",
@@ -173,7 +175,7 @@ def test_an_arm_that_runs_every_short_card_to_the_end_of_its_source_fails() -> N
     assert [one.number for one in judge(_figures(new)) if not one.holds] == ["6b", "6c"]
 
 
-def test_a_changed_cut_s_underlining_is_forecast_at_the_lower_rate() -> None:
+def test_ld_017_whole_is_forecast_at_the_lower_rate_and_left_out_of_condition_2() -> None:
     """`ld-017` whole: prod finds 0.490 of what it holds and 1.4.0 finds 0.768, so 0.490 is taken."""
     new = _new()
     for report in new.values():
@@ -187,6 +189,8 @@ def test_a_changed_cut_s_underlining_is_forecast_at_the_lower_rate() -> None:
 
     assert figures.ld_underline_recall.average == pytest.approx(0.5476, abs=1e-4)
     assert round(figures.ld_underlining_held.after, 3) == 0.822
+    assert figures.short_recall.change > 0.10
+    assert figures.short_recall_without_the_lead.change == 0
 
 
 def test_a_refused_cut_scores_nothing_and_is_not_averaged_away() -> None:

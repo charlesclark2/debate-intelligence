@@ -579,7 +579,8 @@ class _After(Enum):
     NOTHING = auto()
     NUMBER = auto()
     TEN = auto()
-    YEAR = auto()
+    YEAR_OR_PRICE = auto()
+    """A number no formula raises, so what follows is more likely a note's."""
     SUM = auto()
     """A closing bracket around numbers, signs and single letters."""
     BRACKET = auto()
@@ -591,7 +592,7 @@ class _After(Enum):
 
 
 _TEN: Final = re.compile(r"(?<![\d.,])10\Z")
-_YEAR: Final = re.compile(r"(?<![\d.,$\u20ac\u00a3])(?:1[5-9]|20)\d\d\Z")
+_YEAR_OR_PRICE: Final = re.compile(r"(?:(?<![\d.,])(?:1[5-9]|20)\d\d|[$\u20ac\u00a3]\s?[\d.,]*\d)\Z")
 _SYMBOL: Final = re.compile("(?<![^\\W\\d_])[\u0370-\u03ff]\\Z|[|\u2016\u221e\u2202\u2207]\\Z")
 _LETTER: Final = re.compile(r"(?<![\w'\u2019])[A-Za-z]\Z")
 _SIGN: Final = re.compile("[<>=+$\u20ac\u00a3\u00b0\u2122\u00ae\u00d7\u00f7\u2248]\\Z")
@@ -605,10 +606,10 @@ def _what_is_before(line: str) -> _After:
     line = line.rstrip("\u00a0") if line.endswith("\u00a0") else line
     if not line.strip():
         return _After.NOTHING
-    if _TEN.search(line):
-        return _After.TEN
     if line[-1].isdigit():
-        return _After.YEAR if _YEAR.search(line) else _After.NUMBER
+        if _TEN.search(line):  # "$10^9" too
+            return _After.TEN
+        return _After.YEAR_OR_PRICE if _YEAR_OR_PRICE.search(line) else _After.NUMBER
     if line[-1] in ")]}":
         inside = _BRACKETED.search(line)
         if line[-1] == "]" and inside is not None and inside[1].strip().isdigit():
@@ -668,9 +669,13 @@ class _Reading:
         plain = self._numbers[at]
         if plain is None:  # a sign, a comma or a point is in no note's number
             return after not in {_After.LETTER, _After.BRACKET, _After.SIGN}
-        if self._goes_on_the_count(at, plain) and after not in {_After.NUMBER, _After.TEN, _After.YEAR}:
+        if self._goes_on_the_count(at, plain) and after not in {
+            _After.NUMBER,
+            _After.TEN,
+            _After.YEAR_OR_PRICE,
+        }:
             return None
-        if after in {_After.YEAR, _After.BRACKET, _After.SIGN, _After.LETTER} or plain < 2:
+        if after in {_After.YEAR_OR_PRICE, _After.BRACKET, _After.SIGN, _After.LETTER} or plain < 2:
             return False
         if after is _After.TEN:
             return not self._goes_on_the_count(at, plain)

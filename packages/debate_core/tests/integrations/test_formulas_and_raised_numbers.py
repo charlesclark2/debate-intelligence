@@ -74,6 +74,7 @@ def test_extract_keeps_a_formula_on_a_line_of_its_own() -> None:
 
 RAISED: Final = {
     "after a number": ("grew by 1.05<sup>8</sup> over that time", "grew by 1.05^8 over that time"),
+    "of ten, a price": ("a loss of $10<sup>9</sup> a year", "a loss of $10^9 a year"),
     "with a note after it": (
         'grew by 1.05<sup>8</sup><sup><a href="#fn5">5</a></sup> over that time',
         "grew by 1.05^8 5 over that time",
@@ -89,6 +90,12 @@ RAISED: Final = {
     "an ordinal": ("on the 4<sup>th</sup> of May", "on the 4th of May"),
     "a lowered number": ("the CO<sub>2</sub> it holds", "the CO2 it holds"),
     "a letter's": ("an R<sup>2</sup> of 0.9 there", "an R2 of 0.9 there"),
+    "one after words in brackets": ("the town (Ellis)<sup>3</sup> paid", "the town (Ellis)3 paid"),
+    "one after a price": ("cost $1,000<sup>2</sup> each", "cost $1,0002 each"),
+    "the next note, after a number": (
+        "ended.<sup>2</sup> It held 90<sup>3</sup> or more",
+        "ended.2 It held 903 or more",
+    ),
 }
 
 
@@ -151,8 +158,10 @@ def test_a_formula_plain_characters_cannot_say_is_left_out_whole_and_named_with_
         (MARKUPS["MathJax drawn by the site, its TeX a label"], "", TextKind.FORMULA),
         ("1.05<sup>8</sup>", "1.058", TextKind.RAISED_NUMBER),
         ("1.05<sup>8</sup>", "1.05", TextKind.RAISED_NUMBER),
-        # It may be a power or a note, so it is kept as it was and named.
+        # Each may be a power or a note, so it is kept as it was and named.
         ("7 R<sup>2</sup>", "7 R2", TextKind.RAISED_NUMBER),
+        ("half (Ellis)<sup>3</sup>", "half (Ellis)3", TextKind.RAISED_NUMBER),
+        ("about $1,000<sup>2</sup>", "about $1,0002", TextKind.RAISED_NUMBER),
     ],
 )
 def test_a_formula_or_raised_number_an_older_snapshot_lost_or_changed_is_named(

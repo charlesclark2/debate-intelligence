@@ -225,6 +225,8 @@ UNCLEAR: Final = {
             "half (3)",
             "half (1-2)",
             "half (+2.1)",
+            "half (-4.5%)",
+            "the vote (5-2)",
             "half (1.1, 1.4)",
             "the seven (G7)",
             "the jets (F-16)",
@@ -246,6 +248,11 @@ UNCLEAR: Final = {
         "low.<sup>10</sup> It had 40<sup>11</sup>, 60<sup>12</sup>, 80<sup>13</sup> more.<sup>14</sup> So it",
         "low.10 It had 4011, 6012, 8013 more.14 So it",
         3,
+    ),
+    "between two notes that are not next to it": (
+        "low.<sup>10</sup> It had 60<sup>12</sup> more.<sup>14</sup> So it",
+        "low.10 It had 6012 more.14 So it",
+        1,
     ),
     "at the end of a count": (
         "low.<sup>10</sup> It had 40<sup>11</sup> and 60<sup>12</sup>",

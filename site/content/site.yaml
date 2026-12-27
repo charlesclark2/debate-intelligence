@@ -79,6 +79,19 @@ instagram:
   externalLinkNote: opens Instagram's site
   contactHeading: Follow the team
 
-# Navigation label for the Debater login link. The link itself only renders when the debaterLogin
-# feature flag is on, which it is not until the V2 app in web/ exists. See src/lib/feature-flags.ts.
-debaterLoginLabel: Debater login
+# The Debater login link: a plain link to the tub, the team's own site for its debaters, in the
+# footer of every page beside the Instagram link (v1-e37-t19). It is there only in a build whose
+# SITE_DEBATER_LOGIN is on, which is off by default: off, neither these words nor an address is in
+# the site. docs/runbooks/team-website.md, "The Debater login link", says who turns it on and when.
+#
+# The label and the note are shown together, "Debater login (for team members, opens a separate
+# site)". The note has to say it is for team members, because everyone who reads the site is a parent
+# or a visitor, and that the link leaves this site (pre-publication checklist 9). A preview build
+# links the dev tub and a prod build the prod one. src/lib/content.ts accepts only a whole
+# https://...wfbdebate.com/ address here.
+debaterLogin:
+  label: Debater login
+  note: for team members, opens a separate site
+  addresses:
+    dev: https://tub.dev.wfbdebate.com/
+    prod: https://tub.wfbdebate.com/

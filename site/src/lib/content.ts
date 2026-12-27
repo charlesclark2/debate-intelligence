@@ -197,6 +197,30 @@ export const instagramLinkSchema = z.object({
 
 export type InstagramLinkSettings = z.infer<typeof instagramLinkSchema>
 
+/** One of the team's own hosts, whole: https, a name under wfbdebate.com, and nothing after it. */
+const teamHostAddress = z
+  .string()
+  .regex(
+    /^https:\/\/(?:[a-z0-9-]+\.)+wfbdebate\.com\/$/,
+    "must be the whole address of one of the team's own hosts, https://<name>.wfbdebate.com/",
+  )
+
+/**
+ * The Debater login link to the tub (v1-e37-t19): its words, and its address in each environment.
+ * src/lib/feature-flags.ts decides whether a build has it. The note is shown beside the label and has
+ * to say who the link is for, because everyone else who reads the site has no account.
+ */
+export const debaterLoginSchema = z.object({
+  label: z.string().min(1),
+  note: z
+    .string()
+    .min(1)
+    .refine((value) => /team members/i.test(value), 'must say that the link is for team members'),
+  addresses: z.object({ dev: teamHostAddress, prod: teamHostAddress }),
+})
+
+export type DebaterLoginSettings = z.infer<typeof debaterLoginSchema>
+
 export const siteSettingsSchema = z.object({
   name: z.string().min(1),
   shortName: z.string().min(1),
@@ -219,7 +243,7 @@ export const siteSettingsSchema = z.object({
   skipLinkLabel: z.string().min(1),
   contactEmails: z.array(contactEmailSchema).min(1),
   instagram: instagramLinkSchema,
-  debaterLoginLabel: z.string().min(1),
+  debaterLogin: debaterLoginSchema,
 })
 
 /**

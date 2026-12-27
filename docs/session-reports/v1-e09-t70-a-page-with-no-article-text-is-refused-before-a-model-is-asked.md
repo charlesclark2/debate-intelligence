@@ -6,17 +6,25 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked` |
-| Session status | PARTIAL: the proposal is ready for the PM's ruling. Nothing is built <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: all three parts are built. The deploys and the coach's check are the operator's <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**This is the proposal. No code, prompt, model call, live request or recording was made, and I stop here for the PM's ruling.**
+**All three parts are built as the PM ruled on 2026-12-26, in separate commits. No model call, live request, recording, deploy or prompt change was made.** The phase stays InProgress: the deploys and the coach's check on the real page are the operator's.
 
-* **The rule:** when a page shows or declares a PDF of its article, the site's own words about opening the PDF are taken out, and what is left must still reach today's 500 characters. If it does not, the page is refused before any model is called.
-* **On the stored pages it refuses none** of 271 web pages, and changes the text of none.
-* **Look at this first:** "give the PDF's link" is right for the coach and weak for a student. Of 34 stored cards cut from PDFs, 2 are VERIFIED, and the web gives a student only a VERIFIED card. The usual cause is the cite ([section 7](#7-following-the-pages-own-link-to-the-pdf)).
-* **Part 2:** I recommend that code reads `need_alignment` and a tangential answer makes no card. It costs nothing to build, and would have removed none of the 162 newest saved dev answers. Nothing saved shows how often it would catch a bad page. A test of that costs about $0.57.
-* **Order:** parts 3 and 1 first, able to merge alone, then part 2. Neither needs a recording.
+| Commit | Part | What it does |
+|---|---|---|
+| `165aa81` | 3 | An empty 200 or 202, and a page with a line or two, say so in plain words. No library log reaches the terminal |
+| `9a6e8ed` | 1 | A page that shows its article as a PDF is refused before any model call, in `cut`, `find`, both automatic cuts and the worker |
+| `edc1e0e` | 2 | A tangential answer makes no card |
+
+* **Stored pages:** the real code refuses none of the 271 and changes the text of none ([the counts](../data/pages-that-show-a-pdf.md)).
+* **The abstract note:** it shows for kept text of at most 2,500 characters. That notes 16 of the 17 stored abstract pages, misses 1, and wrongly notes no whole article.
+* **Committed reports:** the 24 dev reports that could be replayed still reproduce exactly, 11 of them with a tangential card.
+* **The rule is still untested on the coach's page,** which is not stored here. That is the operator's free check below, and no student cuts before it passes.
+* **The runbook line is not written yet.** `v1-e42-t14` has not merged, so its step is not here to add to ([what is left for the sync](#operator-follow-ups)).
+
+The proposal the PM ruled on follows, unchanged, from *Questions for the PM* to section 10. The build is reported after it.
 
 ## Questions for the PM
 
@@ -195,43 +203,111 @@ Before each merge the branch syncs with dev. v1-e09-t21 changes the same extract
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-page-with-no-article-text-is-refused` | Not started | Waits for the ruling |
+| `a-page-with-no-article-text-is-refused` | Built | Its deploys and the coach's check are open |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the proposal, with its counts, ruled on | NOT RUN | The proposal is above. The ruling is the PM's |
-| ac2 to ac6 | NOT RUN | No code before the ruling |
-| Node: No article text checks pass | NOT RUN | No code before the ruling |
+| ac1: the proposal, with its counts, ruled on | PASS | Proposal `ffa0619`. Rulings of 2026-12-26, listed under Deviations |
+| ac2: refused before any model call, everywhere, and an automatic cut goes on | PASS | `cut`: `test_cut_command.py`. `find` and `search --auto-cut`: `test_find_command.py`. `daily --auto-cut`: `test_daily_command.py`. Worker: `test_cut_job_worker.py`. Each asserts that no model was asked about the page |
+| ac3: no stored page that holds its article is refused; short real articles still cut | PASS | [pages-that-show-a-pdf.md](../data/pages-that-show-a-pdf.md): 0 of 271. Made-up articles just over the minimum, and beside a PDF, in `test_page_pdf.py` |
+| ac4: an answer that does not support the need is no card; partial and direct are as today | PASS | `test_card_service.py`, `test_batch_cut_service.py`, `test_cut_job_runner.py`, `test_cut_command.py` |
+| ac5: the coach approved the sentences; the tub is deployed first, or an old one copes | NOT RUN | The sentences are approved (2026-12-26). The runbook step waits for `v1-e42-t14`, and the deploys are the operator's |
+| ac6: an empty 202 or 200, and a page with a line or two | PASS | `test_a_response_with_no_article_in_it_says_so_in_plain_words_and_asks_no_model` and the tests on `access.py` |
+
+## Each new behaviour, shown failing first
+
+| Behaviour | How it failed |
+|---|---|
+| Part 3: the plain reasons, no traceback, no library log | 15 of the new cases failed on the code before it: the old words, the traceback, the log lines |
+| The PDF rule and the abstract note, in `test_page_pdf.py` | 24 of 42 failed on a skeleton that did nothing. The rest hold what must not change |
+| A stored page refused with no request, and its PDF's address | 2 failed: the old snapshot was the answer, and no address was given |
+| `cut` prints the declared address | Failed: no `pdf_link` |
+| `find`, both automatic cuts, and `cut` pass the page over | The shared rule was already written, so it was switched off: 5 failed, each by asking a model about the page |
+| The worker and the web's code for a PDF | Failed as `ARTICLE_NOT_READABLE` |
+| The note in `cut`, in a job's record and on the student's page | 4 failed: the note was missing or lost |
+| A tangential answer makes no card (service, `cut`, batch, runner) | 7 failed before the rule: a card was made or underlining was asked for. The service's own test first failed on a wrong name in the test, so it was shown failing again with the rule switched off |
+| An eval's row for a card not made, and old replays | Shown with the rule switched off (2 failed), then with the old-report check switched off (1 failed) |
+| Pasted text is never judged | Passes before and after: pasted text never reaches the rule. The test keeps it so |
+
+## Checks run
+
+| Check | Result |
+|---|---|
+| Affected set, first run (`hard_stop.py 600 ... --run --slow`) | Stopped at 600 seconds with 81% of 28,444 tests done and 1 failure, whose name the stop hid |
+| Affected set, second run, after the docstring was taken back (671 of 951 test files) | Stopped at 600 seconds, 96% through its fast tests. 7 failures, all caused by a plugin I had added to record failures: the two files pass by name without it (54 tests) |
+| `packages/debate_api/tests/browser/test_cut_page_in_chromium.py`, by name | 3 passed |
+| **Left to the pull request's CI, which must be green before the merge** | The last 4% of the affected set, its other slow tests, `tests/smoke` and `packages/debate_cli/tests/bucket_mode` |
+| `ruff check`, `ruff format --check` | Clean |
+| `pyright`, whole project | 0 errors |
+| `lint-imports`, `check_thin_handlers.py` | 24 contracts kept; 91 handlers within the limit |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions`, `export_schemas.py --check` | OK |
+| Every test of the card and cite evals (`tests/evals/card_spans`, `tests/evals/cites`) | Pass. No recording was edited |
+| 32 committed dev card reports, replayed offline from the Mac's saved answers | 24 reproduce. The other 8 were already records that cannot replay |
+| The whole extraction of each of the 271 stored web pages, `html-4` against `html-3`, cite candidates included | Identical, so no cite changes through this task |
+
+**Not run:** the committed reports that hold held-out cards were not replayed, because the spec keeps held-out answers closed. They take the same path as the dev ones.
 
 ## Files changed
 
-This report only.
+* **The rule:** `integrations/page_pdf.py` (new), `html_extractor.py`, `retrieval/access.py`, `retrieval/extraction.py`, `application/article_service.py`.
+* **Library logs:** `integrations/library_logs.py` (new).
+* **The note:** `retrieval/passage_check.py`, `integrations/page_blocks.py`, the CLI's `card_notes.py`, the web's `cut_pages.py` and `cut_job.html`. No stylesheet changed.
+* **The web's record:** `cut_jobs/record.py`, `runner.py`, `limits.py`, `page_words.py` and the DynamoDB store.
+* **Part 2:** `card_service.py`, `card_types.py`, `card_notes.py`, and the card eval's `runner.py`, `report.py` and `run_card_span_eval.py`.
+* **Documents:** `docs/data/pages-that-show-a-pdf.md` (new), `docs/data/card-span-committed-reports.md`, `docs/guides/daily-digests.md`, and the `fetch` result's schema.
 
 ## Tests added and removed
 
-None. No test was run, because no code changed.
+* **Added: 30 test functions, about 80 cases,** 41 of them in `test_page_pdf.py`. They take about 26 seconds in one process.
+* **Removed: 2 cases,** v1-e09-t60's tangential sentence and its result. One test of a web message became a case of the new one that holds all the approved words.
+* **Changed:** v1-e09-t60's one-line test uses a partial need, and two tests expect the new words for a page with almost no text.
 
 ## Deviations from the spec
 
-* **The spec's cause (3) is out of date** since v1-e09-t60 merged: code now reads `need_alignment`, for a note.
-* **"The extraction evals" name no set in the repository.** Section 2 says what I used.
+**The PM's rulings of 2026-12-26, which the next spec batch writes in:**
+
+* **The rule** is section 1's, with four conditions. Another reason for refusing a page wins over the PDF reason. The viewer whose address hides the PDF's is tested. Only a page with a PDF loses words. Pasted text is never judged.
+* **Abstracts:** 500 characters or more is still a card, with the note (the coach). Under 500 beside a PDF is refused.
+* **Words:** B on the web (the coach), A in `cut` (the PM). `cut` may print the address the page declares.
+* **Following the link, catalogue pages and the $0.57 test** are not in this task.
+* **Stored pages** are judged again under `html-4`, with no request.
+* **Part 2 is way (a):** tangential makes no card, and partial and direct are unchanged.
+
+**The spec's cause (3) is out of date** since v1-e09-t60: code already read `need_alignment`, for a note.
+
+**Done differently from the proposal or the rulings:**
+
+* **Help text is matched more narrowly than drafted.** A sentence about the browser alone counts as the site's help only beside one about the PDF. Otherwise an article about browsers could lose a sentence.
+* **The note is said by `cut` alone among the commands,** as ruled. `find` and the automatic cuts do not show it.
+* **The note travels inside the job record's existing `passage_check` entry,** and only when true. An older tub ignores it. No new stage or other value was added.
+* **The runbook is not edited,** because `v1-e42-t14`'s step is not on dev yet.
+* **The affected set was run twice, and neither run finished.** The first took in every test because of a changed docstring in the `domain` package, which I then took back. Its one failure has no name. The second run met no failure of this task's.
 
 ## Decisions and assumptions
 
-* **What I opened:** I read the extracted text of 19 short dev store pages to say which hold an article. The script skipped any that matched a golden page outside the dev split. No held-out answer or score was looked at.
-* **The scratch rule is not in the repository.** The build may differ in detail, and the counts in section 2 are run again on the real code for `docs/data`.
-* **"Good cut" means a selection F1 of 0.5 or more** against the labels of the golden version each report was scored on.
+* **A card not made counts as `refused` in an eval report,** with the reason `EVIDENCE_DOES_NOT_SUPPORT_NEED` and no score. The promotion gate allows no more refused cards than the baseline, so a candidate that says tangential more often than prod can fail on that. None of the newest saved dev answers is tangential.
+* **An old report is recognised by its own rows,** so no committed report was edited and none needs a new field. `--cut-unsupported-needs` replays any other saved answers the old way.
+* **A `--cuts-only` eval run still scores a tangential cut,** because it makes no cards.
+* **One made-up eval card changed from tangential to partial,** so the tests that count its scores by hand still hold. The new rule has tests of its own.
+* **What I opened for the proposal:** the text of 19 short dev store pages, to say which hold an article. No held-out answer or score was looked at.
+* **"Good cut" in section 8 means a selection F1 of 0.5 or more** against the labels of the golden version each report was scored on.
 
 ## Operator follow-ups
 
-None until the ruling.
+1. **The coach's free check, once this is on dev.** Run `debate-research cut` from a dev checkout, on the journal page that caused this, with any need. **It must be refused with "This page shows its article as a PDF, so there is no article text here to cut", before any model call.** It costs nothing when it is refused. No student is given cutting until it has passed. If it is not refused, send the PM the exit code and the first line, without the page's link.
+2. **Deploy the tub before the worker, in dev and then in prod.** The tub must hold `v1-e42-t14`. An older one cannot read this task's two new codes, and one job that ended with either would take down that student's Cut a card page for up to seven days.
+3. **When this branch and `v1-e42-t14` are both on dev,** its step in `docs/runbooks/cut-worker.md` ("The tub goes before the worker") gains one sentence: "The same holds for `v1-e09-t70`'s two outcomes, `ARTICLE_IN_PDF` and `ARTICLE_DOES_NOT_SUPPORT`." Whichever branch syncs second adds it.
+
+**What that sync will meet:** a trial merge with `v1-e42-t14` at `151900f` conflicts in two files, `cut_jobs/record.py` and `test_cut_job_record.py`, where both add codes side by side. Keep both sets. Dev and `v1-e09-t71` merge with no conflict.
 
 ## Follow-up work
 
-* **Follow a journal page's declared PDF link, with the cite from the page** (section 7). It matters most before students cut from journals.
-* **Catalogue pages:** 5 stored pages hold only a record of a document, with no article text and no PDF sign the rule can see. No card was cut from any.
+* **Follow a journal page's declared PDF link, with the cite from the page** (section 7). The PM files it.
+* **The $0.57 test** of how often tangential catches an article that does not support the need (section 8). No runner was built.
+* **Catalogue pages:** 5 stored pages hold only a record of a document, with no article text and no PDF sign. No card was cut from any.
+* **Help text in a language other than English** is not recognised, so such a page can still pass.
 
 ## PM review
 

@@ -7,6 +7,9 @@ says them all; the commands that cut several cards say the warnings (:func:`card
 :func:`card_warning_fields`). A note changes no status, no exit code and no place in a ranking, and is
 never in the document or its manifest:
 
+* **Less than was asked for** (`v1-e09-t60`, `need_support`): the model that chose the evidence said that it
+  proves only part of the need, or is only near it, so the note puts the need beside the tag. It is the
+  model's opinion. The JSON has only which of the two it was, never the need or the tag.
 * **A long cut** (`v1-e09-t43`, `v1-e09-t57`): past :data:`LONG_CARD_WORDS` words the note says how many the
   card has (`card_words`), for a person to choose a shorter cut. A card leaves nothing out between its first
   and last words, so what lay between the passages the model chose is in it, and the note says how many
@@ -32,8 +35,9 @@ from dataclasses import dataclass
 from typing import Final
 
 from debate_cli.output import JsonValue
-from debate_core.application.card_types import CutResult
+from debate_core.application.card_types import CutResult, NeedShortfall
 from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
+from debate_core.evidence.selection_contract import NeedAlignment
 from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
 
 __all__ = [
@@ -78,6 +82,8 @@ class CardNote:
 def card_notes(result: CutResult) -> tuple[CardNote, ...]:
     """Everything `cut` says beside `result`'s card, in the order it says it."""
     notes: list[CardNote] = []
+    if short := result.need_shortfall:
+        notes.append(_need_note(short, result.card.tag))
     if long := _long_cut(result):
         notes.append(long)
     if result.every_word_underlined:
@@ -108,7 +114,9 @@ def card_note_fields(result: CutResult) -> dict[str, JsonValue]:
     words, joined = _long_by(result)
     unnamed = result.authors_without_credentials
     authors = result.authors_past_the_credentials_limit
+    short = result.need_shortfall
     return {
+        **({"need_support": {"alignment": short.alignment.value}} if short else {}),
         **({"card_words": words} if words else {}),
         **({"characters_joined": joined} if joined else {}),
         **({"every_word_underlined": True} if result.every_word_underlined else {}),
@@ -131,6 +139,20 @@ def card_warnings(result: CutResult) -> tuple[CardNote, ...]:
 def card_warning_fields(result: CutResult) -> dict[str, JsonValue]:
     """:func:`card_note_fields`, for the warnings alone."""
     return {key: value for key, value in card_note_fields(result).items() if key not in _INFORMATION}
+
+
+def _need_note(short: NeedShortfall, tag: str) -> CardNote:
+    """That the card proves less than was asked for, with the need and the tag to compare."""
+    says = (
+        "This card proves only part of what you asked for."
+        if short.alignment is NeedAlignment.PARTIAL
+        else "This card is near what you asked for but does not prove it."
+    )
+    return CardNote(
+        "Need",
+        f"{says} You asked for: \u201c{on_one_line(short.need)}\u201d. "
+        f"The card's tag: \u201c{on_one_line(tag)}\u201d.",
+    )
 
 
 def _words_read(body: str) -> int:

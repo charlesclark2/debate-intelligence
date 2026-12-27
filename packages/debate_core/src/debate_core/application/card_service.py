@@ -66,6 +66,7 @@ from debate_core.application.card_types import (
     CardSelecting,
     CutRequest,
     CutResult,
+    NeedShortfall,
     SourceNotAccessibleError,
 )
 from debate_core.application.citation_service import CitationService
@@ -82,7 +83,7 @@ from debate_core.evidence.extractor import EvidenceExtractor
 from debate_core.evidence.markup import CardMarkup, InvalidMarkup
 from debate_core.evidence.numbered_snapshot import NumberedOffsetError, NumberedSnapshot
 from debate_core.evidence.selection import InvalidSelection
-from debate_core.evidence.selection_contract import GeneratedCardSelection
+from debate_core.evidence.selection_contract import GeneratedCardSelection, NeedAlignment
 from debate_core.evidence.verification_types import ReasonCode, VerificationResult
 from debate_core.retrieval.passage_check import PassageCheck, Uncheckable
 
@@ -180,6 +181,7 @@ class CardService:
             authors_without_credentials=resolution.authors_without_credentials,
             authors_past_the_credentials_limit=resolution.authors_past_the_credentials_limit,
             every_word_underlined=cut.every_word_underlined,
+            need_shortfall=_shortfall(request, selected, saved),
             passage=self._compared_with_its_page(saved, loaded),
         )
 
@@ -225,6 +227,17 @@ class CardService:
             except (NumberedOffsetError, InvalidMarkup) as unfit:
                 cut.fail(CardFailureReason.SPAN_MISMATCH, f"the markup does not fit the evidence: {unfit}")
         cut.card = place_evidence_on_card(cut.card, markup)
+
+
+def _shortfall(
+    request: CutRequest, selected: GeneratedCardSelection | None, card: Card
+) -> NeedShortfall | None:
+    """What `card.select` said of the evidence and the need, when the card has that evidence and it is
+    not direct (v1-e09-t60)."""
+    if selected is None or card.evidence_start_offset is None:
+        return None
+    alignment = selected.selection.tag.need_alignment
+    return None if alignment is NeedAlignment.DIRECT else NeedShortfall(alignment, request.need)
 
 
 class _Cut:

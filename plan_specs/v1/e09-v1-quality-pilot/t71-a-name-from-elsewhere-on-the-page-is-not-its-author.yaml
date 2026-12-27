@@ -16,11 +16,15 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-26, from the coach's cuts on dev. P2, and before v1-e09-t64 and
   # v1-e09-t72: a VERIFIED card can name the wrong author today.
+  # PM ruling, 2026-12-27, on the proposal at 8f3189d: accepted. Parts 1 and 2 are built here.
+  # Part 3 and ac4 move to a later task, which the PM files after v1-e09-t72. The spec is
+  # corrected with it: five pages and not six, the menu's names reach cite.choose as excerpts
+  # too, rel="author" and itemprop share the fault, and a labelled sidebar's name is kept.
   description: >-
     **Stop at a short proposal; the PM rules before any code.** The coach ran 45 cut commands on
     dev on 2026-12-26 and got 40 cards. **Five of the twelve VERIFIED cards name an author who
-    did not write the page.** All five come from one site. A sixth card from it is UNVERIFIED
-    and names six people, none of them its author.
+    did not write the page.** All five come from one site. A sixth card, a second cut of one of
+    the five pages, is UNVERIFIED and names six people, none of them its author.
     **The cause, from the code on dev.** The page states no author in its metadata and has no
     byline under its title. The byline reader then takes the first element classed "author", or
     one of six like it, anywhere on the page. On this site that is a menu of guest essays, each
@@ -28,20 +32,27 @@ spec:
     `v1-e09-t59` does not catch it: its author line needs a line under the title, and it
     corrects a name only when it finds one. A made-up page with such a menu still gives a
     verified wrong author on `21792cdc`, also when the menu is a `nav` element. cite.choose is
-    shown the same names as candidates, so it can keep them or add more of them.
+    shown the same names as candidates, and the menu itself in the excerpts of the page, so it
+    can keep them or add more of them. A `rel="author"` link and an `itemprop` author are read
+    from the whole page too, and have the same fault.
     **Part 1: where a name stands decides whether it counts.** A byline, a `rel="author"` link
     or an `itemprop` author counts only in the article's own column, outside menus, sidebars,
     footers, comments and lists of other articles, and not inside a link or a list item that
     leads to another page. `v1-e09-t59` has the reader for a page's own lines. A name from
-    anywhere else is not verified and is not offered to cite.choose as a candidate. The proposal
-    says what happens to a page whose real byline stands outside that column.
-    **Part 2: the page's own "how to cite" line is read.** The same pages end with a section
+    anywhere else is not verified and is not offered to cite.choose, as a candidate or in a
+    byline's excerpt. Two names are kept, unverified: one in a sidebar that labels it, such as
+    "Author", and one elsewhere in the article's own column. A sidebar's name is verified only
+    when it also stands alone on a line under the title. On a page whose title is not found, no
+    name is verified from a byline, a `rel="author"` link or an `itemprop`.
+    **Part 2: the page's own "how to cite" line is read.** It may verify an author, but only when
+    Crossref, the metadata and the byline name nobody. The same pages end with a section
     headed "How to Cite This Page", which gives the authors, the year, the title and the book
     with its editors. The proposal gives the headings and shapes it would trust, how it tells
     the page's authors from the book's editors, and whether such a line may verify an author. A
     line that cites another work, such as a reference list, never counts: the title in it has to
     be this page's own.
-    **Part 3: an interview's author is whoever is speaking.** On a podcast page the cite named
+    **Part 3: an interview's author is whoever is speaking.** Moved to a later task by the PM's
+    ruling of 2026-12-27, and not built here. On a podcast page the cite named
     the host and the producer, unverified, and the quoted words are the guest's. The coach cites
     the speaker. The proposal says how the cite could name the person whose words the card
     quotes, from a speaker's label in the text such as "Name:", and what the card says when it
@@ -50,7 +61,7 @@ spec:
     sources: every source each part would change, by id, and whether the change is right. No
     right author may be lost or lose its verified mark without a reason the PM accepts. If a
     request to cite.choose changes, the proposal gives the calls to record and their cost. The
-    six pages are in the operator's dev store, and are named in the report by article id only.
+    five pages are in the operator's dev store, and are named in the report by article id only.
     **What waits for it.** The web's worker reads a page with the same code, so v1-e42-t11's
     deploys and v1-e42-t06's first grant wait. v1-e09-t63 does not: no golden score reads a
     cite. v1-e09-t64 and v1-e09-t72 change the same files and come after it.
@@ -91,14 +102,16 @@ spec:
       description: >-
         A page that says how to cite itself is cited to the authors it states, and never to
         the book's editors or a reference's authors, as ruled, by tests.
+    # Moved to a later task, with part 3, by the PM's ruling of 2026-12-27. Not met here.
     - id: ac4
       description: >-
+        Moved to a later task by the PM's ruling of 2026-12-27, and not a condition of this one.
         A quoted interview names the speaker, or the card says that the coach must check, as
         ruled, by tests.
     - id: ac5
       description: >-
         On the 43 cards no card's author gets worse and every integrity count stays 0, and
-        the five wrong authors are gone when the six pages are read again (counts only).
+        the five wrong authors are gone when the five pages are read again (counts only).
 status:
   phase: InProgress
 ---

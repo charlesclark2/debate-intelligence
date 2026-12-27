@@ -97,7 +97,7 @@ def test_a_recording_names_each_changed_case_its_calls_and_its_cost(
 def test_a_surprise_ends_in_one_line_that_says_stop(
     options: dict[str, Any], reason: str, answers: int, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert record(tmp_path, *options.pop("cases", ("b",)), **options) == 1
+    assert record(tmp_path, *options.pop("cases", ("b",)), **options) == recording.STOPPED
 
     last = capsys.readouterr().out.splitlines()[-1]
     assert last.startswith("STOP: ") and reason in last

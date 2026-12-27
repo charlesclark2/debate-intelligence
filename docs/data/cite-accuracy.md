@@ -528,3 +528,27 @@ What each rule changes, counted before the model step or, for an organization, w
 `cite.choose` stays at 1.1.0. The three cards' requests changed, so the operator recorded their answers again on 2026-12-26. **Every field of all 30
 golden cards scores as it did for `v1-e09-t42`:** 0.856, author 0.956, integrity 0. The second set stays at 0.931. The report is
 `tests/evals/baselines/cites/cite.choose-1.1.0-the-right-author__all.json`.
+
+## Where an author's name counts (`v1-e09-t71`)
+
+**A verified author is read from the article's own place on the page, and never from a menu, a footer or a box about other articles.** A
+menu of essays gives each one's writer, and its names were read as the page's byline. The rules, ruled on by the PM on 2026-12-27:
+
+* **A byline, a `rel="author"` link and an `itemprop` author count where they stand.** Under the title, within 20 lines and before the text,
+  or just above it, the name may be verified. In a sidebar that labels it, or elsewhere in the article's column, it is kept, unverified.
+  Anywhere else it is dropped: no author, no candidate for `cite.choose`, and no byline excerpt. `retrieval/author_place.py` is the one rule.
+* **On a page whose title is not found, none of the three verifies a name.**
+* **The page's own "how to cite" line gives the authors when Crossref, the metadata and the byline name nobody.** The line has to hold this
+  page's own title, and everything before the title has to read as people's names. A reference list never counts, and nor do a book's
+  editors.
+
+Metadata and the author line under the title count as they did.
+
+| Before the model step | Verified author, of 165 stored dev articles | Changed among the 43 cards |
+|---|---|---|
+| Before | 110 | |
+| Where a name counts | 103: five wrong authors removed, and two right ones no longer verified | 0 |
+| The "how to cite" line too | 109: the five pages get their own authors, and so does one more | 0 |
+
+`cite.choose` stays at 1.1.0. Three cards' requests changed, ld-006, policy-005 and case-02, so their answers are recorded again with
+`python -m tests.evals.cites.record_changed_cites`.

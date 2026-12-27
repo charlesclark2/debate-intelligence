@@ -43,6 +43,8 @@ __all__ = ["main"]
 PROMPT_VERSION: Final = "1.1.0"
 CALLS_A_CARD: Final = 2
 """The question, and one repair of its answer."""
+STOPPED: Final = 3
+"""The exit code after a STOP line, which tells a stop from a crash that said nothing."""
 MODEL_COMMAND: Final = (sys.executable, str(REPO_ROOT / "scripts" / "run_cite_eval.py"))
 
 
@@ -170,10 +172,10 @@ def main(
         done = record(arguments.cases, arguments.max_cost, arguments.arm, sets, command)
     except Stop as reason:
         print(f"STOP: {reason}")
-        return 1
+        return STOPPED
     except Exception as error:
         print(f"STOP: {type(error).__name__}: {error}")
-        return 1
+        return STOPPED
     print(f"SUCCESS: {done}")
     return 0
 

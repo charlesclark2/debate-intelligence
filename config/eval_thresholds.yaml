@@ -13,11 +13,11 @@
 #   non_regression          each metric may drop at most max_drop below the baseline, on the
 #                           held-out split (never tuned on), mean per card (macro).
 #   event_floors            each event's macro on "all" may not fall below its floor. The floors are
-#                           prod's baseline of 2026-12-25 on version 2 of the golden set (v1-e09-t48)
-#                           less 5 points, rounded down (selection F1 Policy 0.667, LD 0.718,
-#                           PF 0.465; underline recall 0.414, 0.364, 0.321), and stay fixed when the
-#                           baseline moves. They apply to reports on golden_set_version alone; ruled
-#                           says who ruled on them and when.
+#                           prod's baseline of 2026-12-26 on version 3 of the golden set (sample 1 of
+#                           v1-e09-t39's three) less 5 points, rounded down (selection F1 Policy
+#                           0.731, LD 0.760, PF 0.555; underline recall 0.573, 0.589, 0.539), and
+#                           stay fixed when the baseline moves. They apply to reports on
+#                           golden_set_version alone; ruled says who ruled on them and when.
 # A first promotion, when main has no config/promoted.yaml, has no baseline: the absolute rules
 # (unsupported_text_rate and the floors) gate it, and the job summary says the relative ones did not.
 
@@ -33,11 +33,11 @@ card_spans:
       selection_f1: 0.02
       underline_recall: 0.02
   event_floors:
-    golden_set_version: 2
-    ruled: {by: the PM, date: 2026-12-25}
+    golden_set_version: 3
+    ruled: {by: the PM, date: 2026-12-26}
     split: all
     aggregate: macro
     floors:
-      Policy: {selection_f1: 0.61, underline_recall: 0.36}
-      LD: {selection_f1: 0.66, underline_recall: 0.31}
-      PF: {selection_f1: 0.41, underline_recall: 0.27}
+      Policy: {selection_f1: 0.68, underline_recall: 0.52}
+      LD: {selection_f1: 0.70, underline_recall: 0.53}
+      PF: {selection_f1: 0.50, underline_recall: 0.48}

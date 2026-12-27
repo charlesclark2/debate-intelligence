@@ -1122,7 +1122,8 @@ v1-e09-t62."""
 PRODS_CUTS_EXPLANATIONS_SHORTENED: Final = (
     "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2__explanations-shortened.json"
 )
-"""config/promoted.yaml's report: the same pair with its long explanations shortened (v1-e09-t62)."""
+"""The same pair with its long explanations shortened (v1-e09-t62), named by config/promoted.yaml until
+v1-e09-t67."""
 PRODS_BASELINE_ON_GOLDEN_2: Final = f"{ROUND_ONE_SONNET_4_6}__golden-2.json"
 """main's baseline when card.markup 2.0.0 was pinned: 1.1.0 of both on version 2 (v1-e09-t48, 2026-12-25)."""
 ROUND_TWO_SONNET_4_6: Final = "card.select-1.2.0+card.markup-1.2.0__anthropic.claude-sonnet-4-6"
@@ -1218,7 +1219,8 @@ DEVS_STATE_ON_GOLDEN_3: Final = tuple(
     for number in (4, 5, 6)
 )
 """v1-e09-t39's six, the first on version 3 of the golden set, recorded 2026-12-26. Prod's three hold the
-same saved answer for each of the 27 cards that did not change."""
+same saved answer for each of the 27 cards that did not change, and config/promoted.yaml names the first of
+the three (v1-e09-t67)."""
 TYPE_GUIDANCE_SAMPLES: Final = tuple(
     f"{stem}{number}.json"
     for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)

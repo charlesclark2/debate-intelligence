@@ -18,7 +18,7 @@ not listed.
 
 **All but 13 were made before long explanations were shortened** (v1-e09-t62). Such an answer was repaired then and is kept
 now. Each of these 59 reports names no rule (`run.long_explanations`), so `--as-recorded` repairs those answers as its run
-did, and 34 of them still reproduce. The 13 made under the rule are `config/promoted.yaml`'s, v1-e09-t58's six and v1-e09-t39's six. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
+did, and 34 of them still reproduce. The 13 made under the rule are v1-e09-t62's one, v1-e09-t58's six and v1-e09-t39's six. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
 when it kept any, and never writes over one of them.
 
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
@@ -96,8 +96,8 @@ cut as several passages.
 | `card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-2` (the one-passage pair, v1-e09-t49) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (the same pair on all 30 cards, v1-e09-t49) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (card.markup 2.0.0 on prod's own cuts, `config/promoted.yaml`'s until v1-e09-t62, v1-e09-t55) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
-| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2__explanations-shortened` (`config/promoted.yaml`'s: the same pair with long explanations shortened, v1-e09-t62) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
-| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1` (prod's state on version 3, v1-e09-t39) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2__explanations-shortened` (the same pair with long explanations shortened, `config/promoted.yaml`'s until v1-e09-t67, v1-e09-t62) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1` (`config/promoted.yaml`'s since v1-e09-t67: prod's state on version 3, v1-e09-t39) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-2` (prod's state on version 3, v1-e09-t39) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-3` (prod's state on version 3, v1-e09-t39) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `…anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | 1 | 9 | record (reasons 1, 2, 3) |

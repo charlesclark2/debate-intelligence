@@ -85,6 +85,15 @@ spec:
     scores are reported and never pick, pass or fail a version. This task records on the
     golden set's next version (PM ruling 2026-12-26). So it waits for v1-e09-t39, which
     makes that version and dev's baseline on it. The proposal can be written before then.
+    (PM amendment, 2026-12-27.) **Real cuts show it too.** On the coach's 40 cuts of 2026-12-26,
+    marked up by card.markup 2.2.0, 15 have over half the text underlined. The highest are 83%,
+    73% and 71%, and none has every word, so v1-e09-t58's second question would have asked about
+    none of them. Two have under 10%, because their cuts are far too long. The proposal counts
+    these beside the golden cards, at no cost, and says how many come from the step that
+    stretches phrases to whole sentences. They stay outside the repository. v1-e09-t39's golden
+    set is on dev, so nothing holds the proposal back.
+    (PM amendment, 2026-12-27.) One more real cut, of the four made later that day on the same
+    versions, has 66% underlined.
   priority: 2
   constraints:
     packages:

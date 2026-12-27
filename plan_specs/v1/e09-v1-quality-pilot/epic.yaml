@@ -538,6 +538,7 @@ spec:
       dependsOn:
       - t15
       - t44
+      - t75
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t21-extraction-keeps-the-whole-argument reports phase Succeeded
@@ -1654,5 +1655,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t73-passages-far-apart-are-asked-for-once-more
+    - id: t74
+      kind: Task
+      name: 'A command''s terminal shows only its own lines, and a library''s warnings go to a log'
+      description: >-
+        Warnings and log records from libraries go to a bounded log file, and the terminal
+        shows the command's own lines.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t74-a-commands-terminal-shows-only-its-own-lines.yaml
+        goalRef: v1-e09-t74-a-commands-terminal-shows-only-its-own-lines
+      dependsOn:
+      - t59
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t74-a-commands-terminal-shows-only-its-own-lines reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t74-a-commands-terminal-shows-only-its-own-lines
+    - id: t75
+      kind: Task
+      name: 'A formula or a raised number on a web page is never lost or changed without a word'
+      description: >-
+        Formulas and raised numbers in web articles are kept as the page shows them, and one
+        that cannot be is named.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid.yaml
+        goalRef: v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
+      dependsOn:
+      - t44
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
 status:
   phase: Pending

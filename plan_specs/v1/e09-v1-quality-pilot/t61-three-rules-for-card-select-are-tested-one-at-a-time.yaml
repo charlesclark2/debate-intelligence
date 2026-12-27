@@ -14,8 +14,8 @@ metadata:
   annotations:
     debate/title: "Three rules for where a card starts and stops are each tested alone in card.select"
 spec:
-  # Filed by the PM, 2026-12-26, from v1-e09-t19's miss of that day. P3, because it waits for the
-  # golden set's next version (v1-e09-t39). It owns the coach's rule for answers cards until a
+  # Filed by the PM, 2026-12-26, from v1-e09-t19's miss of that day. P3 then, because it waited for the
+  # golden set's next version (v1-e09-t39), now on dev. It owns the coach's rule for answers cards until a
   # prompt in use carries it.
   description: >-
     **Stop at a proposal; the PM rules before any prompt, code or recording.** v1-e09-t19
@@ -53,7 +53,32 @@ spec:
     **Prod.** card.select 1.4.0 missed on prod's Sonnet 4.6 (v1-e09-t56), and that task tests no
     other wording until v1-e09-t39's labels are in. The proposal says whether any of the three
     is worth an arm there as well, since a rule can help on one model and not on the other.
-  priority: 3
+    (PM amendment, 2026-12-27.) **P2 now: on real cuts, running long is the commonest fault.**
+    The coach's 40 cuts of 2026-12-26 were checked by hand against their sources. 29 kept over a
+    fifth more text than the claim needed, and 4 held two separate claims. A card type did not
+    help: 8 of the 11 typed cuts, on 1.4.0, ran long, and 21 of the 29 untyped ones, on 1.2.0.
+    That is a reviewer's reading and not the coach's label.
+    **The golden set says the opposite,** so the proposal starts there. On its longer dev cards
+    the cut is too short: 36% of the coach's underlining lay outside it, and precision was 0.944
+    (v1-e09-t46). The real cuts come from longer sources, such as encyclopedia entries and
+    papers, and a rule that only shortens would undo what the golden cards need. The proposal
+    says, from the 29 and at no cost, where the extra text stands (setup before the claim, more
+    proof after it, or a second claim) and which of the three rules reaches it. The coach marks
+    which corrected cuts are right, and those become a second set for reading a result. They
+    stay with the operator, outside the repository, with counts only in reports.
+    **A pass rule reads both:** fewer real cuts run long, and no golden card is cut shorter than
+    the coach's argument. **There is still no limit on length.** The 29 long cuts run from 177
+    to 9,194 words and half are under about 560, so no length tells a long cut from a right one.
+    The proposal also weighs `card.trim` 1.0.0, which v1-e09-t56 built and never recorded, on
+    dev's model, and says whether two claims are better cut as two cards. Passages far apart
+    belong to v1-e09-t73. v1-e09-t63 does not wait for this task: a better version follows its
+    candidate through the same gate.
+    (PM amendment, 2026-12-27.) **The four cards cut later that day were checked too, and all 4
+    ran far longer than the claim needed.** They kept 3,241 to 20,931 characters, and the
+    finished cards have 592 to 2,915. Three were untyped and one was typed, on card.select
+    1.4.0. One of them became two cards. So the count is now 33 of 44. On two of the four,
+    joined passages are part of the cause (v1-e09-t73).
+  priority: 2
   constraints:
     packages:
       - prompts/card

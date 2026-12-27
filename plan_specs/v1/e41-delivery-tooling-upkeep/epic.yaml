@@ -1093,5 +1093,32 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted
+    - id: ext-v1-e01-t22-install-resolves-once
+      kind: External
+      name: 'Prerequisite from E01: The real install resolves once'
+      description: >-
+        Cross-epic prerequisite owned by v1-e01-repo-foundation.
+      inputs:
+        goalRef: v1-e01-t22-install-resolves-once
+        specRef: plan_specs/v1/e01-repo-foundation/t22-install-resolves-once.yaml
+    - id: t43
+      kind: Task
+      name: 'The installed command line runs the library versions the repository tested'
+      description: >-
+        The install takes third-party packages at the versions in the build's uv.lock.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t43-the-installed-build-runs-the-tested-libraries.yaml
+        goalRef: v1-e41-t43-the-installed-build-runs-the-tested-libraries
+      dependsOn:
+      - ext-v1-e01-t22-install-resolves-once
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t43-the-installed-build-runs-the-tested-libraries reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t43-the-installed-build-runs-the-tested-libraries
 status:
   phase: Pending

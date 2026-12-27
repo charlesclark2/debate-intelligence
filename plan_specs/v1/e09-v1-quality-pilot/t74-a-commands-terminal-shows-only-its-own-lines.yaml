@@ -1,0 +1,105 @@
+# TASK v1-e09-t74-a-commands-terminal-shows-only-its-own-lines - A command's terminal shows only its own lines, and a library's warnings go to a log
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t74-a-commands-terminal-shows-only-its-own-lines
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A command's terminal shows only its own lines, and a library's warnings go to a log"
+spec:
+  # Filed by the PM, 2026-12-27, from the coach's five cuts of 2026-12-26. No proposal is needed.
+  description: >-
+    Every `debate-research` command the coach ran printed a library's warning about SOCKS
+    support before its first line, and a cut from one PDF printed the same long warning about a
+    font four times, with the font's whole table. Neither asks the coach to do anything, and
+    they push the lines that matter off the screen. The command line sets up no logging, so
+    Python prints any library's warning as it comes.
+    **What changes.** The command line sends warnings and log records from libraries to a log
+    file under the data directory and not to the terminal, in one place that every command goes
+    through. The file is bounded in size, holds no key, no article text and no card text, and
+    `--verbose`, or whatever the command line already has for this, shows the records on the
+    terminal. The platform's own lines stay as they are: an error, a card's warnings, the
+    budget's warning and a failed model answer still print. **What a person must know is never
+    only in the log.** If a library's warning means that a card's text may be wrong, the command
+    says so in a line of its own.
+    **The font warning is one to look at.** The PDF reader says it cannot fully read a font's
+    encoding without the fontTools package. Compare the text of a made-up PDF with such a font
+    with and without the package. If letters come out wrong without it, the package joins the
+    extraction extra, and v1-e09-t53 is told.
+    v1-e09-t70's part 3 removes one traceback in one place, and v1-e09-t72 words the line about
+    cite.choose. Whichever comes second syncs onto the first.
+  priority: 3
+  constraints:
+    packages:
+      - debate_cli
+      - debate_core.integrations
+      - packages/debate_cli/tests
+      - packages/debate_core/tests
+      - packages/debate_core/pyproject.toml
+      - uv.lock
+      - docs/guides
+      - packages/debate_cli/README.md
+    forbidden:
+      - "A platform error, a card's warning or the budget's warning hidden"
+      - "Article text, card text or a key in the log"
+      - "A warning silenced by its text in many places instead of routed in one"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t59-the-right-author-is-credited
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A library's warning and a library's log record, raised in a made-up command, reach
+        the log file and not the terminal, in text and `--json` output, by tests shown
+        failing first.
+    - id: ac2
+      description: >-
+        The platform's own warnings and errors print as before, by the existing tests,
+        unedited.
+    - id: ac3
+      description: >-
+        The report says what the font warning means for the text, from a made-up PDF, and
+        the package is added or not on that.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t74-a-commands-terminal-shows-only-its-own-lines-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Warnings and log records from libraries go to a bounded log file, and the terminal shows the
+    command's own lines.
+  goalRef:
+    name: v1-e09-t74-a-commands-terminal-shows-only-its-own-lines
+  graph:
+    nodes:
+      - id: a-commands-terminal-shows-only-its-own
+        kind: Task
+        name: Clean terminal output
+        description: >-
+          Warnings and log records from libraries go to a bounded log file, and the
+          terminal shows the command's own lines.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Clean terminal output checks pass
+            command: uv
+            args: [run, pytest, packages/debate_cli/tests, -k, output or logging]
+status:
+  phase: Pending

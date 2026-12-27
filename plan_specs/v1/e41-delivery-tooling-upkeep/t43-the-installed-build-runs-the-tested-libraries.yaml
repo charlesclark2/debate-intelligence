@@ -1,0 +1,126 @@
+# TASK v1-e41-t43-the-installed-build-runs-the-tested-libraries - The installed command line runs the library versions the repository tested
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t43-the-installed-build-runs-the-tested-libraries
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "The installed command line runs the library versions the repository tested"
+spec:
+  # Filed by the PM, 2026-12-27, from the version lines in the coach's five cuts of 2026-12-26.
+  description: >-
+    **The build on the coach's Mac does not run the libraries the tests and the card evals
+    run.** `scripts/install_channel.sh` takes third-party packages from the index at their
+    newest, and only holds the real install to what its rehearsal took a moment before
+    (v1-e01-t22). uv.lock plays no part. On 2026-12-26 the coach's cuts were extracted with
+    trafilatura 2.4.0 and pypdf 7.4.2, while the lock has 2.3.1 and 6.21.2, a major version
+    behind for PDFs. The tub and the web's cut worker are built from the lock, so the same
+    article can give different text on the Mac and on the web, and a golden card's figures need
+    not hold for a real cut. **The weekly run's image has the same fault:** its Dockerfile runs
+    the same script, so each new image takes whatever was newest that day.
+    **What is known.** The extractors' 113 tests pass with both sets of versions. No real
+    article was compared. The newer trafilatura is also what brought the SOCKS warning that
+    every command now prints.
+    **What changes.** A release carries the versions from its commit's uv.lock as a constraints
+    file among its assets, listed in SHA256SUMS. The install script gives it to the rehearsal as
+    well as to the real install. The comparison of the two environments stays, and a build from
+    before this installs as it does today, saying so. A package the lock does not hold is
+    refused, not taken at its newest. A newer library then comes by a change to the lock, in a
+    pull request with its tests. The script's safety checks all stay.
+    **The image follows.** `scripts/caselist_run_deploy.sh` downloads the release's assets by
+    name, so it must fetch the constraints file too. When SHA256SUMS lists that file and it is
+    not there, the script refuses: only a build whose SHA256SUMS does not list it may fall back
+    to today's install. Otherwise an image would go on taking the newest versions without a
+    word. The report says whether the versions the run would change could change a parsed file
+    or a landscape report, since both are kept from week to week.
+    **Never on a Wednesday,** the weekly run's day: not the merge, not the coach's install and
+    not a new image.
+    **Before the switch,** the report compares the text of the articles already stored for the
+    cite and extraction evals under both sets, at no cost and with no request: how many differ,
+    and whether the newer versions read any of them better. **Moving the lock is not part of
+    this task** (the PM's ruling, 2026-12-27). If the newer versions read articles better, the
+    report says so and a separate change moves the lock, with its own check of the golden
+    snapshots. v1-e09-t63 needs no change: it records from a checkout, on the lock.
+  priority: 2
+  constraints:
+    packages:
+      - scripts
+      - tests/scripts
+      - .github/workflows
+      - ops/caselist_run
+      - tests/infrastructure
+      - docs/process
+      - docs/runbooks
+      - docs/data
+      - packages/debate_cli/README.md
+    forbidden:
+      - "A third-party package taken at a version the lock does not hold"
+      - "The checks of v1-e01-t22 weakened"
+      - "uv.lock changed, or a golden snapshot remade"
+      - "A merge, install or image on a Wednesday"
+      - "An install into the operator's tool directory by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e01-t22-install-resolves-once
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Against a local index that offers a newer release than the lock, the script installs
+        the lock's version, by a test shown failing first.
+    - id: ac2
+      description: >-
+        The release's assets hold the constraints file with its checksum, a file that does
+        not match is refused, one that SHA256SUMS lists and that is missing is refused, and
+        a build that lists none installs with a line saying so, by tests. The run image's
+        script fetches the file, by a test shown failing first.
+    - id: ac3
+      description: >-
+        The report gives the count of stored articles whose text differs between the two
+        sets of versions, by id, which set read each better, and whether the run's parsed
+        files or landscape could change.
+    - id: ac4
+      description: >-
+        An install on the operator's Mac reports the lock's versions of trafilatura and
+        pypdf, and the next new run image does too. Neither is done on a Wednesday
+        (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t43-the-installed-build-runs-the-tested-libraries-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    The install takes third-party packages at the versions in the build's uv.lock.
+  goalRef:
+    name: v1-e41-t43-the-installed-build-runs-the-tested-libraries
+  graph:
+    nodes:
+      - id: the-installed-build-runs-the-tested-lib
+        kind: Task
+        name: Tested libraries installed
+        description: >-
+          The install takes third-party packages at the versions in the build's uv.lock.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Tested libraries installed checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, install_channel]
+status:
+  phase: Pending

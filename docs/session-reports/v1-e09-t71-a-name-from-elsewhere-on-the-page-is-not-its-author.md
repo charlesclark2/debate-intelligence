@@ -17,8 +17,10 @@ author of the 43 cards changes before the model step. Exactly three requests cha
 **The recording is done and no card's author got worse.** The operator ran it on 2026-12-27: three calls, $0.0089. Every score of the 30 golden cards
 is the same as in the last report, author 0.956 and 0.856 overall, and every integrity count is 0. The second set stays at 0.931.
 
-**Part 1 is committed first and is complete by itself** (`a695286`), so it can merge alone. Both parts are ready, so they go in one pull
-request, as ruled. Part 3 and ac4 are moved to a later task. The proposal the PM ruled on is this file at `8f3189d`.
+**Two faults the PM found at `cb8f10f` are fixed,** and no count, author or request changed by it. They are under "After the PM's review at
+`cb8f10f`".
+
+**Part 1 is committed first** (`a695286`). Both parts are ready, so they go in one pull request, as ruled. The first fix below belongs to part 1. Part 3 and ac4 are moved to a later task. The proposal the PM ruled on is this file at `8f3189d`.
 
 This session made no model call and no live request.
 
@@ -36,6 +38,34 @@ and the web's words are not changed.
 
 **One more way in was closed.** A line that starts "By ..." in comments or a footer could also become a candidate (`v1-e09-t42`'s reader). It now
 has to stand in the article's own column. No stored page changes by it.
+
+## After the PM's review at `cb8f10f`
+
+**1. One related article directly under the title gave a verified wrong author.** The rule looked at the lines between the title and the name, and not
+at the name's own line. Now a name whose own line also links to another article is that article's, and is dropped. On the PM's page the author is
+the page's own byline, verified, and with no byline of its own the page has no author.
+
+Three shapes beside it had the same fault, and are fixed too:
+
+* The writer's name first and the link after it, on one line.
+* A linked heading of two words over the name. It was taken for a link that holds only the author's name.
+* An entry with a long summary. The name is now kept unverified, as the rule says for a name away from the title.
+
+A link after the name that states an office, such as "Director of the Harbor Law Program", is where the author works, and the name still counts.
+
+**2. A publication or a body could pass as a person in a "how to cite" line.** `own_citation.py` now refuses the line when a name holds one of about 100
+more words, such as weekly, daily, gazette, herald, tribune, aid, relief, legal or rights. `person_names.py` is not changed. A few of the words are
+also surnames, such as Post, so a page that names such a person only in that line gets no author.
+
+**Counted again with the built code, with the model off:**
+
+| | Expected | Found |
+|---|---|---|
+| Stored dev articles with a verified author, after part 1 | 103 of 165 | 103 |
+| The same, after part 2 | 109 of 165 | 109 |
+| Articles whose author changed since `cb8f10f` | 0 | 0 |
+| Requests to `cite.choose` that changed, of the 43 cards | 0 | 0 |
+| Cards with a saved answer | 43 | 43 |
 
 ## The counts, from the built code
 
@@ -97,7 +127,11 @@ built code. A wrong name was in all five requests to `cite.choose` before, and i
    Leaving it out for all pages would change two more golden requests, `pf-033` and `pf-035`, so I did not.
 2. **A "how to cite" line written "Surname, First" is refused,** since the ruling allows a full name or "Surname, I.". No stored page loses by it:
    the ones that write it that way have their authors from the metadata.
-3. **The stored cards keep their wrong authors** until they are cut again.
+3. **Another article's entry right under the title still gives a wrong verified author in two shapes:** the writer's name on a line of its own above the
+   link, and a link of fewer than four words that is no heading. I tried closing the first. It takes the right author from `01MA7H2VMHB9EPAQNVMQC5ZYCP`
+   and changes the request of `case-04`, so I left it. The second looks the same as a link to the page's section beside its byline, and closing it
+   changes the request of `pf-021`. No stored page has a wrong author by either.
+4. **The stored cards keep their wrong authors** until they are cut again.
 
 ## Plan nodes
 
@@ -124,15 +158,19 @@ None. The recording ran on 2026-12-27, with `python -m tests.evals.cites.record_
 
 ## Checks
 
-* **The affected set, run once:** 8,543 passed, 353 s; the slow tests, 45 passed, 36 s. None failed. dev has moved since, and nothing was run on the
-  two together.
-* **Left to the pull request's CI:** 14 test files with 193 tests, `tests/smoke` and the CLI's `bucket_mode`. I changed no file in either.
+* **The affected set, run again after the PM's review:** 10,546 passed and 2 expected failures, 352 s; the slow tests, 45 passed, 47 s. None failed.
+  While it ran, only the wrapping of one docstring changed. Before the review it was 8,543 and 45 passed. dev has moved since this branch started,
+  and nothing was run on the two together.
+* **Left to the pull request's CI:** 16 test files with 198 tests, `tests/smoke` and the CLI's `bucket_mode`. I changed no file in either.
 * **The one failure in the plan node's command:** `test_no_page_stalls_the_reading[10,000 bios]` allows 5 seconds. The machine's load was above 30.
   Run alone three times each, it took 2.4 to 3.1 s with this branch's code, and 2.3 to 5.0 s with the code before it, which failed once. It passed in
   the affected set.
 * **ruff, pyright over the whole project, lint-imports (24 contracts), `check_thin_handlers.py`, `validate_specs.py`, `check_links.py` and
   `check_command_blocks.py --base origin/dev`:** clean.
-* **Mutants:** 23 single changes to the new rules, each caught by a test.
+* **Mutants:** 23 single changes to the new rules, each caught by a test. After the PM's review, 32: 31 are caught. The other takes "aid" out of
+  the word list, and "Legal Aid" is still refused by "legal".
+* **Red first, after the PM's review:** on `cb8f10f`'s code, 9 of the 11 new rows failed, each at its own assertion. The other two are names that have
+  to stay.
 * **The recording block** was run as printed, with stand-ins for `aws` and for the model, on copies of the stored answers. A good run ends in
   SUCCESS. A failed model command, a failed sign-in, a `DEBATE_` variable and a command that breaks off each end in STOP. In a separate run of the
   recording command, a card that needs an answer and was not named stopped it with no call made. The stored answers were not changed. The stand-in
@@ -144,7 +182,7 @@ None. The recording ran on 2026-12-27, with `python -m tests.evals.cites.record_
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 65 cases: 34 on where a name stands, 24 on the "how to cite" line, 7 on the recording command | 0 | About 6 |
+| 76 cases: 41 on where a name stands, 28 on the "how to cite" line, 7 on the recording command | 0 | About 7 |
 
 Six existing tests changed. Four put their byline on a page with no title, which now verifies nobody, so they have a title. One expects a name away
 from the title to be unverified. One passes a new field.

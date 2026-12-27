@@ -13,9 +13,9 @@ link, an `itemprop="author"` element, a byline's date, and the byline excerpts `
 * :attr:`Place.OTHERS`: in a menu, a footer, comments, a box about other articles, a link that says more than
   the name, or another article's entry. The name is nobody's here: no author, no candidate, no excerpt.
 
-**Another article's entry** is a list item, a table row or a box that also links to another article: a linked
-heading, or a link of four words or more. Menus with shorter titles are known by their repetition: entries
-side by side, each with a link and then a different name.
+**Another article's entry** is a list item, a table row, a box or one line that also links to another
+article: a linked heading, or a link of four words or more. Menus with shorter titles are known by their
+repetition: entries side by side, each with a link and then a different name.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from debate_core.retrieval.own_column import (
     read_own_column,
 )
 from debate_core.retrieval.page_tree import HEADINGS, Element
+from debate_core.retrieval.person_names import states_an_office
 
 __all__ = ["AuthorPlaces", "NamedElement", "Place"]
 
@@ -129,6 +130,8 @@ class AuthorPlaces:
             line = self._column.opens_on.get(id(element))
             if line is None or self._is_anothers_entry(element, names):
                 return Place.OTHERS
+            if self._shares_its_line(line, element, names):
+                return Place.OTHERS
             under = self._title is not None and line >= self._title
             if not under and self._shares_a_box(element, names):
                 return Place.OTHERS
@@ -173,6 +176,18 @@ class AuthorPlaces:
             and not any(self._opens_an_article(index, names) for index in between)
         )
 
+    def _shares_its_line(self, line: int, element: Element, names: tuple[str, ...]) -> bool:
+        """Whether the name's own line links to another article too: "Why a River Changes Course, Dana Pike".
+        After a name, a link that states an office is where its person works, and no article."""
+        return line != self._title and any(
+            self._is_an_articles_title(link, names)
+            and not (
+                self._order[id(link)] > self._order[id(element)]
+                and states_an_office(link.text(spaced_blocks=True))
+            )
+            for link in self._links.get(line, ())
+        )
+
     def _opens_an_article(self, index: int, names: tuple[str, ...]) -> bool:
         """Whether line `index` is another article's title, and not an author's name or a share button."""
         line = self._column.lines[index]
@@ -185,14 +200,16 @@ class AuthorPlaces:
         return any(may_open_an_article(link) for link in self._links.get(index, ()))
 
     def _stand_under_the_title(self, names: tuple[str, ...]) -> bool:
-        """Whether each name also stands alone on a line between the title and the text."""
+        """Whether each name also stands alone on a line between the title and the text, and before any other
+        article's title."""
         if self._title is None or not names:
             return False
         stated: set[str] = set()
         long_lines = 0
-        for line in self._column.lines[self._title + 1 : self._title + 1 + _LINES_READ]:
+        first = self._title + 1
+        for index, line in enumerate(self._column.lines[first : first + _LINES_READ], first):
             long_lines += len(line.text) > _TEXT_CHARS
-            if long_lines > 1:
+            if long_lines > 1 or self._opens_an_article(index, names):
                 break
             stated.add(_SET_OFF_AFTER.sub("", _SET_OFF_BEFORE.sub("", line.text, count=1)).strip())
         return stated.issuperset(names)
@@ -258,15 +275,19 @@ class AuthorPlaces:
         return False
 
     def _links_to_an_article(self, box: Element, names: tuple[str, ...]) -> bool:
-        return any(
-            inner.tag == "a"
-            and may_open_an_article(inner)
-            and not is_link_text(text := inner.text(spaced_blocks=True))
-            and len(text.split()) >= 2
+        return any(inner.tag == "a" and self._is_an_articles_title(inner, names) for inner in box.iter())
+
+    def _is_an_articles_title(self, link: Element, names: tuple[str, ...]) -> bool:
+        """Whether `link` is another article's title, by its length or as a heading, and not a name's."""
+        text = link.text(spaced_blocks=True)
+        words = len(text.split())
+        return (
+            may_open_an_article(link)
+            and not is_link_text(text)
+            and words >= 2
             and text not in self._everyone
-            and not _is_only(text, names)
-            and (len(text.split()) >= A_TITLES_WORDS or self._is_a_heading(inner))
-            for inner in box.iter()
+            and not (any(name in text for name in names) and _is_only(text, names))
+            and (words >= A_TITLES_WORDS or self._is_a_heading(link))
         )
 
     def _is_a_heading(self, link: Element) -> bool:

@@ -58,9 +58,21 @@ _MOST_NAMES: Final = 50
 _OFTEN_A_BODY: Final = re.compile(
     r"\b(?:authority|services?|research|studies|survey|trust|part(?:y|ners)|police|court|library|museum|"
     r"hospital|forum|labs?|national|global|world|american|european|african|asian|federal|royal|public|policy|"
-    r"security|economics|solutions|sciences?|technolog(?:y|ies)|systems|data|city|county|state)\b",
+    r"security|economics|solutions|sciences?|technolog(?:y|ies)|systems|data|city|county|state|"
+    # Publications (the PM's review of 2026-12-27).
+    r"weekly|daily|monthly|quarterly|annual|gazette|herald|tribune|chronicle|courier|bulletin|digest|observer|"
+    r"monitor|dispatch|telegraph|telegram|examiner|enquirer|inquirer|sentinel|register|record|mirror|mail|post|"
+    r"globe|standard|independent|guardian|advocate|insider|outlook|today|tonight|newspapers?|newsletter|"
+    r"almanac|blog|podcast|radio|television|tv|broadcasting|channel|wiki(?:pedia)?|encyclop(?:a)?edia|handbook|"
+    r"archives?|reports?|briefs?|briefings?|publications?|publish(?:ing|ers)|books|papers|proceedings|"
+    # Bodies.
+    r"aid|relief|rights|legal|health|action|advocates|campaign|movement|charit(?:y|ies)|humanitarian|mission|"
+    r"nations|administration|parliament|senate|congress|assembly|army|navy|force|corps|cooperative|consortium|"
+    r"consulting|consultants|holdings|industries|enterprises|ventures|capital|associates|exchange|observatory|"
+    r"clinic|conference|summit|seminar|division|secretariat|delegation|communit(?:y|ies)|citizens|friends)\b",
     re.IGNORECASE,
 )
+"""A person can be called some of these. The line is refused all the same, since it would verify an author."""
 
 
 @dataclass(frozen=True, slots=True)

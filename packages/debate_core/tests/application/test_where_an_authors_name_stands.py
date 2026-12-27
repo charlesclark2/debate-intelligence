@@ -60,8 +60,10 @@ BOXES: Final = ('<div class="x7"><a href="/e">{title}</a><div>{name}</div></div>
 LIST: Final = ('<li><a href="/e">{title}</a> {name}</li>', "<ul>{}</ul>")
 
 
-ONE_ENTRY: Final = f'<a href="/e">Why a River Changes Course</a> {CLASSED.format("Dana Pike")}'
-ONE_LINK: Final = f'<p><a href="/e">Low Water Again {CLASSED.format("Dana Pike")}</a></p>'
+OTHERS_TITLE: Final = '<a href="/e">Why a River Changes Course</a>'
+OTHERS_NAME: Final = CLASSED.format("Dana Pike")
+ONE_ENTRY: Final = f"{OTHERS_TITLE} {OTHERS_NAME}"
+ONE_LINK: Final = f'<a href="/e"><div>Low Water Again</div><div>{OTHERS_NAME}</div></a>'
 
 
 def cited(raw: bytes) -> tuple[Citation, str]:
@@ -115,7 +117,9 @@ def test_a_menus_writer_is_no_author_no_candidate_and_no_excerpt(mark: str, entr
         pytest.param(
             page(after="<div id='comments'>By <b class='author'>Dana Pike</b></div>"), id="comments"
         ),
-        pytest.param(page(above=f"<div>{ONE_ENTRY}</div>"), id="one entry above the title"),
+        pytest.param(
+            page(above=f"<div><div>{OTHERS_TITLE}</div>{OTHERS_NAME}</div>"), id="one entry above the title"
+        ),
         pytest.param(page(after=f"<div>{ONE_ENTRY}</div>"), id="one entry after the text"),
         pytest.param(
             page(after="<div role='navigation'><b class='author'>Dana Pike</b></div>"),
@@ -136,7 +140,14 @@ def test_a_name_from_another_part_of_the_page_is_nobodys_here(raw: bytes) -> Non
     [
         pytest.param(page(menu(CLASSED, *BOXES, short=True)), id="a menu of short titles"),
         pytest.param(page(ONE_LINK), id="a link under the title that says more than a name"),
-        pytest.param(page(f"<ul><li>{ONE_ENTRY}</li></ul>"), id="one item of a list"),
+        pytest.param(
+            page(f"<ul><li><div>{OTHERS_NAME}</div>{OTHERS_TITLE}</li></ul>"), id="one item of a list"
+        ),
+        pytest.param(page(f"<div>{ONE_ENTRY}</div>"), id="one entry on one line"),
+        pytest.param(page(f"<div>{OTHERS_NAME} {OTHERS_TITLE}</div>"), id="its writer named first"),
+        pytest.param(
+            page(f'<div><h4><a href="/e">Low Water</a></h4>{OTHERS_NAME}</div>'), id="a heading of two words"
+        ),
     ],
 )
 def test_another_pages_entry_right_under_the_title_names_no_author(raw: bytes) -> None:
@@ -168,6 +179,7 @@ def test_the_date_beside_another_pages_writer_is_not_the_pages_date() -> None:
 # The page's own
 # --------------------------------------------------------------------------------------------
 
+MARAS_LINE: Final = f"<div>{CLASSED.format('Mara Quell')}</div>"
 SHARE: Final = "".join(
     f'<div><a href="https://facebook.com/{n}">Share this page on site {n}</a></div>' for n in range(15)
 )
@@ -178,6 +190,18 @@ SHARE: Final = "".join(
     [
         pytest.param(page(above=CLASSED.format("Mara Quell")), True, id="just above the title"),
         pytest.param(page(REL.format("Mara Quell")), True, id="a link to the author's page"),
+        pytest.param(
+            page(
+                f"<p>{CLASSED.format('Mara Quell')}, <a href='/x'>Director of the Harbor Law Program</a></p>"
+            ),
+            True,
+            id="beside a link to where the author works",
+        ),
+        pytest.param(
+            page(f"<div>{ONE_ENTRY}</div><p class='byline'>By Mara Quell</p>"),
+            True,
+            id="under another article and its writer on one line",
+        ),
         pytest.param(page(SHARE + CLASSED.format("Mara Quell")), True, id="under fifteen share buttons"),
         pytest.param(
             page("<p>Mara Quell</p>", after=f"<aside>Author {CLASSED.format('Mara Quell')}</aside>"),
@@ -190,6 +214,16 @@ SHARE: Final = "".join(
             id="a labelled sidebar alone",
         ),
         pytest.param(page(after=CLASSED.format("Mara Quell")), False, id="after the text"),
+        pytest.param(
+            page(f"<div>{OTHERS_TITLE}{MARAS_LINE}{'<p>The river has moved.</p>' * 16}</div>"),
+            False,
+            id="in another article's entry, with a long summary",
+        ),
+        pytest.param(
+            page(heading=f'<a href="/tides">{TITLE}</a> {CLASSED.format("Mara Quell")}'),
+            True,
+            id="beside the title, which links to the page itself",
+        ),
         pytest.param(
             page(CLASSED.format("Mara Quell"), heading="Another Heading Here"),
             False,

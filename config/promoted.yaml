@@ -23,15 +23,17 @@
 #
 # evaluation_only names each prompt that is released only so that an evaluation can record it. No production
 # call sends it and no class pins it. card.extend is v1-e09-t46's second look at a cut, and card.trim is
-# v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25. Promoting one is a pin, and
-# takes its name off this list.
+# v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25. card.mark_again is
+# v1-e09-t58's second question about a card with every word underlined, listed by the PM's ruling of
+# 2026-12-26; dev's `cut` asks it too, since another ruling of that day (config/profiles/dev.toml).
+# Promoting one is a pin, and takes its name off this list.
 #
 # Classes without a golden evaluation are pinned here and gated by name only: the check names each
 # change in its summary and passes it.
 
 format: 1
 
-evaluation_only: [card.extend, card.trim]
+evaluation_only: [card.extend, card.trim, card.mark_again]
 
 task_classes:
   complex_reasoning:

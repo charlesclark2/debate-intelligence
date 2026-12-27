@@ -28,6 +28,9 @@ document holds (ExportService). This module only puts those answers into words a
   last words that the card lacks, or nobody could tell, the table says so, and that the card must not be read
   in a round until someone has looked. The table shows the first few words, so a person can find the place;
   the payload (`passage_check`) has kinds and counts only. Never in the document. Nothing missing, no row.
+* **Every word underlined** (`v1-e09-t58`): when the card kept underlines all of its words, the table and
+  the payload (`every_word_underlined`) say so, because nobody can read that aloud as a card: a person has to
+  choose. The card is delivered whole. Never in the document.
 * **The failures**: a source that is not ACCESSIBLE (exit 3, the status with the canonical URL) and a
   card that is not VERIFIED (exit 4, each reason). Exit codes are :class:`~debate_cli.exit_codes.ExitCode`'s;
   a cut that could not run at all is an exception, which the root group maps (exit 1 or 3).
@@ -195,6 +198,7 @@ def cut_payload(
             "sha256": hashlib.sha256(manifest_bytes).hexdigest(),
         },
         **({"characters_joined": joined} if joined else {}),
+        **({"every_word_underlined": True} if result.every_word_underlined else {}),
         **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
         **({"credentials_limit": {"authors": authors, "first": MAX_AUTHORS_WITH_QUALS}} if authors else {}),
         **({"passage_check": _counts(warning)} if (warning := _passage_warning(result)) else {}),
@@ -286,6 +290,14 @@ def verdict_table(result: CutResult, payload: dict[str, JsonValue], report: Fetc
                 f"{joined} characters lie between the passages the model chose, and the card quotes them: a "
                 "card may leave nothing out between its first and last words. For a shorter card, cut again "
                 "with a narrower --need, or shorten this one from its start or its end.",
+            )
+        )
+    if result.every_word_underlined:
+        rows.append(
+            (
+                "Underlining",
+                "Every word of this card is underlined, so nothing on it says what to read. Choose what you "
+                "will read, and take the underline off the rest, before you use the card in a round.",
             )
         )
     if authors := result.authors_past_the_credentials_limit:

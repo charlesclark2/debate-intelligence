@@ -1177,6 +1177,75 @@ def test_a_card_markup_version_no_prompt_file_registers_is_refused_before_any_fe
 
 
 # --------------------------------------------------------------------------------------------
+# models.card_mark_again_version: a card with every word underlined (v1-e09-t58)
+# --------------------------------------------------------------------------------------------
+
+
+def one_paragraph_and_every_word_of_it() -> tuple[dict[str, Any], dict[str, Any]]:
+    """A selection of the article's third paragraph, and a card.markup 1.x answer underlining all of it."""
+    selection = committed_selection() | {
+        "passages": [{"first_paragraph": 3, "last_paragraph": 3, "start_offset": 0, "end_offset": None}]
+    }
+    whole = {"paragraph": 3, "start_offset": 0, "end_offset": len(paragraphs_of("news-article")[2])}
+    markup = {
+        "rationale": "All of it carries the warrant.",
+        "spans": [whole | {"style": "underline", "purpose": None}],
+    }
+    return selection, markup
+
+
+@pytest.mark.parametrize("json_output", [False, True], ids=["table", "json"])
+def test_a_card_still_wholly_underlined_after_the_second_question_is_written_and_says_so(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch, json_output: bool
+) -> None:
+    """The card is delivered and its exit code is a finished card's; the coach is told to choose."""
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARK_AGAIN_VERSION", "1.0.0")
+    selection, every_word = one_paragraph_and_every_word_of_it()
+    router = ScriptedModelRouter([selection, every_word, every_word])
+    seams.router = router
+
+    result = cut_news(out, json_output=json_output)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert prompts_called(router) == ["card.select@1.1.0", "card.markup@1.1.0", "card.mark_again@1.0.0"]
+    assert out.exists()
+    if json_output:
+        assert envelope(result)["data"]["every_word_underlined"] is True
+    else:
+        assert "Every word of this card is underlined" in " ".join(result.output.replace("│", " ").split())
+
+
+def test_a_cut_with_no_card_mark_again_version_set_asks_once_and_says_nothing_new(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
+    selection, every_word = one_paragraph_and_every_word_of_it()
+    router = ScriptedModelRouter([selection, every_word])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert prompts_called(router) == ["card.select@1.1.0", "card.markup@1.1.0"]
+    assert "every_word_underlined" not in envelope(result)["data"]
+
+
+def test_a_card_mark_again_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CARD_MARK_AGAIN_VERSION", "9.9.9")
+    router = ScriptedModelRouter([])
+    seams.router = router
+
+    error = envelope(cut_news(out, json_output=True))["error"]
+
+    assert error["code"] == "CONFIGURATION_ERROR"
+    assert "models.card_mark_again_version" in error["message"]
+    assert (router.calls, seams.transport.requested) == ([], [])
+
+
+# --------------------------------------------------------------------------------------------
 # models.cite_choose_version: cite.choose in dev's cut, once ac2 passes (v1-e09-t20, the PM's Q8 ruling)
 # --------------------------------------------------------------------------------------------
 

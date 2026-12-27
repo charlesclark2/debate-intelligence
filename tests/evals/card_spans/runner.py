@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from pydantic import BaseModel
-from tests.evals.card_spans.corpus import TOOL_CUT, CardGroup, GoldenCase, load_text
+from tests.evals.card_spans.corpus import TOOL_CUT, CardGroup, GoldenCase, SetupError, load_text
 from tests.evals.card_spans.metrics import ModelMarks, Range, count_case, evidence_problems, snapshots
 from tests.evals.card_spans.report import CardResult
 from tests.evals.card_spans.split import in_split
@@ -68,7 +68,12 @@ from debate_core.domain.model_contracts import (
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.paragraph_edges import cut_partway_through_a_paragraph
-from debate_core.evidence.selection_contract import CardSelection, GeneratedCardMarkup, GeneratedCardSelection
+from debate_core.evidence.selection_contract import (
+    CardSelection,
+    GeneratedCardMarkup,
+    GeneratedCardSelection,
+    SecondAnswer,
+)
 from debate_core.evidence.word_edges import boundaries_inside_words
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.usage import ModelPricing
@@ -118,6 +123,9 @@ class PromptVersions:
     trim: str | None = None
     """The `card.trim` version each joined cut is asked about (v1-e09-t56); None, as production is, asks
     nothing."""
+    mark_again: str | None = None
+    """The `card.mark_again` version a cut with every word underlined is asked about once more
+    (v1-e09-t58); None, as production is, asks nothing."""
 
 
 @dataclass(frozen=True)
@@ -412,6 +420,7 @@ async def _cut(
             extend_version=versions.extend,
             whole_sentences=whole_sentences,
             trim_version=versions.trim,
+            mark_again_version=versions.mark_again,
             shortens_explanations=shortens_explanations,
         ),
         card_type,
@@ -489,6 +498,7 @@ async def _cut(
             kept is not None and kept.rationale_shortened_from is not None
             for kept in (selector.selected, selector.marked)
         ),
+        **_every_word(selector.marked),
     )
     return CardRun(
         group=group,
@@ -504,6 +514,27 @@ async def _cut(
         characters_joined=0 if selector.selected is None else selector.selected.characters_joined,
         underline_share=_underline_share(selector.outcome),
     )
+
+
+def _every_word(marked: GeneratedCardMarkup | None) -> dict[str, Any]:
+    """What a card's result says of the check for every word underlined (v1-e09-t58): nothing without one.
+
+    A second question the budget or the provider refused is no answer to score: `cut` delivers the first,
+    and a recording stops, since a report of it would say what no model did.
+    """
+    if marked is None:
+        return {}
+    second = None if marked.marked_again is None else marked.marked_again.second
+    if second is SecondAnswer.NOT_GIVEN:
+        raise SetupError(
+            "the budget or the provider refused a card's second question, so nothing is scored: record again "
+            "into the same --cassettes root, which keeps every answer given so far"
+        )
+    return {
+        "second_answer": None if second is None else second.value,
+        "every_word_underlined": marked.every_word_underlined,
+        "whole_sentences_left_off": marked.whole_sentences_left_off,
+    }
 
 
 def _underline_share(outcome: MarkupOutcome | None) -> UnderlineShare | None:

@@ -14,6 +14,10 @@ that does not fit its schema. An answer of `card.select` or `card.markup` whose 
 explanation over the schema's limit is the one kept without a repair: code shortens the explanation
 (:mod:`debate_core.evidence.explanations`, v1-e09-t62) and touches nothing else.
 
+A selector built to ask again asks `card.mark_again` once when an accepted markup underlines every word of
+the cut (v1-e09-t58, :meth:`CardSelector.mark_up_measured`). No card is refused, shortened or stripped of
+underlining for it.
+
 A repair resends the call's rendered prompt, numbered snapshot included, with the problems; the
 problems name fields, counts and offsets, never the answer's text (v1-e05-t05).
 
@@ -33,7 +37,8 @@ from typing import Final
 
 from pydantic import JsonValue
 
-from debate_core.application.errors import OutputProblem
+from debate_core.application.budget import BudgetExceededError, UnpricedModelError, UnreadableUsageLog
+from debate_core.application.errors import OutOfTimeError, OutputProblem, ProviderError
 from debate_core.application.model_errors import ModelOutputError, ValidationPolicy
 from debate_core.application.snapshot_service import LoadedSnapshot
 from debate_core.application.structured_output import (
@@ -43,6 +48,7 @@ from debate_core.application.structured_output import (
     StructuredResult,
 )
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, RenderedPrompt, TaskClass
+from debate_core.domain.provenance import SourcedArtifactMetadata
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.cut_extension import extension_problems, lengthened, read_labels
 from debate_core.evidence.cut_trim import trim_problems, trimmed
@@ -53,6 +59,7 @@ from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.paragraph_edges import join_passages, widen_to_paragraph_edges
 from debate_core.evidence.selection_contract import (
     CARD_EXTEND_PROMPT_ID,
+    CARD_MARK_AGAIN_PROMPT_ID,
     CARD_MARKUP_PROMPT_ID,
     CARD_SELECT_PROMPT_ID,
     CARD_TRIM_PROMPT_ID,
@@ -62,7 +69,9 @@ from debate_core.evidence.selection_contract import (
     GeneratedCardMarkup,
     GeneratedCardSelection,
     LabelledCutExtension,
+    MarkedAgain,
     MarkupSuggestion,
+    SecondAnswer,
     SecondLook,
     TrimLook,
 )
@@ -76,7 +85,7 @@ from debate_core.evidence.selection_guard import (
 )
 from debate_core.evidence.sentences import SENTENCE_RULE_VERSION
 from debate_core.evidence.span_merge import merge_same_style_spans
-from debate_core.evidence.underline_share import distance_from_band, underline_share
+from debate_core.evidence.underline_share import distance_from_band, underline_share, underlines_every_word
 from debate_core.evidence.word_edges import snap_markup, snap_selection
 
 __all__ = [
@@ -232,6 +241,16 @@ class MarkupOutcome:
     """Whether `card.markup` was asked a second time, whichever answer was kept."""
 
 
+@dataclass(frozen=True)
+class _Accepted:
+    """An answer the guard accepted, as offsets after the snap and merge, and the call it came from."""
+
+    prompt: ModelPrompt
+    """The call asked, never its repair."""
+    markup: MarkupSuggestion
+    result: StructuredResult[MarkupSuggestion] | StructuredResult[LabelledMarkup]
+
+
 class CardSelector:
     """Runs `card.select` and `card.markup` over a loaded snapshot, fail-closed and checked."""
 
@@ -246,6 +265,7 @@ class CardSelector:
         whole_sentences: bool = False,
         trim_version: str | None = None,
         shortens_explanations: bool = True,
+        mark_again_version: str | None = None,
     ) -> None:
         """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one of
         a type it guides (`v1-e09-t17`, the PM's ruling Q18 A, and `v1-e09-t34`): :func:`guided_card_types`
@@ -269,6 +289,10 @@ class CardSelector:
         cut that joined several passages (v1-e09-t56), and may shorten it. None, the default, is off in
         the same way. It is measured with `card.select` :data:`SECOND_STEP_SELECT_VERSION` alone and not
         beside a second look, so `ValueError` is raised here for another `select_version` or for both.
+
+        `mark_again_version`, when set, asks that version of `card.mark_again` once about a cut whose
+        accepted markup underlines every word, and leaves `whole_sentences` off for a card it would fill
+        (v1-e09-t58). None, the default, asks, measures and leaves off nothing, at any `markup_version`.
 
         `shortens_explanations`, off, repairs an answer whose only fault is a long explanation, as every
         build before v1-e09-t62 did. The evaluation alone turns it off, to replay a report made then."""
@@ -309,6 +333,7 @@ class CardSelector:
             )
         self._whole_sentences = whole_sentences
         self._trim_version = trim_version
+        self._mark_again_version = mark_again_version
         self._guided = (
             frozenset[CardType]()
             if typed_select_version is None
@@ -585,6 +610,17 @@ class CardSelector:
         numbered words instead, and answers with their numbers (v1-e09-t18). They become offsets before any
         of the above, so the guard, the snap, the merge and ruling B apply to them as to any answer, and the
         problems a repair is sent name spans by label. A number that was not shown is such a problem.
+
+        With a mark-again version set (v1-e09-t58), an accepted answer that underlines every word of the cut
+        (:func:`~debate_core.evidence.underline_share.underlines_every_word`) is asked about once more, by
+        `card.mark_again`: this call's own request, unchanged, and a note that every word was underlined.
+        The accepted answer may be a repair's, or one whose long explanation was shortened, and the second
+        is accepted by the same rules. It is kept when it leaves a word without underlining. When it does
+        not, when it and its repair are unusable, when the budget or the provider refuses the call, and when
+        the caller's time runs out (:class:`~debate_core.application.errors.OutOfTimeError`), the first is
+        kept whole. A version that checks its share has asked its second question already, so it is asked no
+        other. Whole sentences are judged last, on the answer kept: when growing them would underline every
+        word, the model's own underlining stands.
         """
         snapshot_id = loaded.snapshot.snapshot_id
         if selected.snapshot_id != snapshot_id:
@@ -662,7 +698,7 @@ class CardSelector:
             return usable(resolved.markup, attempt, own)
 
         async def answered(
-            prompt: ModelPrompt,
+            prompt: ModelPrompt, repeats: ModelPrompt | None
         ) -> tuple[MarkupSuggestion, StructuredResult[MarkupSuggestion] | StructuredResult[LabelledMarkup]]:
             """The guard's accepted answer as offsets, before the snap and merge, and its call."""
             if labelled is None:
@@ -673,6 +709,7 @@ class CardSelector:
                     policy=SELECTION_POLICY,
                     attempt_check=check,
                     explanation=self._long_explanation(words),
+                    repeats=repeats,
                 )
                 return offsets.output, offsets
             numbers = await self._guard.generate(
@@ -682,38 +719,96 @@ class CardSelector:
                 policy=SELECTION_POLICY,
                 attempt_check=partial(check_labels, labelled),
                 explanation=self._long_explanation(words),
+                repeats=repeats,
             )
             markup = labelled.resolve(numbers.output).markup
             assert markup is not None  # check_labels refuses an answer that does not resolve.
             return markup, numbers
 
-        async def ask(earlier: MarkupSuggestion | None, share: float | None) -> GeneratedCardMarkup:
+        def every_word(markup: MarkupSuggestion) -> bool:
+            return underlines_every_word(markup, selection, numbered)
+
+        async def accepted(prompt: ModelPrompt, repeats: ModelPrompt | None = None) -> _Accepted:
+            markup, result = await answered(prompt, repeats)
+            return _Accepted(prompt, tidied(markup) or markup, result)
+
+        async def ask(earlier: MarkupSuggestion | None, share: float | None) -> _Accepted:
             asked = dict(variables)
             if checks_share:
                 asked["earlier_spans"] = None if earlier is None else _earlier_spans(earlier)
                 asked["earlier_underline_percent"] = None if share is None else round(100 * share)
-            prompt = ModelPrompt(
-                prompt_id=CARD_MARKUP_PROMPT_ID, prompt_version=self._markup_version, variables=asked
+            return await accepted(
+                ModelPrompt(
+                    prompt_id=CARD_MARKUP_PROMPT_ID, prompt_version=self._markup_version, variables=asked
+                )
             )
-            markup, result = await answered(prompt)
-            kept = tidied(markup) or markup
+
+        async def ask_again(version: str, full: _Accepted) -> tuple[_Accepted | None, SecondAnswer]:
+            """The one second answer, when it is to be kept, and what became of it."""
+            carried = self._guard.prompts.render(full.prompt)
+            again = ModelPrompt(
+                prompt_id=CARD_MARK_AGAIN_PROMPT_ID,
+                prompt_version=version,
+                variables={"first_system": carried.system, "first_user": carried.user},
+            )
+            try:
+                second = await accepted(again, full.prompt)
+            except ModelOutputError:
+                return None, SecondAnswer.UNUSABLE
+            except (
+                BudgetExceededError,
+                UnpricedModelError,
+                UnreadableUsageLog,
+                ProviderError,
+                OutOfTimeError,
+            ):
+                return None, SecondAnswer.NOT_GIVEN
+            if every_word(second.markup):
+                return None, SecondAnswer.EVERY_WORD_AGAIN
+            return second, SecondAnswer.KEPT
+
+        def provenance(answer: _Accepted) -> SourcedArtifactMetadata:
+            return answer.result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=())
+
+        def generated(
+            first: _Accepted, second: _Accepted | None = None, became: SecondAnswer | None = None
+        ) -> GeneratedCardMarkup:
+            """The answer kept, `second` when there is one, grown to whole sentences when that is on."""
+            answer = second or first
+            kept, left_off = answer.markup, False
+            measures = self._mark_again_version is not None
             if labelled is not None and self._whole_sentences:
-                kept = labelled.grown_to_sentences(kept)
+                grown = labelled.grown_to_sentences(kept)
+                left_off = measures and every_word(grown) and not every_word(kept)
+                kept = kept if left_off else grown
             return GeneratedCardMarkup(
                 snapshot_id=snapshot_id,
                 markup=kept,
-                metadata=result.metadata.with_inputs(snapshot_ids=[snapshot_id], retrieval_ids=()),
-                rationale_shortened_from=result.explanation_shortened_from,
+                metadata=provenance(first),
+                rationale_shortened_from=answer.result.explanation_shortened_from,
+                marked_again=(
+                    None
+                    if became is None
+                    else MarkedAgain(second=became, metadata=None if second is None else provenance(second))
+                ),
+                every_word_underlined=measures and every_word(kept),
+                whole_sentences_left_off=left_off,
             )
 
-        first = await ask(None, None)
+        answer = await ask(None, None)
         if not checks_share:
-            return MarkupOutcome(first, first_share=None, kept_share=None, reprompted=False)
+            second, became = None, None
+            if self._mark_again_version is not None and every_word(answer.markup):
+                second, became = await ask_again(self._mark_again_version, answer)
+            return MarkupOutcome(
+                generated(answer, second, became), first_share=None, kept_share=None, reprompted=False
+            )
+        first = generated(answer)
         first_share = underline_share(first.markup, selection, numbered)
         if first_share is None or distance_from_band(first_share) == 0:
             return MarkupOutcome(first, first_share=first_share, kept_share=first_share, reprompted=False)
         try:
-            second = await ask(first.markup, first_share)
+            second = generated(await ask(first.markup, first_share))
         except ModelOutputError:
             return MarkupOutcome(first, first_share=first_share, kept_share=first_share, reprompted=True)
         second_share = underline_share(second.markup, selection, numbered)

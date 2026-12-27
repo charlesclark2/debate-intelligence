@@ -50,6 +50,7 @@ from debate_core.domain.provenance import SourcedArtifactMetadata
 __all__ = [
     "CARD_EXTEND_PROMPT_ID",
     "CARD_MARKUP_PROMPT_ID",
+    "CARD_MARK_AGAIN_PROMPT_ID",
     "CARD_SELECT_PROMPT_ID",
     "MAX_MARKUP_SPANS",
     "MAX_PASSAGES",
@@ -64,11 +65,13 @@ __all__ = [
     "GeneratedCardMarkup",
     "GeneratedCardSelection",
     "LabelledCutExtension",
+    "MarkedAgain",
     "MarkupSpan",
     "MarkupSuggestion",
     "NeedAlignment",
     "PassedPart",
     "PassedPartKind",
+    "SecondAnswer",
     "SecondLook",
     "SelectedPassage",
     "TagSuggestion",
@@ -86,6 +89,10 @@ CARD_EXTEND_PROMPT_ID: Final = "card.extend"
 
 CARD_TRIM_PROMPT_ID: Final = "card.trim"
 """The prompt that answers with a :class:`CutTrim` (v1-e09-t56)."""
+
+CARD_MARK_AGAIN_PROMPT_ID: Final = "card.mark_again"
+"""The prompt that asks `card.markup`'s request once more when its answer underlined every word of the cut
+(v1-e09-t58). It answers in the schema of the `card.markup` version it carries."""
 
 MAX_TAG_CHARACTERS: Final = 300
 """Longest tag a model may suggest. A tag is one claim sentence; this only stops an essay."""
@@ -408,6 +415,34 @@ class GeneratedCardSelection(DomainModel):
         return self
 
 
+class SecondAnswer(StrEnum):
+    """What became of the one second answer a cut with every word underlined is asked for (v1-e09-t58)."""
+
+    KEPT = "kept"
+    """It leaves a word without underlining, and is the card's markup."""
+    EVERY_WORD_AGAIN = "every_word_again"
+    """It underlines every word too, so the first answer stands."""
+    UNUSABLE = "unusable"
+    """It and its one repair were both refused by the guard, so the first answer stands."""
+    NOT_GIVEN = "not_given"
+    """The budget or the provider refused the call, or a job's time ran out, so the first answer stands."""
+
+
+class MarkedAgain(DomainModel):
+    """The second question a markup was asked, `card.mark_again`, and what became of it (v1-e09-t58)."""
+
+    second: SecondAnswer
+    metadata: SourcedArtifactMetadata | None = Field(
+        default=None, description="The second call's provenance when its answer is the one kept."
+    )
+
+    @model_validator(mode="after")
+    def _a_kept_answer_names_its_call(self) -> Self:
+        if (self.second is SecondAnswer.KEPT) != (self.metadata is not None):
+            raise ValueError("a second answer names its call when it is kept, and only then")
+        return self
+
+
 class GeneratedCardMarkup(DomainModel):
     """A markup answer as kept: the spans, the snapshot they mark, and where they came from."""
 
@@ -423,10 +458,30 @@ class GeneratedCardMarkup(DomainModel):
         description="How many characters the model's rationale had before code shortened it to the limit, or "
         "None when it is kept as the model wrote it.",
     )
+    marked_again: MarkedAgain | None = Field(
+        default=None,
+        exclude_if=lambda asked: asked is None,
+        description="The second question asked about the cut because the first answer underlined every word, "
+        "or None when it was not asked. `metadata` stays the first call's, whose request the second carried.",
+    )
+    every_word_underlined: bool = Field(
+        default=False,
+        exclude_if=lambda full: not full,
+        description="Whether the markup kept underlines every word of the cut. Only a selector that asks "
+        "again measures it.",
+    )
+    whole_sentences_left_off: bool = Field(
+        default=False,
+        exclude_if=lambda left_off: not left_off,
+        description="Whether growing the underlining to whole sentences would have underlined every word, so "
+        "the model's own underlining was kept.",
+    )
 
     @model_validator(mode="after")
     def _metadata_names_this_markup(self) -> Self:
         _require_provenance(self.metadata, CARD_MARKUP_PROMPT_ID, self.snapshot_id)
+        if self.marked_again is not None and self.marked_again.metadata is not None:
+            _require_provenance(self.marked_again.metadata, CARD_MARK_AGAIN_PROMPT_ID, self.snapshot_id)
         return self
 
 

@@ -28,7 +28,13 @@ from debate_core.domain import SpanStyle
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import CardSelection, MarkupSuggestion
 
-__all__ = ["UNDERLINE_SHARE_HIGH", "UNDERLINE_SHARE_LOW", "distance_from_band", "underline_share"]
+__all__ = [
+    "UNDERLINE_SHARE_HIGH",
+    "UNDERLINE_SHARE_LOW",
+    "distance_from_band",
+    "underline_share",
+    "underlines_every_word",
+]
 
 UNDERLINE_SHARE_LOW: Final = 0.25
 """The lowest underline share that is not re-prompted (the PM's ruling Q1, 2026-12-15)."""
@@ -55,6 +61,29 @@ def underline_share(
     )
     marked = sum(1 for word in words if 2 * _inside(word, underlined) >= word[1] - word[0])
     return marked / len(words)
+
+
+def underlines_every_word(
+    markup: MarkupSuggestion, selection: CardSelection, numbered: NumberedSnapshot
+) -> bool:
+    """Whether `markup` underlines every letter and digit of `selection` (v1-e09-t58).
+
+    Every word and nothing less: one word left, or part of one, is enough to say no. Punctuation is not a
+    word, so a dash or a full stop left alone does not count as one. A selection with no word says no.
+    `markup` is an answer the guard accepted for `selection`, as for :func:`underline_share`.
+    """
+    text = numbered.source.text
+    underlined = _joined(
+        [numbered.span_range(span) for span in markup.spans if span.style is SpanStyle.UNDERLINE]
+    )
+    held = False
+    for passage in selection.passages:
+        for position in range(*numbered.passage_range(passage)):
+            if text[position].isalnum():
+                held = True
+                if not _inside((position, position + 1), underlined):
+                    return False
+    return held
 
 
 def distance_from_band(share: float) -> float:

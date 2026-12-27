@@ -24,6 +24,7 @@ from debate_core.evidence.underline_share import (
     UNDERLINE_SHARE_LOW,
     distance_from_band,
     underline_share,
+    underlines_every_word,
 )
 
 # P1, 38 characters, 8 words:
@@ -154,3 +155,42 @@ def test_a_selection_with_no_words_has_no_share(numbered: NumberedSnapshot) -> N
 )
 def test_the_distance_from_the_band_is_zero_inside_it_edges_included(share: float, distance: float) -> None:
     assert distance_from_band(share) == pytest.approx(distance)
+
+
+# --------------------------------------------------------------------------------------------
+# Every word underlined (v1-e09-t58): every letter and digit of the cut, and nothing less
+# --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("spans", "every_word"),
+    [
+        pytest.param([(1, 0, 38), (2, 0, 21)], True, id="all-of-both-paragraphs"),
+        pytest.param([(1, 0, 19), (1, 17, 38), (2, 0, 21)], True, id="spans-that-overlap"),
+        pytest.param([(1, 0, 37), (2, 0, 20)], True, id="only-the-full-stops-left"),
+        pytest.param([(1, 0, 23), (1, 24, 38), (2, 0, 21)], True, id="only-a-space-left"),
+        pytest.param([(1, 0, 38), (2, 0, 15)], False, id="one-word-left"),
+        pytest.param([(1, 0, 38), (2, 1, 21)], False, id="one-letter-left"),
+        pytest.param([(1, 0, 38)], False, id="one-paragraph-left"),
+    ],
+)
+def test_every_word_is_underlined_only_when_no_letter_is_left(
+    numbered: NumberedSnapshot, spans: list[tuple[int, int, int]], every_word: bool
+) -> None:
+    markup = _markup(*[(paragraph, start, end, "underline") for paragraph, start, end in spans])
+
+    assert underlines_every_word(markup, BOTH_WHOLE, numbered) is every_word
+
+
+def test_a_highlight_underlines_nothing(numbered: NumberedSnapshot) -> None:
+    markup = _markup((1, 0, 38, "underline"), (2, 0, 21, "highlight"))
+
+    assert underlines_every_word(markup, BOTH_WHOLE, numbered) is False
+
+
+def test_only_the_cut_s_own_words_are_asked_for(numbered: NumberedSnapshot) -> None:
+    """The cut is P1 4-23, "oak holds its shape"; a cut with no word in it has none underlined."""
+    markup = _markup((1, 4, 23, "underline"))
+
+    assert underlines_every_word(markup, _selection((1, 4, 1, 23)), numbered) is True
+    assert underlines_every_word(markup, _selection((1, 7, 1, 8)), numbered) is False

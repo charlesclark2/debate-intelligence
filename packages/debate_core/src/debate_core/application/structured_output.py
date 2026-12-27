@@ -106,8 +106,10 @@ from debate_core.domain.model_contracts import (
 )
 from debate_core.domain.prompt_spec import PromptSpec
 from debate_core.domain.provenance import GeneratedArtifactMetadata
+from debate_core.evidence.selection_contract import CARD_MARK_AGAIN_PROMPT_ID, CARD_MARKUP_PROMPT_ID
 
 __all__ = [
+    "ASKS_AGAIN",
     "FAILED_MESSAGE",
     "REPAIRED_MESSAGE",
     "REPAIR_PROMPT_ID",
@@ -118,11 +120,13 @@ __all__ = [
     "OutputCheck",
     "PromptCatalog",
     "RepairedSchema",
+    "RepeatedSchema",
     "StructuredOutputGuard",
     "StructuredResult",
     "missing_tool_call",
     "repair_prompt",
     "repaired_prompt_id",
+    "route_owner_id",
     "validate_model_output",
     "validate_refused_answer",
 ]
@@ -151,6 +155,23 @@ class RepairedSchema(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class RepeatedSchema(BaseModel):
+    """What a prompt that asks another prompt's request once more names as its output schema: the schema of
+    the request it carries (v1-e09-t58).
+
+    Such a prompt answers in whichever schema the first call asked for, as `model.repair` does, and its file
+    names this class for the same reason. The guard checks the schema against the first call's own entry, so
+    :meth:`StructuredOutputGuard.generate` must be told that call. Nothing is ever validated as this.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+ASKS_AGAIN: Final[Mapping[str, str]] = {CARD_MARK_AGAIN_PROMPT_ID: CARD_MARKUP_PROMPT_ID}
+"""Each prompt that asks another prompt's request once more, and that prompt: its calls and their repairs go
+on that prompt's route (:func:`route_owner_id`, v1-e09-t58)."""
 
 
 type AttemptCheck[OutputT: BaseModel] = Callable[[OutputT, int], Sequence[OutputProblem]]
@@ -328,6 +349,7 @@ class StructuredOutputGuard:
         check: OutputCheck[OutputT] | None = None,
         attempt_check: AttemptCheck[OutputT] | None = None,
         explanation: LongExplanation | None = None,
+        repeats: ModelPrompt | None = None,
     ) -> StructuredResult[OutputT]:
         """Run `prompt` as `task_class` and return a strictly valid instance of `schema`.
 
@@ -339,6 +361,9 @@ class StructuredOutputGuard:
         With `explanation`, an answer whose only fault is that field's length is kept and the field is
         shortened, as the module docstring sets out.
 
+        `repeats` is the earlier call whose request `prompt` carries, for a prompt whose file names
+        :class:`RepeatedSchema`: `schema` must then be the one that call's entry declares.
+
         Raises `PromptMismatchError` before any model call when `schema` or `task_class` is not
         what the prompt's registry entry declares, and the registry's `UnknownPromptError` when the
         prompt is not registered, and its `PromptRenderError` when the variables do not fit the
@@ -347,7 +372,7 @@ class StructuredOutputGuard:
         """
         if check is not None and attempt_check is not None:
             raise ValueError("pass either check or attempt_check, not both")
-        rendered = self._check_registration(task_class, prompt, schema)
+        rendered = self._check_registration(task_class, prompt, schema, repeats)
         attempts: list[OutputAttempt] = []
         attempt_prompt = prompt
         problems: tuple[OutputProblem, ...] = ()
@@ -415,16 +440,27 @@ class StructuredOutputGuard:
         )
 
     def _check_registration(
-        self, task_class: TaskClass, prompt: ModelPrompt, schema: type[BaseModel]
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[BaseModel],
+        repeats: ModelPrompt | None,
     ) -> RenderedPrompt:
         """Refuse a call its registry entry does not declare, and return the text the call sends."""
         entry = self._prompts.get(prompt.prompt_id, prompt.prompt_version)
-        if entry.schema is not schema:
+        registered = entry.schema
+        if (
+            registered is RepeatedSchema
+            and repeats is not None
+            and ASKS_AGAIN.get(prompt.prompt_id) == repeats.prompt_id
+        ):
+            registered = self._prompts.get(repeats.prompt_id, repeats.prompt_version).schema
+        if registered is not schema:
             raise PromptMismatchError(
                 prompt.prompt_id,
                 prompt.prompt_version,
                 field="output_schema",
-                registered=_schema_path(entry.schema),
+                registered=_schema_path(registered),
                 requested=_schema_path(schema),
             )
         if entry.spec.task_class is not task_class:
@@ -485,6 +521,18 @@ def repaired_prompt_id(prompt: ModelPrompt) -> str | None:
         return None
     prompt_id, separator, version = failed.rpartition("@")
     return prompt_id if separator and prompt_id and version else None
+
+
+def route_owner_id(prompt: ModelPrompt) -> str | None:
+    """The other prompt whose route a call of `prompt` takes, or `None` when it takes its own (v1-e09-t58).
+
+    A repair takes the route of the call it repairs, and a prompt that asks another's request once more
+    (:data:`ASKS_AGAIN`) that prompt's. A repair of such a call takes it too, so whatever model answers a
+    request first also answers it again.
+    """
+    repaired = repaired_prompt_id(prompt)
+    asked = prompt.prompt_id if repaired is None else repaired
+    return ASKS_AGAIN.get(asked, repaired)
 
 
 def validate_model_output[OutputT: BaseModel](

@@ -116,7 +116,7 @@ spec:
         Prod's report of 30 cards passes the gate with the saved answers reused, and the
         prompt's pin, constant and named report move together or not at all.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

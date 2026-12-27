@@ -140,7 +140,7 @@ class CutResult:
     metadata: tuple[SourcedArtifactMetadata, ...]
     """Each model call that shaped the card, in order: `card.select`, `card.extend` when the
     cut was given a second look (v1-e09-t46) or `card.trim` when a joined cut was asked about (v1-e09-t56),
-    then `card.markup`."""
+    then `card.markup`, and `card.mark_again` when its answer is the markup kept (v1-e09-t58)."""
     reasons: tuple[CardFailure, ...]
     characters_joined: int = 0
     """How many of the snapshot's characters between the passages `card.select` chose the card quotes too,
@@ -151,6 +151,9 @@ class CutResult:
     authors_past_the_credentials_limit: int | None = None
     """How many authors the cite has, when credentials were looked for only for the first three
     (v1-e09-t59). Said beside the card, never in its cite."""
+    every_word_underlined: bool = False
+    """Whether the card is delivered with every word underlined because the model, asked once more to choose,
+    left none out (v1-e09-t58). Said beside the card: it changes no status and no reason."""
     passage: PassageCheck | None = None
     """What the page shows between the evidence's first and last words that the card lacks, or why nobody
     could tell (v1-e09-t44); None when no card was checked. A warning, said beside the card: it changes no

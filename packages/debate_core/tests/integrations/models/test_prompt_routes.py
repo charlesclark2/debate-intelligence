@@ -467,3 +467,53 @@ def test_a_card_select_repair_is_recorded_as_card_select_s_route_s_answer(tmp_pa
         for document in (json.loads(path.read_text(encoding="utf-8")) for path in cassettes.rglob("*.json"))
     )
     assert answered == [("card.markup@1.1.0", "provider-model-a"), ("card.select@1.1.0", "claude-model-s")]
+
+
+# ---------------------------------------------------------------------------------------------
+# A prompt that asks another's request once more goes on that prompt's route (v1-e09-t58)
+# ---------------------------------------------------------------------------------------------
+
+MARK_AGAIN = ModelPrompt(
+    prompt_id="card.mark_again", prompt_version="1.0.0", variables={"first_system": "s", "first_user": "u"}
+)
+MARKUP_ROUTED = HYBRID.replace("  card.select:", "  card.markup:")
+
+
+def test_the_second_question_and_its_repair_go_on_card_markup_s_route(tmp_path: Path) -> None:
+    """The model that underlined every word is the one asked again, whatever the class's route is."""
+    factories = spies()
+    router = build_model_router(
+        settings_for(tmp_path, MARKUP_ROUTED), environ=LIVE, real_router=dict(factories)
+    )
+
+    for prompt in (MARKUP, MARK_AGAIN, repair_of(MARK_AGAIN)):
+        run(router.generate_structured(TaskClass.COMPLEX_REASONING, prompt, ContractPassage))
+
+    assert {model_id for _, model_id in usage_models(tmp_path)} == {"claude-model-s"}
+
+
+def test_the_second_question_is_on_the_class_route_when_card_markup_has_none(tmp_path: Path) -> None:
+    factories = spies()
+    router = build_model_router(settings_for(tmp_path), environ=LIVE, real_router=dict(factories))
+
+    for prompt in (MARK_AGAIN, repair_of(MARK_AGAIN)):
+        run(router.generate_structured(TaskClass.COMPLEX_REASONING, prompt, ContractPassage))
+
+    assert {model_id for _, model_id in usage_models(tmp_path)} == {"provider-model-a"}
+
+
+def test_the_budget_guard_prices_the_second_question_on_card_markup_s_route(tmp_path: Path) -> None:
+    """claude-model-s has no price, so a call priced on the class route instead would be let through."""
+    router = build_model_router(
+        settings_for(tmp_path, MARKUP_ROUTED, prices=PRICES, budget_usd_daily=5.0),
+        environ=LIVE,
+        real_router=dict(spies()),
+    )
+
+    with pytest.raises(UnpricedModelError, match="claude-model-s"):
+        run(router.generate_structured(TaskClass.COMPLEX_REASONING, MARK_AGAIN, ContractPassage))
+
+
+def test_a_routing_file_cannot_send_the_second_question_to_another_model(tmp_path: Path) -> None:
+    with pytest.raises(RoutingConfigError, match=r"asks card\.markup's request once more"):
+        policy_of(DEFAULT_ROUTES + "prompt_routes:\n  card.mark_again:\n" + CLAUDE_ROUTE, tmp_path)

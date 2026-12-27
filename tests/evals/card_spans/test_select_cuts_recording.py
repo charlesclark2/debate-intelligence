@@ -191,18 +191,17 @@ def test_one_card_alone_is_recorded_in_a_report_named_for_it(
 @pytest.mark.parametrize(
     ("options", "refusal"),
     [
-        (("--only-card", "pf-027"), "--only-card is for --cuts-only without --extend-version"),
         (
             ("--only-card", "pf-027", "--cuts-only", "--extend-version", "1.0.0"),
-            "--only-card is for --cuts-only without --extend-version",
+            "--only-card is for a run without --extend-version",
         ),
         (
             ("--only-card", "pf-027", "--cuts-only", "--trim-version", "1.0.0"),
-            "--only-card is for --cuts-only without --extend-version or --trim-version",
+            "--only-card is for a run without --extend-version or --trim-version",
         ),
         (("--only-card", "pf-999", "--cuts-only"), "names a card the dev split does not hold"),
     ],
-    ids=["an-ordinary-run", "a-second-look", "a-trim", "no-such-card"],
+    ids=["a-second-look", "a-trim", "no-such-card"],
 )
 def test_only_card_is_refused_where_the_report_would_not_say_so(
     options: tuple[str, ...], refusal: str, world: InventedWorld, capsys: pytest.CaptureFixture[str]

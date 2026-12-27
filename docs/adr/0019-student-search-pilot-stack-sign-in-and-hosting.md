@@ -466,9 +466,24 @@ does those.
 | Absolute session lifetime | 12 hours from sign-in | The app, and Cognito: the refresh token is valid 12 hours, so it cannot outlive the session |
 | Revalidation (refresh) | At most every 5 minutes | The app, through the refresh grant |
 | Access and ID tokens | 5 minutes, the minimum | Cognito. They are used once and discarded |
-| Sign-in transaction (`state`, PKCE verifier) | 5 minutes | The app's `__Host-tub_signin` cookie, matching managed login's five-minute prompt timeout |
+| Sign-in transaction (`state`, PKCE verifier) | 5 minutes. **Amended 2026-12-27 (`v1-e39-t41`): 15 minutes** | The app's `__Host-tub_signin` cookie, matching managed login's five-minute prompt timeout. **Amended 2026-12-27:** it no longer matches it; see below |
 | Temporary password | 7 days | Cognito. After that the coach resets |
 | Managed login's own session cookie | 1 hour, Cognito's fixed value | Cleared on sign-out through `/logout` |
+
+**Amended 2026-12-27 (`v1-e39-t41`): a first sign-in gets fifteen minutes.** A student chooses a
+password and sets up an authenticator inside this one transaction, and the app's own enrolment page
+already gave fifteen minutes for the second part alone. The limit bounds how long an unfinished
+sign-in can be completed in the browser that started it. No other lifetime changed, nor did the
+`state`, PKCE and `nonce` checks.
+
+Managed login has limits of its own, which no setting here changes. This is what AWS's
+documentation said on 2026-12-27, **not yet measured on dev**, and its two pages do not agree:
+
+| Managed login's limit | What AWS's page says |
+|---|---|
+| Multi-factor authentication | 3 minutes. The page does not say whether that covers setting up an authenticator ([Things to know about authentication](https://docs.aws.amazon.com/cognito/latest/developerguide/authentication-flow-things-to-know.html)) |
+| The forced password change at a first sign-in | 8 minutes (the same page). The app client's *Authentication flow session duration* is for the user pools API |
+| An authentication request as a whole | Cancelled if not complete within five minutes ([User pool managed login](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-managed-login.html)) |
 
 The idle timeout matches the managed login cookie's hour: a session that ends from idleness leaves
 no live managed login session behind it.

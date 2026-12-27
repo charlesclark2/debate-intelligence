@@ -60,6 +60,16 @@ def test_every_page_loads_the_one_first_party_script_and_nothing_inline(
         assert "http://" not in page and "//cdn" not in page, path
 
 
+def test_the_two_signed_out_pages_lead_back(pages: dict[str, str]) -> None:
+    """A sign-in that stopped says how to go on, and neither page is a dead end (`v1-e39-t41`)."""
+    failed, signed_out = pages["/auth/callback (refused)"], pages["/signed-out"]
+
+    assert "Nothing is lost" in failed
+    assert '<a href="/">Try again</a>' in failed
+    for page in (failed, signed_out):
+        assert '<a href="https://wfbdebate.com/">team website</a>' in page
+
+
 def test_every_form_that_changes_something_is_a_post_form(pages: dict[str, str]) -> None:
     """The one other form is the search form, a `GET` to `/search` that changes nothing (v1-e39-t06)."""
     forms = [form for page in pages.values() for form in re.findall(r"<form\b[^>]*>", page)]

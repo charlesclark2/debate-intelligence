@@ -1,0 +1,137 @@
+# TASK v1-e32-t71-position-pages-stay-inside-the-page-budget - A position's page in the school view is split before it passes the page budget, with every team kept
+# Epic: E32 Argument Landscape Reports | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e32-t71-position-pages-stay-inside-the-page-budget
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+  annotations:
+    debate/title: "A position's page in the school view is split before it passes the page budget, with every team kept"
+spec:
+  # Filed by the PM, 2026-12-26, from v1-e32-t69's measurement. P2, with no proposal. It lands
+  # before v1-e32-t70, which adds text to the same pages.
+  description: >-
+    **What was measured.** On the policy report of 2026-12-15 the heaviest page is a position
+    page of the school view: 145,933 bytes, and 146,051 with v1-e32-t69's lines. The budget is
+    153,600. The largest page of any kind was 117,097 bytes on the 2026-11-10 report, so it
+    grows by about 5,800 bytes a week and may pass the budget in one or two more weekly reports.
+    A page over the budget is named by the run and still published, so nothing is held.
+    **Where the split goes.** The run writes one `schools.md`. The website cuts it into pages
+    when it serves them (`debate_core/arguments/landscape/pages.py`), so the split belongs
+    there, and `schools.md` stays as it is. **A deploy of dev's tub mends every stored report,
+    and no new run image is needed for it.** The run's image holds the same code only to
+    measure. Until its next image the weekly run may name a page as over the budget that the
+    site no longer sends, which is harmless, and the runbook says so.
+    **What is built.** A position whose page would weigh more than 115,200 bytes, which is the
+    budget with the 25% headroom of `test_landscape_pages.py`, becomes several pages, each at or
+    under that. A page ends between two schools, never inside a table row. Only a school too
+    long for a page of its own is split between two of its teams. Each page names the position,
+    says which page it is of how many, and links to the one before and after. The position's
+    count of teams and v1-e32-t69's line stand on the first page. **Nothing is dropped or
+    shortened:** every team, side, round count and link is on exactly one page.
+    **Addresses.** Today's address of a position keeps working and is its first page. Links from
+    the report, the school pages and the contents still land on the right place, and an anchor
+    that moved to a later page is linked there. The new addresses follow every rule of
+    v1-e39-t17: signed-in members only, private and uncached, no search, download or share link,
+    and the same audit record. A page number that does not exist answers as a page that does not
+    exist.
+    **The measure.** `measure_school_view` weighs each further page as the site sends it, so the
+    run's figures and the site's stay the same thing. If the operator's last measurement for
+    v1-e32-t69 finds a part of the report itself over 115,200 bytes, that part is split the same
+    way here (PM ruling, 2026-12-26).
+    **Beside v1-e39-t39.** Both change `pages.py` and `landscape_pages.py`, so their builds do
+    not run at the same time, and this one goes first. That task's proposal may be written
+    meanwhile.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.arguments
+      - debate_core.application
+      - debate_core.domain
+      - debate_api
+      - packages/debate_core/tests
+      - packages/debate_api/tests
+      - docs/runbooks
+      - docs/guides
+    forbidden:
+      - "A team, a round count or a link left out or shortened to make a page fit"
+      - "A change to what the run writes in `schools.md` or `report.md`, or to the page budget"
+      - "An old address of a position that stops working"
+      - "A school, team code or student name in the repository, a test, a log or an audit record: tests use made-up names"
+      - "An open route: every new address is in the authorization matrix"
+  context:
+    - kind: TaskRef
+      name: v1-e32-t57-school-rounds-fit-the-page-budget-and-are-checked-at-report-time
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e32-t69-a-report-says-what-each-position-argues
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A made-up position the size of the heaviest real one, and one twice that size, come
+        out as pages of 115,200 bytes or less, measured as the site sends them, by tests
+        shown failing first. A position under the limit keeps one page, byte for byte as
+        before.
+    - id: ac2
+      description: >-
+        Put back together, the pages of a split position hold every row of the unsplit table
+        once and in order, by a test on both sizes and on a school too long for one page.
+    - id: ac3
+      description: >-
+        Today's address serves the first page, every link and anchor of a split report leads
+        to the right page, and a page number that does not exist is not found, by tests.
+    - id: ac4
+      description: >-
+        Signed-out, expired and tampered sessions are refused on the new addresses in the
+        authorization matrix, and each view writes the same audit record, by test.
+    - id: ac5
+      description: >-
+        The run's measurement and the site's agree on every page of a split report, by test,
+        and the runbook says what an older image still names.
+    - id: ac6
+      description: >-
+        After a deploy of dev's tub, the coach opens the heaviest policy position and goes
+        through its pages, and `measure_school_view` finds none over 115,200 bytes on the
+        newest policy report (operator, not on a Wednesday).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e32-t71-position-pages-stay-inside-the-page-budget-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e32-argument-landscape
+spec:
+  description: >-
+    A heavy position is served as several linked pages inside the page budget, with every team
+    kept.
+  goalRef:
+    name: v1-e32-t71-position-pages-stay-inside-the-page-budget
+  graph:
+    nodes:
+      - id: position-pages-stay-inside-the-page-bud
+        kind: Task
+        name: Position pages
+        description: >-
+          A heavy position is served as several linked pages inside the page budget, with
+          every team kept.
+        estimatedEffort: 4h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Position pages checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, landscape_page]
+status:
+  phase: Pending

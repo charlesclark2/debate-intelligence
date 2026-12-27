@@ -107,6 +107,10 @@ spec:
     the bucket, by the landscape runbook. If the image is not applied in time, the bucket is not
     seeded, Wednesday's run skips the reports again, and the 2026-12-29 week is published by
     hand on Thursday.
+    **Both were done on 2026-12-26,** in that order: `v1.2.0-dev.42` is the run's image, and the
+    bucket holds hsld26's and hspolicy26's state. What is left is Thursday 2026-12-31: read what
+    Wednesday's run published for 2026-12-29. If hsld26 is there on military AI 1.0.0, no hand
+    report is made and this task closes. (PM record, 2026-12-26.)
   priority: 2
   constraints:
     packages:

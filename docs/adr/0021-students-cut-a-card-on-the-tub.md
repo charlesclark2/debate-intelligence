@@ -380,13 +380,15 @@ the sentence; the words could not be confirmed; it took too long; a cap; cutting
    line and the web keep one routing file. Bedrock's mode `none` in (5) then covers the reading of the sentence only.
    [ADR-0023's amendment](0023-which-provider-runs-the-card-prompts-in-prod.md#amendment-2026-12-26-a-students-web-cut-may-leave-bedrock)
    gives the terms, the sign-in and the limits.
-7. **Added 2026-12-26 (`v1-e09-t47`): no type reaches students on a version nobody measured for it.** The promotion gate
-   refuses a typed version that guides a card type with no scored golden case in that version's own report. The golden set
-   has no kritik case today, so no version that guides kritik can be promoted. Two things clear the refusal: cases of that
-   type in the golden set and a new report, or a version that does not guide the type. The `coach-approved` label does
-   not, and `v1-e09-t24`'s separate kritik cards do not count, because its paragraph was drafted from them. The gate also
-   refuses a card report made with the whole-sentence step while prod runs without it, or the other way round. A report
-   made as prod underlines clears that one ([the runbook](../runbooks/prompt-promotion.md#what-the-check-does), step 9).
+7. **Added 2026-12-26 (`v1-e09-t47`): no type reaches students on a version nobody measured for it.** The promotion
+   gate refuses a typed version that guides a card type with no scored held-out case in that version's own report (PM
+   ruling, 2026-12-26, built in `v1-e09-t65`; a scored golden case of either split counted before). The golden set has
+   no held-out kritik case today, so no version that guides kritik can be promoted. Two things clear the refusal:
+   held-out cases of that type in the golden set and a new report, or a version that does not guide the type. The
+   `coach-approved` label does not, and `v1-e09-t24`'s separate kritik cards do not count, because its paragraph was
+   drafted from them. The gate also refuses a card report made with the whole-sentence step while prod runs without
+   it, or the other way round. A report made as prod underlines clears that one ([the
+   runbook](../runbooks/prompt-promotion.md#what-the-check-does), step 9).
 
 ### (8) The way in: a link on wfbdebate.com to tub.wfbdebate.com
 

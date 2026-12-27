@@ -1520,6 +1520,7 @@ spec:
         goalRef: v1-e32-t70-a-written-summary-of-each-position
       dependsOn:
       - t69
+      - t71
       - t11
       - t14
       - t28
@@ -1532,5 +1533,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e32-t70-a-written-summary-of-each-position
+    - id: t71
+      kind: Task
+      name: 'A position''s page in the school view is split before it passes the page budget, with every team kept'
+      description: >-
+        A heavy position is served as several linked pages inside the page budget, with
+        every team kept.
+      inputs:
+        specRef: plan_specs/v1/e32-argument-landscape/t71-position-pages-stay-inside-the-page-budget.yaml
+        goalRef: v1-e32-t71-position-pages-stay-inside-the-page-budget
+      dependsOn:
+      - t57
+      - t69
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e32-t71-position-pages-stay-inside-the-page-budget reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e32-t71-position-pages-stay-inside-the-page-budget
 status:
   phase: Pending

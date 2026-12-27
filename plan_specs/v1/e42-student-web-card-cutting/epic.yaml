@@ -340,6 +340,8 @@ spec:
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - ext-v1-e37-t20-a-page-on-students-and-ai
       - ext-v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
+      - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      - ext-v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t06-pilot-extension-for-web-cutting reports phase Succeeded
@@ -393,6 +395,8 @@ spec:
       - ext-v1-e09-t63-a-newer-models-cards-pass-for-students
       - t14
       - t13
+      - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      - ext-v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt reports phase Succeeded
@@ -482,6 +486,46 @@ spec:
       inputs:
         goalRef: v1-e09-t67-prods-baseline-on-golden-set-version-3
         specRef: plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml
+    - id: ext-v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+      kind: External
+      name: 'Prerequisite from E09: The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml
+    - id: ext-v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined
+      kind: External
+      name: 'Prerequisite from E09: Prod asks again about a card that comes back with every word underlined'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t68-prod-asks-again-about-a-card-with-every-word-underlined.yaml
+    - id: ext-v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      kind: External
+      name: 'Prerequisite from E09: A card that comes back with every word underlined is marked up once more by the model'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t58-a-card-with-every-word-underlined-is-asked-again.yaml
+    - id: ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+      kind: External
+      name: 'Prerequisite from E09: A page with no article text is refused before a model is asked, and an answer that does not support the need is no card'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml
+    - id: ext-v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+      kind: External
+      name: 'Prerequisite from E09: A name from a menu, a list or a credit elsewhere on the page is never the cite''s verified author'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml
     - id: t13
       kind: Task
       name: 'Prod''s command line and cut worker select cards on the candidate that passed'
@@ -492,9 +536,12 @@ spec:
         goalRef: v1-e42-t13-the-coachs-prod-card-selection-moves-provider
       dependsOn:
       - ext-v1-e09-t67-prods-baseline-on-golden-set-version-3
+      - ext-v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule
+      - ext-v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined
       - ext-v1-e09-t50-prods-settings-file-allows-the-claude-key
       - ext-v1-e09-t35-prods-provider-for-a-card-prompt-route-decided
       - t14
+      - t15
       - ext-v1-e09-t63-a-newer-models-cards-pass-for-students
       acceptanceCriteria:
       - type: command_succeeds
@@ -528,5 +575,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t14-the-cut-worker-reaches-the-newer-model
+    - id: t15
+      kind: Task
+      name: 'A student''s card says when every word of it is underlined'
+      description: >-
+        A web job's record keeps whether every word of its card is underlined, and the
+        card's page says so.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t15-a-students-card-says-when-every-word-is-underlined.yaml
+        goalRef: v1-e42-t15-a-students-card-says-when-every-word-is-underlined
+      dependsOn:
+      - ext-v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      - t04
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t15-a-students-card-says-when-every-word-is-underlined reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t15-a-students-card-says-when-every-word-is-underlined
 status:
   phase: Pending

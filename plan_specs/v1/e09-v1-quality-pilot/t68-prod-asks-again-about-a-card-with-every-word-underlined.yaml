@@ -1,0 +1,151 @@
+# TASK v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined - Prod asks again about a card that comes back with every word underlined
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "Prod asks again about a card that comes back with every word underlined"
+spec:
+  # Filed by the PM, 2026-12-26. It is v1-e09-t58's fourth criterion, its prod half, taken out when
+  # that task passed on dev.
+  description: >-
+    v1-e09-t58 built the second question, card.mark_again 1.0.0: when a card comes back with
+    every word underlined, the same model marks it up once more. Five of its six second answers
+    left words without underlining, the coach said yes to asking again, and the PM ruled it on
+    in dev on 2026-12-26. Prod does not ask yet. This task moves it to prod by
+    docs/runbooks/prompt-promotion.md. It changes no wording.
+    **The time limit is v1-e09-t58's.** That task also makes sure that a card is not lost when a
+    job's time runs out during the second question: the finished first card is delivered whole,
+    with its warning (PM ruling 2026-12-26). The cut worker takes prod's pins, so the session
+    checks first that this is on dev for the command line and the worker, with its tests, and
+    stops for the PM if it is not.
+    **One report, with almost everything reused.** It is prod's state on golden set version 3
+    with the second question on, made from the saved answers of sample 1 of v1-e09-t39's
+    recording, which v1-e09-t67 names as the baseline. Only second questions are new. In that
+    sample three cards have every word underlined: `ld-013` and `policy-015` on dev, and
+    `policy-022`, which is held-out. The block asks about every card in the sample that has
+    every word underlined, held-out ones included, so a further one is not missed.
+    **`policy-015` is not asked again** (PM ruling 2026-12-26): its request on version 3 is the
+    one v1-e09-t58 recorded, and its saved second answer 1 is used, picked by its number and not
+    its score. The session prices the rest with the budget guard. One question with its one
+    repair had a worst case of about $0.55 there and cost about $0.02. The operator records them
+    once, on the PM's go. No other sample is made for its scores.
+    **Saved folders nobody deletes** before this task closes, all under
+    `~/.debate-intelligence/` on the operator's Mac:
+    `t39-golden-3/prod-state/sample-1/cassettes`, prod's first answers on version 3;
+    `t58-second-answers/`, the six second answers and the coach's page; and `golden-snapshots/`,
+    the article text that every replay reads.
+    **It can miss.** A card with every word underlined has the highest recall it can have, so
+    asking again tends to lower recall: on `policy-015` it fell from 0.399 to 0.242 while
+    precision rose from 0.545 to 0.848. Held-out underline recall may fall at most 2 points, so
+    the held-out `policy-022` is the card to watch, and the report gives its figures on their
+    own. A miss pins nothing and comes to the PM with its figures. The rule and the floors do
+    not move for it.
+    **If it passes, everything moves together:** the pin in config/promoted.yaml, with the name
+    taken off evaluation_only, the prompt added to those the named report measures, the call
+    site's constant and the named report. `models.card_mark_again_version` stays a dev setting
+    that prod refuses, since prod asks through its pin. The gate already treats a further prompt
+    pinned for cutting a card as a card change that the named report must record (v1-e09-t56),
+    so its code should not need to change. The session shows that with this prompt.
+    **The web says it first.** v1-e42-t15 is on dev before this pin, so that a student's page
+    can say that every word is underlined. It belongs to a later release, so it is named here
+    and not as a prerequisite.
+    **When.** After v1-e09-t67's baseline and floors are on main, since the gate compares
+    nothing before that. Before v1-e42-t13, which pins the students' state. It does not hold up
+    v1-e09-t63. If this reaches main first, its report is the baseline v1-e09-t63's candidate is
+    read against, and it is the same sample. v1-e09-t65 also edits the gate's script, so the two
+    do not run at the same time.
+  priority: 2
+  constraints:
+    packages:
+      - config
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.integrations.models
+      - debate_cli
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - scripts
+      - tests/scripts
+      - tests/evals/card_spans
+      - tests/evals/baselines/card_spans
+      - docs/data
+      - docs/runbooks
+    forbidden:
+      - "A live model call by a session (the operator records)"
+      - "The second question's wording, or any released prompt version, changed"
+      - "A threshold, a floor or the baseline's sample changed"
+      - "A pin while a job that runs out of time can still lose its first card, or without a report that passes the gate"
+      - "More than one second question a card, or a card refused, shortened or stripped of underlining by a rule"
+      - "A pin before v1-e42-t15 is on dev"
+      - "A held-out card's text or answer opened"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t58-a-card-with-every-word-underlined-is-asked-again
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t67-prods-baseline-on-golden-set-version-3
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The report names the tests on dev that show the first card delivered whole when a
+        job's time runs out during the second question or its repair, on the command line
+        and in the cut worker.
+    - id: ac2
+      description: >-
+        Prod's report on golden set version 3 has the second question on, reuses sample 1's
+        saved answers and `policy-015`'s saved second answer 1, and names each card that was asked, its underlined share before and
+        after, and what was kept (operator).
+    - id: ac3
+      description: >-
+        The gate passes the report against main's baseline, and the pin, the constant, the
+        evaluation's list of prompts and the named report move together; or it misses,
+        nothing is pinned, and the report gives the figures.
+    - id: ac4
+      description: >-
+        The report shows that the second question stays inside a cut's $0.75 or is skipped,
+        with version 3's dearest card.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Prod asks the model once more about a card with every word underlined, by a report that
+    passes the gate.
+  goalRef:
+    name: v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined
+  graph:
+    nodes:
+      - id: prod-asks-again-about-a-card-with-every
+        kind: Task
+        name: Second question in prod
+        description: >-
+          Prod asks the model once more about a card with every word underlined, by a
+          report that passes the gate.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Second question in prod checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application, tests/scripts, -k, markup or compare_evals]
+status:
+  phase: Pending

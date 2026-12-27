@@ -47,6 +47,13 @@ spec:
     (PM amendment 2026-12-26.) Those kritik cases are never v1-e09-t24's six, which the
     paragraph was drafted from: the gate counts only cards of the golden set that the pin's own
     report scored. They are this task's cards, or others the coach cut that v1-e09-t39 finds.
+    **No version that guides kritik is pinned for prod before a held-out kritik the coach cut is
+    scored in the pin's own report** (PM ruling 2026-12-26). Version 3 of the golden set has one
+    kritik, `ld-020`, on dev, and none held-out. Until v1-e09-t65 is done the gate would take
+    that one dev card as enough; from then on it asks for a held-out case of every type a pin
+    guides. So this task fixes at least one of its cards as held-out, for the golden set's next
+    version after 3. `ld-025` left version 3 because it leaves out article text between two
+    passages, and it does not come back here unless the coach cuts it again as one passage.
     Before the report and after any sync, run the affected set once, as CLAUDE.md says.
   priority: 3
   constraints:
@@ -76,6 +83,9 @@ spec:
     # PM ruling, 2026-12-26: before any more golden cards are imported.
     - kind: TaskRef
       name: v1-e09-t66-no-golden-cite-carries-a-cutters-mark
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

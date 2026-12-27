@@ -69,13 +69,15 @@ repository. The deploy script pushes the image, and a second apply creates the f
 
 `WT` is a checkout of `dev` with `v1-e42-t08` merged, and with the `owner.auto.tfvars` of the checkout
 that last applied dev ([how to copy it](evidence-search.md#before-you-start)).
+It may be on no branch, as a worktree kept for deploys is, so the blocks move it to `origin/dev`'s newest
+commit instead of pulling.
 
 **Operator command** (expected runtime ~1 min)
 Where: your Mac
 ```bash
 WT=/path/to/your/dev/checkout
 cd "$WT"
-git pull --ff-only
+git fetch origin dev --quiet && git switch --quiet --detach origin/dev && git log --oneline -1
 test -f infrastructure/envs/dev/tub_cut.tf && echo "ok: $(git branch --show-current) at $(git rev-parse --short HEAD)" || echo "STOP: this checkout does not hold v1-e42-t08"
 aws sso login --sso-session debate
 aws sts get-caller-identity --profile debate-admin --query Arn --output text
@@ -644,7 +646,7 @@ cutting_access_apply() (
 Where: `$WT`, not on a Wednesday
 ```bash
 cd "$WT"
-git pull --ff-only
+git fetch origin dev --quiet && git switch --quiet --detach origin/dev && git log --oneline -1
 aws sso login --sso-session debate
 cutting_access_plan dev
 ```
@@ -867,10 +869,10 @@ student_delete_apply() (
 ### The plan
 
 **Operator command** (expected runtime ~1 min; changes nothing)
-Where: `$WT`, on `dev`, not on a Wednesday
+Where: `$WT`, not on a Wednesday
 ```bash
 cd "$WT"
-git pull --ff-only
+git fetch origin dev --quiet && git switch --quiet --detach origin/dev && git log --oneline -1
 aws sso login --sso-session debate
 student_delete_plan
 ```
@@ -1142,5 +1144,21 @@ commits the worker and the tub run, and the trial cut's cost, its `THERE:` line 
 | Read-back, as `TubAccounts` | `OK: the switch may be read`, `OK: a job's record is refused` |
 | The switch | `Cutting is off in dev.` Nobody is in the `card-cutting` group |
 
-**Prod is not applied yet.** It waits for the promotion that carries `v1-e42-t09`, and is done before prod's
+**Prod is not applied yet.** The promotion of 2026-12-26 carries `v1-e42-t09`, and the apply is done before prod's
 worker is deployed for `v1-e42-t11`.
+
+**`v1-e42-t04`, dev, 2026-12-26.** The PM read the full plan before the apply.
+
+| What | Outcome |
+|---|---|
+| Plan | `Plan: 0 to add, 2 to change, 0 to destroy.`, the two changes expected and no other |
+| Apply | `0 added, 2 changed, 0 destroyed`, and the saved plan deleted |
+| The roles | 16 `ok` lines of 16 |
+| The worker and the tub | Both deployed from `52d162c9` |
+| The trial cut | One cut by the coach, under the $0.75 a cut may cost. It reached a finished card on its page |
+| Stored, before the delete | Not checked: the coach had already deleted the card. The PM accepted the page that showed it |
+| Gone, after the delete | No job is left in the table and no file under `jobs/` in the bucket |
+| The switch | `Cutting is off in dev.` |
+
+**The card was bad.** The article's page embeds its text as a PDF, and the card held only the website's own words.
+`v1-e09-t70` refuses such a page, and no student gets cutting before it.

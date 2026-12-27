@@ -51,6 +51,10 @@ spec:
     estimate is under $1 for the test, and about $0.50 for one LD report and $1.15 for one
     policy report on Sonnet 4.6; the proposal replaces it with measured figures. If neither
     model passes, nothing ships and the fixed line stays.
+    **A comment to correct on the way** (PM, 2026-12-26). In `landscape_scan.py`, v1-e32-t69's
+    comment says a hit in a "What it argues" line is answered by rewording the description. The
+    coach may also read the hit and accept it, as with any other. This task changes that file
+    for the summaries, so it corrects the comment.
   priority: 2
   constraints:
     packages:
@@ -75,6 +79,10 @@ spec:
   context:
     - kind: TaskRef
       name: v1-e32-t69-a-report-says-what-each-position-argues
+      relation: dependsOn
+    # PM amendment, 2026-12-26: the pages a summary adds text to are nearly at their budget.
+    - kind: TaskRef
+      name: v1-e32-t71-position-pages-stay-inside-the-page-budget
       relation: dependsOn
     - kind: TaskRef
       name: v1-e32-t11-negative-analytic-texts

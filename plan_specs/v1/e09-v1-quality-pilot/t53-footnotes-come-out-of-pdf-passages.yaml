@@ -52,6 +52,12 @@ spec:
     **v1-e09-t21** changes how web pages are extracted. This task changes PDFs only, so neither
     waits for the other; whichever is second syncs with the first where both touch shared code.
     Before the report and after any sync, run the affected set once, as CLAUDE.md says.
+    (PM amendment, 2026-12-26.) **Lost spaces, too.** On one PDF the coach cut that day, the
+    passage came out with the spaces between many words gone, so whole lines read as one word.
+    The proposal says how often that happens in the stored PDFs, why, and whether the page's own
+    word positions can put the spaces back. No letter changes, and a space is put back only
+    where the page shows a gap. If it is a large change, the proposal says so and it becomes a
+    task of its own.
   priority: 2
   constraints:
     packages:

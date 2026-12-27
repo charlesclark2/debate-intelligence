@@ -50,10 +50,11 @@ spec:
     (PM amendment 2026-12-26.) **A card made longer has no omission mark.**
     `import_golden_card.py repair` puts an omission mark before text it adds, which is wrong for
     `ld-017`, whose new end follows straight on. The approved-repairs file gains one small key
-    for an unbroken extension. The script takes it only when the added text directly follows, or
-    directly comes before, the card's own text on the saved page, with nothing between them, and
-    otherwise refuses the repair. No card gains an omission mark in this version. The key has
-    its own test, shown failing first.
+    for an unbroken extension. It adds words only after a card: the script takes it when the
+    added text directly follows the card's own text on the saved page, with nothing between
+    them, and otherwise refuses the repair. No repair adds words before a card, so that is
+    refused too (PM ruling 2026-12-26). No card gains an omission mark in this version. The key
+    has its own test, shown failing first.
     (PM ruling 2026-12-26.) **A key removes website text that was pasted into a card.** It takes
     the exact lines to remove, named one by one, and never finds them by a pattern. It removes
     website text only: captions, ads, share or sign-up lines, related links, headings of other
@@ -99,18 +100,21 @@ spec:
     $1.80, and prod's baseline costs about the same again. The report lists the cards, the
     expected cost and the budget guard's worst case. The PM approves the cap, and the coach then
     records it.
-    (PM ruling 2026-12-26.) **Version 3 has 42 cases,** 27 on dev and 15 held-out. Eleven are
-    new, each confirmed as the coach's own cut and name-reviewed by the coach, with the split
-    committed before any score. One kritik card is in each split.
+    (PM ruling 2026-12-26.) **Version 3 has 41 cases,** 27 on dev and 14 held-out. Ten are new,
+    each confirmed as the coach's own cut and name-reviewed by the coach, with the split
+    committed before any score. **`ld-025` was an eleventh and is out** (the coach, 2026-12-26):
+    it joins two passages and leaves out article text between them, which no card may do. It was
+    the only held-out kritik, so the one kritik left, `ld-020`, is on dev. No card moves to take
+    its place.
     **What is recorded, three samples each.** Prod's state (card.select 1.1.0, card.markup
-    2.0.0) on all 42 cases, at most $2.00 a sample. Dev's state (card.select 1.4.0, card.markup
+    2.0.0) on every case, at most $2.00 a sample. Dev's state (card.select 1.4.0, card.markup
     2.2.0, whole sentences) **on the dev split only,** at most $1.60 a sample: v1-e09-t63 has
-    one look at held-out for that state, and it stays unused. The six reports are committed
-    here, and the report proposes version 3's event floors for v1-e09-t67. Prod's cards that did
-    not change hold one saved answer in all three samples, so those samples are never averaged
-    together.
-    **When this merges.** Not before v1-e09-t58's six answers are recorded, since they are asked
-    on version 2. And not before a promotion has carried v1-e09-t55's pin to main, because the
+    one look at held-out for that state, and it stays unused. Prod's samples were recorded with
+    `ld-025` in the set. Its answers are left out and the reports are made again from the saved
+    ones, at no cost. The six reports are committed here, and the report proposes version 3's
+    event floors for v1-e09-t67. Prod's cards that did not change hold one saved answer in all
+    three samples, so those samples are never averaged together.
+    **When this merges.** After v1-e09-t58, whose six answers were asked on version 2. And not before a promotion has carried v1-e09-t55's pin to main, because the
     gate cannot compare that pin once the set on dev is version 3 (v1-e09-t67). This branch also
     changes three cards and the importer that v1-e09-t66 changed on dev, so its sync keeps dev's
     cites and dev's wider rule for a cutter's mark.

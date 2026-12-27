@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author` |
-| Session status | PARTIAL. Parts 1 and 2 are built. Waiting for the operator's recording of three model answers. |
+| Session status | COMPLETE. Parts 1 and 2 are built and the three model answers are recorded. Part 3 is `v1-e09-t80`. |
 
 ## Summary
 
@@ -14,13 +14,13 @@
 have one after part 1, and 109 after part 2. The five wrong authors are gone, and each of the five pages is now cited to its own authors. No
 author of the 43 cards changes before the model step. Exactly three requests change: `ld-006`, `policy-005` and `case-02`.
 
-**What is left is the recording:** three calls, about $0.02, stopped at $0.10. The block is under "Operator follow-ups". Until it is run, the
-final cites of those three cards cannot be stated, so ac5 is NOT RUN and the goal stays InProgress.
+**The recording is done and no card's author got worse.** The operator ran it on 2026-12-27: three calls, $0.0089. Every score of the 30 golden cards
+is the same as in the last report, author 0.956 and 0.856 overall, and every integrity count is 0. The second set stays at 0.931.
 
 **Part 1 is committed first and is complete by itself** (`a695286`), so it can merge alone. Both parts are ready, so they go in one pull
 request, as ruled. Part 3 and ac4 are moved to a later task. The proposal the PM ruled on is this file at `8f3189d`.
 
-No model call and no live request was made.
+This session made no model call and no live request.
 
 ## What was built
 
@@ -67,7 +67,14 @@ has to stand in the article's own column. No stored page changes by it.
 **The six pages:** they are five, since the sixth card is a second cut of `01MATA3338QC02FWY7WV5WQCQY`. Their stored copies were read again with the
 built code. A wrong name was in all five requests to `cite.choose` before, and is in none now, as candidate or as excerpt. None is an author.
 
-**The 43 cards:** 0 authors changed before the model step. The other 40 replay to the same cite.
+**The 43 cards:** 0 authors changed before the model step, and exactly three requests changed. After the recording:
+
+| Card | Author score | Verified | Final cite against the one before |
+|---|---|---|---|
+| `ld-006` | 1.000 | No, as before | The credential has the same words in another order. Its score is the same |
+| `policy-005` | 1.000 | Yes, as before | The same |
+| `case-02` | 1.000 | Yes, as before | The same |
+| The other 40 | As before | As before | The same |
 
 **Dates:** no stored page took its date from another article's entry, so no date changes.
 
@@ -106,31 +113,14 @@ built code. A wrong name was in all five requests to `cite.choose` before, and i
 | ac2 | PASS | `test_where_an_authors_name_stands.py`. On the old harvester 22 of its 27 cases failed, each at its own assertion. The other five are names that have to stay |
 | ac3 | PASS | `test_own_citation.py`, and one test through the citation service |
 | ac4 | MOVED | To a later task, by the PM's ruling of 2026-12-27 |
-| ac5 | NOT RUN | The five wrong authors are gone and no author changes before the model step. The three final cites need the recording |
+| ac5 | PASS | The recording ended in `SUCCESS: 3 call(s), $0.0089`. Replayed again by this session with no model: all 43 cards have an answer, no author changed, and integrity is 0. The five wrong authors are gone |
 | Node: names from elsewhere checks pass | PASS | `pytest packages/debate_core/tests -k "author or byline or cite"`: 1,641 passed and 1 failed, 102 s. The failure is a 5-second timing test on a busy machine; see Checks |
 
 ## Operator follow-ups
 
-**Record three model answers** (about 1 minute, about $0.02, stopped at $0.10). Use a new terminal window on the Mac. It signs in, replays all 43
-cards free, and makes no call if any card but these three needs an answer. It prints each case's id, the calls and the cost.
+None. The recording ran on 2026-12-27, with `python -m tests.evals.cites.record_changed_cites ld-006 policy-005 case-02 --max-cost 0.10`, and ended in:
 
-```zsh
-if ! cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author; then
-  echo "STOP: the worktree is not there; no call was made"
-elif env | grep -q '^DEBATE_'; then
-  echo "STOP: a DEBATE_ variable is set in this window; open a new one"
-elif ! aws sso login --sso-session debate; then
-  echo "STOP: the AWS sign-in failed; no call was made"
-else
-  uv run --frozen python -m tests.evals.cites.record_changed_cites ld-006 policy-005 case-02 --max-cost 0.10 || [ $? -eq 3 ] || echo "STOP: the command broke off; send back everything it printed"
-fi
-```
-
-**Success** is a last line that starts `SUCCESS: 3 call(s)`. The number can be up to 6, when the model's first answer to a card has to be
-repaired. Anything else ends in a line that starts `STOP:`. Send back everything it printed, either way.
-
-After it, this session checks the integrity counts, commits the new score report in `tests/evals/baselines/cites`, and closes ac5. If a card's
-author got worse, it stops and tells the PM.
+`SUCCESS: 3 call(s), $0.0089, 3 changed case(s): case-02, ld-006, policy-005`
 
 ## Checks
 
@@ -165,6 +155,7 @@ from the title to be unverified. One passes a new field.
   `person_names.py`; changed `citation_harvest.py`, `author_line.py`, `author_notes.py` and `own_statement.py`.
 * `packages/debate_core/tests`: two new test files, four changed.
 * `tests/evals/cites`: `record_changed_cites.py` and its test.
+* `tests/evals/baselines/cites/cite.choose-1.1.0-where-a-name-stands__all.json`: the golden cards' new score report.
 * `docs/data/cite-accuracy.md`, this task's spec and this report.
 
 ## Deviations from the spec
@@ -175,7 +166,7 @@ from the title to be unverified. One passes a new field.
 
 ## Decisions and assumptions
 
-* The goal stays InProgress until the recording is checked.
+* The goal is Succeeded. ac4 is the one criterion not met here, and by the PM's ruling it is not a condition of this task.
 * The recorded answers stay on the operator's machine, as before.
 * `v1-e09-t70` is running beside this one. dev has moved since this branch started and still merges without a conflict. Whichever finishes second
   syncs first.

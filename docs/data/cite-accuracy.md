@@ -550,5 +550,7 @@ Metadata and the author line under the title count as they did.
 | Where a name counts | 103: five wrong authors removed, and two right ones no longer verified | 0 |
 | The "how to cite" line too | 109: the five pages get their own authors, and so does one more | 0 |
 
-`cite.choose` stays at 1.1.0. Three cards' requests changed, ld-006, policy-005 and case-02, so their answers are recorded again with
-`python -m tests.evals.cites.record_changed_cites`.
+`cite.choose` stays at 1.1.0. Three cards' requests changed, ld-006, policy-005 and case-02, so the operator recorded their answers again
+on 2026-12-27, with `python -m tests.evals.cites.record_changed_cites`. **Every field of all 30 golden cards scores as it did for `v1-e09-t59`:** 0.856,
+author 0.956, integrity 0. The second set stays at 0.931. The report is
+`tests/evals/baselines/cites/cite.choose-1.1.0-where-a-name-stands__all.json`.

@@ -135,7 +135,7 @@ plus the whole answer allowance of 16,384 tokens.
 * The answer allowance alone is $0.164 a call on Sonnet 5.5 or 5.6. As a job's first call, an article of up to about
   293 KB fits. On Sonnet 4.6 it is about 168 KB.
 * `card.select` sends the whole article. `card.markup` sends the chosen passage, and `card.mark_again` sends markup's
-  request again, so both are far smaller.
+  request again, so both are far smaller. A repair costs about what its first call did, because it sends that text again.
 * Six calls at their worst case would pass $0.75 on the allowance alone ($0.98). They do not, because the guard counts
   what earlier calls really cost. A late repair or second question can still be refused. A refused second question keeps
   the first card.
@@ -236,7 +236,8 @@ I built one with the installed SDK (`anthropic` 2.20.0) against a stand-in trans
 
 **What fills the user message:** `card.select` sends the research need, the numbered article and the card type.
 `card.markup` sends the need, the tag and the chosen passages. `card.mark_again` sends markup's request again. A repair
-adds the unusable answer and what was wrong with it.
+sends the first call's request again, with the prompt's name, the answer's schema and a list of what was wrong. It never
+sends the unusable answer.
 
 **What is not there:** a username, an account id, a school or team code, the job's id, the topic, the link, `metadata`, a
 user id, a workspace id or a feedback call.

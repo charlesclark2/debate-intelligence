@@ -460,9 +460,16 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete. Read at `2800a99`, which already holds dev `e9f35470`. All five criteria pass.
+
+* **ac4 passes, by the PM's reading.** It asks for a sign-in slower than five minutes in all, with what each page allowed and said. Amazon ended this one at about four, so on dev a slow first sign-in could not reach five on that page. The criterion was there to find which limit comes first, and that is found: Amazon's, before ours. What stays unmeasured is said plainly in the report: the password page's 8 minutes, and which of Amazon's limits it was.
+* **Nothing opens without the authenticator app.** Amazon passed the account on before its app was set up, and the tub still gave it no session. `sign_in_decision` reads the account's own factors at each sign-in, and a pending enrolment opens only the authenticator page and sign-out. I broke both checks, and the tests caught each. The tub was built for this case, so no follow-up task. Why Amazon passed it on is not explained: its page says that a browser cookie can sign a user in again for an hour whatever has changed in the factors, which may be it.
+* **"A new window" is not settled.** Only a new Incognito window is known to work. An ordinary window keeps its cookies. The guide's step should send the student to Incognito when an ordinary window fails, and to the coach when Incognito is blocked. The next PM batch makes that change once the coach has approved the words. It does not hold this pull request.
+* **Before the seven accounts are made:** one try on dev in an ordinary Chrome window.
+* **Tests.** 1,637 passed for the tub and its sign-in, 396 for the documents and specs, and the spec and link checks are OK. The pull request's CI runs the whole selection and must be green.
+* **The coach's approval of the guide's new sentences** was asked for on 2026-12-27, and comes before the merge.

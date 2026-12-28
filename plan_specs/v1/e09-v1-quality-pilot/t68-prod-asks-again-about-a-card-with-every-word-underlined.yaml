@@ -148,7 +148,7 @@ spec:
         The report shows that the second question stays inside a cut's $0.75 or is skipped,
         with version 3's dearest card.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

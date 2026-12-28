@@ -592,9 +592,32 @@ None. The two facts in the spec that measurement did not support, LD's gaps and 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, and complete, as a recorded miss. Read at 3516f00 and tried joined with dev at 70e5e39.
+
+**The four questions**
+
+1. **Closed as a miss: yes.** The rule needed 6 of 7 and got 5. No limit moves. The result says nothing about whether the second cards beat the first ones, as the report says. I will not file a second try now.
+2. **ac5 is PASS.** The spec reads ac5 for stage 3, and stage 3 comes only after a pass. The step is not ruled in for prod, and prod and the cut worker refuse the setting. The Goal stays Succeeded.
+3. **The coach's notes stay.** The coach asked for them, which changes my "counts only" for these notes and nothing else. I read each one: none gives a need, topic, title, author, source or link.
+4. **No new task for either note.** Card 3: the report puts the bare cite down to the test tool. That is not the cause. The coach's own real cut of this need, made with dev's `cut`, has the same bare cite, so no further cut is needed to find out. The page gives no author or title in its metadata, and v1-e09-t72 already covers such pages in its part 4. The cite is marked unverified, as it should be. Card 5 is about underlining, and joins the evidence for the next card.markup work.
+
+**What I checked**
+
+* **The rule came first.** `far_passages_rule.py` was committed once, at d779013 (2:18pm), before stage 2's block was handed over (2:47pm), and has not changed since. The order of the real cuts was in stage 1's report (1:51pm).
+* **Dev's nine conditions:** I ran the committed rule on the three committed reports, and all nine hold with the figures in the table. The coach's answers are outside the repository, so conditions 10 to 14 rest on the session's reading and the coach's own message.
+* **Tests, joined with dev:** 1,233 in the packages and 1,501 in the card evaluation, specs and documents pass. The spec check passes.
+* **Six faults planted, all caught:** prod accepting the setting, the worker allowing it, a refused question losing the first cut, a distance of 3,000, a passage from elsewhere kept, and two passages kept.
+* **Privacy:** no need, title, source, link or card text in the diff or the commit messages.
+
+**A step was skipped.** Stage 1's block was to stop for the PM before it was run. I have no record that it reached me, and the report names no approval, only that the operator ran it. Stage 2 followed from the ruling itself, because stage 1 passed its count, so it needed no second go. No harm came of it: the block matches the ruling, and its cap held at $3.64 of $4.00. Next time, the report says who cleared a recording.
+
+**Cost.** The session gives $4.87 in all, so stage 2 cost about $1.23. The report itself gives only stage 1's figure. The caps were $4.00, $1.00 a sample and $2.00.
+
+**What stage 1 means.** Prod's version joined passages over 5,000 characters apart in 11 of 50 real cuts, about one in five (13% to 35% at 95% confidence). Most of these needs are framework arguments on long articles, so the share may differ for other cards. The golden set shows it in 1 of 27 dev cards and in no LD card, so it understates the fault. The counts are not split by event. A student's page warns that such a card is long, but not that it joins two distant parts.
+
+**Left to the pull request's CI:** the affected set, `tests/smoke` and `bucket_mode`. The branch must hold dev's 70e5e39 first, because without it the last CI job fails when a pull request chooses this many tests.

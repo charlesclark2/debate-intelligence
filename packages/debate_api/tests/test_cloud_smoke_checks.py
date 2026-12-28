@@ -62,7 +62,9 @@ def checks_client(world: Any, edge: Edge = as_deployed) -> httpx.Client:
     def through_cloudfront(request: httpx.Request) -> httpx.Response:
         digest = hashlib.sha256(request.content).hexdigest()
         if request.method != "GET" and request.headers.get("x-amz-content-sha256") != digest:
-            return httpx.Response(403, headers={"content-security-policy": csp}, json={"Message": "Forbidden"})
+            return httpx.Response(
+                403, headers={"content-security-policy": csp}, json={"Message": "Forbidden"}
+            )
         answered = app.request(
             request.method, str(request.url), headers=request.headers, content=request.content
         )
@@ -324,7 +326,11 @@ def posts_without_their_digest(request: httpx.Request, forward: Forward) -> http
         (a_card_file_open_without_a_session, "a cut job's pages", "/card.docx: 200"),
         (the_job_in_the_sign_in_address, "a cut job's pages", "/copy: the answer names the job"),
         (the_job_in_the_redirects_body, "a cut job's pages", "the answer names the job"),
-        (a_badly_formed_job_sent_elsewhere, "a cut job's pages", "tells a badly formed id from a made-up one"),
+        (
+            a_badly_formed_job_sent_elsewhere,
+            "a cut job's pages",
+            "tells a badly formed id from a made-up one",
+        ),
         (a_cut_started_without_a_session, "starting and deleting", "POST /cut: 202"),
         (a_delete_that_says_there_is_no_such_job, "starting and deleting", "/delete: 404"),
         (a_delete_that_names_a_badly_formed_job, "starting and deleting", "not a job id"),

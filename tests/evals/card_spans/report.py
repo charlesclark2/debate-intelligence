@@ -100,6 +100,9 @@ class CardResult:
     """The card was delivered with every word underlined, in a run that checks (v1-e09-t58)."""
     whole_sentences_left_off: bool = False
     """Growing to whole sentences was left off the card, which it would have filled (v1-e09-t58)."""
+    second_selection: str | None = None
+    """What became of the question asked because the passages lay far apart (`SecondSelection`, v1-e09-t73);
+    None for a card not asked about."""
 
 
 @dataclass(frozen=True)
@@ -152,6 +155,9 @@ class RunInfo:
     checks_every_word: bool = False
     """Whether a card with every word underlined was asked about again (v1-e09-t58); a run that asked
     nothing has no `every_word_underlined` key."""
+    far_passages: str | None = None
+    """The revision of the rule for far-apart passages a run that asks about them used (v1-e09-t73); a run
+    that asks nothing has no such key."""
     only_cards: Sequence[str] = ()
     """The only cards the run cut, by the ids it was given (v1-e09-t58); a run of a whole split has no such
     key."""
@@ -252,6 +258,7 @@ def _row(result: CardResult) -> dict[str, Any]:
         "cost_usd": result.cost_usd,
         **shortened_in_a_row(result.explanations_shortened),
         **_every_word_in_a_row(result),
+        **({} if result.second_selection is None else {"second_selection": result.second_selection}),
     }
 
 
@@ -275,6 +282,15 @@ def _every_word_in_a_run(results: Sequence[CardResult]) -> dict[str, Any]:
             "delivered": sum(result.every_word_underlined for result in results),
         }
     }
+
+
+def _far_passages_in_a_run(rule: str | None, results: Sequence[CardResult]) -> dict[str, Any]:
+    """What a run that asks about far-apart passages says of it: the rule, how often, and what was kept."""
+    if rule is None:
+        return {}
+    asked = [result.second_selection for result in results if result.second_selection is not None]
+    became = {outcome: asked.count(outcome) for outcome in sorted(set(asked))}
+    return {"far_passages": {"rule": rule, "asked": len(asked), "second_selections": became}}
 
 
 def shortened_in_a_row(count: int) -> dict[str, int]:
@@ -367,6 +383,7 @@ def build_report(results: Sequence[CardResult], run: RunInfo) -> dict[str, Any]:
                 run.long_explanations, sum(result.explanations_shortened for result in results)
             ),
             **(_every_word_in_a_run(results) if run.checks_every_word else {}),
+            **_far_passages_in_a_run(run.far_passages, results),
             **({"only_cards": sorted(run.only_cards)} if run.only_cards else {}),
         },
         "prompts": [dict(prompt) for prompt in run.prompts],
@@ -405,7 +422,14 @@ def exit_status(report: Mapping[str, Any]) -> int:
     return 1 if report["unsupported_text_rate"] > 0 or report["unsupported"]["cards"] > 0 else 0
 
 
-STEM_PROMPT_IDS: Final = ("card.select", "card.extend", "card.trim", "card.markup", "card.mark_again")
+STEM_PROMPT_IDS: Final = (
+    "card.select",
+    "card.select_again",
+    "card.extend",
+    "card.trim",
+    "card.markup",
+    "card.mark_again",
+)
 """The prompts a report's file name carries, those its run used. The report's `prompts` also names
 `model.repair` (v1-e09-t09), which the name leaves out, so a round's report is named as its cassette root
 is."""
@@ -505,6 +529,19 @@ def _asked_again(run: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _far_apart(run: Mapping[str, Any]) -> list[str]:
+    """For a run that asks about far-apart passages, a paragraph of its counts (v1-e09-t73)."""
+    checked = run.get("far_passages")
+    if checked is None:
+        return []
+    each = ", ".join(f"{name} {count}" for name, count in checked["second_selections"].items())
+    return [
+        f"Passages far apart: asked for one passage {checked['asked']}{f' ({each})' if each else ''} "
+        f"(rule revision {checked['rule']}).",
+        "",
+    ]
+
+
 def _own_routes(report: Mapping[str, Any]) -> str:
     """The card prompts sent on routes of their own (v1-e09-t12), as sentences; "" for none."""
     sentences = []
@@ -556,6 +593,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         *_replayed(run),
         *_shortened(run),
         *_asked_again(run),
+        *_far_apart(run),
         f"unsupported_text_rate: {_rate(report['unsupported_text_rate'])} ({unsupported['cards']} of "
         f"{unsupported['cards_with_evidence']} cards with evidence; {unsupported['characters']} of "
         f"{unsupported['evidence_characters']} evidence characters)",

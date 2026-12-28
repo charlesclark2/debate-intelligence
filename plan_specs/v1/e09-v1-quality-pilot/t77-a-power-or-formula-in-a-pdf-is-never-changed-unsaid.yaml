@@ -47,6 +47,9 @@ spec:
     the same PDF reader and needs the same type sizes for footnotes, so the two are not built at
     the same time, and this one goes first if both are ruled on. **v1-e42-t06 does not wait for
     this:** a card from a PDF already tells the student to check it against the article.
+    **v1-e41-t45 moves the PDF library to pypdf 7.4.2** (2026-12-27), and it changes where
+    spaces fall. The proposal checks the cause above again on that version before it relies on
+    it.
   priority: 2
   constraints:
     packages:

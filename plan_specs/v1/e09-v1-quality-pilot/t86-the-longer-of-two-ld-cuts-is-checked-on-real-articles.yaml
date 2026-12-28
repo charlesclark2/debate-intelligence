@@ -1,0 +1,140 @@
+# TASK v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles - On LD, the longer of prod's cut and dev's cut is checked on real articles that nobody has scored
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "On LD, the longer of prod's cut and dev's cut is checked on real articles that nobody has scored"
+spec:
+  # Filed by the PM, 2026-12-27, in place of v1-e09-t85's paid reader.
+  description: >-
+    **Stop at a proposal; the PM rules before any code or recording.** On the ten LD dev cards,
+    taking the longer of prod's cut and dev's gives selection F1 0.901, against 0.793 for prod's
+    version and 0.718 for dev's typed one. It needs no reader. **The rule was found on those
+    same cards, so it is a guess.** Without its two best cards it gains only 0.018 over prod's
+    version. This task tries it on real articles that nobody has scored.
+    **First, for free: how many LD cuts are joined.** The session counts, in stage 1's saved
+    answers, how many of the LD needs have more than 5,000 characters in their largest single
+    gap. It reports counts only. One is already known to. ld-017 is the rule's biggest gain, and
+    its saved answer joins passages too, but its largest gap is 3,407 characters (v1-e09-t73's
+    report). So the guard below keeps that good cut.
+    **The guard against bad joins.** The rule takes the longer cut, except where prod's cut has
+    a largest single gap over 5,000 characters, the line v1-e09-t73 uses. There it takes dev's.
+    The proposal says what the rule does where dev's cut has such a gap too. No code shortens a
+    cut or leaves text out of one.
+    **The needs.** The LD needs from stage 1 of v1-e09-t73, whose answers from prod's version
+    are kept, and the coach's own LD test cuts on the dev site. That is about nine. The answers
+    are outside the repository, for 50 of its 51 needs. The session first checks that each LD
+    need has one. A need that is in both counts once, and an article in the golden set is left
+    out. Prod's version is not asked again.
+    **The one recording.** Dev's typed version of card.select, 1.4.0, is asked once for each of
+    these needs, with the card's type and no underlining. **The cap is $0.50** unless the
+    proposal shows from the articles' lengths that it needs more, and then the PM rules on the
+    figure. The operator records.
+    **Who reads what.** Code applies the rule. **Where it takes prod's cut, nothing would change
+    for a student, so nobody reads it.** Where it takes dev's, for its length or by the guard,
+    the coach reads both cuts, unlabeled and in mixed order, and says which one is better for
+    the sentence asked for. That is about three minutes a card, which is an estimate. Length may
+    show which cut is which, and the report says so.
+    **The stop rules are committed before the recording.** The rule is dropped if either of
+    these holds. **(1)** It takes dev's cut on fewer than three needs, because it would then
+    rarely act. **(2)** The coach prefers prod's cut on half or more of the ones read.
+    **What a pass means.** About nine needs cannot prove a gain. A pass lets the PM consider
+    building the rule, with this guard, a card type for each cut and a gate that can judge two
+    versions together. **No held-out card is opened for this rule,** here or as its next step,
+    until the PM rules on that apart. The report also says what the rule adds to a card's cost,
+    and that such a cut would use both Amazon and Anthropic. Both calls only choose the passage.
+    **When.** After the tasks queued for the debaters (v1-e42-t15, v1-e09-t82, v1-e39-t41,
+    v1-e42-t19 and v1-e42-t11), and ahead of v1-e42-t18 and E43's builds. It needs only stage 1
+    of v1-e09-t73, so the PM may start it once those answers are saved, with `--force` if that
+    task is still open. If they don't exist, it does not start.
+    (PM ruling on the proposal, 2026-12-27.) **Closed at the proposal, with nothing built or
+    recorded.** The longer cut on LD is untested on real articles, and did not fail. **Two facts
+    above are corrected:** there are six LD needs and not about nine, because the coach's three
+    cuts on the dev site are of articles already among the six. And three of prod's six saved
+    cuts for them have a largest single gap over 5,000 characters, not one.
+  priority: 2
+  constraints:
+    packages:
+      - config
+      - scripts
+      - tests/scripts
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "Code or a recording before the PM's ruling on the proposal"
+      - "A need, title, source, link or any text of an article or a cut in the repository, a commit or a pull request"
+      - "A held-out card read, scored or recorded"
+      - "A second reader or any model that chooses between the two cuts"
+      - "The version behind a cut shown to the coach before the coach has answered"
+      - "A stop rule changed after the recording, or a second recording"
+      - "Text left out between a cut's first and last words, or a length limit on a card"
+      - "The rule used in `cut`, `find`, prod or the web"
+      - "A live model call by a session (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t73-passages-far-apart-are-asked-for-once-more
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the number of LD needs, how many of prod's saved cuts for them have a
+        gap over 5,000 characters, what the rule does where dev's cut has one, the cost by the
+        budget guard, how the pairs are shown, and the stop rules, and the PM rules before any
+        code or recording.
+    - id: ac2
+      description: >-
+        The stop rules are committed as code before the recording. A test shows that the longer
+        cut is taken, that dev's is taken where prod's has a gap over 5,000 characters, and that
+        no cut is changed.
+    - id: ac3
+      description: >-
+        The recording is made once under its cap (operator), and the coach reads only the pairs
+        where the rule takes dev's cut, unlabeled and in mixed order (coach).
+    - id: ac4
+      description: >-
+        The result is in docs/data as counts only, read once against the rules, a miss included.
+        No version, route or setting that `cut`, `find` or the web's worker uses changes, by
+        test.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A small check on real LD needs says whether taking the longer of two cuts is worth building.
+  goalRef:
+    name: v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles
+  graph:
+    nodes:
+      - id: the-longer-ld-cut-on-real-articles
+        kind: Task
+        name: The longer LD cut on real articles
+        description: >-
+          A small check on real LD needs says whether taking the longer of two cuts is worth
+          building.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The longer LD cut on real articles checks pass
+            command: uv
+            args: [run, pytest, tests/evals, tests/scripts, -k, card_span or longer]
+status:
+  phase: Pending

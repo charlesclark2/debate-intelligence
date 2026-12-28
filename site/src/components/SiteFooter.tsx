@@ -30,7 +30,7 @@ import type { NavigationItem } from './SiteNav'
  * utility navigation on purpose: that list is the published pages of this site, and the Instagram
  * link leaves it.
  *
- * Beside it, in a build whose SITE_DEBATER_LOGIN is on, is the Debater login link to the tub
+ * Beside it, in a build that has it (src/lib/feature-flags.ts), is the Debater login link to the tub
  * (v1-e37-t19). It is an ordinary anchor and nothing else: following it is the only way a visitor
  * reaches the tub, and no page of this site asks the tub for anything. It opens in the same tab, and
  * `noreferrer` keeps the page a visitor came from out of the request, as for the Instagram link.
@@ -43,7 +43,7 @@ export function SiteFooter({
   utilityLinks,
   wordmark,
 }: {
-  /** The link to the tub, or null in a build without it, which is the default. */
+  /** The link to the tub, or null in a build without it. */
   debaterLogin?: DebaterLoginLink | null
   instagram: InstagramLinkSettings
   navigationLabel: string

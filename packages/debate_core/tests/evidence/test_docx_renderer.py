@@ -803,6 +803,26 @@ def test_a_field_the_student_cleared_is_marked_cleared_not_unverified() -> None:
     assert "unverified]" not in cite.text
 
 
+def test_a_card_whose_cite_is_not_marked_differs_in_its_cite_alone() -> None:
+    """Its banner, and the flags in the manifest the file carries, are what they were (`v1-e42-t11`)."""
+    card = unverified_cite(
+        authors=FULLY_VERIFIED_CITATION.authors.evolve(verified=False),
+        accessed_at=CitationField[datetime](),
+    ).evolve(verification_status=VerificationStatus.UNVERIFIED)
+    marked, unmarked = (
+        render(CardToRender(card, HAND_CITE, ("CITATION_UNVERIFIED",), marks_cite=marks))
+        for marks in (True, False)
+    )
+
+    with_marks, without = read_paragraphs(marked), read_paragraphs(unmarked)
+    assert with_marks[2].text == HAND_CITE.full_cite + " [author unverified]"
+    assert without[2].text == HAND_CITE.full_cite
+    assert without[2].runs == with_marks[2].runs[:-1]
+    assert "UNVERIFIED — not a finished card: CITATION_UNVERIFIED" in without[1].text
+    assert [*without[:2], *without[3:]] == [*with_marks[:2], *with_marks[3:]]
+    assert custom_xml_items(unmarked) == custom_xml_items(marked)
+
+
 def test_a_fully_verified_cite_has_no_unverified_mark(news: tuple[Card, CardManifest]) -> None:
     card, manifest = news
 

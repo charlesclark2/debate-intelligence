@@ -18,6 +18,11 @@ A selector built to ask again asks `card.mark_again` once when an accepted marku
 the cut (v1-e09-t58, :meth:`CardSelector.mark_up_measured`). No card is refused, shortened or stripped of
 underlining for it.
 
+One built to select again asks `card.select_again` once when an accepted selection's passages lie far
+apart (v1-e09-t73, :mod:`debate_core.evidence.far_passages`), before they are joined, so a cut is marked up
+once. The first selection is kept whole unless the second is better by that module's rule. No selector does
+it outside dev's setting and the evaluation.
+
 A repair resends the call's rendered prompt, numbered snapshot included, with the problems; the
 problems name fields, counts and offsets, never the answer's text (v1-e05-t05).
 
@@ -53,6 +58,7 @@ from debate_core.evidence.card_types import CardType
 from debate_core.evidence.cut_extension import extension_problems, lengthened, read_labels
 from debate_core.evidence.cut_trim import trim_problems, trimmed
 from debate_core.evidence.explanations import shorten_explanation
+from debate_core.evidence.far_passages import judge_second_selection, lie_far_apart
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup
 from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
@@ -61,6 +67,7 @@ from debate_core.evidence.selection_contract import (
     CARD_EXTEND_PROMPT_ID,
     CARD_MARK_AGAIN_PROMPT_ID,
     CARD_MARKUP_PROMPT_ID,
+    CARD_SELECT_AGAIN_PROMPT_ID,
     CARD_SELECT_PROMPT_ID,
     CARD_TRIM_PROMPT_ID,
     CardSelection,
@@ -71,8 +78,11 @@ from debate_core.evidence.selection_contract import (
     LabelledCutExtension,
     MarkedAgain,
     MarkupSuggestion,
+    NeedAlignment,
     SecondAnswer,
     SecondLook,
+    SecondSelection,
+    SelectedAgain,
     TrimLook,
 )
 from debate_core.evidence.selection_guard import (
@@ -211,17 +221,27 @@ passage, and `card.trim` only to one it named as several, so no cut is given bot
 its numbers. An earlier version looks at every cut and answers with two numbers."""
 
 SECOND_STEP_MAX_TOKENS: Final = 2048
-"""The output limit of a `card.trim` or a labelled `card.extend` call, and of its repair (the PM's rulings of
-2026-12-25 and 26).
+"""The output limit of a `card.trim`, a `card.select_again` or a labelled `card.extend` call, and of its
+repair (the PM's rulings of 2026-12-25, 26 and 27).
 
-An answer is a few labels and numbers. The route's own limit is eight times this, and the budget guard holds
-the whole of it against a cut's allowance before each call."""
+An answer is a few labels and numbers, or a selection: the longest saved one was 1,217 tokens.
+The route's own limit is eight times this, and the budget guard holds the whole of it against a cut's
+allowance before each call."""
 
 SELECTION_POLICY: Final = ValidationPolicy(fail_closed=True)
 """Selection and markup are evidence-integrity actions: they fail closed, always."""
 
 _LABELS_NAME_EVIDENCE: Final = "its labels"
 """How a problem tells a model that answers in labels to name evidence."""
+
+_NO_ANSWER: Final = (
+    BudgetExceededError,
+    UnpricedModelError,
+    UnreadableUsageLog,
+    ProviderError,
+    OutOfTimeError,
+)
+"""What a second question may be refused by and still leave the first answer to deliver."""
 
 SELECTION_TASK_CLASS: Final = TaskClass.COMPLEX_REASONING
 """The task class both prompts declare and are routed as."""
@@ -271,6 +291,7 @@ class CardSelector:
         trim_version: str | None = None,
         shortens_explanations: bool = True,
         mark_again_version: str | None = None,
+        select_again_version: str | None = None,
     ) -> None:
         """`select_version` selects a card whose type is not known; `typed_select_version`, when set, one of
         a type it guides (`v1-e09-t17`, the PM's ruling Q18 A, and `v1-e09-t34`): :func:`guided_card_types`
@@ -300,6 +321,10 @@ class CardSelector:
         accepted markup underlines every word, and leaves `whole_sentences` off for a card it would fill
         (v1-e09-t58). None, the default, asks, measures and leaves off nothing, at any `markup_version`.
 
+        `select_again_version`, when set, asks that version of `card.select_again` once about a selection
+        whose passages lie far apart, at any `card.select` version (v1-e09-t73). None, the default, asks
+        nothing. It is not measured beside a second look or a trim, so either with it raises `ValueError`.
+
         `shortens_explanations`, off, repairs an answer whose only fault is a long explanation, as every
         build before v1-e09-t62 did. The evaluation alone turns it off, to replay a report made then."""
         if (
@@ -318,6 +343,11 @@ class CardSelector:
             )
         if trim_version is not None and extend_version is not None:
             raise ValueError(f"a cut is given {CARD_EXTEND_PROMPT_ID} or {CARD_TRIM_PROMPT_ID}, not both")
+        if select_again_version is not None and (extend_version is not None or trim_version is not None):
+            raise ValueError(
+                f"a cut is given {CARD_SELECT_AGAIN_PROMPT_ID}, or {CARD_EXTEND_PROMPT_ID} or "
+                f"{CARD_TRIM_PROMPT_ID}, not both"
+            )
         if typed_select_version is not None and not takes_card_type(typed_select_version):
             raise ValueError(_reads_no_card_type(typed_select_version))
         rule = markup_sentence_rule(markup_version)
@@ -345,6 +375,7 @@ class CardSelector:
         self._whole_sentences = whole_sentences
         self._trim_version = trim_version
         self._mark_again_version = mark_again_version
+        self._select_again_version = select_again_version
         self._guided = (
             frozenset[CardType]()
             if typed_select_version is None
@@ -380,6 +411,10 @@ class CardSelector:
         :data:`EXTEND_LABELS_FROM_VERSION` (:meth:`_look_at_every_cut`), and from it on only one whose answer
         named one passage (:meth:`look_again`). With a trim version set, a cut whose answer named several
         passages is then trimmed at its ends (:meth:`_trim`).
+
+        With a select-again version set, an accepted answer whose passages lie far apart is asked about once
+        more before anything is joined (:meth:`_select_again`). One that says its evidence does not support
+        the need is not, since no card is made of it (v1-e09-t70).
         """
         numbered = NumberedSnapshot(loaded.normalized)
         words = SnapshotWords(loaded.normalized.text)
@@ -402,6 +437,17 @@ class CardSelector:
         selection = result.output
         if snaps_selection(version):
             selection = snap_selection(selection, numbered)
+        shortened_from, selected_again = result.explanation_shortened_from, None
+        if (
+            self._select_again_version is not None
+            and selection.tag.need_alignment is not NeedAlignment.TANGENTIAL
+            and lie_far_apart(selection, numbered)
+        ):
+            second, selected_again = await self._select_again(
+                self._select_again_version, loaded, prompt, selection
+            )
+            if second is not None:
+                selection, shortened_from = second
         touch = passages_touch(selection, numbered, loaded.normalized.text)
         selection, joined = join_passages(selection, numbered)
         selection = widen_to_paragraph_edges(selection, numbered)
@@ -432,8 +478,56 @@ class CardSelector:
             ),
             second_look=second_look,
             trim=trim,
-            rationale_shortened_from=result.explanation_shortened_from,
+            selected_again=selected_again,
+            rationale_shortened_from=shortened_from,
         )
+
+    async def _select_again(
+        self, version: str, loaded: LoadedSnapshot, asked: ModelPrompt, first: CardSelection
+    ) -> tuple[tuple[CardSelection, int | None] | None, SelectedAgain]:
+        """The one second answer to `asked`, whose answer was `first`, when it is to be kept, and what became
+        of it (v1-e09-t73).
+
+        `card.select_again` sends `asked`'s own request, unchanged, and a note that asks for one passage. The
+        answer is accepted by the same rules as the first, after at most one repair, and then judged by
+        :func:`~debate_core.evidence.far_passages.judge_second_selection`. The first is kept whole when the
+        second is not better, when it and its repair are unusable, when the budget or the provider refuses
+        the call, and when the caller's time runs out. With a kept selection comes the length its explanation
+        had before code shortened it, if it did.
+        """
+        numbered = NumberedSnapshot(loaded.normalized)
+        text = loaded.normalized.text
+        words = SnapshotWords(text)
+        carried = self._guard.prompts.render(asked)
+        again = ModelPrompt(
+            prompt_id=CARD_SELECT_AGAIN_PROMPT_ID,
+            prompt_version=version,
+            variables={"first_system": carried.system, "first_user": carried.user},
+        )
+        try:
+            result = await self._guard.generate(
+                SELECTION_TASK_CLASS,
+                again,
+                CardSelection,
+                ModelParams(max_tokens=SECOND_STEP_MAX_TOKENS),
+                policy=SELECTION_POLICY,
+                check=lambda selection: _as_output_problems(selection_problems(selection, numbered, words)),
+                explanation=self._long_explanation(words),
+                repeats=asked,
+            )
+        except ModelOutputError:
+            return None, SelectedAgain(second=SecondSelection.UNUSABLE)
+        except _NO_ANSWER:
+            return None, SelectedAgain(second=SecondSelection.NOT_GIVEN)
+        second = result.output
+        if snaps_selection(asked.prompt_version):
+            second = snap_selection(second, numbered)
+        second = widen_to_paragraph_edges(second, numbered)
+        became = judge_second_selection(first, second, numbered, text)
+        if became is not SecondSelection.KEPT:
+            return None, SelectedAgain(second=became)
+        metadata = result.metadata.with_inputs(snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=())
+        return (second, result.explanation_shortened_from), SelectedAgain(second=became, metadata=metadata)
 
     async def _look_at_every_cut(
         self,
@@ -768,13 +862,7 @@ class CardSelector:
                 second = await accepted(again, full.prompt)
             except ModelOutputError:
                 return None, SecondAnswer.UNUSABLE
-            except (
-                BudgetExceededError,
-                UnpricedModelError,
-                UnreadableUsageLog,
-                ProviderError,
-                OutOfTimeError,
-            ):
+            except _NO_ANSWER:
                 return None, SecondAnswer.NOT_GIVEN
             if every_word(second.markup):
                 return None, SecondAnswer.EVERY_WORD_AGAIN

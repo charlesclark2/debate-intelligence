@@ -1421,17 +1421,18 @@ def test_a_cut_with_no_card_mark_again_version_set_asks_once_and_says_nothing_ne
     assert "every_word_underlined" not in envelope(result)["data"]
 
 
-def test_a_card_mark_again_version_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
-    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("setting", ["card_mark_again_version", "card_select_again_version"])
+def test_a_second_question_no_prompt_file_registers_is_refused_before_any_fetch_or_call(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch, setting: str
 ) -> None:
-    monkeypatch.setenv("DEBATE_MODELS__CARD_MARK_AGAIN_VERSION", "9.9.9")
+    monkeypatch.setenv(f"DEBATE_MODELS__{setting.upper()}", "9.9.9")
     router = ScriptedModelRouter([])
     seams.router = router
 
     error = envelope(cut_news(out, json_output=True))["error"]
 
     assert error["code"] == "CONFIGURATION_ERROR"
-    assert "models.card_mark_again_version" in error["message"]
+    assert f"models.{setting}" in error["message"]
     assert (router.calls, seams.transport.requested) == ([], [])
 
 

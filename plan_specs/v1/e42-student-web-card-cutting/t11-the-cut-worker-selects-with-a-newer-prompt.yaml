@@ -182,7 +182,7 @@ spec:
         still says which fields are not confirmed. The report says what v1-e42-t04 asked
         the worker for, or that it asked for nothing.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -1905,5 +1905,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one
+    - id: t86
+      kind: Task
+      name: 'On LD, the longer of prod''s cut and dev''s cut is checked on real articles that nobody has scored'
+      description: >-
+        A small check on real LD needs says whether taking the longer of two cuts is worth
+        building.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles.yaml
+        goalRef: v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles
+      dependsOn:
+      - t73
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles
 status:
   phase: Pending

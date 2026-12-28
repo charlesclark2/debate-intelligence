@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Iterator
@@ -32,6 +33,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEPLOY_SCRIPT = REPO_ROOT / "scripts" / "site_deploy.sh"
+SITE_SETTINGS = REPO_ROOT / "site" / "content" / "site.yaml"
 
 DEV_BUCKET = "debate-dev-site-a7508de8"
 DEV_DISTRIBUTION = "E2OSZZB3X6M1T0"
@@ -120,6 +122,8 @@ class World:
     origin_main_sha: str = HEAD_SHA
     fetch_succeeds: bool = True
     build_succeeds: bool = True
+    #: The Debater login link's switch, as written in site/content/site.yaml.
+    switch: str = "false"
     #: Extra shell to run inside a named stub, for the things argv does not show (AWS_PROFILE).
     stub_extra: dict[str, str] = field(default_factory=dict)
 
@@ -200,6 +204,16 @@ exit 0
         (state / "origin-main-sha").write_text(f"{self.origin_main_sha}\n", encoding="utf-8")
         (state / "fetch-status").write_text("0\n" if self.fetch_succeeds else "1\n", encoding="utf-8")
         (state / "build-status").write_text("0\n" if self.build_succeeds else "1\n", encoding="utf-8")
+        # The shipped file with the switch set by the test, so its shipped value never matters here.
+        settings, switches = re.subn(
+            r"^  showInFooter:.*$",
+            f"  showInFooter: {self.switch}",
+            SITE_SETTINGS.read_text(encoding="utf-8"),
+            flags=re.MULTILINE,
+        )
+        assert switches == 1
+        (self.root / "site" / "content").mkdir(exist_ok=True)
+        (self.root / "site" / "content" / "site.yaml").write_text(settings, encoding="utf-8")
         for environment in ("dev", "prod"):
             (state / f"terraform-outputs-{environment}.json").write_text(
                 _terraform_outputs(environment), encoding="utf-8"
@@ -384,25 +398,45 @@ def test_version_json_records_the_commit_and_the_environment(world: World) -> No
     assert version["builtAt"].endswith("+00:00")
 
 
+LINK_ON = "Debater login link: on. Every page of this build has it."
+LINK_OFF = "Debater login link: off. No page of this build has it."
+FILE_DECIDED = "The switch in site/content/site.yaml decided that."
+COMMAND_DECIDED = "SITE_DEBATER_LOGIN on the command decided that."
+NEXT_IS_OFF = (
+    "The switch in site/content/site.yaml differs: the next deploy without SITE_DEBATER_LOGIN is off."
+)
+NEXT_IS_ON = "The switch in site/content/site.yaml differs: the next deploy without SITE_DEBATER_LOGIN is on."
+
+
 @pytest.mark.parametrize(
-    ("login", "built_with", "said"),
+    ("switch", "login", "built_with", "said"),
     [
-        (None, "off", "Debater login link: off. No page of this build has it."),
-        ("on", "on", "Debater login link: on. It is in the footer of every page."),
+        ("false", None, "unset", [f"{LINK_OFF} {FILE_DECIDED}"]),
+        ("true", None, "unset", [f"{LINK_ON} {FILE_DECIDED}"]),
+        ("true  # since the first grant", "", "unset", [f"{LINK_ON} {FILE_DECIDED}"]),
+        ("false", "on", "on", [f"{LINK_ON} {COMMAND_DECIDED}", NEXT_IS_OFF]),
+        ("true", "off", "off", [f"{LINK_OFF} {COMMAND_DECIDED}", NEXT_IS_ON]),
+        ("true", "on", "on", [f"{LINK_ON} {COMMAND_DECIDED}"]),
+        ("false", "off", "off", [f"{LINK_OFF} {COMMAND_DECIDED}"]),
     ],
 )
-def test_the_debater_login_link_is_built_as_asked_and_the_deploy_says_so_at_the_end(
-    world: World, login: str | None, built_with: str, said: str
+def test_the_deploy_says_at_both_ends_whether_the_login_link_is_on_and_what_decided(
+    world: World, switch: str, login: str | None, built_with: str, said: list[str]
 ) -> None:
-    """A deploy that forgets the setting takes the link off the live site, so the last lines say which."""
+    """The build is told only what the command said, and works out the rest from the same file."""
     marker = world.root / "login.log"
     world.stub_extra["pnpm"] = f'echo "${{SITE_DEBATER_LOGIN:-unset}}" > "{marker}"\n'
+    world.switch = switch
 
     run = world.deploy("prod", login=login)
 
     assert run.returncode == 0, run.output
     assert marker.read_text(encoding="utf-8").strip() == built_with
-    assert said in run.stdout[run.stdout.index("Deployed ") :]
+    lines = run.stdout.splitlines()
+    after_deployed = next(index for index, line in enumerate(lines) if line.startswith("Deployed ")) + 1
+    assert lines[: len(said)] == said
+    assert lines[after_deployed : after_deployed + len(said)] == said
+    assert run.stdout.count("differs") == (2 if len(said) == 2 else 0)
 
 
 def test_a_misspelled_login_setting_is_refused_before_the_build(world: World) -> None:
@@ -411,6 +445,32 @@ def test_a_misspelled_login_setting_is_refused_before_the_build(world: World) ->
     assert run.returncode != 0
     assert "SITE_DEBATER_LOGIN is 'On'" in run.stderr
     assert run.calls_to("pnpm") == []
+
+
+@pytest.mark.parametrize("switch", ["yes", '"true"', "", "true\n  showInFooter: false"])
+def test_a_switch_that_is_not_one_true_or_false_is_refused_even_with_the_command_set(
+    world: World, switch: str
+) -> None:
+    """The build refuses such a file as well, so the command could not carry the deploy past it."""
+    world.switch = switch
+
+    run = world.deploy("prod", login="on")
+
+    assert run.returncode != 0
+    assert "showInFooter in site/content/site.yaml must be true or false" in run.stderr
+    assert run.calls == []
+
+
+def test_a_login_setting_in_a_site_env_file_is_refused(world: World) -> None:
+    """`next build` reads site/.env files, so one would decide while the deploy said the switch had."""
+    (world.root / "site" / ".env.local").write_text("SITE_DEBATER_LOGIN=on\n", encoding="utf-8")
+
+    refused = world.deploy("dev")
+
+    assert refused.returncode != 0
+    assert "site/.env.local sets SITE_DEBATER_LOGIN" in refused.stderr
+    assert refused.calls == []
+    assert world.deploy("dev", login="off").returncode == 0
 
 
 # --------------------------------------------------------------------------------------

@@ -1506,7 +1506,8 @@ The first line says the most it can cost. Then do what each `NOW` line asks:
 1. **Sign in as the made-up student** in the window that opens.
 2. **Cut from one sentence, then from one link.** Use a debate sentence of your own with no name in it, and a public
    article you chose. The link is the second cut. The script asks for more cuts until the day's limit closes the form,
-   which is after three, or after more if a card is joined or a cut fails at no cost.
+   which is after three, or after more if a card is joined or a cut fails at no cost. The form says *2 cuts left* at
+   first, not 3, because it counts only the cuts whose whole $0.75 is sure to fit.
 3. **Sign in as the coach** in the second window. Open **Coach**, then **What debaters cut**, then the made-up student's
    cut that the script names by its number in this run. The script does the rest there, and takes the cut off the
    student's list by itself.

@@ -100,7 +100,7 @@ spec:
         Every stored card keeps the verdict it had, and the pull request's CI is green on the
         whole selection.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

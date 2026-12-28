@@ -54,8 +54,8 @@ spec:
     When a call to Anthropic fails, the worker logs the error's type only when it has the shape
     of one, and nothing tests that. A test shows that any other text is not logged. No product
     code changes for it.
-    (PM amendment, 2026-12-27.) **It starts after v1-e42-t23,** which changes the same record,
-    service and pages. No debater waits for it.
+    (PM amendment, 2026-12-27.) **It starts after v1-e42-t23 and then v1-e42-t25,** which change
+    the same record, service and pages. No debater waits for it.
   priority: 2
   constraints:
     packages:

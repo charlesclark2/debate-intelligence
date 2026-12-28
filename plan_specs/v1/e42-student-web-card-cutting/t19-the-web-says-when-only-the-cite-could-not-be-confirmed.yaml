@@ -39,6 +39,12 @@ spec:
     can end with it. The runbook says so. It changes the same files as v1-e09-t70 and
     v1-e42-t11, so it comes after the first and is not built beside the second.
     **When.** Before the first grant to a student. v1-e42-t06 waits for it.
+    (PM amendment, 2026-12-28.) **v1-e42-t26 takes over most of these cases.** The coach decided
+    that a card whose only fault is its author, title, publication or date is given, with the
+    gap marked. This ending and its approved words stay for a link that can't be confirmed and
+    for older records. So the operator's cut in dev (ac4) can no longer meet this message on a
+    page that lacks only an author or a date. The PM closes ac4 from v1-e42-t26's operator
+    check, which cuts from such a page.
   priority: 2
   constraints:
     packages:

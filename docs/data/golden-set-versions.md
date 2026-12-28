@@ -7,6 +7,8 @@
 [corpus README](../../tests/fixtures/golden_cards/README.md#the-set-has-versions). The labels' effect comes from
 offline scoring of saved answers, with no model asked. Version 3's baselines were recorded by the operator on 2026-12-26.
 
+**The set's three PDFs, `ld-007`, `ld-009` and `pf-014`, were read with pypdf 6.21.2, by their snapshot records.** The lock moved to 7.4.2 on 2026-12-27 (`v1-e41-t45`), and their saved text was not made again, so it keeps the words 6.21.2 splits.
+
 ## Version 3
 
 Eight cards are repaired and ten are added, all by the coach's rulings of 2026-12-26. No case moved between splits.

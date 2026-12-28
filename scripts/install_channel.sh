@@ -7,9 +7,17 @@
 #     scripts/install_channel.sh --no-path-warning --dir ./assets v0.1.0-dev.3   # automated installs
 #
 # What it does:
-#   1. downloads the release's wheels, SHA256SUMS and build-info.json with `gh release download`
-#      (skipped with --dir, e.g. when validate-dev has downloaded them already);
-#   2. refuses to go on unless every wheel is listed in SHA256SUMS and every listed file matches;
+#   1. downloads the release's wheels, SHA256SUMS, build-info.json and constraints.txt with
+#      `gh release download` (skipped with --dir, e.g. when validate-dev has downloaded them already);
+#   2. refuses to go on unless every wheel is listed in SHA256SUMS and every listed file is there and
+#      matches;
+#   2a. takes the third-party versions from constraints.txt (v1-e41-t43): the versions in uv.lock at
+#      the build's commit, which the tests and the card evals ran on, written by `uv export` in the
+#      release workflows with each platform's markers, so one file serves a Mac and the weekly run's
+#      Linux image. Both installs are held to it. A third-party package the rehearsal took that the
+#      file does not name at that version is refused before the real install. When SHA256SUMS lists the
+#      file and it is missing or altered, the script refuses. Only a build whose SHA256SUMS does not
+#      list it, one from before v1-e41-t43, installs its packages at their newest, and says so;
 #   3. reads the `Requires-Python` of the verified debate_core wheel and passes that specifier to
 #      uv as `--python` (v1-e01-t14). The wheel's metadata is the one statement of which Python
 #      this tool supports, and it is not optional: uv deliberately ignores the upper bound of a
@@ -44,7 +52,7 @@
 #      ~/.local/bin), in its own environment, outside every checkout and every project .venv, and
 #      runs the same checks against it. Third-party dependencies (typer, pydantic, httpx, boto3,
 #      lxml…) come from the default index, including those of the debate-core extras debate-cli
-#      declares (aws, docx, opencaselist). The rehearsal resolves them; the real install is held to
+#      declares (aws, docx, opencaselist), at the versions of step 2a. The real install is also held to
 #      exactly the versions the rehearsal installed (`uv pip freeze` of the rehearsal, passed as
 #      `--constraints`, v1-e01-t22), so a release published in between cannot make the real install
 #      differ from the one that was checked. Afterwards the two environments must list the same
@@ -153,7 +161,7 @@ if [ -z "${ASSETS}" ]; then
     CLEANUP=${ASSETS}
     echo "Downloading ${TAG} from ${REPOSITORY}..."
     gh release download "${TAG}" --repo "${REPOSITORY}" --dir "${ASSETS}" \
-        --pattern '*.whl' --pattern SHA256SUMS --pattern build-info.json \
+        --pattern '*.whl' --pattern SHA256SUMS --pattern build-info.json --pattern constraints.txt \
         || fail "could not download the assets of ${TAG} from ${REPOSITORY}"
 fi
 [ -d "${ASSETS}" ] || fail "${ASSETS} is not a directory"
@@ -167,14 +175,28 @@ else
     fail "neither sha256sum nor shasum is available to verify SHA256SUMS"
 fi
 
+is_listed() {
+    awk -v name="$1" '{ sub(/^\*/, "", $2); if ($2 == name) found = 1 } END { exit !found }' "${ASSETS}/SHA256SUMS"
+}
+
 # Every wheel present must be listed: `--find-links` installs whatever matching wheel is in the
 # directory, listed or not.
 for wheel in "${ASSETS}"/*.whl; do
     [ -e "${wheel}" ] || fail "${ASSETS} contains no wheels"
     name=$(basename "${wheel}")
-    awk -v name="${name}" '{ sub(/^\*/, "", $2); if ($2 == name) found = 1 } END { exit !found }' \
-        "${ASSETS}/SHA256SUMS" || fail "${name} is not listed in SHA256SUMS; refusing to install it"
+    is_listed "${name}" || fail "${name} is not listed in SHA256SUMS; refusing to install it"
 done
+# The third-party versions of the build's uv.lock (step 2a). Losing the file must never look like a build
+# that was published without one.
+LOCKED="${ASSETS}/constraints.txt"
+if is_listed constraints.txt; then
+    [ -f "${LOCKED}" ] \
+        || fail "SHA256SUMS lists constraints.txt, which is not in ${ASSETS}; without it the third-party packages would not be the tested ones. Nothing was installed"
+elif [ -e "${LOCKED}" ]; then
+    fail "constraints.txt is not listed in SHA256SUMS; refusing to install by it"
+else
+    LOCKED=""
+fi
 (cd "${ASSETS}" && ${CHECKSUM} -c SHA256SUMS) || fail "SHA256SUMS verification failed; the assets are not what was published"
 
 for distribution in debate_cli debate_core; do
@@ -206,10 +228,13 @@ printf '%s\n' "${REQUIRES_PYTHON}" | grep -Eq '^[0-9A-Za-z.*,<>=!~ ]+$' \
 # Install the build into whatever UV_TOOL_DIR and UV_TOOL_BIN_DIR say now, and check it there. The
 # rehearsal runs this inside `( … ) ||`, where `set -e` does not apply, so every step that can fail
 # says so with its own `|| fail`. An argument, when given, is a constraints file the resolution must
-# keep to.
+# keep to, beside the build's own locked versions.
 install_and_check() {
     if [ $# -gt 0 ]; then
         set -- --constraints "$1"
+    fi
+    if [ -n "${LOCKED}" ]; then
+        set -- "$@" --constraints "${LOCKED}"
     fi
     uv tool install --force --managed-python --python "${REQUIRES_PYTHON}" "$@" \
         "debate-cli @ ${ASSETS_URL}/${CLI_WHEEL}" \
@@ -284,6 +309,9 @@ echo "on a Python matching '${REQUIRES_PYTHON}' (debate_core's Requires-Python) 
 if ! uv python find --system --managed-python --no-python-downloads "${REQUIRES_PYTHON}" >/dev/null 2>&1; then
     echo "No Python that uv manages matches '${REQUIRES_PYTHON}' yet, so uv will download one into $(uv python dir)."
 fi
+if [ -z "${LOCKED}" ]; then
+    echo "This build lists no constraints.txt, so its third-party packages come at their newest, not at the versions of its uv.lock."
+fi
 REHEARSAL=$(mktemp -d "${TEMPORARY}/debate-research-rehearsal.XXXXXX")
 (
     UV_TOOL_DIR="${REHEARSAL}/tools"
@@ -311,6 +339,20 @@ UNPINNABLE=$(awk '
 [ -z "${UNPINNABLE}" ] \
     || fail "the rehearsal installed $(printf '%s' "${UNPINNABLE}" | head -n 1), which cannot be pinned for the real install; the installed debate-research was not touched"
 grep -Ev '^debate-(cli|core) @ ' "${REHEARSED}" > "${CONSTRAINTS}" || true
+# A constraint holds only the packages it names, so uv takes any other at its newest. Every package the
+# rehearsal took must be one the lock holds, at that version (step 2a). Names are compared as the index
+# compares them: case, and `-`, `_` and `.`, make no difference.
+if [ -n "${LOCKED}" ]; then
+    UNLOCKED=$(awk '
+        { sub(/ *;.*/, ""); at = index($0, "==") }
+        at { name = tolower(substr($0, 1, at - 1)); gsub(/[-_.]+/, "-", name); pin = name substr($0, at) }
+        FILENAME == ARGV[1] { held[pin] = 1; next }
+        !(pin in held) { print }
+    ' "${ASSETS_ABSOLUTE}/constraints.txt" "${CONSTRAINTS}") || fail "could not compare the rehearsal with constraints.txt"
+    [ -z "${UNLOCKED}" ] \
+        || fail "the rehearsal installed $(printf '%s' "${UNLOCKED}" | head -n 1), which the build's uv.lock does not hold, so it is not what was tested; the installed debate-research was not touched"
+    echo "Every third-party package is at the version of the build's uv.lock."
+fi
 PINNED=$(wc -l < "${CONSTRAINTS}" | tr -d ' ')
 if [ "${PINNED}" = 1 ]; then NOUN=distribution; else NOUN=distributions; fi
 

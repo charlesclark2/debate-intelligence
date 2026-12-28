@@ -15,11 +15,12 @@
 #     -f ops/caselist_run/Dockerfile <staging directory>
 #
 # The build context is a staging directory the script fills, not the repository: install_channel.sh
-# and assets/, the release's wheels, SHA256SUMS and build-info.json as `gh release download` fetched
-# them. So no evidence, no checkout and no credential can reach the image. The build reaches PyPI
-# for the third-party packages, and uv's Python downloads; it is given no token and no AWS session,
-# and the image's environment holds nothing but the paths below. What makes it the cloud run (the
-# environment, the token's secret name) is the task definition's, and no secret is in either:
+# and assets/, the release's wheels, SHA256SUMS, build-info.json and constraints.txt as
+# `gh release download` fetched them. So no evidence, no checkout and no credential can reach the
+# image. The build reaches PyPI for the third-party packages, at the versions constraints.txt takes
+# from the build's uv.lock (v1-e41-t43), and uv's Python downloads; it is given no token and no AWS
+# session, and the image's environment holds nothing but the paths below. What makes it the cloud run
+# (the environment, the token's secret name) is the task definition's, and no secret is in either:
 # the CLI reads the token at run time with the task role.
 #
 # install_channel.sh verifies SHA256SUMS, installs on a Python uv manages (that is what it requires;

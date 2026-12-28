@@ -309,6 +309,20 @@ Success looks like `pushed: <account>.dkr.ecr.us-east-1.amazonaws.com/debate-dev
 hex digits>`, then the line `caselist_image_digest = "sha256:<the same digits>"` under "before the
 environment's apply B". No `pushed:` line means the push failed: the lines above it say why.
 
+**The image's library versions** (`v1-e41-t43`). An image built from a release that has `constraints.txt`
+holds the versions of that release's `uv.lock`. To read three of them, after a dry run or a push. It asks the
+image on this Mac, offline, and changes nothing:
+
+**Operator command** (expected runtime ~5 s)
+Where: `$WT`, in the shell that set `TAG`
+```bash
+cd "$WT"
+docker run --rm --platform linux/arm64 --network none --entrypoint /opt/debate-research/tools/debate-cli/bin/python "debate-dev-caselist-run:$TAG" -c 'import importlib.metadata as m; [print(n, m.version(n)) for n in ("lxml", "pypdf", "trafilatura")]'
+git show "$TAG:uv.lock" | grep -A1 -E '^name = "(lxml|pypdf|trafilatura)"$'
+```
+Success looks like the same three versions from the image as from the lock. A difference means the image was
+built from a release without the file: do not push it, and tell the PM.
+
 ## Step 6 — Apply B: the login and run tasks and their schedules
 
 Apply B is t02's and this task's together: the login task definition and its Wednesday 03:00

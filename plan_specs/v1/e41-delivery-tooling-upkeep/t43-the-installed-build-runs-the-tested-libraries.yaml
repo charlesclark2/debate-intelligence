@@ -99,7 +99,7 @@ spec:
         pypdf, and the next new run image does too. Neither is done on a Wednesday
         (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

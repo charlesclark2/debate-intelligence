@@ -355,6 +355,7 @@ spec:
       - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
       - ext-v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
       - ext-v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
+      - t26
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t06-pilot-extension-for-web-cutting reports phase Succeeded
@@ -820,5 +821,47 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t24-the-coach-stops-one-student-at-once
+    - id: t25
+      kind: Task
+      name: 'A very long article is not refused by an over-count'
+      description: >-
+        The budget guard bounds a card call's input by measured tokens for each byte, so a very
+        long article is no longer refused for money it would not cost.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t25-a-very-long-article-is-not-refused-by-an-over-count.yaml
+        goalRef: v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count
+      dependsOn:
+      - t22
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count
+    - id: t26
+      kind: Task
+      name: 'A web card whose cite has a gap reaches the student, with the gap marked'
+      description: >-
+        When only a part of the cite can't be confirmed, a web cut gives the card with a mark in
+        that part's place for the student to fill in from the article, and the coach sees which
+        cards had gaps.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t26-a-web-card-shows-the-gap-in-its-cite.yaml
+        goalRef: v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
+      dependsOn:
+      - t22
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t26-a-web-card-shows-the-gap-in-its-cite reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
 status:
   phase: Pending

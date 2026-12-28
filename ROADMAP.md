@@ -69,7 +69,7 @@ v2.3's extension work.
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 67 | 206 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 26 | 9 | 148 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 28 | 9 | 160 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 11 | 0 | 66 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
@@ -913,7 +913,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop](plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) `v1-e42-t03-spend-caps-and-rate-limits` | Succeeded | 2 | 6.0 |
 | [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Succeeded | 6 | 6.0 |
 | [Smoke checks and an operator-run dev journey for web cutting](plan_specs/v1/e42-student-web-card-cutting/t05-web-cutting-smoke-and-dev-journey.yaml) `v1-e42-t05-web-cutting-smoke-and-dev-journey` | InProgress | 1 | 3.0 |
-| [The team's seven debaters cut cards on prod, and their first week is reviewed](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 14 | 2.0 |
+| [The team's seven debaters cut cards on prod, and their first week is reviewed](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 15 | 2.0 |
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
 | [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Succeeded | 1 | 8.0 |
 | [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Succeeded | 2 | 8.0 |
@@ -934,6 +934,8 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The coach stops one student's cutting at once, from the site](plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml) `v1-e42-t24-the-coach-stops-one-student-at-once` | Pending | 1 | 6.0 |
 | [A very long article is not refused by an over-count](plan_specs/v1/e42-student-web-card-cutting/t25-a-very-long-article-is-not-refused-by-an-over-count.yaml) `v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count` | Pending | 1 | 6.0 |
 | [A web card whose cite has a gap reaches the student, with the gap marked](plan_specs/v1/e42-student-web-card-cutting/t26-a-web-card-shows-the-gap-in-its-cite.yaml) `v1-e42-t26-a-web-card-shows-the-gap-in-its-cite` | Pending | 2 | 6.0 |
+| [A cite's missing parts are filled in before a card can be saved](plan_specs/v1/e42-student-web-card-cutting/t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved.yaml) `v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved` | Pending | 1 | 6.0 |
+| [The Coach page lists what was cut by debater](plan_specs/v1/e42-student-web-card-cutting/t28-the-coach-page-lists-cuts-by-debater.yaml) `v1-e42-t28-the-coach-page-lists-cuts-by-debater` | Pending | 1 | 6.0 |
 
 
 ### v1.10 — Finds measured from sentence to card

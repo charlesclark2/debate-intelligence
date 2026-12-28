@@ -4,9 +4,9 @@ The operator runs the journey on dev, signed in by hand. Here the same function 
 served by this checkout's app, and the operator's part is played from the lines the script says: a `NOW`
 line is answered by doing what it asks. The caps are dev's.
 
-**What `v1-e42-t22` and `v1-e42-t23` add is not in this checkout.** :class:`PlannedTub` plays it, written from
-their specs alone: a joined card a student can't save, a cut the student takes off their list, and the
-coach's page of it. When each merges, its part of the stand-in goes, and these tests run on the real pages.
+**What `v1-e42-t23` added is the app's own here:** the cut a student takes off their list, and the coach's
+page of it. :class:`PlannedTub` only spoils those pages where a test plants a fault. It still plays
+`v1-e42-t22`'s joined card, written from that task's spec.
 
 The journey must pass on that tub, and fail where the tub would be wrong. Nothing it says may hold a
 sentence, a link, a word of a card, a name or an id.
@@ -78,7 +78,7 @@ def browser() -> Iterator[Browser]:
 
 @dataclass
 class PlannedTub:
-    """The app, with `v1-e42-t22` and `v1-e42-t23` played on top, one planted fault, and the worker's part."""
+    """The app, with `v1-e42-t22` played on top, one planted fault, and the worker's part."""
 
     world: Any
     plan: list[str]
@@ -89,6 +89,7 @@ class PlannedTub:
     joined: dict[str, str] = field(default_factory=dict)
     """The jobs a student can't save, with what their page says."""
     removed: set[str] = field(default_factory=set)
+    """The jobs the app took off the student's list."""
     started: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -148,23 +149,14 @@ class PlannedTub:
         elif job_id in self.joined:
             said = said.replace('<div class="card-actions">', f'<p>{JOINED} </p><div class="card-actions">')
             said = said.replace("</article>", f"<p>{DOES_NOT_COUNT}</p></article>")
-        question = html.escape("Remove this cut from your list? You can't bring it back.")
         if self.fault == "the site asks in other words":
-            question = "Sure?"
-        return re.sub(
-            r"<h2>Delete this cut</h2>.*?</form>",
-            f'<form method="post" action="{path}/remove" data-tub-confirm="{question}">'
-            '<button type="submit">Remove from my list</button><p data-tub-message role="status"></p></form>',
-            said,
-            flags=re.S,
-        ).encode()
+            said = re.sub(r'data-tub-confirm="[^"]*"', 'data-tub-confirm="Sure?"', said)
+        return said.encode()
 
     def _form(self, said: str) -> str:
-        if self.fault != "a removed cut stays listed":
+        if self.fault == "a removed cut stays listed":
             for job_id in self.removed:
-                said = re.sub(
-                    rf'<li class="result">\s*<p><a href="/cut/{job_id}">.*?</li>', "", said, flags=re.S
-                )
+                said = said.replace("</main>", f'<a href="/cut/{job_id}">{html.escape(SENTENCE)}</a></main>')
         closed = None
         if self.fault == "the limit is on the page alone" and self.started:
             closed = LIMIT_WORDS
@@ -176,8 +168,8 @@ class PlannedTub:
             said = re.sub(r"<form [^>]*data-tub-cut-form.*?</form>", "", said, flags=re.S)
             said = re.sub(r'<p class="notice">.*?</p>', "", said, flags=re.S)
             said = said.replace("<h2>Your recent cuts", f'<p class="notice">{closed}</p><h2>Your recent cuts')
-        if self.removed and self.fault != "the site does not say it is removed":
-            said = said.replace("</main>", "<p>The cut is off your list.</p></main>")
+        if self.fault == "the site does not say it is removed":
+            said = said.replace("The cut is off your list.", "")
         return said
 
     switched_off: bool = False
@@ -189,18 +181,13 @@ class PlannedTub:
 
     # The coach's page ------------------------------------------------------------------------
 
-    def coachs_page(self, job_id: str) -> str:
-        job = self.cutting.jobs.jobs[job_id]
-        if job_id in self.removed and self.fault == "the coach loses a removed cut":
-            return "<main><h1>Not found</h1></main>"
-        mark = job_id in self.removed and self.fault != "the coach is not told of the removal"
-        saved = "<button>Copy card</button>" if self.fault == "the coach can copy" else ""
-        return (
-            f"<!doctype html><title>One cut</title><main><h1>{html.escape(TAG)}</h1>"
-            f"<p>{html.escape(job.sentence)}</p>{saved}<div>{html.escape(CARD.evidence_text)}</div>"
-            + ("<p>Removed from the student's list.</p>" if mark else "")
-            + "</main>"
-        )
+    def coachs_page(self, page: bytes) -> bytes:
+        said = page.decode()
+        if self.fault == "the coach is not told of the removal":
+            said = said.replace("Removed from the student's list.", "")
+        if self.fault == "the coach can copy":
+            said = said.replace("</main>", "<button>Copy card</button></main>")
+        return said.encode()
 
 
 CARD: Final[Card] = build_card(verification_status=VerificationStatus.VERIFIED, tag=TAG)
@@ -219,13 +206,18 @@ class PlannedPilot(InProcess):
         self.cookie = request.all_headers().get("cookie", "")
         as_json, as_html = {"content-type": "application/json"}, {"content-type": "text/html; charset=utf-8"}
         if path.startswith("/coach/cuts/"):
-            return 200, as_html, tub.coachs_page(path.removeprefix("/coach/cuts/")).encode()
+            if tub.removed and tub.fault == "the coach loses a removed cut":
+                return 404, as_json, b'{"detail":"Not Found"}'
+            status, headers, body = super().answer(request)
+            return status, headers, tub.coachs_page(body)
         job_id, _, rest = path.removeprefix("/cut/").partition("/")
-        if job_id in tub.removed and tub.fault != "the student opens a removed cut":
-            return 404, as_json, b'{"detail":"Not Found"}'
-        if rest == "remove":
-            tub.removed.add(job_id)
-            return 200, as_json, b'{"location":"/cut?done=removed"}'
+        if job_id in tub.removed and tub.fault == "the student opens a removed cut":
+            return 200, as_html, b"<!doctype html><title>One cut</title><main><h1>Your card</h1></main>"
+        if rest == "delete":
+            status, headers, body = super().answer(request)
+            if status == 200:
+                tub.removed.add(job_id)
+            return status, headers, body
         if job_id in tub.joined and rest in {"copy", "card.docx"} and tub.fault != f"a joined card's {rest}":
             return 404, as_json, json.dumps({"message": JOINED}).encode()
         status, headers, body = super().answer(request)

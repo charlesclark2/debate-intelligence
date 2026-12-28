@@ -1772,6 +1772,7 @@ spec:
       dependsOn:
       - t70
       - t72
+      - t88
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page reports phase Succeeded
@@ -1925,5 +1926,85 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles
+    - id: t87
+      kind: Task
+      name: 'A cite never verifies one author when the page prints another, or a date that is no publication date'
+      description: >-
+        Four small faults that can still give a verified and wrong author or date are closed
+        before the first student cuts on the web.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline.yaml
+        goalRef: v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
+      dependsOn:
+      - t72
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
+    - id: t88
+      kind: Task
+      name: 'A PDF''s cover sheet, or a DOI on its first page, confirms its cite'
+      description: >-
+        A PDF's own cover sheet or the DOI on its first page can verify its cite, and a file's
+        creation date never becomes the card's date.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite.yaml
+        goalRef: v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite
+      dependsOn:
+      - t72
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite
+    - id: t89
+      kind: Task
+      name: 'The log says why an answer about a cite was refused, and a cut prints one plain line only when both answers fail'
+      description: >-
+        Each refused cite.choose answer leaves its kind and field in the log, never its words,
+        and the reader is told only when no answer could be used.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t89-the-log-says-why-a-cite-answer-was-refused.yaml
+        goalRef: v1-e09-t89-the-log-says-why-a-cite-answer-was-refused
+      dependsOn:
+      - t72
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t89-the-log-says-why-a-cite-answer-was-refused reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t89-the-log-says-why-a-cite-answer-was-refused
+    - id: t90
+      kind: Task
+      name: 'A story from another outlet names both outlets, and the next article''s writer above its link is never the author'
+      description: >-
+        A cite shows the outlet a republished story came from beside the page's own, and a name
+        that stands above another article's link is no author.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t90-a-republished-story-names-both-outlets.yaml
+        goalRef: v1-e09-t90-a-republished-story-names-both-outlets
+      dependsOn:
+      - t72
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t90-a-republished-story-names-both-outlets reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t90-a-republished-story-names-both-outlets
 status:
   phase: Pending

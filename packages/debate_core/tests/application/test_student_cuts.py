@@ -24,7 +24,7 @@ from debate_core.application.errors import StoreUnavailable
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.audit import AuditRecord
 from debate_core.application.tub.identity import Role
-from debate_core.domain import VerificationStatus
+from debate_core.domain import CitationField, CitationFieldSource, VerificationStatus
 from debate_core.domain.card import Card
 from debate_core.evidence.manifest import (
     MANIFEST_VERSION,
@@ -32,7 +32,7 @@ from debate_core.evidence.manifest import (
     SnapshotReference,
     serialize_manifest,
 )
-from debate_core.testing.builders import build_card, build_source_snapshot
+from debate_core.testing.builders import build_card, build_citation, build_source_snapshot
 from debate_core.testing.contracts.cut_job_store import a_cut_job, reserve
 from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
 
@@ -87,6 +87,7 @@ class World:
         card: Card | None = None,
         failure: CutFailure | None = None,
         joins: bool | None = None,
+        gaps: tuple[str, ...] = (),
     ) -> None:
         if card is not None:
             manifest = CardManifest(
@@ -98,7 +99,7 @@ class World:
             self.results.write(job_id, manifest=serialize_manifest(manifest), document=b"PK")
         at = self.jobs.jobs[job_id].created_at
         self.jobs.claim(job_id, claim_id="c", now=at)
-        end = CutJobEnd(at=at, cost=CutCost(1), failure=failure, joins_distant_parts=joins)
+        end = CutJobEnd(at=at, cost=CutCost(1), failure=failure, joins_distant_parts=joins, cite_gaps=gaps)
         assert self.jobs.finish(self.jobs.jobs[job_id], claim_id="c", end=end)
 
     def page(self, before: date | None = None) -> StudentCutsPage:
@@ -254,6 +255,31 @@ def test_a_cut_is_marked_joined_only_where_its_record_says_so(
 
     assert cut is not None and cut.card is not None
     assert (cut.is_joined, world.page().cuts[0].is_joined) == (marked, marked)
+
+
+def test_a_cut_whose_card_has_a_gap_names_it_and_one_whose_card_is_another_opens_none(world: World) -> None:
+    """`v1-e42-t26`. The coach sees the marked cite the student saw, and no value."""
+    cite = build_citation().evolve(
+        title=CitationField[str](value="A Zephyr Guess", source=CitationFieldSource.HEURISTIC)
+    )
+    card = build_card(verification_status=VerificationStatus.UNVERIFIED, citation=cite)
+    job_id, other = world.ask(NOW), world.ask(NOW)
+    world.end(job_id, card=card, gaps=("title",))
+    world.end(other, card=card, gaps=("authors",))
+
+    cut, wrong = world.cut(job_id), world.cut(other)
+
+    assert cut is not None and cut.card is not None
+    assert (cut.state, cut.cite_gaps, cut.card.title) == (CutState.DONE, ("title",), None)
+    assert '"[ADD TITLE]"' in cut.card.cite and "Zephyr Guess" not in cut.card.cite
+    assert {line.job_id: line.cite_gaps for line in world.page().cuts}[job_id] == ("title",)
+    assert wrong is not None
+    assert (wrong.state, wrong.failure, wrong.cite_gaps, wrong.card) == (
+        CutState.FAILED,
+        CutFailure.RESULT_MISSING,
+        (),
+        None,
+    )
 
 
 def test_a_cut_its_student_removed_is_marked_and_still_opens_with_its_card(world: World) -> None:

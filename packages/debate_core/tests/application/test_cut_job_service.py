@@ -54,7 +54,7 @@ from debate_core.evidence.manifest import (
     serialize_manifest,
 )
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
-from debate_core.testing.builders import build_card, build_source_snapshot
+from debate_core.testing.builders import build_card, build_citation, build_source_snapshot
 from debate_core.testing.contracts.cut_job_store import CREATED_AT, DAY, ROOMY_CAPS
 from debate_core.testing.fakes.cut_jobs import (
     InMemoryCutJobStore,
@@ -133,6 +133,7 @@ class World:
         failure: CutFailure | None = None,
         passage: PassageCounts | None = None,
         joins: bool | None = False,
+        gaps: tuple[str, ...] = (),
     ) -> None:
         self.jobs.claim(job_id, claim_id="c", now=self.now)
         end = CutJobEnd(
@@ -141,6 +142,7 @@ class World:
             failure=failure,
             passage=passage,
             joins_distant_parts=joins if failure is None else None,
+            cite_gaps=gaps,
         )
         assert self.jobs.finish(self.jobs.jobs[job_id], claim_id="c", end=end)
 
@@ -149,11 +151,12 @@ class World:
         *cards: Card,
         manifest: bytes | None = None,
         joins: bool | None = False,
+        gaps: tuple[str, ...] = (),
     ) -> str:
         """A job of the student's that is DONE, with a manifest of `cards`."""
         job_id = self.submit()
         self.results.write(job_id, manifest=manifest or manifest_of(*cards), document=b"PK")
-        self.end(job_id, cost=1, joins=joins)
+        self.end(job_id, cost=1, joins=joins, gaps=gaps)
         return job_id
 
 
@@ -180,6 +183,13 @@ def taken_away(
 
 def verified_card() -> Card:
     return build_card(verification_status=VerificationStatus.VERIFIED)
+
+
+def card_lacking(*fields: str) -> Card:
+    """An UNVERIFIED card whose cite says nothing for `fields`, as the worker stores one with gaps."""
+    cite = build_citation()
+    nothing = {name: type(getattr(cite, name))() for name in fields}
+    return build_card(verification_status=VerificationStatus.UNVERIFIED, citation=cite.evolve(**nothing))
 
 
 @pytest.fixture
@@ -910,6 +920,76 @@ def test_the_coachs_own_cut_is_given_and_recorded_though_it_joins_distant_parts(
     assert [record.action.value for record in world.audit.records] == [action]
     view = world.service.view(job_id, subject=STUDENT, role=Role.COACH)
     assert view is not None and view.kept_back is None
+
+
+@pytest.mark.parametrize(("way", "action"), TAKEN_AWAY)
+def test_a_cut_card_with_a_gap_its_record_names_is_shown_given_and_recorded(
+    world: World, way: str, action: str
+) -> None:
+    """`v1-e42-t26`, the coach's decision of 2026-12-28."""
+    job_id = world.finished(card_lacking("published_at"), gaps=("published_at",))
+    world.audit.records.clear()
+
+    view = world.service.view(job_id, subject=STUDENT, role=Role.STUDENT)
+    given = taken_away(world, way, job_id)
+
+    assert view is not None and view.card is not None
+    assert (view.state, view.failure, view.card.cite_gaps) == (CutState.DONE, None, ("published_at",))
+    assert view.card.short_cite.endswith(" [ADD YEAR]")
+    assert given == (view.card if way == "copy" else b"PK")
+    assert [record.action.value for record in world.audit.records] == [action]
+    (line,) = world.service.desk(subject=STUDENT).recent
+    assert (line.state, line.cite_gaps) == (CutState.DONE, ("published_at",))
+
+
+@pytest.mark.parametrize(
+    ("card", "named"),
+    [
+        (card_lacking("published_at"), ()),
+        (card_lacking("authors", "published_at"), ("published_at",)),
+        (card_lacking("published_at"), ("authors", "published_at")),
+        (card_lacking("published_at", "canonical_url"), ("published_at",)),
+        (card_lacking(), ("published_at",)),
+        (verified_card().evolve(citation=card_lacking("published_at").citation), ("published_at",)),
+    ],
+    ids=[
+        "record-names-none",
+        "record-names-one-of-two",
+        "record-names-one-too-many",
+        "the-link-too",
+        "nothing-wrong-with-its-cite",
+        "called-verified-all-the-same",
+    ],
+)
+def test_a_cut_card_that_is_not_what_its_record_names_is_neither_shown_nor_given(
+    world: World, card: Card, named: tuple[str, ...]
+) -> None:
+    job_id = world.finished(card, gaps=named)
+    world.audit.records.clear()
+
+    view = world.service.view(job_id, subject=STUDENT, role=Role.STUDENT)
+
+    assert view is not None
+    assert (view.state, view.failure, view.card) == (CutState.FAILED, CutFailure.RESULT_MISSING, None)
+    assert [taken_away(world, way, job_id) for way, _ in TAKEN_AWAY] == [None, None]
+    assert (world.audit.records, "read_document" in world.results.calls) == ([], False)
+
+
+@pytest.mark.parametrize("way", ["copy", "document"])
+def test_a_joined_cut_card_with_a_gap_is_kept_from_its_student_and_given_to_the_coach(
+    world: World, way: str
+) -> None:
+    """The rule for joined cards comes first: nothing is opened."""
+    job_id = world.finished(card_lacking("title"), joins=True, gaps=("title",))
+    world.audit.records.clear()
+    world.results.calls.clear()
+
+    with pytest.raises(CardKeptBack) as refused:
+        taken_away(world, way, job_id)
+
+    assert refused.value.why is KeptBack.JOINS_DISTANT_PARTS
+    assert (world.audit.records, world.results.calls) == ([], [])
+    assert taken_away(world, way, job_id, role=Role.COACH) is not None
 
 
 def test_no_cut_job_log_line_or_audit_record_holds_what_the_student_typed(

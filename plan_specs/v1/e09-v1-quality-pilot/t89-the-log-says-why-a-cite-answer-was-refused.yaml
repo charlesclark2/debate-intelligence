@@ -1,0 +1,107 @@
+# TASK v1-e09-t89-the-log-says-why-a-cite-answer-was-refused - The log says why an answer about a cite was refused, and a cut prints one plain line only when both answers fail
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t89-the-log-says-why-a-cite-answer-was-refused
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "The log says why an answer about a cite was refused, and a cut prints one plain line only when both answers fail"
+spec:
+  # Filed by the PM, 2026-12-28, from the PM review of v1-e09-t72 and the rulings on its proposal.
+  description: >-
+    **Why.** cite.choose's first answer is refused far more often than any other call's. On
+    2026-12-26, 29 of 46 first answers inside cuts needed a repair. Nothing saved says which
+    check refused them, so nobody can choose a fix. These are part 5 and ac4 of v1-e09-t72,
+    moved here.
+    **What is built.** For every refused answer the log gets the kind of refusal and the field,
+    with a fixed name for each kind, on the command line and the web. It never gets the answer's
+    words, a name or a link. When the repair saves the answer, nothing is printed. When both
+    answers fail, the cut prints: "cite.choose gave no usable answer. The cite uses only what
+    the page states: check its author."
+    **No new prompt.** After one batch of real cuts the PM reads the kinds and rules on whether
+    the prompt changes. A new version would mean recording all 43 cards, about $0.17.
+    **When.** After v1-e09-t72. No student's access waits for it. It never runs beside
+    v1-e09-t80, t87, t88 or t90.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "The words of an answer, a name or a link in a log or on the terminal"
+      - "A new prompt version, or a change to a released one"
+      - "A refusal rule loosened"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A live model call or a live request by a session or a test (the operator records)"
+      - "A field verified from a file's properties, an address or a model's answer alone"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each kind of refusal is logged once with its field, and a test with made-up words in the
+        answer finds none of them in the log or the output, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A repaired answer prints nothing, and two refused answers print the line above and
+        nothing else, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A command or a runbook line counts the kinds from the log, for the PM to read after a
+        batch of real cuts.
+    - id: ac4
+      description: >-
+        No request to cite.choose changes, and no card's cite changes, on the 43 cards.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t89-the-log-says-why-a-cite-answer-was-refused-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Each refused cite.choose answer leaves its kind and field in the log, never its words, and
+    the reader is told only when no answer could be used.
+  goalRef:
+    name: v1-e09-t89-the-log-says-why-a-cite-answer-was-refused
+  graph:
+    nodes:
+      - id: why-a-cite-answer-was-refused
+        kind: Task
+        name: Why a cite answer was refused
+        description: >-
+          Each refused cite.choose answer leaves its kind and field in the log, never its words,
+          and the reader is told only when no answer could be used.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Why a cite answer was refused checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, cite or citation or structured]
+status:
+  phase: Pending

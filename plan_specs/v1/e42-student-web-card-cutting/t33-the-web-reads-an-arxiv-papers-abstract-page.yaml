@@ -1,0 +1,108 @@
+# TASK v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page - The web reads an arXiv paper's abstract page, as the command line does
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The web reads an arXiv paper's abstract page, as the command line does"
+spec:
+  # Filed by the PM, 2026-12-28, from the PM review of v1-e09-t72 and the rulings on its proposal.
+  description: >-
+    **Why.** On the command line, a cut of an arXiv PDF also reads the paper's abstract page,
+    where the title, authors and date are stated (v1-e09-t41). The web's worker does not, so the
+    same paper gives a debater a card with gaps in its cite.
+    **What is built.** The worker reads the abstract page for an arXiv PDF by v1-e09-t41's code,
+    with no second copy of its rules. The page goes through the same fetcher, with its
+    public-address rule, robots rules, access check and size limits, and it counts toward the
+    job's fetches and time. The page is saved with the job's other documents and removed with
+    them.
+    **When it can't be read,** the card is made as today, with the gap marked by v1-e42-t26, and
+    no extra time is spent on another try.
+    **When.** After v1-e09-t72 and v1-e42-t26. No student's access waits for it. The session
+    says whether the worker's permissions or image change. If they do, the operator applies
+    them, never on a Wednesday. It never runs beside v1-e42-t25, v1-e42-t27, v1-e09-t80, t87,
+    t88, t89 or t90.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - infrastructure
+      - tests/infrastructure
+      - docs/runbooks
+    forbidden:
+      - "A second copy of the arXiv rules"
+      - "A fetch outside the job's limits or the fetcher's rules"
+      - "A cap raised"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up arXiv documents, a web job's cite takes the title, authors and date from the
+        abstract page exactly as the command line does, by a test shown failing first.
+    - id: ac2
+      description: >-
+        The extra page counts toward the job's fetches and time, goes through every rule of the
+        fetcher, and is removed with the job, by tests.
+    - id: ac3
+      description: >-
+        When the page is refused, missing or slow, the job still ends with the card it gives
+        today, by a test shown failing first.
+    - id: ac4
+      description: >-
+        The operator cuts one arXiv paper on dev after the deploy and finds its cite verified
+        (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A web cut of an arXiv PDF takes its cite from the paper's abstract page, and stays inside
+    the job's limits.
+  goalRef:
+    name: v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page
+  graph:
+    nodes:
+      - id: the-web-reads-arxiv-abstract-pages
+        kind: Task
+        name: arXiv abstract pages on the web
+        description: >-
+          A web cut of an arXiv PDF takes its cite from the paper's abstract page, and stays
+          inside the job's limits.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: arXiv abstract pages on the web checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_workers/tests, -k, arxiv or cut]
+status:
+  phase: Pending

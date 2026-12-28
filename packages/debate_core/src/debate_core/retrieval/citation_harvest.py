@@ -42,14 +42,19 @@ source in the order of the lists below. The same value from the same source is l
   on "and", "&" and ";". A sign before a name ("+ Quell, M") is dropped, and so is the text of a
   link beside one ("More by this author"), from any source (`v1-e09-t41`). So "By Dana Whitfield,
   Science Correspondent" names Dana Whitfield and nothing else. The date is a `<time datetime>`
-  inside a byline of the page's own, or an `itemprop="datePublished"`. **Where a name stands decides whether
-  it counts** (:mod:`~debate_core.retrieval.author_place`, `v1-e09-t71`): one away from the article's title
-  is kept with the source `heuristic`, and one from a menu, a footer, comments or a box about other articles
-  is not read. A page that names nobody in any other way is cited to the people its own "how to cite" line
-  names (:mod:`~debate_core.retrieval.own_citation`, `v1-e09-t71`). **Author credentials** come from an
-  explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
-  `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim
-  when they name one of the page's authors in full.
+  inside a byline of the page's own, or an `itemprop="datePublished"`. **When several classed elements name
+  people beside the title** (`v1-e09-t72`), all of them are read. They count when the page's author line names
+  them all; with no such line they may be a commission's members, and are a guess. **Where a name stands
+  decides whether it counts** (:mod:`~debate_core.retrieval.author_place`, `v1-e09-t71`): one away from the
+  article's title is kept with the source `heuristic`, and one from a menu, a footer, comments or a box about
+  other articles is not read. A page that names nobody in any other way is cited to the people its own "how to
+  cite" line names (:mod:`~debate_core.retrieval.own_citation`, `v1-e09-t71`). **Author credentials** come
+  from an explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
+  `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim when they
+  name one of the page's authors in full.
+* **The site's name after the title** (`v1-e09-t72`), "Silt Rises | Harbor News", is the publication of a page
+whose
+  metadata names none, by the same rule as an encyclopedia's.
 * **What an encyclopedia's entry shows of itself** (`v1-e09-t82`). A page whose metadata names no
   publication may name it in its `<title>` and in its own header or copyright line: `byline`, the page's own
   visible statement, when the title and one of the others agree, else `heuristic`
@@ -58,6 +63,10 @@ source in the order of the lists below. The same value from the same source is l
   citation service takes over every other date. A title in the JSON-LD or the meta tags that differs from
   the page's heading only in characters that are no letters or digits is left out when `og:title` is exactly
   that heading, so the cite takes the heading's.
+* **The day printed beside the title** (`v1-e09-t72`) is no candidate: :attr:`CitationCandidates.printed_day`
+holds
+  it (:mod:`~debate_core.retrieval.printed_date`), and the citation service sets it against the date that won.
+  :attr:`CitationCandidates.period` is the year or month that is all the metadata states.
 * **Heuristic** (`heuristic`), never verified: the `<title>` element, which usually carries the
   site's name too, and a date in the URL's path (`/2026/03/14/` or `2026-03-14`, a whole date only).
 * **Retrieval** (`retrieval`): the retrieved URL itself, canonicalized, as the URL of last resort. It
@@ -67,6 +76,13 @@ source in the order of the lists below. The same value from the same source is l
 **A site's account** ("admin", a login) that stands where an author's name belongs is found last of all
 (`v1-e09-t64`, :mod:`~debate_core.retrieval.account_names`), and
 :attr:`CitationCandidates.without_accounts` says what the page states without it.
+
+**What a source wrote wrongly is put right** (`v1-e09-t72`): two people in one name ("Mara Quell and Tobin
+Asher") are two authors; a role that stands for a writer ("Harbor staff reporter") is left out when the
+metadata names people elsewhere; a mark left at the end of a publication's name comes off; and an English
+page's publication in another script gives way to the name the page states in English, or is a guess when it
+states none. :attr:`CitationCandidates.not_people` says which author names are an organization's, the site's
+or an account's.
 
 **Organization authors** are kept apart from people (`v1-e06-t02`): the citation service lets one
 stand as the author only when no source names a person. They come only from a JSON-LD `author` typed
@@ -93,8 +109,9 @@ from __future__ import annotations
 import codecs
 import html
 import re
+import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from functools import cached_property
 from typing import Any, Final, cast
@@ -102,6 +119,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.retrieval.account_names import SpelledOut, account_in, bare_body, opening_name
+from debate_core.retrieval.author_line import labels_another, read_author_line
 from debate_core.retrieval.author_names import (
     is_link_text,
     is_one_full_name,
@@ -121,11 +139,26 @@ from debate_core.retrieval.json_ld import (
     json_ld_types,
 )
 from debate_core.retrieval.own_citation import read_own_citation
-from debate_core.retrieval.own_column import PageLine, read_own_column
-from debate_core.retrieval.own_publication import read_own_publication
+from debate_core.retrieval.own_column import PageLine
+from debate_core.retrieval.own_publication import read_name_after_the_title, read_own_publication
 from debate_core.retrieval.page_title import letters
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element, parse_page
-from debate_core.retrieval.person_names import reads_as_a_person
+from debate_core.retrieval.person_names import (
+    names_a_body,
+    names_an_institution,
+    people_in_one_string,
+    reads_as_a_person,
+    same_person,
+    states_an_office,
+)
+from debate_core.retrieval.printed_date import DatesForMachines, PrintedDay, read_printed_day
+from debate_core.retrieval.stated_dates import (
+    StatedDate,
+    address_date,
+    parse_stated_date,
+    period_of,
+    says_the_period,
+)
 
 __all__ = [
     "ORGANIZATION_TYPES",
@@ -151,6 +184,7 @@ _OPENGRAPH: Final = CitationFieldSource.OPENGRAPH
 _BYLINE: Final = CitationFieldSource.BYLINE
 _HEURISTIC: Final = CitationFieldSource.HEURISTIC
 _RETRIEVAL: Final = CitationFieldSource.RETRIEVAL
+_METADATA: Final = frozenset({_JSON_LD, _META_TAG})
 _OTHERS: Final = Place.OTHERS
 
 
@@ -197,91 +231,27 @@ class CitationCandidates:
     published_months: tuple[Harvested[datetime], ...] = ()
     """Months stated with no day, each at its first day: a cite's date at month precision, taken only
     when no source states a day and Crossref deposits no month or year (`v1-e09-t20`)."""
+    unprinted_months: tuple[datetime, ...] = ()
+    """Those of them that a web page's address gives and whose year the page never prints (`v1-e09-t72`): the
+    folder may be only the upload's. They are offered to `cite.choose`, and are never the cite's date
+    by themselves."""
     revision: Harvested[datetime] | None = None
     """When a revised entry says it was revised (`v1-e09-t82`): the cite's date, over every other one."""
     revision_precision: DatePrecision = DatePrecision.DAY
+    period: Harvested[datetime] | None = None
+    """The year or month that is all the page's metadata states, when the page prints it too, at its first day
+    (`v1-e09-t72`): a guess, but a better one than a day the metadata does not state."""
+    period_precision: DatePrecision = DatePrecision.YEAR
+    printed_day: PrintedDay | None = None
+    """The day printed beside the title (:mod:`~debate_core.retrieval.printed_date`, `v1-e09-t72`)."""
     canonical_url: tuple[Harvested[str], ...] = ()
     dois: tuple[str, ...] = ()
     """Bare lowercase DOIs the metadata and the URLs state, in order, once each."""
     without_accounts: WithoutAccounts | None = None
     """Set when an author name is a site's account (`v1-e09-t64`); the other fields still hold it."""
-
-
-@dataclass(frozen=True, slots=True)
-class StatedDate:
-    """A publication date as a page states it: the instant in UTC, and the calendar day it names.
-
-    The two differ for a time late in the day west of UTC: "2026-09-14T22:30:00-04:00" is 02:30 UTC
-    on the 15th, but the page names the 14th, and the 14th is what a cite should print.
-    """
-
-    moment: datetime
-    calendar_date: date
-
-
-# --------------------------------------------------------------------------------------------
-# Dates
-# --------------------------------------------------------------------------------------------
-
-_MONTHS: Final = {
-    name: number
-    for number, names in enumerate(
-        (
-            ("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",),
-            ("june", "jun"), ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"),
-            ("october", "oct"), ("november", "nov"), ("december", "dec"),
-        ),
-        start=1,
-    )
-    for name in names
-}  # fmt: skip
-_ISO_DATE: Final = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
-_ISO_DATETIME: Final = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*")
-_SLASHED_DATE: Final = re.compile(r"(\d{4})/(\d{1,2})/(\d{1,2})")
-_MONTH_DAY_YEAR: Final = re.compile(r"([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})")
-_DAY_MONTH_YEAR: Final = re.compile(r"(\d{1,2})\s+([A-Za-z]+)\.?,?\s+(\d{4})")
-_URL_PATH_DATE: Final = re.compile(r"(?:^|/)(\d{4})[/-](\d{2})[/-](\d{2})(?=$|[/-])")
-_URL_PATH_MONTH: Final = re.compile(r"(?:^|/)(\d{4})/(\d{2})/(?!\d{1,2}(?:$|[/-]))(?=[^/])")
-"""A year folder and a month folder with more path after them, the next segment not a day."""
-
-
-def parse_stated_date(text: str) -> StatedDate | None:
-    """The date `text` states, or `None` when it states no whole date.
-
-    Accepts an ISO 8601 date or date-time (with an offset, `Z`, or none, when only its day is kept),
-    `YYYY/MM/DD`, and a month written out or abbreviated ("March 3, 2026", "Sept. 14, 2026",
-    "3 March 2026"). A year or a month alone is no date: it would need a day the page never stated.
-    Nor is an all-number date with the day first or the month first, which cannot be told apart.
-    """
-    stripped = text.strip()
-    if _ISO_DATETIME.fullmatch(stripped):
-        try:
-            stated = datetime.fromisoformat(stripped)
-        except ValueError:
-            return None
-        if stated.tzinfo is None:
-            return _whole_day(stated.date())
-        return StatedDate(stated.astimezone(UTC), stated.date())
-    if match := _ISO_DATE.fullmatch(stripped) or _SLASHED_DATE.fullmatch(stripped):
-        return _day(int(match[1]), int(match[2]), int(match[3]))
-    if match := _MONTH_DAY_YEAR.fullmatch(stripped):
-        month = _MONTHS.get(match[1].lower())
-        return None if month is None else _day(int(match[3]), month, int(match[2]))
-    if match := _DAY_MONTH_YEAR.fullmatch(stripped):
-        month = _MONTHS.get(match[2].lower())
-        return None if month is None else _day(int(match[3]), month, int(match[1]))
-    return None
-
-
-def _day(year: int, month: int, day: int) -> StatedDate | None:
-    try:
-        return _whole_day(date(year, month, day))
-    except ValueError:
-        return None
-
-
-def _whole_day(day: date) -> StatedDate:
-    return StatedDate(datetime(day.year, day.month, day.day, tzinfo=UTC), day)
+    not_people: tuple[str, ...] = ()
+    """The names among `authors` that are no writer's: an organization's, the site's or an account's
+    (`v1-e09-t72`)."""
 
 
 def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> CitationCandidates:
@@ -299,17 +269,27 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         publication=_once((*first.publication, *more.publication)),
         published_at=_once((*first.published_at, *more.published_at)),
         published_months=_once((*first.published_months, *more.published_months)),
+        unprinted_months=tuple(dict.fromkeys((*first.unprinted_months, *more.unprinted_months))),
         revision=first.revision or more.revision,
         revision_precision=(first if first.revision is not None else more).revision_precision,
+        period=first.period or more.period,
+        period_precision=(first if first.period is not None else more).period_precision,
+        printed_day=first.printed_day or more.printed_day,
         canonical_url=_once((*first.canonical_url, *more.canonical_url)),
         dois=tuple(dict.fromkeys((*first.dois, *more.dois))),
         without_accounts=first.without_accounts or more.without_accounts,
+        not_people=tuple(dict.fromkeys((*first.not_people, *more.not_people))),
     )
 
 
 # --------------------------------------------------------------------------------------------
 # The URL alone
 # --------------------------------------------------------------------------------------------
+
+
+_URL_PATH_DATE: Final = re.compile(r"(?:^|/)(\d{4})[/-](\d{2})[/-](\d{2})(?=$|[/-])")
+_URL_PATH_MONTH: Final = re.compile(r"(?:^|/)(\d{4})/(\d{2})/(?!\d{1,2}(?:$|[/-]))(?=[^/])")
+"""A year folder and a month folder with more path after them, the next segment not a day."""
 
 
 def harvest_url(retrieved_url: str) -> CitationCandidates:
@@ -339,7 +319,7 @@ def _with_url_heuristics(
 
 def _path_date(url: str) -> Harvested[datetime] | None:
     match = _URL_PATH_DATE.search(urlsplit(url).path)
-    stated = _day(int(match[1]), int(match[2]), int(match[3])) if match else None
+    stated = parse_stated_date("-".join(match.groups())) if match else None
     return (
         None
         if stated is None or match is None
@@ -384,10 +364,10 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     byline = page.byline()
     tagged = page.author_tag()
     found = CitationCandidates(
-        authors=_once((*json_ld.authors, *tagged, *meta.authors, *byline.authors)),
+        authors=_writers_first(_once((*json_ld.authors, *tagged, *meta.authors, *byline.authors))),
         organization_authors=json_ld.organization_authors,
         title=_once((*page.ungarbled((*json_ld.title, *meta.title)), *opengraph.title)),
-        publication=_once((*json_ld.publication, *meta.publication, *opengraph.publication)),
+        publication=page.publications((*json_ld.publication, *meta.publication, *opengraph.publication)),
         published_at=_once((*json_ld.published_at, *meta.published_at, *byline.published_at)),
         canonical_url=_once((*json_ld.canonical_url, *meta.canonical_url, *opengraph.canonical_url)),
         dois=tuple(dict.fromkeys((*meta.dois, *json_ld.dois))),
@@ -406,8 +386,31 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     )
     if not found.publication:
         found = replace(found, publication=page.own_publication(found))
-    found = page.with_its_revision(replace(found, without_accounts=page.without_accounts(found)))
-    return _with_url_heuristics(found, retrieved_url, page.title_element())
+    found = replace(found, without_accounts=page.without_accounts(found))
+    found = page.with_its_revision(replace(found, not_people=page.not_people(found)))
+    found = page.with_its_period(replace(found, printed_day=page.printed_day(found)))
+    return page.without_unprinted_months(_with_url_heuristics(found, retrieved_url, page.title_element()))
+
+
+def _writers_first(
+    stated: tuple[Harvested[tuple[str, ...]], ...],
+) -> tuple[Harvested[tuple[str, ...]], ...]:
+    """`stated` without a role or an institution ("Harbor staff reporter") that stands where a writer's name
+    belongs, when another place in the page's metadata names people (`v1-e09-t72`)."""
+
+    def names_people(candidate: Harvested[tuple[str, ...]]) -> bool:
+        return candidate.source in _METADATA and all(
+            reads_as_a_person(natural_order(name)) for name in candidate.value
+        )
+
+    if not any(map(names_people, stated)):
+        return stated
+    return tuple(
+        candidate
+        for candidate in stated
+        if candidate.source not in _METADATA
+        or not all(states_an_office(name) and not reads_as_a_person(name) for name in candidate.value)
+    )
 
 
 def _lead(tagged: tuple[Harvested[tuple[str, ...]], ...], found: CitationCandidates) -> bool:
@@ -472,6 +475,10 @@ class PageFacts:
     meta: dict[str, list[str]]
     own_lines: tuple[PageLine, ...] = ()
     """The lines outside the page's head, menus, footers, sidebars and boxes about other articles."""
+    places: AuthorPlaces | None = field(default=None, repr=False, compare=False)
+    """Where the names on those lines stand."""
+    headings_and_links: tuple[str, ...] = ()
+    """The text of every heading and link of the page."""
 
 
 def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
@@ -496,7 +503,13 @@ def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
             if element.tag == "script" and element.get("type").lower() == "application/ld+json"
         ),
         meta=page.meta,
-        own_lines=read_own_column(page.root).lines,
+        own_lines=page.places.lines,
+        places=page.places,
+        headings_and_links=tuple(
+            element.text(spaced_blocks=True)
+            for element in elements
+            if element.tag == "a" or element.tag in HEADINGS
+        ),
     )
 
 
@@ -632,6 +645,19 @@ _META_DATE: Final = (
     "citation_publication_date", "citation_date", "citation_online_date", "article:published_time",
     "dc.date", "dcterms.date", "dc.date.issued", "dcterms.issued", "date",
 )  # fmt: skip
+_BEPRESS_DATE: Final = "bepress_citation_date"
+"""Where a repository puts the year or month of a paper's publication; its other tags hold the upload's
+day."""
+_OF_ITS_PUBLICATION: Final = re.compile(
+    r"publish|publication|issued|pub-?date|article-date|submitted|^(?:date|dc\.date|dcterms\.date)$|citation.*date"
+)
+"""The names of tags that say when a page was published, in whatever form (`v1-e09-t72`)."""
+_OF_ITS_CHANGE: Final = re.compile(r"modif|updat|lastdate|revis")
+_PERIOD_LINE_CHARS: Final = 250
+_COPYRIGHT: Final = re.compile(r"copyright|\u00a9|\(c\)", re.IGNORECASE)
+_IN_AN_APP: Final = ("!", "/")
+"""How the marker on an address begins when it says which page an app shows. Any other marks a place on the
+page, or names the page's typed data ("#webpage"), and is no part of a cite's address (`v1-e09-t72`)."""
 _META_URL: Final = ("citation_public_url", "citation_abstract_html_url")
 _META_DOI: Final = (
     "citation_doi",
@@ -658,6 +684,7 @@ _BIO_TOKENS: Final = frozenset(
 _BY: Final = re.compile(r"^(?:(?:written|story|report|reporting)\s+)?by\b[\s:]*", re.IGNORECASE)
 _BYLINE_END: Final = re.compile(r"\s*(?:,|\||·|•|—|–|\s-\s)")
 _NAME_SEPARATOR: Final = re.compile(r"\s+(?:and|&)\s+|\s*;\s*", re.IGNORECASE)
+_AFTER_A_NAME: Final = re.compile(r"\s+[-–—|·:]+$")
 
 
 class _Page:
@@ -732,7 +759,8 @@ class _Page:
                     name
                     for value in self.meta.get(key, [])
                     for part in value.split(";")
-                    if (name := _as_name(part))
+                    for one in people_in_one_string(_BY.sub("", part))
+                    if (name := _as_name(one))
                 )
             )
         )
@@ -784,6 +812,8 @@ class _Page:
                     and parts.netloc
                     and not any(c.isspace() for c in resolved)
                 ):
+                    if not parts.fragment.startswith(_IN_AN_APP):
+                        resolved = resolved.partition("#")[0]
                     found.append(Harvested(resolved, source, value.strip()))
         return tuple(found)
 
@@ -828,6 +858,9 @@ class _Page:
         """The authors the page's own byline names, and its date. A name that stands away from the title is
         kept as a guess, and one from a menu or a box about other articles is not read (`v1-e09-t71`)."""
         names, source = self._bylined(Place.OWN), _BYLINE
+        if names and self._may_name_the_author[0]:
+            names, whole = self._co_authors(names)
+            source = _BYLINE if whole else _HEURISTIC
         if not names:
             names, source = self._bylined(Place.ELSEWHERE), _HEURISTIC
         bylines = [
@@ -854,6 +887,25 @@ class _Page:
         stated = read_own_citation(self.places.lines, self._titles, bodies=bodies)
         return () if stated is None else (Harvested(stated.names, _BYLINE, stated.text),)
 
+    def publications(self, stated: Iterable[Harvested[str]]) -> tuple[Harvested[str], ...]:
+        """The publications the metadata states, without a mark left at a name's end ("Harbor Review -").
+        For an English page, one in another script gives way to the page's own English name, and is a guess
+        when it states none (`v1-e09-t72`)."""
+        names = _once(
+            replace(one, value=bare)
+            for one in stated
+            if (bare := _AFTER_A_NAME.sub("", one.value)) and any(c.isalnum() for c in bare)
+        )
+        title = next(iter(self._titles), "")
+        if not _is_latin(title) or not any(map(_is_in_another_script, (one.value for one in names))):
+            return names
+        in_english = tuple(one for one in names if not _is_in_another_script(one.value))
+        title_element = next((title.value for title in self.title_element()), "")
+        after = read_name_after_the_title(self.root, title_element, self._titles, url=self._url)
+        if not in_english and after is not None and after.confirmed:
+            in_english = (Harvested(after.name, _BYLINE, after.text),)
+        return in_english or tuple(replace(one, source=_HEURISTIC) for one in names)
+
     def ungarbled(self, titles: Iterable[Harvested[str]]) -> tuple[Harvested[str], ...]:
         """`titles` without those that garble the page's heading, when `og:title` is that heading."""
         stated = {title.value for title in self.opengraph().title}
@@ -866,13 +918,16 @@ class _Page:
     def own_publication(self, found: CitationCandidates) -> tuple[Harvested[str], ...]:
         """The publication the page names in its title, header or copyright line alone
         (:mod:`~debate_core.retrieval.own_publication`)."""
+        title_element = next((title.value for title in self.title_element()), "")
+        authors = {natural_order(name) for candidate in found.authors for name in candidate.value}
         stated = read_own_publication(
-            self.root,
-            next((title.value for title in self.title_element()), ""),
-            [title.value for title in found.title],
-            url=self._url,
-            authors={natural_order(name) for candidate in found.authors for name in candidate.value},
+            self.root, title_element, [title.value for title in found.title], url=self._url, authors=authors
         )
+        if stated is None or not stated.confirmed:
+            after = read_name_after_the_title(
+                self.root, title_element, self._titles, url=self._url, authors=authors
+            )
+            stated = after or stated
         if stated is None:
             return ()
         return (Harvested(stated.name, _BYLINE if stated.confirmed else _HEURISTIC, stated.text),)
@@ -895,6 +950,67 @@ class _Page:
             revision_precision=revision.precision,
         )
 
+    def printed_day(self, found: CitationCandidates) -> PrintedDay | None:
+        """The day printed beside the title (:mod:`~debate_core.retrieval.printed_date`)."""
+        nodes = list(json_ld_nodes(self._json_ld_blocks))
+        kinds = [kind for node in nodes for kind in json_ld_types(node)]
+        addresses = (self._url, *(candidate.value for candidate in found.canonical_url))
+        stated = DatesForMachines(
+            published=(
+                *(node["datePublished"] for node in nodes if isinstance(node.get("datePublished"), str)),
+                *self._meta_dates(_OF_ITS_PUBLICATION),
+                *(address for url in addresses if (address := address_date(url)) is not None),
+            ),
+            changed=(
+                *(node["dateModified"] for node in nodes if isinstance(node.get("dateModified"), str)),
+                *self._meta_dates(_OF_ITS_CHANGE),
+            ),
+            is_an_event=any(kind.endswith("Event") for kind in kinds)
+            or any("event" in kind.lower() for kind in self.meta.get("og:type", [])),
+        )
+        times = [element for element in self._elements if element.tag == "time" and element.get("datetime")]
+        return read_printed_day(self.places, times, stated)
+
+    def _meta_dates(self, names: re.Pattern[str]) -> Iterator[str]:
+        for name, values in self.meta.items():
+            if names.search(name) and not (names is _OF_ITS_PUBLICATION and _OF_ITS_CHANGE.search(name)):
+                yield from (value for value in values if "://" not in value)
+
+    def with_its_period(self, found: CitationCandidates) -> CitationCandidates:
+        """`found` with the year or month that is all its metadata states, when its own column prints it."""
+        published = (self._article_node or {}).get("datePublished")
+        said = [published, *map(self._first_meta, (*_META_DATE, _BEPRESS_DATE))]
+        statements = [one for one in said if isinstance(one, str)]
+        for statement in statements:
+            if (period := period_of(statement)) is None:
+                continue
+            first, precision = period
+            if self._prints(first, precision):
+                source = Harvested(
+                    datetime(first.year, first.month, 1, tzinfo=UTC), _HEURISTIC, statement.strip()
+                )
+                return replace(found, period=source, period_precision=precision)
+        return found
+
+    def _prints(self, first: date, precision: DatePrecision) -> bool:
+        """Whether a short line of the page's own column, no copyright line, holds the period."""
+        return any(
+            len(line.text) <= _PERIOD_LINE_CHARS
+            and _COPYRIGHT.search(line.text) is None
+            and says_the_period(line.text, first, precision)
+            for line in self.places.lines
+        )
+
+    def without_unprinted_months(self, found: CitationCandidates) -> CitationCandidates:
+        """`found`, whose months are its address's alone, saying of which the page never prints the year."""
+        months = (month.value for month in found.published_months)
+        return replace(
+            found,
+            unprinted_months=tuple(
+                month for month in months if not self._prints(month.date(), DatePrecision.YEAR)
+            ),
+        )
+
     def _bylined(self, place: Place) -> tuple[str, ...]:
         """The names standing at `place`: the first element's classed as a byline, else every `rel="author"`
         link's, else every `itemprop="author"` element's. Away from the title, only names of people."""
@@ -908,6 +1024,27 @@ class _Page:
             if found:
                 return found[0] if index == 0 else _distinct_names(name for names in found for name in names)
         return ()
+
+    def _co_authors(self, first: tuple[str, ...]) -> tuple[tuple[str, ...], bool]:
+        """`first`, the names of the first element classed as a byline, with everybody else such an element
+        names beside the title; and whether the page's author line shows that they are its authors
+        (`v1-e09-t72`). A commission's members are each marked too, and so is a photographer."""
+        marked = list(first)
+        for named in self._may_name_the_author[0]:
+            line = self.places.line_of(named.element)
+            if line is None or labels_another(self.places.lines, line):
+                continue
+            if self.places.of(named.element, named.names) is Place.OWN:
+                marked += [
+                    name
+                    for name in named.names
+                    if reads_as_a_person(name) and not any(same_person(name, other) for other in marked)
+                ]
+        if len(marked) == len(first):
+            return first, True
+        line = read_author_line(self.places.lines, next(iter(self._titles), None), places=self.places)
+        shown = line.names if line is not None and line.doubt is None else ()
+        return tuple(marked), all(any(same_person(name, other) for other in shown) for name in marked)
 
     # The site's accounts ------------------------------------------------------------------------------
 
@@ -952,6 +1089,24 @@ class _Page:
             organization_authors=organizations,
             next_authors=in_their_place,
             author_credentials=next(iter(credentials), None),
+        )
+
+    def not_people(self, found: CitationCandidates) -> tuple[str, ...]:
+        """The names among `found`'s authors that are an organization's, the site's or an account's."""
+
+        def named_as_a_body(name: str) -> bool:
+            return names_a_body(name) or names_an_institution(name)
+
+        site = self._site_names(found)
+        typed = {name for candidate in found.organization_authors for name in candidate.value}
+        accounts = dict(found.without_accounts.accounts) if found.without_accounts is not None else {}
+        return tuple(
+            dict.fromkeys(
+                name
+                for candidate in found.authors
+                for name in candidate.value
+                if name in typed or name in accounts or bare_body(name) in site or named_as_a_body(name)
+            )
         )
 
     def _site_names(self, found: CitationCandidates) -> frozenset[str]:
@@ -1018,6 +1173,15 @@ def _last_folder(address: str) -> str:
     """The letters of the last part of an address's path: "maraquell" for "/author/mara-quell/"."""
     path = re.split(r"[?#]", address, maxsplit=1)[0]
     return letters(unquote(path.rstrip("/").rpartition("/")[2]))
+
+
+def _is_latin(text: str) -> bool:
+    """Whether any letter of `text` is of the Latin script, as an English title's and name's are."""
+    return any(unicodedata.name(character, "").startswith("LATIN") for character in text)
+
+
+def _is_in_another_script(text: str) -> bool:
+    return any(character.isalpha() for character in text) and not _is_latin(text)
 
 
 def _spelled(title: str) -> str:
@@ -1107,7 +1271,9 @@ def _json_ld_names(value: object) -> tuple[str, ...]:
     names = (
         mapping.get("name") if (mapping := _mapping(item)) is not None else item for item in _listed(value)
     )
-    return _distinct_names(html.unescape(name) for name in names if isinstance(name, str))
+    return _distinct_names(
+        one for name in names if isinstance(name, str) for one in people_in_one_string(html.unescape(name))
+    )
 
 
 def _json_ld_first_names(*values: object) -> Iterator[str]:

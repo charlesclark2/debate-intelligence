@@ -205,6 +205,24 @@ def test_a_files_author_the_first_page_does_not_name_is_not_an_author() -> None:
 
 
 @pytest.mark.parametrize(
+    ("author", "expected"),
+    [
+        pytest.param("Mara Quell and Tobin Asher", ("Mara Quell", "Tobin Asher"), id="and"),
+        pytest.param("Mara Quell, Tobin Asher", ("Mara Quell", "Tobin Asher"), id="a comma"),
+        pytest.param("Quell, Mara", ("Quell, Mara",), id="one name, the surname first"),
+        pytest.param("Mara Quell, Harbor Institute", ("Mara Quell, Harbor Institute",), id="an institution"),
+        pytest.param("Mara Quell and Pat Typist", ("Mara Quell",), id="one the first page does not name"),
+    ],
+)
+def test_two_people_in_a_files_author_are_two_authors(author: str, expected: tuple[str, ...]) -> None:
+    raw = cover_pdf(
+        (("Defending the Harbor", 11), ("Mara Quell, Harbor Institute, with Tobin Asher.", 11)),
+        info={"/Author": author},
+    )
+    assert [found.value for found in read_pdf(raw).authors] == [expected]
+
+
+@pytest.mark.parametrize(
     ("lines", "info", "titles"),
     [
         pytest.param(

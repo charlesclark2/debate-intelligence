@@ -761,6 +761,45 @@ def test_a_cut_page_says_who_sees_it_and_what_removing_it_leaves_with_the_coach_
     assert ("It does not delete the copy Anthropic may hold" in said) is held
 
 
+STUDENTS_ALONE: Final = (
+    "Your coach can see everything you cut here: your sentence, your link and the card. Your coach can see "
+    "it for 90 days, even if you take it off your list. Use this for debate work only.",
+    "If a card looks wrong, tell your coach.",
+    "Your coach can see this cut. Other students can't. If something here looks wrong, tell your coach.",
+    "Your coach can still see it until 90 days after you asked for it.",
+)
+COACHS_OWN: Final = (
+    "This site shows your own cuts only to you, for 7 days. Use this for debate work only.",
+    "This site shows this cut only to you.",
+    "This takes the cut off your list, and you won't be able to open it again. It doesn't give you a cut "
+    "back. It does not delete the copy Anthropic may hold",
+)
+
+
+@pytest.mark.parametrize("asked_as", ["student", "coach"])
+@pytest.mark.parametrize(
+    ("role", "held", "left_out"),
+    [("student", STUDENTS_ALONE, COACHS_OWN), ("coach", COACHS_OWN, STUDENTS_ALONE)],
+)
+def test_the_cut_pages_tell_a_coach_that_nobody_else_is_shown_their_own_cuts(
+    cutting: OpenCutting, asked_as: str, role: str, held: tuple[str, ...], left_out: tuple[str, ...]
+) -> None:
+    """`v1-e42-t26`, the coach's words of 2026-12-28. The session's role decides, not the one the cut was
+    asked for in: an account can have been given the other since."""
+    cutting.choices = BY_ANTHROPIC
+    cutting.world.login.add_account("debater.one", asked_as)
+    path = finished(cutting)
+    cutting.world.login.accounts["debater.one"].groups = {role, "card-cutting"}
+    cutting.student("debater.one")
+
+    form, page = markup(cutting, "/cut"), markup(cutting, path)
+
+    said = f"{words(form)}\n{words(page)}"
+    assert [sentence for sentence in held if sentence not in said] == []
+    assert [sentence for sentence in left_out if sentence in said] == []
+    assert form.index(held[0][:30]) < form.index("data-tub-cut-form")
+
+
 @pytest.mark.parametrize("reader", ["student", "coach"])
 def test_someone_elses_cut_page_card_file_and_removal_answer_as_if_there_were_none(
     cutting: OpenCutting, reader: str

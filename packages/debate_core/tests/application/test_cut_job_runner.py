@@ -29,6 +29,7 @@ from debate_core.application.batch_cut_service import Cutting
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_types import CardFailure, CardFailureReason, CutRequest, CutResult
+from debate_core.application.citation_service import CitationResolution, CitationService
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs import runner
 from debate_core.application.cut_jobs.finished_card import FinishedCard
@@ -42,7 +43,14 @@ from debate_core.application.cut_jobs.record import (
     CutState,
 )
 from debate_core.application.cut_jobs.runner import WEB_CUT_OWNER_ID, CutJobRunner, CutPipeline
-from debate_core.application.errors import ModelDeclined, NotFound, ProviderUnavailable, StoreUnavailable
+from debate_core.application.errors import (
+    ModelAccessDenied,
+    ModelDeclined,
+    ModelSpendLimitReached,
+    NotFound,
+    ProviderUnavailable,
+    StoreUnavailable,
+)
 from debate_core.application.export_service import ExportService
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search import SearchTopics
@@ -60,7 +68,13 @@ from debate_core.domain import (
     VerificationStatus,
 )
 from debate_core.domain.enums import CitationFieldSource
-from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
+from debate_core.domain.model_contracts import (
+    ModelParams,
+    ModelPrompt,
+    ModelProvider,
+    ModelResponse,
+    TaskClass,
+)
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_renderer import render_cards_docx
 from debate_core.evidence.format_profile import load_format_profiles
@@ -87,6 +101,8 @@ LINK: Final = "https://news.example/article"
 VERIFYING, UNVERIFYING = "news-article", "government-press-release"
 """Card-world pages: one whose card verifies with the router's answers, and one that names no author."""
 CITE: Final = CardFailureReason.CITATION_UNVERIFIED
+LINK_FIELD: Final = ("canonical_url",)
+"""The one required part of a cite that is never a gap."""
 PASSAGE: Final = tuple(reason for reason in CardFailureReason if reason is not CITE)
 """Every reason that is about more than the cite, one added later included."""
 
@@ -120,6 +136,22 @@ class FailingFor:
     async def cut_card(self, request: CutRequest) -> CutResult:
         result = await self._cutting.cut_card(request)
         return replace(result, reasons=tuple(_failure_for(reason) for reason in next(self._reasons)))
+
+
+class PartsNobodyConfirmed:
+    """A citation service whose nth cite states the nth fields only as a guess, so the verifier refuses it."""
+
+    def __init__(self, citations: CitationService, unconfirmed: Sequence[Sequence[str]]) -> None:
+        self._resolve = citations.resolve
+        self._unconfirmed = iter(unconfirmed)
+
+    async def resolve(self, *args: Any, **named: Any) -> CitationResolution:
+        found = await self._resolve(*args, **named)
+        guesses = {
+            name: getattr(found.citation, name).evolve(source=CitationFieldSource.HEURISTIC, verified=False)
+            for name in next(self._unconfirmed, ())
+        }
+        return replace(found, citation=found.citation.evolve(**guesses))
 
 
 class CredentialsNobodyConfirmed:
@@ -164,6 +196,8 @@ class Stage:
     failing_for: Sequence[Sequence[CardFailureReason]] | None = None
     """When set, why each cut's card is UNVERIFIED, in the order they are cut."""
     credentials_unconfirmed: bool = False
+    unconfirmed: Sequence[Sequence[str]] = ()
+    """The cite fields each cut's page only guesses at, in the order they are cut."""
 
     opened: int = 0
     closed: int = 0
@@ -220,6 +254,9 @@ class Stage:
             ),
             passages=self.passages,
         )
+        if self.unconfirmed:
+            guessed = PartsNobodyConfirmed(self.world.service, self.unconfirmed)
+            self.world.service.resolve = guessed.resolve  # pyright: ignore[reportAttributeAccessIssue]
         cutting: Cutting = self.world.card_service
         if self.failing_for is not None:
             cutting = FailingFor(cutting, self.failing_for)
@@ -360,6 +397,58 @@ async def test_a_web_cards_word_file_has_copy_cards_cite_when_a_field_is_not_con
     assert cite_in(stage.results.documents[JOB_ID], page.short_cite) == page.cite
 
 
+NEWS_CITE: Final = (
+    'Whitfield 26 [Dana Whitfield; "Scientists Say Mammoth Revival Is Years Away"; The Daily Meridian; '
+    "September 14, 2026; https://www.dailymeridian.example/science/2026/09/14/mammoth-revival-years-away; "
+    "accessed October 26, 2026]"
+)
+"""The page's whole cite, as `tests/fixtures/citation/news-article.expected.json` gives its parts."""
+NAMED_IN_IT: Final = {
+    "authors": ("Dana Whitfield", "[ADD AUTHOR]"),
+    "title": ("Scientists Say Mammoth Revival Is Years Away", "[ADD TITLE]"),
+    "publication": ("The Daily Meridian", "[ADD PUBLICATION]"),
+    "published_at": ("September 14, 2026", "[ADD DATE]"),
+}
+"""Each part that can be a gap: what the page's cite says, and what the marked cite says in its place."""
+
+
+@pytest.mark.parametrize(
+    ("gaps", "short_cite"),
+    [
+        (("authors",), "[ADD AUTHOR] 26"),
+        (("title",), "Whitfield 26"),
+        (("publication",), "Whitfield 26"),
+        (("published_at",), "Whitfield [ADD YEAR]"),
+        (("authors", "title", "publication", "published_at"), "[ADD AUTHOR] [ADD YEAR]"),
+    ],
+    ids=["author", "title", "publication", "date", "all-four"],
+)
+async def test_a_cut_job_whose_card_lacks_only_parts_of_its_cite_gives_it_with_their_marks(
+    gaps: tuple[str, ...], short_cite: str
+) -> None:
+    """The coach's decision of 2026-12-28 (`v1-e42-t26`). The page guesses each part, and no guess is kept."""
+    stage = Stage(unconfirmed=[gaps])
+    expected = NEWS_CITE.replace("Whitfield 26 ", f"{short_cite} ", 1)
+    for name in gaps:
+        expected = expected.replace(*NAMED_IN_IT[name])
+
+    job = await stage.run()
+
+    assert (job.state, job.failure, job.cite_gaps, job.cost) == (CutState.DONE, None, gaps, CutCost(250_000))
+    [record] = stage.records
+    assert record.cut_outcome == "DONE"
+    kept = CardManifest.model_validate_json(stage.results.manifests[JOB_ID])
+    (card,) = kept.cards
+    assert card.verification_status is VerificationStatus.UNVERIFIED, "nothing calls it verified"
+    assert card.citation.unverified_fields == gaps
+    assert all(getattr(card.citation, name) == CitationField() for name in gaps)
+    page = FinishedCard.of(card, kept.snapshots[0], cite_gaps=job.cite_gaps)
+    assert (page.short_cite, page.cite) == (short_cite, expected)
+    shown = [p.text for p in docx.Document(BytesIO(stage.results.documents[JOB_ID])).paragraphs]
+    assert shown[:2] == [card.tag, expected], "no banner, and no mark but the cite's own"
+    assert "".join(shown[2:]).replace("\n", "") == card.evidence_text.replace("\n", "")
+
+
 async def test_a_cut_job_from_a_link_reads_no_sentence_and_searches_nothing() -> None:
     stage = Stage()
 
@@ -372,11 +461,14 @@ async def test_a_cut_job_from_a_link_reads_no_sentence_and_searches_nothing() ->
 
 
 async def test_a_cut_job_goes_on_to_the_next_article_until_one_card_verifies() -> None:
+    """Also past one whose card has a gap in its cite: a verified card always wins (`v1-e42-t26`)."""
     stage = Stage({"wall": Refused(), "release": UNVERIFYING, "news": VERIFYING, "unused": VERIFYING})
 
     job = await stage.run()
 
-    assert job.state is CutState.DONE
+    assert (job.state, job.cite_gaps) == (CutState.DONE, ())
+    (card,) = CardManifest.model_validate_json(stage.results.manifests[JOB_ID]).cards
+    assert card.verification_status is VerificationStatus.VERIFIED
     assert stage.fetched == [url("wall"), url("release"), url("news")]
 
 
@@ -465,6 +557,7 @@ async def test_a_cut_job_whose_claim_cannot_be_tried_opens_nothing() -> None:
 UNAVAILABLE = ProviderUnavailable("bedrock", "no answer")
 REFUSED = NotFound("snapshot", "told to fail")
 OVER = BudgetExceededError.__new__(BudgetExceededError)
+ANTHROPIC = ModelProvider.ANTHROPIC_API.value
 DECLINED = ModelDeclined("card.select", "1.0.0", "declined")
 
 
@@ -480,7 +573,13 @@ def no_passage() -> ScriptedModelRouter:
         (Stage({}, search_status=SearchStatus.PARTIAL), a_cut_job(), CutFailure.SEARCH_UNAVAILABLE, 250_000),
         (Stage({}, search_status=SearchStatus.FAILED), a_cut_job(), CutFailure.SEARCH_UNAVAILABLE, 250_000),
         (Stage({"a": Refused(), "b": Refused()}), a_cut_job(), CutFailure.ARTICLE_NOT_READABLE, 250_000),
-        (Stage({"a": UNVERIFYING}), a_cut_job(), CutFailure.CITE_NOT_CONFIRMED, 250_000),
+        (
+            Stage({"a": VERIFYING}, unconfirmed=[LINK_FIELD]),
+            a_cut_job(),
+            CutFailure.CITE_NOT_CONFIRMED,
+            250_000,
+        ),
+        (Stage({"a": UNVERIFYING}), a_cut_job(), None, 250_000),
         (Stage(asked_again=no_passage()), a_cut_job(), CutFailure.NO_VERIFIED_CARD, None),
         (
             Stage({"a": UNVERIFYING}, asked_again=no_passage()),
@@ -529,7 +628,9 @@ def no_passage() -> ScriptedModelRouter:
             250_000,
         ),
         (
-            Stage({"a": VERIFYING, "b": UNVERIFYING}, EveryPageRouter(tangential={1})),
+            Stage(
+                {"a": VERIFYING, "b": VERIFYING}, EveryPageRouter(tangential={1}), unconfirmed=[LINK_FIELD]
+            ),
             a_cut_job(),
             CutFailure.CITE_NOT_CONFIRMED,
             250_000,
@@ -563,7 +664,8 @@ def no_passage() -> ScriptedModelRouter:
         "nothing-found-by-the-providers-that-answered",
         "no-provider-answered",
         "every-article-refused",
-        "only-the-cite-not-confirmed",
+        "the-link-not-confirmed",
+        "only-the-author-not-confirmed",
         "no-passage",
         "no-passage-and-the-cite-not-confirmed",
         "link-behind-a-paywall",
@@ -622,9 +724,14 @@ async def test_a_cut_job_ends_by_name_with_its_cost(
 async def test_a_cut_job_says_the_cite_was_not_confirmed_when_one_card_failed_for_nothing_else(
     link: str | None, failing_for: list[list[CardFailureReason]], failure: CutFailure
 ) -> None:
-    """By the reasons' codes and never their words. Either ending counts, costs and keeps the same."""
+    """By the reasons' codes and never their words. Either ending counts, costs and keeps the same.
+
+    Each page names no author, which alone would be a gap to mark (`v1-e42-t26`): a card that fails for any
+    other reason, or whose link nobody confirmed, is still no card.
+    """
     pages = {"news": UNVERIFYING} if link else {"a": UNVERIFYING, "b": UNVERIFYING}
-    stage = Stage(pages, failing_for=failing_for)
+    links = [LINK_FIELD] * 2 if failure is CutFailure.CITE_NOT_CONFIRMED else ()
+    stage = Stage(pages, failing_for=failing_for, unconfirmed=links)
 
     job = await stage.run(a_cut_job(link=link))
 
@@ -638,23 +745,87 @@ async def test_a_cut_job_says_the_cite_was_not_confirmed_when_one_card_failed_fo
     assert (tally.cuts, tally.committed_microusd, tally.declined) == (1, 250_000, 0)
 
 
-@pytest.mark.parametrize(
-    ("changes", "failure"),
-    [
-        ({"off_after": 1}, CutFailure.CUTTING_OFF),
-        ({"router": EveryPageRouter(refuse={2: OVER})}, CutFailure.LIMIT_REACHED),
-        ({"router": EveryPageRouter(refuse={2: DECLINED})}, CutFailure.MODEL_DECLINED),
-        ({"each_fetch_takes": timedelta(minutes=4)}, CutFailure.TOOK_TOO_LONG),
-    ],
-    ids=["turned-off", "over-the-jobs-limit", "declined", "out-of-time"],
-)
-async def test_a_cut_job_stopped_after_a_cite_was_not_confirmed_says_what_stopped_it(
-    changes: dict[str, Any], failure: CutFailure
-) -> None:
-    stage = Stage({name: UNVERIFYING for name in ("a", "b", "c")}, **changes)
+def refusing_the_second(refusal: Exception) -> dict[str, Any]:
+    return {"router": EveryPageRouter(refuse={2: refusal})}
 
-    assert (await stage.run()).failure is failure
-    assert "card.markup" in stage.router.prompts, "the first article's card was cut"
+
+@pytest.mark.parametrize(
+    ("changes", "stop"),
+    [
+        (lambda: {"off_after": 1}, CutFailure.CUTTING_OFF),
+        (lambda: refusing_the_second(OVER), CutFailure.LIMIT_REACHED),
+        (lambda: refusing_the_second(DECLINED), CutFailure.MODEL_DECLINED),
+        (
+            lambda: refusing_the_second(
+                ModelSpendLimitReached(ANTHROPIC, "a-model", "billing_error", "no more")
+            ),
+            CutFailure.MODEL_LIMIT_REACHED,
+        ),
+        (
+            lambda: refusing_the_second(ModelAccessDenied(ANTHROPIC, "a-model", "no key")),
+            CutFailure.MODEL_NOT_SET_UP,
+        ),
+        (
+            lambda: refusing_the_second(ProviderUnavailable(ANTHROPIC, "down")),
+            CutFailure.MODEL_UNAVAILABLE,
+        ),
+        (lambda: {"each_fetch_takes": timedelta(minutes=4)}, CutFailure.TOOK_TOO_LONG),
+    ],
+    ids=[
+        "turned-off",
+        "over-the-jobs-limit",
+        "declined",
+        "spend-limit",
+        "no-key",
+        "no-answer",
+        "out-of-time",
+    ],
+)
+async def test_a_cut_job_stopped_after_a_card_with_a_gap_gives_it_and_counts_and_costs_as_the_stop_did(
+    changes: Callable[[], dict[str, Any]], stop: CutFailure, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Beside the same job whose card has no confirmed link: it has no card, and says what stopped it."""
+    caplog.set_level(logging.INFO)
+    pages = {name: VERIFYING for name in ("a", "b", "c")}
+    without = Stage(pages, unconfirmed=[LINK_FIELD] * 3, **changes())
+    stopped = await without.run()
+    assert (stopped.state, stopped.failure) == (CutState.FAILED, stop)
+    assert "card.markup" in without.router.prompts, "the first article's card was cut"
+    caplog.clear()
+
+    stage = Stage(pages, unconfirmed=[("published_at",)] * 3, **changes())
+    job = await stage.run()
+
+    assert (job.state, job.failure, job.cite_gaps) == (CutState.DONE, None, ("published_at",))
+    assert stage.fetched == without.fetched, "it goes no further than the stop let it"
+    assert (job.cost, stage.jobs.tallies) == (stopped.cost, without.jobs.tallies)
+    assert [record.cut_outcome for record in stage.records] == ["DONE"]
+    assert f"was stopped, {stop.value}, after a card with a gap" in caplog.text
+
+
+async def test_a_cut_job_that_breaks_after_a_card_with_a_gap_still_ends_as_our_own_error() -> None:
+    """What broke is not known, so nothing it had is kept. It is not one of the stops."""
+    broken = Stage(
+        {"a": VERIFYING, "b": VERIFYING},
+        EveryPageRouter(refuse={2: ValueError("x")}),
+        unconfirmed=[("published_at",)],
+    )
+
+    job = await broken.run()
+
+    assert (job.failure, job.cite_gaps, broken.results.manifests) == (CutFailure.INTERNAL_ERROR, (), {})
+
+
+async def test_a_declined_cut_job_whose_card_with_a_gap_cannot_be_kept_still_counts_as_declined() -> None:
+    stage = Stage(
+        {"a": VERIFYING, "b": VERIFYING}, unconfirmed=[("published_at",)], **refusing_the_second(DECLINED)
+    )
+    stage.results.failing.add("write")
+
+    job = await stage.run()
+
+    assert (job.failure, job.cite_gaps) == (CutFailure.INTERNAL_ERROR, ())
+    assert stage.jobs.team_day(DAY)[0].declined == 1
 
 
 async def test_a_cut_job_on_an_unknown_topic_asks_nobody_anything() -> None:
@@ -667,11 +838,13 @@ async def test_a_cut_job_on_an_unknown_topic_asks_nobody_anything() -> None:
 
 
 async def test_a_cut_job_cuts_three_articles_and_no_fourth() -> None:
-    stage = Stage({name: UNVERIFYING for name in ("a", "b", "c", "d", "e")})
+    """And gives the first one's card when each has a gap in its cite (`v1-e42-t26`)."""
+    gaps = [("title",), ("published_at",), ("authors",)]
+    stage = Stage({name: VERIFYING for name in ("a", "b", "c", "d", "e")}, unconfirmed=gaps)
 
     job = await stage.run()
 
-    assert job.failure is CutFailure.CITE_NOT_CONFIRMED
+    assert (job.state, job.cite_gaps) == (CutState.DONE, ("title",))
     assert stage.fetched == [url("a"), url("b"), url("c")]
 
 

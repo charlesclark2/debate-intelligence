@@ -13,8 +13,9 @@ be is not sent.
 through one check of whose job it is and whether it is still theirs to open. Someone else's job, one older
 than seven days, one its student removed and an id nobody has all come back alike, so the route cannot tell
 them apart and neither can the reader. A card or its Word file is given only when the job's manifest holds one
-card, and that card is VERIFIED. The coach's reads of students' jobs are not here: they are
-:mod:`~debate_core.application.cut_jobs.student_cuts`'s.
+card, and that card is VERIFIED, or is UNVERIFIED for exactly the parts of its cite that the job's record
+names as gaps (`v1-e42-t26`, :func:`~debate_core.application.cut_jobs.result.card_of`). The coach's reads of
+students' jobs are not here: they are :mod:`~debate_core.application.cut_jobs.student_cuts`'s.
 
 **Taking a card away** (the PM's ruling of 2026-12-26). :meth:`CutJobService.copy` and
 :meth:`~CutJobService.document` write `cut-copied` or `cut-downloaded` first, and give nothing when the record
@@ -57,7 +58,7 @@ from debate_core.application.cut_jobs.record import (
     standing,
     standing_for_its_student,
 )
-from debate_core.application.cut_jobs.result import verified_card
+from debate_core.application.cut_jobs.result import card_of
 from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, job_day, refusal_message
 from debate_core.application.errors import DomainError, StoreError
 from debate_core.application.ports.cut_jobs import (
@@ -157,7 +158,7 @@ class CutJobView:
     kept_back: KeptBack | None = None
     """Why this reader may not copy or download a DONE job's card; None when they may."""
     card: FinishedCard | None = None
-    """The verified card, of a DONE job."""
+    """The card of a DONE job. Its `cite_gaps` names what its cite has a mark for."""
     card_unreadable: bool = False
     """Of a DONE job, that its card could not be opened just now. It may well be there."""
 
@@ -170,6 +171,8 @@ class DeskCut:
     sentence: str = field(repr=False)
     state: CutState
     created_at: datetime
+    cite_gaps: tuple[str, ...] = ()
+    """The parts its card's cite has a mark for (`v1-e42-t26`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,7 +263,7 @@ class CutJobService:
             return view
         view = replace(view, kept_back=kept_back(job.joins_distant_parts, role))
         try:
-            card = verified_card(self._results, job.job_id)
+            card = card_of(self._results, job)
         except StoreError as problem:
             logger.warning("the card of cut job %s could not be opened: %s", job_id, type(problem).__name__)
             return replace(view, card_unreadable=True)
@@ -275,7 +278,9 @@ class CutJobService:
             self._owned(job_id, subject)
             for job_id in self._jobs.jobs_of(subject, since=now - STUDENT_LIFETIME)
         ]
-        recent = [DeskCut(job.job_id, job.sentence, job.state, job.created_at) for job in jobs if job]
+        recent = [
+            DeskCut(job.job_id, job.sentence, job.state, job.created_at, job.cite_gaps) for job in jobs if job
+        ]
         return CutDesk(
             is_on=self._jobs.is_on(),
             cuts_left=self._caps.cuts_left(self._jobs.account_day(subject, job_day(now))),
@@ -283,7 +288,7 @@ class CutJobService:
         )
 
     def copy(self, job_id: str, *, subject: str, role: Role) -> FinishedCard | None:
-        """The verified card of `subject`'s own finished job to copy, once `cut-copied` is written.
+        """The card of `subject`'s own finished job to copy, once `cut-copied` is written.
 
         None for every other id, with no record. Raises :class:`CardKeptBack`, with no record, for a card
         `role` may not take away. Raises :class:`AccessNotRecorded`, and gives nothing, when the record cannot
@@ -293,13 +298,13 @@ class CutJobService:
         if job is None or job.state is not CutState.DONE:
             return None
         _refuse_if_kept_back(job, role)
-        card = verified_card(self._results, job.job_id)
+        card = card_of(self._results, job)
         if card is not None:
             self._record_taken(AuditAction.CUT_COPIED, job, role)
         return card
 
     def document(self, job_id: str, *, subject: str, role: Role) -> bytes | None:
-        """The Word file of `subject`'s own finished job, and only while its card is the verified one.
+        """The Word file of `subject`'s own finished job, and only while its card is one :meth:`copy` gives.
 
         Given once `cut-downloaded` is written, and otherwise as :meth:`copy` is.
         """
@@ -307,7 +312,7 @@ class CutJobService:
         if job is None or job.state is not CutState.DONE:
             return None
         _refuse_if_kept_back(job, role)
-        if verified_card(self._results, job.job_id) is None:
+        if card_of(self._results, job) is None:
             return None
         document = self._results.read_document(job.job_id)
         if document is not None:

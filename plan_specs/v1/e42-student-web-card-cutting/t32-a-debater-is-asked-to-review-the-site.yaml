@@ -1,0 +1,150 @@
+# TASK v1-e42-t32-a-debater-is-asked-to-review-the-site - A debater is asked now and then how well the site works for them
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t32-a-debater-is-asked-to-review-the-site
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A debater is asked now and then how well the site works for them"
+spec:
+  # Filed by the PM, 2026-12-28. The coach approved the plan and every word that day.
+  description: >-
+    **Why.** On 2026-12-28 the coach asked for a short review that comes up now and then, with
+    the answers on the Coach page, so the site keeps getting better.
+    **What a debater sees.** A small box at the bottom of the search page, and not a window that
+    blocks work: "How is this site working for you?", "Has it helped you prepare in the last
+    month?" with A lot, Some, A little and Not at all, "What should we fix or add first?
+    (optional)" and "Don't type anyone's name. Your coach reads the answers and can see that
+    they came from you." The buttons are "Send" and "Not now", and after sending: "Thank you.
+    Your coach will read this." These words are approved.
+    **When it shows.** After a debater has used the site on three different days, then at most
+    every 30 days. "Not now" also waits 30 days. The server decides, and not the browser, so a
+    new browser doesn't bring it back. It is never on a cut, the account page or a sign-in page.
+    It can be used from the keyboard, Escape means "Not now", and it never moves the focus by
+    itself.
+    **A review carries the debater's username** (the coach's decision, 2026-12-28), and the box
+    says so. The coach reads the answers under "Requests and reviews" and can delete one. From
+    this task on, that section's approved line is used whole: "Requests and reviews. What
+    debaters asked for, and what they think of the site."
+    **Where reviews are kept.** In v1-e42-t31's table, which the cut worker can't read, for one
+    year or until a coach deletes them. The table also holds, for each account, the days of use
+    up to three, and when it was last asked. `tub users remove` erases all of it. A review is
+    escaped on the page, and no log, audit record or model gets its words. The site doesn't post
+    a review anywhere.
+    **The policy** gets the next free version, in this task's own pull request: "**Reviews.** A
+    student may be asked to review the site at most once every 30 days, and can always say no.
+    The answers are kept with their username for one year, or until a coach deletes them. Only
+    coaches can read them." The closing sentence on removing an account then reads as approved,
+    if v1-e42-t30 is live too: "Removing a student's account erases their counts, requests and
+    reviews. None of them is sent to an AI model or put in a log." So does the draft Students
+    and AI page: "The tool also counts how often each debater uses it, and keeps the requests
+    and reviews they send us. The coach can see these."
+    **Before it is live, the school answers two questions:** whether it has rules about asking
+    students to fill in surveys, and what it expects if a student writes something worrying. The
+    coach asked both on 2026-12-28. No answer has come yet. The data-use policy's open question
+    6 records it.
+    **When.** After v1-e42-t31. **No student's access waits for it:** it is not a condition of
+    v1-e42-t06. It never runs beside v1-e42-t18, v1-e42-t21, v1-e42-t24, v1-e42-t25, v1-e42-t27,
+    v1-e42-t28, v1-e42-t29 or v1-e42-t30, which change the same pages or store. No proposal is
+    needed, unless the table's keys have to change.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - infrastructure
+      - tests/infrastructure
+      - docs/adr
+      - docs/guides
+      - docs/runbooks
+      - docs/README.md
+      - docs/policies
+      - site/content
+      - site/tests
+    forbidden:
+      - "A box that blocks the page or moves the focus"
+      - "A debater asked more than once in 30 days"
+      - "A review the cut worker can read"
+      - "A review's words in a log or an audit record, or sent to a model"
+      - "A review posted publicly by the site"
+      - "An approved word changed without the coach"
+      - "A page, guide or policy that says this before the code that does it is merged"
+      - "A page of the coach's opened by anyone but a coach"
+      - "A real student's name, words or figures in a test, a fixture, the report or a log"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t31-a-debater-sends-the-coach-a-feature-request
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The box shows after three different days of use and not before, then not again for 30
+        days after an answer or a Not now, also in a new browser, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The box is only on the search page, works from the keyboard, closes with Escape as Not
+        now, and never takes the focus, by a browser test.
+    - id: ac3
+      description: >-
+        Only a coach can read or delete a review. Each is audited without its words, by test.
+    - id: ac4
+      description: >-
+        A review expires after one year. `tub users remove` erases an account's reviews and the
+        record of when it was asked, by test.
+    - id: ac5
+      description: >-
+        The policy, the guide and the draft Students and AI page say this in the same pull
+        request as the code, and say nothing that is not yet true.
+    - id: ac6
+      description: >-
+        The coach has seen the box and the answers' page before the merge, and the school's
+        answer about surveys is recorded before the prod deploy (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t32-a-debater-is-asked-to-review-the-site-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A small box on the search page asks a debater to review the site at most once every 30 days,
+    and the coach reads the answers on the Coach page.
+  goalRef:
+    name: v1-e42-t32-a-debater-is-asked-to-review-the-site
+  graph:
+    nodes:
+      - id: a-debater-reviews-the-site
+        kind: Task
+        name: Site reviews
+        description: >-
+          A small box on the search page asks a debater to review the site at most once every 30
+          days, and the coach reads the answers on the Coach page.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Site reviews checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, review or coach or tub]
+status:
+  phase: Pending

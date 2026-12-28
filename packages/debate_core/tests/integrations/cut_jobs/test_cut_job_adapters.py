@@ -368,6 +368,59 @@ def test_a_cut_jobs_record_says_yes_or_no_of_its_underlining_and_its_joining_and
     assert (after["every_word_underlined"], after["joins_distant_parts"]) == (True, False)
 
 
+GAPS = replace(DONE, cite_gaps=("authors", "published_at"), stopped_by=CutFailure.CUTTING_OFF)
+
+
+def _finished_with_gaps(store: DynamoDbCutJobStore, table: Any) -> dict[str, Any]:
+    """The table's record of a job whose card's cite has two gaps, ended by this build's worker."""
+    job = reserve(store, a_cut_job())
+    store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+    assert store.finish(job, claim_id="first", end=GAPS)
+    return dict(table.get_item(Key={"pk": f"JOB#{JOB_ID}", "sk": "JOB"})["Item"])
+
+
+def test_a_tub_from_before_gaps_were_marked_reads_such_a_cut_job_as_one_with_no_card(
+    dynamodb_store: DynamoDbCutJobStore, table: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e42-t26`. It would call a DONE job's card ready, and then refuse to open one that is UNVERIFIED."""
+    written = _finished_with_gaps(dynamodb_store, table)
+    assert written["cite_gaps"] == ["authors", "published_at"], "their names alone"
+    assert (written["state"], written["failure_code"]) == ("FAILED", "CITE_NOT_CONFIRMED")
+    assert "stopped_by" not in written
+
+    with monkeypatch.context() as older:
+        older.setattr(cut_jobs, "_job_of", _job_of_before_the_coachs_view)
+        there = dynamodb_store.read(JOB_ID)
+
+    assert there is not None
+    assert (there.state, there.failure) == (CutState.FAILED, CutFailure.CITE_NOT_CONFIRMED)
+    here = dynamodb_store.read(JOB_ID)
+    assert here is not None and (here.state, here.failure, here.cite_gaps) == (
+        CutState.DONE,
+        None,
+        GAPS.cite_gaps,
+    )
+
+
+@pytest.mark.parametrize("change", ["REMOVE cite_gaps", "SET cite_gaps[1] = :later"], ids=["none", "unknown"])
+def test_a_cut_job_record_with_no_gap_this_build_can_name_has_no_card(
+    dynamodb_store: DynamoDbCutJobStore, table: Any, change: str
+) -> None:
+    """One from before `v1-e42-t26`, and one with a gap only a later build has a mark for."""
+    _finished_with_gaps(dynamodb_store, table)
+    later = {"ExpressionAttributeValues": {":later": "volume"}} if ":later" in change else {}
+    table.update_item(Key={"pk": f"JOB#{JOB_ID}", "sk": "JOB"}, UpdateExpression=change, **later)
+
+    read = dynamodb_store.read(JOB_ID)
+
+    assert read is not None
+    assert (read.state, read.failure, read.cite_gaps) == (
+        CutState.FAILED,
+        CutFailure.CITE_NOT_CONFIRMED,
+        (),
+    )
+
+
 def test_a_cut_job_record_with_a_fact_this_build_does_not_know_reads_as_it_would_without_it(
     dynamodb_store: DynamoDbCutJobStore, table: Any
 ) -> None:

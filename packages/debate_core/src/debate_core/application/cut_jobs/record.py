@@ -23,6 +23,9 @@ check found (:class:`~debate_core.retrieval.passage_check.PassageCounts`) is kep
 the page's words are never in a record. Whether every word of the card is underlined (`v1-e42-t15`) is a yes
 or a no, and so is whether the card joins two distant parts of the article (`v1-e42-t22`): never the distance.
 How long the card is, is not kept: its page counts that when it is opened.
+
+**A cite with a gap** (`v1-e42-t26`). A job whose card has one is DONE, and its record names the parts of the
+cite nobody could confirm: their names, and never a value. A record from before that names none.
 """
 
 from __future__ import annotations
@@ -159,7 +162,8 @@ class CutFailure(StrEnum):
     """Every article read was cut to an answer that does not support the sentence (`v1-e09-t70`)."""
     NO_VERIFIED_CARD = "NO_VERIFIED_CARD"
     CITE_NOT_CONFIRMED = "CITE_NOT_CONFIRMED"
-    """A passage matched its article, and its cite alone kept a card from being verified (`v1-e42-t19`)."""
+    """A passage matched its article, and its cite alone kept it from being a card (`v1-e42-t19`): since
+    `v1-e42-t26` a link that could not be confirmed, and before it any required part."""
     LIMIT_REACHED = "LIMIT_REACHED"
     TOOK_TOO_LONG = "TOOK_TOO_LONG"
     RESULT_MISSING = "RESULT_MISSING"
@@ -277,6 +281,11 @@ class CutJobEnd:
     joins_distant_parts: bool | None = None
     """Whether the finished card joins two distant parts of its article (`v1-e42-t22`). None when there is no
     card, or nobody measured."""
+    cite_gaps: tuple[str, ...] = ()
+    """The parts of the card's cite nobody could confirm, by field name and in cite order (`v1-e42-t26`)."""
+    stopped_by: CutFailure | None = None
+    """What stopped the job once it had a card with a gap (`v1-e42-t26`), for the day's count of declined
+    cuts. No record holds it: the job is DONE, or could not keep that card."""
     anthropic_cost: CutCost | None = None
     """The part of `cost` that Anthropic bills, which is on no AWS bill (`v1-e42-t14`). None from an end that
     no worker wrote, whose whole cost is the company's the job was to go to."""
@@ -318,6 +327,9 @@ class CutJob:
     joins_distant_parts: bool | None = None
     """Whether its card joins two distant parts of the article (`v1-e42-t22`). None on a job that made no
     card, and on one recorded before this was kept, which :func:`kept_back` never takes for a no."""
+    cite_gaps: tuple[str, ...] = ()
+    """The parts of its card's cite nobody could confirm, which the cite has a mark for (`v1-e42-t26`). Empty
+    on a job whose card is VERIFIED, on one that made no card, and on one recorded before gaps were."""
     sent_to: ModelCompany | None = None
     """Which company its sentence and article go to, by the route the tub knew when it was asked for. None on
     a job from before `v1-e42-t04`, when a cut could only go to Amazon."""
@@ -348,6 +360,7 @@ class CutJob:
             passage=end.passage,
             every_word_underlined=end.every_word_underlined,
             joins_distant_parts=end.joins_distant_parts,
+            cite_gaps=end.cite_gaps,
         )
 
     def may_be_claimed(self, now: datetime) -> bool:

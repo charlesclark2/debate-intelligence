@@ -35,10 +35,17 @@ _ELSEWHERE: Final = re.compile(
 A_TITLES_WORDS: Final = 4
 _AN_ISSUE: Final = re.compile(r"\b(?:vol(?:ume)?|issue|no|number)\b\.?\s*\d", re.IGNORECASE)
 """A journal links the issue an article is in, beside its title: "March 2026, Volume 9, Issue 3"."""
-_SHARING: Final = re.compile(r"\W*(?:share|tweet|follow|print|e-?mail|save)\b", re.IGNORECASE)
-_SHARED_TO: Final = re.compile(
-    r"facebook|twitter|//(?:www\.)?x\.com/|linkedin|reddit|whatsapp|bsky|threads\.|/share", re.IGNORECASE
+_SHARING: Final = re.compile(
+    r"\W*(?:share|tweet|follow|print|e-?mail|save|download|(?:also\s+)?available\s+in)\b", re.IGNORECASE
 )
+"""How the text of a link begins that shares the article, or opens it as a file or in another language."""
+_SHARED_TO: Final = re.compile(
+    r"facebook|twitter|//(?:www\.)?x\.com/|linkedin|reddit|whatsapp|bsky|threads\.|/share|"
+    r"google\.\w+/preferences|\bzoom\.us/",
+    re.IGNORECASE,
+)
+"""Sites a page's buttons lead to, which hold no articles: to share it, to prefer its site in a search, to
+join its webinar."""
 _NO_PAGE: Final = ("#", "mailto:", "javascript:")
 """How a link that opens no other page begins."""
 _SHORTEST_TITLE_CUT: Final = 12

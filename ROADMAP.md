@@ -65,9 +65,9 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 95 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 85 | 54 | 409 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 85 | 55 | 409 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 36 | 30 | 181 |
-| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 32 | 137 |
+| [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 100 | 65 | 196 |
 | [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 20 | 8 | 112 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 11 | 0 | 66 |
@@ -668,7 +668,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [When a journal's page declares its article's PDF, the tool reads that PDF and takes the cite from the page](plan_specs/v1/e09-v1-quality-pilot/t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page.yaml) `v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page` | Pending | 2 | 6.0 |
 | [An interview's author is whoever speaks the words read aloud, and is never called verified](plan_specs/v1/e09-v1-quality-pilot/t80-an-interviews-author-is-whoever-is-speaking.yaml) `v1-e09-t80-an-interviews-author-is-whoever-is-speaking` | Pending | 1 | 6.0 |
 | [Whether underlining can still get better is measured on the longer cuts, starting with a free count](plan_specs/v1/e09-v1-quality-pilot/t81-whether-underlining-can-get-better-is-measured.yaml) `v1-e09-t81-whether-underlining-can-get-better-is-measured` | Pending | 2 | 6.0 |
-| [An encyclopedia entry's cite names its encyclopedia, and a garbled title gives way to the page's heading](plan_specs/v1/e09-v1-quality-pilot/t82-an-encyclopedia-entry-names-its-encyclopedia.yaml) `v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia` | Pending | 2 | 6.0 |
+| [An encyclopedia entry's cite names its encyclopedia, and a garbled title gives way to the page's heading](plan_specs/v1/e09-v1-quality-pilot/t82-an-encyclopedia-entry-names-its-encyclopedia.yaml) `v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia` | Succeeded | 2 | 6.0 |
 | [When an article holds a second claim that fits the need, the card's page says so](plan_specs/v1/e09-v1-quality-pilot/t83-a-second-fitting-claim-in-the-article-is-pointed-out.yaml) `v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out` | Pending | 1 | 6.0 |
 | [The next wording for card.select on the newer model, tried on more than the few cards that suggested it](plan_specs/v1/e09-v1-quality-pilot/t84-the-next-wording-for-card-select-on-the-newer-model.yaml) `v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model` | Blocked | 1 | 6.0 |
 | [Prod's cut and dev's cut of the same article are shown to a second reader, who picks one, tested on saved dev cuts](plan_specs/v1/e09-v1-quality-pilot/t85-two-saved-cuts-and-a-second-reader-picks-one.yaml) `v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one` | Pending | 2 | 6.0 |
@@ -778,7 +778,7 @@ Debaters search the team's evidence store from a school Chromebook or at home: a
 | [The tub's cookie keys stay out of Terraform state, and both keys are replaced in dev and prod](plan_specs/v1/e39-evidence-search-pilot/t38-the-tubs-cookie-keys-stay-out-of-terraform-state.yaml) `v1-e39-t38-the-tubs-cookie-keys-stay-out-of-terraform-state` | Succeeded | 2 | 3.0 |
 | [The landscape pages keep each earlier topic's last report](plan_specs/v1/e39-evidence-search-pilot/t39-earlier-topics-on-the-landscape-pages.yaml) `v1-e39-t39-earlier-topics-on-the-landscape-pages` | Pending | 1 | 4.0 |
 | [The tub's pages look like the team's website](plan_specs/v1/e39-evidence-search-pilot/t40-the-tubs-pages-look-like-the-teams-website.yaml) `v1-e39-t40-the-tubs-pages-look-like-the-teams-website` | InProgress | 1 | 8.0 |
-| [A first sign-in to the tub is not cut off at five minutes, and a stopped one says how to go on](plan_specs/v1/e39-evidence-search-pilot/t41-a-first-sign-in-is-not-cut-off-at-five-minutes.yaml) `v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes` | Pending | 1 | 6.0 |
+| [A first sign-in to the tub is not cut off at five minutes, and a stopped one says how to go on](plan_specs/v1/e39-evidence-search-pilot/t41-a-first-sign-in-is-not-cut-off-at-five-minutes.yaml) `v1-e39-t41-a-first-sign-in-is-not-cut-off-at-five-minutes` | Succeeded | 1 | 6.0 |
 
 
 ### v1.8 — Weekly caselist run in the cloud
@@ -922,7 +922,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The cut worker signs in to Anthropic from AWS with a short-lived token, so no key is stored](plan_specs/v1/e42-student-web-card-cutting/t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key.yaml) `v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key` | Pending | 1 | 6.0 |
 | [Cuts with a card type and cuts without one can each have their own models and settings in prod](plan_specs/v1/e42-student-web-card-cutting/t17-typed-and-untyped-cuts-hold-their-routes-apart.yaml) `v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart` | Blocked | 1 | 6.0 |
 | [The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money](plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml) `v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit` | Pending | 2 | 6.0 |
-| [When a passage held up and only its cite could not be confirmed, the web says so](plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml) `v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed` | Pending | 2 | 6.0 |
+| [When a passage held up and only its cite could not be confirmed, the web says so](plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml) `v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed` | InProgress | 2 | 6.0 |
 | [Ten cuts asked for at once are tried with no paid call, and the limits are weighed](plan_specs/v1/e42-student-web-card-cutting/t20-ten-cuts-at-once-are-tried-with-no-paid-call.yaml) `v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call` | Pending | 2 | 6.0 |
 
 

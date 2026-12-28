@@ -16,6 +16,8 @@ import pytest
 from tests.fixtures.extraction.build_pdf_fixtures import (
     JOURNAL_ARTICLE_FILE,
     journal_article_pdf,
+    letters_moved_apart_pdf,
+    letters_moved_together_pdf,
     long_compressed_page_pdf,
     plain_pages_pdf,
 )
@@ -58,6 +60,14 @@ def test_pdf_extractor_produces_the_hand_written_paragraphs_joins_and_removals()
     assert list(extracted.paragraphs) == expected["paragraphs"]
     assert join_mismatches(extracted.paragraphs, extracted.line_joins, expected["line_joins"]) == []
     assert removed_line_rows(extracted.removed_lines) == expected["removed_lines"]
+
+
+@pytest.mark.parametrize(
+    "body", [letters_moved_apart_pdf(), letters_moved_together_pdf()], ids=["apart", "together"]
+)
+def test_a_word_drawn_in_pieces_is_read_whole(body: bytes) -> None:
+    """pypdf 6.21.2 reads "econ omy" in each (v1-e41-t45); the true word gap after it stays a space."""
+    assert PdfExtractor().extract(fetched(body)).paragraphs == ("The economy grew last year.",)
 
 
 def test_pdf_extractor_names_itself_its_rules_and_pypdfs_version() -> None:

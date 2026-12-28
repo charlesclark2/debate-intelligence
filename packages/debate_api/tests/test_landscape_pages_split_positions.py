@@ -113,12 +113,15 @@ def of_size(sent: int) -> Position:
     return position
 
 
+LONG_SCHOOL: Final = "St. Fictional's" + "'s" * 40
+"""Escaped, the line that says it continues outweighs one of its rows, so a page must leave room for it."""
+
+
 def one_school(teams: int) -> Position:
-    """A school between two others, too long for a page of its own, one team in five on both sides."""
-    long = [
-        ("St. Fictional's", f"T{team:04d}", 5) for team in range(teams) for _ in range(1 + (team % 5 == 0))
-    ]
-    return Position((("Ashgrove", "AB", 9), *long, ("Larkspur", "AB", 1)))
+    """A school between two others, too long for a page of its own, one team in five on both sides, under
+    words of 3,000 bytes: `v1-e32-t70` writes more there."""
+    long = [(LONG_SCHOOL, f"T{team:04d}", 5) for team in range(teams) for _ in range(1 + (team % 5 == 0))]
+    return Position((("Ashgrove", "AB", 9), *long, ("Larkspur", "AB", 1)), padding=3_000)
 
 
 @pytest.fixture
@@ -182,7 +185,7 @@ def test_a_position_at_the_limit_keeps_its_one_page_and_one_byte_more_makes_two(
     [
         (lambda: of_size(HEAVIEST_REAL), 2),
         (lambda: of_size(2 * HEAVIEST_REAL), 4),
-        (lambda: one_school(1_900), 3),
+        (lambda: one_school(1_300), 4),
     ],
     ids=["the-heaviest-real-one", "twice-the-heaviest", "a-school-too-long-for-a-page"],
 )
@@ -220,8 +223,8 @@ def test_a_long_position_is_sent_in_pages_inside_the_limit_that_hold_every_row_o
         if cell(last, 0) != cell(first, 0):
             assert continued == []
         else:
-            assert max(schools.values()) > 1_900 and cell(last, 1) != cell(first, 1)
-            assert continued == [("St. Fictional&#39;s", str(number))]
+            assert max(schools.values()) > 1_300 and cell(last, 1) != cell(first, 1)
+            assert continued == [(LONG_SCHOOL.replace("'", "&#39;"), str(number))]
 
     # Each page says what it is; the count of teams and what the position argues are on the first.
     teams = len({row[:2] for row in position.rows})

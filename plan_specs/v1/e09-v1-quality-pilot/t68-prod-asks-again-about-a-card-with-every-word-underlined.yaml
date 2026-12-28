@@ -86,6 +86,12 @@ spec:
     written,** on the PM's go, after the first part. Prod's present state stays in use until
     v1-e09-t78's candidate passes, and until then this is what stops a prod card from coming
     back with every word underlined.
+    (PM amendment, 2026-12-28.) **debate_workers and its tests join the packages.** The cut worker
+    builds its own card selector, so one line in its container hands the selector the promoted
+    version of card.mark_again. Without it the pin would never reach a student's cut.
+    (PM rulings, 2026-12-28.) A model call's own timeout is the command line's time limit, since
+    that command has no clock for a whole job. The one recorded sample decides, whatever the gate
+    says, and on a miss nothing is pinned and the gate's fix and the wiring stay.
   priority: 2
   constraints:
     packages:
@@ -94,8 +100,10 @@ spec:
       - debate_core.evidence
       - debate_core.integrations.models
       - debate_cli
+      - debate_workers
       - packages/debate_core/tests
       - packages/debate_cli/tests
+      - packages/debate_workers/tests
       - scripts
       - tests/scripts
       - tests/evals/card_spans

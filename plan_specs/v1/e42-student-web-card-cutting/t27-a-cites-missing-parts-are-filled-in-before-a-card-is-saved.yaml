@@ -183,7 +183,7 @@ spec:
         The coach has seen the page before and after, the Word file and the coach's view, made
         from made-up cards, before the merge (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

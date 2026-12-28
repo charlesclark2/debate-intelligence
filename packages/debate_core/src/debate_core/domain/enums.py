@@ -193,7 +193,8 @@ class CitationFieldSource(StrEnum):
     """Crossref metadata looked up by DOI."""
 
     BYLINE = "byline"
-    """An explicit byline or author bio on the page."""
+    """The page's own visible statement about itself: a byline or author bio, its "how to cite" line
+    (`v1-e09-t71`), and the publication and the revision date an encyclopedia's entry shows (`v1-e09-t82`)."""
 
     RETRIEVAL = "retrieval"
     """The platform's own record of retrieving the source: when it was retrieved (the accessed date),

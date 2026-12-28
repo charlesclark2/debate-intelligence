@@ -820,5 +820,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t24-the-coach-stops-one-student-at-once
+    - id: t25
+      kind: Task
+      name: 'A very long article is not refused by an over-count'
+      description: >-
+        The budget guard bounds a card call's input by measured tokens for each byte, so a very
+        long article is no longer refused for money it would not cost.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t25-a-very-long-article-is-not-refused-by-an-over-count.yaml
+        goalRef: v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count
+      dependsOn:
+      - t22
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count
 status:
   phase: Pending

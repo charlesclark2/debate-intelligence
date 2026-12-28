@@ -1,0 +1,126 @@
+# TASK v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite - A PDF's cover sheet, or a DOI on its first page, confirms its cite
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A PDF's cover sheet, or a DOI on its first page, confirms its cite"
+spec:
+  # Filed by the PM, 2026-12-28, from the PM review of v1-e09-t72 and the rulings on its proposal.
+  description: >-
+    **Why.** Today 3 of the 38 stored dev PDFs have a verified cite. About 7 to 9 more open with
+    a cover sheet that states the whole cite. A file's creation date gave the wrong year on at
+    least 12 of the 18 where it was used. These are part 2 and the PDF half of part 3 of
+    v1-e09-t72, moved here with its proposal's counts.
+    **The PM's rulings, 2026-12-28. There is no proposal stage. The cover sheet** may verify the
+    title, the authors, the year and the publication, each one only when the cover's recommended
+    reference and the cover's other lines agree on it. **A DOI** may verify through Crossref
+    only when page 1 states exactly one, outside a footnote and a reference list, and Crossref's
+    title is the page's title and one of its surnames is on page 1. Otherwise it could be the
+    DOI of a work the paper cites.
+    **Dates.** A file's creation date is never used, not even marked. An upload folder's year
+    and month are used only when page 1 states the same year. A marked gap is better than a
+    wrong year. A date on page 1 stands on a line of its own, at the end of the byline or the
+    publisher's line, or after a date label, and never in a footnote.
+    **Titles and authors.** A file's name, such as one that ends in .docx or .indd, is never a
+    title. An institution after a slash in a PDF's author field is no part of the name.
+    **Not built:** a repository's own page for the paper, and a search of a scholarly index. The
+    second has the highest chance of a wrong value, because a working paper and its journal
+    version share a title and authors.
+    **Requests to cite.choose.** pf-014 and ld-007 are cards from PDFs. The session checks
+    whether their requests change before anything is recorded. If one does, it stops with a
+    recording block for that card alone, about a cent.
+    **When.** After v1-e09-t72. No student's access waits for it: v1-e42-t26 gives such a card
+    with the gap marked. v1-e09-t79 decides afterward whether it is still needed. It never runs
+    beside v1-e09-t53, t77, t80, t87, t89 or t90.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "A repository's page fetched, or an index searched by title"
+      - "A cover's value verified from one line alone"
+      - "A second Crossref lookup for one document"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A live model call or a live request by a session or a test (the operator records)"
+      - "A field verified from a file's properties, an address or a model's answer alone"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up PDFs, each field of a cover sheet verifies when the reference and the cover's
+        lines agree on it, and does not when they disagree or only one states it, by tests shown
+        failing first.
+    - id: ac2
+      description: >-
+        On made-up PDFs, one DOI on page 1 verifies through a saved Crossref answer whose title
+        and a surname match. Two DOIs, one in a footnote or a reference list, and one whose
+        title differs verify nothing, by tests shown failing first.
+    - id: ac3
+      description: >-
+        No cite takes a date from a file's creation date. A folder's month is used only when
+        page 1 states its year. A file's name is never a title, by tests shown failing first.
+    - id: ac4
+      description: >-
+        On the stored PDFs and the 43 cards, no field is verified and wrong when checked by hand
+        against its first page, no right verified value is lost, and the count of verified PDFs
+        is given before and after (counts and ids only).
+    - id: ac5
+      description: >-
+        The requests of pf-014 and ld-007 are compared, and only a card whose request changed is
+        recorded, by the operator.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A PDF's own cover sheet or the DOI on its first page can verify its cite, and a file's
+    creation date never becomes the card's date.
+  goalRef:
+    name: v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite
+  graph:
+    nodes:
+      - id: a-pdfs-cite-from-its-first-page
+        kind: Task
+        name: PDF cites from the first page
+        description: >-
+          A PDF's own cover sheet or the DOI on its first page can verify its cite, and a file's
+          creation date never becomes the card's date.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: PDF cites from the first page checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, cite or citation or pdf]
+status:
+  phase: Pending

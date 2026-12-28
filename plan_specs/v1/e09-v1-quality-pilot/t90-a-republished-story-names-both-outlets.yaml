@@ -1,0 +1,116 @@
+# TASK v1-e09-t90-a-republished-story-names-both-outlets - A story from another outlet names both outlets, and the next article's writer above its link is never the author
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t90-a-republished-story-names-both-outlets
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A story from another outlet names both outlets, and the next article's writer above its link is never the author"
+spec:
+  # Filed by the PM, 2026-12-28, from the PM review of v1-e09-t72 and the rulings on its proposal.
+  description: >-
+    **Stop and ask the coach first how a cite shows both outlets.** The PM's suggestion is the
+    page's own outlet as the publication, then "from" and the source outlet. The session brings
+    two or three made-up cites, in full and short form, and the PM takes them to the coach. No
+    code before the answer. These are parts 9 and 10 of v1-e09-t72, moved here with its
+    proposal's counts.
+    **Part 9.** Two stored dev sources and none of the 43 cards carry another outlet's story.
+    The outlet stands in parentheses after the writer's name, or after the last name and a
+    comma. It is read as the source outlet only when it reads as an organization's name, or has
+    two to five capital letters, and is not the site's own name. It is never verified and never
+    decides whether the card is. The parentheses never stay in the author's name.
+    **Part 10, its first shape only.** Another article's entry stands right under the title,
+    with its writer's name on a line of its own above the link. Such a name is refused unless
+    its line has a label, such as "By". The second shape, a link of fewer than four words that
+    is no heading, stays open until a real page shows it.
+    **One recording at most.** policy-015's request may change, about a cent. The session
+    compares all 43 requests and stops with a block for that card alone. If another card's
+    request changes, it stops and asks the PM.
+    **When.** After v1-e09-t72 and v1-e42-t26, which change what is read and how a cite is
+    printed. v1-e42-t26 is in a later release, so it is no formal prerequisite here: the start
+    command checks that it is on dev. No student's access waits for it: the cite is incomplete
+    today and not false. It never runs beside v1-e42-t27, v1-e09-t80, t87, t88 or t89.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+      - docs/guides
+    forbidden:
+      - "Code before the coach's answer on the cite's form"
+      - "A source outlet marked as verified, or used to verify a card"
+      - "Part 10's second shape built"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A live model call or a live request by a session or a test (the operator records)"
+      - "A field verified from a file's properties, an address or a model's answer alone"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The coach has approved how a cite shows two outlets, in full and in short form, before
+        any code (coach).
+    - id: ac2
+      description: >-
+        On made-up pages, both forms of a source outlet are shown as approved and left
+        unverified, and a writer's employer, place or role is not taken for an outlet, by tests
+        shown failing first.
+    - id: ac3
+      description: >-
+        On a made-up page, a name with no label above another article's link is never the
+        author, and one with a label still is by today's rules, by tests shown failing first.
+    - id: ac4
+      description: >-
+        On the 43 cards and the stored dev sources no field is newly verified and wrong and no
+        right value is lost. Only policy-015's request may change (counts and ids only).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t90-a-republished-story-names-both-outlets-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A cite shows the outlet a republished story came from beside the page's own, and a name that
+    stands above another article's link is no author.
+  goalRef:
+    name: v1-e09-t90-a-republished-story-names-both-outlets
+  graph:
+    nodes:
+      - id: a-republished-storys-outlets
+        kind: Task
+        name: Two outlets and the next article
+        description: >-
+          A cite shows the outlet a republished story came from beside the page's own, and a
+          name that stands above another article's link is no author.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Two outlets and the next article checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, cite or citation or author]
+status:
+  phase: Pending

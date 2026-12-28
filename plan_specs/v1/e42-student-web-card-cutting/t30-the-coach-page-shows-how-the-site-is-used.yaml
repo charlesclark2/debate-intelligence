@@ -1,0 +1,162 @@
+# TASK v1-e42-t30-the-coach-page-shows-how-the-site-is-used - The Coach page shows how often debaters use the site
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t30-the-coach-page-shows-how-the-site-is-used
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The Coach page shows how often debaters use the site"
+spec:
+  # Filed by the PM, 2026-12-28. The coach approved the plan and every word that day.
+  description: >-
+    **Why.** On 2026-12-28 the coach asked for a report of who signs in and how many cards they
+    view, add to a cart and download, to decide what to build next.
+    **What is built.** Daily counters for each account, and a page that shows them. **On the
+    Coach page:** "How the site is used. Sign-ins and searches, and cards opened, added to the
+    cart, copied and downloaded." **At its top:** "The last 30 days. This page shows counts, not
+    which cards or what anyone searched for. Opening the same card twice counts twice. A debater
+    who hasn't signed in for 90 days is not listed." **Columns:** Debater, Sign-ins, Last
+    sign-in, Searches, Cards opened, Added to the cart, Copied, Downloaded. Under it are the
+    team's totals for each month.
+    **What debaters read,** on the search page and on Your account: "Your coach can see how
+    often you sign in and search, and how many cards you open, add to the cart, copy and
+    download. Your coach sees the counts here, not which cards or what you searched for." These
+    words are approved.
+    **The counters hold numbers only,** with the username, because the site can't list accounts.
+    They never hold a card, a search or a time of day beyond the last sign-in. A debater's days
+    are kept for 90 days, and the team's months, with no name, for 400. The audit log can't
+    serve: it records no sign-in and nothing about the cart, and the tub may only add to it. The
+    tub doesn't get to read it, because it names cards.
+    **Where each is counted.** A sign-in counts when a session is made, and when the
+    authenticator page finishes a first sign-in. The cart lives in the browser, so adding to it
+    sends one small request, protected like the site's other forms, that says a card was added
+    and not which one. A download adds the number of cards in the file. **A counter that can't
+    be written never stops a page, the cart or a download.** The coaches' own use is not in the
+    debaters' table or in the team's totals.
+    **Removing an account erases its counts.** `tub users remove` can delete only cuts today, so
+    it needs one more permission, in both environments. The PM reads each Terraform plan before
+    the operator applies it, the same day, and never on a Wednesday.
+    **The policy** gets the next free version, in this task's own pull request: "**Usage
+    counts.** The student search pilot counts, for each student, sign-ins, searches, and cards
+    opened, added to the cart, copied and downloaded. A coach can see the counts by name. The
+    counts never say which card or what was searched for. The purpose is to decide what to
+    improve. A student's counts are kept for 90 days, and team totals without names for 400
+    days. Students are told on the search page. Every time a coach opens the counts, it is
+    recorded." It ends: "Removing a student's account erases their counts. None of them is sent
+    to an AI model or put in a log." The approved closing sentence also names requests and
+    reviews. v1-e42-t31 and v1-e42-t32 add those words when they are true. The same holds for
+    the draft Students and AI page: "The tool also counts how often each debater uses it. The
+    coach can see this." is the part that is true after this task.
+    **When.** After v1-e42-t28. **No student's access waits for it:** it is not a condition of
+    v1-e42-t06. It never runs beside v1-e42-t18, v1-e42-t21, v1-e42-t24, v1-e42-t25, v1-e42-t27,
+    v1-e42-t28, v1-e42-t29, v1-e42-t31 or v1-e42-t32, which change the same pages or store. It
+    starts with a short proposal: the counters' keys, the permission, and what each page costs
+    in writes. The PM rules on it before any code.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - infrastructure
+      - tests/infrastructure
+      - docs/adr
+      - docs/guides
+      - docs/runbooks
+      - docs/README.md
+      - docs/policies
+      - site/content
+      - site/tests
+    forbidden:
+      - "A card, a search or an article in a counter"
+      - "Permission for the tub to read the audit log"
+      - "A page, the cart or a download that waits for a counter or fails with it"
+      - "A debater's counts kept past 90 days, or a name in the team's months"
+      - "A usage count sent to a model"
+      - "An approved word changed without the coach"
+      - "A page, guide or policy that says this before the code that does it is merged"
+      - "A page of the coach's opened by anyone but a coach"
+      - "A real student's name, words or figures in a test, a fixture, the report or a log"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t28-the-coach-page-lists-cuts-by-debater
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each of the six counts goes up by the right number for the action it names, a download
+        by the cards in its file, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A counter that can't be written stops no sign-in, page, cart, copy or download, by test.
+    - id: ac3
+      description: >-
+        No counter, request, log or audit record made for this holds a card, a search or an
+        article, by test.
+    - id: ac4
+      description: >-
+        The page lists each debater with a sign-in in the last 90 days, with the last 30 days'
+        counts, and the team's months. A coach's own use is in neither, by test.
+    - id: ac5
+      description: >-
+        Only a coach can open the page, and opening it is audited first, by test.
+    - id: ac6
+      description: >-
+        A debater's days expire after 90 days and the team's months after 400. `tub users
+        remove` erases an account's counters, by test.
+    - id: ac7
+      description: >-
+        The policy, the guide and the draft Students and AI page say this in the same pull
+        request as the code, and say nothing that is not yet true.
+    - id: ac8
+      description: >-
+        The coach has seen the page and the debaters' sentence, made from made-up counts, before
+        the merge (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t30-the-coach-page-shows-how-the-site-is-used-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The site counts each debater's sign-ins, searches, and cards opened, added to the cart,
+    copied and downloaded, and the Coach page shows the counts for 30 days.
+  goalRef:
+    name: v1-e42-t30-the-coach-page-shows-how-the-site-is-used
+  graph:
+    nodes:
+      - id: the-coach-page-shows-usage
+        kind: Task
+        name: How the site is used
+        description: >-
+          The site counts each debater's sign-ins, searches, and cards opened, added to the
+          cart, copied and downloaded, and the Coach page shows the counts for 30 days.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: How the site is used checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, usage or coach or tub]
+status:
+  phase: Pending

@@ -86,6 +86,7 @@ def test_an_address_that_says_the_same_leaves_it_verified(path: str) -> None:
         pytest.param(page(over=line(DAY) + line("Harbors") + line("Ports")), id="three lines above"),
         pytest.param(page(line("Harbors") * 10 + line(DAY)), id="eleven lines below"),
         pytest.param(page(box(OTHER_ARTICLE, DAY)), id="under another article's title"),
+        pytest.param(page(line(OTHER_ARTICLE) + line("Harbors") + line(DAY)), id="further under it"),
         pytest.param(page(box(DAY, OTHER_ARTICLE)), id="over another article's title"),
         pytest.param(page(f'<div class="related">{line(DAY)}</div>'), id="in a related box"),
         # What its line says

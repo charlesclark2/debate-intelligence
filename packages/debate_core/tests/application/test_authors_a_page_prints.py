@@ -193,7 +193,7 @@ def test_links_to_the_writers_own_pages_are_the_byline(raw: bytes, names: tuple[
         pytest.param(page(box(writer("Mara Quell", "people"))), id="a folder that may hold anybody"),
         pytest.param(page(box("May 3, 2026", writer("Mara Quell", "people"))), id="it, beside a date"),
         pytest.param(
-            page(box(writer("Mara Quell", "people"), "Deputy Director"), after=f"<p>{ABOUT_HER}</p>"),
+            page(box(writer("Mara Quell", "people"), "Director"), after="<p>Mara Quell told us.</p>"),
             id="it, an office, and the article about her",
         ),
         pytest.param(
@@ -209,6 +209,7 @@ def test_links_to_the_writers_own_pages_are_the_byline(raw: bytes, names: tuple[
         pytest.param(page(box(writer("Mara Quell"), OTHER_ARTICLE)), id="a related story below"),
         pytest.param(page(box(f"By {writer('Mara Quell')}", OTHER_ARTICLE)), id="a related story below, By"),
         pytest.param(page(box(link("Mara Quell", "https://x.example/authors/mara-quell"))), id="elsewhere"),
+        pytest.param(page(box(link("Mara Quell", "/authors/harbor-desk"))), id="somebody else's page"),
         pytest.param(page(box(link("Copy Link", "/share/copy-link"))), id="a share link"),
         pytest.param(page(box(f"{writer('Mara Quell')} and", "Tobin Asher")), id="a second, not linked"),
         pytest.param(page(box("Tobin Asher and", writer("Mara Quell"))), id="a first name with no link"),

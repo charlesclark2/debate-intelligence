@@ -16,7 +16,9 @@ manifest holds one card, and that card is VERIFIED.
 
 **Taking a card away** (the PM's ruling of 2026-12-26). :meth:`CutJobService.copy` and
 :meth:`~CutJobService.document` write `cut-copied` or `cut-downloaded` first, and give nothing when the record
-cannot be written.
+cannot be written. A card that joins two distant parts of its article, and one whose record does not say, is
+given to the coach alone (`v1-e42-t22`): for anyone else both raise :class:`CardKeptBack` before the card is
+opened, with no audit record. Its page still shows it, so its words can be selected by hand.
 """
 
 from __future__ import annotations
@@ -41,11 +43,13 @@ from debate_core.application.cut_jobs.record import (
     CutStage,
     CutState,
     InvalidCutRequest,
+    KeptBack,
     checked_link,
     checked_sentence,
     failure_message,
     is_job_id,
     job_id_for,
+    kept_back,
     standing,
 )
 from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, job_day, refusal_message
@@ -66,6 +70,7 @@ from debate_core.evidence.manifest import CardManifest
 from debate_core.retrieval.passage_check import PassageCounts
 
 __all__ = [
+    "CardKeptBack",
     "CutDesk",
     "CutJobService",
     "CutJobView",
@@ -96,6 +101,14 @@ class CutRefused(DomainError):
         self.message = refusal_message(refusal, now)
         """What the student is told."""
         super().__init__(f"no cut was started: {refusal.value}")
+
+
+class CardKeptBack(DomainError):
+    """A finished card its owner asked to copy or download and may not. Nothing was given or recorded."""
+
+    def __init__(self, why: KeptBack) -> None:
+        self.why = why
+        super().__init__(f"the card was not given: {why.value}")
 
 
 class CutStillRunning(DomainError):
@@ -135,6 +148,10 @@ class CutJobView:
     """What a DONE job's card goes past in its article; None when nobody checked."""
     every_word_underlined: bool | None = None
     """Whether every word of a DONE job's card is underlined; None when its record does not say."""
+    joins_distant_parts: bool | None = None
+    """Whether a DONE job's card joins two distant parts of the article; None when its record does not say."""
+    kept_back: KeptBack | None = None
+    """Why this reader may not copy or download a DONE job's card; None when they may."""
     card: FinishedCard | None = None
     """The verified card, of a DONE job."""
     card_unreadable: bool = False
@@ -224,21 +241,22 @@ class CutJobService:
             self._start(job)
         return job_id
 
-    def view(self, job_id: str, *, subject: str) -> CutJobView | None:
-        """The job as it stands now, if it is `subject`'s; None for every other id."""
+    def view(self, job_id: str, *, subject: str, role: Role) -> CutJobView | None:
+        """The job as it stands now, if it is `subject`'s; None for every other id. `role` is the reader's."""
         job = self._owned(job_id, subject)
         if job is None:
             return None
         view = _view_of(job)
         if job.state is not CutState.DONE:
             return view
+        view = replace(view, kept_back=kept_back(job.joins_distant_parts, role))
         try:
             card = self._verified_card(job.job_id)
         except StoreError as problem:
             logger.warning("the card of cut job %s could not be opened: %s", job_id, type(problem).__name__)
             return replace(view, card_unreadable=True)
         if card is None:
-            return replace(view, state=CutState.FAILED, failure=CutFailure.RESULT_MISSING)
+            return replace(view, state=CutState.FAILED, failure=CutFailure.RESULT_MISSING, kept_back=None)
         return replace(view, card=card)
 
     def desk(self, *, subject: str) -> CutDesk:
@@ -255,12 +273,14 @@ class CutJobService:
     def copy(self, job_id: str, *, subject: str, role: Role) -> FinishedCard | None:
         """The verified card of `subject`'s own finished job to copy, once `cut-copied` is written.
 
-        None for every other id, with no record. Raises :class:`AccessNotRecorded`, and gives nothing, when
-        the record cannot be written, and :class:`StoreError` when the card cannot be opened.
+        None for every other id, with no record. Raises :class:`CardKeptBack`, with no record, for a card
+        `role` may not take away. Raises :class:`AccessNotRecorded`, and gives nothing, when the record cannot
+        be written, and :class:`StoreError` when the card cannot be opened.
         """
         job = self._owned(job_id, subject)
         if job is None or job.state is not CutState.DONE:
             return None
+        _refuse_if_kept_back(job, role)
         card = self._verified_card(job.job_id)
         if card is not None:
             self._record_taken(AuditAction.CUT_COPIED, job, role)
@@ -272,7 +292,10 @@ class CutJobService:
         Given once `cut-downloaded` is written, and otherwise as :meth:`copy` is.
         """
         job = self._owned(job_id, subject)
-        if job is None or job.state is not CutState.DONE or self._verified_card(job.job_id) is None:
+        if job is None or job.state is not CutState.DONE:
+            return None
+        _refuse_if_kept_back(job, role)
+        if self._verified_card(job.job_id) is None:
             return None
         document = self._results.read_document(job.job_id)
         if document is not None:
@@ -429,7 +452,15 @@ def _view_of(job: CutJob) -> CutJobView:
         failure=job.failure,
         passage=job.passage,
         every_word_underlined=job.every_word_underlined,
+        joins_distant_parts=job.joins_distant_parts,
     )
+
+
+def _refuse_if_kept_back(job: CutJob, role: Role) -> None:
+    why = kept_back(job.joins_distant_parts, role)
+    if why is not None:
+        logger.info("the card of cut job %s was not given: %s", job.job_id, why.value)
+        raise CardKeptBack(why)
 
 
 def _card_type(named: str | None, offered: Sequence[CardType]) -> CardType | None:

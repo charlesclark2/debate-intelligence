@@ -340,14 +340,14 @@ def test_a_tub_from_before_a_new_code_shows_its_cut_job_as_our_own_error(
     )
 
 
-def test_a_cut_jobs_record_says_yes_or_no_of_its_underlining_and_nothing_of_its_length(
+def test_a_cut_jobs_record_says_yes_or_no_of_its_underlining_and_its_joining_and_nothing_of_its_length(
     dynamodb_store: DynamoDbCutJobStore, table: Any
 ) -> None:
     job = reserve(dynamodb_store, a_cut_job())
     dynamodb_store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
     before = table.get_item(Key={"pk": f"JOB#{JOB_ID}", "sk": "JOB"})["Item"]
 
-    end = CutJobEnd(CREATED_AT, CutCost(9), every_word_underlined=True)
+    end = CutJobEnd(CREATED_AT, CutCost(9), every_word_underlined=True, joins_distant_parts=False)
     assert dynamodb_store.finish(job, claim_id="first", end=end)
 
     after = table.get_item(Key={"pk": f"JOB#{JOB_ID}", "sk": "JOB"})["Item"]
@@ -356,8 +356,9 @@ def test_a_cut_jobs_record_says_yes_or_no_of_its_underlining_and_nothing_of_its_
         "cost_unknown",
         "cost_microusd",
         "every_word_underlined",
+        "joins_distant_parts",
     }
-    assert after["every_word_underlined"] is True
+    assert (after["every_word_underlined"], after["joins_distant_parts"]) == (True, False)
 
 
 def test_a_cut_job_record_with_a_fact_this_build_does_not_know_reads_as_it_would_without_it(

@@ -20,6 +20,7 @@ from typing import Any, Final
 import docx
 import pytest
 from pydantic import BaseModel
+from tests.fixtures.card import card_world
 from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld, paragraphs_of
 from tests.fixtures.card.every_page_router import EVERY_PAGE_SELECTION, EveryPageRouter
 
@@ -411,7 +412,9 @@ async def test_a_cut_jobs_files_are_kept_before_the_job_says_it_is_done() -> Non
 
     assert (job.state, job.failure) == (CutState.FAILED, CutFailure.INTERNAL_ERROR)
     assert job.cost == CutCost(250_000), "what was spent is still recorded"
-    assert (job.passage, job.every_word_underlined) == (None, None), "it has no card to say anything about"
+    assert (job.passage, job.every_word_underlined, job.joins_distant_parts) == (None, None, None), (
+        "it has no card to say anything about"
+    )
 
 
 # ------------------------------------------------------------------------------------------------
@@ -630,7 +633,7 @@ async def test_a_cut_job_says_the_cite_was_not_confirmed_when_one_card_failed_fo
     assert (stage.results.manifests, stage.results.documents) == ({}, {}), (
         "no card, whole or in part, is kept"
     )
-    assert (job.passage, job.every_word_underlined) == (None, None)
+    assert (job.passage, job.every_word_underlined, job.joins_distant_parts) == (None, None, None)
     tally = stage.jobs.team_day(DAY)[0]
     assert (tally.cuts, tally.committed_microusd, tally.declined) == (1, 250_000, 0)
 
@@ -771,6 +774,83 @@ async def test_a_cut_jobs_record_says_whether_every_word_of_its_finished_card_is
     assert [call.prompt.prompt_id for call in router.calls].count("card.mark_again") == asked
     assert job.state is CutState.DONE
     assert job.every_word_underlined is every_word
+
+
+def choosing(*passages: tuple[int, int]) -> dict[str, object]:
+    """A `card.select` answer naming whole paragraphs, each passage as (first, last)."""
+    named = [
+        {"first_paragraph": first, "last_paragraph": last, "start_offset": 0, "end_offset": None}
+        for first, last in passages
+    ]
+    return {**EVERY_PAGE_SELECTION, "passages": named}
+
+
+FIRST_WORDS_UNDERLINED: Final[dict[str, object]] = {
+    "spans": [{"paragraph": 1, "start_offset": 0, "end_offset": 7, "style": "underline", "purpose": None}],
+    "rationale": "It carries the warrant.",
+}
+
+
+def an_article_with_gaps(monkeypatch: pytest.MonkeyPatch, *gaps: int) -> None:
+    """Every page's text becomes one short paragraph and, for each of `gaps`, a paragraph that puts exactly
+    that many characters before the next short one: it, and the two blank lines round it."""
+    text = ["Granite is dear."]
+    for gap in gaps:
+        text += ["x" * (gap - 4), "Granite is dear."]
+
+    def paragraphs(_case: str) -> list[str]:
+        return text
+
+    monkeypatch.setattr(card_world, "paragraphs_of", paragraphs)
+
+
+@pytest.mark.parametrize(
+    ("gaps", "chosen", "joins"),
+    [
+        ((5_000,), [(1, 1), (3, 3)], False),
+        ((5_001,), [(1, 1), (3, 3)], True),
+        ((5_001,), [(3, 3), (1, 1)], True),
+        ((2_500, 2_500, 2_500), [(1, 1), (3, 3), (5, 5), (7, 7)], False),
+        ((2_500, 5_001), [(1, 1), (3, 3), (5, 5)], True),
+        ((5_001,), [(1, 3)], False),
+    ],
+    ids=[
+        "exactly-5000",
+        "5001",
+        "5001-named-backwards",
+        "small-gaps-that-add-up-to-more",
+        "one-far-gap-among-small-ones",
+        "one-passage-as-long",
+    ],
+)
+async def test_a_cut_jobs_record_says_whether_its_card_joins_two_distant_parts(
+    monkeypatch: pytest.MonkeyPatch, gaps: tuple[int, ...], chosen: list[tuple[int, int]], joins: bool
+) -> None:
+    """The largest gap between two passages the model named, before they are joined (`v1-e42-t22`)."""
+    an_article_with_gaps(monkeypatch, *gaps)
+    stage = Stage(asked_again=ScriptedModelRouter([choosing(*chosen), FIRST_WORDS_UNDERLINED]))
+
+    job = await stage.run()
+
+    assert job.state is CutState.DONE
+    (card,) = CardManifest.model_validate_json(stage.results.manifests[JOB_ID]).cards
+    assert len(card.evidence_text) == sum(gaps) + 16 * (len(gaps) + 1), "the card holds everything between"
+    assert job.joins_distant_parts is joins
+
+
+async def test_a_cut_job_run_twice_gives_a_joined_cards_count_back_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    an_article_with_gaps(monkeypatch, 5_001)
+    stage = Stage(asked_again=ScriptedModelRouter([choosing((1, 1), (3, 3)), FIRST_WORDS_UNDERLINED]))
+    await stage.run()
+    once = dict(stage.jobs.tallies)
+
+    assert await stage.runner.run(JOB_ID) is None
+
+    assert stage.jobs.tallies == once
+    assert [(tally.cuts, tally.committed_microusd) for tally in once.values()] == [(0, 250_000)] * 3
+    assert JOB_ID in stage.results.documents, "the worker still writes the Word file"
 
 
 async def test_a_cut_jobs_word_file_is_the_same_whatever_its_record_says_of_its_underlining(

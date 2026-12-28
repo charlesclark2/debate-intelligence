@@ -32,6 +32,10 @@ page names them.
 
 **Every word underlined** (`v1-e42-t15`). It keeps too whether every word of the card is underlined, judged
 on the finished card. Whether the model was asked to choose again (`v1-e09-t58`) does not matter.
+
+**Two distant parts** (`v1-e42-t22`). It keeps whether the card joins two distant parts of the article, as the
+card service measured it. The card and its Word file are made and kept all the same: who may take them away is
+:func:`~debate_core.application.cut_jobs.record.kept_back`'s to say.
 """
 
 from __future__ import annotations
@@ -158,6 +162,7 @@ class _Files:
     document: bytes
     passage: PassageCounts | None
     every_word_underlined: bool
+    joins_distant_parts: bool | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -282,6 +287,7 @@ class _Attempt:
             failure=failure,
             passage=files.passage if files else None,
             every_word_underlined=files.every_word_underlined if files else None,
+            joins_distant_parts=files.joins_distant_parts if files else None,
             anthropic_cost=self._anthropic_cost,
         )
 
@@ -344,6 +350,7 @@ class _Attempt:
             ),
             passage=result.passage.counted() if result.passage is not None else None,
             every_word_underlined=card_underlines_every_word(result.card),
+            joins_distant_parts=result.joins_distant_parts,
         )
 
     def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:

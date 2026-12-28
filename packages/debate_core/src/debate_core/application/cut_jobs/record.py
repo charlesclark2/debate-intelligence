@@ -16,7 +16,8 @@ model call that was cut off, or that got no answer, may still be billed.
 student reads, chosen when the job is read. No message repeats what the student typed. What the passage
 check found (:class:`~debate_core.retrieval.passage_check.PassageCounts`) is kept as kinds and counts:
 the page's words are never in a record. Whether every word of the card is underlined (`v1-e42-t15`) is a yes
-or a no. How long the card is, is not kept: its page counts that when it is opened.
+or a no, and so is whether the card joins two distant parts of the article (`v1-e42-t22`): never the distance.
+How long the card is, is not kept: its page counts that when it is opened.
 """
 
 from __future__ import annotations
@@ -55,11 +56,13 @@ __all__ = [
     "CutStage",
     "CutState",
     "InvalidCutRequest",
+    "KeptBack",
     "checked_link",
     "checked_sentence",
     "failure_message",
     "is_job_id",
     "job_id_for",
+    "kept_back",
     "standing",
 ]
 
@@ -225,6 +228,25 @@ NO_COST: Final = CutCost(0)
 UNKNOWN_COST: Final = CutCost(None)
 
 
+class KeptBack(StrEnum):
+    """Why the owner of a finished card may read it on its page and not copy or download it (`v1-e42-t22`)."""
+
+    JOINS_DISTANT_PARTS = "joins-distant-parts"
+    NOT_KNOWN = "not-known"
+    """The job's record does not say whether the card joins two distant parts."""
+
+
+def kept_back(joins_distant_parts: bool | None, role: Role) -> KeptBack | None:
+    """Why `role` may not copy or download a finished card of their own; None when they may (`v1-e42-t22`).
+
+    The one place that says so: the page, the two routes and the day's count all ask it. The coach may always.
+    For anyone else, a record with no answer is never taken for a no.
+    """
+    if role is Role.COACH or joins_distant_parts is False:
+        return None
+    return KeptBack.NOT_KNOWN if joins_distant_parts is None else KeptBack.JOINS_DISTANT_PARTS
+
+
 @dataclass(frozen=True, slots=True)
 class CutJobEnd:
     """How a job ended: DONE, or FAILED with its code; when; and what it cost."""
@@ -236,6 +258,9 @@ class CutJobEnd:
     """What the card's passage goes past on its page (v1-e09-t44); None when no card was checked."""
     every_word_underlined: bool | None = None
     """Whether every word of the finished card is underlined (`v1-e42-t15`). None when there is no card."""
+    joins_distant_parts: bool | None = None
+    """Whether the finished card joins two distant parts of its article (`v1-e42-t22`). None when there is no
+    card, or nobody measured."""
     anthropic_cost: CutCost | None = None
     """The part of `cost` that Anthropic bills, which is on no AWS bill (`v1-e42-t14`). None from an end that
     no worker wrote, whose whole cost is the company's the job was to go to."""
@@ -273,6 +298,9 @@ class CutJob:
     """Whether every word of its card is underlined, judged on the finished card and never taken from what the
     model was asked (`v1-e42-t15`). None on a job that made no card, and on one recorded before this was kept:
     it does not say that a word was left bare."""
+    joins_distant_parts: bool | None = None
+    """Whether its card joins two distant parts of the article (`v1-e42-t22`). None on a job that made no
+    card, and on one recorded before this was kept, which :func:`kept_back` never takes for a no."""
     sent_to: ModelCompany | None = None
     """Which company its sentence and article go to, by the route the tub knew when it was asked for. None on
     a job from before `v1-e42-t04`, when a cut could only go to Amazon."""
@@ -297,6 +325,7 @@ class CutJob:
             cost=end.cost,
             passage=end.passage,
             every_word_underlined=end.every_word_underlined,
+            joins_distant_parts=end.joins_distant_parts,
         )
 
     def may_be_claimed(self, now: datetime) -> bool:

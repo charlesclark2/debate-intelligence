@@ -172,6 +172,10 @@ class CutResult:
     so that nothing between its first and last word is left out (v1-e09-t43)."""
     joined_passages_touch: bool = False
     """Whether passages were joined and no word lies between them, only a break (v1-e09-t57)."""
+    joins_distant_parts: bool | None = None
+    """Whether the card holds a far gap between two neighboring passages `card.select` chose, by v1-e09-t73's
+    measure (:func:`~debate_core.evidence.far_passages.joins_distant_parts`); None when nobody measured. For
+    a web cut's page (v1-e42-t22): the command line's own note counts :attr:`characters_joined`."""
     authors_without_credentials: tuple[str, ...] = ()
     """The cite's authors no page read for it states a credential for (v1-e09-t42). Said beside the card,
     never in its cite."""

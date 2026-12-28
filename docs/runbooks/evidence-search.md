@@ -941,11 +941,14 @@ Success looks like: IT's confirmation, and a Chromebook on the school network th
 ## Dev's smoke checks (`v1-e39-t10`)
 
 validate-dev's `cloud` job checks the pilot in dev on every run, through CloudFront, with no account:
-`tests/smoke/cloud -m "live and dev"`. Eight `GET` requests, none signed in: `/healthz` answers
-`{"status":"ok"}`; `/`, a search and `/account` asked for without a session are sent, `302`, to
+`tests/smoke/cloud -m "live and dev"`. 17 `GET` and three `POST` requests, none signed in: `/healthz` answers
+`{"status":"ok"}`; `/`, a search, `/account` and `/cut` asked for without a session are sent, `302`, to
 `https://auth.tub.dev.wfbdebate.com/oauth2/authorize` with the pilot's callback; `/signed-out` links
 `app.js` and `app.css` at content-hashed paths served `public, max-age=31536000, immutable`, and a
-stale digest is `404`; and every answer carries CloudFront's Content-Security-Policy. The workflow
+stale digest is `404`; and every answer carries CloudFront's Content-Security-Policy. For web cutting
+(`v1-e42-t05`), a made-up cut job's page, status, copy and file are sent to managed login too, starting or
+deleting a cut is `401`, and none of those answers says anything of a job. No request holds a sentence or a
+link. The workflow
 holds no secret, no AWS credential and no TOTP seed. It checks what dev serves, whichever commit was
 last deployed there, so a pilot that is down in dev turns `validate-dev` red.
 
@@ -957,7 +960,7 @@ Where: `$WT`
 cd "$WT"
 uv run pytest tests/smoke/cloud -m "live and dev" -n 0 -p no:randomly
 ```
-Success looks like `3 passed`. A failure names the request and what came back, for example
+Success looks like `5 passed`. A failure names the request and what came back, for example
 `GET /search?q=reserve+margin: 200` (a page answered without a session) or a CSP that is not the
 distribution's.
 

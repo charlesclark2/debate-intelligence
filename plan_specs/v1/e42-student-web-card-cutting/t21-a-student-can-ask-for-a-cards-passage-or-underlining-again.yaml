@@ -31,9 +31,11 @@ spec:
     says what a retry must gain, and commits its rule before anything is recorded.
     **What v1-e09-t86 finds comes first.** It tries two versions' cuts of the same real articles
     and has the coach say which is better. That shows how often a second try gives a better card
-    at all. **Whether a model can tell the better of two cuts is untested:** v1-e09-t85, which
-    would have tested it, is held. So no model decides that here unless the proposal tests it.
-    The student sees both cards, or the proposal says why the retry is still worth having.
+    at all. In v1-e09-t73, asking once more for one passage gave the coach 5 usable cards of 7,
+    with no tag that claimed too much. They were not compared with the first cuts. **Whether a
+    model can tell the better of two cuts is untested:** v1-e09-t85, which would have tested it,
+    is held. So no model decides that here unless the proposal tests it. The student sees both
+    cards, or the proposal says why the retry is still worth having.
     **A retry never leaves out text inside a card.** Everything between a card's first and last
     words stays in, un-underlined if it isn't read. A new passage is again one unbroken piece of
     the same stored article, and the same checks run on it. No code shortens or refuses a long

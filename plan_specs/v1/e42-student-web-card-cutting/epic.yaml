@@ -345,6 +345,7 @@ spec:
       - t05
       - t11
       - t19
+      - t22
       - ext-v1-e39-t10-pilot-smoke-and-review
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - ext-v1-e37-t20-a-page-on-students-and-ai
@@ -759,10 +760,10 @@ spec:
         specRef: plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml
     - id: t22
       kind: Task
-      name: 'A student''s card says when it joins two distant parts of the article'
+      name: 'A student can''t save a card that joins two distant parts of the article'
       description: >-
-        The card's page warns when the card joins two chosen parts of the article with more than
-        5,000 characters between them.
+        The page shows such a card with a warning, and a student can neither copy nor download
+        it.
       inputs:
         specRef: plan_specs/v1/e42-student-web-card-cutting/t22-a-students-card-says-when-it-joins-two-distant-parts.yaml
         goalRef: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts

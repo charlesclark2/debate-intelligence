@@ -1,4 +1,4 @@
-# TASK v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts - A student's card says when it joins two distant parts of the article
+# TASK v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts - A student can't save a card that joins two distant parts of the article
 # Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
 ---
 apiVersion: planspec.io/v1alpha1
@@ -12,62 +12,99 @@ metadata:
     debate/release: v1.9
     debate/epic: v1-e42-student-web-card-cutting
   annotations:
-    debate/title: "A student's card says when it joins two distant parts of the article"
+    debate/title: "A student can't save a card that joins two distant parts of the article"
 spec:
-  # Filed by the PM, 2026-12-27, from the closing review of v1-e09-t73. P2 and small, with no proposal.
+  # Filed by the PM, 2026-12-27, from the closing review of v1-e09-t73, and rewritten that day to the coach's decision. No proposal.
   description: >-
-    **What is missing.** When the model chooses two parts of an article, the card holds
-    everything between them, because nothing is ever left out of a card's middle. If the two
-    parts are far apart, the card is mostly text nobody chose. In v1-e09-t73's count on real
-    needs, 11 of 50 cuts by prod's version joined parts with more than 5,000 characters between
-    them, about one in five. The coach's command line notes that a cut was joined. A student
-    sees at most the long card's warning (v1-e42-t15), which does not say that two distant parts
-    were joined.
-    **What is built.** When a web job ends with a card, its record keeps yes or no: whether the
-    largest single gap between two neighbouring chosen parts is over 5,000 characters. It uses
-    v1-e09-t73's own measure and limit, taken from the one place that task put them, and it
-    measures the passages the finished card was made from. Never the sum of the gaps: a card
-    that is rightly long can have many small ones. The card's page then shows one plain warning
-    beside the card. A job from before this task has no answer in its record: the page shows no
-    warning for it and never fails on it. It holds for every version of the prompt, and it asks
-    the model nothing.
-    **The words are a draft until the coach approves them:** "This card joins two parts of the
-    article that are far apart, with everything between them. Cut it again and ask for one
-    claim." The merge waits for that approval. The session shows the coach the page with made-up
-    cards.
-    **Beside the other warnings.** Nearly every such card is also over 750 words, so the long
-    card's warning shows too, and both tell the student to cut again and ask for one claim. The
-    report shows the page with both, and with all three, and says whether they read well
-    together. It changes no approved words. If one should give way, the report proposes that and
-    the PM and the coach rule.
-    **The card does not change.** Nothing is shortened, refused or asked for again. The Word
-    file and Copy card stay the same card as each other, and the warning is on the page alone.
-    **When.** After v1-e42-t11's first part is merged, and never beside it, because both change
-    the cut pages. v1-e42-t11 stays open after that merge, so it is not a prerequisite in the
-    graph: the PM says when. It also needs v1-e09-t73 on dev. **The first students do not wait
-    for it.** The tub is deployed before the worker, as for v1-e42-t15, and the report says what
-    an older tub does with a new record.
-  priority: 2
+    **The coach's decision, 2026-12-27: a debater may not save a joined card.** When the model
+    chooses two parts of an article, the card holds everything between them, because nothing is
+    ever left out of a card's middle. If the two parts are far apart, the card is mostly text
+    nobody chose. In v1-e09-t73's count on real needs, 11 of 50 cuts by prod's version joined
+    parts with more than 5,000 characters between them, about one in five. Today a student sees
+    at most the long card's warning (v1-e42-t15), and can copy and download the card.
+    **What counts as joined.** The largest single gap between two neighboring chosen parts is
+    over 5,000 characters. It is v1-e09-t73's own measure and limit, taken from the one place
+    that task put them, and it is taken on the passages before they are joined into one. Never
+    the sum of the gaps: a card that is rightly long can have many small ones. A gap that a
+    later step has cut off the finished card does not count. It holds for every version of the
+    prompt, and it asks the model nothing.
+    **What is built. (1) The record.** When a web job ends with a card, its record keeps yes or
+    no, as it does for a card with every word underlined.
+    **(2) The student's page.** It shows the card and the warning, with no Copy card and no
+    Download. **The server refuses both as well,** in the one place that gives out a card's copy
+    and its file (`copy` and `document` in the cut service), so an old page or a typed address
+    gets nothing. A refused copy or download says the same words, and writes no record that a
+    card was copied or downloaded, because none was. Those two are the only ways the site gives
+    out a cut: the status answer, the list of recent cuts and the search pages' own download
+    hold no cut card. The session checks that again and says so.
+    **(3) The coach's own cuts keep both,** with the warning. The rule goes by the role of the
+    signed-in account that owns the cut. Whether a coach can open a student's cut is not changed
+    here.
+    **(4) A job with no answer in its record.** For a student it can't be copied or downloaded
+    either, so an older worker never lets a joined card through unseen. The page says why in one
+    line. No student meets it if the deploys go in the runbook's order, since cutting is off
+    during them and a cut is kept for seven days. For the coach nothing changes: both buttons,
+    and no warning.
+    **What the coach sees is a task of its own.** The coach has asked, on 2026-12-27, to be able
+    to see what debaters cut, and a proposal is being written. This task changes nothing about
+    who sees a cut. It leaves the yes or no in the record, where that task can read it.
+    **The block is not complete, and nothing says that it is.** A student can still select the
+    text on the page by hand, print the page or take a picture of it. The runbook and the report
+    say so.
+    **The words.** **For a student, approved by the coach on 2026-12-27:** "This card joins two
+    parts of the article that are far apart, with everything between them, so it can't be copied
+    or downloaded. Cut it again and ask for one claim." **For the coach's own cut, approved on
+    2026-12-27:** "This card joins two parts of the article that are far apart, with everything
+    between them. Cut it again and ask for one claim." **For a student's job with no answer in
+    its record, a draft:** "This site can't tell whether this card joins two distant parts of
+    the article, so it can't be copied or downloaded. Cut it again." The merge waits for the
+    coach's approval of that last line only.
+    **Beside the other warnings.** Nearly every joined card is also over 750 words. The long
+    card's warning tells a student to trim the card and choose what to read before a round,
+    which makes no sense for a card that can't be saved. So on a student's joined card the
+    joined warning stands in place of the long card's and the one on underlining. What is
+    missing from the passage and what to check in the cite still show. The coach's own cut shows
+    every warning. No approved words change. The coach sees both pages before the merge.
+    **A joined card uses up one of the student's cuts for the day, as today.** The code counts
+    every cut that ends with a card, and gives a cut back only when it failed and cost nothing.
+    **Open question for the coach: should a joined card give the cut back?** The PM recommends
+    no for the first week. The model was paid, and five cuts a day leave room for another try.
+    The review after the first week (v1-e42-t06) decides. If the coach says yes before the build
+    ends, the cut comes back and the money stays counted.
+    **The card itself does not change.** Nothing is shortened, refused by the worker, asked for
+    again or marked UNVERIFIED. The worker still writes the Word file.
+    **When. It is on prod before any student is granted cutting,** whichever version of the
+    prompt prod runs. It starts after v1-e42-t11's first part and v1-e09-t73 are on dev, and
+    never beside v1-e42-t11, because both change the cut pages. v1-e42-t11 stays open after that
+    merge, so it is not a prerequisite in the graph: the PM says when. The tub is deployed
+    before the worker, with cutting off, in the runbook's order, and the report says what an
+    older tub does with a new record.
+  priority: 1
   constraints:
     packages:
       - debate_core.application
       - debate_core.integrations
+      - debate_core.testing
       - debate_core.evidence
       - packages/debate_core/tests
       - debate_workers
       - packages/debate_workers/tests
       - debate_api
       - packages/debate_api/tests
+      - docs/adr
+      - docs/guides
       - docs/runbooks
     forbidden:
-      - "A card refused, shortened, cut again or changed"
-      - "The warning put in the Word file or in what Copy card copies"
+      - "A joined card's copy or file given to a student by any route, or the buttons hidden with the server left open"
+      - "The block called complete, or anything that stops a student from selecting text on the page"
+      - "Any change to who can see a student's cut, or a count of cuts for the coach"
+      - "Any word of the card, the article or the student's sentence added to the record or a log"
+      - "A card refused by the worker, shortened, cut again or changed"
       - "A second measure or limit beside v1-e09-t73's"
       - "The question of v1-e09-t73 turned on for `cut`, `find`, prod or the web"
       - "The words of v1-e42-t15's warnings changed"
-      - "Any word of the card, the article or the student's sentence added to the record or a log"
       - "The words merged before the coach has approved them"
-      - "A setting, a pin or a prompt changed"
+      - "A setting, a pin, a prompt or a spending limit changed"
       - "A live model call, or a deploy by a session"
   context:
     - kind: TaskRef
@@ -80,21 +117,26 @@ spec:
     - id: ac1
       description: >-
         A web job whose card joins two parts with more than 5,000 characters between them keeps
-        that in its record. One with a gap of exactly 5,000, one with only small gaps that add
-        up to more, and one with a single passage keep the opposite. By tests shown failing
-        first.
+        that in its record. A gap of exactly 5,000, small gaps that add up to more, and a single
+        passage keep the opposite. By tests shown failing first.
     - id: ac2
       description: >-
-        The card's page shows the approved words for such a card and nothing for any other, and
-        a job from before this task opens with no warning, by tests shown failing first.
+        A student's joined card shows the approved words and neither button, and the server
+        gives nothing for its copy and its file, with no record that it was copied or
+        downloaded, by tests shown failing first. The same holds for a student's finished job
+        with no answer in its record.
     - id: ac3
       description: >-
-        The card, the Word file, Copy card, the count toward the day's limit and the cost are
-        the same with and without the warning, by test.
+        The coach's own joined card shows the shorter words and keeps Copy card and Download,
+        and no other card, copy or file changes by a character, by test.
     - id: ac4
       description: >-
-        The coach has approved the words and seen the page with this warning alone, and beside
-        the others (coach).
+        The report lists every route that gives out any part of a cut and what each does for a
+        joined card. The report and the runbook say that text can still be selected by hand.
+    - id: ac5
+      description: >-
+        The coach has approved the line for a job with no answer, answered the question on the
+        day's cuts, and seen the page as a student and as the coach (coach).
 status:
   phase: Pending
 ---
@@ -110,22 +152,21 @@ metadata:
     debate/epic: v1-e42-student-web-card-cutting
 spec:
   description: >-
-    The card's page warns when the card joins two chosen parts of the article with more than
-    5,000 characters between them.
+    The page shows such a card with a warning, and a student can neither copy nor download it.
   goalRef:
     name: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
   graph:
     nodes:
-      - id: the-page-says-a-card-is-joined
+      - id: a-student-cannot-save-a-joined-card
         kind: Task
-        name: The page says a card is joined
+        name: A student can't save a joined card
         description: >-
-          The card's page warns when the card joins two chosen parts of the article with more
-          than 5,000 characters between them.
+          The page shows such a card with a warning, and a student can neither copy nor download
+          it.
         estimatedEffort: 6h
         acceptanceCriteria:
           - type: test_passes
-            name: The page says a card is joined checks pass
+            name: A student can't save a joined card checks pass
             command: uv
             args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, packages/debate_workers/tests, -k, cut]
 status:

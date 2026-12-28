@@ -30,9 +30,11 @@
 #             the student search pilot in dev, https://tub.dev.wfbdebate.com/, through CloudFront,
 #             with no account (v1-e39-t10): /healthz, the 302 to managed login for a page asked for
 #             without a session, the content-hashed app.js and app.css with their immutable cache
-#             header, and CloudFront's Content-Security-Policy on every answer. It holds no secret,
-#             no AWS credential and no TOTP seed, and signs nothing in; the signed-in journey is the
-#             operator's (scripts/tub_dev_journey.py, docs/runbooks/evidence-search.md). It checks
+#             header, and CloudFront's Content-Security-Policy on every answer; and, for web cutting
+#             (v1-e42-t05), the same 302 for Cut a card and a cut job's pages, and the 401 for
+#             starting or deleting a cut. It holds no secret, no AWS credential and no TOTP seed, and
+#             signs nothing in; the signed-in journeys are the operator's (scripts/tub_dev_journey.py,
+#             scripts/web_cut_dev_journey.py, docs/runbooks/evidence-search.md). It checks
 #             what dev serves, whichever commit was last deployed there, so a pilot down in dev
 #             turns the status red;
 #   image     builds the weekly cloud run's image from the same pre-release, as the operator's

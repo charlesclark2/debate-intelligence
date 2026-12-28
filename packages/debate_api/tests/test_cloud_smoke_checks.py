@@ -1,4 +1,5 @@
-"""validate-dev's account-free pilot checks, run against the real app here, whole and broken (`v1-e39-t10`).
+"""validate-dev's account-free pilot checks, run against the real app here, whole and broken (`v1-e39-t10`,
+and web cutting's, `v1-e42-t05`).
 
 `tests/smoke/cloud` holds the checks validate-dev runs against dev, which no pull request can reach. So
 here every one of them runs against this checkout's app, through Starlette's test client, behind a
@@ -7,12 +8,18 @@ that file, as the browser suite reads it). They must pass against it, which also
 hand-written CSP is the one the distribution sends; and each must fail against an edge or an app
 broken in the one way it is there to notice.
 
+The app has web cutting turned on, as dev's has its settings, and one student's finished job in it. The
+stand-in also does what Lambda does with a `POST`: without the SHA-256 of its body in
+`x-amz-content-sha256` it answers `403` and the app never sees it.
+
 Nothing reaches a network: the checks' client has an `httpx.MockTransport` that hands each request to
 the test client.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -22,6 +29,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from tests.smoke.cloud import pilot_checks
+
+from .test_cut_job_routes import OpenCutting
 
 REPOSITORY: Final = Path(__file__).resolve().parents[3]
 DISTRIBUTION: Final = REPOSITORY / "infrastructure" / "modules" / "evidence_search" / "distribution.tf"
@@ -51,7 +60,14 @@ def checks_client(world: Any, edge: Edge = as_deployed) -> httpx.Client:
     csp = distribution_csp(world.login_origin)
 
     def through_cloudfront(request: httpx.Request) -> httpx.Response:
-        answered = app.request(request.method, str(request.url), headers=request.headers)
+        digest = hashlib.sha256(request.content).hexdigest()
+        if request.method != "GET" and request.headers.get("x-amz-content-sha256") != digest:
+            return httpx.Response(
+                403, headers={"content-security-policy": csp}, json={"Message": "Forbidden"}
+            )
+        answered = app.request(
+            request.method, str(request.url), headers=request.headers, content=request.content
+        )
         return httpx.Response(
             answered.status_code,
             headers=[*answered.headers.multi_items(), ("content-security-policy", csp)],
@@ -68,13 +84,16 @@ def checks_client(world: Any, edge: Edge = as_deployed) -> httpx.Client:
 
 @pytest.fixture
 def world(auth_world: Any) -> Any:
-    """Sign-in alone: these pages need no index (`v1-e39-t20`)."""
+    """Sign-in, and web cutting turned on: these pages need no index (`v1-e39-t20`)."""
+    OpenCutting(auth_world)
     return auth_world
 
 
 CHECKS: Final = {
     "healthz": pilot_checks.check_health,
     "sign-in redirect": pilot_checks.check_pages_need_a_session,
+    "a cut job's pages": pilot_checks.check_a_cut_jobs_pages_need_a_session,
+    "starting and deleting": pilot_checks.check_cuts_are_not_started_or_deleted_without_a_session,
     "hashed assets": pilot_checks.check_static_assets_are_content_hashed,
 }
 
@@ -91,8 +110,8 @@ def test_the_checks_hand_written_csp_is_the_distributions(world: Any) -> None:
     )
 
 
-def test_the_checks_send_eight_gets_with_no_cookie_no_credential_and_no_body(world: Any) -> None:
-    """ac4: nothing to sign in with, and nothing that changes anything on dev."""
+def test_the_checks_send_no_cookie_no_credential_and_nothing_a_cut_could_be_made_from(world: Any) -> None:
+    """Nothing to sign in with, and nothing that changes anything on dev (`v1-e39-t10` ac4)."""
     sent: list[httpx.Request] = []
 
     def recording(request: httpx.Request, forward: Forward) -> httpx.Response:
@@ -103,9 +122,15 @@ def test_the_checks_send_eight_gets_with_no_cookie_no_credential_and_no_body(wor
         for check in CHECKS.values():
             check(client)
 
-    assert [request.method for request in sent] == ["GET"] * 8
+    posted = {request.url.path: request.content for request in sent if request.method != "GET"}
+    assert [request.method for request in sent].count("GET") == len(sent) - 3 == 17
+    assert posted == {
+        "/cut": b"token=dev-cloud-smoke-check&sentence=&link=&topic=",
+        "/cut/5e0c5e0c5e0c5e0c5e0c5e0c5e0c5e0c/delete": b"",
+        "/cut/no-job-has-an-id-spelled-as-this/delete": b"",
+    }
     for request in sent:
-        assert request.content == b""
+        assert request.method == "POST" or request.content == b""
         assert {"cookie", "authorization", "x-csrf-token"}.isdisjoint(request.headers), request.headers
 
 
@@ -201,6 +226,90 @@ def every_digest_served(request: httpx.Request, forward: Forward) -> httpx.Respo
     return forward(request)
 
 
+MADE_UP: Final = "/cut/5e0c5e0c5e0c5e0c5e0c5e0c5e0c5e0c"
+
+
+def answered(status: int, response: httpx.Response, body: object) -> httpx.Response:
+    """`body` as the app's JSON answer, behind the same edge as `response`."""
+    kept = {name: response.headers[name] for name in ("content-security-policy", "cache-control")}
+    return httpx.Response(status, headers=kept, json=body)
+
+
+def cut_form_open_without_a_session(request: httpx.Request, forward: Forward) -> httpx.Response:
+    response = forward(request)
+    return answered(200, response, "Cut a card") if request.url.path == "/cut" else response
+
+
+def a_job_page_that_says_there_is_no_such_job(request: httpx.Request, forward: Forward) -> httpx.Response:
+    """Routes that look the job up before they ask who is there."""
+    response = forward(request)
+    if request.url.path == f"{MADE_UP}/status":
+        return answered(404, response, {"detail": "Not Found"})
+    return response
+
+
+def a_card_file_open_without_a_session(request: httpx.Request, forward: Forward) -> httpx.Response:
+    response = forward(request)
+    return answered(200, response, "PK") if request.url.path == f"{MADE_UP}/card.docx" else response
+
+
+def the_job_in_the_sign_in_address(request: httpx.Request, forward: Forward) -> httpx.Response:
+    response = forward(request)
+    if request.url.path == f"{MADE_UP}/copy":
+        location = response.headers["location"] + f"&return_to=%2Fcut%2F{MADE_UP.removeprefix('/cut/')}"
+        return with_headers(response, location=location)
+    return response
+
+
+def the_job_in_the_redirects_body(request: httpx.Request, forward: Forward) -> httpx.Response:
+    response = forward(request)
+    if request.url.path == MADE_UP:
+        text = f"Sign in to see {request.url.path}"
+        return httpx.Response(302, headers=with_headers(response, content_length=None).headers, text=text)
+    return response
+
+
+def a_badly_formed_job_sent_elsewhere(request: httpx.Request, forward: Forward) -> httpx.Response:
+    """An id's shape checked before the session: one that is no id comes back to the form instead."""
+    response = forward(request)
+    if request.url.path == "/cut/no-job-has-an-id-spelled-as-this":
+        location = response.headers["location"] + "&prompt=login"
+        return with_headers(response, location=location)
+    return response
+
+
+def a_cut_started_without_a_session(request: httpx.Request, forward: Forward) -> httpx.Response:
+    response = forward(request)
+    if (request.method, request.url.path) == ("POST", "/cut"):
+        return answered(202, response, {"location": MADE_UP})
+    return response
+
+
+def a_delete_that_says_there_is_no_such_job(request: httpx.Request, forward: Forward) -> httpx.Response:
+    response = forward(request)
+    if request.url.path == f"{MADE_UP}/delete":
+        return answered(404, response, {"detail": "Not Found"})
+    return response
+
+
+def a_delete_that_names_a_badly_formed_job(request: httpx.Request, forward: Forward) -> httpx.Response:
+    response = forward(request)
+    if request.url.path == "/cut/no-job-has-an-id-spelled-as-this/delete":
+        return answered(401, response, {**json.loads(response.content), "reason": "not a job id"})
+    return response
+
+
+def a_refusal_that_may_be_stored(request: httpx.Request, forward: Forward) -> httpx.Response:
+    response = forward(request)
+    return with_headers(response, cache_control="max-age=60") if request.method == "POST" else response
+
+
+def posts_without_their_digest(request: httpx.Request, forward: Forward) -> httpx.Response:
+    """What Lambda gets from a check that leaves `x-amz-content-sha256` out: the app is never asked."""
+    headers = [(name, value) for name, value in request.headers.items() if name != "x-amz-content-sha256"]
+    return forward(httpx.Request(request.method, request.url, headers=headers, content=request.content))
+
+
 @pytest.mark.parametrize(
     ("edge", "name", "says"),
     [
@@ -212,6 +321,21 @@ def every_digest_served(request: httpx.Request, forward: Forward) -> httpx.Respo
         (search_open_without_a_session, "sign-in redirect", "GET /search?q=reserve+margin: 200"),
         (sign_in_on_another_host, "sign-in redirect", "went to https://login."),
         (callback_elsewhere, "sign-in redirect", "/callback"),
+        (cut_form_open_without_a_session, "sign-in redirect", "GET /cut: 200"),
+        (a_job_page_that_says_there_is_no_such_job, "a cut job's pages", "/status: 404"),
+        (a_card_file_open_without_a_session, "a cut job's pages", "/card.docx: 200"),
+        (the_job_in_the_sign_in_address, "a cut job's pages", "/copy: the answer names the job"),
+        (the_job_in_the_redirects_body, "a cut job's pages", "the answer names the job"),
+        (
+            a_badly_formed_job_sent_elsewhere,
+            "a cut job's pages",
+            "tells a badly formed id from a made-up one",
+        ),
+        (a_cut_started_without_a_session, "starting and deleting", "POST /cut: 202"),
+        (a_delete_that_says_there_is_no_such_job, "starting and deleting", "/delete: 404"),
+        (a_delete_that_names_a_badly_formed_job, "starting and deleting", "not a job id"),
+        (a_refusal_that_may_be_stored, "starting and deleting", "max-age=60"),
+        (posts_without_their_digest, "starting and deleting", "POST /cut: 403"),
         (assets_cached_privately, "hashed assets", "private, no-store"),
         (assets_at_a_digest_that_is_not_theirs, "hashed assets", "is not its content's digest"),
         (every_digest_served, "hashed assets", "app.js: 200"),

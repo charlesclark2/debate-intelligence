@@ -369,7 +369,7 @@ def test_a_ninety_days_plan_that_fails_leaves_no_saved_plan(keeping: Pasted, fai
     assert ("STOP: the " in said, "OK:" in said, saved) == (True, False, False), said
 
 
-def test_the_ninety_dayss_blocks_reach_no_terraform_when_they_should_not(keeping: Pasted) -> None:
+def test_the_ninety_days_blocks_reach_no_terraform_when_they_should_not(keeping: Pasted) -> None:
     for step in ("plan", "apply"):
         (keeping.checkout / "infrastructure" / "envs" / "dev" / "ninety-days.tfplan").touch()
         said = run_ninety_days(keeping, step, TF_VAR_environment="prod")[0]
@@ -391,7 +391,7 @@ def test_a_checkout_with_half_of_the_ninety_days_is_refused_before_a_plan(
 
 
 @pytest.mark.parametrize("step", ["plan", "apply"])
-def test_the_ninety_dayss_blocks_stop_on_a_wednesday(keeping: Pasted, step: str) -> None:
+def test_the_ninety_days_blocks_stop_on_a_wednesday(keeping: Pasted, step: str) -> None:
     said = keeping.run(f"{function(f'ninety_days_{step}')}\nninety_days_{step}", weekday=WEDNESDAY)
 
     assert ("STOP: it is Wednesday" in said, keeping.calls) == (True, [])

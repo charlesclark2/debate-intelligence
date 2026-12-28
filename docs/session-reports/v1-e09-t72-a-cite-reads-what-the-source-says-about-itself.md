@@ -18,8 +18,9 @@ takes web pages with all four fields verified from 146 to 160 of 213 stored dev 
 pages among the 30 golden cards. The second set is already 11 of 11. These rules are code, so they help the web and the
 command line alike, and no `cite.choose` request changes.
 
-**The largest cause is one the spec does not list.** When a page's metadata names nobody, the line "By ..." under its title
-is read and then thrown away. Six dev sources gain a verified author from that line, more than from any of parts 2 to 12.
+**The rule that helps most web pages is one the spec does not list.** The line "By ..." under a title never verifies an author. When the
+metadata names nobody, it is even read and then thrown away. Letting it count makes six dev sources fully verified: two whose
+line is thrown away today, and four whose line is used but left unverified. The next best web rule, the printed date, adds five.
 
 **PDFs are the worst group: 3 of 38 verify, all three from arXiv.** Nine of the other 35 open with a cover sheet that states
 all four fields. That way needs nothing from outside the file.
@@ -53,7 +54,7 @@ verified today", which lists faults outside this task's parts.
 
 | Order | Rule | Part | Dev sources that become fully verified | Web | Command line |
 |---|---|---|---|---|---|
-| 1 | The author line counts when the metadata names nobody | new | 6 | Yes | Yes |
+| 1 | The author line under the title counts | new | 6 | Yes | Yes |
 | 2 | A cover sheet states the cite | 2 | up to 9 PDFs, by eye | Yes | Yes |
 | 3 | A date printed with the title | 12 | 5, and 1 more together with rule 4 | Yes | Yes |
 | 4 | Names in links under the title | 12 | 2, and 1 more together with rule 3 | Yes | Yes |
@@ -66,7 +67,7 @@ The web worker is built with Crossref but without the reader of saved cite pages
 **cannot read an arXiv paper's abstract page**, and a paper's PDF or HTML copy cannot get a confirmed cite there. The command line
 does read that page (question 13).
 
-### New: the author line when the metadata names nobody
+### New: the author line under the title
 
 * **What the pages state:** "By" and a full name under the title.
 * **Today:** `read_author_line` reads it, but `credit_the_author_line` returns at once when the cite has no author. When the

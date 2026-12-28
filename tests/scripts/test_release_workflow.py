@@ -277,19 +277,23 @@ def test_the_artifact_carries_exactly_what_install_channel_downloads_and_the_not
         "dist/*.whl",
         "dist/SHA256SUMS",
         "dist/build-info.json",
+        "dist/constraints.txt",
         "release-notes.md",
     ]
     assert upload["with"]["if-no-files-found"] == "error"
     install = (REPO_ROOT / "scripts" / "install_channel.sh").read_text(encoding="utf-8")
-    assert "--pattern '*.whl' --pattern SHA256SUMS --pattern build-info.json" in install
+    assert (
+        "--pattern '*.whl' --pattern SHA256SUMS --pattern build-info.json --pattern constraints.txt"
+        in install
+    )
 
 
 def test_the_release_is_a_full_release_under_the_pushed_tag_with_the_changelog_notes() -> None:
     publish = step_named("publish", "Publish the GitHub Release")["run"]
 
     assert (
-        'gh release create "$TAG" release/dist/*.whl release/dist/SHA256SUMS release/dist/build-info.json'
-        in publish
+        'gh release create "$TAG" release/dist/*.whl release/dist/SHA256SUMS release/dist/build-info.json '
+        "release/dist/constraints.txt" in publish
     )
     assert "--verify-tag" in publish
     assert "--notes-file release/release-notes.md" in publish

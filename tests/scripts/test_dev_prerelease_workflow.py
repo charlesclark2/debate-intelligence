@@ -140,6 +140,7 @@ BUILD = [
     "Stamp the version, build info and bundled configuration",
     "Build the debate_core and debate_cli wheels",
     "Refuse wheels that are not exactly what should ship",
+    "Write constraints.txt, the third-party versions of this commit's uv.lock",
     "Write SHA256SUMS",
     "Install the build as its users will and check it can import everything it wires",
     "Publish the GitHub pre-release",

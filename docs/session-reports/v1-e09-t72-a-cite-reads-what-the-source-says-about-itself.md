@@ -633,9 +633,26 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete, at 1190972: the first piece, as ruled on 2026-12-28. The later pieces are tasks of their own.
+
+**What I checked**
+
+- The code against each condition of A to E, and 46 made-up pages of my own.
+- Joined with today's dev and v1-e42-t26: no conflict, so either may merge first. 19,227 related tests passed and one failed, a file-permission test that cannot pass where I ran it (as root). With dev alone, ruff, the format check and pyright are clean.
+- No real page, person, link or private value is in the diff or the commit messages.
+
+**158 and not 160.** Right. Two pages are held back by conditions I set, and their right authors still show, marked. The third had a wrong author, verified, and now shows both printed writers, marked: a correction, and not a loss.
+
+**Your two questions**
+
+1. a4 reads a book review link only in the article's own column: yes, in the follow-up below. This piece merges as built.
+2. pf-024 and pf-027 in a small task: yes, and before the first student cuts. On the web no model reads the cite, so both faults reach a student there: I made both on invented pages. "By" with no space before the name is not read, so a wrong name in the metadata stays verified. And when the typed data names one writer and the page's tags name two, the first alone is verified.
+
+**One more for that task, which I found.** Condition d3 looks only for the words I listed, so a day printed under a line such as "Comments due", "Deadline", "Effective date", "When", "Expires" or "Reprinted from ..." verifies as the day of publication. That is a gap in my ruling and not in the build. No stored page has it. A short line before the day that is a label, and not one of the known labels of publication, a name or a section, should leave the day marked.
+
+**Known limit, accepted:** a firm whose name is shaped like a person's and is not listed can be verified as the author. The module says so.

@@ -492,6 +492,17 @@ def test_the_second_question_and_its_repair_go_on_card_markup_s_route(tmp_path: 
     assert {model_id for _, model_id in usage_models(tmp_path)} == {"claude-model-s"}
 
 
+def test_the_question_for_one_passage_and_its_repair_go_on_card_select_s_route(tmp_path: Path) -> None:
+    """v1-e09-t73: the model that chose the passages is the one asked again."""
+    router = build_model_router(settings_for(tmp_path, HYBRID), environ=LIVE, real_router=dict(spies()))
+    again = MARK_AGAIN.model_copy(update={"prompt_id": "card.select_again"})
+
+    for prompt in (again, repair_of(again)):
+        run(router.generate_structured(TaskClass.COMPLEX_REASONING, prompt, ContractPassage))
+
+    assert {model_id for _, model_id in usage_models(tmp_path)} == {"claude-model-s"}
+
+
 def test_the_second_question_is_on_the_class_route_when_card_markup_has_none(tmp_path: Path) -> None:
     factories = spies()
     router = build_model_router(settings_for(tmp_path), environ=LIVE, real_router=dict(factories))

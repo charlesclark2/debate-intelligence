@@ -106,7 +106,12 @@ from debate_core.domain.model_contracts import (
 )
 from debate_core.domain.prompt_spec import PromptSpec
 from debate_core.domain.provenance import GeneratedArtifactMetadata
-from debate_core.evidence.selection_contract import CARD_MARK_AGAIN_PROMPT_ID, CARD_MARKUP_PROMPT_ID
+from debate_core.evidence.selection_contract import (
+    CARD_MARK_AGAIN_PROMPT_ID,
+    CARD_MARKUP_PROMPT_ID,
+    CARD_SELECT_AGAIN_PROMPT_ID,
+    CARD_SELECT_PROMPT_ID,
+)
 
 __all__ = [
     "ASKS_AGAIN",
@@ -169,9 +174,12 @@ class RepeatedSchema(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-ASKS_AGAIN: Final[Mapping[str, str]] = {CARD_MARK_AGAIN_PROMPT_ID: CARD_MARKUP_PROMPT_ID}
+ASKS_AGAIN: Final[Mapping[str, str]] = {
+    CARD_MARK_AGAIN_PROMPT_ID: CARD_MARKUP_PROMPT_ID,
+    CARD_SELECT_AGAIN_PROMPT_ID: CARD_SELECT_PROMPT_ID,
+}
 """Each prompt that asks another prompt's request once more, and that prompt: its calls and their repairs go
-on that prompt's route (:func:`route_owner_id`, v1-e09-t58)."""
+on that prompt's route (:func:`route_owner_id`, v1-e09-t58 and t73)."""
 
 
 type AttemptCheck[OutputT: BaseModel] = Callable[[OutputT, int], Sequence[OutputProblem]]

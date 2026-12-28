@@ -20,8 +20,14 @@ anything unexpected is `INTERNAL_ERROR`. Its log line names the exception's type
 never its message, which can quote the article or the sentence. The `cut-finished` audit record follows,
 with the cost or the fact that it is unknown; one that cannot be written changes nothing already settled.
 
+**Only the cite** (`v1-e42-t19`). When no card verified and one of them failed for its cite and nothing else,
+the job says so, by that card's reason codes. The card is still neither kept nor shown.
+
 **What the card goes past.** A job that made a card also keeps what the passage check found on its page
 (`v1-e09-t44`), as kinds and counts and never the page's words. A job that failed keeps nothing.
+
+**Every word underlined** (`v1-e42-t15`). It keeps too whether every word of the card is underlined, judged
+on the finished card. Whether the model was asked to choose again (`v1-e09-t58`) does not matter.
 """
 
 from __future__ import annotations
@@ -51,7 +57,7 @@ from debate_core.application.batch_cut_service import (
     Retrieving,
     batch_candidates,
 )
-from debate_core.application.card_types import CutResult, EvidenceDoesNotSupportNeed
+from debate_core.application.card_types import CardFailureReason, CutResult, EvidenceDoesNotSupportNeed
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs.limits import WatchedArticles, WatchedModel
 from debate_core.application.cut_jobs.record import (
@@ -75,6 +81,7 @@ from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.domain import SearchStatus, Ulid
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.format_profile import ResolvedFormatProfile
+from debate_core.evidence.underline_share import card_underlines_every_word
 from debate_core.retrieval.passage_check import PassageCounts
 
 __all__ = [
@@ -146,6 +153,7 @@ class _Files:
     manifest: bytes
     document: bytes
     passage: PassageCounts | None
+    every_word_underlined: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,7 +243,7 @@ class _Attempt:
 
     async def ended(self) -> CutJobEnd:
         failure: CutFailure | None
-        passage: PassageCounts | None = None
+        files: _Files | None = None
         if not await self._cutting_is_on():
             return self._end(CutFailure.CUTTING_OFF)
         try:
@@ -252,7 +260,7 @@ class _Attempt:
                         manifest=outcome.manifest,
                         document=outcome.document,
                     )
-                    failure, passage = None, outcome.passage
+                    failure, files = None, outcome
                 else:
                     failure = outcome
         except ModelNotSetUp:
@@ -261,14 +269,15 @@ class _Attempt:
         except Exception as problem:
             logger.error("cut job %s failed: %s", self._job.job_id, describe_failure(problem))
             failure = CutFailure.INTERNAL_ERROR
-        return self._end(failure, passage)
+        return self._end(failure, files)
 
-    def _end(self, failure: CutFailure | None, passage: PassageCounts | None = None) -> CutJobEnd:
+    def _end(self, failure: CutFailure | None, files: _Files | None = None) -> CutJobEnd:
         return CutJobEnd(
             at=self._ports.clock(),
             cost=self._cost,
             failure=failure,
-            passage=passage,
+            passage=files.passage if files else None,
+            every_word_underlined=files.every_word_underlined if files else None,
             anthropic_cost=self._anthropic_cost,
         )
 
@@ -327,6 +336,7 @@ class _Attempt:
                 [result.card], profile=pipeline.profile, failures={result.card.card_id: result.reasons}
             ),
             passage=result.passage.counted() if result.passage is not None else None,
+            every_word_underlined=card_underlines_every_word(result.card),
         )
 
     def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:
@@ -339,6 +349,8 @@ class _Attempt:
             return CutFailure.LIMIT_REACHED
         if articles.out_of_time or any(model.out_of_time for model in self._models):
             return CutFailure.TOOK_TOO_LONG
+        if any(result.reason_codes == _THE_CITE_ALONE for result in report.unverified):
+            return CutFailure.CITE_NOT_CONFIRMED
         if report.unverified:
             return CutFailure.NO_VERIFIED_CARD
         if any(model.unavailable for model in self._models):
@@ -402,6 +414,9 @@ class _Attempt:
 
 _LINK_REFUSALS: Final = frozenset({"non_public_address", "unsupported_scheme"})
 """The fetch errors that say the link itself may not be followed."""
+
+_THE_CITE_ALONE: Final = (CardFailureReason.CITATION_UNVERIFIED,)
+"""The reasons of a card whose passage matched its article: the verifier names every check that failed."""
 
 _UNSUPPORTED: Final = error_code_of_class(EvidenceDoesNotSupportNeed)
 

@@ -4,7 +4,7 @@ Each is a `__Host-` cookie, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` and n
 value is AES-GCM ciphertext under a key only the function holds:
 
 * `__Host-tub_session`: a `Session`, until the session's 12-hour end;
-* `__Host-tub_signin`: a `SignInTransaction`, 5 minutes;
+* `__Host-tub_signin`: a `SignInTransaction`, 15 minutes;
 * `__Host-tub_enrol`: a `PendingEnrolment`, 15 minutes;
 * `__Host-tub_cart`: `v1-e39-t08`'s download cart, which is only cleared here, at sign-out.
 

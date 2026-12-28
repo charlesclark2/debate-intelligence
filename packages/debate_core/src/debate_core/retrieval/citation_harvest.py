@@ -50,6 +50,14 @@ source in the order of the lists below. The same value from the same source is l
   explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
   `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim
   when they name one of the page's authors in full.
+* **What an encyclopedia's entry shows of itself** (`v1-e09-t82`). A page whose metadata names no
+  publication may name it in its `<title>` and in its own header or copyright line: `byline`, the page's own
+  visible statement, when the title and one of the others agree, else `heuristic`
+  (:mod:`~debate_core.retrieval.own_publication`). An entry that states a substantive revision beside its
+  first publication has that as its `revision` (:mod:`~debate_core.retrieval.entry_revision`), which the
+  citation service takes over every other date. A title in the JSON-LD or the meta tags that differs from
+  the page's heading only in characters that are no letters or digits is left out when `og:title` is exactly
+  that heading, so the cite takes the heading's.
 * **Heuristic** (`heuristic`), never verified: the `<title>` element, which usually carries the
   site's name too, and a date in the URL's path (`/2026/03/14/` or `2026-03-14`, a whole date only).
 * **Retrieval** (`retrieval`): the retrieved URL itself, canonicalized, as the URL of last resort. It
@@ -88,7 +96,7 @@ from functools import cached_property
 from typing import Any, Final, cast
 from urllib.parse import urljoin, urlsplit
 
-from debate_core.domain.enums import CitationFieldSource
+from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.retrieval.author_names import (
     is_link_text,
     is_one_full_name,
@@ -99,10 +107,12 @@ from debate_core.retrieval.author_names import (
 from debate_core.retrieval.author_place import AuthorPlaces, NamedElement, Place
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.content_sniffing import sniff_content_type
+from debate_core.retrieval.entry_revision import read_revision
 from debate_core.retrieval.identifiers import detect_identifiers
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
 from debate_core.retrieval.own_citation import read_own_citation
 from debate_core.retrieval.own_column import PageLine, read_own_column
+from debate_core.retrieval.own_publication import read_own_publication
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element, parse_page
 from debate_core.retrieval.person_names import reads_as_a_person
 
@@ -159,6 +169,9 @@ class CitationCandidates:
     published_months: tuple[Harvested[datetime], ...] = ()
     """Months stated with no day, each at its first day: a cite's date at month precision, taken only
     when no source states a day and Crossref deposits no month or year (`v1-e09-t20`)."""
+    revision: Harvested[datetime] | None = None
+    """When a revised entry says it was revised (`v1-e09-t82`): the cite's date, over every other one."""
+    revision_precision: DatePrecision = DatePrecision.DAY
     canonical_url: tuple[Harvested[str], ...] = ()
     dois: tuple[str, ...] = ()
     """Bare lowercase DOIs the metadata and the URLs state, in order, once each."""
@@ -256,6 +269,8 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         publication=_once((*first.publication, *more.publication)),
         published_at=_once((*first.published_at, *more.published_at)),
         published_months=_once((*first.published_months, *more.published_months)),
+        revision=first.revision or more.revision,
+        revision_precision=(first if first.revision is not None else more).revision_precision,
         canonical_url=_once((*first.canonical_url, *more.canonical_url)),
         dois=tuple(dict.fromkeys((*first.dois, *more.dois))),
     )
@@ -340,7 +355,7 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     found = CitationCandidates(
         authors=_once((*json_ld.authors, *tagged, *meta.authors, *byline.authors)),
         organization_authors=json_ld.organization_authors,
-        title=_once((*json_ld.title, *meta.title, *opengraph.title)),
+        title=_once((*page.ungarbled((*json_ld.title, *meta.title)), *opengraph.title)),
         publication=_once((*json_ld.publication, *meta.publication, *opengraph.publication)),
         published_at=_once((*json_ld.published_at, *meta.published_at, *byline.published_at)),
         canonical_url=_once((*json_ld.canonical_url, *meta.canonical_url, *opengraph.canonical_url)),
@@ -358,6 +373,9 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     found = replace(
         found, leading_authors=leading, author_credentials=_once((*credentials, *page.bios(names)))
     )
+    if not found.publication:
+        found = replace(found, publication=page.own_publication(found))
+    found = page.with_its_revision(found)
     return _with_url_heuristics(found, retrieved_url, page.title_element())
 
 
@@ -797,6 +815,47 @@ class _Page:
         stated = read_own_citation(self.places.lines, self._titles, bodies=bodies)
         return () if stated is None else (Harvested(stated.names, _BYLINE, stated.text),)
 
+    def ungarbled(self, titles: Iterable[Harvested[str]]) -> tuple[Harvested[str], ...]:
+        """`titles` without those that garble the page's heading, when `og:title` is that heading."""
+        stated = {title.value for title in self.opengraph().title}
+        headings = {e.text(spaced_blocks=True) for e in self._elements if e.tag in ("h1", "h2")} & stated
+        spelled = {_spelled(heading) for heading in headings} - {""}
+        return tuple(
+            title for title in titles if title.value in headings or _spelled(title.value) not in spelled
+        )
+
+    def own_publication(self, found: CitationCandidates) -> tuple[Harvested[str], ...]:
+        """The publication the page names in its title, header or copyright line alone
+        (:mod:`~debate_core.retrieval.own_publication`)."""
+        stated = read_own_publication(
+            self.root,
+            next((title.value for title in self.title_element()), ""),
+            [title.value for title in found.title],
+            url=self._url,
+            authors={natural_order(name) for candidate in found.authors for name in candidate.value},
+        )
+        if stated is None:
+            return ()
+        return (Harvested(stated.name, _BYLINE if stated.confirmed else _HEURISTIC, stated.text),)
+
+    def with_its_revision(self, found: CitationCandidates) -> CitationCandidates:
+        """`found` with the revision the entry states (:mod:`~debate_core.retrieval.entry_revision`)."""
+        published = [
+            stated.calendar_date
+            for candidate in found.published_at
+            if (stated := parse_stated_date(candidate.raw)) is not None
+        ]
+        lines = [line.text for line in self.places.lines]
+        revision = read_revision(lines, self.places.title_line, published)
+        if revision is None:
+            return found
+        moment = datetime(revision.day.year, revision.day.month, revision.day.day, tzinfo=UTC)
+        return replace(
+            found,
+            revision=Harvested(moment, _BYLINE, revision.text),
+            revision_precision=revision.precision,
+        )
+
     def _bylined(self, place: Place) -> tuple[str, ...]:
         """The names standing at `place`: the first element's classed as a byline, else every `rel="author"`
         link's, else every `itemprop="author"` element's. Away from the title, only names of people."""
@@ -824,6 +883,11 @@ class _Page:
                 bio = " ".join(naming)
                 return (Harvested(bio, _BYLINE, bio),)
         return ()
+
+
+def _spelled(title: str) -> str:
+    """`title`'s letters and digits alone."""
+    return "".join(character for character in title if character.isalnum())
 
 
 def _names_in(name: str, text: str) -> bool:

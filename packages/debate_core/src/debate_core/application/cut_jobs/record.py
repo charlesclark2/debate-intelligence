@@ -15,7 +15,8 @@ model call that was cut off, or that got no answer, may still be billed.
 **Words.** The record holds a :class:`CutFailure` code; :func:`failure_message` gives the sentence a
 student reads, chosen when the job is read. No message repeats what the student typed. What the passage
 check found (:class:`~debate_core.retrieval.passage_check.PassageCounts`) is kept as kinds and counts:
-the page's words are never in a record.
+the page's words are never in a record. Whether every word of the card is underlined (`v1-e42-t15`) is a yes
+or a no. How long the card is, is not kept: its page counts that when it is opened.
 """
 
 from __future__ import annotations
@@ -138,6 +139,8 @@ class CutFailure(StrEnum):
     ARTICLE_DOES_NOT_SUPPORT = "ARTICLE_DOES_NOT_SUPPORT"
     """Every article read was cut to an answer that does not support the sentence (`v1-e09-t70`)."""
     NO_VERIFIED_CARD = "NO_VERIFIED_CARD"
+    CITE_NOT_CONFIRMED = "CITE_NOT_CONFIRMED"
+    """A passage matched its article, and its cite alone kept a card from being verified (`v1-e42-t19`)."""
     LIMIT_REACHED = "LIMIT_REACHED"
     TOOK_TOO_LONG = "TOOK_TOO_LONG"
     RESULT_MISSING = "RESULT_MISSING"
@@ -174,6 +177,11 @@ _MESSAGES: Final = {
         "This article does not support your sentence. Reword the sentence, or try another article."
     ),
     CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
+    CutFailure.CITE_NOT_CONFIRMED: (
+        "A passage was found, and it matches its article. But part of the cite, such as who wrote the "
+        "article or when it was published, could not be confirmed, so no card is shown. Try another article. "
+        "If you gave a link, you can also show it to your coach."
+    ),
     CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
     CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",
     CutFailure.RESULT_MISSING: "The card is no longer available. Cut it again.",
@@ -226,6 +234,8 @@ class CutJobEnd:
     failure: CutFailure | None = None
     passage: PassageCounts | None = None
     """What the card's passage goes past on its page (v1-e09-t44); None when no card was checked."""
+    every_word_underlined: bool | None = None
+    """Whether every word of the finished card is underlined (`v1-e42-t15`). None when there is no card."""
     anthropic_cost: CutCost | None = None
     """The part of `cost` that Anthropic bills, which is on no AWS bill (`v1-e42-t14`). None from an end that
     no worker wrote, whose whole cost is the company's the job was to go to."""
@@ -259,6 +269,10 @@ class CutJob:
     passage: PassageCounts | None = None
     """Kinds and counts of page text the card lacks between its first and last words. None on a job that
     made no card, and on one recorded before the check existed: neither says the card is whole."""
+    every_word_underlined: bool | None = None
+    """Whether every word of its card is underlined, judged on the finished card and never taken from what the
+    model was asked (`v1-e42-t15`). None on a job that made no card, and on one recorded before this was kept:
+    it does not say that a word was left bare."""
     sent_to: ModelCompany | None = None
     """Which company its sentence and article go to, by the route the tub knew when it was asked for. None on
     a job from before `v1-e42-t04`, when a cut could only go to Amazon."""
@@ -276,7 +290,13 @@ class CutJob:
 
     def ended(self, end: CutJobEnd) -> CutJob:
         return replace(
-            self, state=end.state, finished_at=end.at, failure=end.failure, cost=end.cost, passage=end.passage
+            self,
+            state=end.state,
+            finished_at=end.at,
+            failure=end.failure,
+            cost=end.cost,
+            passage=end.passage,
+            every_word_underlined=end.every_word_underlined,
         )
 
     def may_be_claimed(self, now: datetime) -> bool:

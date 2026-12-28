@@ -881,7 +881,8 @@ key, and a cut runs as it did before.
 3. Deploy the tub, by [its own runbook](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront),
    from a commit that holds `v1-e42-t14`. **The tub goes before the worker:** an older tub cannot read this task's two new
    outcomes, and one job that ended with either would break that student's *Cut a card* page for up to seven days.
-   The same holds for `v1-e09-t70`'s two outcomes, `ARTICLE_IN_PDF` and `ARTICLE_DOES_NOT_SUPPORT`.
+   The same holds for `v1-e09-t70`'s two outcomes, `ARTICLE_IN_PDF` and `ARTICLE_DOES_NOT_SUPPORT`, and for
+   `v1-e42-t19`'s, `CITE_NOT_CONFIRMED`. `v1-e42-t15` keeps this order too ([why](#a-new-image-later)).
 4. Deploy the worker ([A new image, later](#a-new-image-later)).
 5. Check the key from the worker.
 
@@ -1289,6 +1290,21 @@ A change to `config/cut_worker.toml`, the routing file or a prompt reaches the w
 [which commit the worker is from](#which-commit-the-deployed-worker-is-from) before it goes on again. A
 routing file that names another model changes the worker's role too, so plan and apply before you deploy. One that names
 Anthropic needs [its key](#the-anthropic-key-v1-e42-t14) stored first.
+
+**The tub goes before the worker** when a change adds something to a cut's record, in dev and in prod. Since
+`v1-e42-t15` the record also says whether every word of the card is underlined, and the card's page warns the student
+when it is so. A tub from before that task opens such a record as it always did, and nothing breaks. But it shows no
+warning, so a student could take a card with every word underlined and not be told.
+
+The other way round is safe. A new tub shows no such warning for a cut that an older worker made, because that record
+does not say. The page's other new warning, for a card of more than 750 words, needs the new tub alone. It shows on
+older cards too.
+
+`v1-e42-t19` adds a reason a cut can end with, `CITE_NOT_CONFIRMED`: a passage matched its article, and only its cite
+could not be confirmed. The tub goes first for this too. A tub that holds `v1-e42-t14` but not `v1-e42-t19` still opens
+the page, but the page says "Something went wrong on our side. Try again, and tell your coach if it repeats.", which is
+untrue. A tub older than `v1-e42-t14` cannot open that student's *Cut a card* page for up to seven days. The other way
+round is safe here too: an older worker never gives this reason, so the page shows the old words.
 
 ## Rolling back
 

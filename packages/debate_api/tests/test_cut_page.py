@@ -13,6 +13,7 @@ from typing import Any, Final
 
 import pytest
 
+from debate_core.application.cut_jobs import page_words
 from debate_core.application.cut_jobs.choices import CutChoices, what_a_card_type_shows
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.model_company import ModelCompany
@@ -45,6 +46,12 @@ def verified(**changes: Any) -> Card:
 
 def long_card() -> Card:
     text = "\n".join(f"Paragraph {number} says quarries close early in windy years." for number in range(900))
+    return verified(evidence_text=text, evidence_end_offset=len(text))
+
+
+def card_of(count: int) -> Card:
+    """A verified card of `count` words."""
+    text = " ".join(["quarry"] * count)
     return verified(evidence_text=text, evidence_end_offset=len(text))
 
 
@@ -268,7 +275,9 @@ def test_a_running_jobs_cut_page_shows_its_progress_and_where_the_script_asks_ag
     assert "/delete" not in page, "a running cut cannot be deleted"
 
 
-@pytest.mark.parametrize("failure", [CutFailure.NO_ARTICLE_FOUND, CutFailure.MODEL_DECLINED])
+@pytest.mark.parametrize(
+    "failure", [CutFailure.NO_ARTICLE_FOUND, CutFailure.MODEL_DECLINED, CutFailure.CITE_NOT_CONFIRMED]
+)
 def test_a_failed_jobs_cut_page_says_why_in_plain_words(cutting: OpenCutting, failure: CutFailure) -> None:
     job_id = cutting.submitted(cutting.student("debater.one"))
     cutting.end(job_id, failure=failure)
@@ -379,6 +388,59 @@ def test_a_cut_page_says_a_card_may_be_from_an_abstract_and_an_older_record_says
         assert "data-tub-short-text" not in markup(
             cutting, finished(OpenCutting(cutting.world), passage=older)
         )
+
+
+EVERY_WORD_SAID: Final = "Every word of this card is underlined, so nothing on it shows what to read."
+
+
+@pytest.mark.parametrize(
+    ("every_word", "count", "warnings"),
+    [
+        (True, 750, ["every-word"]),
+        (False, 750, []),
+        (None, 750, []),
+        (None, 751, ["long-card"]),
+        (True, 1_234, ["every-word", "long-card"]),
+    ],
+    ids=["every-word", "a-word-bare-and-750-words", "older-record", "older-record-751-words", "both"],
+)
+def test_a_cut_page_warns_of_every_word_underlined_and_of_a_long_card(
+    cutting: OpenCutting, every_word: bool | None, count: int, warnings: list[str]
+) -> None:
+    path = finished(cutting, card_of(count), passage=PassageCounts(), every_word_underlined=every_word)
+
+    page = markup(cutting, path)
+
+    above_the_buttons = page.split("data-tub-copy=", 1)[0]
+    assert (
+        re.findall(r'<p class="cut-warning" data-tub-(every-word|long-card)>', above_the_buttons) == warnings
+    )
+    said = words(page)
+    assert (EVERY_WORD_SAID in said) is ("every-word" in warnings)
+    assert (f"This card is {count:,} words long." in said) is ("long-card" in warnings)
+
+
+def test_a_cut_cards_copy_and_file_are_the_same_with_and_without_its_page_warnings(
+    cutting: OpenCutting, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    card = card_of(751)
+    given: list[tuple[Any, bytes]] = []
+    for every_word, limit, warned in ((True, 750, 2), (False, 751, 0)):
+        monkeypatch.setattr(page_words, "LONG_CARD_WORDS", limit)
+        desk = OpenCutting(cutting.world)
+        path = finished(desk, card, passage=PassageCounts(), every_word_underlined=every_word)
+        assert len(re.findall("data-tub-(?:every-word|long-card)", markup(desk, path))) == warned
+        given.append(
+            (
+                cutting.world.browser.get(path + "/copy").json(),
+                cutting.world.browser.get(path + "/card.docx").content,
+            )
+        )
+
+    assert given[0] == given[1]
+    shown = FinishedCard.of(card, SnapshotReference.of(build_source_snapshot()))
+    assert given[0][0]["text"] == "\n".join((shown.tag, shown.cite, shown.text))
+    assert given[0][1] == WORD_FILE
 
 
 def test_a_cut_page_has_no_warning_for_a_card_that_lacks_nothing(cutting: OpenCutting) -> None:

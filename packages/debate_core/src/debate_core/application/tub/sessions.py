@@ -4,7 +4,7 @@ Three things live in the browser, each in its own encrypted `__Host-` cookie tha
 seals and opens:
 
 * a :class:`SignInTransaction` while the student is on managed login: the OAuth `state`, the
-  OIDC `nonce` and the PKCE verifier, for five minutes;
+  OIDC `nonce` and the PKCE verifier, for fifteen minutes;
 * a :class:`PendingEnrolment` when the account has no authenticator yet: enough to finish the
   app's own enrolment page and nothing more, for fifteen minutes;
 * a :class:`Session` once it has one.
@@ -17,7 +17,7 @@ and only the function holds the client secret that redeems it.
 | Idle timeout | 60 minutes without a request |
 | Absolute session lifetime | 12 hours from sign-in |
 | Revalidation | at most every 5 minutes |
-| Sign-in transaction | 5 minutes |
+| Sign-in transaction | 15 minutes, for a first sign-in (`v1-e39-t41`) |
 | Pending enrolment | 15 minutes (this module's choice: ADR-0019 sets none) |
 """
 
@@ -54,7 +54,9 @@ __all__ = [
 SESSION_IDLE_TIMEOUT: Final = timedelta(minutes=60)
 SESSION_ABSOLUTE_LIFETIME: Final = timedelta(hours=12)
 SESSION_REVALIDATION_INTERVAL: Final = timedelta(minutes=5)
-SIGN_IN_TRANSACTION_LIFETIME: Final = timedelta(minutes=5)
+SIGN_IN_TRANSACTION_LIFETIME: Final = timedelta(minutes=15)
+"""A first sign-in chooses a password and sets up a phone inside it, so it is as long as an enrolment.
+Managed login has shorter limits of its own, which nothing here changes (ADR-0019, Lifetimes)."""
 ENROLMENT_LIFETIME: Final = timedelta(minutes=15)
 """Long enough to install an authenticator app and scan a code, short enough to be one sitting."""
 

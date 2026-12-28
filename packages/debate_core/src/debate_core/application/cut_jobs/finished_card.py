@@ -35,6 +35,7 @@ from debate_core.domain.citation import (
 from debate_core.domain.enums import DatePrecision, SpanStyle
 from debate_core.domain.evidence_search import CardRun
 from debate_core.domain.style_profile import RunEmphasis
+from debate_core.evidence.card_length import words_read
 from debate_core.evidence.manifest import SnapshotReference
 from debate_core.evidence.run_segmentation import (
     EvidencePiece,
@@ -76,6 +77,8 @@ class FinishedCard:
     authors: str | None = field(default=None, repr=False)
     published: str | None = None
     """The article's date, as far as its page states it."""
+    words: int = 0
+    """How many words of the card's body a person reads, as the command line counts them (`v1-e42-t15`)."""
     unconfirmed: tuple[str, ...] = ()
     """The cite's fields nobody confirmed, in cite order: ones it shows, and ones it needs and lacks."""
 
@@ -94,6 +97,7 @@ class FinishedCard:
             publication=card.citation.publication.value,
             authors=", ".join(names) if names else None,
             published=_published(card.citation),
+            words=words_read(card.evidence_text),
             unconfirmed=_unconfirmed(card.citation),
         )
 

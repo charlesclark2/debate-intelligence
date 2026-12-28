@@ -195,6 +195,8 @@ class CutJobStoreContract:
                     uncheckable=Uncheckable.PAGE_DOES_NOT_MATCH, may_be_only_an_abstract=True
                 ),
             ),
+            replace(DONE, every_word_underlined=True),
+            replace(DONE, every_word_underlined=False),
             CutJobEnd(at=DONE.at, cost=CutCost(0), failure=CutFailure.NO_ARTICLE_FOUND),
             CutJobEnd(at=DONE.at, cost=UNKNOWN_COST, failure=CutFailure.TOOK_TOO_LONG),
         ],
@@ -205,6 +207,8 @@ class CutJobStoreContract:
             "done-not-checkable",
             "done-from-a-short-text",
             "done-from-a-short-text-and-not-checkable",
+            "done-every-word-underlined",
+            "done-a-word-left-bare",
             "failed-free",
             "failed-unknown-cost",
         ],
@@ -223,6 +227,7 @@ class CutJobStoreContract:
             failure=end.failure,
             cost=end.cost,
             passage=end.passage,
+            every_word_underlined=end.every_word_underlined,
         )
         other = CutJobEnd(
             at=end.at + timedelta(minutes=1), cost=CutCost(9), failure=CutFailure.INTERNAL_ERROR

@@ -210,6 +210,31 @@ Nothing was changed.
 
 - Other words for the coach's line on a joined card, if the coach wants them.
 
+**The coach's feedback on the made-up pages, 2026-12-28.** None of it is built here: this task allows no route change. It is not
+recorded as the coach's approval for `ac8`, which is still open.
+
+1. **A place for the coach's pages.** *Coach* already opens a page of its own with a link to *What debaters cut*. The made-up page had
+   no picture of it. It holds one paragraph and that one link, so it needs a layout that more sections can join.
+2. **What debaters cut starts with the debaters.** Each one with the cuts and the dollars of the past 30 days, then that debater's cuts,
+   then the cut.
+   - The table already keeps each account's cuts and dollars by day, and `tub cutting usage` reads them. The tub may read them too, so
+     no new AWS permission is expected.
+   - The tub can't list accounts. So a debater who never cut a card can be listed only with a new AWS permission. Without it the
+     list has every debater who cut something.
+   - A joined card gives its count back and keeps its dollars, and a running cut counts at $0.75. The page has to say so, or count
+     jobs instead.
+   - The opening of one debater's list has to be audited. The cuts stay 90 days while the totals are for 30.
+   - It changes the pages `v1-e42-t24` adds its stop button to, so the two can't be built side by side.
+3. **For later: fields for the missing parts of a cite,** which must be filled in before the card can be downloaded.
+   - Copy card has to wait for them as well, or it is the way around.
+   - It replaces words the coach approved for this task, and the sentence policy 1.31 adds. So it needs the coach's words and a new
+     policy version.
+   - The worker writes the Word file before the student sees the card, and the tub may only read it. The file has to be made again with
+     what was typed.
+   - What a student types is not confirmed. The card stays UNVERIFIED and the coach's page says who typed it. A field can check that a
+     date is a date, and not that it is the right one.
+   - The coach would then see whether each gap was filled in, which this task's guide says the site can't show.
+
 ## PM review
 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in

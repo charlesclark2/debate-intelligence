@@ -31,7 +31,7 @@ made no request to dev, no sign-in, no deploy and no model call.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: validate-dev runs the account-free checks, by the workflow's own test | PASS | `pytest tests/scripts/test_validate_dev_workflow.py` → 32 passed: the cloud job's own command collects 5 checks, 2 of them the new ones. `pytest packages/debate_api/tests/test_cloud_smoke_checks.py` → 29 passed: each check passes on the app and catches each planted fault. The checks have not been run against dev yet (operator step A) |
+| ac1: validate-dev runs the account-free checks, by the workflow's own test | PASS | `pytest tests/scripts/test_validate_dev_workflow.py` → 32 passed: the cloud job's own command collects 5 checks, 2 of them the new ones. `pytest packages/debate_api/tests/test_cloud_smoke_checks.py` → 29 passed: each check passes on the app and catches each planted fault. Against dev, run by the operator on 2026-12-28: `5 passed in 2.64s` (operator step A) |
 | ac2: the dev journey has run | NOT RUN | The operator's. It waits for `v1-e42-t22` and `v1-e42-t23` in dev |
 | ac3: the cost per job and the articles refused to the worker's address, beside the estimate | NOT RUN | The operator's. The cost can be recorded. The number refused can't be read today (question 1) |
 | Node: smoke checks collect | PASS | `uv run pytest tests/smoke --collect-only -q` → 234 of 248 collected, 14 deselected |
@@ -132,16 +132,13 @@ run once, by hand, for money. The 22 are marked `slow`.
 
 ## Operator follow-ups
 
-**A. Before the merge: the new checks against dev.** Read-only, about 10 seconds. The 401 has not been seen through
-CloudFront before. Where: your Mac, with this worktree still there.
+**A. Before the merge: the new checks against dev. Done on 2026-12-28: `5 passed in 2.64s`.** So the 401 comes through
+CloudFront as the app gives it. The command, read-only, was:
 
 ```bash
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e42-t05-web-cutting-smoke-and-dev-journey
 uv run pytest tests/smoke/cloud -m "live and dev" -n 0 -p no:randomly
 ```
-
-Success looks like `5 passed`. If one fails, don't merge: validate-dev would turn red. Send the PM the line that starts
-`E`.
 
 **B. The merge is `--partial`,** because ac2 and ac3 are open.
 

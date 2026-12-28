@@ -334,9 +334,15 @@ None beyond `v1-e41-t45`. That task's version reaches the web's cut worker at it
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted as partial, at 7644d8e. ac1, ac2 and ac3 hold. ac4, the install on the coach's Mac and the next new run image, is the operator's, so the task stays InProgress.
+
+**It merges only after `v1-e41-t45` is on `dev`, and never on a Wednesday.** No second run of the affected set is needed after `dev` is merged in: that change moves one line of the lock, the pull request's CI runs this branch's tests on the result, and the installer does not depend on which versions the lock holds. CI must be green.
+
+Checked by the PM, joined with `dev` at d1646af3: all 50 tests of the installer and the constraints file passed, and so did both release workflows' tests and the document and spec tests. Six tests of the image's deploy script fail in the PM's container, and the same six fail there on `dev` without this change, because their made-up `PATH` finds no `rm`. The session's run and CI cover them. Eight planted faults were each caught: the rehearsal not held to the file, a lost file taken for an older build, a package outside the lock let through, the file not fetched by either script, not published by the dev release, not uploaded by the stable one, and left out of the checksums. Dropping `--no-dev` from the export changed no result, because the command line has no development packages of its own.
+
+**An installer from before this task** fails safely: it refuses a newer build and leaves the installed one as it is. Nothing that runs by itself holds such a copy. `validate-dev` and the release workflows use the script of the build's own commit, the launchd install and the weekly run use a build that is already installed, and the run image takes the script from the checkout that builds it. So only a checkout that has not been moved to a newer `dev` can meet this. The blocks above avoid it by reading the script from the build's tag.

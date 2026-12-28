@@ -4,7 +4,8 @@
 doing, for `cut.js`. `POST /cut/{job_id}/delete` takes a finished one off its student's list for good and
 erases nothing (`v1-e42-t23`): the path is the one a page opened before that sends. Each is for the student
 who asked for the job and nobody else: the coach's pages of students' cuts are
-:mod:`debate_api.coach_cut_pages`'s. A student's pages, the card's copy and its file are
+:mod:`debate_api.coach_cut_pages`'s, and the form for a cite's missing parts is
+:mod:`debate_api.cite_form`'s. A student's pages, the card's copy and its file are
 :mod:`debate_api.cut_pages`'s.
 
 **Who, and when.** `PilotServices.cutting` is None on a function that was not given web cutting's table,
@@ -50,7 +51,7 @@ from debate_core.application.errors import StoreError
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
 
-__all__ = ["Cutting", "cut_status", "may_cut", "open_cutting", "remove_cut", "start_cut"]
+__all__ = ["Cutting", "cut_status", "form_fields", "may_cut", "open_cutting", "remove_cut", "start_cut"]
 
 _FIELDS: Final = frozenset({"token", "sentence", "link", "topic", "type"})
 _BODY_LIMIT: Final = 12 * (MAX_SENTENCE_CHARACTERS + MAX_LINK_CHARACTERS) + 1_024
@@ -82,7 +83,7 @@ def may_cut(session: Session) -> bool:
 
 async def start_cut(request: Request) -> JSONResponse:
     """Start the job the form describes. The same form sent twice answers with the same job."""
-    fields = await _fields(request)
+    fields = await form_fields(request, names=_FIELDS, limit=_BODY_LIMIT) or {}
     session = _session(request)
     try:
         job_id = await run_in_threadpool(
@@ -147,15 +148,16 @@ def _session(request: Request) -> Session:
     return cast(Session, request.state.holder)
 
 
-async def _fields(request: Request) -> dict[str, str]:
-    """The form's fields; none for a body the page never sends: too long, an unknown field, one twice."""
+async def form_fields(request: Request, *, names: frozenset[str], limit: int) -> dict[str, str] | None:
+    """The filled-in fields of a form that has `names`; None for a body its page never sends: longer than
+    `limit` bytes, an unknown field, one twice."""
     body = await request.body()
-    if len(body) > _BODY_LIMIT:
-        return {}
+    if len(body) > limit:
+        return None
     try:
-        sent = parse_qs(body.decode("utf-8"), max_num_fields=len(_FIELDS), errors="strict")
+        sent = parse_qs(body.decode("utf-8"), max_num_fields=len(names), errors="strict")
     except ValueError:
-        return {}
-    if not _FIELDS.issuperset(sent) or any(len(values) != 1 for values in sent.values()):
-        return {}
+        return None
+    if not names.issuperset(sent) or any(len(values) != 1 for values in sent.values()):
+        return None
     return {name: values[0] for name, values in sent.items()}

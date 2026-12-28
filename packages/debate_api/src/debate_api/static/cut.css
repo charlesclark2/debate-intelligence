@@ -37,6 +37,27 @@ textarea { width: 100%; }
 
 .cut-warning p:first-child { margin: 0; }
 
+/* A part of the cite a person typed in (v1-e42-t27): who added it, under it in the table, and its fields. */
+.article-facts dd.fact-mark { flex-basis: 100%; font-weight: 700; }
+
+.cite-date { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+.cite-date > div { flex: 1 1 6rem; min-width: 0; }
+
+.cite-box { display: flex; align-items: flex-start; gap: 0.75rem; margin-top: 0.75rem; }
+
+.cut-field .cite-box input { width: 1.5rem; }
+
+.cite-box label { margin: 0; font-weight: 400; }
+
+.field-problem { margin: 0.5rem 0 0; font-weight: 700; color: var(--problem); }
+
+.field-problem:empty { display: none; }
+
+.cite-change { margin: 1rem 0; }
+
+.cite-change summary { min-height: 2.75rem; padding: 0.5rem 0; font-weight: 700; cursor: pointer; }
+
 /* On the coach's pages of what debaters cut (v1-e42-t23): a mark, and a link a student gave, which may be long. */
 .cut-mark { margin: 0.25rem 0; font-weight: 700; }
 

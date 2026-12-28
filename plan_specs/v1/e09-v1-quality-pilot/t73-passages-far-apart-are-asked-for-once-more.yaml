@@ -160,7 +160,7 @@ spec:
         question only when it is pinned and keeps the first cut when money or time is short,
         by tests shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

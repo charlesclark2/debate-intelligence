@@ -6,22 +6,24 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t73-passages-far-apart-are-asked-for-once-more` |
-| Session status | PARTIAL: stage 1 passed, stage 2 is recorded and its dev trial held, and the coach's reading is open <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: stage 2 missed its pass rule by one card, so nothing is turned on <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**Stage 1 passed, so stage 2 goes on.** Prod's `card.select` 1.1.0 left a gap over 5,000 characters in 11 of the coach's 50 cuts. The
-ruling needed 4.
+**Stage 2 is a miss, by one card, so the step stays off.** The coach called 5 of the 7 second cards usable, and the rule needed 6. The other
+13 conditions hold.
 
-**Stage 2 is recorded, and every condition read so far holds.** The dev trial met all nine of its conditions. All eight real cuts were
-asked about, and seven second answers were kept, the dev site's long card among them. [The coach's reading](#what-the-coach-does-then) decides
-the rest: at least 6 of the 7 must be usable, the long card one of them, and none may claim what its author doesn't.
+* **Stage 1 passed:** prod's `card.select` 1.1.0 left a gap over 5,000 characters in 11 of the coach's 50 cuts. The ruling needed 4.
+* **The dev trial held:** `pf-033` went from F1 0.218 to 0.847 in all three samples, and the other 26 cards did not change.
+* **On the eight real cuts,** seven second answers were kept. None claims what its author doesn't, and the dev site's long card is usable.
+* **Nothing for prod is built.** Stage 3 needed a pass. The prompt, the step and the rule stay in the code, for evaluation only. No profile turns
+  the step on, and prod refuses it.
+* **Long cards keep their first cut and its warning,** as before.
 
-* **It cost $1.23:** $0.18 for the dev trial and $1.05 for the real cuts.
-* **The step is off everywhere.** No model was called by this session.
-* **Nothing for prod is built.** Stage 3 waits for stage 2's result and the PM's go.
-* **The proposal below is as it was sent.** Where the ruling changed it, the ruling holds. In particular, point 9's table is wrong for the
-  dev site's card, and stage 3 replaces it.
+**Recommendation: close the task as a recorded miss.** A new try would need new words, new needs and a new ruling, as
+[Follow-up work](#follow-up-work) says.
+
+The proposal below is as it was sent. Where the ruling changed it, the ruling holds.
 
 ## Stage 1: the recording
 
@@ -106,8 +108,8 @@ fetcher were the real ones.
 
 ## Stage 2: does the question help?
 
-**Result so far, 2026-12-27.** The operator ran the block, and it ended in SUCCESS. The dev figures were read again from the replayed reports,
-which are committed to the baselines.
+**Result, 2026-12-27: MISSED, on condition 12.** The operator ran the block, and the coach read the seven cards. The rule was read once, on the
+committed dev reports and the coach's saved answers.
 
 | | Condition | Result | Holds |
 |---|---|---|---|
@@ -122,9 +124,14 @@ which are committed to the baselines.
 | 9 | LD, 10 cards | exactly the saved figures | yes |
 | 10 | Real cuts asked about | 8 | yes |
 | 11 | Second answer kept | 7; the other failed its checks after one repair, so its first cut stands | yes |
-| 12 | Usable | needs 6 of the 7 | open |
-| 13 | Claims what the author doesn't | needs none | open |
-| 14 | The dev site's long card | kept; needs to be usable | open |
+| **12** | **Usable to the coach, at least 6 of the 7** | **5** | **no** |
+| 13 | None claims what its author doesn't | 0 do | yes |
+| 14 | The dev site's long card has a usable second card | yes | yes |
+
+**What this does not show:** whether the second cards are better than the first ones. By the ruling the coach read only the second.
+
+The coach answered on a page made from the Word files, kept outside the repository, instead of in the sheet. It asked the same two questions,
+with room for a note. The notes are not in this report.
 
 The rest of this section is as it was before the run.
 
@@ -479,7 +486,7 @@ If the question is built, it works on 1.2.0 with no extra code. So dev's untyped
 
 | Node | Status | Notes |
 |---|---|---|
-| `passages-far-apart-are-asked-for-once-m` | In progress | Its check passes. The coach's reading and stage 3 are open |
+| `passages-far-apart-are-asked-for-once-m` | Done | Built, recorded and read: a miss. Stage 3 was not started |
 
 ## Acceptance criteria
 
@@ -488,8 +495,8 @@ If the question is built, it works on 1.2.0 with no extra code. So dev's untyped
 | ac1 | PASS | The proposal is above, with its counts. The PM ruled on it on 2026-12-27, and the ruling is in the spec |
 | ac2 | PASS | `test_card_select_again.py`: a gap of 5,001 is asked about once; a gap of 5,000, a single passage, near passages and a tangential answer never are. With a step that never asks, 20 of the 26 cases fail; with one that always asks, 2 fail |
 | ac3 | PASS | The same file: refused, over budget, provider down, out of time and each of the five rules keep the first cut. The whole card is compared with the first byte for byte, warning included, for an answer that is not better, refused or not given |
-| ac4 | NOT RUN | Stage 1 passed. In stage 2, conditions 1 to 11 hold (`far_passages_rule --reports …` → DEV HOLDS). Conditions 12 to 14 wait for the coach's reading |
-| ac5 | NOT RUN | Stage 3, only on the PM's go |
+| ac4 | PASS | Recorded as a miss, and nothing is turned on. `far_passages_rule --reports … --real-cuts … --answers …` → "MISSED: nothing is turned on", exit 1 |
+| ac5 | PASS | Answered by the miss: the step is not ruled in for prod, so no gate or worker code is built. Prod and the cut worker refuse the setting, by tests. This follows v1-e09-t63's ac3 |
 | Node: far apart passages checks pass | PASS | `uv run --frozen pytest packages/debate_core/tests -k "select or joined"` → 626 passed |
 
 ## Files changed
@@ -544,10 +551,12 @@ None. The two facts in the spec that measurement did not support, LD's gaps and 
 ## Operator follow-ups
 
 1. [Stage 2's block](#the-recording): done.
-2. **Open:** the coach reads the seven cards and fills in `answers.csv`, as in [What the coach does then](#what-the-coach-does-then).
+2. The coach's reading: done.
 
 ## Follow-up work
 
+* **If the question is tried again,** three things should change. The wording needs a new version. The needs must be new ones, because these eight have been read. And
+  the coach should judge the first cut too, so that the result shows whether the question helped.
 * **card.trim loses the cut when money or time runs out,** because its code catches only a refused answer. It is off everywhere, so nothing is
   affected today. It must be fixed before anyone turns it on.
 * **card.trim's committed pass rule is out of date.** It names version 2's joined cards and figures.

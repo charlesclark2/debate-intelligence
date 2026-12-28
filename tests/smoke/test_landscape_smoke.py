@@ -344,15 +344,26 @@ def test_the_build_carries_the_landscape_configuration_the_weekly_stage_reads(
 
 
 @pytest.mark.parametrize(
-    "arguments",
+    ("arguments", "code"),
     [
-        ("landscape", "state", "seed"),
-        ("landscape", "review", "fetch", "--caselist", "synthetic26", "--into", "coach-review"),
+        (("landscape", "state", "seed"), "EVIDENCE_STORE_NOT_CONFIGURED"),
+        (
+            ("landscape", "review", "fetch", "--caselist", "synthetic26", "--into", "coach-review"),
+            "EVIDENCE_STORE_NOT_CONFIGURED",
+        ),
+        (
+            ("landscape", "copy", "save", "--caselist", "synthetic26", "--snapshot", "2026-09-15"),
+            "LANDSCAPE_COPY_WRONG_ENVIRONMENT",
+        ),
+        (
+            ("landscape", "copy", "upload", "--caselist", "synthetic26", "--snapshot", "2026-09-15"),
+            "LANDSCAPE_COPY_WRONG_ENVIRONMENT",
+        ),
     ],
-    ids=["seed", "review fetch"],
+    ids=["seed", "review fetch", "copy save", "copy upload"],
 )
-def test_the_landscape_state_commands_refuse_an_environment_with_no_bucket(
-    installed_cli: InstalledCli, arguments: tuple[str, ...]
+def test_the_landscape_bucket_commands_refuse_an_environment_with_no_bucket(
+    installed_cli: InstalledCli, arguments: tuple[str, ...], code: str
 ) -> None:
     """The test environment names no bucket: refused before anything is read or written."""
     before = sorted(installed_cli.data_dir.rglob("*")) if installed_cli.data_dir.exists() else None
@@ -360,6 +371,6 @@ def test_the_landscape_state_commands_refuse_an_environment_with_no_bucket(
     result = installed_cli.run("--json", *arguments, env={"DEBATE_ENV": "test"})
 
     assert result.exit_code == ExitCode.DOMAIN_FAILURE, result.stdout + result.stderr
-    assert json.loads(result.stdout)["error"]["code"] == "EVIDENCE_STORE_NOT_CONFIGURED"
+    assert json.loads(result.stdout)["error"]["code"] == code
     after = sorted(installed_cli.data_dir.rglob("*")) if installed_cli.data_dir.exists() else None
     assert after == before

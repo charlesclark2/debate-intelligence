@@ -112,7 +112,6 @@ from debate_core.domain.caselist import Disclosure
 from debate_core.domain.landscape_pages import PAGE_BUDGET, REPORT_FILE, SCHOOL_VIEW_FILE, PageSize
 
 __all__ = [
-    "COPY_RUNBOOK",
     "SAVED_COPY_MAX_AGE",
     "CopiedFile",
     "CopyAction",
@@ -124,9 +123,6 @@ __all__ = [
     "saved_copy_directory",
 ]
 
-COPY_RUNBOOK: Final = (
-    'docs/runbooks/caselist-cutover.md, "The landscape reports, after the week\'s disclosures"'
-)
 SAVED_COPY_MAX_AGE: Final = timedelta(hours=2)
 """How long the second step takes a saved copy for: the two steps are one sitting."""
 

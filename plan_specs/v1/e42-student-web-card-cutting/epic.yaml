@@ -719,5 +719,64 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call
+    - id: ext-v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles
+      kind: External
+      name: 'Prerequisite from E09: On LD, the longer of prod''s cut and dev''s cut is checked on real articles that nobody has scored'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles.yaml
+    - id: t21
+      kind: Task
+      name: 'A student can ask for a card''s passage or underlining to be tried again, after a second model has reviewed the card'
+      description: >-
+        On a finished card's page a student can ask for the passage or the underlining to be
+        tried again, and a second model reviews the card first.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t21-a-student-can-ask-for-a-cards-passage-or-underlining-again.yaml
+        goalRef: v1-e42-t21-a-student-can-ask-for-a-cards-passage-or-underlining-again
+      dependsOn:
+      - t15
+      - t18
+      - ext-v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t21-a-student-can-ask-for-a-cards-passage-or-underlining-again reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t21-a-student-can-ask-for-a-cards-passage-or-underlining-again
+    - id: ext-v1-e09-t73-passages-far-apart-are-asked-for-once-more
+      kind: External
+      name: 'Prerequisite from E09: When the chosen passages lie far apart, card.select is asked once more for one passage'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t73-passages-far-apart-are-asked-for-once-more
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml
+    - id: t22
+      kind: Task
+      name: 'A student''s card says when it joins two distant parts of the article'
+      description: >-
+        The card's page warns when the card joins two chosen parts of the article with more than
+        5,000 characters between them.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t22-a-students-card-says-when-it-joins-two-distant-parts.yaml
+        goalRef: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
+      dependsOn:
+      - t15
+      - ext-v1-e09-t73-passages-far-apart-are-asked-for-once-more
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
 status:
   phase: Pending

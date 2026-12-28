@@ -16,6 +16,15 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-27, from a count on saved dev cuts. P2.
   description: >-
+    **HELD (PM, 2026-12-27): do not start this task.** A rule that needs no reader already takes
+    nearly all of the gain on the 27 dev cards. It takes the longer of the two cuts on LD and
+    dev's cut elsewhere. Its selection F1 is 0.814, and a perfect choice between the two cuts is
+    0.832, so the reader could add at most 0.018. Two cards hold 93% of that, and a real reader
+    also chooses wrongly at times. The free rule is unproven, because it was found on these same
+    cards. v1-e09-t86 tries it on real articles. **What would reopen this task:** the free rule
+    fails on new cards, or new cards show that a perfect choice adds at least 0.03 over the best
+    rule that needs no reader. The PM then sets the stop rules again. The 0.814 is not a bar for
+    new cards. The rest of this text is the task as it was filed.
     **Stop at a proposal; the PM rules before any code, prompt or recording.** The last tries at
     better cuts changed the wording or the model, and they missed. This changes the method.
     Prod's version and dev's version each cut the article, and a second reader sees the article,
@@ -109,7 +118,7 @@ spec:
         test. The report leaves the policy question open and names what each later step would
         need.
 status:
-  phase: Pending
+  phase: Blocked
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

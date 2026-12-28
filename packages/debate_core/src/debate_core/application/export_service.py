@@ -147,14 +147,19 @@ class ExportService:
         profile: ResolvedFormatProfile,
         failures: Mapping[str, Sequence[CardFailure]] | None = None,
         headings: DocumentHeadings | None = None,
+        marks_cite: bool = True,
     ) -> bytes:
         """``cards`` as a .docx in ``profile``, with their manifest embedded (`v1-e06-t04`).
 
         Each cite is :func:`~debate_core.application.citation_service.format_cite`'s. ``failures`` are
         `CardService`'s reasons by card id; each card that is not VERIFIED needs at least one, and its
-        banner names each failure's code and the verifier's code beside it, once each.
+        banner names each failure's code and the verifier's code beside it, once each. ``marks_cite``,
+        off, leaves the "[... unverified]" marks out of every cite, for a web cut (`v1-e42-t11`); the
+        embedded manifest still says which fields are not confirmed.
         """
-        return await self._docx(cards, profile=profile, failures=failures or {}, headings=headings)
+        return await self._docx(
+            cards, profile=profile, failures=failures or {}, headings=headings, marks_cite=marks_cite
+        )
 
     async def export_docx_bundle(
         self,
@@ -199,6 +204,7 @@ class ExportService:
         failures: Mapping[str, Sequence[CardFailure]],
         headings: DocumentHeadings | None,
         unverified_from: int | None = None,
+        marks_cite: bool = True,
     ) -> bytes:
         if self._render_docx is None:
             raise ExportRefused("this export service was built with no DOCX renderer")
@@ -213,7 +219,12 @@ class ExportService:
         manifest = await self.manifest(cards)
         try:
             items = [
-                CardToRender(card, _cite_text(card), _reason_codes(failures.get(card.card_id, ())))
+                CardToRender(
+                    card,
+                    _cite_text(card),
+                    _reason_codes(failures.get(card.card_id, ())),
+                    marks_cite=marks_cite,
+                )
                 for card in cards
             ]
             if unverified_from is None:

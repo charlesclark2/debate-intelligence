@@ -577,3 +577,28 @@ title and first publication, and never names the encyclopedia. The rules, from t
 
 `cite.choose` stays at 1.1.0. No request changed for the 43 cards, so nothing was recorded again. Replayed, the golden cards score 0.856 and the second set
 0.931 as before, with integrity 0.
+
+## A site's account is not an author (`v1-e09-t64`)
+
+**A cite is never credited to the login that posted the article.** Some sites put "admin", or a login, where the author's name belongs, and the
+cite was verified with it. The rules, ruled on by the PM on 2026-12-27:
+
+* **A name is an account** when it is one of a few account or role words, in any case, or when it is written as a login is: no space and no
+  capital. A login stays an author when the page spells it out as a person's full name, "Mara Quell" for "mara-quell", where an author's name counts.
+  `retrieval/account_names.py` is the rule.
+* **One word alone is never the test,** and "Staff" and "Editor" stay, as does an organization that typed data names as the author.
+* **The account is dropped, with its credentials.** Its place goes to whoever else the page names, never to the site. With nobody found the card
+  is UNVERIFIED, and `cut` quotes the account.
+
+| Before the model step | Account dropped | A right author lost |
+|---|---|---|
+| The 43 cards | 0 | 0 |
+| The 120 dev sources | 2 | 0 |
+| The other 132 stored copies | 1 | 0 |
+
+**These counts show that the rule does no harm on these pages, not how well it finds accounts.** It was chosen on the same pages, and they hold only
+three accounts. Its tests, on made-up pages, carry the rest. Two limits are known: a pen name in lower case, and an organization in lower case that no
+data types as one, are dropped too.
+
+`cite.choose` stays at 1.1.0. No request changed for the 43 cards, so nothing was recorded again. Replayed, the golden cards score 0.856 and the second set
+0.931 as before, with integrity 0.

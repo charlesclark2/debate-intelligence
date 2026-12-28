@@ -354,8 +354,10 @@ def resolve_citation(
         published_at, precision = _chosen((partial[0],), verifies), partial[1]
     if not published_at and candidates.period is not None:
         published_at, precision = _chosen((candidates.period,), verifies), candidates.period_precision
-    if not published_at and candidates.published_months:
-        published_at, precision = _chosen(candidates.published_months, verifies), DatePrecision.MONTH
+    unprinted = candidates.unprinted_months
+    months = tuple(month for month in candidates.published_months if month.value not in unprinted)
+    if not published_at and months:
+        published_at, precision = _chosen(months, verifies), DatePrecision.MONTH
     if candidates.revision is not None:
         published_at, precision = _chosen((candidates.revision,), verifies), candidates.revision_precision
     people = (*deposit.authors, *(candidates.leading_authors or candidates.authors))
@@ -906,6 +908,7 @@ def _cited_from(abstract: CitationCandidates, page: CitationCandidates) -> Citat
         publication=abstract.publication,
         published_at=abstract.published_at,
         published_months=(),
+        unprinted_months=(),
         revision=None,
         period=None,
         printed_day=None,

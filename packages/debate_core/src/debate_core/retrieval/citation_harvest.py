@@ -112,7 +112,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import cached_property
 from typing import Any, Final, cast
 from urllib.parse import unquote, urljoin, urlsplit
@@ -231,6 +231,9 @@ class CitationCandidates:
     published_months: tuple[Harvested[datetime], ...] = ()
     """Months stated with no day, each at its first day: a cite's date at month precision, taken only
     when no source states a day and Crossref deposits no month or year (`v1-e09-t20`)."""
+    unprinted_months: tuple[datetime, ...] = ()
+    """Those of them that a web page's address gives and the page never prints (`v1-e09-t72`): the folder may
+    be only the upload's, so they are offered to `cite.choose` and are never the cite's date by themselves."""
     revision: Harvested[datetime] | None = None
     """When a revised entry says it was revised (`v1-e09-t82`): the cite's date, over every other one."""
     revision_precision: DatePrecision = DatePrecision.DAY
@@ -265,6 +268,7 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         publication=_once((*first.publication, *more.publication)),
         published_at=_once((*first.published_at, *more.published_at)),
         published_months=_once((*first.published_months, *more.published_months)),
+        unprinted_months=tuple(dict.fromkeys((*first.unprinted_months, *more.unprinted_months))),
         revision=first.revision or more.revision,
         revision_precision=(first if first.revision is not None else more).revision_precision,
         period=first.period or more.period,
@@ -384,7 +388,7 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     found = replace(found, without_accounts=page.without_accounts(found))
     found = page.with_its_revision(replace(found, not_people=page.not_people(found)))
     found = page.with_its_period(replace(found, printed_day=page.printed_day(found)))
-    return _with_url_heuristics(found, retrieved_url, page.title_element())
+    return page.without_unprinted_months(_with_url_heuristics(found, retrieved_url, page.title_element()))
 
 
 def _writers_first(
@@ -980,17 +984,33 @@ class _Page:
             if (period := period_of(statement)) is None:
                 continue
             first, precision = period
-            if any(
-                len(line.text) <= _PERIOD_LINE_CHARS
-                and _COPYRIGHT.search(line.text) is None
-                and says_the_period(line.text, first, precision)
-                for line in self.places.lines
-            ):
+            if self._prints(first, precision):
                 source = Harvested(
                     datetime(first.year, first.month, 1, tzinfo=UTC), _HEURISTIC, statement.strip()
                 )
                 return replace(found, period=source, period_precision=precision)
         return found
+
+    def _prints(self, first: date, precision: DatePrecision, *, in_numbers: bool = False) -> bool:
+        """Whether a short line of the page's own column, no copyright line, holds the period."""
+        return any(
+            len(line.text) <= _PERIOD_LINE_CHARS
+            and _COPYRIGHT.search(line.text) is None
+            and says_the_period(line.text, first, precision, in_numbers=in_numbers)
+            for line in self.places.lines
+        )
+
+    def without_unprinted_months(self, found: CitationCandidates) -> CitationCandidates:
+        """`found`, whose months are its address's alone, saying which of them the page never prints."""
+        months = (month.value for month in found.published_months)
+        return replace(
+            found,
+            unprinted_months=tuple(
+                month
+                for month in months
+                if not self._prints(month.date(), DatePrecision.MONTH, in_numbers=True)
+            ),
+        )
 
     def _bylined(self, place: Place) -> tuple[str, ...]:
         """The names standing at `place`: the first element's classed as a byline, else every `rel="author"`

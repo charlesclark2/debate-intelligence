@@ -131,9 +131,33 @@ committed dev reports and the coach's saved answers.
 **What this does not show:** whether the second cards are better than the first ones. By the ruling the coach read only the second.
 
 The coach answered on a page made from the Word files, kept outside the repository, instead of in the sheet. It asked the same two questions,
-with room for a note. The notes are not in this report.
+with room for a note.
 
-The rest of this section is as it was before the run.
+### The coach's notes
+
+The coach asked for these to be in the report. They are word for word, by card number, and name no source or need.
+
+| Card | Usable | Claims more than the author | Note |
+|---|---|---|---|
+| 1, the dev site's long card | yes | no | |
+| 2 | **no** | no | "I'm really just not a fan of this card to be honest. It seems way to abstract for an argument to be made." |
+| 3 | yes | no | "The cite is all sorts of messed up on this." |
+| 4 | **no** | no | |
+| 5 | yes | no | "The only problem with this card is that there aren't any warrants underlined for the argument." |
+| 6 | yes | no | "This is a phenomenal card." |
+| 7 | yes | no | "It's a short card that could be missing some context or warrants." |
+
+What the session reads in them:
+
+* **Card 3's cite comes from the test tool, as far as can be told.** The saved page has no author, title or date in its metadata, though its text seems to name the author. A
+  real `cut` can ask `cite.choose` to read the page, and this tool leaves that step out. Whether a real cut gets this cite right was not tried.
+* **Card 5's note is about the underlining,** which is `card.markup` 2.0.0's work and not the question's.
+* **Card 7's note is about the question.** One passage can leave out context that the first cut had.
+* **Cards 2 and 4 are the two that missed.** Card 4 has no note, so its reason is not known.
+
+### Before the run
+
+The rest of stage 2 is as it was written before the run.
 
 **What is built:**
 
@@ -555,6 +579,7 @@ None. The two facts in the spec that measurement did not support, LD's gaps and 
 
 ## Follow-up work
 
+* **The coach's notes on cards 3 and 5** are for the PM to place: a cite left empty when a page has no metadata, and underlining that leaves out the warrants. No task is filed.
 * **If the question is tried again,** three things should change. The wording needs a new version. The needs must be new ones, because these eight have been read. And
   the coach should judge the first cut too, so that the result shows whether the question helped.
 * **card.trim loses the cut when money or time runs out,** because its code catches only a refused answer. It is off everywhere, so nothing is

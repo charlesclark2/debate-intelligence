@@ -57,11 +57,6 @@ def chromium(playwright: Playwright) -> Iterator[Browser]:
     launched.close()
 
 
-def page_width(page: Page) -> int:
-    assert page.viewport_size is not None
-    return page.viewport_size["width"]
-
-
 def eventually(page: Page, true: str) -> None:
     """Wait for a scroll to happen: `wait_for_function` evaluates a string, which the edge's CSP refuses."""
     for _ in range(40):
@@ -227,9 +222,11 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         pilot.context.add_cookies([kept])
         look("/account/authenticator")
         fields_have_room(1)
-        # The code is shown whole: a phone's screen makes it smaller, and does not cut it.
+        # On a screen narrower than the code, it is made smaller and not cut.
+        page.set_viewport_size({"width": 320, "height": 640})
+        pilot.check_page()
         (picture,), (code,) = boxes("figure svg"), boxes("figure svg path")
-        assert picture["left"] < code["left"] and code["right"] < picture["right"] <= page_width(page)
+        assert picture["left"] < code["left"] and code["right"] < picture["right"] <= 320
     finally:
         pilot.close()
 

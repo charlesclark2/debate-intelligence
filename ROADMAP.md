@@ -65,11 +65,11 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 95 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 86 | 57 | 415 |
-| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 36 | 31 | 181 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 86 | 58 | 415 |
+| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 65 | 206 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 24 | 8 | 136 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 25 | 8 | 142 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 11 | 0 | 66 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
@@ -672,7 +672,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [When an article holds a second claim that fits the need, the card's page says so](plan_specs/v1/e09-v1-quality-pilot/t83-a-second-fitting-claim-in-the-article-is-pointed-out.yaml) `v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out` | Pending | 1 | 6.0 |
 | [The next wording for card.select on the newer model, tried on more than the few cards that suggested it](plan_specs/v1/e09-v1-quality-pilot/t84-the-next-wording-for-card-select-on-the-newer-model.yaml) `v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model` | Blocked | 1 | 6.0 |
 | [Prod's cut and dev's cut of the same article are shown to a second reader, who picks one, tested on saved dev cuts](plan_specs/v1/e09-v1-quality-pilot/t85-two-saved-cuts-and-a-second-reader-picks-one.yaml) `v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one` | Blocked | 2 | 6.0 |
-| [On LD, the longer of prod's cut and dev's cut is checked on real articles that nobody has scored](plan_specs/v1/e09-v1-quality-pilot/t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles.yaml) `v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles` | Pending | 1 | 6.0 |
+| [On LD, the longer of prod's cut and dev's cut is checked on real articles that nobody has scored](plan_specs/v1/e09-v1-quality-pilot/t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles.yaml) `v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles` | Succeeded | 1 | 6.0 |
 
 
 ### v1.6 — Public team website
@@ -721,6 +721,7 @@ Whitefish Bay Debate has a public, mobile-friendly team website: team informatio
 | [A Debater login link in the website's footer opens the tub at tub.wfbdebate.com](plan_specs/v1/e37-calendar-and-announcements/t19-a-debater-login-link-in-the-footer.yaml) `v1-e37-t19-a-debater-login-link-in-the-footer` | Succeeded | 2 | 2.0 |
 | [A short page on students and AI, linked in the website's footer](plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml) `v1-e37-t20-a-page-on-students-and-ai` | Blocked | 1 | 1.0 |
 | [The Debater login link's setting is saved in the repository, and a command can still override it](plan_specs/v1/e37-calendar-and-announcements/t21-the-debater-login-links-setting-is-saved-in-the-repository.yaml) `v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository` | Succeeded | 1 | 6.0 |
+| [A prod site deploy refuses a leftover build date](plan_specs/v1/e37-calendar-and-announcements/t22-a-prod-site-deploy-refuses-a-leftover-build-date.yaml) `v1-e37-t22-a-prod-site-deploy-refuses-a-leftover-build-date` | Pending | 1 | 2.0 |
 
 #### [E38 — Team Donations](plan_specs/v1/e38-donations/epic.yaml)
 
@@ -931,6 +932,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [A student can't save a card that joins two distant parts of the article](plan_specs/v1/e42-student-web-card-cutting/t22-a-students-card-says-when-it-joins-two-distant-parts.yaml) `v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts` | Pending | 2 | 6.0 |
 | [The coach sees every student's web cut for 90 days](plan_specs/v1/e42-student-web-card-cutting/t23-the-coach-sees-every-students-web-cut.yaml) `v1-e42-t23-the-coach-sees-every-students-web-cut` | Pending | 2 | 6.0 |
 | [The coach stops one student's cutting at once, from the site](plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml) `v1-e42-t24-the-coach-stops-one-student-at-once` | Pending | 1 | 6.0 |
+| [A very long article is not refused by an over-count](plan_specs/v1/e42-student-web-card-cutting/t25-a-very-long-article-is-not-refused-by-an-over-count.yaml) `v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count` | Pending | 1 | 6.0 |
 
 
 ### v1.10 — Finds measured from sentence to card

@@ -218,8 +218,9 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         signing_in = world.new_browser()
         world.sign_in("new.debater", browser=signing_in)
         enrolment = signing_in.cookies.get(ENROLMENT_COOKIE)
-        kept = {"name": ENROLMENT_COOKIE, "value": enrolment, "url": pilot.origin + "/", "secure": True}
-        pilot.context.add_cookies([kept])
+        pilot.context.add_cookies(
+            [{"name": ENROLMENT_COOKIE, "value": enrolment, "url": pilot.origin + "/", "secure": True}]
+        )
         look("/account/authenticator")
         fields_have_room(1)
         # On a screen narrower than the code, it is made smaller and not cut.

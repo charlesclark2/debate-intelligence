@@ -83,6 +83,8 @@ def a_data_directory(root: Path, *, rows: str = ROW) -> Path:
     database.execute("create table kept (value text)")
     database.executemany("insert into kept values (?)", [(f"{SOURCE}-{i}" * 20,) for i in range(400)])
     database.commit()
+    # Some builds of SQLite wipe deleted data by default, and then no deleted row is left to find.
+    database.execute("pragma secure_delete = off")
     database.execute("delete from kept where rowid > 1")
     database.commit()
     database.close()

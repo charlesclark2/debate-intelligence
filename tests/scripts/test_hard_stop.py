@@ -362,6 +362,187 @@ def test_hard_stop_gives_a_run_that_waited_its_whole_limit_and_no_more(
 
 
 # --------------------------------------------------------------------------------------------
+# a stopped run names the tests that failed (v1-e41-t44)
+# --------------------------------------------------------------------------------------------
+
+FAILED_TESTS = "HARD_STOP_FAILED_TESTS"
+PLUGIN_SETTINGS = (
+    f"[pytest]\npythonpath = {REPO_ROOT / 'tests' / 'pytest_plugins'}\naddopts = -p record_failed_tests\n"
+)
+# Once every test but the one that holds has been reported to the controller, starts hard_stop.py's
+# clock, which the command below stopped, so the limit passes after the failures and never before.
+# `trylast`: after the plugin has heard of the same report.
+ALL_BUT_ONE_REPORTED = """
+import os
+from pathlib import Path
+
+import pytest
+
+finished = []
+
+@pytest.hookimpl(trylast=True)
+def pytest_runtest_logreport(report):
+    if "PYTEST_XDIST_WORKER" in os.environ or report.when != "teardown":
+        return
+    finished.append(report.nodeid)
+    if len(finished) == {others}:
+        with open(os.environ["HARD_STOP_CLOCK"], "a") as clock:
+            clock.write("running\\n")
+        Path("all-but-one-reported").touch()
+"""
+# It fails when the stop's TERM reaches it, as a test holding the bucket lock does: not a failure the run
+# had before it was stopped.
+HOLDS = """
+import signal, time
+
+def terminated(signum, frame):
+    raise RuntimeError
+
+def test_holds():
+    signal.signal(signal.SIGTERM, terminated)
+    time.sleep(60)
+"""
+FAILURES = """
+import subprocess, sys
+
+import pytest
+
+def test_passes():
+    pass
+
+@pytest.mark.parametrize("case", ["one word", "x"])
+def test_fails(case):
+    assert case == "x"
+
+@pytest.fixture
+def broken_setup():
+    raise RuntimeError
+
+@pytest.fixture
+def broken_teardown():
+    yield
+    raise RuntimeError
+
+def test_setup_error(broken_setup):
+    pass
+
+def test_teardown_error(broken_teardown):
+    pass
+
+def test_fails_twice(broken_teardown):
+    assert False
+
+def test_that_runs_pytest_over_a_made_up_failure():
+    inner = subprocess.run([sys.executable, "-m", "pytest", "-n", "0"], cwd="inner", capture_output=True)
+    assert inner.returncode == 1, inner.stdout
+"""
+FAILING_FILES = {"test_failures.py": FAILURES, "test_uncollected.py": "import no_such_module\n"}
+NAMED = [
+    "test_failures.py::test_fails[one word]",
+    "test_failures.py::test_fails_twice",
+    "test_failures.py::test_setup_error",
+    "test_failures.py::test_teardown_error",
+    "test_uncollected.py",
+]
+UNREACHED = "The tests it did not finish or reach are unknown."
+
+
+def _said(stderr: str) -> list[str]:
+    """hard_stop.py's own lines, which come last, once the run is gone. An xdist worker that outlives its
+    controller for a moment may have warned of it before them."""
+    _, start, rest = stderr.partition("hard_stop: ")
+    return (start + rest).splitlines()
+
+
+def _run_of(
+    tmp_path: Path, files: dict[str, str], others: int, workers: int, limit: str
+) -> subprocess.Popen[str]:
+    """hard_stop.py over a pytest run of `files`, its clock stopped until `others` tests are reported."""
+    project = tmp_path / "project"
+    (project / "inner").mkdir(parents=True)
+    for folder in (project, project / "inner"):
+        (folder / "pytest.ini").write_text(PLUGIN_SETTINGS)
+    (project / "conftest.py").write_text(ALL_BUT_ONE_REPORTED.replace("{others}", str(others)))
+    for name, text in files.items():
+        (project / name).write_text(text)
+    (project / "inner" / "test_inner.py").write_text("def test_made_up():\n    assert False\n")
+    env = {key: value for key, value in os.environ.items() if not key.startswith("PYTEST_")}
+    wait_then_run = 'echo waiting >> "$HARD_STOP_CLOCK"; exec "$@"'
+    options = ["-n", str(workers), "-p", "no:cacheprovider", "--continue-on-collection-errors"]
+    command = ["sh", "-c", wait_then_run, "sh", sys.executable, "-m", "pytest", *options, "--ignore=inner"]
+    return _start("--grace", "1", limit, *command, cwd=project, env=env)
+
+
+@pytest.mark.parametrize("workers", [0, 2])
+def test_hard_stop_names_each_test_that_failed_before_the_limit_once(tmp_path: Path, workers: int) -> None:
+    code, _, stderr, _ = _finish(_run_of(tmp_path, FAILING_FILES | {"test_holds.py": HOLDS}, 7, workers, "1"))
+
+    assert code == STOPPED_AT_LIMIT
+    said, *after = _said(stderr) or [""]
+    assert said.startswith("hard_stop: stopped the run at its 1-second limit: sent TERM to process group ")
+    # Not `test_made_up`: a run that a test starts is no part of the run that was stopped.
+    heading = f"hard_stop: 5 tests had failed before the stop. {UNREACHED}"
+    assert sorted(after) == [*(f"  {name}" for name in NAMED), heading]
+
+
+def test_hard_stop_names_the_failures_of_a_run_a_signal_interrupts(tmp_path: Path) -> None:
+    run = _run_of(tmp_path, FAILING_FILES | {"test_holds.py": HOLDS}, 7, 0, "60")
+    deadline = time.monotonic() + OUTER_TIMEOUT
+    while not (tmp_path / "project" / "all-but-one-reported").exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    run.send_signal(signal.SIGINT)
+    code, _, stderr, _ = _finish(run)
+
+    assert code == 128 + signal.SIGINT
+    said, _, *names = _said(stderr) or ["", ""]
+    assert said.startswith("hard_stop: received SIGINT before the 60-second limit; stopped the run: ")
+    assert [name.strip() for name in sorted(names)] == NAMED
+
+
+def test_hard_stop_says_so_when_no_test_had_failed_and_that_the_rest_are_unknown(tmp_path: Path) -> None:
+    files = {"test_a_pass.py": "def test_passes():\n    pass\n", "test_holds.py": HOLDS}
+    code, _, stderr, _ = _finish(_run_of(tmp_path, files, 1, 0, "1"))
+
+    assert code == STOPPED_AT_LIMIT
+    assert _said(stderr)[1:] == [f"hard_stop: no test had failed before the stop. {UNREACHED}"]
+
+
+def test_hard_stop_adds_nothing_to_a_run_with_failures_that_ends_by_itself(tmp_path: Path) -> None:
+    code, stdout, stderr, _ = _finish(_run_of(tmp_path, FAILING_FILES, 99, 0, "60"))
+
+    assert (code, stderr) == (1, "")
+    assert "FAILED test_failures.py::test_fails[one word]" in stdout
+
+
+@pytest.mark.parametrize(
+    ("before_it_holds", "said_after"),
+    [
+        (":", ""),  # not pytest: nothing was reported, and the message is the one it always was
+        (f'rm "${FAILED_TESTS}"', ""),
+        (
+            f'printf "\\na.py::test_whole\\n\\na.py::test_whole\\na.py::test_\\377ha" >> "${FAILED_TESTS}"',
+            f"hard_stop: 2 tests had failed before the stop. {UNREACHED}\n"
+            "  a.py::test_whole\n  a.py::test_\\ufffdha (cut off)\n",
+        ),
+    ],
+    ids=["nothing reported", "file gone", "a name twice and one half written"],
+)
+def test_hard_stop_says_it_stopped_the_run_whatever_became_of_the_file(
+    before_it_holds: str, said_after: str
+) -> None:
+    env = {**os.environ, "PYTHONIOENCODING": "ascii"}
+    run = _start("0.5", "sh", "-c", f"{before_it_holds}; exec sleep 60", env=env)
+    code, _, stderr, _ = _finish(run)
+
+    said, _, rest = stderr.partition("\n")
+    assert re.fullmatch(
+        r"hard_stop: stopped the run at its 0.5-second limit: sent TERM to process group \d+, which ended\.",
+        said,
+    )
+    assert (code, rest) == (STOPPED_AT_LIMIT, said_after)
+
+
+# --------------------------------------------------------------------------------------------
 # usage
 # --------------------------------------------------------------------------------------------
 

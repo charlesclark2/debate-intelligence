@@ -358,7 +358,8 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
     tests rerun by name, before the report. Beside what `--run` always leaves, only two cases still go
     to the pull request's `ci`: a branch that touches shared test ground (the whole selection, which the
     script refuses to run), and a run the 600-second bound stops. The report then says which case
-    applied, and how far the run got;
+    applied, and how far the run got. A stopped run prints the names of the tests that had failed:
+    those are fixed and rerun by name like any other failure, and only the rest is left to `ci`;
   * `ruff format --check`, `ruff check`, `pyright packages/<changed packages>`, `lint-imports`,
     `scripts/validate_specs.py`, and the docs checks when docs changed. These take seconds.
 * **A test run's time limit stops its whole process group.** A session bounds every test run it
@@ -366,7 +367,13 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
   `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest ...`. The script runs the
   command in a process group of its own, which pytest-xdist's workers join. At the limit it sends
   TERM to the whole group, then KILL after 5 seconds, says on stderr that it stopped the run at its
-  115-second limit, and exits 124. A run that finishes in time exits with its own code. The perl
+  115-second limit, and exits 124. A run that finishes in time exits with its own code.
+  **A stopped run still names the tests that failed** (`v1-e41-t44`). After the line saying it stopped
+  the run, at its limit or on a signal, the script prints on stderr each test that had failed by then,
+  setup and teardown errors and files that could not be collected included, from the not-slow and the
+  slow pass alike. If none had, it says `no test had failed before the stop`. Either way the tests the
+  run did not finish or reach are unknown, not passed. If it says nothing of tests, no pytest run had
+  started. The perl
   alarm sessions used before stopped only the process it was set on: on `uv` it left uv's pytest
   running (`v1-e39-t09`), and on pytest it left behind the xdist workers and the subprocesses
   their tests had started, which run on as orphans. `v1-e40-t22`'s run went on for about 30 minutes
@@ -383,7 +390,8 @@ tests its changes reach, and the whole selection runs once per merge instead (`v
     bucket lock turns the group's TERM into `RunTerminated` inside pytest
     (`debate_cli/bucket_lock.py`'s SIGTERM handler), and pytest carries on, so the stop needs the KILL
     5 seconds later. The run was still stopped at its limit; read it as a timeout, not a crash
-    (`v1-e40-t51`).
+    (`v1-e40-t51`). The test that the TERM interrupted is not among the names printed, which are
+    read before the stop.
 * **Tests that share process-wide state are checked in one process.** A logging filter, a logger's
   handlers or any module-level registry is shared by every test in an xdist worker, so a test can
   pass or fail, or a leak can be hidden, by which other suite ran first. When a task's tests assert

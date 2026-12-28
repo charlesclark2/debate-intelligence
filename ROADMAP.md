@@ -66,9 +66,9 @@ v2.3's extension work.
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
 | [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 86 | 57 | 415 |
-| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 36 | 30 | 181 |
+| [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 36 | 31 | 181 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 101 | 65 | 202 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 65 | 206 |
 | [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 24 | 8 | 136 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 11 | 0 | 66 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
@@ -720,7 +720,7 @@ Whitefish Bay Debate has a public, mobile-friendly team website: team informatio
 | [The consent guard's messages name no student, so a public build log carries none](plan_specs/v1/e37-calendar-and-announcements/t18-the-consent-guard-names-no-student-in-a-build-log.yaml) `v1-e37-t18-the-consent-guard-names-no-student-in-a-build-log` | Succeeded | 1 | 2.0 |
 | [A Debater login link in the website's footer opens the tub at tub.wfbdebate.com](plan_specs/v1/e37-calendar-and-announcements/t19-a-debater-login-link-in-the-footer.yaml) `v1-e37-t19-a-debater-login-link-in-the-footer` | Succeeded | 2 | 2.0 |
 | [A short page on students and AI, linked in the website's footer](plan_specs/v1/e37-calendar-and-announcements/t20-a-page-on-students-and-ai.yaml) `v1-e37-t20-a-page-on-students-and-ai` | Blocked | 1 | 1.0 |
-| [The Debater login link's setting is saved in the repository, and a command can still override it](plan_specs/v1/e37-calendar-and-announcements/t21-the-debater-login-links-setting-is-saved-in-the-repository.yaml) `v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository` | Pending | 1 | 6.0 |
+| [The Debater login link's setting is saved in the repository, and a command can still override it](plan_specs/v1/e37-calendar-and-announcements/t21-the-debater-login-links-setting-is-saved-in-the-repository.yaml) `v1-e37-t21-the-debater-login-links-setting-is-saved-in-the-repository` | Succeeded | 1 | 6.0 |
 
 #### [E38 — Team Donations](plan_specs/v1/e38-donations/epic.yaml)
 
@@ -894,8 +894,9 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [The obsolete tests are deleted, and a rule limits new ones](plan_specs/v1/e41-delivery-tooling-upkeep/t40-obsolete-tests-deleted-and-new-ones-limited.yaml) `v1-e41-t40-obsolete-tests-deleted-and-new-ones-limited` | Succeeded | 1 | 4.0 |
 | [The test cleanup's leftovers are deleted, with the plan check mode nothing uses](plan_specs/v1/e41-delivery-tooling-upkeep/t41-the-cleanups-leftovers-are-deleted.yaml) `v1-e41-t41-the-cleanups-leftovers-are-deleted` | Pending | 1 | 1.5 |
 | [A Terraform plan's JSON is readable by the coach alone, and is deleted after its check](plan_specs/v1/e41-delivery-tooling-upkeep/t42-a-plans-json-is-the-coachs-alone-and-deleted.yaml) `v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted` | Pending | 1 | 3.0 |
-| [The installed command line runs the library versions the repository tested](plan_specs/v1/e41-delivery-tooling-upkeep/t43-the-installed-build-runs-the-tested-libraries.yaml) `v1-e41-t43-the-installed-build-runs-the-tested-libraries` | Pending | 1 | 4.0 |
+| [The installed command line runs the library versions the repository tested](plan_specs/v1/e41-delivery-tooling-upkeep/t43-the-installed-build-runs-the-tested-libraries.yaml) `v1-e41-t43-the-installed-build-runs-the-tested-libraries` | Pending | 2 | 4.0 |
 | [A test run stopped at its time limit still names the tests that failed](plan_specs/v1/e41-delivery-tooling-upkeep/t44-a-stopped-test-run-names-the-tests-that-failed.yaml) `v1-e41-t44-a-stopped-test-run-names-the-tests-that-failed` | Pending | 2 | 6.0 |
+| [PDFs are read without split words, by moving one library in the lock](plan_specs/v1/e41-delivery-tooling-upkeep/t45-pdfs-are-read-without-split-words.yaml) `v1-e41-t45-pdfs-are-read-without-split-words` | Pending | 1 | 3.0 |
 
 
 ### v1.9 — Students cut a card on the tub
@@ -916,7 +917,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Succeeded | 1 | 8.0 |
 | [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Succeeded | 2 | 8.0 |
 | [A student's web card carries the author's credentials, as the coach's cuts do](plan_specs/v1/e42-student-web-card-cutting/t10-a-students-card-carries-the-authors-credentials.yaml) `v1-e42-t10-a-students-card-carries-the-authors-credentials` | Pending | 2 | 6.0 |
-| [The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod](plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml) `v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt` | Pending | 7 | 3.0 |
+| [The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod](plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml) `v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt` | InProgress | 7 | 3.0 |
 | [Web cutting has its own routing file and prompt pins, so the coach's command line can move without it](plan_specs/v1/e42-student-web-card-cutting/t12-web-cutting-has-its-own-routing-file-and-pins.yaml) `v1-e42-t12-web-cutting-has-its-own-routing-file-and-pins` | Blocked | 5 | 8.0 |
 | [Prod's command line and cut worker select cards on the candidate that passed](plan_specs/v1/e42-student-web-card-cutting/t13-the-coachs-prod-card-selection-moves-provider.yaml) `v1-e42-t13-the-coachs-prod-card-selection-moves-provider` | Blocked | 9 | 4.0 |
 | [The cut worker may send the two card prompts to Claude through Anthropic, and nothing else](plan_specs/v1/e42-student-web-card-cutting/t14-the-cut-worker-reaches-the-newer-model.yaml) `v1-e42-t14-the-cut-worker-reaches-the-newer-model` | InProgress | 4 | 8.0 |

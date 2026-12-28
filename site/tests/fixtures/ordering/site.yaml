@@ -21,6 +21,7 @@ instagram:
   externalLinkNote: opens Instagram's site
   contactHeading: Follow the team
 debaterLogin:
+  showInFooter: false
   label: Debater login
   note: for team members, opens a separate site
   addresses:

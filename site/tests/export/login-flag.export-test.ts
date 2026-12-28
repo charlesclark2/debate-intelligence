@@ -9,13 +9,16 @@ import { expectBuilt, exportedFiles, readExported } from './built-export'
  * The Debater login link in site/out/, the files CloudFront serves (v1-e37-t19). The rendered frame
  * is tests/login-flag.test.tsx's.
  *
- * What is expected follows the build's own setting, which built-export.ts has already checked is
- * this run's setting too. site/scripts/export-checks.sh builds with the flag off, so that is what CI
- * checks. `SITE_DEBATER_LOGIN=on site/scripts/export-checks.sh` checks the other build.
+ * What is expected follows the build's own SITE_DEBATER_LOGIN, and the switch in content/site.yaml
+ * when it is unset (v1-e37-t21); built-export.ts has already checked that both are this run's too. CI
+ * sets no SITE_DEBATER_LOGIN, so it checks the build the switch asks for, whichever that is. The rule
+ * is written out here instead of asked of the build's own code, so a build that ignored the switch
+ * fails. `SITE_DEBATER_LOGIN=on site/scripts/export-checks.sh`, or `=off`, checks the other build.
  */
 describe('the Debater login link in the export', () => {
   const { debaterLogin } = loadSiteSettings()
-  const link = debaterLoginLink(debaterLogin)
+  const asked = process.env.SITE_DEBATER_LOGIN || (debaterLogin.showInFooter ? 'on' : 'off')
+  const link = asked === 'on' ? debaterLoginLink(debaterLogin, { ...process.env, SITE_DEBATER_LOGIN: 'on' }) : null
   const files = exportedFiles()
 
   it(link ? 'is in the footer of every page, once, and in no header' : 'is in no file: not its words, not an address', () => {

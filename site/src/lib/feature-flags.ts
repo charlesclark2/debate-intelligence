@@ -6,13 +6,15 @@ import { readSiteEnvironment } from './site-settings'
  * `next build` runs and never reach the browser, so a flag that is off leaves no trace in the
  * exported HTML: there is nothing for a visitor to toggle and nothing for a crawler to find.
  *
- *   SITE_DEBATER_LOGIN   'on' puts the Debater login link in the footer of every page. Anything
- *                        else, including unset, leaves it out. Default: off.
+ *   SITE_DEBATER_LOGIN   'on' puts the Debater login link in the footer of every page and 'off'
+ *                        leaves it out, whatever content/site.yaml says. Unset, or empty, the
+ *                        build follows the switch there, debaterLogin.showInFooter (v1-e37-t21).
+ *                        Any other word fails the build.
  *
  * The link opens the tub, the team's own site for its debaters (ADR-0021 (8), v1-e37-t19). Its words
  * and its address in each environment are content/site.yaml's `debaterLogin`, and SITE_ENV chooses the
- * address, so a preview never sends anybody to the prod tub. It is turned on in prod by the
- * operator, on the day of the first debater's grant (docs/runbooks/team-website.md).
+ * address, so a preview never sends anybody to the prod tub. The coach turns it on, on the day of the
+ * first debater's grant or later (docs/runbooks/team-website.md).
  */
 
 /**
@@ -32,12 +34,26 @@ export interface DebaterLoginLink {
   text: string
 }
 
-/** The footer's Debater login link, or null when the flag is off, which is the default. */
+/** Whether this build has the link: what the command says, and otherwise what content/site.yaml says. */
+function debaterLoginIsOn(settings: DebaterLoginSettings, env: FeatureFlagEnvironment): boolean {
+  const command = env.SITE_DEBATER_LOGIN
+  if (command === undefined || command === '') {
+    return settings.showInFooter
+  }
+  if (command !== 'on' && command !== 'off') {
+    throw new Error(
+      `SITE_DEBATER_LOGIN is "${command}". Write on or off, or leave it unset to follow showInFooter in content/site.yaml.`,
+    )
+  }
+  return command === 'on'
+}
+
+/** The footer's Debater login link, or null in a build without it. */
 export function debaterLoginLink(
   settings: DebaterLoginSettings,
   env: FeatureFlagEnvironment = process.env,
 ): DebaterLoginLink | null {
-  if (env.SITE_DEBATER_LOGIN !== 'on') {
+  if (!debaterLoginIsOn(settings, env)) {
     return null
   }
   return {

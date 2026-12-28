@@ -899,10 +899,9 @@ not fast-forward. The guard cannot tell that the promotion has merged: run befor
 republishes the `main` already live. `git log -1 --oneline` after the pull should name the
 promotion's merge.
 
-**Once the Debater login link is on**, put `SITE_DEBATER_LOGIN=on` in front of
-`scripts/site_deploy.sh prod`, here and in every other block that deploys prod. A deploy without it
-takes the link off the site. The deploy's last lines say which it did. See
-[The Debater login link](#the-debater-login-link).
+The deploy's first line, and the line under `Deployed`, say whether the footer has the
+[Debater login link](#the-debater-login-link). This block follows the switch saved in
+`site/content/site.yaml`, so nothing has to be added to it.
 
 ### The Debater login link
 
@@ -913,12 +912,22 @@ and the words are in `site/content/site.yaml`. It is a plain link: no page of th
 anything to the tub (`v1-e37-t19`,
 [ADR-0021](../adr/0021-students-cut-a-card-on-the-tub.md) (8)).
 
-It is **off** unless the deploy says otherwise. Off, neither the words nor the address is in the
-site.
+Two things decide whether it is there. Off, neither the words nor the address is in the site.
+
+| | What it does |
+|---|---|
+| **The switch**, `showInFooter` under `debaterLogin` in `site/content/site.yaml` | Saved in the repository, `true` or `false`. Every deploy follows it. It is `false` until the coach changes it |
+| **The command**, `SITE_DEBATER_LOGIN=on` or `=off` in front of `scripts/site_deploy.sh` | Wins over the switch, on or off, for that one deploy. It is saved nowhere |
+
+Every deploy says, as its first line and again under `Deployed`, whether the link is on and which of the
+two decided. When they differ it adds
+`The switch in site/content/site.yaml differs: the next deploy without SITE_DEBATER_LOGIN is off.` (or
+`is on.`).
 
 **When to turn it on.** On the day of the first debater's grant, after the grants work: a debater has
 signed in at `https://tub.wfbdebate.com/` and searched. Not before that day. Until then a debater can
-open the address directly. `v1-e37-t19` has to be on `main` first, by an ordinary promotion.
+open the address directly. `v1-e37-t19` and `v1-e37-t21` have to be on `main` first, by an ordinary
+promotion.
 
 **Look at it on the dev preview first.** Run the block under
 [Deploy the dev preview](#deploy-the-dev-preview) with this as its last line:
@@ -927,7 +936,10 @@ open the address directly. `v1-e37-t19` has to be on `main` first, by an ordinar
 SITE_DEBATER_LOGIN=on scripts/site_deploy.sh dev
 ```
 
-**Turn it on.**
+**Turn it on.** Two steps. The first puts the link on the site in minutes, without waiting for a merge.
+The second saves it.
+
+**Step 1: deploy with the command.**
 
 **Operator command** (expected runtime ~5 min)
 Where: the `prod-deploy` worktree, on `main`
@@ -943,10 +955,10 @@ uv run scripts/site_smoke.py --env prod --url https://wfbdebate.com \
 curl -s https://wfbdebate.com/ | grep -o 'https://tub[a-z.]*/' | sort -u
 ```
 Success looks like: what [Deploy prod](#deploy-prod) shows, and also
-`Debater login link: on. It is in the footer of every page.` under the `Deployed` line. The smoke
+`Debater login link: on. Every page of this build has it. SITE_DEBATER_LOGIN on the command decided that.`
+under the `Deployed` line. While the switch is still `false`, the next line says that it differs. The smoke
 check still ends `All N checks passed.`, and the last command prints one line,
-`https://tub.wfbdebate.com/`. If the deploy stops with `SITE_DEBATER_LOGIN is '...'`, the setting is
-misspelled: only `on` and `off` are accepted.
+`https://tub.wfbdebate.com/`.
 
 **Check it as a debater who is signed out.**
 
@@ -961,14 +973,24 @@ If the click shows an error, or the tub's search page with no sign-in, take the 
 report it. In a window that is not private, a debater who is already signed in goes straight to the
 search page, which is right.
 
-**Keep it on.** The setting belongs to one deploy and is saved nowhere. Until a later change saves it,
-write `SITE_DEBATER_LOGIN=on` in front of `scripts/site_deploy.sh prod` in **every** later prod
-deploy, wherever the block comes from: [Deploy prod](#deploy-prod),
-[Rolling back a deploy](#rolling-back-a-deploy), a promotion, or the coach's guide. Type it on the
-same line as the script each time. Do not `export` it: an exported setting stays for everything run
-later in that window.
+**Step 2: save the switch**, the same day if you can. In `site/content/site.yaml`, under `debaterLogin:`,
+change `showInFooter: false` to `showInFooter: true`. It is one word, and no test or other file changes with
+it. Take it to prod by the site lane, [Publish a change](../guides/coach-website-editing.md#publish-a-change),
+with that guide's commands exactly as they are. Success looks like:
+`Debater login link: on. Every page of this build has it. The switch in site/content/site.yaml decided that.`
+From then on every deploy keeps the link, with nothing added to its command.
 
-**Take it off.** Deploy without the setting. Nothing else changes, and nobody loses access to the tub.
+Until that change is on `main`, any prod deploy without `SITE_DEBATER_LOGIN=on` takes the link off again,
+and its first line says `off`. Type the setting on the same line as the script and do not `export` it: an
+exported setting stays for everything run later in that window.
+
+**Take it off.** Nobody loses access to the tub. To take it off for good, **both** steps are needed:
+
+1. Deploy with `SITE_DEBATER_LOGIN=off`, the block below. The link is gone in minutes.
+2. Change `showInFooter` back to `false`, by the site lane as in step 2 above. Without this, the next deploy
+   puts the link back.
+
+If there is no hurry, step 2 alone is enough: its own prod deploy takes the link off.
 
 **Operator command** (expected runtime ~5 min)
 Where: the `prod-deploy` worktree, on `main`
@@ -983,8 +1005,16 @@ uv run scripts/site_smoke.py --env prod --url https://wfbdebate.com \
   --expect-sha "$(git rev-parse HEAD)"
 curl -s https://wfbdebate.com/ | grep -o 'https://tub[a-z.]*/' | sort -u
 ```
-Success looks like: `Debater login link: off. No page of this build has it.` under the `Deployed`
-line, `All N checks passed.`, and nothing printed by the last command.
+Success looks like:
+`Debater login link: off. No page of this build has it. SITE_DEBATER_LOGIN on the command decided that.`
+under the `Deployed` line, `All N checks passed.`, and nothing printed by the last command. While the switch
+is still `true`, the deploy also says that it differs and that the next deploy is on.
+
+**If a deploy is refused.** `SITE_DEBATER_LOGIN is '...'` means the command has a word other than `on` or
+`off`. `showInFooter in site/content/site.yaml must be true or false` means the switch is spelled some other
+way: fix the file, because the command does not get past it. `site/.env... sets SITE_DEBATER_LOGIN` means a
+settings file on this Mac would overrule the switch: take that line out of it. Nothing has been built or
+uploaded in any of the three.
 
 ## Promotion checklist
 
@@ -1055,7 +1085,8 @@ the export on disk, and only for that.
 5. **Deploy prod.** From the **`prod-deploy` worktree on `main`**, never the main clone or a task
    worktree ([The deploy worktrees](#the-deploy-worktrees)). Full command block under
    [Deploy prod](#deploy-prod). A refusal here is the guard working, not a problem to route
-   around. If the [Debater login link](#the-debater-login-link) is on, the deploy has to say so.
+   around. The deploy says whether the [Debater login link](#the-debater-login-link) is on: check that it
+   is what you expect.
 6. **Smoke-check prod** with `--expect-sha`. On prod there must be **no** `X-Robots-Tag`, a
    `robots.txt` that allows crawling, and **no gap badge on any page**.
 7. **Record it** in [First prod launch](#first-prod-launch) and [What to record](#what-to-record),
@@ -1137,8 +1168,8 @@ pnpm --dir site install --frozen-lockfile
 scripts/site_deploy.sh prod
 ```
 
-If the [Debater login link](#the-debater-login-link) is on, the last line is
-`SITE_DEBATER_LOGIN=on scripts/site_deploy.sh prod`.
+The deploy follows the [Debater login link](#the-debater-login-link)'s switch as the revert left it. It says
+whether the link is on; reverting the change that saved the switch takes the link off.
 
 Deploying an old commit to prod by checking it out is deliberately impossible. A public site that
 matches no branch is how a page nobody reviewed stays up for a month without anyone noticing.

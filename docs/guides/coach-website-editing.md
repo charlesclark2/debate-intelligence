@@ -422,6 +422,8 @@ uv run scripts/site_smoke.py --env prod --url https://wfbdebate.com --expect-sha
 
 Success looks like `clean, on main, and equal to origin/main.`, a clean prod build, the
 invalidation completing, and `All N checks passed.` The page has changed for parents now.
+Under `Deployed <sha> to prod`, the deploy also says whether the Debater login link is on, and whether
+the file or the command decided that.
 
 **9. Merge `main` back into `dev`, the same day.** The merge into `main` opened a
 "Back-merge main → dev" pull request about a minute later. The first command lists it; put its

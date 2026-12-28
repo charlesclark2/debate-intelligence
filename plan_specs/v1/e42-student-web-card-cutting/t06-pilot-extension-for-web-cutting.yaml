@@ -79,6 +79,9 @@ spec:
     once. So the record also counts how many requests were refused for the team's limit or
     because the team was busy. If the test of ten cuts at once has run by then, its report is
     read at the review. Neither the first grant nor the review waits for it.
+    (PM amendment, 2026-12-27.) **A debater can't save a joined card** (the coach, 2026-12-27).
+    v1-e42-t22 is on prod before the first grant, whichever version of the prompt prod runs. The
+    review after the first week decides whether a joined card should give the day's cut back.
   priority: 2
   constraints:
     packages:
@@ -91,6 +94,8 @@ spec:
       - "Any student granted cutting in prod before the school has been told"
       # The coach's condition, 2026-12-26.
       - "Any student granted cutting in prod before the landscape report is ready there"
+      # The coach's condition, 2026-12-27.
+      - "Any student granted cutting in prod while a student can copy or download a joined card there"
   context:
     - kind: TaskRef
       name: v1-e42-t05-web-cutting-smoke-and-dev-journey
@@ -132,6 +137,10 @@ spec:
     # PM ruling, 2026-12-27: a student was told that no passage held up when only the cite failed.
     - kind: TaskRef
       name: v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed
+      relation: dependsOn
+    # The coach, 2026-12-27: a debater may not save a card that joins two distant parts of an article.
+    - kind: TaskRef
+      name: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

@@ -29,11 +29,13 @@ from typing import Final
 from urllib.parse import urljoin, urlsplit
 
 from debate_core.retrieval.own_column import about_others
+from debate_core.retrieval.page_title import letters
 from debate_core.retrieval.page_tree import BLOCKS, NOT_TEXT, Element
 
-__all__ = ["OwnPublication", "read_own_publication"]
+__all__ = ["OwnPublication", "read_name_after_the_title", "read_own_publication"]
 
 _IN_BRACKETS: Final = re.compile(r" \(([^()]+)\)")
+_SEPARATOR: Final = re.compile(r"\s*[|·•]\s*|\s+[-–—]\s+")
 _NAME_CHARS: Final = 100
 _SMALL_WORDS: Final = frozenset(
     ("a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "the", "to", "&")
@@ -178,6 +180,31 @@ def read_own_publication(
         if _AN_ENCYCLOPEDIA.search(name) is not None and _A_COMPANY.search(name) is None:
             return OwnPublication(_without_the(name), False, f"{place}: {name}")
     return None
+
+
+def read_name_after_the_title(
+    root: Element, title_element: str, titles: Sequence[str], *, url: str, authors: Collection[str] = ()
+) -> OwnPublication | None:
+    """The site's name at the end of the `<title>`, "Low Water | Harbor News" (`v1-e09-t72`): what follows the
+    last bar, dot or spaced dash, when a title the page states elsewhere stands before it. Confirmed when the
+    page's header or copyright line gives the same name."""
+    *before, last = _SEPARATOR.split(title_element)
+    headings = [e.text(spaced_blocks=True) for e in root.iter() if e.tag in ("h1", "h2")]
+    stated = {letters(title) for title in (*titles, *headings) if title != title_element} - {""}
+    opening = letters(" ".join(before))
+    if not before or letters(last) in stated or not any(opening.startswith(title) for title in stated):
+        return None
+    if not _is_a_name(last) or last.casefold() in {author.casefold() for author in authors}:
+        return None
+    said = f"title: {title_element}"
+    for place, names in (
+        ("header", _header_names(root, titles, url)),
+        ("copyright line", _copyright_names(root)),
+    ):
+        for name in names:
+            if _same(name, last):
+                return OwnPublication(last, True, f"{said}; {place}: {name}")
+    return OwnPublication(last, False, said)
 
 
 def _named_in_the_title(title_element: str, titles: Sequence[str]) -> str | None:

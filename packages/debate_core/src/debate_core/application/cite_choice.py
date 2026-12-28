@@ -82,12 +82,12 @@ from debate_core.retrieval.author_names import is_one_full_name, natural_order, 
 from debate_core.retrieval.author_notes import (
     SourcePage,
     author_notes,
-    same_person,
     says_author_at,
     unstated_words,
 )
 from debate_core.retrieval.citation_harvest import CitationCandidates, parse_stated_date
 from debate_core.retrieval.cite_regions import LINE_BREAK, CiteRegion, RegionKind
+from debate_core.retrieval.person_names import same_person
 
 __all__ = [
     "CITE_CHOOSE_POLICY",

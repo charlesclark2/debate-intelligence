@@ -42,14 +42,16 @@ source in the order of the lists below. The same value from the same source is l
   on "and", "&" and ";". A sign before a name ("+ Quell, M") is dropped, and so is the text of a
   link beside one ("More by this author"), from any source (`v1-e09-t41`). So "By Dana Whitfield,
   Science Correspondent" names Dana Whitfield and nothing else. The date is a `<time datetime>`
-  inside a byline of the page's own, or an `itemprop="datePublished"`. **Where a name stands decides whether
-  it counts** (:mod:`~debate_core.retrieval.author_place`, `v1-e09-t71`): one away from the article's title
-  is kept with the source `heuristic`, and one from a menu, a footer, comments or a box about other articles
-  is not read. A page that names nobody in any other way is cited to the people its own "how to cite" line
-  names (:mod:`~debate_core.retrieval.own_citation`, `v1-e09-t71`). **Author credentials** come from an
-  explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
-  `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim
-  when they name one of the page's authors in full.
+  inside a byline of the page's own, or an `itemprop="datePublished"`. **When several classed elements name
+  people beside the title** (`v1-e09-t72`), all of them are read. They count when the page's author line names
+  them all; with no such line they may be a commission's members, and are a guess. **Where a name stands
+  decides whether it counts** (:mod:`~debate_core.retrieval.author_place`, `v1-e09-t71`): one away from the
+  article's title is kept with the source `heuristic`, and one from a menu, a footer, comments or a box about
+  other articles is not read. A page that names nobody in any other way is cited to the people its own "how to
+  cite" line names (:mod:`~debate_core.retrieval.own_citation`, `v1-e09-t71`). **Author credentials** come
+  from an explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
+  `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim when they
+  name one of the page's authors in full.
 * **What an encyclopedia's entry shows of itself** (`v1-e09-t82`). A page whose metadata names no
   publication may name it in its `<title>` and in its own header or copyright line: `byline`, the page's own
   visible statement, when the title and one of the others agree, else `heuristic`
@@ -67,6 +69,13 @@ source in the order of the lists below. The same value from the same source is l
 **A site's account** ("admin", a login) that stands where an author's name belongs is found last of all
 (`v1-e09-t64`, :mod:`~debate_core.retrieval.account_names`), and
 :attr:`CitationCandidates.without_accounts` says what the page states without it.
+
+**What a source wrote wrongly is put right** (`v1-e09-t72`): two people in one name ("Mara Quell and Tobin
+Asher") are two authors; a role that stands for a writer ("Harbor staff reporter") is left out when the
+metadata names people elsewhere; a mark left at the end of a publication's name comes off; and an English
+page's publication in another script gives way to the name the page states in English, or is a guess when it
+states none. :attr:`CitationCandidates.not_people` says which author names are an organization's, the site's
+or an account's.
 
 **Organization authors** are kept apart from people (`v1-e06-t02`): the citation service lets one
 stand as the author only when no source names a person. They come only from a JSON-LD `author` typed
@@ -93,8 +102,9 @@ from __future__ import annotations
 import codecs
 import html
 import re
+import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from functools import cached_property
 from typing import Any, Final, cast
@@ -102,6 +112,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.retrieval.account_names import SpelledOut, account_in, bare_body, opening_name
+from debate_core.retrieval.author_line import labels_another, read_author_line
 from debate_core.retrieval.author_names import (
     is_link_text,
     is_one_full_name,
@@ -121,11 +132,18 @@ from debate_core.retrieval.json_ld import (
     json_ld_types,
 )
 from debate_core.retrieval.own_citation import read_own_citation
-from debate_core.retrieval.own_column import PageLine, read_own_column
-from debate_core.retrieval.own_publication import read_own_publication
+from debate_core.retrieval.own_column import PageLine
+from debate_core.retrieval.own_publication import read_name_after_the_title, read_own_publication
 from debate_core.retrieval.page_title import letters
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element, parse_page
-from debate_core.retrieval.person_names import reads_as_a_person
+from debate_core.retrieval.person_names import (
+    names_a_body,
+    names_an_institution,
+    people_in_one_string,
+    reads_as_a_person,
+    same_person,
+    states_an_office,
+)
 
 __all__ = [
     "ORGANIZATION_TYPES",
@@ -151,6 +169,7 @@ _OPENGRAPH: Final = CitationFieldSource.OPENGRAPH
 _BYLINE: Final = CitationFieldSource.BYLINE
 _HEURISTIC: Final = CitationFieldSource.HEURISTIC
 _RETRIEVAL: Final = CitationFieldSource.RETRIEVAL
+_METADATA: Final = frozenset({_JSON_LD, _META_TAG})
 _OTHERS: Final = Place.OTHERS
 
 
@@ -205,6 +224,9 @@ class CitationCandidates:
     """Bare lowercase DOIs the metadata and the URLs state, in order, once each."""
     without_accounts: WithoutAccounts | None = None
     """Set when an author name is a site's account (`v1-e09-t64`); the other fields still hold it."""
+    not_people: tuple[str, ...] = ()
+    """The names among `authors` that are no writer's: an organization's, the site's or an account's
+    (`v1-e09-t72`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -304,6 +326,7 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         canonical_url=_once((*first.canonical_url, *more.canonical_url)),
         dois=tuple(dict.fromkeys((*first.dois, *more.dois))),
         without_accounts=first.without_accounts or more.without_accounts,
+        not_people=tuple(dict.fromkeys((*first.not_people, *more.not_people))),
     )
 
 
@@ -384,10 +407,10 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     byline = page.byline()
     tagged = page.author_tag()
     found = CitationCandidates(
-        authors=_once((*json_ld.authors, *tagged, *meta.authors, *byline.authors)),
+        authors=_writers_first(_once((*json_ld.authors, *tagged, *meta.authors, *byline.authors))),
         organization_authors=json_ld.organization_authors,
         title=_once((*page.ungarbled((*json_ld.title, *meta.title)), *opengraph.title)),
-        publication=_once((*json_ld.publication, *meta.publication, *opengraph.publication)),
+        publication=page.publications((*json_ld.publication, *meta.publication, *opengraph.publication)),
         published_at=_once((*json_ld.published_at, *meta.published_at, *byline.published_at)),
         canonical_url=_once((*json_ld.canonical_url, *meta.canonical_url, *opengraph.canonical_url)),
         dois=tuple(dict.fromkeys((*meta.dois, *json_ld.dois))),
@@ -406,8 +429,30 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     )
     if not found.publication:
         found = replace(found, publication=page.own_publication(found))
-    found = page.with_its_revision(replace(found, without_accounts=page.without_accounts(found)))
+    found = replace(found, without_accounts=page.without_accounts(found))
+    found = page.with_its_revision(replace(found, not_people=page.not_people(found)))
     return _with_url_heuristics(found, retrieved_url, page.title_element())
+
+
+def _writers_first(
+    stated: tuple[Harvested[tuple[str, ...]], ...],
+) -> tuple[Harvested[tuple[str, ...]], ...]:
+    """`stated` without a role or an institution ("Harbor staff reporter") that stands where a writer's name
+    belongs, when another place in the page's metadata names people (`v1-e09-t72`)."""
+
+    def names_people(candidate: Harvested[tuple[str, ...]]) -> bool:
+        return candidate.source in _METADATA and all(
+            reads_as_a_person(natural_order(name)) for name in candidate.value
+        )
+
+    if not any(map(names_people, stated)):
+        return stated
+    return tuple(
+        candidate
+        for candidate in stated
+        if candidate.source not in _METADATA
+        or not all(states_an_office(name) and not reads_as_a_person(name) for name in candidate.value)
+    )
 
 
 def _lead(tagged: tuple[Harvested[tuple[str, ...]], ...], found: CitationCandidates) -> bool:
@@ -472,6 +517,10 @@ class PageFacts:
     meta: dict[str, list[str]]
     own_lines: tuple[PageLine, ...] = ()
     """The lines outside the page's head, menus, footers, sidebars and boxes about other articles."""
+    places: AuthorPlaces | None = field(default=None, repr=False, compare=False)
+    """Where the names on those lines stand."""
+    headings_and_links: tuple[str, ...] = ()
+    """The text of every heading and link of the page."""
 
 
 def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
@@ -496,7 +545,13 @@ def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
             if element.tag == "script" and element.get("type").lower() == "application/ld+json"
         ),
         meta=page.meta,
-        own_lines=read_own_column(page.root).lines,
+        own_lines=page.places.lines,
+        places=page.places,
+        headings_and_links=tuple(
+            element.text(spaced_blocks=True)
+            for element in elements
+            if element.tag == "a" or element.tag in HEADINGS
+        ),
     )
 
 
@@ -658,6 +713,7 @@ _BIO_TOKENS: Final = frozenset(
 _BY: Final = re.compile(r"^(?:(?:written|story|report|reporting)\s+)?by\b[\s:]*", re.IGNORECASE)
 _BYLINE_END: Final = re.compile(r"\s*(?:,|\||·|•|—|–|\s-\s)")
 _NAME_SEPARATOR: Final = re.compile(r"\s+(?:and|&)\s+|\s*;\s*", re.IGNORECASE)
+_AFTER_A_NAME: Final = re.compile(r"\s+[-–—|·:]+$")
 
 
 class _Page:
@@ -732,7 +788,8 @@ class _Page:
                     name
                     for value in self.meta.get(key, [])
                     for part in value.split(";")
-                    if (name := _as_name(part))
+                    for one in people_in_one_string(_BY.sub("", part))
+                    if (name := _as_name(one))
                 )
             )
         )
@@ -828,6 +885,9 @@ class _Page:
         """The authors the page's own byline names, and its date. A name that stands away from the title is
         kept as a guess, and one from a menu or a box about other articles is not read (`v1-e09-t71`)."""
         names, source = self._bylined(Place.OWN), _BYLINE
+        if names and self._may_name_the_author[0]:
+            names, whole = self._co_authors(names)
+            source = _BYLINE if whole else _HEURISTIC
         if not names:
             names, source = self._bylined(Place.ELSEWHERE), _HEURISTIC
         bylines = [
@@ -853,6 +913,25 @@ class _Page:
         bodies = [*(candidate.value for candidate in found.publication), urlsplit(self._url).netloc]
         stated = read_own_citation(self.places.lines, self._titles, bodies=bodies)
         return () if stated is None else (Harvested(stated.names, _BYLINE, stated.text),)
+
+    def publications(self, stated: Iterable[Harvested[str]]) -> tuple[Harvested[str], ...]:
+        """The publications the metadata states, without a mark left at a name's end ("Harbor Review -").
+        For an English page, one in another script gives way to the page's own English name, and is a guess
+        when it states none (`v1-e09-t72`)."""
+        names = _once(
+            replace(one, value=bare)
+            for one in stated
+            if (bare := _AFTER_A_NAME.sub("", one.value)) and any(c.isalnum() for c in bare)
+        )
+        title = next(iter(self._titles), "")
+        if not _is_latin(title) or not any(map(_is_in_another_script, (one.value for one in names))):
+            return names
+        in_english = tuple(one for one in names if not _is_in_another_script(one.value))
+        title_element = next((title.value for title in self.title_element()), "")
+        after = read_name_after_the_title(self.root, title_element, self._titles, url=self._url)
+        if not in_english and after is not None and after.confirmed:
+            in_english = (Harvested(after.name, _BYLINE, after.text),)
+        return in_english or tuple(replace(one, source=_HEURISTIC) for one in names)
 
     def ungarbled(self, titles: Iterable[Harvested[str]]) -> tuple[Harvested[str], ...]:
         """`titles` without those that garble the page's heading, when `og:title` is that heading."""
@@ -909,6 +988,27 @@ class _Page:
                 return found[0] if index == 0 else _distinct_names(name for names in found for name in names)
         return ()
 
+    def _co_authors(self, first: tuple[str, ...]) -> tuple[tuple[str, ...], bool]:
+        """`first`, the names of the first element classed as a byline, with everybody else such an element
+        names beside the title; and whether the page's author line shows that they are its authors
+        (`v1-e09-t72`). A commission's members are each marked too, and so is a photographer."""
+        marked = list(first)
+        for named in self._may_name_the_author[0]:
+            line = self.places.line_of(named.element)
+            if line is None or labels_another(self.places.lines, line):
+                continue
+            if self.places.of(named.element, named.names) is Place.OWN:
+                marked += [
+                    name
+                    for name in named.names
+                    if reads_as_a_person(name) and not any(same_person(name, other) for other in marked)
+                ]
+        if len(marked) == len(first):
+            return first, True
+        line = read_author_line(self.places.lines, next(iter(self._titles), None), places=self.places)
+        shown = line.names if line is not None and line.doubt is None else ()
+        return tuple(marked), all(any(same_person(name, other) for other in shown) for name in marked)
+
     # The site's accounts ------------------------------------------------------------------------------
 
     def without_accounts(self, found: CitationCandidates) -> WithoutAccounts | None:
@@ -952,6 +1052,24 @@ class _Page:
             organization_authors=organizations,
             next_authors=in_their_place,
             author_credentials=next(iter(credentials), None),
+        )
+
+    def not_people(self, found: CitationCandidates) -> tuple[str, ...]:
+        """The names among `found`'s authors that are an organization's, the site's or an account's."""
+
+        def named_as_a_body(name: str) -> bool:
+            return names_a_body(name) or names_an_institution(name)
+
+        site = self._site_names(found)
+        typed = {name for candidate in found.organization_authors for name in candidate.value}
+        accounts = dict(found.without_accounts.accounts) if found.without_accounts is not None else {}
+        return tuple(
+            dict.fromkeys(
+                name
+                for candidate in found.authors
+                for name in candidate.value
+                if name in typed or name in accounts or bare_body(name) in site or named_as_a_body(name)
+            )
         )
 
     def _site_names(self, found: CitationCandidates) -> frozenset[str]:
@@ -1018,6 +1136,15 @@ def _last_folder(address: str) -> str:
     """The letters of the last part of an address's path: "maraquell" for "/author/mara-quell/"."""
     path = re.split(r"[?#]", address, maxsplit=1)[0]
     return letters(unquote(path.rstrip("/").rpartition("/")[2]))
+
+
+def _is_latin(text: str) -> bool:
+    """Whether any letter of `text` is of the Latin script, as an English title's and name's are."""
+    return any(unicodedata.name(character, "").startswith("LATIN") for character in text)
+
+
+def _is_in_another_script(text: str) -> bool:
+    return any(character.isalpha() for character in text) and not _is_latin(text)
 
 
 def _spelled(title: str) -> str:
@@ -1107,7 +1234,9 @@ def _json_ld_names(value: object) -> tuple[str, ...]:
     names = (
         mapping.get("name") if (mapping := _mapping(item)) is not None else item for item in _listed(value)
     )
-    return _distinct_names(html.unescape(name) for name in names if isinstance(name, str))
+    return _distinct_names(
+        one for name in names if isinstance(name, str) for one in people_in_one_string(html.unescape(name))
+    )
 
 
 def _json_ld_first_names(*values: object) -> Iterator[str]:

@@ -13,6 +13,10 @@ link, an `itemprop="author"` element, a byline's date, and the byline excerpts `
 * :attr:`Place.OTHERS`: in a menu, a footer, comments, a box about other articles, a link that says more than
   the name, or another article's entry. The name is nobody's here: no author, no candidate, no excerpt.
 
+:meth:`AuthorPlaces.opens_anothers_entry` asks the same of a line that names an author with no mark at all,
+"By Mara Quell" or a link to her own page, for :mod:`~debate_core.retrieval.author_line` and
+:mod:`~debate_core.retrieval.linked_names` (`v1-e09-t72`).
+
 **Another article's entry** is a list item, a table row, a box or one line that also links to another
 article: a linked heading, or a link of four words or more. Menus with shorter titles are known by their
 repetition: entries side by side, each with a link and then a different name.
@@ -146,6 +150,39 @@ class AuthorPlaces:
                 return Place.OTHERS
         return Place.OWN if self._stand_under_the_title(names) else Place.ELSEWHERE
 
+    def line_of(self, element: Element) -> int | None:
+        """The line of the column that `element` opens on; None for one outside the column."""
+        return self._column.opens_on.get(id(element))
+
+    def links_on(self, line: int) -> tuple[Element, ...]:
+        """The links that open on line `line` of the column, in page order."""
+        return tuple(self._links.get(line, ()))
+
+    def opens_anothers_entry(self, first: int, last: int, names: tuple[str, ...]) -> bool:
+        """Whether the author line on lines `first` to `last`, which names `names`, is another article's: the
+        next line is that article's title, or the line shares a box with a link to it (`v1-e09-t72`)."""
+        if last + 1 < len(self.lines) and self._opens_an_article(last + 1, names):
+            return True
+        said = self.lines[first].text
+        holder = self._smallest_around(first, said)
+        return holder is not None and self._shares_a_box(holder, names, said)
+
+    def _smallest_around(self, line: int, said: str) -> Element | None:
+        """The smallest element that holds what line `line` says."""
+        found: Element | None = None
+        waiting: Element | None = self._column.root
+        while waiting is not None:
+            holding = (
+                child
+                for child in reversed(waiting.children)
+                if isinstance(child, Element)
+                and self._column.opens_on.get(id(child), line + 1) <= line
+                and said in child.text(spaced_blocks=True)
+            )
+            waiting = next(holding, None)
+            found = waiting or found
+        return found
+
     def _holders(self, element: Element) -> Iterator[Element]:
         """`element` and every element around it, from the inside out."""
         holder: Element | None = element
@@ -267,9 +304,10 @@ class AuthorPlaces:
             for inner in entry.iter()
         )
 
-    def _shares_a_box(self, element: Element, names: tuple[str, ...]) -> bool:
-        """Whether the smallest box with more in it than the name links to another article."""
-        mine = element.text(spaced_blocks=True)
+    def _shares_a_box(self, element: Element, names: tuple[str, ...], said: str | None = None) -> bool:
+        """Whether the smallest box with more in it than the name links to another article. `said` is what the
+        element says of the author, when it may hold more."""
+        mine = element.text(spaced_blocks=True) if said is None else said
         for holder in self._holders(element):
             text = holder.text(spaced_blocks=True)
             too_much = len(text) > len(mine) + _BOX_CHARS

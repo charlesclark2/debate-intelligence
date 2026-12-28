@@ -20,7 +20,7 @@ import json
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any, cast
 
-__all__ = ["json_ld_nodes", "json_ld_people", "json_ld_publishers", "json_ld_types"]
+__all__ = ["json_ld_nodes", "json_ld_people", "json_ld_publishers", "json_ld_types", "reviewed_authors"]
 
 
 def json_ld_nodes(blocks: Iterable[str]) -> Iterator[dict[str, Any]]:
@@ -52,12 +52,34 @@ def json_ld_types(node: dict[str, Any]) -> frozenset[str]:
     return frozenset()
 
 
+def reviewed_authors(blocks: Iterable[str]) -> Iterator[str]:
+    """The names of the authors of every work a typed review in `blocks` is about, wherever it is nested."""
+    for node in _nodes_at_any_depth(blocks):
+        if not any(kind.endswith("Review") for kind in json_ld_types(node)):
+            continue
+        for work in _listed(node.get("itemReviewed")):
+            if not isinstance(work, dict):
+                continue
+            for author in _listed(cast(dict[str, Any], work).get("author")):
+                name = cast(dict[str, Any], author).get("name") if isinstance(author, dict) else author
+                if isinstance(name, str):
+                    yield name
+
+
+def _listed(value: object) -> list[object]:
+    return cast(list[object], value) if isinstance(value, list) else [value]
+
+
 def json_ld_people(blocks: Iterable[str]) -> Iterator[dict[str, Any]]:
     """Every node typed `Person` in `blocks`, at any depth, in page order; non-JSON blocks skipped.
 
     A line break inside a string is not JSON, and many sites write one in an author's description, so it is
     read as they meant it.
     """
+    return (node for node in _nodes_at_any_depth(blocks) if "Person" in json_ld_types(node))
+
+
+def _nodes_at_any_depth(blocks: Iterable[str]) -> Iterator[dict[str, Any]]:
     for block in blocks:
         try:
             waiting: list[object] = [json.loads(block, strict=False)]
@@ -67,8 +89,7 @@ def json_ld_people(blocks: Iterable[str]) -> Iterator[dict[str, Any]]:
             node = waiting.pop(0)
             if isinstance(node, dict):
                 typed = cast(dict[str, Any], node)
-                if "Person" in json_ld_types(typed):
-                    yield typed
+                yield typed
                 waiting[:0] = typed.values()
             elif isinstance(node, list):
                 waiting[:0] = cast(list[object], node)

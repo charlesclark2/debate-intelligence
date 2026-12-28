@@ -48,8 +48,10 @@ coach's ruling of 2026-12-27).
 
 **The page's own author line** (`v1-e09-t59`), "By ..." or "Authors: ..." under the article's title, is then
 set against the authors that won. When the two share nobody, the metadata named somebody else, such as the
-journal's editor, and the line's names are the cite's, unverified
-(:mod:`~debate_core.application.credited_authors`). Crossref's authors and arXiv's are never set against it.
+journal's editor, and the line's names are the cite's, unverified. When the metadata names nobody, or no
+person, the line's names are verified, and so are names in links to their writers' own pages; a line that
+names more than the metadata wins whole (`v1-e09-t72`, :mod:`~debate_core.application.credited_authors`).
+Crossref's authors and arXiv's are never set against it.
 
 **A site's account** (`v1-e09-t64`), "admin" or a login, that stands where the page names its author is then
 left out with its credentials. Its place goes to whoever else the page names, never to the site
@@ -167,6 +169,7 @@ from debate_core.application.cite_choice import (
 )
 from debate_core.application.credited_authors import (
     ISSUER_NOTE,
+    PrintedAuthors,
     account_note,
     credit_the_author_line,
     credit_the_issuer,
@@ -185,7 +188,12 @@ from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.edits import EditKind
 from debate_core.retrieval.arxiv_abstract import ArxivLink, arxiv_link, read_arxiv_abstract
-from debate_core.retrieval.author_line import AuthorLine, labelled_editors, read_author_line
+from debate_core.retrieval.author_line import (
+    is_a_book_review,
+    labelled_editors,
+    labelled_otherwise,
+    read_author_line,
+)
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_notes import names_in_full
 from debate_core.retrieval.citation_harvest import (
@@ -200,6 +208,7 @@ from debate_core.retrieval.citation_harvest import (
     parse_stated_date,
 )
 from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, cite_regions
+from debate_core.retrieval.linked_names import read_linked_names
 from debate_core.retrieval.own_statement import Issuer, is_a_statement, issuer_of, shows_a_writer, signers
 
 __all__ = [
@@ -632,11 +641,11 @@ class CitationService:
         author_note: str | None = None
         accounts = candidates.without_accounts
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
-            page = _PageAuthors.read(source, citation)
+            page = _PageAuthors.read(source, citation, candidates)
             if abstract is None:
-                citation = credit_the_author_line(citation, page.line, page.editors)
+                citation = credit_the_author_line(citation, page.printed)
             if accounts is not None:
-                citation = leave_out_the_accounts(citation, accounts, page.line)
+                citation = leave_out_the_accounts(citation, accounts, page.printed)
                 candidates = replace(
                     candidates,
                     authors=accounts.authors,
@@ -804,36 +813,47 @@ class _PageAuthors:
 
     source: LoadedSnapshot
     facts: PageFacts | None
-    line: AuthorLine | None = None
-    editors: tuple[str, ...] = ()
+    printed: PrintedAuthors = PrintedAuthors()
     signers: tuple[str, ...] = ()
     """Who signs the statement the page is, by its title; nobody for any other page."""
 
     @classmethod
-    def read(cls, source: LoadedSnapshot, citation: Citation) -> _PageAuthors:
+    def read(cls, source: LoadedSnapshot, citation: Citation, candidates: CitationCandidates) -> _PageAuthors:
         facts = page_facts(source.raw_bytes, content_type=source.snapshot.content_type)
-        if facts is None:
+        if facts is None or facts.places is None:
             return cls(source, None)
         title, publication = citation.title.value, citation.publication.value
-        bodies = [publication] if publication is not None else []
+        bodies = [*candidates.not_people, *([publication] if publication is not None else [])]
         if citation.authors_are_organizations:
             bodies += citation.authors.value or ()
         statement = is_a_statement(title) or issuer_of(facts, title, publication) is not None
+        line = read_author_line(facts.own_lines, title, bodies=bodies, places=facts.places)
+        linked = None
+        if line is None or not line.names:
+            linked = read_linked_names(facts.places, _retrieved_url(source.snapshot))
+        elif is_a_book_review(facts.headings_and_links, facts.json_ld, line.names):
+            line = replace(line, doubt=line.doubt or "the page is a review of a book")
+        printed = PrintedAuthors.of(
+            candidates,
+            line,
+            linked,
+            editors=labelled_editors(facts.own_lines),
+            otherwise=labelled_otherwise(facts.own_lines),
+        )
         return cls(
             source,
             facts,
-            line=read_author_line(facts.own_lines, title, bodies=bodies),
-            editors=labelled_editors(facts.own_lines),
+            printed,
             signers=signers([line.text for line in facts.own_lines]) if statement else (),
         )
 
     @property
     def names(self) -> tuple[str, ...]:
-        return self.line.names if self.line is not None else ()
+        return self.printed.line.names if self.printed.line is not None else ()
 
     def issuer(self, citation: Citation) -> Issuer | None:
         """The organization whose own statement the page is, when nothing on it shows a writer."""
-        if self.facts is None or self.line is not None:
+        if self.facts is None or self.printed.line is not None:
             return None
         text = self.source.normalized
         closing = [

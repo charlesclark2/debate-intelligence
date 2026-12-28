@@ -5,7 +5,7 @@ from __future__ import annotations
 import unicodedata
 from collections.abc import Sequence
 
-__all__ = ["folded", "is_the_title", "letters", "title_forms"]
+__all__ = ["folded", "is_the_title", "letters", "the_title_line", "title_forms"]
 
 
 def folded(text: str) -> str:
@@ -25,3 +25,17 @@ def title_forms(title: str) -> tuple[str, ...]:
 
 def is_the_title(line: str, forms: Sequence[str]) -> bool:
     return any(line == form or (len(form) >= 20 and line.startswith(form[:60])) for form in forms if form)
+
+
+def the_title_line(blocks: Sequence[str], title: str | None) -> int | None:
+    """Which of `blocks` is the title: the last place the first half of the page sets it as a line."""
+    wanted = [letters(part) for part in title_forms(title or "")]
+    if not any(wanted):
+        return None
+    longest = len(title or "") + 80
+    places = [
+        index
+        for index, block in enumerate(blocks[: max(len(blocks) // 2, 40)])
+        if len(block) <= longest and is_the_title(letters(block), wanted)
+    ]
+    return places[-1] if places else None

@@ -42,7 +42,9 @@ views to delete by prod's own manifests. So is a disclosure prod has removed and
 It names schools, so it is kept for as long as the two steps take. Every ending but a dry run of the second
 step that passes deletes it: the upload, a stop, a failure and an interruption. A stop of the first step
 deletes one saved earlier too. A copy older than :data:`SAVED_COPY_MAX_AGE` is refused, so a removal
-recorded in dev between the steps has that long to be missed, and no longer. Only a process killed outright
+recorded in dev between the steps has that long to be missed, and no longer. Each step runs its own event
+loop and deletes only once that loop has ended, since the bucket's client works in threads the loop waits
+for: deleted inside it, a download still going would write its file again. Only a process killed outright
 leaves one; the runbook's last block deletes it.
 
 Nothing here prints or logs a school, a team code, a path or a word of a hit: messages hold counts, dates,
@@ -51,6 +53,7 @@ file names and digests' first characters.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import shutil
 import tempfile
@@ -257,12 +260,13 @@ class LandscapeCopySave:
     clock: Callable[[], datetime]
     page_budget: int = PAGE_BUDGET
 
-    async def run(self, caselist: str, snapshot: date, *, execute: bool) -> LandscapeCopyResult:
+    def run(self, caselist: str, snapshot: date, *, execute: bool) -> LandscapeCopyResult:
+        """The whole step, on an event loop of its own (the module docstring, "The local copy")."""
         saved_already = saved_copy_directory(self.copies_dir, caselist, snapshot)
         passed = False
         try:
             with _private_directory(self.copies_dir) as work:
-                result = await self._check_and_save(caselist, snapshot, work, execute=execute)
+                result = asyncio.run(self._check_and_save(caselist, snapshot, work, execute=execute))
             passed = True
             return result
         finally:
@@ -460,9 +464,8 @@ class LandscapeCopyUpload:
     clock: Callable[[], datetime]
     page_budget: int = PAGE_BUDGET
 
-    async def run(
-        self, caselist: str, snapshot: date, *, execute: bool, confirmed: bool
-    ) -> LandscapeCopyResult:
+    def run(self, caselist: str, snapshot: date, *, execute: bool, confirmed: bool) -> LandscapeCopyResult:
+        """The whole step, on an event loop of its own (the module docstring, "The local copy")."""
         copy = saved_copy_directory(self.copies_dir, caselist, snapshot)
         keep = False
         try:
@@ -474,17 +477,21 @@ class LandscapeCopyUpload:
                 )
             if not execute:
                 self.guard.refuse_what_holding_would_refuse()
-                result = await self._check(caselist, snapshot, copy, execute=False)
+                result = asyncio.run(self._check(caselist, snapshot, copy, execute=False))
                 keep = True
                 return result
-            with self.guard.held("landscape copy upload"):
-                result = await self._check(caselist, snapshot, copy, execute=True)
-                with _private_directory(self.copies_dir) as work:
-                    await self._upload(caselist, snapshot, copy, result.files, work)
-                return result
+            with self.guard.held("landscape copy upload"), _private_directory(self.copies_dir) as work:
+                return asyncio.run(self._check_and_upload(caselist, snapshot, copy, work))
         finally:
             if not keep:
                 _delete(copy)
+
+    async def _check_and_upload(
+        self, caselist: str, snapshot: date, copy: Path, work: Path
+    ) -> LandscapeCopyResult:
+        result = await self._check(caselist, snapshot, copy, execute=True)
+        await self._upload(caselist, snapshot, copy, result.files, work)
+        return result
 
     async def _check(
         self, caselist: str, snapshot: date, copy: Path, *, execute: bool

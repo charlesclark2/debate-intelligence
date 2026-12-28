@@ -67,8 +67,6 @@ from debate_core.testing.landscape_run import (
     plant_synthetic_run,
 )
 
-pytestmark = pytest.mark.anyio
-
 CASELIST: Final = SYNTHETIC_RUN_CASELIST
 WEEK: Final = date(2026, 9, 15)
 PREFIX: Final = f"reports/landscape/{CASELIST}/2026-09-15/"
@@ -190,7 +188,7 @@ class Copying:
         for index, lines in entries.items():
             self.dev.write(index, "".join(f"{line}\n" for line in lines).encode())
 
-    async def report(self) -> tuple[ScanHit, ...]:
+    def report(self) -> tuple[ScanHit, ...]:
         """Make the week's report as the weekly run does and put it in dev's bucket; its scan hits."""
         data_dir = self.world.data_dir
         objects = FsEvidenceObjectStore(data_dir)
@@ -213,14 +211,14 @@ class Copying:
             acceptances=ScanAcceptanceLog(data_dir / "landscape" / "scan-acceptances"),
             today=lambda: SYNTHETIC_RUN_TODAY,
         )
-        made = await service.run(LandscapeRunRequest(caselist=CASELIST))
+        made = asyncio.run(service.run(LandscapeRunRequest(caselist=CASELIST)))
         for name in UPLOAD_ORDER:
             self.dev.write(f"{PREFIX}{name}", (made.directory / name).read_bytes())
         return made.scan.hits
 
-    async def save(self, *, execute: bool = True) -> LandscapeCopyResult:
+    def save(self, *, execute: bool = True) -> LandscapeCopyResult:
         bucket: EvidenceObjectStore = self.dev
-        return await LandscapeCopySave(
+        return LandscapeCopySave(
             bucket=bucket,
             guard=self.guard,
             suppression=RecordedSuppressionList(ObjectStoreAppendOnlyRecord(bucket, SUPPRESSION_LIST_KEY)),
@@ -232,9 +230,9 @@ class Copying:
             page_budget=self.page_budget,
         ).run(CASELIST, WEEK, execute=execute)
 
-    async def upload(self, *, execute: bool = True, confirmed: bool = True) -> LandscapeCopyResult:
+    def upload(self, *, execute: bool = True, confirmed: bool = True) -> LandscapeCopyResult:
         bucket: EvidenceObjectStore = self.prod
-        return await LandscapeCopyUpload(
+        return LandscapeCopyUpload(
             bucket=bucket,
             guard=BucketWriteGuard(mode=RunStateMode.LOCAL, lock=None),
             suppression=RecordedSuppressionList(ObjectStoreAppendOnlyRecord(bucket, SUPPRESSION_LIST_KEY)),
@@ -254,9 +252,9 @@ class Copying:
 
 
 @pytest.fixture
-async def copying(tmp_path: Path) -> Copying:
+def copying(tmp_path: Path) -> Copying:
     copying = Copying(tmp_path)
-    assert await copying.report() == ()
+    assert copying.report() == ()
     return copying
 
 
@@ -283,15 +281,15 @@ def a_removal(
 # ------------------------------------------------------------------------------------------------
 
 
-async def test_both_steps_end_with_the_eight_files_in_prod_and_a_second_run_uploads_nothing(
+def test_both_steps_end_with_the_eight_files_in_prod_and_a_second_run_uploads_nothing(
     copying: Copying,
 ) -> None:
-    saved = await copying.save()
+    saved = copying.save()
     assert {name: (copying.copy / name).read_bytes() for name in UPLOAD_ORDER} == copying.dev.files()
     assert copying.copy.stat().st_mode & 0o077 == 0, "the school views name schools: this account's alone"
     assert saved.report_written_at == WRITTEN
 
-    sent = await copying.upload()
+    sent = copying.upload()
 
     assert copying.prod.files() == copying.dev.files()
     assert [(call, key) for call, key in copying.prod.calls if key.startswith(PREFIX)] == [
@@ -300,28 +298,28 @@ async def test_both_steps_end_with_the_eight_files_in_prod_and_a_second_run_uplo
     assert {one.action for one in sent.files} == {CopyAction.UPLOAD}
     assert copying.left_beside() == []
 
-    await copying.save()
-    again = await copying.upload()
+    copying.save()
+    again = copying.upload()
 
     assert {one.action for one in again.files} == {CopyAction.UNCHANGED}
     assert len(copying.prod.puts()) == len(UPLOAD_ORDER)
     assert copying.left_beside() == []
 
 
-async def test_a_dry_run_of_either_step_writes_nothing(copying: Copying) -> None:
-    await copying.save(execute=False)
+def test_a_dry_run_of_either_step_writes_nothing(copying: Copying) -> None:
+    copying.save(execute=False)
     assert copying.left_beside() == []
 
-    await copying.save()
-    planned = await copying.upload(execute=False, confirmed=False)
+    copying.save()
+    planned = copying.upload(execute=False, confirmed=False)
 
     assert [one.name for one in planned.files if one.action is CopyAction.UPLOAD] == list(UPLOAD_ORDER)
     assert copying.prod.puts() == []
     assert copying.left_beside() == [copying.copy.name], "kept for the run that uploads"
 
 
-async def test_a_file_that_reads_back_differently_stops_before_report_md(copying: Copying) -> None:
-    await copying.save()
+def test_a_file_that_reads_back_differently_stops_before_report_md(copying: Copying) -> None:
+    copying.save()
 
     def spoil(call: str, key: str) -> None:
         if (call, key) == ("get", f"{PREFIX}schools.md"):
@@ -329,18 +327,18 @@ async def test_a_file_that_reads_back_differently_stops_before_report_md(copying
 
     copying.prod.before = spoil
     with pytest.raises(LandscapeCopyStopped) as stopped:
-        await copying.upload()
+        copying.upload()
 
     assert stopped.value.stop is CopyStop.READ_BACK_DIFFERS
     assert copying.prod.puts() == list(UPLOAD_ORDER[:-1])
     assert copying.left_beside() == []
 
 
-async def test_a_page_over_the_budget_is_named_and_stops_nothing(copying: Copying) -> None:
+def test_a_page_over_the_budget_is_named_and_stops_nothing(copying: Copying) -> None:
     copying.page_budget = 1
 
-    assert (await copying.save()).over_budget
-    assert (await copying.upload()).over_budget
+    assert (copying.save()).over_budget
+    assert (copying.upload()).over_budget
     assert copying.prod.files() == copying.dev.files()
 
 
@@ -349,12 +347,12 @@ async def test_a_page_over_the_budget_is_named_and_stops_nothing(copying: Copyin
 # ------------------------------------------------------------------------------------------------
 
 
-async def test_an_open_scan_hit_stops_the_copy_until_its_acceptance_is_saved(tmp_path: Path) -> None:
+def test_an_open_scan_hit_stops_the_copy_until_its_acceptance_is_saved(tmp_path: Path) -> None:
     copying = Copying(tmp_path, tag=PLANTED_TAG)
-    hits = await copying.report()
+    hits = copying.report()
 
     with pytest.raises(LandscapeCopyStopped) as stopped:
-        await copying.save()
+        copying.save()
 
     said = f"{stopped.value} {stopped.value.hint}"
     assert stopped.value.stop is CopyStop.SCAN_HITS_OPEN
@@ -375,8 +373,8 @@ async def test_an_open_scan_hit_stops_the_copy_until_its_acceptance_is_saved(tmp
         f"reports/sync/landscape/{CASELIST}/scan-acceptances.jsonl", log.record(accepted).read_bytes()
     )
 
-    assert (await copying.save()).accepted_hits == 1
-    await copying.upload()
+    assert (copying.save()).accepted_hits == 1
+    copying.upload()
     assert copying.prod.files() == copying.dev.files()
 
 
@@ -418,13 +416,13 @@ STEP_ONE: Final[dict[str, tuple[Callable[[Copying], object], CopyStop | None]]] 
 
 
 @pytest.mark.parametrize("case", STEP_ONE)
-async def test_each_stop_of_the_first_step_leaves_no_copy(copying: Copying, case: str) -> None:
-    await copying.save()
+def test_each_stop_of_the_first_step_leaves_no_copy(copying: Copying, case: str) -> None:
+    copying.save()
     spoil, stop = STEP_ONE[case]
     spoil(copying)
 
     with pytest.raises(RunLockHeld if stop is None else LandscapeCopyStopped) as stopped:
-        await copying.save()
+        copying.save()
 
     if isinstance(stopped.value, LandscapeCopyStopped):
         assert stopped.value.stop is stop
@@ -472,33 +470,31 @@ STEP_TWO: Final[dict[str, tuple[Callable[[Copying], object], CopyStop]]] = {
 
 
 @pytest.mark.parametrize("case", STEP_TWO)
-async def test_each_stop_of_the_second_step_leaves_prod_as_it_was_and_no_copy(
-    copying: Copying, case: str
-) -> None:
-    await copying.save()
+def test_each_stop_of_the_second_step_leaves_prod_as_it_was_and_no_copy(copying: Copying, case: str) -> None:
+    copying.save()
     spoil, stop = STEP_TWO[case]
     spoil(copying)
     before = dict(copying.prod.objects)
 
     with pytest.raises(LandscapeCopyStopped) as stopped:
-        await copying.upload()
+        copying.upload()
 
     assert stopped.value.stop is stop
     assert copying.prod.objects == before
     assert copying.left_beside() == []
 
 
-async def test_an_upload_without_the_confirmation_is_a_stop(copying: Copying) -> None:
-    await copying.save()
+def test_an_upload_without_the_confirmation_is_a_stop(copying: Copying) -> None:
+    copying.save()
 
     with pytest.raises(LandscapeCopyStopped) as stopped:
-        await copying.upload(confirmed=False)
+        copying.upload(confirmed=False)
 
     assert stopped.value.stop is CopyStop.NOT_CONFIRMED
     assert copying.prod.puts() == [] and copying.left_beside() == []
 
 
-async def test_a_removal_before_the_report_or_from_another_caselist_stops_nothing(copying: Copying) -> None:
+def test_a_removal_before_the_report_or_from_another_caselist_stops_nothing(copying: Copying) -> None:
     """The report was made after the first; the second's own record says it reached another caselist."""
     a_removal(copying.dev, at=WRITTEN - timedelta(hours=1))
     other = a_removal(copying.dev, at=AFTER, request="RM-2026-02")
@@ -520,7 +516,7 @@ async def test_a_removal_before_the_report_or_from_another_caselist_stops_nothin
     copying.dev.write(REMOVAL_LOG_KEY, f"{logged.to_line()}\n".encode())
     copying.dev.write("manifests/_suppression/removal-scopes.jsonl", f"{scope.to_line()}\n".encode())
 
-    assert (await copying.save()).executed
+    assert (copying.save()).executed
 
 
 # ------------------------------------------------------------------------------------------------
@@ -529,16 +525,16 @@ async def test_a_removal_before_the_report_or_from_another_caselist_stops_nothin
 
 
 @pytest.mark.parametrize("step", ["save", "upload"])
-async def test_an_interrupted_step_leaves_no_copy(copying: Copying, step: str) -> None:
-    await copying.save()
+def test_an_interrupted_step_leaves_no_copy(copying: Copying, step: str) -> None:
+    copying.save()
 
     def interrupt(call: str, key: str) -> None:
         if key == f"{PREFIX}schools.md":
-            raise asyncio.CancelledError
+            raise KeyboardInterrupt
 
     copying.dev.before = copying.prod.before = interrupt
-    with pytest.raises(asyncio.CancelledError):
-        await (copying.save() if step == "save" else copying.upload())
+    with pytest.raises(KeyboardInterrupt):
+        (copying.save() if step == "save" else copying.upload())
 
     assert copying.left_beside() == []
     assert "report.md" not in copying.prod.files()

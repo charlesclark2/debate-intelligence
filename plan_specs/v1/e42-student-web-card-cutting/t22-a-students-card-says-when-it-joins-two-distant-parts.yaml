@@ -57,8 +57,8 @@ spec:
     2026-12-27:** "This card joins two parts of the article that are far apart, with everything
     between them. Cut it again and ask for one claim." **For a student's job with no answer in
     its record, approved on 2026-12-27:** "This site can't tell whether this card joins two
-    distant parts of the article, so it can't be copied or downloaded. Cut it again." The merge
-    waits only for the coach's word on the sentence about the day's cut, below.
+    distant parts of the article, so it can't be copied or downloaded. Cut it again." The
+    sentence about the day's cut, below, is approved too, so the merge waits for no words.
     **Beside the other warnings.** Nearly every joined card is also over 750 words. The long
     card's warning tells a student to trim the card and choose what to read before a round,
     which makes no sense for a card that can't be saved. So on a student's joined card the
@@ -78,7 +78,7 @@ spec:
     in a day instead of 5, at $0.07 to $0.10 each, and would spend about $0.80. A new cut starts
     only while its whole $0.75 still fits in the account's $1.50, so no student can pass $1.50 a
     day, exactly as before. **No new limit is needed.** The report repeats the sum in a test.
-    **What the page says about it, a draft until the coach approves it,** under the warning on a
+    **What the page says about it, approved by the coach on 2026-12-27,** under the warning on a
     student's joined card: "This cut doesn't count as one of your cuts for the day." It promises
     no number, because the form's "cuts left today" also follows the dollars and can still go
     down.
@@ -152,8 +152,8 @@ spec:
         tests shown failing first, in the DynamoDB store and the fake.
     - id: ac6
       description: >-
-        The coach has approved the sentence about the day's cut, and has seen the page as a
-        student and as the coach (coach).
+        The coach has seen the page as a student and as the coach (coach). All its words were
+        approved on 2026-12-27.
 status:
   phase: Pending
 ---

@@ -107,6 +107,8 @@ spec:
     v1-e42-t22 or v1-e39-t40, which change the same record, service or pages. The next deploy to
     dev waits for this task, so that one deploy covers it and v1-e42-t22. ADR-0021 gets dated
     lines wherever it says who reads a cut, how long it is kept, and what the function may do.
+    **v1-e41-t45 is on dev before that deploy too** (the PM, 2026-12-27). The cut worker
+    installs from uv.lock, and until then its cards from PDFs can have split words.
   priority: 1
   constraints:
     packages:

@@ -322,7 +322,7 @@ pre-release (`v1.1.0-dev.7`).
    source; the CHANGELOG section is written, and its epic lists are whole and true; and `ci`'s push run
    on `main` for that commit passed (it waits for it). It builds the wheels with channel `stable`,
    checks their contents, rehearses `install_channel.sh`, and publishes a full GitHub release with the
-   wheels, `SHA256SUMS`, `build-info.json` and the section as notes.
+   wheels, `SHA256SUMS`, `build-info.json`, `constraints.txt` and the section as notes.
 5. **The install.** The coach's Mac runs a dev build as `debate-research`, which the weekly work can
    fall back on. The stable build goes beside it, in tool folders of its own, as
    `debate-research-stable`, which defaults to prod.
@@ -362,13 +362,21 @@ would have tagged, never the reverse. Hotfix claims are not checked.
 **What a pre-release contains.** The `debate_core` and `debate_cli` wheels (debate_cli pins
 debate_core to the same version), `SHA256SUMS`, and `build-info.json`: version, tag, channel,
 commit SHA, build time and workflow run id. The same values are stamped into the wheel, and
-`debate-research --version --json` reports them with the environment the build will run as.
+`debate-research --version --json` reports them with the environment the build will run as. Since
+`v1-e41-t43` it also has `constraints.txt`: every third-party package the command line needs, at the
+version in the commit's `uv.lock`.
 
 **Installing one.** `scripts/install_channel.sh <tag>` downloads the assets with `gh`, refuses
 anything not matching `SHA256SUMS`, and installs `debate-cli` and `debate-core` **by the file URLs of
 those verified wheels**, so no index can supply either name. Neither is registered on PyPI, and a
 `--find-links` install would let anyone who registers `debate-core` there take the install over,
-even at the exact pinned version. Third-party dependencies still come from PyPI. The result lives in
+even at the exact pinned version. Third-party dependencies still come from PyPI, at the versions in
+the build's `constraints.txt`: the ones the tests and the card evals ran on. A package that file does not
+hold is refused, and so is a build that lost the file. A build published before `v1-e41-t43` has none, so its
+packages come at their newest, and the script says so. **A newer library reaches the coach's Mac and the
+weekly run's image only by a change to `uv.lock`**, in a pull request with its tests. An `install_channel.sh`
+from before `v1-e41-t43` refuses a newer build ("SHA256SUMS verification failed"), because it does not
+download the file: use the script from a checkout that has the task. The result lives in
 uv's tool directory (`uv tool dir --bin`), outside every checkout and project `.venv`, and stays that
 build until another tag is installed. `debate-cli` requires the `debate-core` extras its composition
 root wires (`aws`, `docx`, `opencaselist`), so boto3, lxml, httpx and keyring arrive with it from

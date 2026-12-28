@@ -25,9 +25,10 @@
 #      is clean, on main, and equal to origin/main (ADR-0013);
 #   3. derives the base image's Python from packages/debate_core/pyproject.toml's requires-python,
 #      which has to allow exactly one Python minor;
-#   4. stages the build context: the release's wheels, SHA256SUMS and build-info.json, downloaded
-#      with `gh release download`, and scripts/install_channel.sh, which installs them in the image
-#      and verifies them there;
+#   4. stages the build context: the release's wheels, SHA256SUMS, build-info.json and
+#      constraints.txt, downloaded with `gh release download`, and scripts/install_channel.sh, which
+#      installs them in the image and verifies them there. constraints.txt holds the third-party
+#      versions of the build's uv.lock (v1-e41-t43); a build that lists it and lost it is refused;
 #   5. builds the linux/arm64 image from ops/caselist_run/Dockerfile, with provenance attestations
 #      off, so the digest pushed is the image's own manifest;
 #   6. checks it with ops/caselist_run/check_image.sh, offline: arm64, an unprivileged user, no
@@ -247,7 +248,7 @@ step "Downloading ${tag}'s wheels from ${RELEASE_REPOSITORY} into ${staging_dir}
 
 mkdir -p "${staging_dir}/assets"
 gh release download "${tag}" --repo "${RELEASE_REPOSITORY}" --dir "${staging_dir}/assets" \
-  --pattern '*.whl' --pattern SHA256SUMS --pattern build-info.json \
+  --pattern '*.whl' --pattern SHA256SUMS --pattern build-info.json --pattern constraints.txt \
   || fail "could not download the assets of ${tag} from ${RELEASE_REPOSITORY}. Is gh signed in (gh auth status), and is ${tag} published?"
 [ -f "${staging_dir}/assets/SHA256SUMS" ] || fail "${tag} has no SHA256SUMS; the image installs only verified wheels."
 cp "${INSTALLER}" "${staging_dir}/install_channel.sh"

@@ -14,7 +14,8 @@
 #      and debate_cli wheels, and refuse them if they are not exactly what should ship; then install
 #      them with scripts/install_channel.sh into a throwaway tool directory and refuse a build that
 #      cannot import every integration the CLI wires (v1-e01-t17).
-#   3. publish a GitHub *pre-release* for that tag with the wheels, SHA256SUMS and build-info.json.
+#   3. publish a GitHub *pre-release* for that tag with the wheels, SHA256SUMS, build-info.json
+#      and constraints.txt, the third-party versions of the commit's uv.lock (v1-e41-t43).
 #   4. ask validate-dev (v1-e01-t10) to validate the build: a dispatch of validate-dev.yml for this
 #      commit and tag, because a release created with GITHUB_TOKEN starts no workflow of its own.
 #   5. prune: delete the release (never the tag) of dev pre-releases beyond the newest 30.
@@ -178,11 +179,20 @@ jobs:
           VERSION: ${{ steps.claim.outputs.version }}
         run: python3 scripts/stamp_build.py check-wheels --version "$VERSION" --dist dist
 
+      - name: Write constraints.txt, the third-party versions of this commit's uv.lock
+        # v1-e41-t43. install_channel.sh holds the install to these versions, the ones the tests ran on.
+        # Every platform's markers stay, for a Mac and the weekly run's Linux image. --frozen: the lock as
+        # committed, which stamping the version has not changed.
+        if: steps.existing.outputs.published == 'false'
+        run: >-
+          uv export --package debate-cli --frozen --no-dev --no-emit-workspace --no-hashes --no-annotate
+          --no-header --format requirements.txt --output-file dist/constraints.txt > /dev/null
+
       - name: Write SHA256SUMS
         if: steps.existing.outputs.published == 'false'
         working-directory: dist
         run: |
-          sha256sum -- *.whl build-info.json > SHA256SUMS
+          sha256sum -- *.whl build-info.json constraints.txt > SHA256SUMS
           cat SHA256SUMS
 
       - name: Install the build as its users will and check it can import everything it wires
@@ -218,7 +228,7 @@ jobs:
           } > release-notes.md
           # --prerelease always: a dev build is never a full release (task spec, forbidden list).
           # --verify-tag: publish only under the tag the claim step pushed; never create one here.
-          gh release create "$TAG" dist/*.whl dist/SHA256SUMS dist/build-info.json \
+          gh release create "$TAG" dist/*.whl dist/SHA256SUMS dist/build-info.json dist/constraints.txt \
             --repo "$GITHUB_REPOSITORY" --prerelease --verify-tag \
             --title "debate-research ${TAG} (dev pre-release)" --notes-file release-notes.md
 

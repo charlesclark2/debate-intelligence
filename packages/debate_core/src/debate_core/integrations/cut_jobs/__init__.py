@@ -549,7 +549,7 @@ class DynamoDbCutJobStore:
             "ConditionExpression": "held_by = :job",
             "ExpressionAttributeValues": {":over": _moment(end.at), ":job": {"S": job.job_id}},
         }
-        settlement = settlement_of(end, job.sent_to)
+        settlement = settlement_of(end, job.sent_to, job.owner_role)
         settled = [
             {"Update": self._settled(key, settlement) | {"TableName": self._table}}
             for key in (
@@ -725,6 +725,8 @@ def _end_attributes(end: CutJobEnd) -> dict[str, Any]:
         written["passage_check"] = _passage_attribute(end.passage)
     if end.every_word_underlined is not None:
         written["every_word_underlined"] = {"BOOL": end.every_word_underlined}
+    if end.joins_distant_parts is not None:
+        written["joins_distant_parts"] = {"BOOL": end.joins_distant_parts}
     return written
 
 
@@ -811,6 +813,10 @@ def _job_of(item: _Item) -> CutJob:
         # A record older than v1-e42-t15 does not say.
         every_word_underlined=(
             bool(item["every_word_underlined"]["BOOL"]) if "every_word_underlined" in item else None
+        ),
+        # Nor does one older than v1-e42-t22 say this, which is never read as a no.
+        joins_distant_parts=(
+            bool(item["joins_distant_parts"]["BOOL"]) if "joins_distant_parts" in item else None
         ),
         sent_to=ModelCompany(sent_to) if sent_to is not None else None,
     )

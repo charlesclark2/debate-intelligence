@@ -132,6 +132,16 @@ all of them pass does it install into the real tool directory, the one the agent
 the checks. A build that fails in the rehearsal ends with `the installed debate-research was not
 touched`, and the agent keeps running the build it had.
 
+**The third-party packages are the tested ones** (`v1-e41-t43`). Both installs are held to the build's
+`constraints.txt`, the versions in its `uv.lock`, and the log says `Every third-party package is at the
+version of the build's uv.lock.` The other lines it can give:
+
+| Line | What it means |
+|---|---|
+| `This build lists no constraints.txt, so its third-party packages come at their newest, …` | The build is from before `v1-e41-t43`. It installs as it always did |
+| `SHA256SUMS lists constraints.txt, which is not in …` | The file was lost on the way. Nothing was installed; run the script again without `--dir` |
+| `the rehearsal installed …, which the build's uv.lock does not hold` | The build is wrong, not the Mac. The installed build was not touched; report it |
+
 **The real install is the build the rehearsal checked.** The real install does not resolve the
 third-party packages afresh. It is pinned to exactly the versions the rehearsal installed, and the
 log says `Pinning the real install to the N third-party distributions the rehearsal checked.` A

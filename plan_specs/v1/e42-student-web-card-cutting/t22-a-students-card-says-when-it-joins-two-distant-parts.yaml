@@ -155,7 +155,7 @@ spec:
         The coach has seen the page as a student and as the coach (coach). All its words were
         approved on 2026-12-27.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

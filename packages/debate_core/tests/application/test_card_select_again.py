@@ -160,7 +160,7 @@ async def test_a_gap_of_one_character_over_the_distance_is_asked_about_once(sele
     assert _asked(router) == ["card.select_again"]
     assert _paragraphs(selected) == [(3, 3)]
     assert _second(selected) is SecondSelection.KEPT
-    assert selected.characters_joined == 0
+    assert (selected.characters_joined, selected.joins_distant_parts) == (0, False)
     assert (selected.metadata.prompt_id, selected.metadata.prompt_version) == ("card.select", "1.1.0")
     assert _second_call(selected) == "card.select_again"
 
@@ -259,6 +259,7 @@ async def test_the_first_cut_is_kept_whole_otherwise(
     assert _second(selected) is became
     assert selected.selection == unasked.selection
     assert selected.characters_joined == unasked.characters_joined == AT_THE_DISTANCE + 5
+    assert selected.joins_distant_parts is unasked.joins_distant_parts is True
     assert _second_call(selected) is None
 
 

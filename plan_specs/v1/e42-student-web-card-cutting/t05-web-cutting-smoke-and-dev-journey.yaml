@@ -42,6 +42,11 @@ spec:
     and a worker that have v1-e42-t22 and v1-e42-t23. The coach opens the made-up student's cut,
     the student takes it off their list, and the coach still sees it. The same run is
     v1-e42-t23's operator check.
+    (PM amendment, 2026-12-28.) **The journey includes a card with a gap in its cite,** so it
+    runs on a tub and a worker that also have v1-e42-t26. The operator cuts from a link whose
+    page states no date or no author that can be confirmed, and checks the mark on the page, in
+    the copied text and in the Word file, and the coach's note of it. The record names the kind
+    of page only.
   priority: 2
   constraints:
     packages:

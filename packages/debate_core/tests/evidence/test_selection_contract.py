@@ -1111,7 +1111,10 @@ async def test_artifact_round_trips_through_its_stored_form(
 ) -> None:
     generated = await generated_selection(registry, loaded)
 
-    assert GeneratedCardSelection.model_validate_json(generated.model_dump_json()) == generated
+    stored = GeneratedCardSelection.model_validate_json(generated.model_dump_json())
+    # The stored form does not say whether the cut joins distant parts, and is not read as a no (v1-e42-t22).
+    assert (generated.joins_distant_parts, stored.joins_distant_parts) == (False, None)
+    assert stored == generated.model_copy(update={"joins_distant_parts": None})
     assert isinstance(generated.metadata, SourcedArtifactMetadata)
 
 

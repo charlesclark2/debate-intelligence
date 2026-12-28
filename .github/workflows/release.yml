@@ -19,12 +19,13 @@
 #   build    stamps the checkout for channel stable (scripts/stamp_build.py, as dev-prerelease.yml
 #            does for dev), builds the debate_core and debate_cli wheels with `uv build`, refuses them
 #            with check-wheels unless they are exactly the two at the tag's version with nothing that
-#            must not ship, writes SHA256SUMS, rehearses the install with scripts/install_channel.sh
+#            must not ship, writes constraints.txt (the third-party versions of the commit's uv.lock,
+#            v1-e41-t43) and SHA256SUMS, rehearses the install with scripts/install_channel.sh
 #            (which checks `debate-research --version` reports this version and channel stable), and
 #            takes the release notes from CHANGELOG.md.
 #   publish  creates the GitHub Release for the tag, a full release and never a pre-release, with
-#            the wheels, SHA256SUMS, build-info.json and the notes: the assets install_channel.sh
-#            downloads. Never PyPI: neither name is registered there (install_channel.sh says why).
+#            the wheels, SHA256SUMS, build-info.json, constraints.txt and the notes: the assets
+#            install_channel.sh downloads. Never PyPI: neither name is registered there (install_channel.sh says why).
 #
 # THE FULL TEST SUITE, REUSED. A push to main runs ci.yml over the whole default selection, on
 # exactly the merge commit this tag names (working agreement 10), and validate-dev ran the offline
@@ -156,10 +157,18 @@ jobs:
       - name: Refuse wheels that are not exactly what should ship
         run: python3 scripts/stamp_build.py check-wheels --version "$VERSION" --dist dist
 
+      - name: Write constraints.txt, the third-party versions of this commit's uv.lock
+        # v1-e41-t43. install_channel.sh holds the install to these versions, the ones the tests ran on.
+        # Every platform's markers stay, for a Mac and the weekly run's Linux image. --frozen: the lock as
+        # committed, which stamping the version has not changed.
+        run: >-
+          uv export --package debate-cli --frozen --no-dev --no-emit-workspace --no-hashes --no-annotate
+          --no-header --format requirements.txt --output-file dist/constraints.txt > /dev/null
+
       - name: Write SHA256SUMS
         working-directory: dist
         run: |
-          sha256sum -- *.whl build-info.json > SHA256SUMS
+          sha256sum -- *.whl build-info.json constraints.txt > SHA256SUMS
           cat SHA256SUMS
 
       - name: Install the build as its users will and check it reports this version and channel stable
@@ -179,6 +188,7 @@ jobs:
             dist/*.whl
             dist/SHA256SUMS
             dist/build-info.json
+            dist/constraints.txt
             release-notes.md
           if-no-files-found: error
 
@@ -220,7 +230,7 @@ jobs:
         # --verify-tag: publish only under the tag that was pushed; never create one here. GitHub marks
         # the highest version Latest by itself.
         run: |
-          gh release create "$TAG" release/dist/*.whl release/dist/SHA256SUMS release/dist/build-info.json \
+          gh release create "$TAG" release/dist/*.whl release/dist/SHA256SUMS release/dist/build-info.json release/dist/constraints.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "debate-research ${TAG}" --notes-file release/release-notes.md
 

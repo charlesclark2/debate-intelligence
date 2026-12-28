@@ -419,9 +419,18 @@ conflict. The branch is not synced.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted as a partial merge, read at `ed79ab7`. ac2 is met. The Goal stays InProgress with only ac5's second half open: the coach's look at these pages on the dev tub.
+
+* **All 24 pictures were looked at,** at both widths. They match direction C. Fields and buttons have room, the chosen card type is marked by more than its color, four warnings read as four, and the dates stay on one line.
+* **`pages.py`, ruled right.** The brief kept the cut templates as they were, and asked for the rest in stylesheets. This one line is outside that, and it is needed: without a `viewBox` a stylesheet can only cut the code. The code drawn is the same, module for module, checked by the PM. It adds no inline style. The change stays this one line.
+* **Nothing else on a page changed.** No template, script, word or security policy did. A card's own rules are untouched, and the copy and download tests pass unedited.
+* **`ci.yml` is as ruled:** the two lines, their test and two comments. It joins #1216's change to the same file without a conflict.
+* **Joined with dev at `422562d`,** which holds `v1-e42-t19`. That task's new sentence shows on the finished-cut page, and its browser test passes with this look. `v1-e42-t11` has changed only its spec and report so far, and its brief names no template or stylesheet of the tub.
+* **Tests on the joined code, in the PM's container:** 2,708 fast tests passed: the tub's, the specs', the docs' and those that name `ci.yml`. Of 47 browser tests, 44 passed. The three that failed are `test_search_filter_page_open_and_copy_a_card_by_keyboard`, which failed there on dev's own code in the first part's review too, and pass on the coach's Mac.
+* **Left to the pull request's CI, which must be green before the merge:** the whole selection, because `ci.yml` changed.
+* **The message of `affected_tests.py`** that is now a little wrong is a small follow-up, not this task's.

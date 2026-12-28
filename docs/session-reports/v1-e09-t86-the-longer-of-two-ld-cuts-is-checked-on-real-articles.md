@@ -272,9 +272,13 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete, at f971d3b. The task closes at its proposal by the PM's ruling, with nothing built, recorded or read by the coach. The longer cut on LD stays **untested on real articles**. It did not fail, and "Succeeded" does not mean that it passed.
+
+Checked by the PM: the branch changes only this report and the task's own spec. The ruling, the reasons and the two corrected facts are as given. No need, title, link or text of an article is in them. The document and spec tests are repeated when the pull request is opened, and CI must be green.
+
+**The count of long articles was made by the session and not repeated by the PM.** With `v1-e42-t11`'s sums it says this about the version prod runs now. For a sentence, 2 of 43 articles (5%) are always refused, and 6 more (14%) are refused if the first answer needs a repair. 9 of all 50 answers needed one, and 3 of the 8 on the long articles did. So about 7 to 10 of every 100 cuts from articles like these would end with no card, and about 4 or 5 from a link. The counts are small, and students' articles may be shorter.

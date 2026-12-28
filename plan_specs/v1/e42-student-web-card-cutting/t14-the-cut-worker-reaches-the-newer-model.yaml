@@ -88,6 +88,13 @@ spec:
     adapter, the job store, the deploy script and its tests, the worker's packaging, and the
     page on model spend. The key check is an option on the deploy script. It answers with one of
     four fixed words, makes no billed call and touches no job.
+    (PM note, 2026-12-28.) **Dev's apply is done.** The PM read the whole plan first: 1 to add,
+    2 to change, 0 to destroy. It made the key's empty place, let the worker read that one
+    parameter, and gave the worker its name. Nothing else on the worker changed, and cutting
+    stayed off. **No key is made or stored,** and none is needed while every route is Bedrock's.
+    **Still open in ac5:** in dev, the key and its limits, and the check from the worker, which
+    wait until a route is to be Anthropic's; in prod, the apply too, which goes in one plan with
+    v1-e42-t09's and v1-e42-t23's. The record is in docs/runbooks/cut-worker.md.
   priority: 2
   constraints:
     packages:

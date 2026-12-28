@@ -56,6 +56,11 @@ spec:
     of v1-e42-t22, v1-e42-t23 and v1-e42-t26, and adds v1-e42-t26 to the runbook's list of what
     must be deployed. **It runs after v1-e42-t23 and v1-e42-t26 merge, and before the one dev
     deploy that follows them,** so that the journey runs on a worker that writes the line.
+    (PM amendment, 2026-12-28.) **The follow-up session runs after v1-e42-t27 too,** because
+    that task changes the page of a card with a gap. In the journey the operator checks that
+    such a card can't be copied or downloaded, fills in the missing part, and then checks the
+    cite and its note on the page, in the copied text and in the Word file, and the coach's note
+    of it.
   priority: 2
   constraints:
     packages:
@@ -69,6 +74,7 @@ spec:
       - packages/debate_core/tests
       - debate_workers
       - packages/debate_workers/tests
+      - packages/debate_api/tests
     forbidden:
       - "A stored TOTP seed"
       - "Smoke checks in PR CI"

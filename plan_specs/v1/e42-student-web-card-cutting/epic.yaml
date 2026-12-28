@@ -356,6 +356,7 @@ spec:
       - ext-v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid
       - ext-v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
       - t26
+      - t27
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t06-pilot-extension-for-web-cutting reports phase Succeeded
@@ -863,5 +864,46 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
+    - id: t27
+      kind: Task
+      name: 'A cite''s missing parts are filled in before a card can be saved'
+      description: >-
+        A web card whose cite has a gap can't be copied or downloaded until the person who cut
+        it has filled in each missing part, or said that the article gives none. The cite says
+        which parts were added by hand.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved.yaml
+        goalRef: v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved
+      dependsOn:
+      - t26
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved
+    - id: t28
+      kind: Task
+      name: 'The Coach page lists what was cut by debater'
+      description: >-
+        The Coach page becomes a landing page. What debaters cut starts with a list of debaters
+        and what each cut and spent in the last 30 days, then one debater's cuts, then the cut.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t28-the-coach-page-lists-cuts-by-debater.yaml
+        goalRef: v1-e42-t28-the-coach-page-lists-cuts-by-debater
+      dependsOn:
+      - t26
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t28-the-coach-page-lists-cuts-by-debater reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t28-the-coach-page-lists-cuts-by-debater
 status:
   phase: Pending

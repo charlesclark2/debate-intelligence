@@ -679,8 +679,9 @@ cutting_access_apply() (
 
 ### Dev: applied on 2026-12-26
 
-`Plan: 1 to add, 4 to change, 0 to destroy.`, as [recorded below](#what-to-record). There is nothing to do again: a plan in
-dev now holds [the Anthropic key's three changes](#the-anthropic-key-v1-e42-t14) and no more.
+`Plan: 1 to add, 4 to change, 0 to destroy.`, as [recorded below](#what-to-record). There is nothing to do again.
+[The Anthropic key's three changes](#the-anthropic-key-v1-e42-t14) were applied in dev on 2026-12-28, so this section's plan
+block has nothing left to plan there.
 
 ### The read-back: one read allowed, one refused
 
@@ -851,9 +852,8 @@ ninety_days_apply() (
 order](#the-order-of-the-deploys)). Sign in to `https://tub.dev.wfbdebate.com/cut` as the coach. Above the form it says that your
 coach can see everything you cut here. If it doesn't, stop: the old tub is still live, and it still deletes.
 
-**Then the Anthropic key's apply in dev must be done** ([its section](#dev-the-plan)). If it is not, its three changes are in this
-plan too, and the block refuses all five. It should have been done before the tub, because it adds something. It can no longer
-be made alone from the newest `dev`: make it from `f1cdbc8`, the last `dev` commit without this task, and tell the PM first.
+**The Anthropic key's apply in dev is done,** on 2026-12-28 ([the record](#what-to-record)), so this plan holds the 90 days'
+two changes and no more. If the block shows the key's three changes too, stop and tell the PM.
 
 **Operator command** (expected runtime ~1 min; changes nothing)
 Where: `$WT`, not on a Wednesday
@@ -935,6 +935,9 @@ before a worker is deployed whose routing file names Anthropic. Without the key,
 "Card cutting is not set up right now", at $0.
 
 ### Dev: the plan
+
+**Done in dev on 2026-12-28, and so is the apply below** ([the record](#what-to-record)). Do neither again. What is left in dev
+is [the limits, then the key](#dev-the-limits-then-the-key), and only when a route is to be Anthropic's.
 
 In a new terminal, paste [the two functions](#the-two-functions) first. `WT` is the up-to-date checkout of `dev` that applies
 dev, with its `owner.auto.tfvars`.
@@ -1582,6 +1585,16 @@ it is one plan. From that day the policy's version 1.30 holds in that environmen
 **Prod is not applied yet.** The promotion of 2026-12-26 carries `v1-e42-t09`, and the apply is done before prod's
 worker is deployed for `v1-e42-t11`, in [one plan with the Anthropic key's and the 90 days](#prod-the-plan-and-the-apply), from a
 `main` that holds `v1-e42-t23`.
+
+**`v1-e42-t14`, dev, 2026-12-28,** the plan and the apply, from `75ffa30b`. The PM read the full plan before the apply.
+
+| What | Outcome |
+|---|---|
+| Plan | `Plan: 1 to add, 2 to change, 0 to destroy.`, the three changes expected and no other |
+| Apply | `1 added, 2 changed, 0 destroyed`, and the saved plan deleted |
+| The key | Not made. The parameter holds Terraform's placeholder, and every route is Bedrock's |
+| Cutting | Not turned on |
+| Not done yet | The limits, the key, its check from the worker and the count of `ok` lines, which wait for a route that is Anthropic's |
 
 **`v1-e42-t04`, dev, 2026-12-26.** The PM read the full plan before the apply.
 

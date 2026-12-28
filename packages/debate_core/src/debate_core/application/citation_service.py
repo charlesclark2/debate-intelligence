@@ -39,8 +39,13 @@ source, the first found. One exception: the authors a page's own author tag name
 (`leading_authors`, `v1-e09-t41`) win over its JSON-LD, and lose only to Crossref. A field with no
 candidate is `missing`. The publication date is chosen at the finest precision any source states
 (`v1-e06-t13`): a day from any source, by that precedence, before a Crossref year or month, which is
-taken only when no source states a day. So no cite that had a day loses it, and no year or month is
-ever completed to one.
+taken only when no source states a day. No year or month is ever completed to a day. When the page's metadata
+states a year or a month alone, and the page prints it, a guessed day gives way to it (`v1-e09-t72`).
+
+**The day a page prints beside its title** (`v1-e09-t72`) is then set against the date that won. It is the
+cite's, verified, when no source gave one that verifies and nothing the page states disagrees. When two dates
+disagree, nothing is verified (:mod:`~debate_core.application.printed_dates`). Never a paper's copy on arXiv,
+a revised entry, or a date from Crossref.
 
 **A revised encyclopedia entry** (`v1-e09-t82`) is dated by the substantive revision it states beside its
 first publication, over every other date, Crossref's included: the text a card quotes is the revision's (the
@@ -48,8 +53,10 @@ coach's ruling of 2026-12-27).
 
 **The page's own author line** (`v1-e09-t59`), "By ..." or "Authors: ..." under the article's title, is then
 set against the authors that won. When the two share nobody, the metadata named somebody else, such as the
-journal's editor, and the line's names are the cite's, unverified
-(:mod:`~debate_core.application.credited_authors`). Crossref's authors and arXiv's are never set against it.
+journal's editor, and the line's names are the cite's, unverified. When the metadata names nobody, or no
+person, the line's names are verified, and so are names in links to their writers' own pages; a line that
+names more than the metadata wins whole (`v1-e09-t72`, :mod:`~debate_core.application.credited_authors`).
+Crossref's authors and arXiv's are never set against it.
 
 **A site's account** (`v1-e09-t64`), "admin" or a login, that stands where the page names its author is then
 left out with its credentials. Its place goes to whoever else the page names, never to the site
@@ -169,6 +176,7 @@ from debate_core.application.cite_choice import (
 from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK, without_gaps
 from debate_core.application.credited_authors import (
     ISSUER_NOTE,
+    PrintedAuthors,
     account_note,
     credit_the_author_line,
     credit_the_issuer,
@@ -180,6 +188,7 @@ from debate_core.application.ports.cite_pages import CitePages, CitePageUnavaila
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
 from debate_core.application.ports.page_metadata import PageMetadataReader
 from debate_core.application.ports.persistence import ArticleRepository
+from debate_core.application.printed_dates import credit_the_printed_day
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
 from debate_core.domain import Article, Card, Citation, CitationField, ProvenanceMode, SourceSnapshot
 from debate_core.domain.citation import CITATION_FIELD_NAMES
@@ -187,7 +196,12 @@ from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.provenance import GeneratedArtifactMetadata
 from debate_core.evidence.edits import EditKind
 from debate_core.retrieval.arxiv_abstract import ArxivLink, arxiv_link, read_arxiv_abstract
-from debate_core.retrieval.author_line import AuthorLine, labelled_editors, read_author_line
+from debate_core.retrieval.author_line import (
+    is_a_book_review,
+    labelled_editors,
+    labelled_otherwise,
+    read_author_line,
+)
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_notes import names_in_full
 from debate_core.retrieval.citation_harvest import (
@@ -202,6 +216,7 @@ from debate_core.retrieval.citation_harvest import (
     parse_stated_date,
 )
 from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, cite_regions
+from debate_core.retrieval.linked_names import read_linked_names
 from debate_core.retrieval.own_statement import Issuer, is_a_statement, issuer_of, shows_a_writer, signers
 
 __all__ = [
@@ -333,12 +348,18 @@ def resolve_citation(
     """
     deposit = _deposit_candidates(work)
     verifies = provenance_mode is ProvenanceMode.PUBLISHER_RETRIEVED
-    published_at = _chosen((*deposit.published_at, *candidates.published_at), verifies)
-    precision = DatePrecision.DAY
+    days = (*deposit.published_at, *candidates.published_at)
+    if candidates.period is not None:
+        days = tuple(day for day in days if day.source is not _HEURISTIC)
+    published_at, precision = _chosen(days, verifies), DatePrecision.DAY
     if not published_at and (partial := _deposit_partial_date(work)) is not None:
         published_at, precision = _chosen((partial[0],), verifies), partial[1]
-    if not published_at and candidates.published_months:
-        published_at, precision = _chosen(candidates.published_months, verifies), DatePrecision.MONTH
+    if not published_at and candidates.period is not None:
+        published_at, precision = _chosen((candidates.period,), verifies), candidates.period_precision
+    unprinted = candidates.unprinted_months
+    months = tuple(month for month in candidates.published_months if month.value not in unprinted)
+    if not published_at and months:
+        published_at, precision = _chosen(months, verifies), DatePrecision.MONTH
     if candidates.revision is not None:
         published_at, precision = _chosen((candidates.revision,), verifies), candidates.revision_precision
     people = (*deposit.authors, *(candidates.leading_authors or candidates.authors))
@@ -369,7 +390,7 @@ def resolve_citation(
     )
 
 
-_SITE_SEPARATOR: Final = re.compile(r"\s*[|·]\s*|\s+[-–—]\s+")
+_SITE_SEPARATOR: Final = re.compile(r"\s*[|·•]\s*|\s+[-–—]\s+")
 
 
 def without_the_sites_name(title: str, publication: str) -> str:
@@ -604,6 +625,7 @@ class CitationService:
             )
         mode = snapshot.provenance_mode
         page_warning: str | None = None
+        paper: ArxivLink | None = None
         abstract: CitationCandidates | None = None
         dois = tuple(filter(None, [article.identifiers.doi]))
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
@@ -634,11 +656,15 @@ class CitationService:
         author_note: str | None = None
         accounts = candidates.without_accounts
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
-            page = _PageAuthors.read(source, citation)
+            page = _PageAuthors.read(source, citation, candidates)
+            if paper is None and candidates.revision is None:
+                citation = credit_the_printed_day(
+                    citation, candidates.printed_day, snapshot.retrieved_at.astimezone(UTC).date()
+                )
             if abstract is None:
-                citation = credit_the_author_line(citation, page.line, page.editors)
+                citation = credit_the_author_line(citation, page.printed)
             if accounts is not None:
-                citation = leave_out_the_accounts(citation, accounts, page.line)
+                citation = leave_out_the_accounts(citation, accounts, page.printed)
                 candidates = replace(
                     candidates,
                     authors=accounts.authors,
@@ -806,36 +832,47 @@ class _PageAuthors:
 
     source: LoadedSnapshot
     facts: PageFacts | None
-    line: AuthorLine | None = None
-    editors: tuple[str, ...] = ()
+    printed: PrintedAuthors = PrintedAuthors()
     signers: tuple[str, ...] = ()
     """Who signs the statement the page is, by its title; nobody for any other page."""
 
     @classmethod
-    def read(cls, source: LoadedSnapshot, citation: Citation) -> _PageAuthors:
+    def read(cls, source: LoadedSnapshot, citation: Citation, candidates: CitationCandidates) -> _PageAuthors:
         facts = page_facts(source.raw_bytes, content_type=source.snapshot.content_type)
-        if facts is None:
+        if facts is None or facts.places is None:
             return cls(source, None)
         title, publication = citation.title.value, citation.publication.value
-        bodies = [publication] if publication is not None else []
+        bodies = [*candidates.not_people, *([publication] if publication is not None else [])]
         if citation.authors_are_organizations:
             bodies += citation.authors.value or ()
         statement = is_a_statement(title) or issuer_of(facts, title, publication) is not None
+        line = read_author_line(facts.own_lines, title, bodies=bodies, places=facts.places)
+        linked = None
+        if line is None or not line.names:
+            linked = read_linked_names(facts.places, _retrieved_url(source.snapshot))
+        elif is_a_book_review(facts.headings_and_links, facts.json_ld, line.names):
+            line = replace(line, doubt=line.doubt or "the page is a review of a book")
+        printed = PrintedAuthors.of(
+            candidates,
+            line,
+            linked,
+            editors=labelled_editors(facts.own_lines),
+            otherwise=labelled_otherwise(facts.own_lines),
+        )
         return cls(
             source,
             facts,
-            line=read_author_line(facts.own_lines, title, bodies=bodies),
-            editors=labelled_editors(facts.own_lines),
+            printed,
             signers=signers([line.text for line in facts.own_lines]) if statement else (),
         )
 
     @property
     def names(self) -> tuple[str, ...]:
-        return self.line.names if self.line is not None else ()
+        return self.printed.line.names if self.printed.line is not None else ()
 
     def issuer(self, citation: Citation) -> Issuer | None:
         """The organization whose own statement the page is, when nothing on it shows a writer."""
-        if self.facts is None or self.line is not None:
+        if self.facts is None or self.printed.line is not None:
             return None
         text = self.source.normalized
         closing = [
@@ -873,7 +910,10 @@ def _cited_from(abstract: CitationCandidates, page: CitationCandidates) -> Citat
         publication=abstract.publication,
         published_at=abstract.published_at,
         published_months=(),
+        unprinted_months=(),
         revision=None,
+        period=None,
+        printed_day=None,
         dois=(),
         without_accounts=None,
     )

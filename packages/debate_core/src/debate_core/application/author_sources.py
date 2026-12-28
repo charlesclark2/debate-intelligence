@@ -42,11 +42,11 @@ from debate_core.retrieval.author_notes import (
     names_in_full,
     on_the_same_site,
     read_page,
-    same_person,
     under_the_title,
 )
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, CiteRegion, RegionKind
+from debate_core.retrieval.person_names import same_person
 
 __all__ = [
     "LINKED_PAGES_SECONDS",

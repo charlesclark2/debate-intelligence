@@ -33,8 +33,8 @@ spec:
     **Recorded.** Who stopped or gave back cutting, for which account and when, without a
     sentence, title or username. **The words are the coach's to approve** before the merge, what
     the student reads among them.
-    **When.** After v1-e42-t23. No student's access waits for it. Not beside v1-e42-t18 or
-    v1-e42-t21, which change the same files. No proposal is needed.
+    **When.** After v1-e42-t23. No student's access waits for it. Not beside v1-e42-t18,
+    v1-e42-t21, v1-e42-t27 or v1-e42-t28, which change the same files. No proposal is needed.
   priority: 2
   constraints:
     packages:

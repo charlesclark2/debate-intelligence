@@ -18,6 +18,10 @@ which stands in the `<title>`, in brackets after the entry's own title: "Low Wat
 **The title's name is verified when the header or the copyright line gives the same one**, a leading "The"
 and case aside. Alone it is a guess. So is a name only the header or the copyright line gives, and that one is
 read only when it calls itself an encyclopedia: elsewhere such a line says "Home", or names a company.
+
+**Any other site's name** (:func:`read_name_after_the_title`, `v1-e09-t72`) stands last in the `<title>`,
+after a bar, a dot or a spaced dash: "Low Water | Harbor News". The same two lines verify it, and alone it is
+a guess: on many pages it is the platform's name and not the journal's. Only the last such name counts.
 """
 
 from __future__ import annotations

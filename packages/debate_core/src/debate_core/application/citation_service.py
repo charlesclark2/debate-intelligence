@@ -386,7 +386,7 @@ def resolve_citation(
     )
 
 
-_SITE_SEPARATOR: Final = re.compile(r"\s*[|·]\s*|\s+[-–—]\s+")
+_SITE_SEPARATOR: Final = re.compile(r"\s*[|·•]\s*|\s+[-–—]\s+")
 
 
 def without_the_sites_name(title: str, publication: str) -> str:

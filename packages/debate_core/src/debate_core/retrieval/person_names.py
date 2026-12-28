@@ -177,7 +177,7 @@ def looks_like_a_persons_name(name: str) -> bool:
     ends_in_letters = words[-1].isupper() and len(bare[-1]) <= 3 and not name.isupper()
     return not (
         ends_in_letters
-        or any(character.isdigit() or character in ":!?" for character in name)
+        or any(character.isdigit() or character in ":!?/" for character in name)
         or _holds_nobody(name)
         or bare[-1] in _MONTHS_LAST
         or bare[0] in _NO_FIRST_NAME

@@ -52,6 +52,9 @@ source in the order of the lists below. The same value from the same source is l
   from an explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
   `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim when they
   name one of the page's authors in full.
+* **The site's name after the title** (`v1-e09-t72`), "Silt Rises | Harbor News", is the publication of a page
+whose
+  metadata names none, by the same rule as an encyclopedia's.
 * **What an encyclopedia's entry shows of itself** (`v1-e09-t82`). A page whose metadata names no
   publication may name it in its `<title>` and in its own header or copyright line: `byline`, the page's own
   visible statement, when the title and one of the others agree, else `heuristic`
@@ -647,6 +650,9 @@ _OF_ITS_PUBLICATION: Final = re.compile(
 _OF_ITS_CHANGE: Final = re.compile(r"modif|updat|lastdate|revis")
 _PERIOD_LINE_CHARS: Final = 250
 _COPYRIGHT: Final = re.compile(r"copyright|\u00a9|\(c\)", re.IGNORECASE)
+_IN_AN_APP: Final = ("!", "/")
+"""How the marker on an address begins when it says which page an app shows. Any other marks a place on the
+page, or names the page's typed data ("#webpage"), and is no part of a cite's address (`v1-e09-t72`)."""
 _META_URL: Final = ("citation_public_url", "citation_abstract_html_url")
 _META_DOI: Final = (
     "citation_doi",
@@ -801,6 +807,8 @@ class _Page:
                     and parts.netloc
                     and not any(c.isspace() for c in resolved)
                 ):
+                    if not parts.fragment.startswith(_IN_AN_APP):
+                        resolved = resolved.partition("#")[0]
                     found.append(Harvested(resolved, source, value.strip()))
         return tuple(found)
 
@@ -905,13 +913,16 @@ class _Page:
     def own_publication(self, found: CitationCandidates) -> tuple[Harvested[str], ...]:
         """The publication the page names in its title, header or copyright line alone
         (:mod:`~debate_core.retrieval.own_publication`)."""
+        title_element = next((title.value for title in self.title_element()), "")
+        authors = {natural_order(name) for candidate in found.authors for name in candidate.value}
         stated = read_own_publication(
-            self.root,
-            next((title.value for title in self.title_element()), ""),
-            [title.value for title in found.title],
-            url=self._url,
-            authors={natural_order(name) for candidate in found.authors for name in candidate.value},
+            self.root, title_element, [title.value for title in found.title], url=self._url, authors=authors
         )
+        if stated is None or not stated.confirmed:
+            after = read_name_after_the_title(
+                self.root, title_element, self._titles, url=self._url, authors=authors
+            )
+            stated = after or stated
         if stated is None:
             return ()
         return (Harvested(stated.name, _BYLINE if stated.confirmed else _HEURISTIC, stated.text),)

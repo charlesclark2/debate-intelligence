@@ -284,8 +284,8 @@ class CutJobEnd:
     cite_gaps: tuple[str, ...] = ()
     """The parts of the card's cite nobody could confirm, by field name and in cite order (`v1-e42-t26`)."""
     stopped_by: CutFailure | None = None
-    """What stopped the job once it had the card with a gap that it gives (`v1-e42-t26`), for the day's count
-    of declined cuts. No record holds it: the job is DONE."""
+    """What stopped the job once it had a card with a gap (`v1-e42-t26`), for the day's count of declined
+    cuts. No record holds it: the job is DONE, or could not keep that card."""
     anthropic_cost: CutCost | None = None
     """The part of `cost` that Anthropic bills, which is on no AWS bill (`v1-e42-t14`). None from an end that
     no worker wrote, whose whole cost is the company's the job was to go to."""

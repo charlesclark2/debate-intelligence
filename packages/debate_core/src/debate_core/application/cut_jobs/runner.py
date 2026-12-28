@@ -172,7 +172,6 @@ class _Files:
     every_word_underlined: bool
     joins_distant_parts: bool | None
     cite_gaps: tuple[str, ...]
-    stopped_by: CutFailure | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,6 +258,8 @@ class _Attempt:
         """What the pipeline has cost: nothing, until it has been opened."""
         self._anthropic_cost = NO_COST
         """The part of it Anthropic bills."""
+        self._stopped_after_a_card: CutFailure | None = None
+        """What stopped the job once it had a card with a gap. It counts even when that card can't be kept."""
 
     async def ended(self) -> CutJobEnd:
         failure: CutFailure | None
@@ -299,7 +300,7 @@ class _Attempt:
             every_word_underlined=files.every_word_underlined if files else None,
             joins_distant_parts=files.joins_distant_parts if files else None,
             cite_gaps=files.cite_gaps if files else (),
-            stopped_by=files.stopped_by if files else None,
+            stopped_by=self._stopped_after_a_card,
             anthropic_cost=self._anthropic_cost,
         )
 
@@ -354,16 +355,15 @@ class _Attempt:
         if unfinished is None:
             return stopped_by or self._why_no_card(report, articles)
         if stopped_by is not None:
+            self._stopped_after_a_card = stopped_by
             logger.info(
                 "cut job %s was stopped, %s, after a card with a gap in its cite",
                 job.job_id,
                 stopped_by.value,
             )
-        return await self._files(pipeline, unfinished, stopped_by=stopped_by)
+        return await self._files(pipeline, unfinished)
 
-    async def _files(
-        self, pipeline: CutPipeline, result: CutResult, *, stopped_by: CutFailure | None = None
-    ) -> _Files:
+    async def _files(self, pipeline: CutPipeline, result: CutResult) -> _Files:
         """What is kept of the card the job gives. A gap's value is in none of it."""
         gaps = _cite_gaps_of(result)
         card = result.card.evolve(citation=without_gaps(result.card.citation, gaps)) if gaps else result.card
@@ -380,7 +380,6 @@ class _Attempt:
             every_word_underlined=card_underlines_every_word(card),
             joins_distant_parts=result.joins_distant_parts,
             cite_gaps=gaps,
-            stopped_by=stopped_by,
         )
 
     def _stopped_by(self, report: BatchReport, articles: WatchedArticles) -> CutFailure | None:

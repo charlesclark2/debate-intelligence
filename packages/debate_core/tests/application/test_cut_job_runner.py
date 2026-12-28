@@ -816,6 +816,18 @@ async def test_a_cut_job_that_breaks_after_a_card_with_a_gap_still_ends_as_our_o
     assert (job.failure, job.cite_gaps, broken.results.manifests) == (CutFailure.INTERNAL_ERROR, (), {})
 
 
+async def test_a_declined_cut_job_whose_card_with_a_gap_cannot_be_kept_still_counts_as_declined() -> None:
+    stage = Stage(
+        {"a": VERIFYING, "b": VERIFYING}, unconfirmed=[("published_at",)], **refusing_the_second(DECLINED)
+    )
+    stage.results.failing.add("write")
+
+    job = await stage.run()
+
+    assert (job.failure, job.cite_gaps) == (CutFailure.INTERNAL_ERROR, ())
+    assert stage.jobs.team_day(DAY)[0].declined == 1
+
+
 async def test_a_cut_job_on_an_unknown_topic_asks_nobody_anything() -> None:
     stage = Stage()
 

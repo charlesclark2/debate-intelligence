@@ -171,7 +171,7 @@ spec:
         A cite's address carries no page marker, and two authors in one string of a PDF's
         properties are two authors, by tests shown failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

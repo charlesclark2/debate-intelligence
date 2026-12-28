@@ -1,0 +1,218 @@
+# TASK v1-e42-t23-the-coach-sees-every-students-web-cut - The coach sees every student's web cut for 90 days
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t23-the-coach-sees-every-students-web-cut
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The coach sees every student's web cut for 90 days"
+spec:
+  # Filed by the PM, 2026-12-27, from the proposal the coach approved that day. No further proposal.
+  description: >-
+    **The coach's decision, 2026-12-27.** Before any debater cuts, the coach can see every
+    student's web cut, by name, for 90 days, even after the student takes it off their own list.
+    The purpose is to find offensive or unsafe use, to stop an account, and to check the quality
+    of cards. The coach approved the proposal and every word below that day. No student has
+    cutting yet, so nobody was promised something else.
+    **Nothing says it before it is true.** The new words, policy 1.30 and the guides land in
+    this task's own pull request, together with the code, and not before. The policy says that
+    version 1.30's rule and its 90 days hold in an environment from the day the tub with this
+    task is deployed there, and that 7 days and one reader hold until then. The website's page
+    on students and AI stays a draft.
+    **One record, two readers.** No second copy is made, so nothing can get out of step. A cut's
+    record and its files are kept 90 days from the request. A student's own pages answer for 7
+    days, exactly as today. The record gains the student's username, written by the tub when the
+    cut is asked for, and the time the student removed it. **A student's delete becomes a
+    removal from the list:** it erases nothing, and from then on every student page treats the
+    cut as not there. A running cut still can't be removed. The coach's reads are methods of
+    their own, and the ones that serve a student don't change whom they serve.
+    **The coach's page.** Under Coach, a list of students' cuts from the last 90 days, newest
+    first, and a page for one cut: the student, the time, the sentence, any link, the article,
+    and the card or why there was none. It marks a joined card from the yes or no that
+    v1-e42-t22 records, and shows no mark where the record has no answer. It marks a cut the
+    student removed. It is read only: no copy and no download there. It lists students' cuts and
+    not a coach's. The day's tally already names that day's accounts, so the session reads those
+    and then each account's cuts, with no scan and no new index.
+    **Opening is recorded first.** Each time a coach opens the list or a cut, the audit log gets
+    the coach's account and the job, before the page is sent. If it can't be recorded, the page
+    isn't sent. No sentence, link, title, card text or username goes into the audit or a log.
+    **What erases a cut sooner.** `tub users remove` still erases a student's cuts, from the
+    coach's page too, and its guide says so. A parent can still have everything erased that way.
+    **AWS, two changes in one plan for each environment.** The result files expire after 90 days
+    and not 7. The tub's function loses its permission to delete a job and its files, because no
+    page deletes one now. If the session finds another use of that permission, it says so and
+    leaves it. The plan is applied on the day the new tub is deployed and after it, since the
+    old tub still deletes. The operator applies it, and the PM reads the plan first.
+    **An older worker must read the new record,** because the tub is deployed first. The PM read
+    the code and expects that it ignores what it doesn't know. A test shows it.
+    **The words on Cut a card, approved.** Above the form, every time: "Your coach can see
+    everything you cut here: your sentence, your link and the card. Your coach can see it for 90
+    days, even if you take it off your list. Use this for debate work only." Below the form, in
+    place of the last line there: "If a card looks wrong, tell your coach." Over the recent
+    cuts: "Each one stays on your list for 7 days."
+    **The words on a cut's page, approved.** In place of the line that ends "This site shows it
+    only to you": "Your coach can see this cut. Other students can't. If something here looks
+    wrong, tell your coach." In place of Delete this cut, with a button that says "Remove from
+    my list": "This takes the cut off your list, and you won't be able to open it again. Your
+    coach can still see it until 90 days after you asked for it. It doesn't give you a cut
+    back." The question before it: "Remove this cut from your list? You can't bring it back."
+    The message after it: "The cut is off your list." The sentence about Anthropic's copy stays
+    as it is. If the coach's own cut shows a line that isn't true for a coach, the session
+    proposes other words in its report.
+    **The words on the coach's page, approved.** The heading: "What debaters cut". Under it:
+    "Every debater's cuts from the last 90 days, newest first. The site records each time a
+    coach opens this list or a cut." The two marks: "Joined card: the student can't copy or
+    download it." and "Removed from the student's list."
+    **Policy 1.30, approved.** A new rule: "**The coach reads web cuts.** A coach can see each
+    student's web cuts by name: the sentence, the link, the article, and the card or why there
+    was none. The purpose is to find offensive or unsafe use, to stop an account, and to check
+    the quality of cards. A coach shares a cut only with school staff who need it, or with that
+    student's parent. Every time a coach opens the list or a cut, it is recorded." In the table
+    of personal data: "The sentence, the link and the card are held with the student's username,
+    and shown to that student and to the team's coaches. They are never shown to another
+    student, and never put in a log or a usage report." In the table of retention: "90 days from
+    the request. The student can open it for 7 days, or until they take it off their list. After
+    90 days nobody can open it, and it is erased within days. Removing the student's account
+    erases it sooner." In the E42 gate, item 4 reads: "A student reads only their own cuts. A
+    coach can read every student's." Item 6 gains: "The page tells the student, above the form,
+    that the coach can see everything they cut, and for how long." Item 8 gains: "Every time a
+    coach opens the list or a cut is recorded for 400 days, without the sentence, the link, the
+    title or any card text." The approval table records the coach's approval of 2026-12-27.
+    **The guide, approved.** For students: "**Cutting a card.** Your coach can see everything
+    you cut on the site: your sentence, your link and the card. Your coach can see it for 90
+    days, even if you take it off your list. Other students can't see it. Use it for debate work
+    only." For coaches: "**Seeing what debaters cut.** Sign in and open **Coach**, then **What
+    debaters cut**. Nothing alerts you, so look at it regularly. To stop one student, run `tub
+    users cutting <username> off`. It takes up to five minutes, and a cut that is already
+    running finishes. To stop everyone at once, run `tub cutting off`. Don't run `remove` until
+    you have saved what you need, because it erases the student's cuts from your page too."
+    **The website's draft page, two sentences approved.** In place of "We keep a student's
+    request for seven days.": "We keep a student's request and the card for 90 days. The coach
+    can see both during that time, to make sure the tool is used safely and for debate." In
+    place of "Students can see and delete their own requests for seven days, and can show them
+    to a parent.": "Students can see their own requests for seven days, and can show them to a
+    parent. A student can take a request off their own list, but the coach can still see it."
+    The page keeps its draft line.
+    **What it doesn't do.** It alerts nobody and flags no words. Whether to flag words is
+    decided at the review after the first week, beside the content filter (v1-e42-t06). It shows
+    web cuts only, not searches.
+    **When.** After v1-e42-t22 merges. Never beside v1-e42-t11, v1-e42-t18, v1-e42-t21,
+    v1-e42-t22 or v1-e39-t40, which change the same record, service or pages. The next deploy to
+    dev waits for this task, so that one deploy covers it and v1-e42-t22. ADR-0021 gets dated
+    lines wherever it says who reads a cut, how long it is kept, and what the function may do.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_api
+      - packages/debate_api/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - infrastructure
+      - tests/infrastructure
+      - site/content
+      - site/tests
+      - docs/adr
+      - docs/guides
+      - docs/policies
+      - docs/runbooks
+      - docs/README.md
+    forbidden:
+      - "A cut shown to any student but its owner, or a student's name on a page a student can open"
+      - "A page, guide or policy that says the coach can see cuts merged without the code that does it, or the website's page published"
+      - "A second copy of a cut"
+      - "A coach's view that isn't recorded, or one that can copy, download, change or erase a cut"
+      - "A sentence, link, title, card text or username in the audit, a log, a usage report or a test fixture taken from a real student"
+      - "An approved word changed without the coach"
+      - "A new way for a coach to read searches"
+      - "A scan of the table, or a new AWS permission, without the PM's ruling"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t04-cut-pages
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A coach sees every student's cut of the last 90 days in the list and on its own page,
+        with the student, time, sentence, link, article, card or reason, and the two marks.
+        Coaches' own cuts are not listed. By tests shown failing first.
+    - id: ac2
+      description: >-
+        A student gets a refusal on every coach page, and can't reach another student's cut. A
+        removed cut and one from day 8 are gone for the student and there for the coach. On day
+        91 both are gone for both, by tests with a set clock.
+    - id: ac3
+      description: >-
+        Opening the list or a cut is in the audit log before the page is sent, and a failed
+        record sends no page. No sentence, link, title, card text or username is in the audit or
+        a log, by tests shown failing first.
+    - id: ac4
+      description: >-
+        Removing a cut deletes neither the record nor its files and gives no cut back. Removing
+        the account erases both for the coach too. A worker from before this task reads a new
+        record, by test.
+    - id: ac5
+      description: >-
+        The pages, policy 1.30, the guides, ADR-0021 and the website's draft carry the approved
+        words exactly, in the same pull request as the code. The policy says from when they
+        hold.
+    - id: ac6
+      description: >-
+        Each environment's plan holds only the 90 days and the permission taken away. The PM
+        reads it, the operator applies it after the new tub is deployed, and the date is
+        recorded (operator).
+    - id: ac7
+      description: >-
+        In dev, a made-up student's cut is seen by the coach, removed by the student and still
+        seen by the coach (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t23-the-coach-sees-every-students-web-cut-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A coach page lists every student's web cuts by name for 90 days, also after the student
+    removes one, and the site tells students so before they cut.
+  goalRef:
+    name: v1-e42-t23-the-coach-sees-every-students-web-cut
+  graph:
+    nodes:
+      - id: the-coach-sees-students-cuts
+        kind: Task
+        name: The coach sees students' cuts
+        description: >-
+          A coach page lists every student's web cuts by name for 90 days, also after the
+          student removes one, and the site tells students so before they cut.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The coach sees students' cuts checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, packages/debate_workers/tests, -k, cut]
+status:
+  phase: Pending

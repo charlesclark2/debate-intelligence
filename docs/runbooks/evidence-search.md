@@ -1850,7 +1850,9 @@ the record says what they show. Each item below is one row of the beta's table i
 4. Whether the tester reached the search page signed in, without help.
 
 **On a real Chromebook** (moved here from `v1-e39-t06`, which had no Chromebook on 2026-10-21). Row 5 needs the
-school's network. During a break it waits for the first school day, and holds nothing else:
+school's network, so during a break it waits for the first school day. **None of this holds up an account or a
+cut** (the coach's decision, 2026-12-28): the coach has no school Chromebook, so the check on one is made at the
+first debater's own sign-in there:
 
 5. Sign in, on the school's network. No record says that prod's
    addresses were opened on a school Chromebook before. If the page is blocked or has no styles, send [step 12](#step-12--the-web-filter-request-to-school-it)'s request.
@@ -3466,8 +3468,9 @@ aws logs filter-log-events --profile debate-admin --region us-east-1 --log-group
   --filter-pattern '?refused ?"not read" ?"not refreshed" ?"not written" ?"not loaded"' \
   --query 'events[-20:].message' --output text
 ```
-Success looks like nothing printed. Any line is one of the rows above. For prod, the same with
-`debate-prod-tub-app`.
+Success looks like nothing printed, or only `INFO app is not ready after 2000ms url=...`. That is the Lambda
+Web Adapter's notice that a start took over 2 seconds, not a refusal, and `not read` may match it. Any other
+line is one of the rows above. For prod, the same with `debate-prod-tub-app`.
 
 ## What to record
 

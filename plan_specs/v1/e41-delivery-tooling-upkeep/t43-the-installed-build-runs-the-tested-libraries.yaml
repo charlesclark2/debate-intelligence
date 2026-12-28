@@ -52,6 +52,12 @@ spec:
     that the newer one reads whole. **v1-e41-t45 moves pypdf alone to 7.4.2, and this task
     merges only after that is on dev.** Its build does not wait: the installer does not depend
     on which versions the lock holds. trafilatura and lxml stay where they are.
+    (PM amendment, 2026-12-28.) **The Mac's half of ac4 is met.** On 2026-12-28, a Monday, the
+    operator installed 1.2.0.dev90. The installer said that every third-party package is at the
+    version of the build's uv.lock, and the installed tool holds lxml 6.1.3, pypdf 7.4.2 and
+    trafilatura 2.3.1, the lock's versions. **What is left is the next new run image,** read
+    with "The image's library versions" in docs/runbooks/caselist-cloud-run.md. No image is
+    built only for this.
   priority: 2
   constraints:
     packages:

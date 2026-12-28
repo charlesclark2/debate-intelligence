@@ -282,9 +282,20 @@ None. Stored cards keep their authors until they are cut again.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete, at f509cac. The rule is the one the PM ruled on, and the four findings in the ruling are settled in the code.
+
+Checked by the PM, joined with dev on 2026-12-27: 11,508 tests of the application, retrieval, evidence, cite eval, spec and document folders pass, 34 skipped. Eight faults planted in the finished code (the word list, the login's form, the site's name, the place of a full name, the credentials, the site as an organization, the note, the line's status) are each caught. The counts on the stored pages are the session's and were not repeated. The 67 tests that had not reported are left to CI, which must be green.
+
+**The first two things to know are accepted as they are.** Tried on made-up pages, a card that is verified today becomes unverified in these cases:
+
+* The data gives a login and the writer stands in an unmarked "By" line under the title. The same happens when the login is not the full name, such as "mquell", even if the line is marked as a byline. The cite then names the right person, unverified. Today it is verified and prints the login.
+* The site carries the writer's own name and the data gives a login. The cite then has no author, even with a byline.
+
+A link to the writer's own page, or a marked byline with the same letters, keeps the login verified. On the web, each case ends with no card from that article: a cut from a sentence goes on to its next article, and a cut from a link ends with the coach's approved words.
+
+**How often: not seen in the 252 stored copies.** So it is probably under about 1 article in 80, and that is a bound and not a measurement. The accounts themselves were 3 of the 252, all rightly dropped. No follow-up task now. If a debater's card is lost this way, the thing to try first is letting a login and a byline that agree verify the byline's name.

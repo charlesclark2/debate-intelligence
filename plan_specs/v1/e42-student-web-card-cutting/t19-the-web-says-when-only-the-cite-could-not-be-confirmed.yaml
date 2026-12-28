@@ -81,7 +81,7 @@ spec:
         The runbook says to deploy the tub before the worker, and one cut in dev that fails on
         its cite alone shows the new words (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

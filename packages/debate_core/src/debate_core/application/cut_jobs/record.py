@@ -139,6 +139,8 @@ class CutFailure(StrEnum):
     ARTICLE_DOES_NOT_SUPPORT = "ARTICLE_DOES_NOT_SUPPORT"
     """Every article read was cut to an answer that does not support the sentence (`v1-e09-t70`)."""
     NO_VERIFIED_CARD = "NO_VERIFIED_CARD"
+    CITE_NOT_CONFIRMED = "CITE_NOT_CONFIRMED"
+    """A passage matched its article, and its cite alone kept a card from being verified (`v1-e42-t19`)."""
     LIMIT_REACHED = "LIMIT_REACHED"
     TOOK_TOO_LONG = "TOOK_TOO_LONG"
     RESULT_MISSING = "RESULT_MISSING"
@@ -175,6 +177,11 @@ _MESSAGES: Final = {
         "This article does not support your sentence. Reword the sentence, or try another article."
     ),
     CutFailure.NO_VERIFIED_CARD: "No passage held up when it was checked against its article. Try another.",
+    CutFailure.CITE_NOT_CONFIRMED: (
+        "A passage was found, and it matches its article. But part of the cite, such as who wrote the "
+        "article or when it was published, could not be confirmed, so no card is shown. Try another article. "
+        "If you gave a link, you can also show it to your coach."
+    ),
     CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
     CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",
     CutFailure.RESULT_MISSING: "The card is no longer available. Cut it again.",

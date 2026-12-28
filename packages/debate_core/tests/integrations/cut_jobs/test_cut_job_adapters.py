@@ -13,6 +13,7 @@ import threading
 from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, cast
 
@@ -32,7 +33,13 @@ from moto import mock_aws
 
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.model_company import ModelCompany
-from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutState
+from debate_core.application.cut_jobs.record import (
+    CutCost,
+    CutFailure,
+    CutJobEnd,
+    CutState,
+    failure_message,
+)
 from debate_core.application.cut_jobs.service import CutJobService, CutRefused, CutRequest
 from debate_core.application.cut_jobs.spending import LONGEST_JOB, WEB_CUT_CAPS, CutRefusal
 from debate_core.application.errors import (
@@ -45,6 +52,7 @@ from debate_core.application.errors import (
 from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
 from debate_core.application.tub.audit import AuditRecord
 from debate_core.application.tub.identity import Role
+from debate_core.integrations import cut_jobs
 from debate_core.integrations.cut_jobs import (
     DynamoDbCutJobStore,
     LambdaCutWorkerStarter,
@@ -311,6 +319,25 @@ def test_a_cut_job_that_ended_as_a_later_build_says_is_read_as_our_own_error(
 
     assert read is not None
     assert (read.state, read.failure, read.cost) == (CutState.FAILED, CutFailure.INTERNAL_ERROR, CutCost(9))
+
+
+def test_a_tub_from_before_a_new_code_shows_its_cut_job_as_our_own_error(
+    dynamodb_store: DynamoDbCutJobStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worker of this build, and a tub that has no `CITE_NOT_CONFIRMED` (`v1-e42-t19`)."""
+    job = reserve(dynamodb_store, a_cut_job())
+    dynamodb_store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+    end = CutJobEnd(CREATED_AT, CutCost(9), CutFailure.CITE_NOT_CONFIRMED)
+    assert dynamodb_store.finish(job, claim_id="first", end=end)
+    older = StrEnum("CutFailure", {one.name: one.value for one in CutFailure if one is not end.failure})
+    monkeypatch.setattr(cut_jobs, "CutFailure", older)
+
+    read = dynamodb_store.read(JOB_ID)
+
+    assert read is not None and read.failure is not None
+    assert failure_message(read.failure) == (
+        "Something went wrong on our side. Try again, and tell your coach if it repeats."
+    )
 
 
 def test_a_cut_jobs_record_says_yes_or_no_of_its_underlining_and_nothing_of_its_length(

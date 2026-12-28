@@ -159,6 +159,16 @@ def test_a_failure_the_student_can_act_on_has_the_words_that_were_approved(
     assert failure_message(failure) == message
 
 
+def test_a_cite_not_confirmed_is_said_as_a_passage_that_matched_and_no_part_of_the_cite_by_name() -> None:
+    message = failure_message(CutFailure.CITE_NOT_CONFIRMED)
+
+    assert message == (
+        "A passage was found, and it matches its article. But part of the cite, such as who wrote the "
+        "article or when it was published, could not be confirmed, so no card is shown. Try another article. "
+        "If you gave a link, you can also show it to your coach."
+    )
+
+
 def test_a_cut_jobs_repr_leaves_out_what_the_student_typed() -> None:
     shown = repr(a_cut_job(link="https://example.org/private"))
 

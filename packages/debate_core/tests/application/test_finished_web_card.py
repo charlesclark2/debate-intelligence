@@ -169,7 +169,9 @@ def test_a_gap_in_a_web_cards_cite_leaves_nothing_of_its_part_even_when_the_card
             value=("Quarry Board",), source=CitationFieldSource.HEURISTIC, raw="Quarry Board"
         ),
         authors_are_organizations=True,
-        author_credentials=stated("Keeper of the stones"),
+        author_credentials=CitationField[str](
+            value="Keeper of the stones", source=CitationFieldSource.HEURISTIC, raw="Keeper of the stones"
+        ),
         title=stated("Winds and stone"),
         publication=stated("The Synthetic Gazette"),
         published_at=CitationField[datetime](

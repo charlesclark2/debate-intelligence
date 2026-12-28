@@ -146,8 +146,8 @@ def test_the_cut_page_names_each_part_of_the_cite_nobody_confirmed(
         (
             ("published_at",),
             "This site could not confirm the date, so the cite says [ADD DATE]. Open the article, find it "
-            "and type it in where the mark is. Don't guess. If you can't find it, ask your coach. Put the "
-            "year where it says [ADD YEAR].",
+            "there, and type it in where the mark is. Don't guess. If you can't find it, ask your coach. "
+            "Put the year where it says [ADD YEAR].",
             "Cite gap: the date. The student was told to add what is missing.",
         ),
         (
@@ -158,9 +158,9 @@ def test_the_cut_page_names_each_part_of_the_cite_nobody_confirmed(
         ),
         (
             ("authors", "published_at"),
-            "This site could not confirm the author and the date, so the cite says [ADD AUTHOR] and [ADD "
-            "Open the article, find them there, and type them in where the marks are. Don't guess. If you "
-            "can't find one, ask your coach. Put the year where it says [ADD YEAR].",
+            "This site could not confirm the author and the date, so the cite says [ADD AUTHOR] and "
+            "[ADD DATE]. Open the article, find them there, and type them in where the marks are. Don't "
+            "guess. If you can't find one, ask your coach. Put the year where it says [ADD YEAR].",
             "Cite gap: the author, the date. The student was told to add what is missing.",
         ),
         (

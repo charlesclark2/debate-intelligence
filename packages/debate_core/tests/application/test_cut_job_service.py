@@ -950,7 +950,7 @@ def test_a_cut_card_with_a_gap_its_record_names_is_shown_given_and_recorded(
         (card_lacking("published_at"), ("authors", "published_at")),
         (card_lacking("published_at", "canonical_url"), ("published_at",)),
         (card_lacking(), ("published_at",)),
-        (verified_card(), ("published_at",)),
+        (verified_card().evolve(citation=card_lacking("published_at").citation), ("published_at",)),
     ],
     ids=[
         "record-names-none",
@@ -958,7 +958,7 @@ def test_a_cut_card_with_a_gap_its_record_names_is_shown_given_and_recorded(
         "record-names-one-too-many",
         "the-link-too",
         "nothing-wrong-with-its-cite",
-        "a-verified-card",
+        "called-verified-all-the-same",
     ],
 )
 def test_a_cut_card_that_is_not_what_its_record_names_is_neither_shown_nor_given(

@@ -48,6 +48,10 @@ spec:
     stays a draft in the repository, and this task stays Blocked,** until web cutting is ready
     for its first grant in prod. Then the PM sets it to Pending, the draft line goes, and
     publishing it stays the coach's step.
+    (PM amendment, 2026-12-27.) **Two sentences change.** The coach approved new ones on
+    2026-12-27, because the coach will see students' requests for 90 days. The words are in
+    v1-e42-t23's spec, and its session puts them in the draft. The page is published only once
+    that task is on prod.
   priority: 2
   constraints:
     packages:

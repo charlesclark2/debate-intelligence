@@ -346,6 +346,7 @@ spec:
       - t11
       - t19
       - t22
+      - t23
       - ext-v1-e39-t10-pilot-smoke-and-review
       - ext-v1-e09-t29-v1-promoted-from-dev-to-main
       - ext-v1-e37-t20-a-page-on-students-and-ai
@@ -779,5 +780,45 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
+    - id: t23
+      kind: Task
+      name: 'The coach sees every student''s web cut for 90 days'
+      description: >-
+        A coach page lists every student's web cuts by name for 90 days, and the site tells
+        students so before they cut.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t23-the-coach-sees-every-students-web-cut.yaml
+        goalRef: v1-e42-t23-the-coach-sees-every-students-web-cut
+      dependsOn:
+      - t04
+      - t22
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t23-the-coach-sees-every-students-web-cut reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t23-the-coach-sees-every-students-web-cut
+    - id: t24
+      kind: Task
+      name: 'The coach stops one student''s cutting at once, from the site'
+      description: >-
+        A button on the coach's page stops one student from starting a cut, at once.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml
+        goalRef: v1-e42-t24-the-coach-stops-one-student-at-once
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t24-the-coach-stops-one-student-at-once reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t24-the-coach-stops-one-student-at-once
 status:
   phase: Pending

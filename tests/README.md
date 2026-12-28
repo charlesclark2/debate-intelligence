@@ -18,9 +18,10 @@ hand-corrected labels of real files that stay on the operator's machine and are 
 `fixtures/debate_files/eval/MANIFEST.md` explains what is here instead. `evals/baselines/` holds
 the scores the regression gates hold each suite to.
 
-`pytest_plugins/` holds the one pytest plugin of our own, `run_in_parts.py`. It adds `--part K/N`,
+`pytest_plugins/` holds the two pytest plugins of our own. `record_failed_tests.py` names a stopped run's
+failures for `scripts/hard_stop.py`. `run_in_parts.py` adds `--part K/N`,
 which runs one of N parts of whatever pytest selected; the N parts together are the whole
 selection. CI's `test` job is a matrix of those parts (working agreement 1), and
 `scripts/test_ci_workflow_test_job.py` proves on every run that no test falls outside them.
-`pyproject.toml` puts the directory on `sys.path` and loads the plugin, so the option is there in
+`pyproject.toml` puts the directory on `sys.path` and loads both, so the option is there in
 every run and does nothing unless it is given.

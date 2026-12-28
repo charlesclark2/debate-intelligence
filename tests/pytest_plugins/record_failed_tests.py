@@ -30,7 +30,6 @@ FAILED_TESTS = "HARD_STOP_FAILED_TESTS"
 class FailedTestsRecorder:
     def __init__(self, file: TextIO) -> None:
         self.file = file
-        self.named: set[str] = set()
         self.write("")
 
     def write(self, line: str) -> None:
@@ -38,9 +37,8 @@ class FailedTestsRecorder:
             self.file.write(f"{line}\n")  # line-buffered, so on disk when this returns
 
     def name_if_failed(self, report: pytest.TestReport | pytest.CollectReport) -> None:
-        # Once, for a test whose call and teardown both fail, or a file no xdist worker can collect.
-        if report.failed and report.nodeid not in self.named:
-            self.named.add(report.nodeid)
+        # Twice for a test whose call and teardown both fail; hard_stop.py prints a name once.
+        if report.failed:
             self.write(report.nodeid)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:

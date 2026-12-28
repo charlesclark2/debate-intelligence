@@ -171,9 +171,23 @@ each with its block and what a good run prints, are in
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, partial, at c8a500f. `ac1` passes. `ac2` and `ac3` are the operator's journey, after the one dev deploy.
+
+Checked by the PM, joined with dev on 2026-12-28, v1-e42-t22 included:
+
+* The affected tests the PM ran pass (2,630), except 24 that fail in the PM's container on dev too. The 26 slow browser tests of both journeys pass. The rest is CI's, which must be green.
+* **One clash with dev, in `packages/debate_api/tests/test_cut_job_routes.py`.** This task and v1-e42-t22 each gave the same test helper a new parameter. Both stay. The tests above ran with it settled so, and the pull request's block settles it the same way.
+
+**The four questions, ruled:**
+
+1. **The articles refused to the worker's address: (a), the log line.** One line for each article the worker could not read: the job's id, the access status as a code and the HTTP status, and never a host, link, title or need. `ac3` asks for a number, and "at most N" is not one. No new task: this task's own follow-up session adds the line and has the journey's `record` command read it. A PM batch widens this task's packages to the worker first.
+2. **A run with no joined card is enough.** Yes. v1-e42-t22's tests cover the refusal. The record says whether one was seen.
+3. **The script against the real pages: yes, one follow-up in this task**, after v1-e42-t23 and v1-e42-t26 merge and before the dev deploy. It covers v1-e42-t22, v1-e42-t23 and v1-e42-t26, adds v1-e42-t26 to the runbook's list of what must be deployed, and holds the log line of question 1.
+4. **The journey does not wait for v1-e42-t25.** If that task is in the deployed build anyway, the follow-up also updates which cuts the script says are given back.
+
+Cutting stays off in dev until the coach says that it may be on for the journey. The journey is not run on a Wednesday.

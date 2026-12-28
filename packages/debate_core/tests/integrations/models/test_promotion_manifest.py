@@ -345,12 +345,11 @@ def test_a_prompt_both_pinned_and_listed_for_evaluation_only_is_refused() -> Non
         parse(INVENTED + "evaluation_only: [search.expand]\n")
 
 
-def test_the_committed_list_is_the_four_steps_an_evaluation_records(committed: PromotionManifest) -> None:
+def test_the_committed_list_is_the_three_steps_an_evaluation_records(committed: PromotionManifest) -> None:
     """Each name here is a prompt no production call may send, so adding one is a ruling."""
     assert committed.evaluation_only == {
         "card.extend",
         "card.trim",
-        "card.mark_again",
         "card.select_again",
     }
 
@@ -566,6 +565,7 @@ def test_the_committed_manifest_agrees_with_the_committed_lock_and_prod_routing_
     [
         (CARD_SELECT_PROMPT_ID, CARD_SELECT_VERSION),
         (CARD_MARKUP_PROMPT_ID, CARD_MARKUP_VERSION),
+        (CARD_MARK_AGAIN_PROMPT_ID, CARD_MARK_AGAIN_VERSION),
         (REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION),
         (CLASSIFY_POSITION_PROMPT_ID, CLASSIFY_POSITION_VERSION),
         (CLASSIFY_BLOCK_PROMPT_ID, CLASSIFY_BLOCK_VERSION),
@@ -588,17 +588,13 @@ def test_the_typed_card_select_constant_is_the_manifest_s_typed_pin(committed: P
     assert committed.typed_version_of(CARD_SELECT_PROMPT_ID) == CARD_SELECT_TYPED_VERSION
 
 
-def test_the_second_question_s_constant_is_the_manifest_s_pin(committed: PromotionManifest) -> None:
-    """None on both sides until a report with the second question on passes the gate (v1-e09-t68)."""
-    assert committed.version_of(CARD_MARK_AGAIN_PROMPT_ID) == CARD_MARK_AGAIN_VERSION
-
-
 def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
     committed: PromotionManifest,
 ) -> None:
     tied = {
         CARD_SELECT_PROMPT_ID,
         CARD_MARKUP_PROMPT_ID,
+        CARD_MARK_AGAIN_PROMPT_ID,
         REPAIR_PROMPT_ID,
         CLASSIFY_POSITION_PROMPT_ID,
         CLASSIFY_BLOCK_PROMPT_ID,
@@ -611,23 +607,29 @@ def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(
 
 CARD_PROMOTION_REPORT = (
     "tests/evals/baselines/card_spans/"
-    "card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3"
+    "card.select-1.1.0+card.markup-2.0.0+card.mark_again-1.0.0__anthropic.claude-sonnet-4-6__golden-3"
     "__explanations-shortened__sample-1.json"
 )
-"""The replay of split all that measures card.markup 2.0.0 on card.select 1.1.0's cuts, on Sonnet 4.6 and
-version 3 of the golden set: sample 1 of v1-e09-t39's three (v1-e09-t67)."""
+"""The replay of split all that measures card.markup 2.0.0 on card.select 1.1.0's cuts, and card.mark_again
+1.0.0 on the three it underlined whole, on Sonnet 4.6 and version 3 of the golden set (v1-e09-t68)."""
 
 
-def test_card_select_1_1_0_and_card_markup_2_0_0_are_promoted_and_the_rest_of_the_card_class_is_unchanged(
+def test_the_card_class_promotes_its_three_card_prompts_and_the_report_that_measures_them(
     committed: PromotionManifest,
 ) -> None:
-    """v1-e09-t55 moves card.markup alone: card.select stays at 1.1.0 (v1-e09-t11) and model.repair at
-    1.0.0, the model and max_tokens do not move, and the golden report is the pair's split-all replay."""
+    """v1-e09-t68 adds card.mark_again alone: card.select stays at 1.1.0 (v1-e09-t11), card.markup at 2.0.0
+    (v1-e09-t55) and model.repair at 1.0.0, and the model and max_tokens do not move."""
     card = committed.classes[TaskClass.COMPLEX_REASONING]
 
-    assert dict(card.prompts) == {"card.select": "1.1.0", "card.markup": "2.0.0", "model.repair": "1.0.0"}
+    assert dict(card.prompts) == {
+        "card.select": "1.1.0",
+        "card.markup": "2.0.0",
+        "card.mark_again": "1.0.0",
+        "model.repair": "1.0.0",
+    }
     assert (card.model_id, card.max_tokens) == ("anthropic.claude-sonnet-4-6", 16384)
     assert card.golden_evaluation is not None
+    assert card.golden_evaluation.prompts == ("card.select", "card.markup", "card.mark_again")
     assert card.golden_evaluation.report == CARD_PROMOTION_REPORT
 
 

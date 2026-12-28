@@ -18,7 +18,6 @@ import httpx
 import pytest
 from tests.fixtures.card.card_world import paragraphs_of
 from tests.fixtures.card.every_page_router import EVERY_PAGE_MARKUP
-from tests.fixtures.card.second_question_pinned import the_pinned_second_question
 from tests.fixtures.http.cassettes import transport_with_page
 from tests.fixtures.pdf_pages.journal_pages import DECLARES_A_PDF, HELP, PDF_ADDRESS, VIEWER, article_page
 
@@ -142,10 +141,9 @@ def test_a_cut_job_of_a_guided_card_type_selects_with_the_promoted_typed_version
 
 
 def test_a_cut_job_asks_again_from_prods_pin_about_a_card_with_every_word_underlined(
-    cut_world: CutWorkerWorld, monkeypatch: pytest.MonkeyPatch
+    cut_world: CutWorkerWorld,
 ) -> None:
-    """v1-e09-t68, on a made-up manifest and prod's committed routes: the same model answers again."""
-    monkeypatch.setattr(card_selection, "CARD_MARK_AGAIN_VERSION", the_pinned_second_question())
+    """v1-e09-t68, on prod's committed routes: the same model answers again."""
     cut_world.bedrock.markup, cut_world.bedrock.marked_again = EVERY_WORD, EVERY_PAGE_MARKUP
     cut_world.queue(link=NEWS_PAGE)
 

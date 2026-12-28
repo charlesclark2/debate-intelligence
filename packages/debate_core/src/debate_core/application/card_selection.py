@@ -140,11 +140,10 @@ CARD_MARKUP_VERSION: Final = "2.0.0"
 """The version of `card.markup` a selector runs unless it is built with another: the promoted one
 (`config/promoted.yaml`, v1-e09-t55)."""
 
-CARD_MARK_AGAIN_VERSION: Final[str | None] = None
-"""The promoted version of `card.mark_again`, which prod's `cut` and the cut worker ask once about a card
-with every word underlined, or None: none is promoted, and prod asks nothing (v1-e09-t68). It is
-`config/promoted.yaml`'s pin, and a test refuses either changed alone. The composition roots read it: a
-selector asks only what it is built with."""
+CARD_MARK_AGAIN_VERSION: Final = "1.0.0"
+"""The version of `card.mark_again` that `cut` and the cut worker ask once about a card with every word
+underlined: the promoted one (`config/promoted.yaml`, v1-e09-t68). The composition roots read it: a selector
+asks only what it is built with."""
 
 SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 """The first `card.select` version whose passages are widened to whole words (v1-e09-t09).

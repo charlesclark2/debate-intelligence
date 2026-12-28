@@ -14,8 +14,8 @@ nothing else (:mod:`~debate_core.application.cut_jobs.allowed_calls`, `v1-e42-t1
 default, because a worker exists to make real calls.
 Four search providers are built and no feeds. The provider keys come from Parameter Store, read once a job
 has been claimed. No draft prompt or cite chooser is wired. A card type is offered, and selects with the
-promoted typed `card.select`, only while `config/promoted.yaml` pins one (v1-e09-t34). In the same way a
-card with every word underlined is asked about again only while it pins `card.mark_again` (v1-e09-t68).
+promoted typed `card.select`, only while `config/promoted.yaml` pins one (v1-e09-t34). A card
+with every word underlined is asked about again at the promoted `card.mark_again` (v1-e09-t68).
 
 **The seams.** :class:`WorkerSeams` is what a test replaces: the AWS clients, the HTTP transports and the
 Bedrock factory. Everything between them runs as it does in the function.

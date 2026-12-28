@@ -46,7 +46,6 @@ from tests.fixtures.card.card_world import (
     CountingRouter,
     paragraphs_of,
 )
-from tests.fixtures.card.second_question_pinned import the_pinned_second_question
 from tests.fixtures.citation.citation_world import CrossrefAnswers
 from tests.fixtures.http.cassettes import (
     Cassette,
@@ -1408,21 +1407,6 @@ def test_a_card_still_wholly_underlined_after_the_second_question_is_written_and
         assert "Every word of this card is underlined" in " ".join(result.output.replace("│", " ").split())
 
 
-def test_a_cut_with_no_card_mark_again_version_set_asks_once_and_says_nothing_new(
-    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("DEBATE_MODELS__CARD_MARKUP_VERSION", "1.1.0")
-    selection, every_word = one_paragraph_and_every_word_of_it()
-    router = ScriptedModelRouter([selection, every_word])
-    seams.router = router
-
-    result = cut_news(out, json_output=True)
-
-    assert result.exit_code == ExitCode.OK, result.output
-    assert prompts_called(router) == ["card.select@1.1.0", "card.markup@1.1.0"]
-    assert "every_word_underlined" not in envelope(result)["data"]
-
-
 EVERY_SENTENCE: Final[dict[str, Any]] = {
     "rationale": "All of it carries the warrant.",
     "spans": [
@@ -1460,8 +1444,7 @@ def test_a_prod_cut_asks_again_from_its_pin_and_keeps_the_first_card_when_the_ti
     asked: list[str],
     every_word: bool,
 ) -> None:
-    """v1-e09-t68, on a made-up manifest. The only time limit on the command line is a call's own."""
-    monkeypatch.setattr(card_selection, "CARD_MARK_AGAIN_VERSION", the_pinned_second_question())
+    """v1-e09-t68. The only time limit on the command line is a call's own."""
     monkeypatch.setenv("DEBATE_ENV", "prod")
     selection, _ = one_paragraph_and_every_word_of_it()
     router = ScriptedModelRouter([selection, EVERY_SENTENCE, *second])

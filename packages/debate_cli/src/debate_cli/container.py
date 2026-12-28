@@ -769,10 +769,10 @@ def _whole_sentences(settings: Settings, markup_version: str) -> bool:
     return whole_sentences
 
 
-def _card_mark_again_version(settings: Settings, registry: PromptRegistry) -> str | None:
+def _card_mark_again_version(settings: Settings, registry: PromptRegistry) -> str:
     """The card.mark_again version `cut` asks about a card with every word underlined: dev's
     `models.card_mark_again_version` when it is set (`v1-e09-t58`), which prod's settings refuse; otherwise
-    the promoted version (`v1-e09-t68`). None, and then no card is asked about again.
+    the promoted version (`v1-e09-t68`).
 
     A version no prompt file registers is refused here, before anything is fetched or asked.
     """

@@ -20,7 +20,6 @@ import httpx2
 import pytest
 from tests.fixtures.card.every_page_router import EVERY_PAGE_SELECTION
 
-from debate_core.application import card_selection
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJob, CutState
 from debate_core.application.cut_jobs.spending import RESERVED_MICROUSD, Tally, job_day
@@ -264,10 +263,9 @@ def test_a_cut_job_sends_anthropic_nothing_past_its_spending_limit(
 
 @pytest.mark.parametrize("name", ["declined", "our-workspaces-limit", "bad-key", "timeout", "a-bad-request"])
 def test_a_cut_job_keeps_its_card_when_the_second_question_about_it_fails(
-    cut_world: CutWorkerWorld, routed: CutWorker, name: str, monkeypatch: pytest.MonkeyPatch
+    cut_world: CutWorkerWorld, routed: CutWorker, name: str
 ) -> None:
-    """v1-e09-t58's question, as a pin turns it on (v1-e09-t68). Its first markup underlined every word."""
-    monkeypatch.setattr(card_selection, "CARD_MARK_AGAIN_VERSION", "1.0.0")
+    """v1-e09-t58's question, which prod's pin asks (v1-e09-t68). Its first markup underlined every word."""
     row = ROWS[name]
     cut_world.anthropic.replies = [None, cut_world.anthropic.answer(EVERY_WORD), row.reply]
     queue(cut_world, link=NEWS_PAGE)

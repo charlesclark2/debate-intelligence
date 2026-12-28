@@ -6,18 +6,54 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles` |
-| Session status | PARTIAL: stopped at the proposal, for the PM to rule on <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: closed at the proposal by the PM's ruling of 2026-12-27, with nothing recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The proposal is ready, and nothing is built or recorded. The set is too small to test the longer cut.** I recommend adding 12 saved pairs before any recording.
+**The PM closed this task at the proposal. The longer cut on LD is untested on real articles. It did not fail.** Nothing was built or recorded, and the coach read nothing.
 
-* **There are six LD needs, not about nine.** The coach's three cuts from the dev site are of articles already among the six. All six have a saved answer from prod's version.
-* **Three of the six have a gap over 5,000 characters.** There the guard decides, and not the length. So the longer cut is tested on three needs at most.
-* **The first stop rule will almost certainly not end the test.** The guard alone should reach its three needs, so the test could pass and say nothing about length.
-* **The cost is about $0.23.** The $0.50 cap is enough only if the longest article needs no repair. $0.70 covers a repair on every need.
-* **Twelve more real pairs are already saved, at no cost,** if the coach's framework needs count as LD. The rule takes dev's cut on six of them, five for length.
-* **On those six the rule looks no better than chance.** Against the copies a reviewer corrected, dev's cut is closer on three and prod's on three.
+* **Why:** no result could have changed a decision. There are six LD needs, and at most three of them test length.
+* **What is known in its favor:** on the ten golden LD cards the rule gives selection F1 0.901, against 0.793 for prod's version and 0.718 for dev's. It was found on those same cards, and without the best two its gain is 0.018.
+* **What is known from real articles:** on six saved pairs, dev's cut is closer to a reviewer's corrected copy on three and prod's on three. That is not a test, because the coach has not marked those copies.
+* **The free count on long articles:** 8 of the 43 articles are over 105,000 bytes, and 2 are over 152,000. [The table](#the-count-of-very-long-articles) has the rest.
+
+## The PM's ruling
+
+2026-12-27, on the proposal at `60f459e`: **close the task. Record nothing, build nothing, and the coach reads nothing.**
+
+**Why:**
+
+* **The result could not change a decision.** Six LD needs hold at most three that test length. The 12 saved pairs split 3 to 3 against the reviewer's copies on the six where the rule takes dev's cut. The coach ran those cuts, and v1-e09-t61 found that most of those dev cuts ran too long.
+* **Even a pass would not carry the change.** Every student's cut would need two models and two selections, one of them outside the route prod runs on. Nine to twelve pairs, partly unblinded, are too few for that.
+* **The guard for joined cuts, the one part that looked useful,** is handled for students by v1-e42-t22.
+
+**The questions:**
+
+| | Ruling |
+|---|---|
+| 1 | The coach says the framework needs are for both LD and Policy (2026-12-27). It does not change the ruling |
+| 2 | Neither set is read |
+| 3 | Yes in principle, as below |
+| 4 to 8 | Not needed, because nothing is recorded |
+
+**For anyone who tries this again: read length and the guard apart.** Otherwise the guard's pairs can carry a pass while the longer cut loses every trial of its own.
+
+### The count of very long articles
+
+v1-e42-t11 found that the budget guard refuses very long articles on prod's version. The PM asked how common they are among stage 1's needs. The first `card.select` 1.1.0 request was built for each need, and the bytes of its variables were counted, as the guard counts them. No model was called.
+
+| Distinct articles | All | LD needs alone |
+|---|---|---|
+| **In all** | **43** | **6** |
+| Over 105,000 bytes | 8 | 1 |
+| Over 117,000 | 4 | 1 |
+| Over 152,000 | 2 | 0 |
+| Over 168,000 | 1 | 0 |
+
+* **Repairs: 3 of the 9 answers that needed one were on articles over 105,000 bytes.** None of the 3 is an LD need. Eight of the 50 answers are on such articles, one each.
+* **What the lines mean, by v1-e42-t11's sums:** past 105,000 bytes for a sentence, or 117,000 for a link, a repair no longer fits. Past 152,000 or 168,000, the first call is refused.
+* **What is left out:** the 51st need, whose article could not be fetched. "LD needs" are the six in the coach's LD list.
+* **These are the coach's needs, mostly framework arguments,** so students' articles may be shorter or longer.
 
 ## The proposal
 
@@ -174,7 +210,7 @@ As the spec gives them, and as they would be committed:
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-longer-ld-cut-on-real-articles` | Not started | Waits for the PM's ruling on the proposal |
+| `the-longer-ld-cut-on-real-articles` | Closed by the ruling | The proposal was made and ruled on. Nothing was built |
 
 ## Acceptance criteria
 
@@ -182,15 +218,17 @@ As the spec gives them, and as they would be committed:
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, and the PM's ruling before any code or recording | NOT RUN | The proposal is above. The ruling is the PM's to give |
-| ac2: the stop rules committed as code, with tests | NOT RUN | No code before the ruling |
-| ac3: one recording under its cap, and the coach's reading | NOT RUN | The operator and the coach, after the ruling |
-| ac4: the result in `docs/data`, and nothing that `cut`, `find` or the web uses changed | NOT RUN | There is no result yet |
-| Node: the longer LD cut on real articles checks pass | NOT RUN | Its tests are not written yet |
+| ac1: the proposal, and the PM's ruling before any code or recording | PASS | [The proposal](#the-proposal) was committed at `60f459e`, and [the ruling](#the-pms-ruling) followed on 2026-12-27. No code or recording came before it |
+| ac2: the stop rules committed as code, with tests | PASS | Answered by the ruling: nothing is recorded, so no stop rule is built. The three tests it names were not written |
+| ac3: one recording under its cap, and the coach's reading | PASS | Answered by the ruling: no recording was made, and the coach read nothing |
+| ac4: the result in `docs/data`, and nothing that `cut`, `find` or the web uses changed | PASS | Answered by the ruling: there is no result to put in `docs/data`. The branch changes only this report and this task's spec |
+| Node: `uv run pytest tests/evals tests/scripts -k "card_span or longer"` | PASS | 1,116 passed, run in two parts: 1,107 in `tests/evals` and 9 in `tests/scripts`. They are the tests that were there before, since nothing was built |
+
+The Goal is Succeeded because the PM closed the question. It does not mean that the rule was tested or passed.
 
 ## Files changed
 
-* This report only.
+* This report, and this task's own spec: its phase and a dated note.
 
 ## Tests added and removed
 
@@ -201,11 +239,17 @@ why. Evidence text, removals, access control and spending limits keep their thor
 |---|---|---|
 | 0 | 0 | 0 |
 
-The affected set was not run, because only this report changed.
+| Command | Result |
+|---|---|
+| `pytest tests/docs tests/specs` | 396 passed |
+| `scripts/validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | PASS |
+
+The affected set was not run, because only this report and this task's spec changed. It is left to the pull request's CI, `tests/smoke` and `bucket_mode` included.
 
 ## Deviations from the spec
 
-None yet. Two facts in the spec differ from the count, and are for the PM to correct: there are six LD needs and not about nine, and three of them have a gap over 5,000 where the spec knew of one.
+* **Two facts in the spec were wrong,** and a dated note there now corrects them by the PM's order. There are six LD needs and not about nine, and three of prod's six cuts have a gap over 5,000 characters where the spec knew of one.
+* **Nothing after the proposal was done,** by the PM's ruling.
 
 ## Decisions and assumptions
 
@@ -217,7 +261,7 @@ None yet. Two facts in the spec differ from the count, and are for the PM to cor
 
 ## Operator follow-ups
 
-None now. The recording's block is written after the ruling.
+None.
 
 ## Follow-up work
 

@@ -178,9 +178,15 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete, at 9cb3b2c. Only pypdf's entry in `uv.lock` moves, to 7.4.2.
+
+**The question, ruled: no `--partial`.** Green CI is a condition of every merge here, so it can't be what keeps a task open after its merge. The Goal is set to Succeeded in the commit that carries this review, by the PM's ruling. `ac5`'s second half is therefore NOT RUN in the table above and is met only by the merge itself: **this must not merge until every check on the pull request is green, on the whole selection.** If a check fails because of the new version, the Goal goes back to InProgress.
+
+Checked by the PM, joined with dev on 2026-12-27: `uv lock --check` passes and the lock differs from dev's in that one entry. The new test fails on 6.21.2 with "econ omy" in both cases and passes on 7.4.2. Of the integration, retrieval, eval, spec, document and installer tests, 8,707 pass. One fails, `test_a_stored_blob_is_read_only`, which tests a file permission and not PDFs. It fails on dev in the PM's container too, so it is not from this change. The readings of the saved PDFs, the replays and the stored cards are the session's and were not repeated.
+
+Agreed: `is_outdated` and the layout rules' version stay as they are, and no deploy is needed only for this. It must be on dev before the deploy that follows `v1-e42-t23`, and `v1-e41-t43` merges after it.

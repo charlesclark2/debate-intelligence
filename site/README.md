@@ -43,8 +43,8 @@ All are read at build time only and never reach the browser.
 |---|---|---|
 | `SITE_ENV` | `prod`, anything else | `prod` allows indexing and writes a sitemap reference into `robots.txt`. Every other value, including unset, is treated as `dev`: `robots.txt` disallows all paths and every page carries `noindex, nofollow`. The default fails closed on purpose, so a misconfigured build cannot put a preview into search results. |
 | `SITE_URL` | an origin | Canonical URLs, Open Graph URLs and sitemap entries. Defaults to `http://localhost:3000`. |
-| `SITE_DEBATER_LOGIN` | `on`, anything else | `on` puts the Debater login link in the footer of every page, beside the Instagram link: a plain link to the tub, at the address `content/site.yaml` gives for this `SITE_ENV`. Anything else, including unset, leaves it out of the export entirely: not hidden, absent. When the coach turns it on, and how, is in the runbook: [The Debater login link](../docs/runbooks/team-website.md#the-debater-login-link). |
-| `SITE_BUILD_DATE` | a date, `2026-11-03` | The day the build is for, which decides which announcements are published (from their `date` through their `expires`). Unset, it is today in America/Chicago. The tests set it so none reads the clock; a dev preview may set it to see next week's pages. The deploy blocks refuse to run with any `SITE_` variable left over, so a prod build uses today. |
+| `SITE_DEBATER_LOGIN` | `on`, `off`, or unset | Whether the footer of every page has the Debater login link, beside the Instagram link: a plain link to the tub, at the address `content/site.yaml` gives for this `SITE_ENV`. Unset, or empty, the build follows the saved switch, `showInFooter` under `debaterLogin` in `content/site.yaml`. `on` and `off` win over the switch for that one build, and any other word fails it. Without the link, the export has neither its words nor its address: not hidden, absent. `scripts/site_deploy.sh` says at its start and its end whether the link is on, and whether the file or the command decided. When the coach turns it on, and how, is in the runbook: [The Debater login link](../docs/runbooks/team-website.md#the-debater-login-link). |
+| `SITE_BUILD_DATE` | a date, `2026-11-03` | The day the build is for, which decides which announcements are published (from their `date` through their `expires`). Unset, it is today in America/Chicago. The tests set it so none reads the clock; a dev preview may set it to see next week's pages. Neither the deploy blocks nor `scripts/site_deploy.sh` check for one left over in the terminal, and a prod build would use that date. So set it on one command, as in the block below, and never `export` it. |
 
 ```bash
 SITE_ENV=prod SITE_URL=https://the-team-domain pnpm --dir site build
@@ -57,7 +57,7 @@ No page component contains copy. Everything a visitor reads is a file under `sit
 ```
 content/
   site.yaml            site-wide strings, the email allowlist, and the Debater login
-                       link's words and addresses
+                       link's switch, words and addresses
   email-updates.json   the parent email-updates section: the mailing provider's name, its signup
                        page address and the section's copy (v1-e37-t05)
   media-consent.yaml   who may be named, which images may be published, and when each was checked

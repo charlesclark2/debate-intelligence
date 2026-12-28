@@ -295,7 +295,7 @@ class _CardDocumentWriter:
             _size(short, layout.cite_block.full_cite_half_points)
         if item.cite.cite_line:
             _size(cite.add_run(item.cite.cite_line), layout.cite_block.full_cite_half_points)
-        marks = cite_marks(card.citation)
+        marks = cite_marks(card.citation) if item.marks_cite else ()
         if marks:
             _size(cite.add_run(" " + " ".join(marks)), layout.cite_block.full_cite_half_points)
 

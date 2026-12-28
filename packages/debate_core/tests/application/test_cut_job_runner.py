@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from io import BytesIO
 from typing import Any, Final
 
+import docx
 import pytest
 from pydantic import BaseModel
 from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld, paragraphs_of
@@ -29,6 +30,7 @@ from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_types import CardFailure, CardFailureReason, CutRequest, CutResult
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs import runner
+from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.record import (
     CutCost,
     CutFailure,
@@ -48,7 +50,15 @@ from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.passage_check import PassageChecker
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.application.tub.audit import AuditAction, AuditRecord
-from debate_core.domain import AccessStatus, Card, SearchStatus, SpanStyle, VerificationStatus
+from debate_core.domain import (
+    AccessStatus,
+    Card,
+    CitationField,
+    SearchStatus,
+    SpanStyle,
+    VerificationStatus,
+)
+from debate_core.domain.enums import CitationFieldSource
 from debate_core.domain.model_contracts import ModelParams, ModelPrompt, ModelResponse, TaskClass
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_renderer import render_cards_docx
@@ -111,6 +121,21 @@ class FailingFor:
         return replace(result, reasons=tuple(_failure_for(reason) for reason in next(self._reasons)))
 
 
+class CredentialsNobodyConfirmed:
+    """Real cuts whose cite shows credentials a model wrote, as `cite.choose` leaves them."""
+
+    def __init__(self, cutting: Cutting) -> None:
+        self._cutting = cutting
+
+    async def cut_card(self, request: CutRequest) -> CutResult:
+        result = await self._cutting.cut_card(request)
+        credentials = CitationField[str](
+            value="professor of stone", source=CitationFieldSource.MODEL, raw="professor of stone"
+        )
+        cite = result.card.citation.evolve(author_credentials=credentials)
+        return replace(result, card=result.card.evolve(citation=cite))
+
+
 def _failure_for(reason: CardFailureReason) -> CardFailure:
     if reason is CITE:
         return CardFailure(reason, "SPAN_MISMATCH: the passage is not in the article", fields=("authors",))
@@ -137,6 +162,7 @@ class Stage:
     search_error: Exception | None = None
     failing_for: Sequence[Sequence[CardFailureReason]] | None = None
     """When set, why each cut's card is UNVERIFIED, in the order they are cut."""
+    credentials_unconfirmed: bool = False
 
     opened: int = 0
     closed: int = 0
@@ -193,28 +219,31 @@ class Stage:
             ),
             passages=self.passages,
         )
+        cutting: Cutting = self.world.card_service
+        if self.failing_for is not None:
+            cutting = FailingFor(cutting, self.failing_for)
+        elif self.credentials_unconfirmed:
+            cutting = CredentialsNobodyConfirmed(cutting)
         try:
             yield CutPipeline(
                 topics=SearchTopics(known=(TOPIC,)),
                 reading=self,
                 searching=self,
                 fetching=self,
-                cutting=(
-                    self.world.card_service
-                    if self.failing_for is None
-                    else FailingFor(self.world.card_service, self.failing_for)
-                ),
-                export=ExportService(
-                    articles=self.world.articles,
-                    clock=self.world.clock,
-                    render_docx=render_cards_docx,
-                ),
+                cutting=cutting,
+                export=self.export(),
                 profile=PROFILE,
                 spend=self,
                 card_types=self.card_types,
             )
         finally:
             self.closed += 1
+
+    def export(self) -> ExportService:
+        assert self.world is not None
+        return ExportService(
+            articles=self.world.articles, clock=self.world.clock, render_docx=render_cards_docx
+        )
 
     # The stand-ins ------------------------------------------------------------------------------
 
@@ -303,6 +332,31 @@ async def test_a_cut_job_from_a_sentence_ends_with_a_verified_card() -> None:
         CutStage.CHECKING,
     ]
     assert (stage.opened, stage.closed) == (1, 1)
+
+
+def cite_in(document: bytes, short_cite: str) -> str:
+    """The cite as Word shows it: the one paragraph that begins with the short cite."""
+    [cite] = [p.text for p in docx.Document(BytesIO(document)).paragraphs if p.text.startswith(short_cite)]
+    return cite
+
+
+async def test_a_web_cards_word_file_has_copy_cards_cite_when_a_field_is_not_confirmed() -> None:
+    """The mark is left out of the web's file alone: the page still names the field, from the stored card
+    (`v1-e42-t11`), and the coach's own export of the same card still has the mark."""
+    stage = Stage(credentials_unconfirmed=True)
+
+    assert (await stage.run()).state is CutState.DONE
+
+    kept = CardManifest.model_validate_json(stage.results.manifests[JOB_ID])
+    (card,) = kept.cards
+    page = FinishedCard.of(card, kept.snapshots[0])
+    assert (card.verification_status, page.unconfirmed) == (
+        VerificationStatus.VERIFIED,
+        ("author_credentials",),
+    )
+    coachs = await stage.export().export_docx([card], profile=PROFILE)
+    assert cite_in(coachs, page.short_cite) == f"{page.cite} [credentials unverified]"
+    assert cite_in(stage.results.documents[JOB_ID], page.short_cite) == page.cite
 
 
 async def test_a_cut_job_from_a_link_reads_no_sentence_and_searches_nothing() -> None:

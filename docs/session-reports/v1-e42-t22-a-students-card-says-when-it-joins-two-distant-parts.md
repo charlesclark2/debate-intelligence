@@ -165,9 +165,19 @@ student, for up to seven days. No Terraform change is needed.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete, at 9031e60. **`ac6` is met: the coach looked at the three made-up cards on 2026-12-28 and said that all of the wording looks right.** Nothing else is open, so the Goal is set to Succeeded in the commit that carries this review.
+
+Checked by the PM, joined with dev on 2026-12-28:
+
+* **The affected set, which the session did not run again.** The PM ran every fast test but `tests/smoke`, `bucket_mode` and one script test file: 29,138 pass and 67 fail. The same 67 fail on dev without this task, in the PM's container, so none comes from this change. The two faults the session fixed do not come back. The slow tests and what was left out are CI's, which must be green.
+* **Thirteen faults planted, all caught:** the coach refused, no answer taken for a no, the server giving the copy, the server giving the file, 5,000 counted as far, a gap counted after a trim, the count given back with no answer, the dollars given back, the buttons shown, the answer lost by the store and by the worker, the gap measured after the passages are joined, and the long card's warning left on a joined card.
+* The refusal comes before the card is opened and before any record, and one rule (`kept_back`) serves the page, both addresses and the count.
+
+**The question, ruled: leave the two other warnings on a student's card with no answer.** The reason given for removing them is right, but no student has cutting yet, and the deploy goes tub first with cutting off. So nobody should meet this page, and it isn't worth a change to finished code.
+
+"8 to 11" cuts is right, and the spec's "8 to 12" was the PM's rounding. For the next deploy: cutting off, the tub, then the worker, and never the tub rolled back alone while cutting is on.

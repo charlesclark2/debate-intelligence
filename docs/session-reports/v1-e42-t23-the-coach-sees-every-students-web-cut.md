@@ -201,9 +201,23 @@ Prod waits for the promotion that carries this task: [one plan of nine changes, 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, partial. ac1 to ac5 pass. ac6 and ac7 are the operator's, after the tub's next dev deploy.
+
+What I checked, on this branch joined with today's `dev` (75ffa30b):
+
+* **Privacy.** Every path under `/coach` needs the coach's role. A student reaches only their own cuts, for seven days or until they remove them. The coach still sees a removed cut. The access is recorded before a page is sent, and if the record can't be written no page is sent. The username stays out of the job's `repr`.
+* **Tests.** 10,198 related tests pass, and so do lint and types. I planted 15 faults and the tests caught 14. The one they missed is a log line that would hold the coach's opaque account id, which no code writes today.
+* **One clash and one stale test.** Two import lines clash in `test_cut_job_routes.py`. Eight browser tests of `v1-e42-t05`'s dev journey fail once the two are joined, because their stand-in still played the old page. The commit after the merge makes them use this task's real pages, and all 22 pass. The journey's script needed no change and passes on these pages. No product code changed.
+
+The five points:
+
+1. **Prod's apply:** yes. It waits for the promotion that carries this task, and goes before prod's tub: 2 to add, 7 to change, 0 to destroy.
+2. **Dev's Anthropic key:** nobody is sure that `v1-e42-t14`'s apply was made in dev, so a read-only check comes first. If it was not made, it is made alone, before the tub is deployed, from a `dev` commit without this task (`f1cdbc8` or `75ffa30b`; their infrastructure is the same). It needs no key: Terraform writes a placeholder, and the worker asks for no key while every route is Bedrock's. The Console steps wait until a route moves.
+3. **The coach's own cuts:** the pages must not say something untrue, so the coach's own words are fixed before the dev deploy, once the coach approves them. They don't hold this merge. `v1-e42-t26` can carry them, because it changes the same pages.
+4. **The small words:** the coach reads the list before the deploy. Any change goes with point 3.
+5. **The made-up student in dev's card-cutting group:** yes, for ac7 only. The account is removed at the end.

@@ -827,7 +827,8 @@ def _journey(base_url: str, say: Say) -> int:
 
 
 def _record(args: argparse.Namespace, say: Say) -> int:
-    for version in (args.card_select, args.card_select_typed):
+    typed = args.card_select_typed or None
+    for version in (args.card_select, typed):
         if version is not None and _VERSION.fullmatch(version) is None:
             say("STOP: a card.select version is three numbers with dots between them")
             return UNREADABLE
@@ -845,7 +846,7 @@ def _record(args: argparse.Namespace, say: Say) -> int:
     if not cuts:
         say("STOP: no student asked for a cut in these logs")
         return NOT_ALL_SEEN
-    for line in record_lines(cuts, coachs, args.card_select, args.card_select_typed):
+    for line in record_lines(cuts, coachs, args.card_select, typed):
         say(line)
     if any(cut.outcome == NO_RECORD for cut in cuts):
         say("STOP: a cut has no finished record yet. Read both logs again in a minute")
@@ -862,7 +863,7 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument("audit", type=Path, help="the audit log group's events, as JSON")
     record.add_argument("worker_log", type=Path, help="the cut worker's log group's events, as JSON")
     record.add_argument("--card-select", required=True, help="as cut_worker_commit dev printed it")
-    record.add_argument("--card-select-typed", help="its version for a cut with a card type, if it has one")
+    record.add_argument("--card-select-typed", help="its version for a cut with a card type, or empty")
     return ap
 
 

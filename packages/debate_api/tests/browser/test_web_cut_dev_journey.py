@@ -84,13 +84,17 @@ class PlannedTub:
     plan: list[str]
     """How each cut ends, in order: `card`, `joined`, `untold`, `failed` or `failed free`."""
     fault: str = ""
+    a_day: int = WEB_CUT_CAPS["dev"].account_day_cuts
+    """How many cuts the account has in a day. A fault that shows only after the limit needs one."""
     joined: dict[str, str] = field(default_factory=dict)
     """The jobs a student can't save, with what their page says."""
     removed: set[str] = field(default_factory=set)
     started: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        caps = WEB_CUT_CAPS["prod" if self.fault == "the limit is on the page alone" else "dev"]
+        caps = replace(WEB_CUT_CAPS["dev"], account_day_cuts=self.a_day)
+        if self.fault == "the limit is on the page alone":
+            caps = WEB_CUT_CAPS["prod"]
         document = b"not a Word file" if self.fault == "the file is no Word file" else WORD_FILE
         self.cutting = OpenCutting(self.world, caps=caps, document=document)
         self.cutting.starter.start = self._work  # type: ignore[method-assign]
@@ -162,7 +166,7 @@ class PlannedTub:
                     rf'<li class="result">\s*<p><a href="/cut/{job_id}">.*?</li>', "", said, flags=re.S
                 )
         closed = None
-        if self.fault == "the limit is on the page alone" and len(self.started) >= 3:
+        if self.fault == "the limit is on the page alone" and self.started:
             closed = LIMIT_WORDS
         if self.fault == "the switch is on the page alone" and self.switched_off:
             closed = OFF_WORDS
@@ -287,8 +291,13 @@ def run(auth_world: Any, browser: Browser, tmp_path: Path) -> Iterator[Run]:
     """Runs the journey on a tub whose cuts end as `plan` says. Gives the operator, and what was not seen."""
     windows: list[InProcess] = []
 
-    def go(*plan: str, fault: str = "", groups: tuple[str, ...] = ("student", "card-cutting")) -> Any:
-        tub = PlannedTub(auth_world, list(plan), fault)
+    def go(
+        *plan: str,
+        fault: str = "",
+        a_day: int = WEB_CUT_CAPS["dev"].account_day_cuts,
+        groups: tuple[str, ...] = ("student", "card-cutting"),
+    ) -> Any:
+        tub = PlannedTub(auth_world, list(plan), fault, a_day)
         student = PlannedPilot(tub, browser, STUDENT, groups)
         coach = PlannedPilot(tub, browser, COACH, ("coach",))
         windows.extend((student, coach))
@@ -399,16 +408,16 @@ FAULTS: Final = [
         "cut 1, from a sentence: the site refuses a joined card's file",
     ),
     ("the worker is older than v1-e42-t22", ["untold"], "cut 1, from a sentence: the worker says whether"),
-    ("the limit is on the page alone", ["card"] * 4, "the site refuses a cut past the limit"),
-    ("the coach can copy", ["card"] * 3, "the coach's page gives no copy and no file"),
-    ("the site asks in other words", ["card"] * 3, "the site asks before it removes"),
-    ("the site does not say it is removed", ["card"] * 3, "the site says that the cut is removed"),
-    ("a removed cut stays listed", ["card"] * 3, "the cut is off the student's list"),
-    ("the student opens a removed cut", ["card"] * 3, "the student can't open it again"),
-    ("the coach loses a removed cut", ["card"] * 3, "the coach still sees the cut"),
-    ("the coach is not told of the removal", ["card"] * 3, "the coach sees that it was removed"),
-    ("removing gives a cut back", ["card"] * 3, "removing a cut gives none back"),
-    ("the switch is on the page alone", ["card"] * 3, "the site refuses a cut while it is off"),
+    ("the limit is on the page alone", ["card"], "the site refuses a cut past the limit"),
+    ("the coach can copy", ["card"], "the coach's page gives no copy and no file"),
+    ("the site asks in other words", ["card"], "the site asks before it removes"),
+    ("the site does not say it is removed", ["card"], "the site says that the cut is removed"),
+    ("a removed cut stays listed", ["card"], "the cut is off the student's list"),
+    ("the student opens a removed cut", ["card"], "the student can't open it again"),
+    ("the coach loses a removed cut", ["card"], "the coach still sees the cut"),
+    ("the coach is not told of the removal", ["card"], "the coach sees that it was removed"),
+    ("removing gives a cut back", ["card"], "removing a cut gives none back"),
+    ("the switch is on the page alone", ["card"], "the site refuses a cut while it is off"),
 ]
 
 
@@ -416,7 +425,7 @@ FAULTS: Final = [
 def test_the_journey_stops_at_what_a_wrong_tub_does(
     run: Run, fault: str, plan: list[str], failed_at: str
 ) -> None:
-    operator, _ = run(*plan, fault=fault)
+    operator, _ = run(*plan, fault=fault, a_day=1)
 
     assert operator.said[-1].startswith(f"FAIL {failed_at}")
 

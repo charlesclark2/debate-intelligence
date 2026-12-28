@@ -131,9 +131,17 @@ switch by the site lane.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted, complete, at f385c12. All five criteria hold.
+
+**The coach approved the guide's new sentence on 2026-12-27**, word for word as it stands in step 8 of "Publish a change".
+
+Checked by the PM, joined with `dev` at a16f0271: all 1,421 site tests passed, and so did the deploy script's tests with the document and spec tests (431). With the switch changed to `true` and nothing else, the link's tests (25) and the deploy script's (35) still passed. Six planted faults were each caught: the file ignored, `off` on the command ignored, any word accepted on the command, a quoted switch accepted, no line when the two differ, and a `site/.env` file let through. The export checks on a real build were not repeated here; the pull request's CI must be green.
+
+The refusal of a `site/.env` file that sets `SITE_DEBATER_LOGIN` goes past the spec and is right: without it, the deploy could say that the switch decided when it had not.
+
+A forgotten `SITE_BUILD_DATE` deserves a small P3 task: a prod deploy refuses to run while it is set, and a dev deploy names the date it built for. Nothing waits for it.

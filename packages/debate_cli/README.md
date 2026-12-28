@@ -114,9 +114,10 @@ same holds for a weekly run image built from this release.
 
 The script is the one-line install. It verifies the release's `SHA256SUMS` before installing anything, installs both
 wheels by their file URLs, so no package index can supply either name, and holds uv to the Python
-`debate_core` declares. Plain `uv tool install` of the two downloaded wheels also works, from a
-checkout of the tag, but checks none of that; it reads the Python from `debate_core`'s pyproject,
-because uv ignores the upper bound of a wheel's `Requires-Python`:
+`debate_core` declares. It also holds the third-party packages to the build's tested versions (below).
+Plain `uv tool install` of the two downloaded wheels also works, from a
+checkout of the tag, but checks none of that and takes the newest third-party packages; it reads the
+Python from `debate_core`'s pyproject, because uv ignores the upper bound of a wheel's `Requires-Python`:
 
 ```console
 $ gh release download v1.1.0 --repo charlesclark2/debate-intelligence --pattern '*.whl' --dir debate-research-v1.1.0
@@ -142,6 +143,11 @@ each one, and fails unless it tried and imported them all. It also confirms that
 behind the declared extras is installed. An adapter wired with an ordinary import is checked from the
 day it is wired; a dynamic import makes the check refuse rather than skip it (v1-e01-t17). `doctor`
 runs the same import check on any installed build, at any time (below).
+
+**The third-party versions are the lock's.** A release carries `constraints.txt`, the versions in its
+commit's `uv.lock`, and both installs are held to it (v1-e41-t43). A package it does not hold is refused, and
+a build that lists the file and lost it is refused. A build from before that installs the newest packages and
+says so.
 
 **What an installed build resolved.** The installer resolves the third-party dependencies once, in
 a rehearsal install that every check runs against. The real install is held to exactly what the

@@ -54,6 +54,9 @@ spec:
     It does not run beside v1-e09-t21 or another change to the extractor.
     **In the repository,** pages and PDFs are made up. Nothing of the coach's page, paper, link
     or card appears.
+    (PM note, 2026-12-28.) What can verify a PDF's cite from the PDF alone is now v1-e09-t88 and
+    no longer part of v1-e09-t72. The proposal here counts again after v1-e09-t88 and may
+    recommend that this is not built.
   priority: 2
   constraints:
     packages:
@@ -88,6 +91,10 @@ spec:
       relation: dependsOn
     - kind: TaskRef
       name: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      relation: dependsOn
+    # PM amendment, 2026-12-28: the PDF rules moved to a task of their own.
+    - kind: TaskRef
+      name: v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

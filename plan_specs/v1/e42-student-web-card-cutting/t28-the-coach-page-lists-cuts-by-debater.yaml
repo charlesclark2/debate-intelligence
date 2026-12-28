@@ -42,6 +42,10 @@ spec:
     **When.** After v1-e42-t26 and v1-e42-t27. No student's access waits for it. Not beside
     v1-e42-t24, which adds its Stop button to the same pages, or v1-e42-t18, v1-e42-t21,
     v1-e42-t25 or v1-e42-t27. No proposal is needed.
+    (PM note, 2026-12-28.) **Four sections join this page later,** each its own task:
+    v1-e42-t29, spending and cards; v1-e42-t30, how the site is used; v1-e42-t31, feature
+    requests; v1-e42-t32, reviews. This task builds none of them and shows no empty place for
+    them.
   priority: 2
   constraints:
     packages:

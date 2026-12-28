@@ -97,6 +97,15 @@ spec:
     (the coach, 2026-12-28). v1-e42-t27 is on prod before the first grant, so that no student
     copies or downloads an unfinished cite. The review after the first week also counts how many
     gaps were filled in, and how many were answered as not given.
+    (PM note, 2026-12-28.) **The school has been told, and its answer is still open.** On
+    2026-12-28 the coach wrote to the activities director and IT that the coach can read each
+    student's cuts by name for 90 days, and asked four questions about it. The same message said
+    that the coach will also see how often each debater uses the site and what they write in
+    feature requests and reviews. This replaces "this is not done yet" above. The first grant
+    still waits for the answer, which goes in the policy's open question 6 with its date.
+    (PM ruling, 2026-12-28.) **v1-e09-t87 comes before the first grant.** It closes the faults
+    left after v1-e09-t72 that can give a debater a wrong author or date marked as confirmed.
+    The dev deploy and the dev journey don't wait for it.
   priority: 2
   constraints:
     packages:
@@ -172,6 +181,10 @@ spec:
     # The coach, 2026-12-28: no student copies or downloads a card whose cite has a part missing.
     - kind: TaskRef
       name: v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved
+      relation: dependsOn
+    # PM ruling, 2026-12-28: on the web no model reads the cite, so a wrong value that code verifies reaches a student.
+    - kind: TaskRef
+      name: v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

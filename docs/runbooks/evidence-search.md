@@ -2657,13 +2657,17 @@ school view, rendered on the server from the bundle's own `report.md` and `schoo
 - **The pages.** `/landscape`; `/landscape/<caselist>`, the report's header and its contents list;
   `/landscape/<caselist>/report/<part>`, one page per `#` part (Affirmative, Negative, Neither side),
   by its heading's anchor; `/landscape/<caselist>/schools`, the view's front page listing every
-  school and position; one page per school (by its heading's anchor) and per position (by its id).
+  school and position; one page per school (by its heading's anchor), per team
+  (`/landscape/<caselist>/schools/<school>/<team>`) and per position (by its id). A position whose page
+  would send more than 115,200 bytes is on several (`v1-e32-t71`):
+  `/landscape/<caselist>/positions/<position id>` is the first, and `/2`, `/3` and on under that address
+  are the rest. The site cuts them when it reads the bundle, so a deploy changes every stored report.
   The site's header, Search link and cart included, is the same as on every page; the reports
   themselves offer no search, download or share link. The only links out are the view's team pages
   on openCaselist, each checked at render.
 - **The audit.** Every page view writes a `landscape-viewed` record to `debate-<env>-tub-audit`
-  with the page's kind (`caselists`, `report`, `report-part`, `school-view`, `school` or
-  `position`) and the bundle's caselist and snapshot, never which part, school or position. A view whose record is not
+  with the page's kind (`caselists`, `report`, `report-part`, `school-view`, `school`,
+  `team` or `position`, any page of one) and the bundle's caselist and snapshot, never which part, school or position. A view whose record is not
   written answers `503`.
 
 ### Granting the read, then deploying

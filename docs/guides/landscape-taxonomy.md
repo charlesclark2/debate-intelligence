@@ -796,7 +796,10 @@ against ADR-0019's 153,600 bytes: the front page, each school, each team and eac
 `PAGES:` line says none reaches it, or names each that does; a page over it is published all the same,
 and the runbook's dry run is where the operator stops and asks the PM. The largest school page today
 is about 42 KB; at the size projected for the season's last snapshot, the school page and the largest
-team's page are each about half the budget.
+team's page are each about half the budget. A position whose page would pass 115,200 bytes, three
+quarters of the budget, is on several pages (`v1-e32-t71`): each says which it is (*Page 2 of 3*) and
+links to the ones before and after, the first gives the count of teams, and every team is on exactly one.
+Teams stay in order of rounds, and a page ends between two schools.
 
 The report itself, `report.md` and its CSVs, names no school or team, no tournament and no round, and
 carries no link out of the page: report.md's contents list links only to its own headings. The view

@@ -185,7 +185,9 @@ Success looks like:
 * `pages_checked` above zero and `pages_over_budget 0` (`v1-e32-t57`): no page the pilot cuts from
   `schools.md` reaches ADR-0019's `budget 153600` bytes. `largest_page` is the largest page's kind and
   bytes and `largest_position_page` the largest position page's bytes, which the PM records each week.
-  A build before `v1-e32-t57` prints `pages_checked None`.
+  A build before `v1-e32-t57` prints `pages_checked None`. From `v1-e32-t71` on, a position past 115,200
+  bytes is cut into pages at or under that, and each is measured as the site sends it, so
+  `pages_checked` counts every one and `largest_position_page` stays at or under 115,200.
 
 **Send the PM these lines** before the publish. They hold counts only. **Stop** on:
 
@@ -199,7 +201,10 @@ Success looks like:
   publish would publish it all the same (the PM's ruling of 2026-11-07). Send the PM the
   `pages_over_budget` line, which holds counts and bytes only, and do not publish until the PM says.
   The pages' names are a school or a team code: read them with the block after the scan's, for this
-  terminal only.
+  terminal only. **An older run image can still name a position page that the site no longer sends**: an
+  image from before `v1-e32-t71` measures each position as one page, while the site, once deployed with
+  that task, cuts the same `schools.md` into several. When every page named is a position's and the image
+  is that old, it is harmless, holds nothing, and ends with the next image. Say so to the PM with the line.
 
 **Operator command** (expected runtime a second)
 Where: your Mac, in the same window, only when `not_yet_accepted` is above zero

@@ -399,6 +399,22 @@ def _recorded_as(copying: Copying, digest: str | None) -> None:
     copying.dev.objects[f"{PREFIX}trends.csv"] = (body, digest, at)
 
 
+def _a_removal_run_again_after_the_report(copying: Copying) -> None:
+    """The log alone says so: its suppression is older. `report.md`, written later still, says nothing."""
+    first = a_removal(copying.dev, at=WRITTEN - timedelta(days=1))
+    again = RemovalLogEntry(
+        kind=RemovalLogKind.REMOVAL,
+        recorded_at=AFTER,
+        request_id=first.request_id,
+        reason=ReasonCode.REQUESTED_BY_TEAM,
+        environment="dev",
+        outcome=RemovalOutcome.COMPLETED,
+    )
+    copying.dev.write(REMOVAL_LOG_KEY, f"{again.to_line()}\n".encode())
+    report = f"{PREFIX}report.md"
+    copying.dev.write(report, copying.dev.objects[report][0], at=AFTER + timedelta(hours=1))
+
+
 STEP_ONE: Final[dict[str, tuple[Callable[[Copying], object], CopyStop | None]]] = {
     "wednesday in chicago": (
         lambda c: setattr(c, "now", STILL_WEDNESDAY_IN_CHICAGO),
@@ -412,6 +428,10 @@ STEP_ONE: Final[dict[str, tuple[Callable[[Copying], object], CopyStop | None]]] 
     "no argues lines": (_without_the_argues_lines, CopyStop.NO_ARGUES_LINES),
     "another topic": (_on_another_topic, CopyStop.TOPIC_DIFFERS),
     "a removal after the report": (lambda c: a_removal(c.dev, at=AFTER), CopyStop.REMOVAL_AFTER_REPORT),
+    "a removal run again after the report": (
+        _a_removal_run_again_after_the_report,
+        CopyStop.REMOVAL_AFTER_REPORT,
+    ),
 }
 
 
@@ -461,7 +481,10 @@ STEP_TWO: Final[dict[str, tuple[Callable[[Copying], object], CopyStop]]] = {
         CopyStop.PROD_LACKS_THE_WEEK,
     ),
     "a disclosure prod lacks": (_drop_a_row, CopyStop.PROD_LACKS_THE_WEEK),
-    "a removal after the report": (lambda c: a_removal(c.prod, at=AFTER), CopyStop.REMOVAL_AFTER_REPORT),
+    "a removal too near the report to tell": (
+        lambda c: a_removal(c.prod, at=WRITTEN - timedelta(minutes=10)),
+        CopyStop.REMOVAL_AFTER_REPORT,
+    ),
     "a removal prod alone has made": (
         lambda c: a_removal(c.prod, at=WRITTEN - timedelta(days=1), whole=False),
         CopyStop.REMOVED_IN_PROD,

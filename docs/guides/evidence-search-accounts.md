@@ -375,7 +375,7 @@ you need, because it erases the student's cuts from your page too.
 **A gap in a cite.** When the site could not confirm a card's author, title, publication or date, the student must type in
 each missing part, or say that the article gives no author or no date, before they can copy or download the card ([what the
 student does](#cutting-a-card)). The list and the cut's page say *Cite gap*, name the parts, and say whether the student has
-added them and on what day. The cut's page shows what they typed, with *Added by the student, not confirmed* beside it. **The
+added them and on what day. The cut's page shows what they typed, with *Added by the student, not confirmed* under it. **The
 site can't tell whether what they typed is right,** so check it against the article. You can't change it there. The site never
 shows you or the student the value it could not confirm. When a card also joins two distant parts of its article, the student
 can't copy or download it, and is not asked to finish its cite.

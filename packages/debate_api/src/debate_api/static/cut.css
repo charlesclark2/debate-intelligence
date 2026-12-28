@@ -38,7 +38,7 @@ textarea { width: 100%; }
 .cut-warning p:first-child { margin: 0; }
 
 /* A part of the cite a person typed in (v1-e42-t27): who added it, under it in the table, and its fields. */
-.article-facts dd.fact-mark { flex-basis: 100%; font-weight: 700; }
+.article-facts .fact-mark { display: block; }
 
 .cite-date { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 

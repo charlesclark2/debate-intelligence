@@ -171,6 +171,9 @@ def test_a_student_finishes_the_cite_of_a_cut_after_a_refusal_that_keeps_what_wa
 
         page.get_by_label("Day").fill("28")
         page.get_by_role("button", name="Save the cite").click()
+        value = page.locator("dd", has_text="Una Marsh, Ivo Reed").bounding_box()
+        mark = page.get_by_text("Added by you, not confirmed").first.bounding_box()
+        assert value and mark and value["x"] == mark["x"], "who added it stands under it, not under its name"
         page.get_by_text("Change what you added").click()
         expect(author).to_have_value("Una Marsh; Ivo Reed")
         expect(page.get_by_label("Day")).to_have_value("28")

@@ -1511,6 +1511,19 @@ worker's log say `DONE`.
 - **A new tub, an older worker's record.** It opens as before. An older worker gives no card with a gap, so the page says that the cite
   could not be confirmed. Cuts end as they did until the worker is deployed.
 
+**A cite's missing parts are filled in first** (`v1-e42-t27`). The person who cut such a card types in the missing parts on its page,
+and their record then has one more attribute, `cite_answers`. Only the tub changes. The worker neither reads nor writes it, so a worker
+with `v1-e42-t26` needs no new image, and there is nothing to apply.
+
+- **A new tub, a record from before.** A card with a gap has no answers, so its page asks for them, and Copy card and the download wait.
+- **An older tub, a record with answers.** A tub with `v1-e42-t26` and not this one ignores them. The page opens and shows the marks
+  again, never as filled in, and says that the cite is not finished. But it has no fields, and both buttons, so a card can be copied or
+  downloaded with its marks. A tub from before `v1-e42-t26` says that no card was cut. Nothing is lost: the answers are there again when
+  the newer tub is. **Never roll the tub back alone while cutting is on.**
+- **"The card can't be opened right now" on a download alone.** The tub changes the cite inside the file the worker wrote. When that file
+  is not one card with the marks its record names, it gives nothing, records nothing, and logs `the Word file of cut job ... could not
+  be finished`. The line has the job's id and no word of the card. Tell the maintainer.
+
 ## Rolling back
 
 The repository keeps the last five images. List them, newest first:

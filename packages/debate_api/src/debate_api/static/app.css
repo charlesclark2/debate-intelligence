@@ -192,6 +192,24 @@ label { display: block; font-weight: 700; margin-bottom: 0.25rem; }
 
 .problem { border-color: var(--problem); background: var(--problem-tint); }
 
+/* Your account and the authenticator set-up page: a field and its button share a row where both fit. */
+
+form[action^="/account/"] { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
+
+form[action^="/account/"] :is(label, p) { flex-basis: 100%; margin: 0; }
+
+/* As near its field as any other label: the row's gap is for the button. */
+form[action^="/account/"] label { margin-bottom: -0.5rem; }
+
+form[action^="/account/"] input { flex: 0 1 24rem; min-width: 0; }
+
+/* The code to scan. A screen narrower than the code makes it smaller. */
+figure { margin: 1rem 0; }
+
+figure svg { display: block; max-width: 100%; height: auto; }
+
+.p-coach main > p { max-width: 40rem; }
+
 /* Search. */
 
 .search-box { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -417,6 +435,9 @@ label { display: block; font-weight: 700; margin-bottom: 0.25rem; }
 
 .landscape-body td:has(> code) { min-width: 10rem; }
 
+/* First seen: only the table of positions has a seventh column. Chrome would break its date at a hyphen. */
+.landscape-body td:nth-child(7) { white-space: nowrap; }
+
 .landscape-body table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0.75rem 0 1.25rem; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 
 .landscape-body th, .landscape-body td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -454,7 +475,8 @@ label { display: block; font-weight: 700; margin-bottom: 0.25rem; }
 
   main { max-width: 74rem; }
 
-  main > .card, .p-cut main > * { max-width: 50rem; }
+  /* Every page but Search and the landscape's: a card, a form or a few lines to read. */
+  main > .card, body:not(.p-search, .p-landscape, .p-coach) main > * { max-width: 50rem; }
 
   /* A part of a report: its own sections stay in view beside it. */
   main:has(.in-part) { display: grid; grid-template: repeat(3, auto) 1fr / minmax(0, 1fr) 13rem; column-gap: 2rem; }

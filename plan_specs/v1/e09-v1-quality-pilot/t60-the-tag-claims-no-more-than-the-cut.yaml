@@ -50,6 +50,9 @@ spec:
     question is not built, and the task ends with the note. It also says when the marks show
     that the sorting misses faults, and the PM is then told. The page is read once and the rule
     does not change.
+    **Read once, 2026-12-27: a clear stop.** The coach's marks are below both of the rule's
+    numbers, so the question that mends tags is not built. The counts are in the report. Part 3
+    does not happen.
     **Part 2: the note, built whatever the reading says.** One card left half of its need
     without support, and nobody was told. card.select already answers whether the evidence meets
     the need directly, in part or only near it. `cut` and the commands that share its notes
@@ -140,7 +143,7 @@ spec:
         part 3's terms, with tests that an unusable answer leaves the first tag and says so. If
         not, nothing of it is built, and the report says so.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

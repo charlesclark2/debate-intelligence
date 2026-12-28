@@ -278,3 +278,159 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **For the second session, ruled:** the two lines in `ci.yml` go in it, with their test. One small thing seen in the pictures goes with them: at 1366 pixels the dates in a landscape table
   break over two lines.
 * **Left to the pull request's CI:** `tests/smoke` and `bucket_mode`. They must be green before the merge.
+
+## Second session, 2026-12-27: the pages left over
+
+The pages the first part left alone now have their look: Cut a card and a finished cut, Your account,
+the authenticator set-up page, the signed-out, failed sign-in and refusal pages, and the coach's page.
+Dates in a landscape table stay on one line on a Chromebook. A pull request that changes only the
+website's colors or logo now runs the tub's test. No template and no script changed, and no word on a
+page.
+
+The Goal stays **InProgress**. All that is open is ac5 for these pages: the coach's second look, on the
+dev tub, after the merge and the deploy.
+
+**Look first at:**
+
+* **The authenticator set-up page was too wide for a phone**, and the first part missed it. It scrolled
+  sideways by 11 pixels at 390, because of the browser's own margins around the QR code. The first
+  part's report did not name that page among those checked. It is fixed and tested (first item under
+  *What changed*).
+* **One line of `pages.py` changed**, so that a narrow screen makes the QR code smaller and does not cut
+  it (deviation 1).
+
+Pictures of every page changed, at 1366 pixels and at 390, are in
+`~/Documents/debate/tub-redesign/built-2`, outside the repository. They show the app's own made-up cards
+and students. `cut-warnings` has all four warnings on one card, under the one about the cite.
+
+### The coach's look at the first part (ac5)
+
+On 2026-12-27 the coach looked at the dev tub and said the new layout looks really good, with no change
+asked for. They did not say which pages or devices.
+
+### What changed
+
+* **The authenticator set-up page and Your account.** A field and its button have 12 pixels between them,
+  in a row where both fit and one above the other on a phone. Two forms are at least 24 pixels apart. The
+  QR code has no side margins, and on a screen narrower than itself it gets smaller.
+* **Cut a card**, in `cut.css` alone. The card types are boxes, in two columns from 48rem wide. The chosen
+  one has a filled button and a thicker edge as well as its color. The topic list is as wide as the other
+  fields. A warning is a bordered box with no bar on its left, and four in a row read as four.
+* **The signed-out, failed sign-in and refusal pages.** The same 50rem width as the card and the cut
+  pages. Their spacing was already the rest's, so nothing else changed.
+* **The coach's page.** Its text is at most 40rem wide, about 85 characters a line.
+* **Landscape tables.** One rule keeps the seventh column on one line. Only the table of positions has
+  seven columns or more, and its seventh is *First seen*. The five dates on the test report's Affirmative
+  part went from two lines to one at 1366 and 1280, and no table there has to scroll for it.
+* **`ci.yml`.** The two lines are in the `python` filter. Two comments that said no Python test reads
+  such a file under `site/` are corrected.
+
+### Size, in bytes
+
+| | Before | After |
+|---|---|---|
+| Largest landscape frame: a team's page, coach signed in | 26,177 | 26,637 |
+| A team's page, student | 26,135 | 26,595 |
+| Allowance, unchanged | 28,672 | 28,672 |
+| `app.css`, as served | 10,705 | 11,165 |
+| `app.js`, as served | 11,951 | 11,951 |
+
+All 460 bytes are the new rules in `app.css`. The HTML of Search, the card, landscape, account and
+coach's pages is the same size as before, and the 66 golden landscape pages did not change.
+
+## Acceptance criteria, second session
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: directions shown, choice and ruling recorded | PASS | Recorded in the first part |
+| ac2: every page uses the look, held to the website's values by a test | PASS | Every page now has it. `test_tub_look.py` → 28 passed. It holds `app.css` to the website, and `cut.css` to the names in `app.css` |
+| ac3: existing checks pass, new pairs join, no sideways scroll | PASS | No existing check was changed or weakened. Five color pairs on a warning joined the contrast checks: three of words, 6.46 to 1 or more, and two of its edge, 5.90 to 1 or more. `check_page` passed on every page changed, at 1366, 1280 and 390 pixels |
+| ac4: a copied and a downloaded card are byte for byte the same | PASS | The copy and download tests → passed, unedited. No rule for a card's text changed |
+| ac5: the coach accepts the pages on the dev tub | PASS for the first part, NOT RUN for these pages | The coach's words above. These pages need the merge, the operator's deploy to dev and the coach |
+| Node: the tub's look checks pass (`packages/debate_api/tests`) | PASS | 1,528 fast tests in 42 s and 47 browser tests in 66 s → all passed |
+
+### Commands run
+
+| Command | Result |
+|---|---|
+| `scripts/affected_tests.py` | The whole selection, because `ci.yml` is shared test ground. So it was not run here, by working agreement 10 |
+| Six test files that read `ci.yml` or its filters | 212 passed |
+| `scripts/actionlint.sh` | Passed |
+| `ruff check .`, `ruff format --check .`, `pyright` on the whole project | Passed, 0 errors |
+| `lint-imports` | 24 kept, 0 broken |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
+
+**Red first.** On the pages as they were, the new browser tests failed on dates over two lines, on card
+types in one column and on a chosen type marked by its color alone. The `ci.yml` test failed without the
+two lines.
+
+**Planted breaks.** Eleven, each in its own clone, among them a button touching its field, warnings that
+touch, a color written as a number, and the filter widened to all of `site/src`. Ten were caught at once.
+The eleventh, a QR code that is cut and not shrunk, was missed, because the test's code fits a 390 pixel
+screen. The test now also looks at 320 pixels, and catches it.
+
+**Left to the pull request's CI:** the whole selection, `tests/smoke` and `bucket_mode` included. A run
+of all 20 test files that name `ci.yml` was stopped at its 115-second limit with no failure up to there.
+
+## Files changed, second session
+
+* **`packages/debate_api/src/debate_api`:** `static/cut.css`, `static/app.css`, and one line of
+  `pages.py`.
+* **`packages/debate_api/tests`:** `test_tub_look.py` and `browser/test_tub_look_in_chromium.py`.
+* **`.github/workflows/ci.yml` and `tests/scripts/test_ci_workflow_site_changes.py`:** the filter and its
+  test.
+
+## Tests added and removed, second session
+
+| Tests added | Tests removed | Seconds added |
+|---|---|---|
+| 12 cases: 4 new tests with 7 cases, and 5 color pairs in an existing test | 0 | About 6, nearly all slow tests |
+
+## Deviations from the spec, second session
+
+1. **`pages.py` changed by one line.** The QR code's picture had no `viewBox`, so a stylesheet alone would
+   have cut it on a narrow screen, and a cut code does not scan. The library writes one when it is given
+   a unit. What the code holds is the same.
+2. **`ci.yml` is outside the spec's packages.** The PM allowed this edit on 2026-12-27.
+
+## Decisions and assumptions, second session
+
+* **The forms' rules are found by the address they send to**, `/account/`, so that no template changed.
+* **The date rule goes by the column's place.** If the table of positions gains a column before *First
+  seen*, the browser test fails.
+* **On a phone the dates also stay on one line.** The same tables scrolled there before, and still do.
+
+## Operator follow-ups, second session
+
+None before the merge. After it, the dev tub is deployed as `docs/runbooks/evidence-search.md` says, and
+the coach looks at these pages (ac5). No Terraform change is needed.
+
+Dev moved by one commit while this was built (#1216, which also changes `ci.yml`). The two merge without a
+conflict. The branch is not synced.
+
+## Follow-up work, second session
+
+* **A message of `affected_tests.py` is now a little wrong.** For a change under `site/` it prints that
+  "pytest does not" test it, and for these two files it also chooses `test_tub_look.py`. The choice is
+  right, and only the sentence is not. For epic `v1-e01`.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** ACCEPTED
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:** PM (Claude), 2026-12-27
+
+**Notes:** Accepted as a partial merge, read at `ed79ab7`. ac2 is met. The Goal stays InProgress with only ac5's second half open: the coach's look at these pages on the dev tub.
+
+* **All 24 pictures were looked at,** at both widths. They match direction C. Fields and buttons have room, the chosen card type is marked by more than its color, four warnings read as four, and the dates stay on one line.
+* **`pages.py`, ruled right.** The brief kept the cut templates as they were, and asked for the rest in stylesheets. This one line is outside that, and it is needed: without a `viewBox` a stylesheet can only cut the code. The code drawn is the same, module for module, checked by the PM. It adds no inline style. The change stays this one line.
+* **Nothing else on a page changed.** No template, script, word or security policy did. A card's own rules are untouched, and the copy and download tests pass unedited.
+* **`ci.yml` is as ruled:** the two lines, their test and two comments. It joins #1216's change to the same file without a conflict.
+* **Joined with dev at `422562d`,** which holds `v1-e42-t19`. That task's new sentence shows on the finished-cut page, and its browser test passes with this look. `v1-e42-t11` has changed only its spec and report so far, and its brief names no template or stylesheet of the tub.
+* **Tests on the joined code, in the PM's container:** 2,708 fast tests passed: the tub's, the specs', the docs' and those that name `ci.yml`. Of 47 browser tests, 44 passed. The three that failed are `test_search_filter_page_open_and_copy_a_card_by_keyboard`, which failed there on dev's own code in the first part's review too, and pass on the coach's Mac.
+* **Left to the pull request's CI, which must be green before the merge:** the whole selection, because `ci.yml` changed.
+* **The message of `affected_tests.py`** that is now a little wrong is a small follow-up, not this task's.

@@ -120,8 +120,9 @@ def _packaged(name: str) -> bytes:
 
 
 def qr_code_svg(uri: str) -> str:
-    """`uri` as an inline SVG QR code: presentation attributes only, so the page's CSP allows it."""
-    return segno.make(uri, error="m").svg_inline(scale=5, border=4, omitsize=False)
+    """`uri` as an inline SVG QR code: presentation attributes only, so the page's CSP allows it. The unit
+    makes segno write a `viewBox` too, without which a narrow screen would cut the code, not shrink it."""
+    return segno.make(uri, error="m").svg_inline(scale=5, border=4, unit="px")
 
 
 _PLACES: Final = {

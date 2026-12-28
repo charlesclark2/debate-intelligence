@@ -38,6 +38,10 @@ spec:
     coach has since made a test cut in dev, so the journey runs once: as a granted synthetic
     student, on the worker that v1-e42-t11 deployed in dev, with the pinned state. The same run
     is v1-e42-t06's ac5. The account-free checks do not wait for it and may merge first.
+    (PM amendment, 2026-12-27.) **The journey also shows what the coach sees.** It runs on a tub
+    and a worker that have v1-e42-t22 and v1-e42-t23. The coach opens the made-up student's cut,
+    the student takes it off their list, and the coach still sees it. The same run is
+    v1-e42-t23's operator check.
   priority: 2
   constraints:
     packages:

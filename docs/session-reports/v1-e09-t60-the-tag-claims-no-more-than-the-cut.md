@@ -6,16 +6,16 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t60-the-tag-claims-no-more-than-the-cut` |
-| Session status | PARTIAL: the need note is built and ready for review. The question waits for the coach's reading of dev's tags <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: the need note is built, and the coach's reading of dev's tags says the question is not <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**The PM made this task smaller on 2026-12-26.** It builds the note that says a card proves less than was asked for. The question that mends tags is a draft, and it is not built unless the
-coach's own marks on dev's tags call for it.
+**The PM made this task smaller on 2026-12-26.** It builds the note that says a card proves less than was asked for. The question that mends tags is a draft, and it is not built,
+because [the coach's own marks on dev's tags](#the-coachs-reading-of-dev-2026-12-27) do not call for it.
 
 * **The note is built.** `cut`, `search --auto-cut`, `daily --auto-cut` and `find` show it. [What it says and when](#the-note-as-built).
 * **It can be reviewed and merged on its own.** It touches no card prompt, pin or route, and no status, exit code, ranking, .docx or manifest changes.
-* **The coach has a page of 25 saved tags to mark,** outside the repository. [The rule for reading it](#the-rule-for-the-coachs-reading-of-dev) was committed first.
+* **The coach marked a page of 25 saved tags,** outside the repository, and it was read once on 2026-12-27. [The rule for reading it](#the-rule-for-the-coachs-reading-of-dev) was committed first.
 * **No model was called and nothing was recorded.**
 * **The coach has already seen one of the 25 tags.** [It stays on the page](#the-page), and the marks on the 8 are given with and without it.
 * **The proposal below is kept as it was written.** Where it differs from [the PM's rulings](#the-pms-rulings-2026-12-26), the rulings stand.
@@ -127,6 +127,22 @@ The PM ruled that it stays. The report gives the marks on the 8 with it and with
 | Claims more than the cut | 28 | 17, on 9 cards |
 | Right | 23 | 34 |
 | Needlessly weak | 0 | 0 |
+
+## The coach's reading of dev, 2026-12-27
+
+Read once by the PM against [the rule fixed beforehand](#the-rule-for-the-coachs-reading-of-dev). **The question that mends tags is not built, and the task ends with the note.**
+
+| The coach's mark | The 17 I counted as too strong | The 8 I counted as right | All 25 |
+|---|---|---|---|
+| Claims something the card does not argue | 4, on 3 cards | 1 | 5 |
+| Right | 12 | 4 | 16 |
+| Too weak | 1 | 3 | 4 |
+
+* **The rule asked for at least 9 of the 17, on at least 5 cards.** The marks give 4, on 3 cards. All 25 tags together hold only 5 such marks, so no way of sorting them could reach 9.
+* **The 8 others:** 1 is marked as claiming too much, under the 3 at which the sorting would be missing faults. The tag the coach had already seen is not that one, so the count is 1 with it and without it.
+* **The model's sorting was mostly wrong about this fault.** The coach agreed with 4 of its 17.
+* **Four tags are too weak, on four cards.** The sorting had found none. So on these tags the two faults are about equally common, and a question that only narrows tags would have pushed the wrong way about as often as the right one. The 25 were picked and not drawn at random, so these are not rates for all of dev.
+* **How the marks were matched:** by the order the committed rule gives, worked out again by the PM. The session's own key file was not opened.
 
 ## The proposal
 
@@ -480,7 +496,7 @@ In `--json`, each key is written only when there is something to say:
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-tag-claims-no-more-than-the-cut` | Partly done | The need note is built. The question waits for the coach's reading |
+| `the-tag-claims-no-more-than-the-cut` | Done | The need note is built. The coach's reading says that the question is not |
 
 ## Acceptance criteria
 
@@ -489,9 +505,9 @@ In `--json`, each key is written only when there is something to say:
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal is ruled on, and the report holds the rulings and the reading rule, committed before the page was made | PASS | [The rulings](#the-pms-rulings-2026-12-26) and [the rule](#the-rule-for-the-coachs-reading-of-dev). The rule's commit is dated 19:14:32 Central on 2026-12-26 (the author date, which a rebase keeps), and the page's file 19:14:53 |
-| ac2: the coach's marks are read once against the rule and given as counts, and the report says whether the question goes on | NOT RUN | Only the coach can close it. The page is ready, with no deadline |
+| ac2: the coach's marks are read once against the rule and given as counts, and the report says whether the question goes on | PASS | [The coach's reading of dev](#the-coachs-reading-of-dev-2026-12-27): the marks are below both of the rule's numbers, so the question does not go on |
 | ac3: `cut` and the commands that share its notes say when the evidence is not direct, `--json` holds the outcome alone, and nothing is added when it is direct | PASS | 8 tests failed at their assertions first, then passed. [Checks](#checks-run) |
-| ac4: the question is built only if the reading and a new ruling say so; if not, nothing of it is built and the report says so | NOT RUN | It waits for ac2. Nothing of the question is built today: only its draft is in this report |
+| ac4: the question is built only if the reading and a new ruling say so; if not, nothing of it is built and the report says so | PASS | The reading says stop, so nothing of the question is built. Only its draft is in this report |
 | Node: the tag checks pass | PASS | The node's own command: 710 passed in 74 s |
 
 ### Checks run
@@ -572,3 +588,11 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 * **The report and the commit messages** quote no real card, source or tag.
 * **The rule for the coach's reading was committed before the page was made,** by the times the report gives. I have not seen the page itself, which is outside the repository. The tag the coach had already seen stays, and the marks on the 8 are given with and without it.
 * **Left to CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`, which must be green before the merge.
+
+## PM review
+
+**Verdict:** ACCEPTED
+
+**Reviewed by / date:** PM (Claude), 2026-12-27
+
+**Notes:** Accepted, complete. The coach's 25 marks were read once against the committed rule: 4 of the 17 on 3 cards, where it asked for 9 on 5. The question that mends tags is not built. ac2 and ac4 pass, and the note merged in #1185.

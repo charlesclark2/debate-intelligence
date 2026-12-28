@@ -403,22 +403,14 @@ def test_a_trial_cut_is_gone_only_when_its_row_and_both_files_are(
     assert "STOP: the table could not be read" in pasted.run(f"{look} {'a' * 32}")
 
 
-@pytest.mark.parametrize(
-    ("joins", "ends"),
-    [(True, "OK: that commit holds v1-e09-t43"), (False, "STOP: that commit is older than v1-e09-t43")],
-)
-def test_a_deployed_worker_that_can_leave_text_out_does_not_pass_the_commit_check(
-    pasted: Pasted, joins: bool, ends: str
-) -> None:
-    core = pasted.checkout / "packages" / "debate_core" / "src" / "debate_core"
-    for path, text in {
-        core / "application" / "cut_jobs" / "spending.py": "",
-        core / "evidence" / "paragraph_edges.py": "def join_passages():\n" if joins else "",
-    }.items():
-        path.parent.mkdir(parents=True)
+def commit_check(pasted: Pasted, environment: str, files: dict[str, str]) -> str:
+    """What the runbook's check says of a worker built from a commit that holds just `files`."""
+    for name, text in files.items():
+        path = pasted.checkout / name
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     identity = ["-c", "user.name=x", "-c", "user.email=x@example.com", "-c", "commit.gpgsign=false"]
-    for words in (["init", "-q"], ["add", "packages"], [*identity, "commit", "-q", "-m", "a build"]):
+    for words in (["init", "-q"], ["add", *files], [*identity, "commit", "-q", "-m", "a build"]):
         subprocess.run(["git", *words], cwd=pasted.checkout, check=True, capture_output=True)
     built = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=pasted.checkout, check=True, capture_output=True, text=True
@@ -428,8 +420,92 @@ def test_a_deployed_worker_that_can_leave_text_out_does_not_pass_the_commit_chec
         "aws",
         f'case "$*" in *get-function*) echo an.address/x@{DIGEST} ;; *) echo {built} ;; esac\n',
     )
+    return pasted.run(f"{function('cut_worker_commit')}\ncut_worker_commit {environment}")
 
-    said = pasted.run(f"{function('cut_worker_commit')}\ncut_worker_commit dev")
+
+CORE = "packages/debate_core/src/debate_core"
+SELECTION = f"{CORE}/application/card_selection.py"
+JOINS_PASSAGES = {
+    f"{CORE}/application/cut_jobs/spending.py": "",
+    f"{CORE}/evidence/paragraph_edges.py": "def join_passages():\n",
+}
+
+
+@pytest.mark.parametrize(
+    ("joins", "ends"),
+    [(True, "OK: that commit holds v1-e09-t43"), (False, "STOP: that commit is older than v1-e09-t43")],
+)
+def test_a_deployed_worker_that_can_leave_text_out_does_not_pass_the_commit_check(
+    pasted: Pasted, joins: bool, ends: str
+) -> None:
+    files = JOINS_PASSAGES if joins else {**JOINS_PASSAGES, f"{CORE}/evidence/paragraph_edges.py": ""}
+
+    said = commit_check(pasted, "dev", files)
 
     assert "OK: that commit holds v1-e42-t03" in said
     assert ends in said
+
+
+def pinned(select: str, typed: str) -> str:
+    """The selector's own source with these two versions in it."""
+    source = (REPO_ROOT / SELECTION).read_text(encoding="utf-8")
+    for name, value in (
+        (r"CARD_SELECT_VERSION: Final", f'"{select}"'),
+        (r"CARD_SELECT_TYPED_VERSION: Final\[str \| None\]", typed),
+    ):
+        source, count = re.subn(rf"^({name}) = .*$", rf"\1 = {value}", source, flags=re.MULTILINE)
+        assert count == 1
+    return source
+
+
+THE_CLASS_ROUTE = """routes:
+  high_volume:
+    model_id: a-reader
+  complex_reasoning:
+    model_id: the-class-model
+"""
+ITS_OWN_ROUTE = f"""{THE_CLASS_ROUTE}prompt_routes:
+  card.markup:
+    model_id: a-marker
+  card.select:
+    model_id: its-own-model
+"""
+
+
+@pytest.mark.parametrize(
+    ("environment", "select", "typed", "routes", "selects", "ends"),
+    [
+        (
+            "dev",
+            "1.1.0",
+            "None",
+            THE_CLASS_ROUTE,
+            "1.1.0 on the-class-model, and has no",
+            "NOT FOR STUDENTS:",
+        ),
+        ("prod", "1.1.0", "None", THE_CLASS_ROUTE, "1.1.0 on the-class-model, and has no", "STOP: "),
+        ("prod", "1.1.0", '"9.0.0"', ITS_OWN_ROUTE, "1.1.0 on its-own-model, and with 9.0.0", "OK: "),
+        ("prod", "9.0.0", "None", ITS_OWN_ROUTE, "9.0.0 on its-own-model, and has no", "OK: "),
+        ("dev", "9.0.0", "None", "routes:\n", "", "STOP: what that commit selects with could not be read"),
+    ],
+    ids=["the-coachs-check", "prod", "a-typed-version-beside-it", "a-newer-version", "no-route"],
+)
+def test_the_commit_check_says_what_the_deployed_worker_selects_with(
+    pasted: Pasted, environment: str, select: str, typed: str, routes: str, selects: str, ends: str
+) -> None:
+    settings = (REPO_ROOT / "config" / "cut_worker.toml").read_text(encoding="utf-8")
+    [routing_file] = re.findall(r'^routing_file = "(.+)"$', settings, re.MULTILINE)
+
+    said = commit_check(
+        pasted,
+        environment,
+        {
+            **JOINS_PASSAGES,
+            SELECTION: pinned(select, typed),
+            "config/cut_worker.toml": settings,
+            routing_file: routes,
+        },
+    )
+
+    assert selects in said
+    assert said.splitlines()[-1].startswith(ends)

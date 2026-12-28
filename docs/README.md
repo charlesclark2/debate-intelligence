@@ -57,6 +57,7 @@ regenerates it on `dev` ([`v1-e01-t16`](../plan_specs/v1/e01-repo-foundation/t16
 | [data/parser-eval-gaps-2026-10.md](data/parser-eval-gaps-2026-10.md) | Where the labelled parser evaluation's missed cites, tags and highlights go: the docx-6 re-measure beside 2026-10-20's baseline, and tallies before any rule |
 | [data/search-index.md](data/search-index.md) | The student search pilot's SQLite FTS5 index: its schema, manifest and pointer, and the record of each full-store build |
 | [data/team-format-survey.md](data/team-format-survey.md) | How the team formats its cards (sizes, highlight colours, cite layout), measured from its own files without reading their text |
+| [data/web-cutting-dev-journey.md](data/web-cutting-dev-journey.md) | What the web-cutting journey on dev measured: each cut's cost, time, articles and outcome, beside ADR-0021's $0.10 (not run yet) |
 | [evidence/normalization.md](evidence/normalization.md) | Evidence text normalization policy: the frozen, versioned rules every snapshot offset, hash and verification depends on |
 | [evidence/snapshot-text-format.md](evidence/snapshot-text-format.md) | `debate-snapshot-text/1`: how a snapshot's normalized text and paragraph map are stored, the canonical encoding, the key check every read makes, and what `SnapshotService.load` verifies |
 | [guides/coach-website-editing.md](guides/coach-website-editing.md) | For coaches: adding, changing and removing events and announcements on the team website, with no code |

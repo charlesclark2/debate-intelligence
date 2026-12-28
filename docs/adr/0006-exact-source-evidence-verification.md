@@ -37,6 +37,14 @@ snapshot, or if metadata cannot be verified, the card is marked **UNVERIFIED** a
 never presented as a finished evidence card. This rule is enforced in `debate_core` at
 the domain layer; delivery surfaces cannot bypass it.
 
+*Amended 2026-12-28 (`v1-e42-t26`, the coach's decision).* **A web cut may give its student an UNVERIFIED card, when the
+only thing nobody could confirm is the cite's author, title, publication or date.** Every word of the card matched its
+article and the link is confirmed. Such a card is never presented as finished: its cite has a mark, such as "[ADD DATE]",
+in the place of each part, and its page says that the cite is not finished. The value that could not be confirmed is taken
+out before anything is stored, and is never shown. The manifest still says UNVERIFIED. A card with a word that failed its
+check, or a link that can't be confirmed, is still not given. The command line does not change. The details are in
+[ADR-0021 (6)](0021-students-cut-a-card-on-the-tub.md#6-the-card-no-added-line-in-the-copy-its-origin-on-the-page).
+
 Model output contracts (`CardSelection`, `MarkupSpan`, etc.) allow only offsets and
 metadata for evidence content; there is no free-text `evidence_text` field on any
 model-facing schema. Cards may carry model-authored tags and rationales, clearly labeled

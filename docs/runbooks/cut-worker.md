@@ -926,7 +926,7 @@ key, and a cut runs as it did before.
    from a commit that holds `v1-e42-t14`. **The tub goes before the worker:** an older tub cannot read this task's two new
    outcomes, and one job that ended with either would break that student's *Cut a card* page for up to seven days.
    The same holds for `v1-e09-t70`'s two outcomes, `ARTICLE_IN_PDF` and `ARTICLE_DOES_NOT_SUPPORT`, and for
-   `v1-e42-t19`'s, `CITE_NOT_CONFIRMED`. `v1-e42-t15` keeps this order too ([why](#a-new-image-later)).
+   `v1-e42-t19`'s, `CITE_NOT_CONFIRMED`. `v1-e42-t15` and `v1-e42-t26` keep this order too ([why](#a-new-image-later)).
 4. Deploy the worker ([A new image, later](#a-new-image-later)).
 5. Check the key from the worker.
 
@@ -1496,6 +1496,17 @@ list, the time. Its last day is 90 days after the request.
   first.
 - **A new tub, a record from before.** The coach's list shows it with *Username not recorded*, until it is erased within days of its
   seventh.
+
+**A card whose cite has a gap** (`v1-e42-t26`). When a card's words were checked and only its author, title, publication or date could
+not be confirmed, the job now ends as done with the card, and its record names the parts in `cite_gaps`. In the table the record's
+`state` still reads `FAILED`, with `CITE_NOT_CONFIRMED`. That is on purpose, for a tub that does not know `cite_gaps`. The audit and the
+worker's log say `DONE`.
+
+- **An older tub, a new worker's record.** The page says that no card was cut, in `v1-e42-t19`'s words for a cite that could not be
+  confirmed. It never shows the card or says that it is ready. The student loses the card until the tub is deployed, and the cut
+  counts. So the tub goes first, with cutting off.
+- **A new tub, an older worker's record.** It opens as before. An older worker gives no card with a gap, so the page says that the cite
+  could not be confirmed. Cuts end as they did until the worker is deployed.
 
 ## Rolling back
 

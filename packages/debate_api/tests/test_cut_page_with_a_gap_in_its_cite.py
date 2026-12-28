@@ -20,11 +20,6 @@ from debate_core.testing.builders import build_card, build_citation
 from .test_cut_job_routes import WORD_FILE, OpenCutting
 from .test_cut_page import finished, markup, words
 
-CONFIRMED_FIRST: Final = (
-    "An AI model chose this passage and wrote the tag. The card's words were checked against the article. "
-    "the cite yourself before you use this card. Its author and date were read from the article's page and "
-    "may be wrong."
-)
 UNFINISHED_FIRST: Final = (
     "An AI model chose this passage and wrote the tag. The card's words were checked against the article. "
     "The cite is not finished, and the rest of it may be wrong, so check all of it before you use this card."
@@ -84,7 +79,7 @@ def test_a_cut_with_gaps_in_its_cite_marks_them_everywhere_and_shows_no_value_an
     said, warning, mark = words(page), cite_gap_words(gaps), coach_cite_gap_words(gaps)
     assert warning is not None and mark is not None
     assert said.index(UNFINISHED_FIRST) < said.index("[ADD ") < said.index(warning) < said.index(LOOK)
-    assert CONFIRMED_FIRST not in said
+    assert "Check the cite yourself before you use this card." not in said
     assert said.count(LOOK) == len(gaps) and page.index("data-tub-cite-gap") < page.index("data-tub-copy=")
     assert "Card ready, cite not finished." in words(listed)
     for shown in (words(coachs_page), words(coachs_list)):

@@ -223,9 +223,23 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, partial, at e115c71. `ac1` to `ac5` pass. `ac6` is the operator's and the coach's, after the next deploy of dev's tub.
+
+Checked by the PM, joined with dev on 2026-12-28:
+
+* The tests of the web API, of core's arguments and domain, and of the specs and docs pass (6,877), and so do 17 slow browser tests. The rest is CI's, which must be green.
+* **Nine faults planted, all caught:** the limit off by one, the page's frame left out of the weight, a row lost, characters counted for bytes, a school parted with no need, a link to `/1`, the address `/02` accepted, later pages left out of the measure, and the new addresses open to someone signed out.
+* The diff holds no real school, team or student.
+
+**The three notes, ruled:**
+
+1. **A school may be on more than one page.** Accepted. The table is in order of rounds, so a school's teams never stood together, and the spec's "between two schools" can only mean between rows of different schools. "Continued from page 1" is right where one school's run of rows is parted. Sorting by school would change what every reader sees now, and it isn't wanted.
+2. **The count of teams on the first page.** Accepted. The spec asks for it, and it tells a reader that the first page is not the whole list. A position on one page stays as it is.
+3. **The deploy.** This goes out in the one dev deploy that follows v1-e42-t23 and v1-e42-t26, and needs none of its own: cutting off, the tub, then the cut worker. The `ac6` block runs after it, and not on a Wednesday.
+
+It merges in either order with v1-e42-t05. The one runbook they share merges cleanly.

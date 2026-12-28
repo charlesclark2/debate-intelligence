@@ -91,7 +91,7 @@ spec:
         ADR-0019's table and docs/guides/evidence-search-accounts.md give the limits that were
         found, and the guide tells a student to install the authenticator app first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

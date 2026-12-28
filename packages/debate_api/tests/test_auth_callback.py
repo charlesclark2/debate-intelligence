@@ -160,11 +160,28 @@ def test_an_answer_in_a_browser_that_started_no_sign_in_is_refused(debater: Any)
     assert other_browser.cookies.get(SESSION_COOKIE) is None
 
 
-def test_an_answer_after_five_minutes_is_refused(debater: Any) -> None:
-    answer = debater.login.authorize(debater.start_sign_in(), "debater.one")
-    debater.clock.advance(timedelta(minutes=5))
+def test_a_first_sign_in_finished_fourteen_minutes_after_it_began_is_accepted(debater: Any) -> None:
+    """The browser must keep the cookie that long too, so its `Max-Age` is part of the limit."""
+    redirect = debater.browser.get("/")
+    debater.clock.advance(timedelta(minutes=14))
 
-    assert_not_signed_in(debater, debater.callback(answer))
+    response = debater.callback(debater.login.authorize(redirect.headers["location"], "debater.one"))
+
+    assert response.status_code == 303
+    assert debater.session_cookie() is not None
+    assert "Max-Age=900" in set_cookie_names(redirect)[SIGN_IN_COOKIE]
+
+
+def test_a_sign_in_finished_after_fifteen_minutes_is_refused_as_too_slow(debater: Any) -> None:
+    url = debater.start_sign_in()
+    debater.clock.advance(timedelta(minutes=15))
+
+    response = debater.callback(debater.login.authorize(url, "debater.one"))
+
+    assert_not_signed_in(debater, response)
+    assert "The sign-in took too long" in response.text
+    assert "Max-Age=0" in set_cookie_names(response)[SIGN_IN_COOKIE]
+    assert debater.login.token_requests == []
 
 
 def test_an_error_from_managed_login_is_refused(debater: Any) -> None:

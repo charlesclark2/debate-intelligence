@@ -60,6 +60,12 @@ paragraphs, written by hand in `gov-annual-report.expected.json`: the title (16 
 (indented, four lines), the `Findings` heading (11 pt), the findings (indented, two lines), and on
 page 2 the outlook (indented, after a sentence end, four lines, so that the page's median line
 spacing is one line step) and the issuing line (after a gap).
+
+## Words drawn in pieces (`v1-e41-t45`)
+
+Two one-line pages, `letters_moved_apart_pdf` and `letters_moved_together_pdf`, each with a word a PDF
+library can read as two. Real reports are set both ways, and pypdf 6.21.2 read "econ omy" in each. Both also
+hold a true word gap drawn as a move, with no space character, so a reader that joins every piece fails too.
 """
 
 from __future__ import annotations
@@ -91,6 +97,19 @@ class DrawnLine:
     """One line of text as the writer draws it: its words, where its baseline starts, its size."""
 
     text: str
+    x: float
+    y: float
+    size: float
+
+
+@dataclass(frozen=True)
+class MovedText:
+    """Text drawn by one `TJ`: strings, and between them moves in thousandths of the type size.
+
+    A negative move sets the next string further right, a positive one draws it back to the left.
+    """
+
+    parts: tuple[str | float, ...]
     x: float
     y: float
     size: float
@@ -265,6 +284,33 @@ def long_compressed_page_pdf(*, keep_compressed_bytes: int | None = None) -> byt
     return pdf_bytes([lines], compressed=True, keep_compressed_bytes=keep_compressed_bytes)
 
 
+def letters_moved_apart_pdf() -> bytes:
+    """ "The economy grew last year.", with "economy" in two pieces that touch: no gap is on the page.
+
+    The letters of "econ" are set 0.4 pt apart. In Helvetica "The econ" is 41.69 pt wide at 10 pt, so with
+    its four moves it ends 43.29 pt after the margin, where "omy" (18.89 pt) starts. "grew" starts one space
+    (2.78 pt) after "omy" ends.
+    """
+    econ_ends = LEFT_MARGIN + 43.29
+    pieces = (
+        MovedText(("The e", -40, "c", -40, "o", -40, "n", -40), LEFT_MARGIN, _FIRST_BODY_Y, _BODY_SIZE),
+        MovedText(("omy",), econ_ends, _FIRST_BODY_Y, _BODY_SIZE),
+        MovedText(("grew last year.",), econ_ends + 18.89 + 2.78, _FIRST_BODY_Y, _BODY_SIZE),
+    )
+    return pdf_bytes([pieces])
+
+
+def letters_moved_together_pdf() -> bytes:
+    """ "The economy grew last year.", with "omy" drawn 1.4 pt back towards "econ", as kerning does.
+
+    "grew" follows a move of one space's width to the right.
+    """
+    line = MovedText(
+        ("The econ", 140, "omy", -278, "grew last year."), LEFT_MARGIN, _FIRST_BODY_Y, _BODY_SIZE
+    )
+    return pdf_bytes([(line,)])
+
+
 # --------------------------------------------------------------------------------------------
 # The writer: PDF 1.4, one standard Type 1 font, uncompressed content streams.
 # --------------------------------------------------------------------------------------------
@@ -277,11 +323,18 @@ def _pdf_string(text: str) -> bytes:
     return b"(" + escaped + b")"
 
 
-def _content_stream(lines: Sequence[DrawnLine]) -> bytes:
+def _show(line: DrawnLine | MovedText) -> bytes:
+    if isinstance(line, DrawnLine):
+        return _pdf_string(line.text) + b" Tj"
+    parts = (_pdf_string(part) if isinstance(part, str) else _number(part) for part in line.parts)
+    return b"[" + b" ".join(parts) + b"] TJ"
+
+
+def _content_stream(lines: Sequence[DrawnLine | MovedText]) -> bytes:
     operations = [
         b"BT /F1 %s Tf %s %s Td " % (_number(line.size), _number(line.x), _number(line.y))
-        + _pdf_string(line.text)
-        + b" Tj ET"
+        + _show(line)
+        + b" ET"
         for line in lines
     ]
     return b"\n".join(operations) + b"\n"
@@ -292,7 +345,7 @@ def _number(value: float) -> bytes:
 
 
 def pdf_bytes(
-    pages: Sequence[Sequence[DrawnLine]],
+    pages: Sequence[Sequence[DrawnLine | MovedText]],
     *,
     encrypted: bool = False,
     compressed: bool = False,

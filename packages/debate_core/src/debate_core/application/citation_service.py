@@ -51,6 +51,12 @@ set against the authors that won. When the two share nobody, the metadata named 
 journal's editor, and the line's names are the cite's, unverified
 (:mod:`~debate_core.application.credited_authors`). Crossref's authors and arXiv's are never set against it.
 
+**A site's account** (`v1-e09-t64`), "admin" or a login, that stands where the page names its author is then
+left out with its credentials. Its place goes to whoever else the page names, never to the site
+(:func:`~debate_core.application.credited_authors.leave_out_the_accounts`). With nobody found the cite has no
+author, and :attr:`CitationResolution.author_note` quotes the account. Only a retrieved page's own names are
+judged: not Crossref's, arXiv's or a user's.
+
 **The site's name at the end of a title** is dropped (`v1-e09-t59`): "Title | Site", when what follows the
 last separator is exactly the cite's publication. The field's `raw` keeps the whole.
 
@@ -161,8 +167,10 @@ from debate_core.application.cite_choice import (
 )
 from debate_core.application.credited_authors import (
     ISSUER_NOTE,
+    account_note,
     credit_the_author_line,
     credit_the_issuer,
+    leave_out_the_accounts,
 )
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.ports.card_edit_log import CardEditLog
@@ -622,15 +630,23 @@ class CitationService:
         citation = resolve_citation(candidates, work, provenance_mode=mode, accessed_at=snapshot.retrieved_at)
         choice = ChoiceOutcome(citation=citation)
         author_note: str | None = None
+        accounts = candidates.without_accounts
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
             page = _PageAuthors.read(source, citation)
             if abstract is None:
                 citation = credit_the_author_line(citation, page.line, page.editors)
+            if accounts is not None:
+                citation = leave_out_the_accounts(citation, accounts, page.line)
+                candidates = replace(
+                    candidates,
+                    authors=accounts.authors,
+                    organization_authors=accounts.organization_authors,
+                )
             choice = ChoiceOutcome(citation=citation)
             if self._chooser is not None:
                 choice, named = await self._choose(citation, candidates, source, page, may_fetch=may_fetch)
                 citation = choice.citation
-                answered = choice.model is not None and choice.warning is None
+                answered = choice.model is not None and choice.warning is None and accounts is None
                 if answered and not named and not citation.authors.is_present:
                     issuer = page.issuer(citation)
                     if issuer is not None:
@@ -638,6 +654,8 @@ class CitationService:
         stated_fields: tuple[str, ...] = ()
         if snapshot.stated_citation is not None:
             citation, stated_fields = keep_student_edits(snapshot.stated_citation, citation)
+        if accounts is not None and not citation.authors.is_present:
+            author_note = account_note(accounts)
         looked_for = mode is ProvenanceMode.PUBLISHER_RETRIEVED and self._chooser is not None
         return CitationResolution(
             citation=citation,
@@ -855,6 +873,7 @@ def _cited_from(abstract: CitationCandidates, page: CitationCandidates) -> Citat
         published_months=(),
         revision=None,
         dois=(),
+        without_accounts=None,
     )
 
 

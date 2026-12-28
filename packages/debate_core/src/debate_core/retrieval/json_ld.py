@@ -17,10 +17,10 @@ object. Nothing deeper is walked: an `author` or `publisher` inside a node is th
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from typing import Any, cast
 
-__all__ = ["json_ld_nodes", "json_ld_people", "json_ld_types"]
+__all__ = ["json_ld_nodes", "json_ld_people", "json_ld_publishers", "json_ld_types"]
 
 
 def json_ld_nodes(blocks: Iterable[str]) -> Iterator[dict[str, Any]]:
@@ -72,3 +72,17 @@ def json_ld_people(blocks: Iterable[str]) -> Iterator[dict[str, Any]]:
                 waiting[:0] = typed.values()
             elif isinstance(node, list):
                 waiting[:0] = cast(list[object], node)
+
+
+def json_ld_publishers(nodes: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every node's publisher, an `@id` followed to the node it names."""
+    by_id = {node["@id"]: node for node in nodes if isinstance(node.get("@id"), str) and len(node) > 1}
+    found: list[dict[str, Any]] = []
+    for node in nodes:
+        stated = node.get("publisher")
+        for entry in cast(list[object], stated) if isinstance(stated, list) else [stated]:
+            if isinstance(entry, dict):
+                publisher = cast(dict[str, Any], entry)
+                named = publisher.get("@id")
+                found.append(by_id.get(named, publisher) if isinstance(named, str) else publisher)
+    return found

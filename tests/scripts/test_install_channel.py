@@ -47,6 +47,10 @@ Offline: every URL is `file://`, the uv cache is a temporary directory, and the 
 `UV_PYTHON_DOWNLOADS=never` on every uv call, so uv never downloads a Python. The installs need a
 Python that uv manages, that debate_core's `requires-python` admits and that uv can already find,
 as CI's `uv python install` provides.
+
+v1-e41-t43 holds both installs to the versions of the build's uv.lock, which a release carries as
+`constraints.txt`. The index offers a newer `thirdparty-dep` than the file names, and the file's version
+must be installed. What the file does not hold, and a file that is lost or altered, are refused.
 """
 
 from __future__ import annotations
@@ -60,6 +64,7 @@ import subprocess
 import sys
 import tomllib
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -73,6 +78,8 @@ VERSION = "0.1.0.dev7"
 TAG = "v0.1.0-dev.7"
 NEXT_VERSION = "0.1.0.dev8"
 NEXT_TAG = "v0.1.0-dev.8"
+
+CONSTRAINTS_FILE = "constraints.txt"
 
 UV = shutil.which("uv")
 
@@ -213,12 +220,17 @@ def write_release(
     tag: str = TAG,
     core_metadata: str | None = f"Requires-Python: {REQUIRES_PYTHON}\n",
     core_bytes: bytes | None = None,
+    constraints: str | None = None,
 ) -> Path:
     """The assets of a pre-release, as install_channel.sh finds them after `gh release download`.
 
     `core_metadata` is what the core wheel's METADATA says after its name, version and requirements
     (None: the wheel has no METADATA at all); `core_bytes` replaces the whole wheel file.
+    `constraints` is the text of the build's constraints.txt (None: a build from before v1-e41-t43).
     """
+    directory.mkdir(parents=True, exist_ok=True)
+    if constraints is not None:
+        (directory / CONSTRAINTS_FILE).write_text(constraints, encoding="utf-8")
     if with_core:
         core = write_wheel(
             directory,
@@ -238,7 +250,7 @@ def write_release(
     sums = [
         f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}"
         for path in sorted(directory.iterdir())
-        if path.suffix in {".whl", ".json"}
+        if path.suffix in {".whl", ".json"} or path.name == CONSTRAINTS_FILE
     ]
     (directory / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8")
     return directory
@@ -1135,3 +1147,99 @@ def test_a_uv_that_ignores_the_option_is_caught_in_the_rehearsal(tmp_path: Path,
     assert "the installed debate-research was not touched" in result.stderr
     assert len(tool_installs(tmp_path)) == 1, "the real install ran anyway"
     assert not fixture.installed.exists()
+
+
+# ------------------------------------------------------------------------------------------------
+# v1-e41-t43: third-party packages come at the versions of the build's uv.lock
+# ------------------------------------------------------------------------------------------------
+
+# As `uv export` writes it: a package of another platform stays, behind its marker.
+LOCKED = "other-platform-dep==3.0 ; sys_platform == 'win32'\nthirdparty-dep==1.0\n"
+NOT_LOCKED = "This build lists no constraints.txt"
+
+
+def newer_release_on_the_index(tmp_path: Path, **release: Any) -> Fixture:
+    """A build whose index already offers `thirdparty-dep` 2.0 beside 1.0."""
+    fixture = no_squats(tmp_path, **release)
+    subprocess.run(["sh", str(publish_newer_third_party_release(tmp_path))], check=True)
+    return fixture
+
+
+def test_the_locked_version_is_installed_though_the_index_offers_a_newer_one(tmp_path: Path) -> None:
+    fixture = newer_release_on_the_index(tmp_path, constraints=LOCKED)
+
+    result = install(fixture, tmp_path)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert installed_third_party_version(fixture.tools / "environments") == "1.0"
+    assert NOT_LOCKED not in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("constraints", "shim"),
+    [
+        pytest.param("some-other-dep==1.0\n", {}, id="a package the lock does not hold"),
+        pytest.param(LOCKED, {"UV_SHIM_IGNORE_CONSTRAINTS": "1"}, id="a version the lock does not hold"),
+    ],
+)
+def test_what_the_lock_does_not_hold_is_refused_before_the_real_install(
+    tmp_path: Path, constraints: str, shim: dict[str, str]
+) -> None:
+    fixture = newer_release_on_the_index(tmp_path, constraints=constraints)
+
+    result = install(fixture, tmp_path, **shim)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert f"thirdparty-dep=={NEWER_THIRD_PARTY}, which the build's uv.lock does not hold" in result.stderr
+    assert "the installed debate-research was not touched" in result.stderr
+    assert len(tool_installs(tmp_path)) == 1, "the real install ran anyway"
+    assert not fixture.installed.exists()
+
+
+def lose(constraints: Path) -> None:
+    constraints.unlink()
+
+
+def alter(constraints: Path) -> None:
+    constraints.write_text(LOCKED.replace("==1.0", f"=={NEWER_THIRD_PARTY}"), encoding="utf-8")
+
+
+def strike_from_the_checksums(constraints: Path) -> None:
+    sums = constraints.with_name("SHA256SUMS")
+    kept = [line for line in sums.read_text("utf-8").splitlines() if not line.endswith(CONSTRAINTS_FILE)]
+    sums.write_text("\n".join(kept) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("damage", "refusal"),
+    [
+        pytest.param(lose, "SHA256SUMS lists constraints.txt, which is not in", id="listed and missing"),
+        pytest.param(alter, "SHA256SUMS verification failed", id="listed and altered"),
+        pytest.param(
+            strike_from_the_checksums,
+            "constraints.txt is not listed in SHA256SUMS",
+            id="there and not listed",
+        ),
+    ],
+)
+def test_a_constraints_file_that_is_not_the_published_one_is_refused(
+    tmp_path: Path, damage: Callable[[Path], None], refusal: str
+) -> None:
+    fixture = no_squats(tmp_path, constraints=LOCKED)
+    damage(fixture.release / CONSTRAINTS_FILE)
+
+    result = install(fixture, tmp_path)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert refusal in result.stderr
+    assert tool_installs(tmp_path) == [], "uv was asked to install anyway"
+
+
+def test_a_build_from_before_the_constraints_file_installs_as_it_did_and_says_so(tmp_path: Path) -> None:
+    fixture = newer_release_on_the_index(tmp_path)
+
+    result = install(fixture, tmp_path)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert installed_third_party_version(fixture.tools / "environments") == NEWER_THIRD_PARTY
+    assert result.stdout.count(NOT_LOCKED) == 1

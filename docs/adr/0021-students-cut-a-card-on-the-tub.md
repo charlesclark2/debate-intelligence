@@ -232,6 +232,13 @@ is unclear, such as a timeout, the job keeps its $0.75, because a worker may be 
 cannot be written, the job keeps its $0.75 too. A job that ran and settled counts at its actual cost even if
 its `cut-finished` record could not be written.
 
+*Amended 2026-12-27 (`v1-e42-t22`, the PM's ruling of that day).* **A student's card that joins two distant parts of its
+article** can't be copied or downloaded, so that cut doesn't count toward the student's day. Only the count comes back: its
+dollars stay in the account's day and in the team's day and month, and a cut of unknown cost keeps its whole $0.75. The
+student's $1.50 is then what stops them, after 8 such cuts at $0.10 each or 11 at $0.07. The coach's own joined cut
+counts, and so does a cut whose record does not say. The six requests an hour do not come back. `tub cutting usage`
+leaves these cuts out of its count and keeps their dollars.
+
 **Where the counts live.** The job table holds one tally an account a day, one for the team a day and one for
 the team a month, under keys of their own. A tally counts what ended jobs cost and the whole $0.75 of every
 other job, so a job that dies needs nothing to notice it. The dollars and counts are kept 400 days, as (5) says.

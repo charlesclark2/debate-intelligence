@@ -52,8 +52,17 @@ spec:
     card was finished. That usually means the article is very long. Try a shorter article. If
     you gave a link, you can also show it to your coach." They are used exactly.
     **When.** It starts after v1-e42-t22, whose line it extends, and never beside v1-e42-t23,
-    which changes the same files. It is the first of the later tasks after v1-e42-t23, ahead of
-    v1-e42-t18. No student's access waits for it. It records nothing and asks no model.
+    which changes the same files. It is the first of the later tasks after v1-e42-t23 and
+    v1-e42-t26, ahead of v1-e42-t18. No student's access waits for it. It records nothing and
+    asks no model.
+    (PM amendment, 2026-12-28.) **How often it comes up.** v1-e09-t86's session counted
+    v1-e09-t73's saved requests in the guard's own bytes. Of 43 articles from the coach's real
+    needs, 8 are over 105,000 bytes, 4 over 117,000, 2 over 152,000 and 1 over 168,000. Of the 6
+    for LD, 1 is over 117,000 and none over 152,000. 9 of 50 answers needed a repair, 3 of the 8
+    on articles over 105,000. By an estimate, articles like these would end without a card about
+    7 to 10 times in 100 from a sentence, and about 4 or 5 from a link. The counts are small,
+    most of the longest are framework arguments, and the articles students use may be shorter.
+    The priority and the order stay.
   priority: 2
   constraints:
     packages:

@@ -401,6 +401,15 @@ def test_a_dry_run_builds_the_releases_image_for_arm64_checks_it_and_calls_no_aw
     assert "Dry run complete" in run.stdout
 
 
+def test_the_image_is_given_the_builds_locked_versions(world: World) -> None:
+    """Without the file the installer refuses the build, so no image could be made (`v1-e41-t43`)."""
+    run = world.deploy("dev", DEV_TAG, "--dry-run")
+
+    [download] = run.calls_starting("gh", "release", "download")
+    patterns = {download[place + 1] for place, word in enumerate(download) if word == "--pattern"}
+    assert patterns == {"*.whl", "SHA256SUMS", "build-info.json", "constraints.txt"}
+
+
 def test_an_image_whose_environment_names_a_credential_is_never_pushed(world: World) -> None:
     world.image_environment = [*world.image_environment, "AWS_SECRET_ACCESS_KEY=AKIA-not-a-real-one"]
 

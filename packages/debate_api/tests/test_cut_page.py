@@ -67,6 +67,12 @@ def words(page: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", main)).split()).replace(" .", ".")
 
 
+def card_text(page: str) -> str:
+    """The card's own words as its page shows them, line ends included."""
+    shown = page.split('<div class="card-text">', 1)[1].split("</div>", 1)[0]
+    return html.unescape(re.sub(r"<[^>]+>", "", shown.replace("<br>", "\n")))
+
+
 def finished(cutting: OpenCutting, card: Card | None = None, **end: Any) -> str:
     """The path of a finished job of debater.one's, who is in the browser."""
     job_id = cutting.submitted(cutting.student("debater.one"))
@@ -420,6 +426,109 @@ def test_a_cut_page_warns_of_every_word_underlined_and_of_a_long_card(
     assert (f"This card is {count:,} words long." in said) is ("long-card" in warnings)
 
 
+JOINED_SAID: Final = {
+    ("student", True): (
+        "This card joins two parts of the article that are far apart, with everything between them, so it "
+        "can't be copied or downloaded. Cut it again and ask for one claim."
+    ),
+    ("student", None): (
+        "This site can't tell whether this card joins two distant parts of the article, so it can't be "
+        "copied or downloaded. Cut it again."
+    ),
+    ("coach", True): (
+        "This card joins two parts of the article that are far apart, with everything between them. Cut it "
+        "again and ask for one claim."
+    ),
+}
+GIVEN_BACK: Final = "This cut doesn't count as one of your cuts for the day."
+
+
+def finished_for(cutting: OpenCutting, role: str, joins: bool | None, card: Card | None = None) -> str:
+    """A finished cut of an account with `role`, now in the browser, that every other warning is true of."""
+    cutting.world.login.add_account("debater.one", role)
+    short = PassageCounts((MissingCount(TextKind.HEADING, 1, 30),), may_be_only_an_abstract=True)
+    return finished(
+        cutting, card or card_of(751), passage=short, every_word_underlined=True, joins_distant_parts=joins
+    )
+
+
+@pytest.mark.parametrize(
+    ("role", "joins", "kept_back", "other_warnings"),
+    [
+        ("student", True, True, ["cite-check", "short-text", "missing-text"]),
+        ("student", None, True, ["cite-check", "short-text", "missing-text", "every-word", "long-card"]),
+        ("student", False, False, ["cite-check", "short-text", "missing-text", "every-word", "long-card"]),
+        ("coach", True, False, ["cite-check", "short-text", "missing-text", "every-word", "long-card"]),
+        ("coach", None, False, ["cite-check", "short-text", "missing-text", "every-word", "long-card"]),
+    ],
+    ids=["students", "students-unsaid", "students-other", "coachs", "coachs-unsaid"],
+)
+def test_a_cut_page_shows_a_card_that_joins_distant_parts_and_a_student_no_button(
+    cutting: OpenCutting, role: str, joins: bool | None, kept_back: bool, other_warnings: list[str]
+) -> None:
+    card = card_of(751)
+    path = finished_for(cutting, role, joins, card)
+
+    page = markup(cutting, path)
+
+    said = words(page)
+    assert card_text(page) == card.evidence_text, "the whole card is shown"
+    warned = re.findall(r'class="cut-warning" data-tub-([a-z-]+)>', page)
+    expected = JOINED_SAID.get((role, joins))
+    assert [name for name in warned if name != "joined"] == other_warnings
+    assert ("joined" in warned) is (expected is not None)
+    assert [text for text in JOINED_SAID.values() if text in said] == ([expected] if expected else [])
+    assert (GIVEN_BACK in said) is ((role, joins) == ("student", True))
+    there = [text in page for text in ("data-tub-copy=", "Copy card", "/copy", "card.docx", "Download .docx")]
+    assert there == [not kept_back] * 5
+    assert "It doesn't give you a cut back." in said
+
+
+@pytest.mark.parametrize(("more", "action"), [("/copy", "cut-copied"), ("/card.docx", "cut-downloaded")])
+@pytest.mark.parametrize("role", ["student", "coach"])
+@pytest.mark.parametrize("joins", [True, None], ids=["yes", "unsaid"])
+def test_a_typed_address_gives_a_cut_that_joins_distant_parts_to_the_coach_alone(
+    cutting: OpenCutting, joins: bool | None, role: str, more: str, action: str
+) -> None:
+    card = verified()
+    path = finished_for(cutting, role, joins, card)
+    cutting.world.audit.records.clear()
+
+    answer = cutting.world.browser.get(path + more)
+
+    recorded = [record.action.value for record in cutting.world.audit.records]
+    if role == "coach":
+        assert (answer.status_code, recorded) == (200, [action])
+        assert answer.content == WORD_FILE or answer.json()["text"].endswith(card.evidence_text)
+        return
+    assert (answer.status_code, recorded) == (403, [])
+    expected = JOINED_SAID[role, joins]
+    if more == "/copy":
+        assert answer.json() == {"message": expected}
+    else:
+        assert expected in words(answer.text)
+        assert "content-disposition" not in answer.headers
+    assert WORD_FILE not in answer.content
+    assert card.tag not in answer.text and card.evidence_text[:40] not in answer.text
+
+
+def test_the_other_answers_about_a_cut_hold_no_part_of_its_card(cutting: OpenCutting) -> None:
+    """The status, the list of recent cuts and the delete, for a card kept from its student (`v1-e42-t22`)."""
+    card = verified()
+    path = finished_for(cutting, "student", True, card)
+    csrf_token = cutting.world.session_cookie().csrf_token
+
+    status = cutting.world.browser.get(path + "/status")
+    listed = markup(cutting, "/cut")
+    deleted = cutting.world.post(f"{path}/delete", {}, csrf_token=csrf_token)
+
+    assert status.json() == {"final": True}
+    assert path in listed and "Card ready" in words(listed)
+    assert deleted.json() == {"location": "/cut?done=deleted"}
+    for answer in (status.text, listed, deleted.text):
+        assert card.tag not in answer and card.evidence_text[:40] not in answer
+
+
 def test_a_cut_cards_copy_and_file_are_the_same_with_and_without_its_page_warnings(
     cutting: OpenCutting, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -477,8 +586,7 @@ def test_a_long_card_is_whole_on_its_cut_page_and_in_its_copy(cutting: OpenCutti
 
     page = markup(cutting, path)
 
-    shown = page.split('<div class="card-text">', 1)[1].split("</div>", 1)[0]
-    assert html.unescape(re.sub(r"<[^>]+>", "", shown.replace("<br>", "\n"))) == card.evidence_text
+    assert card_text(page) == card.evidence_text
     assert "<details" not in page
     assert cutting.world.browser.get(path + "/copy").json()["text"].endswith(card.evidence_text)
 

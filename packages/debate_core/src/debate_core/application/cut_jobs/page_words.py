@@ -13,13 +13,15 @@ from collections.abc import Sequence
 from typing import Final
 
 from debate_core.application.cut_jobs.model_company import ModelCompany
-from debate_core.application.cut_jobs.record import CutStage, CutState
+from debate_core.application.cut_jobs.record import CutStage, CutState, KeptBack
 from debate_core.evidence.card_length import LONG_CARD_WORDS
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, PassageCounts, TextKind, Uncheckable
 
 __all__ = [
     "cite_check_words",
     "every_word_underlined_words",
+    "joined_card_words",
+    "kept_back_words",
     "long_card_words",
     "missing_text_words",
     "progress_words",
@@ -134,6 +136,43 @@ def long_card_words(words: int) -> str | None:
         "it in a round, choose which underlined words you will read. To make it shorter, cut it again and "
         "ask for one claim, or trim it from its start or its end. Never take words out of the middle."
     )
+
+
+_KEPT_BACK: Final = {
+    KeptBack.JOINS_DISTANT_PARTS: (
+        "This card joins two parts of the article that are far apart, with everything between them, so it "
+        "can't be copied or downloaded. Cut it again and ask for one claim."
+    ),
+    KeptBack.NOT_KNOWN: (
+        "This site can't tell whether this card joins two distant parts of the article, so it can't be "
+        "copied or downloaded. Cut it again."
+    ),
+}
+
+
+def kept_back_words(why: KeptBack) -> str:
+    """Why a finished card can't be copied or downloaded (`v1-e42-t22`), on its page and at both addresses."""
+    return _KEPT_BACK[why]
+
+
+def joined_card_words(joins_distant_parts: bool | None, why: KeptBack | None) -> tuple[str, ...]:
+    """What a finished card's page says of its joining two distant parts (`v1-e42-t22`), a sentence or two a
+    line. `why` is what keeps it from this reader, None for one who may take it. Nothing when the card joins
+    none, and nothing for the coach when its record does not say.
+
+    That the cut doesn't count is said only where
+    :func:`~debate_core.application.cut_jobs.spending.settlement_of` gave the count back.
+    """
+    if why is KeptBack.JOINS_DISTANT_PARTS:
+        return (kept_back_words(why), "This cut doesn't count as one of your cuts for the day.")
+    if why is not None:
+        return (kept_back_words(why),)
+    if joins_distant_parts:
+        return (
+            "This card joins two parts of the article that are far apart, with everything between them. Cut "
+            "it again and ask for one claim.",
+        )
+    return ()
 
 
 def cite_check_words(unconfirmed: Sequence[str]) -> str | None:

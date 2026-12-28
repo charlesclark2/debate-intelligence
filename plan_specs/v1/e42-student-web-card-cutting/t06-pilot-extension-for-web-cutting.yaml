@@ -89,6 +89,10 @@ spec:
     cuts by name for 90 days, and the policy's open question 6 records the date and any answer.
     In the first week the coach looks at the page every day. The review after it also decides
     whether words are flagged automatically.
+    (PM amendment, 2026-12-28.) **A card with a gap in its cite reaches the student** (the
+    coach, 2026-12-28). v1-e42-t26 is on prod before the first grant. Until then a web cut gives
+    no card when any part of the cite can't be confirmed. The review after the first week also
+    counts the cards with a gap, by part, and the coach reads some of them.
   priority: 2
   constraints:
     packages:
@@ -103,6 +107,8 @@ spec:
       - "Any student granted cutting in prod before the landscape report is ready there"
       # The coach's condition, 2026-12-27.
       - "Any student granted cutting in prod while a student can copy or download a joined card there"
+      # The coach's condition, 2026-12-28.
+      - "Any student granted cutting in prod before a web card with a gap in its cite is given and marked there"
       - "Any student granted cutting in prod before the coach can see students' cuts there, or before the school has been told of it"
   context:
     - kind: TaskRef
@@ -153,6 +159,10 @@ spec:
     # The coach, 2026-12-27: the coach sees what debaters cut.
     - kind: TaskRef
       name: v1-e42-t23-the-coach-sees-every-students-web-cut
+      relation: dependsOn
+    # The coach, 2026-12-28: a card whose only fault is a part of its cite is given with the gap marked.
+    - kind: TaskRef
+      name: v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

@@ -206,11 +206,16 @@ const teamHostAddress = z
   )
 
 /**
- * The Debater login link to the tub (v1-e37-t19): its words, and its address in each environment.
- * src/lib/feature-flags.ts decides whether a build has it. The note is shown beside the label and has
- * to say who the link is for, because everyone else who reads the site has no account.
+ * The Debater login link to the tub (v1-e37-t19): whether the footer has it (v1-e37-t21), its words,
+ * and its address in each environment. src/lib/feature-flags.ts decides whether a build has it, from
+ * the switch and the command. The note is shown beside the label and has to say who the link is for,
+ * because everyone else who reads the site has no account.
+ *
+ * scripts/site_deploy.sh reads the switch too, to say what a deploy will do. It accepts one line,
+ * `  showInFooter: true` or `false`, and refuses the deploy on anything else.
  */
 export const debaterLoginSchema = z.object({
+  showInFooter: z.boolean('must be true or false, with no quotation marks'),
   label: z.string().min(1),
   note: z
     .string()

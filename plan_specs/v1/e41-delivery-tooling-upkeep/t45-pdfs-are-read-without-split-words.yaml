@@ -1,0 +1,136 @@
+# TASK v1-e41-t45-pdfs-are-read-without-split-words - PDFs are read without split words, by moving one library in the lock
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t45-pdfs-are-read-without-split-words
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "PDFs are read without split words, by moving one library in the lock"
+spec:
+  # Filed by the PM, 2026-12-27, from the comparison in v1-e41-t43. Ruled the same day. P1, no proposal.
+  description: >-
+    **The lock's PDF library splits words.** v1-e41-t43 compared the saved pages of the evals
+    under the lock's libraries and under what an install takes today. With the lock's pypdf
+    6.21.2, 431 words in 4 of 8 saved PDFs come out in two pieces, as if "economy" were "econ
+    omy". On three of the four that is 14 to 23 paragraphs in every 100. pypdf 7.4.2 reads all
+    of them whole and splits none that the lock reads whole. The last version 6, 6.21.4, does
+    not fix it.
+    **Who meets it.** The web's cut worker is built from uv.lock, so a cut from a PDF on the
+    site can print split words in a card today. The coach's Mac took the newest pypdf at its
+    last install and does not, but would once v1-e41-t43 makes the install follow the lock.
+    **The change (the PM's ruling, 2026-12-27): only pypdf moves, to 7.4.2, in uv.lock.**
+    trafilatura and lxml stay where they are: the newer trafilatura changed 3 of 76 web pages,
+    one for the better and one for the worse, and brings back the SOCKS warning. Nothing else
+    holds pypdf back. Both `pyproject.toml` files ask for 6.0 or newer and stay as they are, no
+    other file pins it, and the tub's image does not hold it.
+    **What was already tried.** On `e9b7e2d8`, `uv lock --upgrade-package pypdf==7.4.2` changes
+    pypdf's entry and nothing else, and 1,018 tests of the extractors, the page readers and the
+    import rules pass on it.
+    **The check, at no cost and with no request. (1) The golden cards from PDFs** are `ld-007`,
+    `ld-009` and `pf-014`. Each saved PDF is read again with both versions. The report says, by
+    id, whether the letters stay the same and in the same order, how many words were split
+    before and after, and whether the coach's passage is still found in the new text, yes or no.
+    `ld-007` and `pf-014` are held-out, so nothing else about them is opened: no label, score or
+    model answer.
+    **(2) The saved recordings.** The card evals read each golden page's saved text, which is
+    pinned by its hash and is not made again here. The cite eval also reads the saved PDF
+    itself, for its title, author and dates, so a request could change. Both are replayed with
+    the model off for the dev cards from PDFs, and the cite eval for its second set too. A
+    request that no longer finds its answer is named, and nothing is recorded: the PM rules on
+    it.
+    **(3) Cards already cut.** A card verifies against the text it was cut from, which is kept,
+    so its verdict must not change. The report shows that on the cards stored on the Mac, read
+    only.
+    **What this does not fix at once.** A PDF read in the last seven days is answered from its
+    stored text, and a new library version does not make that text old (`is_outdated`,
+    v1-e09-t44). So a page stored with split words can keep them for up to seven days after a
+    deploy. The report says so and changes no rule. Golden set 3 keeps the text it was measured
+    on, and `docs/data/golden-set-versions.md` gets one line saying which version its PDFs were
+    read with, if their snapshot records say.
+    **The order.** v1-e41-t43 may be built meanwhile, but merges only after this is on dev, so
+    the coach's cuts never get worse. This is on dev **before the one deploy to dev that follows
+    v1-e42-t23**, because the worker takes the new version only when it is deployed.
+  priority: 1
+  constraints:
+    packages:
+      - uv.lock
+      - packages/debate_core/tests
+      - tests/fixtures/extraction
+      - docs/data
+    forbidden:
+      - "Any other package moved in uv.lock, or a floor or pin changed"
+      - "A golden snapshot, a label or a recording remade"
+      - "A label, score or model answer of a held-out card opened"
+      - "A real PDF, or a title, link or text of an article, in the repository"
+      - "A live model call, a fetch, an install into the operator's tool directory, or a deploy by a session"
+      - "A test loosened to fit the new text without the PM's ruling"
+  context:
+    - kind: TaskRef
+      name: v1-e04-t04-content-extraction
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Only pypdf's entry in uv.lock changes, to 7.4.2, and `uv lock --check` passes. The
+        worker's exported requirements name 7.4.2.
+    - id: ac2
+      description: >-
+        On a made-up PDF that 6.21.2 reads with a split word, the extractor gives the word
+        whole, by a test shown failing on the old lock. If no made-up PDF shows the fault, the
+        report says what was tried and gives the counts on the saved PDFs instead.
+    - id: ac3
+      description: >-
+        The report gives, for each saved PDF by id, the split words under both versions and
+        whether its letters are unchanged and in order, and says for `ld-007`, `ld-009` and
+        `pf-014` whether the coach's passage is still found.
+    - id: ac4
+      description: >-
+        Replayed with the model off, the dev cards from PDFs and the cites give the answers they
+        gave before, or each request that changed is named. No golden text is remade and nothing
+        is recorded.
+    - id: ac5
+      description: >-
+        Every stored card keeps the verdict it had, and the pull request's CI is green on the
+        whole selection.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t45-pdfs-are-read-without-split-words-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    uv.lock moves pypdf alone to 7.4.2, after a check of the saved PDFs, the golden cards from
+    them and the saved recordings.
+  goalRef:
+    name: v1-e41-t45-pdfs-are-read-without-split-words
+  graph:
+    nodes:
+      - id: pdfs-read-without-split-words
+        kind: Task
+        name: PDFs read without split words
+        description: >-
+          uv.lock moves pypdf alone to 7.4.2, after a check of the saved PDFs, the golden cards
+          from them and the saved recordings.
+        estimatedEffort: 3h
+        acceptanceCriteria:
+          - type: test_passes
+            name: PDFs read without split words checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/integrations/test_pdf_extractor.py]
+status:
+  phase: Pending

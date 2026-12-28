@@ -14,7 +14,8 @@ The link is the address that was fetched. The cite's own link is what the articl
 so it is shown as text and never followed.
 
 **What to check in the cite** is for the page alone too (the PM's ruling of 2026-12-26):
-:attr:`FinishedCard.unconfirmed` names the fields the coach's Word files mark `[... unverified]`.
+:attr:`FinishedCard.unconfirmed` names the fields the coach's Word files mark `[... unverified]`. A web
+card's Word file has the cite the copy has, with no such mark (`v1-e42-t11`).
 """
 
 from __future__ import annotations

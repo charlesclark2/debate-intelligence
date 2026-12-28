@@ -45,9 +45,9 @@ spec:
     line. No student meets it if the deploys go in the runbook's order, since cutting is off
     during them and a cut is kept for seven days. For the coach nothing changes: both buttons,
     and no warning.
-    **What the coach sees is a task of its own.** The coach has asked, on 2026-12-27, to be able
-    to see what debaters cut, and a proposal is being written. This task changes nothing about
-    who sees a cut. It leaves the yes or no in the record, where that task can read it.
+    **What the coach sees is a task of its own.** The coach approved it on 2026-12-27
+    (v1-e42-t23), and it starts after this one. This task changes nothing about who sees a cut.
+    It leaves the yes or no in the record, where that task can read it.
     **The block is not complete, and nothing says that it is.** A student can still select the
     text on the page by hand, print the page or take a picture of it. The runbook and the report
     say so.
@@ -56,21 +56,32 @@ spec:
     or downloaded. Cut it again and ask for one claim." **For the coach's own cut, approved on
     2026-12-27:** "This card joins two parts of the article that are far apart, with everything
     between them. Cut it again and ask for one claim." **For a student's job with no answer in
-    its record, a draft:** "This site can't tell whether this card joins two distant parts of
-    the article, so it can't be copied or downloaded. Cut it again." The merge waits for the
-    coach's approval of that last line only.
+    its record, approved on 2026-12-27:** "This site can't tell whether this card joins two
+    distant parts of the article, so it can't be copied or downloaded. Cut it again." The
+    sentence about the day's cut, below, is approved too, so the merge waits for no words.
     **Beside the other warnings.** Nearly every joined card is also over 750 words. The long
     card's warning tells a student to trim the card and choose what to read before a round,
     which makes no sense for a card that can't be saved. So on a student's joined card the
     joined warning stands in place of the long card's and the one on underlining. What is
     missing from the passage and what to check in the cite still show. The coach's own cut shows
     every warning. No approved words change. The coach sees both pages before the merge.
-    **A joined card uses up one of the student's cuts for the day, as today.** The code counts
-    every cut that ends with a card, and gives a cut back only when it failed and cost nothing.
-    **Open question for the coach: should a joined card give the cut back?** The PM recommends
-    no for the first week. The model was paid, and five cuts a day leave room for another try.
-    The review after the first week (v1-e42-t06) decides. If the coach says yes before the build
-    ends, the cut comes back and the money stays counted.
+    **A joined card gives the student that day's cut back** (the coach, 2026-12-27), because the
+    student isn't at fault for what the model chose. **Only the count comes back. The money
+    stays spent** in the account's day and the team's day and month, and a cut whose cost is
+    unknown still holds its whole $0.75. The rule is one line: a finished card that its owner
+    can't save because it is joined doesn't count. So the coach's own joined cut counts, and so
+    does a job with no answer in its record. It is settled in the one write that ends the job,
+    so a worker that runs twice can't give it back twice. Deleting a cut gives nothing back, as
+    today, and the page's line that says so stays true. The six requests an hour don't come
+    back.
+    **The worst case.** A student who got nothing but joined cards could make about 8 to 12 cuts
+    in a day instead of 5, at $0.07 to $0.10 each, and would spend about $0.80. A new cut starts
+    only while its whole $0.75 still fits in the account's $1.50, so no student can pass $1.50 a
+    day, exactly as before. **No new limit is needed.** The report repeats the sum in a test.
+    **What the page says about it, approved by the coach on 2026-12-27,** under the warning on a
+    student's joined card: "This cut doesn't count as one of your cuts for the day." It promises
+    no number, because the form's "cuts left today" also follows the dollars and can still go
+    down.
     **The card itself does not change.** Nothing is shortened, refused by the worker, asked for
     again or marked UNVERIFIED. The worker still writes the Word file.
     **When. It is on prod before any student is granted cutting,** whichever version of the
@@ -104,7 +115,7 @@ spec:
       - "The question of v1-e09-t73 turned on for `cut`, `find`, prod or the web"
       - "The words of v1-e42-t15's warnings changed"
       - "The words merged before the coach has approved them"
-      - "A setting, a pin, a prompt or a spending limit changed"
+      - "A setting, a pin, a prompt or a limit changed, or any dollar given back for a joined card"
       - "A live model call, or a deploy by a session"
   context:
     - kind: TaskRef
@@ -135,8 +146,14 @@ spec:
         joined card. The report and the runbook say that text can still be selected by hand.
     - id: ac5
       description: >-
-        The coach has approved the line for a job with no answer, answered the question on the
-        day's cuts, and seen the page as a student and as the coach (coach).
+        A student's joined card is given back to the day's count, once, and leaves every dollar
+        in all three tallies, also when the worker runs twice or the cost is unknown. The
+        coach's own joined cut, a job with no answer and a deleted cut give nothing back. By
+        tests shown failing first, in the DynamoDB store and the fake.
+    - id: ac6
+      description: >-
+        The coach has seen the page as a student and as the coach (coach). All its words were
+        approved on 2026-12-27.
 status:
   phase: Pending
 ---

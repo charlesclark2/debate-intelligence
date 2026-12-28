@@ -23,6 +23,10 @@ with the cost or the fact that it is unknown; one that cannot be written changes
 **Only the cite** (`v1-e42-t19`). When no card verified and one of them failed for its cite and nothing else,
 the job says so, by that card's reason codes. The card is still neither kept nor shown.
 
+**The Word file's cite is Copy card's** (`v1-e42-t11`). The file is written without the "[... unverified]"
+marks a command line's file has. The card kept beside it still says which fields are not confirmed, and its
+page names them.
+
 **What the card goes past.** A job that made a card also keeps what the passage check found on its page
 (`v1-e09-t44`), as kinds and counts and never the page's words. A job that failed keeps nothing.
 
@@ -333,7 +337,10 @@ class _Attempt:
         return _Files(
             manifest=await pipeline.export.export_json([result.card]),
             document=await pipeline.export.export_docx(
-                [result.card], profile=pipeline.profile, failures={result.card.card_id: result.reasons}
+                [result.card],
+                profile=pipeline.profile,
+                failures={result.card.card_id: result.reasons},
+                marks_cite=False,
             ),
             passage=result.passage.counted() if result.passage is not None else None,
             every_word_underlined=card_underlines_every_word(result.card),

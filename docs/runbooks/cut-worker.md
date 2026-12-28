@@ -1,4 +1,4 @@
-<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the student's delete, the Anthropic key and its check, which commit is deployed, a trial cut in dev, later deploys and rollback -->
+<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the student's delete, the Anthropic key and its check, the order of the deploys, which commit is deployed and what it selects with, a trial cut in dev, later deploys and rollback -->
 # Runbook: the tub's cut worker
 
 **No step here redeploys the tub's own function, `debate-<env>-tub`.** `dev` carries the search index's
@@ -6,6 +6,8 @@ format 5 (`v1-e39-t35`), and a tub deployed from it waits until the PM clears
 [the move to format 5](evidence-search.md#moving-the-index-to-format-5). So never run
 `scripts/tub_deploy.sh` as part of this. The tub's *role* changes here, and later
 [three of its settings](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09), and neither needs a deploy.
+Once both functions exist, a change that needs both deployed follows [one order](#the-order-of-the-deploys), and the
+tub's own deploy is [its runbook's](evidence-search.md).
 
 **Nothing here is done on a Wednesday**, the weekly caselist run's day. The blocks that change
 something, and the deploy script, refuse that day.
@@ -63,7 +65,8 @@ repository. The deploy script pushes the image, and a second apply creates the f
 | [The coach's cutting permissions](#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) | Later, once each in dev and prod: one plan the PM reads, its apply and its read-back | `debate-admin`, then `debate-<env>-tub-accounts` |
 | [The student's delete](#the-students-delete-v1-e42-t04) | Later, once in dev: one plan the PM reads, its apply and its read-back. Prod gets it with the row above | `debate-admin` |
 | [The Anthropic key](#the-anthropic-key-v1-e42-t14) | Later, once each in dev and prod: one plan the PM reads, its apply, the spending limits, the key and its check | `debate-admin`, the coach in the Claude Console, then `debate-<env>-tub-deployer` |
-| [Which commit is deployed](#which-commit-the-deployed-worker-is-from) | Before cutting is turned on, every time | `debate-admin` |
+| [The order of the deploys](#the-order-of-the-deploys) | Later, in each environment, every time the tub or the worker is deployed for web cutting | the coach, `debate-<env>-tub-deployer`, `debate-admin` |
+| [Which commit is deployed](#which-commit-the-deployed-worker-is-from), and what it selects with | Before cutting is turned on, every time | `debate-admin` |
 | [A trial cut in dev](#a-trial-cut-in-dev) | The coach cuts one card, turns cutting off, and deletes it | the coach, `debate-admin` |
 
 ## Before you start
@@ -1134,6 +1137,27 @@ Success looks like `Cutting is off in dev.` and what that stops. For prod, `--en
 
 Then, in the Console, on **API keys**, **Disable** that environment's key. *It shows* the key as disabled. **Re-enable** undoes it.
 
+## The order of the deploys
+
+The same in dev and in prod (the PM's ruling of 2026-12-27). Do one environment to its end before the other, dev first.
+**Never on a Wednesday.**
+
+1. **Cutting off:** [`tub cutting off`](#turning-cutting-on-and-off), and it says `Cutting is off`. Do it even if cutting
+   should be off already.
+2. **The tub,** by its own runbook: [dev](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront)
+   or [prod](evidence-search.md#step-11--prod).
+3. **The worker,** from the same commit: [A new image, later](#a-new-image-later).
+4. **The check:** [which commit the worker is from, and what it selects with](#which-commit-the-deployed-worker-is-from).
+5. **Cutting on,** only when the PM says so: [`tub cutting on`](#turning-cutting-on-and-off). Otherwise it stays off.
+   **In prod it stays off until `v1-e42-t11` is done.**
+
+**Why cutting is off first.** Neither function can safely go first while students are cutting. An old tub may not be able
+to read the record a new worker writes, and an old worker refuses a card type that a new tub offers. With cutting off, no
+job is made between the two.
+
+If the change also needs a Terraform apply or a key, such as a route to another model, do that after step 1 and before
+step 2.
+
 ## Which commit the deployed worker is from
 
 `debate-research tub cutting on` changes nothing until you say, with `--worker-checked`, that you made this check. Do it
@@ -1142,11 +1166,12 @@ Then, in the Console, on **API keys**, **Disable** that environment's key. *It s
 - **`v1-e42-t03`.** An older image does not read the switch, so `off` would not stop its running cuts, and every
   cut would count at the full $0.75.
 - **`v1-e09-t43`.** An older image can leave text out of a card's middle.
-- **In prod, and in dev before any student has cutting, what `v1-e42-t11` requires,** never `card.select` 1.1.0.
-  The block below does not check this one. No build has it yet, so the answer today is no.
+- **In prod, and in dev before any student has cutting, what `v1-e42-t11` requires,** never `card.select` 1.1.0
+  alone. No build has it yet, so the answer today is no.
 
 The deploy script tags each image with the commit it was built from. This reads the digest the function runs,
-finds its tag, and looks in that commit for the code the first two added.
+finds its tag, and looks in that commit for the code the first two added. Then it reads, from the same commit, the
+`card.select` versions the worker sends and the model its routing file sends them to.
 
 **Operator command** (expected runtime seconds; read-only)
 Where: any checkout of this repository
@@ -1161,19 +1186,37 @@ cut_worker_commit() (
   if ! git cat-file -e "${built_from}^{commit}" 2> /dev/null; then echo "STOP: this checkout does not have that commit. Run git fetch origin, then paste this again"; exit 1; fi
   if git cat-file -e "${built_from}:packages/debate_core/src/debate_core/application/cut_jobs/spending.py" 2> /dev/null; then echo "OK: that commit holds v1-e42-t03"; else echo "STOP: that commit is older than v1-e42-t03. Deploy the worker again before cutting is turned on"; exit 1; fi
   if git grep -q 'def join_passages' "$built_from" -- packages/debate_core/src/debate_core/evidence/paragraph_edges.py 2> /dev/null; then echo "OK: that commit holds v1-e09-t43"; else echo "STOP: that commit is older than v1-e09-t43. Deploy the worker again before cutting is turned on"; exit 1; fi
+  selector=packages/debate_core/src/debate_core/application/card_selection.py
+  select=$(git show "${built_from}:${selector}" 2> /dev/null | sed -nE 's/^CARD_SELECT_VERSION: Final = "([^"]+)"$/\1/p')
+  typed=$(git show "${built_from}:${selector}" 2> /dev/null | sed -nE 's/^CARD_SELECT_TYPED_VERSION: Final\[str \| None\] = "?([^"]+)"?$/\1/p')
+  routing=$(git show "${built_from}:config/cut_worker.toml" 2> /dev/null | sed -nE 's/^routing_file = "([^"]+)"$/\1/p')
+  model=$(git show "${built_from}:${routing}" 2> /dev/null | awk '/^[^ #]/ { part = $1; name = "" } /^  [^ #]/ { name = $1 } $1 == "model_id:" && part == "routes:" && name == "complex_reasoning:" { shared = $2 } $1 == "model_id:" && part == "prompt_routes:" && name == "card.select:" { own = $2 } END { print (own != "" ? own : shared) }')
+  if [ -z "$select" ] || [ -z "$typed" ] || [ -z "$model" ]; then echo "STOP: what that commit selects with could not be read. Tell the PM"; exit 1; fi
+  if [ "$typed" = None ]; then for_a_type="has no version for a cut with a card type"; else for_a_type="with ${typed} for a cut with a card type"; fi
+  echo "It selects with card.select ${select} on ${model}, and ${for_a_type}"
+  case "${select} ${typed}" in
+    "1.0.0 None" | "1.1.0 None") if [ "$1" = prod ]; then echo "STOP: card.select ${select} is not for students, so cutting stays off in prod"; exit 1; else echo "NOT FOR STUDENTS: the coach alone may try card.select ${select}, in dev, with nobody in the card-cutting group"; fi ;;
+    *) echo "OK: that is not card.select 1.1.0 alone. Send the PM the line above, and wait for the PM's word" ;;
+  esac
 )
 cut_worker_commit dev
 ```
-Success looks like `debate-dev-tub-cut runs an image built from <commit>`, `OK: that commit holds v1-e42-t03` and
-`OK: that commit holds v1-e09-t43`. For prod, run `cut_worker_commit prod` in the same terminal.
+Success looks like `debate-dev-tub-cut runs an image built from <commit>`, `OK: that commit holds v1-e42-t03`,
+`OK: that commit holds v1-e09-t43`, the line that starts `It selects with`, and an `OK:` line. For prod, run
+`cut_worker_commit prod` in the same terminal.
+
+**Today it ends without that last `OK:`.** The line reads `It selects with card.select 1.1.0 on
+anthropic.claude-sonnet-4-6, and has no version for a cut with a card type`. In dev the next one starts
+`NOT FOR STUDENTS:`, which is enough for [the coach's trial cut](#a-trial-cut-in-dev) and nothing more. In prod it is a
+`STOP:`, and cutting stays off.
 
 At `STOP: that commit is older`, deploy the worker again ([A new image, later](#a-new-image-later)) and check
 again. Dev's first image, from `d17cd2cc`, holds `v1-e42-t03` and not `v1-e09-t43`.
 
 ## Turning cutting on and off
 
-**Nobody turns cutting on until the PM says so.** The check above, the apply above, the student pages
-(`v1-e42-t04`) and a deploy of the tub all come first.
+**Nobody turns cutting on until the PM says so.** It is the last step of [the order](#the-order-of-the-deploys), after both
+deploys and the check, and after the applies above.
 
 **`tub cutting on` refuses without `--worker-checked`,** and then nothing changes and nothing is recorded. The refusal
 lists what the build must hold. `off` and `status` never ask.
@@ -1198,10 +1241,9 @@ Success looks like `Cutting is off in prod. No new cut starts, and a running one
 The coach cuts one card on the dev tub, turns cutting off, and deletes the card. It is `v1-e42-t04`'s ac5, and it is a check,
 not a card to use. Nobody is in the `card-cutting` group while it runs. **Not on a Wednesday.**
 
-First, in this order: [the student's delete](#the-students-delete-v1-e42-t04) is applied; the worker is deployed
-([A new image, later](#a-new-image-later)); the tub is deployed from a commit that holds `v1-e42-t04`, by
-[its own runbook](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront); and
-[the commit check](#which-commit-the-deployed-worker-is-from) prints its two `OK:` lines.
+First, [the student's delete](#the-students-delete-v1-e42-t04) is applied. Then [the order of the
+deploys](#the-order-of-the-deploys), steps 1 to 4, from a commit that holds `v1-e42-t04`: cutting off, the tub, the worker,
+and the check, which prints its two `OK:` lines and what the worker selects with.
 
 **It costs about $0.10,** ADR-0021's planning figure, and can never cost more than the $0.75 it reserves.
 
@@ -1285,14 +1327,14 @@ scripts/tub_cut_deploy.sh dev
 Success looks like `Deployed <commit> to dev's cut worker.` and the digest the function runs. For prod, give
 `prod`, from `$MAIN_WT`.
 
-A change to `config/cut_worker.toml`, the routing file or a prompt reaches the worker only this way. The tub's
-*Cut a card* page follows the same files from its own image, so turn cutting off, deploy both, and check
-[which commit the worker is from](#which-commit-the-deployed-worker-is-from) before it goes on again. A
+**This is step 3 of [the order of the deploys](#the-order-of-the-deploys), and never the first.** A change to
+`config/cut_worker.toml`, the routing file or a prompt reaches the worker only this way. The tub's *Cut a card* page
+follows the same files from its own image, so both are deployed. A
 routing file that names another model changes the worker's role too, so plan and apply before you deploy. One that names
 Anthropic needs [its key](#the-anthropic-key-v1-e42-t14) stored first.
 
-**The tub goes before the worker** when a change adds something to a cut's record, in dev and in prod. Since
-`v1-e42-t15` the record also says whether every word of the card is underlined, and the card's page warns the student
+**What an older tub gets wrong,** and so why the tub comes before the worker. Since
+`v1-e42-t15` a cut's record also says whether every word of the card is underlined, and the card's page warns the student
 when it is so. A tub from before that task opens such a record as it always did, and nothing breaks. But it shows no
 warning, so a student could take a card with every word underlined and not be told.
 
@@ -1301,7 +1343,7 @@ does not say. The page's other new warning, for a card of more than 750 words, n
 older cards too.
 
 `v1-e42-t19` adds a reason a cut can end with, `CITE_NOT_CONFIRMED`: a passage matched its article, and only its cite
-could not be confirmed. The tub goes first for this too. A tub that holds `v1-e42-t14` but not `v1-e42-t19` still opens
+could not be confirmed. A tub that holds `v1-e42-t14` but not `v1-e42-t19` still opens
 the page, but the page says "Something went wrong on our side. Try again, and tell your coach if it repeats.", which is
 untrue. A tub older than `v1-e42-t14` cannot open that student's *Cut a card* page for up to seven days. The other way
 round is safe here too: an older worker never gives this reason, so the page shows the old words.
@@ -1370,7 +1412,8 @@ This image holds `v1-e42-t03`, so it settles its jobs and reads the switch. It d
 `v1-e09-t43`, so it is replaced before cutting is ever turned on.
 
 For `v1-e42-t09`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line,
-and the read-back's three lines. Before cutting is turned on: the commit the worker runs, and the check's two `OK:` lines.
+and the read-back's three lines. Before cutting is turned on: every line of the check, with the commit the worker runs and
+what it selects with.
 For `v1-e42-t14`, in each environment: the date, the plan's `Plan:` line and who read it, the apply's last line, that the two
 limits were set before the key, the key's version, the check's line, and the count of `ok` lines. No key, no id and no length.
 For `v1-e42-t04`, in dev: the date, the plan's `Plan:` line and who read it, the apply's last line, the count of `ok` lines, the

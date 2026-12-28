@@ -27,11 +27,11 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Final, cast
+from typing import Any, Final
 
 from debate_core.retrieval.author_notes import has_an_author_heading, is_a_bio
 from debate_core.retrieval.citation_harvest import ORGANIZATION_TYPES, PageFacts, PageText, organization_name
-from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
+from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_publishers, json_ld_types
 from debate_core.retrieval.person_names import looks_like_a_persons_name, names_a_body, states_an_office
 
 __all__ = ["Issuer", "is_a_statement", "issuer_of", "shows_a_writer", "signers"]
@@ -224,7 +224,7 @@ def _without_the_site(title: str, names: Sequence[str]) -> str:
 def issuer_of(facts: PageFacts, title: str | None, publication: str | None) -> Issuer | None:
     """The organization whose own statement the page is; None unless it shows conditions 2 to 4."""
     nodes = list(json_ld_nodes(facts.json_ld))
-    publishers = _publishers(nodes)
+    publishers = json_ld_publishers(nodes)
     if title is None or _is_news(nodes, publishers):
         return None
     typed = {organization_name(node) for node in publishers if ORGANIZATION_TYPES & json_ld_types(node)}
@@ -240,20 +240,6 @@ def issuer_of(facts: PageFacts, title: str | None, publication: str | None) -> I
             if name == published_by or _holds(stated, names):
                 return Issuer(name, typed=name == published_by)
     return None
-
-
-def _publishers(nodes: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every node's publisher, an `@id` followed to the node it names."""
-    by_id = {node["@id"]: node for node in nodes if isinstance(node.get("@id"), str) and len(node) > 1}
-    found: list[dict[str, Any]] = []
-    for node in nodes:
-        stated = node.get("publisher")
-        for entry in cast(list[object], stated) if isinstance(stated, list) else [stated]:
-            if isinstance(entry, dict):
-                publisher = cast(dict[str, Any], entry)
-                named = publisher.get("@id")
-                found.append(by_id.get(named, publisher) if isinstance(named, str) else publisher)
-    return found
 
 
 def _is_news(nodes: Sequence[dict[str, Any]], publishers: Sequence[dict[str, Any]]) -> bool:

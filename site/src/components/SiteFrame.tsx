@@ -36,7 +36,7 @@ export function SiteFrame({
   utilityLinks = [],
 }: {
   children: ReactNode
-  /** The footer's link to the tub, or null in a build without it, which is the default. */
+  /** The footer's link to the tub, or null in a build without it. */
   debaterLogin?: DebaterLoginLink | null
   items: NavigationItem[]
   strings: SiteFrameStrings

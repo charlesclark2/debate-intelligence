@@ -48,6 +48,10 @@ spec:
     this task** (the PM's ruling, 2026-12-27). If the newer versions read articles better, the
     report says so and a separate change moves the lock, with its own check of the golden
     snapshots. v1-e09-t63 needs no change: it records from a checkout, on the lock.
+    **Step 1's result, and the PM's ruling, 2026-12-27.** The lock's pypdf splits words in PDFs
+    that the newer one reads whole. **v1-e41-t45 moves pypdf alone to 7.4.2, and this task
+    merges only after that is on dev.** Its build does not wait: the installer does not depend
+    on which versions the lock holds. trafilatura and lxml stay where they are.
   priority: 2
   constraints:
     packages:
@@ -69,6 +73,9 @@ spec:
   context:
     - kind: TaskRef
       name: v1-e01-t22-install-resolves-once
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e41-t45-pdfs-are-read-without-split-words
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

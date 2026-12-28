@@ -1,0 +1,139 @@
+# TASK v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count - A very long article is not refused by an over-count
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A very long article is not refused by an over-count"
+spec:
+  # Filed by the PM, 2026-12-27, from the review of v1-e42-t11's first part. Proposal first.
+  description: >-
+    **The fault.** Before each model call the budget guard works out the most the call could
+    cost, and refuses it if a web cut could pass its $0.75. It counts one token for each byte of
+    the request. The real count on the longest golden card, `pf-014`, was about one for every
+    four. So the guard refuses very long articles for money they would not cost. v1-e42-t11's
+    report has the sums.
+    **What a student meets today, by those sums on prod's present version.** Up to about 105,000
+    bytes for a sentence, or 117,000 for a link, a cut fits, even with a repair. Above that it
+    fits unless the first answer needs its one repair, which the guard then refuses. Above about
+    152,000 bytes, or 168,000 for a link, the first question is refused and no card can ever be
+    made. One of the 40 golden cards is in the middle band and none is in the last.
+    **(1) What is built.** For `card.select`, `card.markup` and their repairs, the guard bounds
+    the input by tokens for each byte, measured on the saved calls, with a margin over the
+    highest figure seen. Text unlike what was measured, such as text that is not in English,
+    keeps one token for each byte. So does every other prompt. The session proposes how the
+    guard tells the two apart. The $0.75 a cut and the 16,384 tokens of answer do not change.
+    **What the old count was hiding.** `RoutePricing` leaves out the prompt's own wording, the
+    system prompt and the schema, and says so. One token a byte was high enough to cover them. A
+    measured figure may not be, so the new bound counts them or is measured with them in. A
+    measured bound can also be passed, which the old one could not. The session says by how much
+    a cut could then go over $0.75 and what the guard does next, and shows that the account's
+    and the team's limits still hold.
+    **(2) The figure comes first.** The session proposes it with the number of saved calls
+    behind it, for each model and prompt, and stops for the PM before it builds. It shows that
+    `pf-014`'s repair and an article of about 204,000 characters both fit the $0.75. `pf-014` is
+    a held-out card: its counts are used, and its text, labels and scores are not opened.
+    **(3) The day's cut comes back, as the coach decided on 2026-12-27.** A cut that ends at its
+    own spending limit doesn't count as one of the student's cuts for the day, because the
+    student can't know how long an article is. It is a second case of the rule v1-e42-t22 adds
+    in `settlement_of`, in the one write that ends the job. Only the count comes back. The money
+    stays spent, and a cut whose cost is unknown still holds its whole $0.75. The report repeats
+    v1-e42-t22's sum of the worst case with both rules on.
+    **(4) New words, approved by the coach on 2026-12-27.** In place of "This cut reached its
+    spending limit before a card was finished.": "This cut reached its spending limit before a
+    card was finished. That usually means the article is very long. Try a shorter article. If
+    you gave a link, you can also show it to your coach." They are used exactly.
+    **When.** It starts after v1-e42-t22, whose line it extends, and never beside v1-e42-t23,
+    which changes the same files. It is the first of the later tasks after v1-e42-t23, ahead of
+    v1-e42-t18. No student's access waits for it. It records nothing and asks no model.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/adr
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "The $0.75 a cut, the 16,384 tokens of answer, or a limit of an account or the team changed"
+      - "An article refused or shortened for its length"
+      - "A held-out card's text, label or score opened"
+      - "A figure built before the PM has ruled on it"
+      - "The approved words changed"
+      - "Any money given back"
+      - "A live model call, a recording, a deploy or a Terraform apply by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The PM has ruled on the measured figure, its margin and which text keeps one token for
+        each byte, from a proposal that gives the number of saved calls behind each.
+    - id: ac2
+      description: >-
+        With the new bound, `pf-014`'s repair and an article of about 204,000 characters are
+        allowed inside $0.75 on the routes prod and dev run at the time, by tests on made-up
+        text of the same size, shown failing first.
+    - id: ac3
+      description: >-
+        No saved card call's real input is above its new bound, and text that was not measured,
+        and every other prompt, keep today's bound to the cent, by test.
+    - id: ac4
+      description: >-
+        The $0.75, the answer allowance and the account's and team's limits are unchanged, and a
+        call that goes past its bound can't take an account or the team past its limit, by test.
+    - id: ac5
+      description: >-
+        A cut that ends at its spending limit gives back the day's count once and no money, also
+        when the worker runs twice, and the page shows the approved words exactly, by test.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The budget guard bounds a card call's input by measured tokens for each byte, so a very long
+    article is no longer refused for money it would not cost.
+  goalRef:
+    name: v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count
+  graph:
+    nodes:
+      - id: measured-input-bound
+        kind: Task
+        name: The guard's input bound is measured
+        description: >-
+          The budget guard bounds a card call's input by measured tokens for each byte, so a
+          very long article is no longer refused for money it would not cost.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The guard's input bound is measured checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_workers/tests, -k, cut or pricing]
+status:
+  phase: Pending

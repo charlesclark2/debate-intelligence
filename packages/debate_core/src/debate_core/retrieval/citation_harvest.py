@@ -64,6 +64,10 @@ source in the order of the lists below. The same value from the same source is l
   is the platform's own record of where it retrieved the text, not a guess, so it is not a heuristic
   (`v1-e06-t02`); the citation service verifies it when the platform retrieved the text.
 
+**A site's account** ("admin", a login) that stands where an author's name belongs is found last of all
+(`v1-e09-t64`, :mod:`~debate_core.retrieval.account_names`), and
+:attr:`CitationCandidates.without_accounts` says what the page states without it.
+
 **Organization authors** are kept apart from people (`v1-e06-t02`): the citation service lets one
 stand as the author only when no source names a person. They come only from a JSON-LD `author` typed
 as an organization; a site name, `og:site_name`, a publisher or a publication is never an author.
@@ -89,14 +93,15 @@ from __future__ import annotations
 import codecs
 import html
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from functools import cached_property
 from typing import Any, Final, cast
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
+from debate_core.retrieval.account_names import SpelledOut, account_in, bare_body, opening_name
 from debate_core.retrieval.author_names import (
     is_link_text,
     is_one_full_name,
@@ -109,10 +114,16 @@ from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_ur
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.entry_revision import read_revision
 from debate_core.retrieval.identifiers import detect_identifiers
-from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
+from debate_core.retrieval.json_ld import (
+    json_ld_nodes,
+    json_ld_people,
+    json_ld_publishers,
+    json_ld_types,
+)
 from debate_core.retrieval.own_citation import read_own_citation
 from debate_core.retrieval.own_column import PageLine, read_own_column
 from debate_core.retrieval.own_publication import read_own_publication
+from debate_core.retrieval.page_title import letters
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element, parse_page
 from debate_core.retrieval.person_names import reads_as_a_person
 
@@ -123,6 +134,7 @@ __all__ = [
     "PageFacts",
     "PageText",
     "StatedDate",
+    "WithoutAccounts",
     "combine_candidates",
     "harvest_page",
     "harvest_url",
@@ -152,6 +164,22 @@ class Harvested[ValueT]:
 
 
 @dataclass(frozen=True, slots=True)
+class WithoutAccounts:
+    """What a page states of its author once its accounts are left out (`v1-e09-t64`)."""
+
+    accounts: tuple[tuple[str, str], ...]
+    """Each name that gives an account, and the account it gives ("Posted by admin", "admin")."""
+    authors: tuple[Harvested[tuple[str, ...]], ...] = ()
+    """The page's author candidates without them, in source order, none empty."""
+    organization_authors: tuple[Harvested[tuple[str, ...]], ...] = ()
+    """The organizations typed as authors that are not the site, the publication or the publisher."""
+    next_authors: tuple[Harvested[tuple[str, ...]], ...] = ()
+    """Who may be the author in an account's place, best first: only names that read as people's."""
+    author_credentials: Harvested[str] | None = None
+    """The credentials the page states for anybody but the accounts."""
+
+
+@dataclass(frozen=True, slots=True)
 class CitationCandidates:
     """Every value a page and its URL state for each cite field, in source order."""
 
@@ -175,6 +203,8 @@ class CitationCandidates:
     canonical_url: tuple[Harvested[str], ...] = ()
     dois: tuple[str, ...] = ()
     """Bare lowercase DOIs the metadata and the URLs state, in order, once each."""
+    without_accounts: WithoutAccounts | None = None
+    """Set when an author name is a site's account (`v1-e09-t64`); the other fields still hold it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,6 +303,7 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         revision_precision=(first if first.revision is not None else more).revision_precision,
         canonical_url=_once((*first.canonical_url, *more.canonical_url)),
         dois=tuple(dict.fromkeys((*first.dois, *more.dois))),
+        without_accounts=first.without_accounts or more.without_accounts,
     )
 
 
@@ -375,7 +406,7 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     )
     if not found.publication:
         found = replace(found, publication=page.own_publication(found))
-    found = page.with_its_revision(found)
+    found = page.with_its_revision(replace(found, without_accounts=page.without_accounts(found)))
     return _with_url_heuristics(found, retrieved_url, page.title_element())
 
 
@@ -654,16 +685,24 @@ class _Page:
 
     # JSON-LD ------------------------------------------------------------------------------------
 
-    def json_ld(self) -> _FromOneSource:
-        blocks = (
+    @cached_property
+    def _json_ld_blocks(self) -> list[str]:
+        return [
             element.raw_text()
             for element in self._elements
             if element.tag == "script" and element.get("type").lower() == "application/ld+json"
-        )
-        nodes = list(json_ld_nodes(blocks))
-        node = next((node for node in nodes if _ARTICLE_TYPES & json_ld_types(node)), None) or next(
+        ]
+
+    @cached_property
+    def _article_node(self) -> dict[str, Any] | None:
+        """The typed data the page gives of its article, else of itself."""
+        nodes = list(json_ld_nodes(self._json_ld_blocks))
+        return next((node for node in nodes if _ARTICLE_TYPES & json_ld_types(node)), None) or next(
             (node for node in nodes if _WEB_PAGE in json_ld_types(node)), None
         )
+
+    def json_ld(self) -> _FromOneSource:
+        node = self._article_node
         if node is None:
             return _FromOneSource()
         stated = _listed(node.get("author"))
@@ -870,6 +909,85 @@ class _Page:
                 return found[0] if index == 0 else _distinct_names(name for names in found for name in names)
         return ()
 
+    # The site's accounts ------------------------------------------------------------------------------
+
+    def without_accounts(self, found: CitationCandidates) -> WithoutAccounts | None:
+        """What the page states of its author without its accounts, or None when no author it names is one
+        (:mod:`~debate_core.retrieval.account_names`)."""
+        stated = _once((*found.leading_authors, *found.authors))
+        names = [name for candidate in stated for name in candidate.value]
+        suspects = [account for name in names if (account := account_in(name, SpelledOut())) is not None]
+        if not suspects:
+            return None
+        typed = {name for candidate in found.organization_authors for name in candidate.value}
+        site = self._site_names(found)
+        bodies = site | {bare_body(name) for name in typed}
+        spelled_out = SpelledOut(self._full_names(suspects), bodies)
+        accounts = {name: account for name in names if (account := account_in(name, spelled_out, typed))}
+        if not accounts:
+            return None
+        authors = _leaving_out(stated, lambda name: name in accounts)
+        address = {letters(label) for label in (urlsplit(self._url).hostname or "").split(".")}
+        organizations = _leaving_out(
+            found.organization_authors, lambda name: bare_body(name) in site | address
+        )
+        in_their_place = tuple(
+            candidate
+            for candidate in authors
+            if all(
+                reads_as_a_person(natural_order(name)) and bare_body(name) not in bodies
+                for name in candidate.value
+            )
+        )
+        if not in_their_place and not organizations:
+            in_their_place = self.own_citation(found)
+        stands = any(name not in accounts for name in stated[0].value)
+        about = (found.leading_authors or found.authors) if stands else in_their_place[:1]
+        credited = [name for candidate in about for name in candidate.value if name not in accounts]
+        article = self._article_node or {}
+        credentials = (*_json_ld_credentials(article.get("author"), of=credited), *self.bios(set(credited)))
+        return WithoutAccounts(
+            accounts=tuple(accounts.items()),
+            authors=authors,
+            organization_authors=organizations,
+            next_authors=in_their_place,
+            author_credentials=next(iter(credentials), None),
+        )
+
+    def _site_names(self, found: CitationCandidates) -> frozenset[str]:
+        """The site's, the publication's and the publisher's names, by :func:`bare_body`."""
+        nodes = list(json_ld_nodes(self._json_ld_blocks))
+        sites = [node for node in nodes if "WebSite" in json_ld_types(node)]
+        named = (organization_name(node) for node in (*sites, *json_ld_publishers(nodes)))
+        return frozenset(
+            bare_body(name)
+            for name in (
+                *(candidate.value for candidate in found.publication),
+                *self.meta.get("application-name", []),
+                *filter(None, named),
+            )
+        )
+
+    def _full_names(self, logins: Sequence[str]) -> tuple[str, ...]:
+        """The names in full, with the letters of one of `logins`, that stand where a name counts.
+
+        With the article's title (`v1-e09-t71`), the whole text of an element that names the author, or of a
+        link to that login's own page; and the opening of the bio typed data gives that login."""
+        spelled = {letters(login) for login in logins}
+        naming = [named.element for kind in self._may_name_the_author for named in kind]
+        naming += [e for e in self._elements if e.tag == "a" and _last_folder(e.get("href")) in spelled]
+        found = [
+            text
+            for element in naming
+            if letters(text := _BY.sub("", element.text(spaced_blocks=True))) in spelled
+            and self.places.of(element, (text,)) is Place.OWN
+        ]
+        for person in json_ld_people(self._json_ld_blocks):
+            name, bio = person.get("name"), person.get("description")
+            if isinstance(name, str) and isinstance(bio, str) and html.unescape(name).strip() in logins:
+                found += filter(None, [opening_name(html.unescape(bio), html.unescape(name))])
+        return tuple(dict.fromkeys(found))
+
     def bios(self, author_names: set[str]) -> tuple[Harvested[str], ...]:
         """The first author bio's paragraphs that name one of `author_names`, verbatim."""
         for element in self._elements:
@@ -883,6 +1001,23 @@ class _Page:
                 bio = " ".join(naming)
                 return (Harvested(bio, _BYLINE, bio),)
         return ()
+
+
+def _leaving_out(
+    candidates: Iterable[Harvested[tuple[str, ...]]], left_out: Callable[[str], bool]
+) -> tuple[Harvested[tuple[str, ...]], ...]:
+    """`candidates` without the names that are `left_out`, and without those that then name nobody."""
+    kept = (
+        replace(candidate, value=tuple(name for name in candidate.value if not left_out(name)))
+        for candidate in candidates
+    )
+    return tuple(candidate for candidate in kept if candidate.value)
+
+
+def _last_folder(address: str) -> str:
+    """The letters of the last part of an address's path: "maraquell" for "/author/mara-quell/"."""
+    path = re.split(r"[?#]", address, maxsplit=1)[0]
+    return letters(unquote(path.rstrip("/").rpartition("/")[2]))
 
 
 def _spelled(title: str) -> str:
@@ -998,8 +1133,10 @@ def _is_organization(author: object) -> bool:
     return bool(types & ORGANIZATION_TYPES) and "Person" not in types
 
 
-def _json_ld_credentials(authors: object) -> tuple[Harvested[str], ...]:
-    """'Name, job title, affiliation' for each JSON-LD person author that states either, joined by '; '."""
+def _json_ld_credentials(authors: object, *, of: Sequence[str] | None = None) -> tuple[Harvested[str], ...]:
+    """'Name, job title, affiliation' for each JSON-LD person author that states either, joined by '; '; with
+    `of`, for those people alone."""
+    people = None if of is None else {person_key(name) for name in of}
     stated: list[str] = []
     for item in _listed(authors):
         if _is_organization(item):
@@ -1010,7 +1147,7 @@ def _json_ld_credentials(authors: object) -> tuple[Harvested[str], ...]:
             if author is not None and isinstance(author.get("name"), str)
             else None
         )
-        if author is None or name is None:
+        if author is None or name is None or (people is not None and person_key(name) not in people):
             continue
         job_title = _texts(_JSON_LD, author.get("jobTitle"))
         affiliations = [

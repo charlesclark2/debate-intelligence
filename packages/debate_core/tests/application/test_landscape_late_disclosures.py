@@ -26,8 +26,8 @@ from debate_core.application.landscape_late_disclosures import (
     WordClass,
     count_late_disclosures,
 )
-from debate_core.application.landscape_seeding import SeedReading, read_seed_sources
-from debate_core.application.ports.parsed_store import SourceOutcome
+from debate_core.application.landscape_seeding import SeedReading, read_seed_sources, read_topic_disclosures
+from debate_core.application.ports.parsed_store import DocumentRecord, SourceOutcome
 from debate_core.application.ports.suppression import ReasonCode, SuppressionAction, SuppressionEntry
 from debate_core.domain.landscape import LateDisclosures, OtherTopicFiles, TopicMap
 from debate_core.integrations.local import BLOB_DIRECTORY, FsEvidenceObjectStore
@@ -579,6 +579,45 @@ async def test_a_keyed_entrys_file_holding_only_the_earlier_topics_words_is_set_
     )
     assert later.other_topic_files is not None
     assert (later.other_topic_files.files, later.other_topic_files.set_apart) == (5, 2)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("through", [NOV_03, NOV_10])
+async def test_a_landscape_copy_scans_against_the_disclosures_the_report_was_made_from(
+    planted: PlantedCaselist, through: str
+) -> None:
+    """`v1-e32-t72`: a wider set could stop the copy on a hit the publish never found."""
+    plant_a_tournament_on_two_topics(planted)
+    planted.source(
+        "unparsed",
+        (),
+        disclosures=[(NOV_03, path("Heath", "AbCd", "Aff", "Harbor City Classic", 2))],
+        outcome=SourceOutcome.FAILED,
+    )
+    keyed = topics(check_words=True, set_apart=True)
+    report = await read_new_topic(planted, keyed, through)
+    store = LocalParsedStore(planted.data_dir)
+    entries = await store.read_entries(CASELIST, report.version)
+    asked: list[str] = []
+
+    async def document(sha256: str) -> DocumentRecord | None:
+        asked.append(sha256)
+        return await store.read_document(CASELIST, report.version, sha256)
+
+    found = await read_topic_disclosures(
+        local=local(planted.data_dir),
+        suppression=empty_suppression_list(),
+        topic=keyed.topic(NEW),
+        caselist=CASELIST,
+        through=date.fromisoformat(through),
+        topic_map=keyed,
+        parsed={entry.source_sha256 for entry in entries if entry.outcome is SourceOutcome.PARSED},
+        document=document,
+    )
+
+    assert found == report.disclosures
+    assert report.other_topic_files is not None
+    assert len(asked) == report.other_topic_files.files, "only the files whose words decide are read"
 
 
 @pytest.mark.anyio

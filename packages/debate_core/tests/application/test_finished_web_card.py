@@ -160,3 +160,45 @@ def test_a_web_card_names_the_cite_fields_the_word_file_would_mark(citation: Cit
 
     marks = tuple(f"[{CITE_FIELD_LABELS[name]} unverified]" for name in finished.unconfirmed)
     assert marks == cite_marks(citation)
+
+
+def test_a_gap_in_a_web_cards_cite_leaves_nothing_of_its_part_even_when_the_card_still_holds_it() -> None:
+    """An organization's name, whoever's credentials stood beside it, and a year alone (`v1-e42-t26`)."""
+    citation = Citation(
+        authors=CitationField[tuple[str, ...]](
+            value=("Quarry Board",), source=CitationFieldSource.HEURISTIC, raw="Quarry Board"
+        ),
+        authors_are_organizations=True,
+        author_credentials=stated("Keeper of the stones"),
+        title=stated("Winds and stone"),
+        publication=stated("The Synthetic Gazette"),
+        published_at=CitationField[datetime](
+            value=datetime(2019, 1, 1, tzinfo=UTC), source=CitationFieldSource.HEURISTIC, raw="c. 2019"
+        ),
+        published_at_precision=DatePrecision.YEAR,
+        canonical_url=stated("https://example.org/a"),
+    )
+    card = build_card(citation=citation)
+
+    finished = FinishedCard.of(card, SNAPSHOT, cite_gaps=("authors", "published_at"))
+
+    assert (finished.short_cite, finished.cite) == (
+        "[ADD AUTHOR] [ADD YEAR]",
+        '[ADD AUTHOR] [ADD YEAR] [[ADD AUTHOR]; "Winds and stone"; The Synthetic Gazette; [ADD DATE]; '
+        "https://example.org/a]",
+    )
+    assert (finished.authors, finished.published, finished.title) == (None, None, "Winds and stone")
+    assert (finished.cite_gaps, finished.unconfirmed) == (("authors", "published_at"), ())
+
+    only_the_date = FinishedCard.of(
+        card.evolve(citation=citation.evolve(authors=stated(("Quarry Board",)))),
+        SNAPSHOT,
+        cite_gaps=("published_at",),
+    )
+    assert only_the_date.short_cite == "Quarry Board [ADD YEAR]"
+    assert "Quarry Board (Keeper of the stones)" in only_the_date.cite, "credentials show as they did"
+
+
+def test_a_web_cards_link_is_never_a_gap_in_its_cite() -> None:
+    with pytest.raises(ValueError, match="only an author"):
+        FinishedCard.of(build_card(), SNAPSHOT, cite_gaps=("canonical_url",))

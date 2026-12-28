@@ -823,6 +823,29 @@ def test_a_card_whose_cite_is_not_marked_differs_in_its_cite_alone() -> None:
     assert custom_xml_items(unmarked) == custom_xml_items(marked)
 
 
+def test_a_card_whose_cite_marks_its_own_gaps_has_no_banner_and_only_one_with_nothing_else_wrong_may() -> (
+    None
+):
+    """`v1-e42-t26`. Without this a card with a word that failed could be written with nothing to say so."""
+    card = unverified_cite(authors=CitationField[tuple[str, ...]]()).evolve(
+        verification_status=VerificationStatus.UNVERIFIED
+    )
+    cite = CiteText("[ADD AUTHOR] 26", "[ADD AUTHOR] 26 [[ADD AUTHOR]]")
+
+    shown = read_paragraphs(
+        render(CardToRender(card, cite, ("CITATION_UNVERIFIED",), cite_gaps=("authors",)))
+    )
+
+    assert [paragraph.text for paragraph in shown[:2]] == [card.tag, cite.full_cite]
+    for reasons, gaps in (
+        (("CITATION_UNVERIFIED", "TEXT_MISMATCH"), ("authors",)),
+        (("TEXT_MISMATCH",), ("authors",)),
+        (("CITATION_UNVERIFIED",), ("authors", "title")),
+    ):
+        with pytest.raises(RenderRefused, match="goes without its banner"):
+            CardToRender(card, cite, reasons, cite_gaps=gaps)
+
+
 def test_a_fully_verified_cite_has_no_unverified_mark(news: tuple[Card, CardManifest]) -> None:
     card, manifest = news
 

@@ -34,7 +34,7 @@ from debate_core.application.cut_jobs.record import (
     is_job_id,
     standing,
 )
-from debate_core.application.cut_jobs.result import verified_card
+from debate_core.application.cut_jobs.result import card_of
 from debate_core.application.cut_jobs.spending import day_bounds, job_day
 from debate_core.application.errors import StoreError
 from debate_core.application.ports.cut_jobs import CoachCutJobs, CoachCutResults
@@ -69,8 +69,10 @@ class StudentCut:
     """Whether its record says that the card joins two distant parts. One with no answer is not marked."""
     is_removed: bool
     """Whether the student took it off their own list."""
+    cite_gaps: tuple[str, ...] = ()
+    """The parts its card's cite has a mark for (`v1-e42-t26`)."""
     card: FinishedCard | None = None
-    """The verified card, where one cut was opened. The list has none."""
+    """The card, where one cut was opened. The list has none."""
     card_unreadable: bool = False
     """That the card could not be opened just now. It may well be there."""
 
@@ -127,7 +129,7 @@ class StudentCuts:
             return None
         cut = _cut_of(job)
         if job.state is CutState.DONE:
-            cut = self._with_its_card(cut)
+            cut = self._with_its_card(cut, job)
         self._record(AuditAction.STUDENT_CUT_VIEWED, subject, role, now, job_id=job_id)
         return cut
 
@@ -146,16 +148,22 @@ class StudentCuts:
             return None
         return standing(written, now)
 
-    def _with_its_card(self, cut: StudentCut) -> StudentCut:
+    def _with_its_card(self, cut: StudentCut, job: CutJob) -> StudentCut:
         try:
-            card = verified_card(self._results, cut.job_id)
+            card = card_of(self._results, job)
         except StoreError as problem:
             logger.warning(
                 "the card of cut job %s could not be opened: %s", cut.job_id, type(problem).__name__
             )
             return replace(cut, card_unreadable=True)
         if card is None:
-            return replace(cut, state=CutState.FAILED, failure=CutFailure.RESULT_MISSING, is_joined=False)
+            return replace(
+                cut,
+                state=CutState.FAILED,
+                failure=CutFailure.RESULT_MISSING,
+                is_joined=False,
+                cite_gaps=(),
+            )
         return replace(cut, card=card)
 
     def _record(
@@ -180,4 +188,5 @@ def _cut_of(job: CutJob) -> StudentCut:
         failure=job.failure,
         is_joined=job.joins_distant_parts is True,
         is_removed=job.removed_at is not None,
+        cite_gaps=job.cite_gaps,
     )

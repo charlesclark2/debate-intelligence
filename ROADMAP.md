@@ -65,11 +65,11 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 95 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 85 | 55 | 409 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 86 | 57 | 415 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 36 | 30 | 181 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 100 | 65 | 196 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 20 | 8 | 112 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 101 | 65 | 202 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 24 | 8 | 136 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 11 | 0 | 66 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
@@ -646,7 +646,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [search, daily and find show, for each card they cut, the warnings that cut shows](plan_specs/v1/e09-v1-quality-pilot/t57-auto-cut-shows-the-warnings-cut-shows.yaml) `v1-e09-t57-auto-cut-shows-the-warnings-cut-shows` | Succeeded | 3 | 2.0 |
 | [A card that comes back with every word underlined is marked up once more by the model](plan_specs/v1/e09-v1-quality-pilot/t58-a-card-with-every-word-underlined-is-asked-again.yaml) `v1-e09-t58-a-card-with-every-word-underlined-is-asked-again` | Succeeded | 2 | 3.0 |
 | [A cite credits the people who wrote the source, or the organization that did](plan_specs/v1/e09-v1-quality-pilot/t59-the-right-author-is-credited.yaml) `v1-e09-t59-the-right-author-is-credited` | Succeeded | 2 | 5.0 |
-| [A card's tag claims no more than its cut says](plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) `v1-e09-t60-the-tag-claims-no-more-than-the-cut` | InProgress | 3 | 6.0 |
+| [A card's tag claims no more than its cut says](plan_specs/v1/e09-v1-quality-pilot/t60-the-tag-claims-no-more-than-the-cut.yaml) `v1-e09-t60-the-tag-claims-no-more-than-the-cut` | Succeeded | 3 | 6.0 |
 | [Three rules for where a card starts and stops are each tested alone in card.select](plan_specs/v1/e09-v1-quality-pilot/t61-three-rules-for-card-select-are-tested-one-at-a-time.yaml) `v1-e09-t61-three-rules-for-card-select-are-tested-one-at-a-time` | Succeeded | 2 | 5.0 |
 | [An answer whose only fault is a too-long explanation is kept, and code shortens the explanation](plan_specs/v1/e09-v1-quality-pilot/t62-a-too-long-explanation-keeps-its-answer.yaml) `v1-e09-t62-a-too-long-explanation-keeps-its-answer` | Succeeded | 2 | 5.0 |
 | [A newer model's cuts and underlining pass the promotion gate, for students and for the coach in prod](plan_specs/v1/e09-v1-quality-pilot/t63-a-newer-models-cards-pass-for-students.yaml) `v1-e09-t63-a-newer-models-cards-pass-for-students` | Succeeded | 5 | 6.0 |
@@ -659,7 +659,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A page with no article text is refused before a model is asked, and an answer that does not support the need is no card](plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml) `v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked` | InProgress | 2 | 6.0 |
 | [A name from a menu, a list or a credit elsewhere on the page is never the cite's verified author](plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml) `v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author` | Succeeded | 1 | 5.0 |
 | [A cite reads the publication, title, authors and date a source states about itself, in encyclopedias and in PDFs](plan_specs/v1/e09-v1-quality-pilot/t72-a-cite-reads-what-the-source-says-about-itself.yaml) `v1-e09-t72-a-cite-reads-what-the-source-says-about-itself` | Pending | 3 | 8.0 |
-| [When the chosen passages lie far apart, card.select is asked once more for one passage](plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml) `v1-e09-t73-passages-far-apart-are-asked-for-once-more` | Pending | 2 | 5.0 |
+| [When the chosen passages lie far apart, card.select is asked once more for one passage](plan_specs/v1/e09-v1-quality-pilot/t73-passages-far-apart-are-asked-for-once-more.yaml) `v1-e09-t73-passages-far-apart-are-asked-for-once-more` | Succeeded | 2 | 5.0 |
 | [A command's terminal shows only its own lines, and a library's warnings go to a log](plan_specs/v1/e09-v1-quality-pilot/t74-a-commands-terminal-shows-only-its-own-lines.yaml) `v1-e09-t74-a-commands-terminal-shows-only-its-own-lines` | Pending | 1 | 3.0 |
 | [A formula or a raised number on a web page is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid.yaml) `v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid` | Succeeded | 1 | 6.0 |
 | [A card's tag never starts with an author's name and never holds an example](plan_specs/v1/e09-v1-quality-pilot/t76-a-tag-starts-with-its-claim-and-holds-no-example.yaml) `v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example` | Pending | 2 | 4.0 |
@@ -671,7 +671,8 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [An encyclopedia entry's cite names its encyclopedia, and a garbled title gives way to the page's heading](plan_specs/v1/e09-v1-quality-pilot/t82-an-encyclopedia-entry-names-its-encyclopedia.yaml) `v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia` | Succeeded | 2 | 6.0 |
 | [When an article holds a second claim that fits the need, the card's page says so](plan_specs/v1/e09-v1-quality-pilot/t83-a-second-fitting-claim-in-the-article-is-pointed-out.yaml) `v1-e09-t83-a-second-fitting-claim-in-the-article-is-pointed-out` | Pending | 1 | 6.0 |
 | [The next wording for card.select on the newer model, tried on more than the few cards that suggested it](plan_specs/v1/e09-v1-quality-pilot/t84-the-next-wording-for-card-select-on-the-newer-model.yaml) `v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model` | Blocked | 1 | 6.0 |
-| [Prod's cut and dev's cut of the same article are shown to a second reader, who picks one, tested on saved dev cuts](plan_specs/v1/e09-v1-quality-pilot/t85-two-saved-cuts-and-a-second-reader-picks-one.yaml) `v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one` | Pending | 2 | 6.0 |
+| [Prod's cut and dev's cut of the same article are shown to a second reader, who picks one, tested on saved dev cuts](plan_specs/v1/e09-v1-quality-pilot/t85-two-saved-cuts-and-a-second-reader-picks-one.yaml) `v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one` | Blocked | 2 | 6.0 |
+| [On LD, the longer of prod's cut and dev's cut is checked on real articles that nobody has scored](plan_specs/v1/e09-v1-quality-pilot/t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles.yaml) `v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles` | Pending | 1 | 6.0 |
 
 
 ### v1.6 — Public team website
@@ -894,6 +895,7 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [The test cleanup's leftovers are deleted, with the plan check mode nothing uses](plan_specs/v1/e41-delivery-tooling-upkeep/t41-the-cleanups-leftovers-are-deleted.yaml) `v1-e41-t41-the-cleanups-leftovers-are-deleted` | Pending | 1 | 1.5 |
 | [A Terraform plan's JSON is readable by the coach alone, and is deleted after its check](plan_specs/v1/e41-delivery-tooling-upkeep/t42-a-plans-json-is-the-coachs-alone-and-deleted.yaml) `v1-e41-t42-a-plans-json-is-the-coachs-alone-and-deleted` | Pending | 1 | 3.0 |
 | [The installed command line runs the library versions the repository tested](plan_specs/v1/e41-delivery-tooling-upkeep/t43-the-installed-build-runs-the-tested-libraries.yaml) `v1-e41-t43-the-installed-build-runs-the-tested-libraries` | Pending | 1 | 4.0 |
+| [A test run stopped at its time limit still names the tests that failed](plan_specs/v1/e41-delivery-tooling-upkeep/t44-a-stopped-test-run-names-the-tests-that-failed.yaml) `v1-e41-t44-a-stopped-test-run-names-the-tests-that-failed` | Pending | 2 | 6.0 |
 
 
 ### v1.9 — Students cut a card on the tub
@@ -909,7 +911,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop](plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) `v1-e42-t03-spend-caps-and-rate-limits` | Succeeded | 2 | 6.0 |
 | [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Succeeded | 6 | 6.0 |
 | [Smoke checks and an operator-run dev journey for web cutting](plan_specs/v1/e42-student-web-card-cutting/t05-web-cutting-smoke-and-dev-journey.yaml) `v1-e42-t05-web-cutting-smoke-and-dev-journey` | Pending | 1 | 3.0 |
-| [The team's seven debaters cut cards on prod, and their first week is reviewed](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 11 | 2.0 |
+| [The team's seven debaters cut cards on prod, and their first week is reviewed](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 13 | 2.0 |
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
 | [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Succeeded | 1 | 8.0 |
 | [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Succeeded | 2 | 8.0 |
@@ -924,6 +926,10 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money](plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml) `v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit` | Pending | 2 | 6.0 |
 | [When a passage held up and only its cite could not be confirmed, the web says so](plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml) `v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed` | InProgress | 2 | 6.0 |
 | [Ten cuts asked for at once are tried with no paid call, and the limits are weighed](plan_specs/v1/e42-student-web-card-cutting/t20-ten-cuts-at-once-are-tried-with-no-paid-call.yaml) `v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call` | Pending | 2 | 6.0 |
+| [A student can ask for a card's passage or underlining to be tried again, after a second model has reviewed the card](plan_specs/v1/e42-student-web-card-cutting/t21-a-student-can-ask-for-a-cards-passage-or-underlining-again.yaml) `v1-e42-t21-a-student-can-ask-for-a-cards-passage-or-underlining-again` | Pending | 3 | 6.0 |
+| [A student can't save a card that joins two distant parts of the article](plan_specs/v1/e42-student-web-card-cutting/t22-a-students-card-says-when-it-joins-two-distant-parts.yaml) `v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts` | Pending | 2 | 6.0 |
+| [The coach sees every student's web cut for 90 days](plan_specs/v1/e42-student-web-card-cutting/t23-the-coach-sees-every-students-web-cut.yaml) `v1-e42-t23-the-coach-sees-every-students-web-cut` | Pending | 2 | 6.0 |
+| [The coach stops one student's cutting at once, from the site](plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml) `v1-e42-t24-the-coach-stops-one-student-at-once` | Pending | 1 | 6.0 |
 
 
 ### v1.10 — Finds measured from sentence to card

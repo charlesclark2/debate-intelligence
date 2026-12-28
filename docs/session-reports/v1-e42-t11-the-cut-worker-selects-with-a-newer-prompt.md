@@ -224,9 +224,15 @@ None now. The deploys of ac3 wait for the PM.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-27
 
-**Notes:**
+**Notes:** Accepted as partial, at 9a22c2e: ac5, the runbook's order of deploys, and the budget sums for what prod runs today. ac1, ac3 and ac4 stay open, and the task stays InProgress.
+
+Checked by the PM, joined with `dev` at a16f0271: 9,958 tests of the worker and `debate_core`'s application and evidence passed, and so did the runbook, document and spec tests. One caselist bundle test failed; it fails the same way on `dev` without this change, only where SQLite wipes its free space. Three planted faults (the web file keeps its marks, the renderer ignores the setting, the command line loses its marks) were each caught. The runbook's order itself has no test, which is fine for a document. The budget table was read and its sums for `pf-014` were worked out again; the 40 replays were not repeated.
+
+**The ruling on very long articles.** Nothing in this part changes for it. Option A is accepted for this merge only. Its reason, that cutting is off in prod, ends if students start on the version prod runs now. There is also a second case: by the same sums, a request over about 152,000 bytes for a sentence, or 168,000 for a link, is refused at the first `card.select` call, before the model is asked. Option C is refused, because it turns away articles that work. Option B is not needed: the guard counts a token for each byte, and the real count on `pf-014` was about one for every four. A separate task will bound the input by a measured figure with a margin. It keeps the $0.75 and the answer allowance and needs no recording.
+
+**The deploy order.** It fits `v1-e42-t22`. One line does not fit `v1-e42-t23`: an apply goes before the tub here, but that task's apply takes a permission away from the tub, so it has to come after. `v1-e42-t23` changes the line. The check's STOP for `card.select` 1.1.0 in prod follows the ruling in force today, and the PM changes it only if the coach decides to start on that version.

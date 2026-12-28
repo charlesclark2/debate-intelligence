@@ -72,7 +72,7 @@ spec:
         The bundle test passes where SQLite wipes deleted data and where it does not, or the
         report says why it was left out.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -188,9 +188,8 @@ def period_of(statement: str) -> tuple[date, DatePrecision] | None:
     return None if first is None else (first, DatePrecision.MONTH)
 
 
-def says_the_period(text: str, first: date, precision: DatePrecision, *, in_numbers: bool = False) -> bool:
-    """Whether `text` holds the month, or the year, that begins on `first`, alone or in a whole day. With
-    `in_numbers`, a day in a form that reads two ways, "9.03.2023", holds either month."""
+def says_the_period(text: str, first: date, precision: DatePrecision) -> bool:
+    """Whether `text` holds the month, or the year, that begins on `first`, alone or in a whole day."""
     if precision is DatePrecision.YEAR:
         return any(int(match["year"]) == first.year for match in _YEAR_ALONE.finditer(text))
     wanted = (first.year, first.month)
@@ -201,13 +200,6 @@ def says_the_period(text: str, first: date, precision: DatePrecision, *, in_numb
             for match in _MONTH_YEAR.finditer(text)
         )
         or any((day.year, day.month) == wanted for day in _days(text))
-        or (
-            in_numbers
-            and any(
-                int(match[3]) == first.year and first.month in (int(match[1]), int(match[2]))
-                for match in _IN_NUMBERS.finditer(text)
-            )
-        )
     )
 
 

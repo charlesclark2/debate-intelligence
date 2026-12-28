@@ -232,8 +232,9 @@ class CitationCandidates:
     """Months stated with no day, each at its first day: a cite's date at month precision, taken only
     when no source states a day and Crossref deposits no month or year (`v1-e09-t20`)."""
     unprinted_months: tuple[datetime, ...] = ()
-    """Those of them that a web page's address gives and the page never prints (`v1-e09-t72`): the folder may
-    be only the upload's, so they are offered to `cite.choose` and are never the cite's date by themselves."""
+    """Those of them that a web page's address gives and whose year the page never prints (`v1-e09-t72`): the
+    folder may be only the upload's. They are offered to `cite.choose`, and are never the cite's date
+    by themselves."""
     revision: Harvested[datetime] | None = None
     """When a revised entry says it was revised (`v1-e09-t82`): the cite's date, over every other one."""
     revision_precision: DatePrecision = DatePrecision.DAY
@@ -991,24 +992,22 @@ class _Page:
                 return replace(found, period=source, period_precision=precision)
         return found
 
-    def _prints(self, first: date, precision: DatePrecision, *, in_numbers: bool = False) -> bool:
+    def _prints(self, first: date, precision: DatePrecision) -> bool:
         """Whether a short line of the page's own column, no copyright line, holds the period."""
         return any(
             len(line.text) <= _PERIOD_LINE_CHARS
             and _COPYRIGHT.search(line.text) is None
-            and says_the_period(line.text, first, precision, in_numbers=in_numbers)
+            and says_the_period(line.text, first, precision)
             for line in self.places.lines
         )
 
     def without_unprinted_months(self, found: CitationCandidates) -> CitationCandidates:
-        """`found`, whose months are its address's alone, saying which of them the page never prints."""
+        """`found`, whose months are its address's alone, saying of which the page never prints the year."""
         months = (month.value for month in found.published_months)
         return replace(
             found,
             unprinted_months=tuple(
-                month
-                for month in months
-                if not self._prints(month.date(), DatePrecision.MONTH, in_numbers=True)
+                month for month in months if not self._prints(month.date(), DatePrecision.YEAR)
             ),
         )
 

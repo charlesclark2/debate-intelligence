@@ -234,12 +234,13 @@ def test_a_year_or_month_the_page_states_and_prints_is_its_date(raw: bytes, expe
     [
         pytest.param(page(), None, id="not printed"),
         pytest.param(page(line("August 2010")), "2010-08", id="printed"),
+        pytest.param(page(line("Working paper, 2010")), "2010-08", id="its year printed"),
         pytest.param(page(line("8.03.2010")), "2010-08", id="printed in numbers"),
         pytest.param(page(line("Copyright © August 2010")), None, id="in the copyright line alone"),
         pytest.param(page(line("August 2011")), None, id="another year printed"),
     ],
 )
-def test_a_month_in_the_address_is_the_date_only_when_the_page_prints_it(
+def test_a_month_in_the_address_is_the_date_only_when_the_page_prints_its_year(
     raw: bytes, expected: str | None
 ) -> None:
     assert dated(raw, SITE_ROOT + "/2010/08/silt") == (expected, MARKED)

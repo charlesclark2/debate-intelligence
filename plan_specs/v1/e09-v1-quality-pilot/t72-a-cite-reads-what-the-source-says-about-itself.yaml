@@ -167,9 +167,10 @@ spec:
         failure in cite.choose, read by the operator, are moved to the later task for part 5.)
     - id: ac3
       description: >-
-        On a made-up web page, a year and month in an upload folder or in a tag is the cite's
-        date only when the page also prints it, and a page that states only a month gets no
-        day, by tests shown failing first.
+        On a made-up web page, a year and month in an upload folder is the cite's date only when
+        the page also prints that year. A year or month that a tag states takes the place of a
+        later guessed day when the page prints it too. A page that states only a month gets no
+        day. By tests shown failing first.
     - id: ac5
       description: >-
         On the 43 cards and the dev sources no field is newly verified and wrong, no right value

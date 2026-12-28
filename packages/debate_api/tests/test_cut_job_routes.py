@@ -28,7 +28,7 @@ from debate_core.application.cut_jobs.choices import CutChoices, TopicChoice
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutStage, CutState
 from debate_core.application.cut_jobs.service import CutJobService
-from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
+from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, CutCaps
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.errors import StoreUnavailable
 from debate_core.application.tub.identity import Role
@@ -86,12 +86,15 @@ def world(auth_world: Any) -> Any:
 
 @dataclass
 class OpenCutting:
-    """Cutting deployed over the fakes, and turned on, with prod's caps."""
+    """Cutting deployed over the fakes, and turned on, with prod's caps unless a test names others."""
 
     world: Any
     choices: CutChoices = UNTYPED
     """What the form offers. A test sets a typed version, or the other company."""
     unreadable: bool = False
+    caps: CutCaps = WEB_CUT_CAPS["prod"]
+    document: bytes = WORD_FILE
+    """The Word file the worker writes with a card."""
 
     def __post_init__(self) -> None:
         self.jobs = InMemoryCutJobStore()
@@ -104,7 +107,7 @@ class OpenCutting:
             worker=self.starter,
             audit=self.world.audit,
             clock=self.world.clock,
-            caps=WEB_CUT_CAPS["prod"],
+            caps=self.caps,
             choices=self._choices,
         )
         students = StudentCuts(
@@ -145,6 +148,7 @@ class OpenCutting:
         passage: PassageCounts | None = None,
         article: SourceSnapshot | None = None,
         every_word_underlined: bool | None = None,
+        cost: CutCost = CutCost(1),  # noqa: B008 - frozen
         joins_distant_parts: bool | None = False,
     ) -> None:
         """What the worker does last: `card` cut from `article`, or `failure`."""
@@ -155,11 +159,11 @@ class OpenCutting:
                 cards=(card,),
                 snapshots=(SnapshotReference.of(article or build_source_snapshot()),),
             )
-            self.results.write(job_id, manifest=serialize_manifest(manifest), document=WORD_FILE)
+            self.results.write(job_id, manifest=serialize_manifest(manifest), document=self.document)
         self.jobs.claim(job_id, claim_id="a-claim", now=self.world.clock())
         end = CutJobEnd(
             at=self.world.clock(),
-            cost=CutCost(1),
+            cost=cost,
             failure=failure,
             passage=passage,
             every_word_underlined=every_word_underlined,

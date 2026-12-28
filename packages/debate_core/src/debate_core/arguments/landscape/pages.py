@@ -37,6 +37,22 @@ with each `##` section linking to its anchor on that page. The bundle's own `## 
 (`v1-e32-t20`) is left out, so there is one list (the PM's ruling). A report with no `#` part, as
 before `v1-e32-t20`, is all front page. The school view's front page lists every
 school, addressed by its heading's anchor, and every position under its kind, addressed by its id.
+
+## A position on several pages
+
+A position whose page would send more than
+:data:`~debate_core.domain.landscape_pages.POSITION_PAGE_LIMIT`, its frame allowance included, is cut
+into pages at or under it (`v1-e32-t71`); any other keeps its one page, byte for byte. Only its table's
+rows move, in the file's order, and a row has no anchor, so nothing a link can name changes page. The
+first page keeps the position's address and everything above the table; the rest are that address and
+`/2`, `/3` and on. What a page says of itself and its links to its neighbors are part of its body, so the
+report's page-size check weighs them.
+
+A page ends between two schools: between two rows that name different ones, since the table is in order
+of rounds and names the school in each row. A run of one school's rows too long for a page is cut
+between two of its teams, and the next page then opens with the school's name. One team's rows are never
+parted, however long: its page is then over the limit, and the check names it past the budget. A section
+that is not some blocks and then one table, which no report writes, is left on one page.
 """
 
 from __future__ import annotations
@@ -44,13 +60,21 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import groupby
 from typing import Final
 from urllib.parse import quote
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from debate_core.domain.landscape_pages import Anchors, LandscapeLink, is_position_id, landscape_link
+from debate_core.domain.landscape_pages import (
+    PAGE_FRAME_ALLOWANCE,
+    POSITION_PAGE_LIMIT,
+    Anchors,
+    LandscapeLink,
+    is_position_id,
+    landscape_link,
+)
 
 __all__ = [
     "ContentsEntry",
@@ -58,6 +82,7 @@ __all__ = [
     "ReportPart",
     "RenderedReport",
     "RenderedSchoolView",
+    "position_href",
     "render_markdown",
     "render_report",
     "render_school_view",
@@ -121,9 +146,17 @@ class LandscapePiece:
     """A position's kind, as the view's heading names it (`Disadvantages`)."""
     teams: tuple[LandscapePiece, ...] = ()
     """A school's teams, each on a page of its own (`v1-e32-t57`): every `####` heading inside it."""
+    place: str = ""
+    """Which of a position's pages this is (`page 2 of 3`), when it has several (`v1-e32-t71`)."""
+    later_pages: tuple[LandscapePiece, ...] = ()
+    """A position's pages after this first one, each one's path its number: `2`, `3` and on."""
 
     def team(self, path: str) -> LandscapePiece | None:
         return next((one for one in self.teams if one.path == path), None)
+
+    def later_page(self, path: str) -> LandscapePiece | None:
+        """A position's page by its number exactly as it is written: `0`, `1`, `02` and `x` are none."""
+        return next((one for one in self.later_pages if one.path == path), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,7 +345,7 @@ def _front_body(view: RenderedSchoolView, caselist: str) -> str:
         out.append(f'<h3 id="{_text(kind.anchor)}">{_text(kind.heading)}</h3>\n{kind.lead_html}\n')
         out.append('<ul class="landscape-index">\n')
         out += [
-            f'<li><a href="/landscape/{_text(caselist)}/positions/{_text(quote(position.path))}"><code>'
+            f'<li><a href="{_text(position_href(caselist, position.path))}"><code>'
             f"{_text(position.heading)}</code></a></li>\n"
             for position in kind.positions
         ]
@@ -437,8 +470,129 @@ def _kinds(sections: Sequence[_Section], caselist: str, front: Anchors) -> tuple
             body_html=_render(section.body, caselist=caselist, team_pages=True, anchors=Anchors()),
             kind=kind.heading,
         )
+        piece = _position_pages(piece, section.body, caselist)
         kinds[-1] = PositionKind(kind.heading, kind.anchor, kind.lead_html, (*kind.positions, piece))
     return tuple(kinds)
+
+
+# --------------------------------------------------------------------------------------------
+# A position on several pages (v1-e32-t71)
+# --------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class _Row:
+    """One row of a position's table: the school and team code its first two cells name, and its HTML."""
+
+    school: str
+    team: str
+    html: str
+
+
+def _position_pages(piece: LandscapePiece, tokens: Sequence[Token], caselist: str) -> LandscapePiece:
+    """`piece`, a position's one page, or its first page with the later ones when it is past the limit.
+
+    `tokens` are its body's, their links already checked by :func:`_render`."""
+    room = POSITION_PAGE_LIMIT - PAGE_FRAME_ALLOWANCE
+    tables = [index for index, token in enumerate(tokens) if token.type == "table_open"]
+    if _size(piece.body_html) <= room or len(tables) != 1 or tokens[-1].type != "table_close":
+        return piece
+    table = tables[0]
+    lead = _html(tokens[:table])
+    head, rows, foot = _table(tokens[table:])
+    teams = len({(row.school.casefold(), row.team) for row in rows})
+
+    # Every page is packed as if its number and the count had as many digits as they could need.
+    widest = 10 ** len(str(len(rows))) - 1
+    above, below = _turns(piece, caselist, widest - 1, widest, teams)
+    room -= _size(above + head + foot + below)
+    pages = _packed(rows, first_room=room - _size(lead), room=room)
+    if len(pages) == 1:
+        return piece
+
+    cut: list[LandscapePiece] = []
+    for number, held in enumerate(pages, start=1):
+        above, below = _turns(piece, caselist, number, len(pages), teams if number == 1 else None)
+        if number == 1:
+            above += lead
+        elif held[0].school.casefold() == pages[number - 2][-1].school.casefold():
+            above += _continued(held[0].school, number - 1)
+        body = "".join([above, head, *(row.html for row in held), foot, below])
+        place = f"page {number} of {len(pages)}"
+        cut.append(dataclasses.replace(piece, path=str(number), body_html=body, place=place))
+    return dataclasses.replace(cut[0], path=piece.path, later_pages=tuple(cut[1:]))
+
+
+def _packed(rows: Sequence[_Row], *, first_room: int, room: int) -> list[list[_Row]]:
+    """`rows` in order on as few pages as hold them, a school parted only when no page would hold it."""
+    pages: list[list[_Row]] = [[]]
+    left = first_room
+    for _, run in groupby(rows, key=lambda row: row.school.casefold()):
+        school = list(run)
+        stretches = [school]
+        if _rows_size(school) > (room if pages[-1] else left):
+            stretches = [list(team) for _, team in groupby(school, key=lambda row: row.team)]
+        for nth, stretch in enumerate(stretches):
+            size = _rows_size(stretch)
+            if pages[-1] and size > left:
+                left = room - (_size(_continued(stretch[0].school, len(rows))) if nth else 0)
+                pages.append([])
+            pages[-1] += stretch
+            left -= size
+    return pages
+
+
+def _table(tokens: Sequence[Token]) -> tuple[str, list[_Row], str]:
+    """A table's HTML up to its first body row, each of those rows, and its HTML after the last."""
+    opens = [index for index, token in enumerate(tokens) if token.type == "tr_open"]
+    closes = [index for index, token in enumerate(tokens) if token.type == "tr_close"]
+    if len(opens) == 1:
+        return _html(tokens), [], ""
+    rows: list[_Row] = []
+    for start, end in zip(opens[1:], closes[1:], strict=True):
+        row = tokens[start : end + 1]
+        named = [_plain(token) for token in row if token.type == "inline"]
+        rows.append(_Row(school=named[0], team="".join(named[1:2]), html=_html(row)))
+    return _html(tokens[: opens[1]]), rows, _html(tokens[closes[-1] + 1 :])
+
+
+def _turns(
+    piece: LandscapePiece, caselist: str, number: int, count: int, teams: int | None
+) -> tuple[str, str]:
+    """Which page this is and its links to its neighbors, above its table, and the links again below it."""
+    in_all = "" if teams is None else f" {teams:,} teams in all."
+    links = ""
+    for turn, rel, to in (("Previous", "prev", number - 1), ("Next", "next", number + 1)):
+        if 1 <= to <= count:
+            href = position_href(caselist, piece.path, to)
+            links += f'<li><a href="{_text(href)}" rel="{rel}">{turn}: page {to} of {count}</a></li>\n'
+    pages = f'<nav class="pages" aria-label="Pages of {_text(piece.heading)}'
+    return (
+        f'<p>Page {number} of {count}.{in_all}</p>\n{pages}">\n<ul>\n{links}</ul>\n</nav>\n',
+        f'{pages}, below its table">\n<ul>\n{links}</ul>\n</nav>\n',
+    )
+
+
+def _continued(school: str, page: int) -> str:
+    return f"<p>{_text(school)}, continued from page {page}.</p>\n"
+
+
+def position_href(caselist: str, position: str, number: int = 1) -> str:
+    """Where a position's page is: its own address, then its number under it (`v1-e32-t71`)."""
+    first = f"/landscape/{caselist}/positions/{quote(position)}"
+    return first if number == 1 else f"{first}/{number}"
+
+
+def _html(tokens: Sequence[Token]) -> str:
+    return _MARKDOWN.renderer.render(list(tokens), _MARKDOWN.options, {})
+
+
+def _size(html: str) -> int:
+    return len(html.encode("utf-8"))
+
+
+def _rows_size(rows: Sequence[_Row]) -> int:
+    return sum(_size(row.html) for row in rows)
 
 
 # --------------------------------------------------------------------------------------------
@@ -532,7 +686,7 @@ def _render(
                 anchors=anchors,
                 team_rounds=team_rounds or {},
             )
-    return _MARKDOWN.renderer.render(list(tokens), _MARKDOWN.options, {})
+    return _html(tokens)
 
 
 def _checked(

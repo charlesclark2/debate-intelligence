@@ -47,6 +47,15 @@ spec:
     page states no date or no author that can be confirmed, and checks the mark on the page, in
     the copied text and in the Word file, and the coach's note of it. The record names the kind
     of page only.
+    (PM ruling, 2026-12-28, on the first session's questions.) **A follow-up session in this
+    task gives the count that ac3 asks for.** Nothing records today why an article gave no text,
+    so the record could only say the most it could be. The cut worker writes one log line for
+    each article it could not read, with the job's id, the access status as a code and the HTTP
+    status, and never a host, a link, a title or a word of the need. The journey's record
+    command reads that line. The same session checks the journey's script against the real pages
+    of v1-e42-t22, v1-e42-t23 and v1-e42-t26, and adds v1-e42-t26 to the runbook's list of what
+    must be deployed. **It runs after v1-e42-t23 and v1-e42-t26 merge, and before the one dev
+    deploy that follows them,** so that the journey runs on a worker that writes the line.
   priority: 2
   constraints:
     packages:
@@ -56,6 +65,10 @@ spec:
       - docs/runbooks
       - docs/data
       - .github/workflows
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
     forbidden:
       - "A stored TOTP seed"
       - "Smoke checks in PR CI"
@@ -79,7 +92,7 @@ spec:
         The record gives the cost per job and the number of articles refused to the worker's AWS
         address, beside ADR-0021's estimate (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

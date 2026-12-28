@@ -53,7 +53,7 @@ ticked yes or no with its date, before the coach's beta (`v1-e39-t10` ac7).
 | 6. A second promotion, carrying `2026.11.03-docx-9` | yes | 2026-12-18 | #1067, `main` at `a42b615` (`v1-e09-t29`) |
 | 7. Prod's parsed store current | yes | 2026-12-22 | `docx-9` for the four stores, by `v1-e40-t16`'s hand publish: 30,311 objects, 0 failed, the weeks to 2026-12-15 |
 | 8. Prod's first index published | yes | 2026-12-22 | `ff205f4a3c8344b2`, format 3, equal to dev's; the function at `docx-9` deployed first |
-| 9. `v1-e39-t07`'s prod removal exercise | no | | `v1-e30-t33`'s removal was proved in dev's journey on 2026-11-07 (J7 and J8). Prod's removal runs from a build carrying it, after `v1-e32-t54`'s grant is applied in prod |
+| 9. `v1-e39-t07`'s prod removal exercise | yes | 2026-12-28 | [`RM-2026-92`](caselist-removal-requests.md#rm-2026-92-the-2026-12-28-prod-exercise-on-synthetic-data): one synthetic file removed, 6 object versions deleted, 2 aggregates rewritten as the dry run planned, and no row or version of it left. This ticks the item's own check, the bucket and its tables. **A card leaving prod's search is not shown yet**, so the data-use policy's first gate item is still open for prod (`v1-e39-t10`) |
 | 10. Superseded parsed directories retired in prod | yes | 2026-12-22 | 20 directories (`docx-1`, `-2`, `-3`, `-5` and `-6`, four caselists), 60,415 objects tagged, judged by a `docx-9` build (`v1-e31-t16`) |
 | 11. The request to school IT | yes | 2026-12-26 | No request is owed: the coach says that school IT has already unblocked the tub on Chromebooks, checked during the pilot. The pilot's own check, on 2026-10-22, used dev's addresses. No record says that prod's were opened on one, so the beta's sign-in step checks that, and step 12's request is sent only if they are blocked |
 | 12. The beta's prod accounts created | | | |
@@ -67,7 +67,7 @@ the commit dev ran. Yes or no, and the step that failed if one did.
 
 | Check | Date | Dev's deployed commit | Passed | Notes |
 |---|---|---|---|---|
-| The dev cloud checks by hand (`3 passed`) | | | | |
+| The dev cloud checks by hand (`5 passed`; `3 passed` before `v1-e42-t05`) | | | | |
 | The journey (J6): every step `PASS` | 2026-11-05 | not read | yes | Index `ab5dd9d3ac95d07b` with the seed; build 1.1.0.dev342 |
 | The removed card gone five minutes after `DONE` (J8) | | | not run | J7's dry run planned every caselist's aggregates; stopped by the PM before `--execute` (`v1-e30-t33`) |
 | The seed out of dev's index (J9), shrink allowed for `testcl26` alone | 2026-11-05 | not read | yes | Index `e95f10c1a8fda754`, the stores as before the seed |
@@ -82,6 +82,7 @@ bytes as logged.
 | Environment | Time range | Searches | Query p50 (ms) | Query p95 (ms) | Cold-start index loads | Index load (s), median and max | Init Duration (ms), median and max | Index loaded: SQLite bytes, gzip bytes | Peak `/tmp` across a replacement (bytes) |
 |---|---|---:|---:|---:|---:|---|---|---|---:|
 | dev | | | | | | | | | |
+| prod, the coach's checks | 2026-12-28, from midnight Central to the reading | 7 | 39 | 356 | 1 | 10.53, 10.53 | 2472, 2775 | 1349345280, 500731041 (format 3) | no replacement |
 | prod, the beta | | | | | | | | | |
 | prod, the pilot | | | | | | | | | |
 
@@ -113,6 +114,22 @@ server response* and total, in a Mac's Chrome.
 | 3, 2026-12-25 01:50 UTC | not recorded; index format 4 | (i) | 2350, on an earlier request | 1458192384, 446823007 | 7.66 | 54, 1004, 4203, 336, none, 2062, 3 | 38 | 8.00, over by 0.00 | | 5.25 s; 8.93 and 9.27 | not recorded |
 | 3, 2026-12-25 01:50 UTC | the same | (ii) | 2372 | 1458192384, 446823007 | 7.45 | 78, 810, 4185, 323, none, 2049, 1 | 36 | 7.69 | 10.07, over by 2.07 | 5.11 s; 8.69 and 11.30 with the cold start | not recorded |
 
+**Prod, 2026-12-28: over the 8 s target.** This is not a round. It is the one first search in the
+coach's own checks that day, read afterwards, so there is no case (ii). Prod's function was deployed
+from `main` at `f325570` and reads format 5, and the index it served was still `ff205f4a3c8344b2`,
+format 3, published by hand on 2026-12-22.
+
+| Environment | Case | Init Duration (ms) | SQLite bytes, gzip bytes | Index load | Load parts (ms): manifest, reading, gunzip, object sha256, writes, open | Query (ms) | First search, against 8 s |
+|---|---|---:|---|---:|---|---:|---:|
+| prod | (i) | 2775, on an earlier request | 1349345280, 500731041 | 10.53 | 107, 1041, 6987, 364, 2031, 4 | 39 | 10.80, over by 2.80 |
+
+The same log held 7 searches and no timeout or crash. It also held 3 lines that were first counted as
+refusals, and are not. There was one for each new environment, with no source and 68 characters long. That
+is the length of the Lambda Web Adapter's own notice when a start passes 2 seconds, `INFO app is not ready
+after 2000ms url=http://127.0.0.1:8080/healthz`, and the count's search for `not read` also matches `not
+ready`. The lines were matched by their length, their number and the adapter's source (release 1.1.0),
+not read out.
+
 **Round 3 is index format 4's** (`v1-e39-t33`), on the index the weekly run of 2026-12-23 published;
 it was the evening of 2026-12-24 in Chicago. **The 8 s target was missed.** With the cold start the wait is 10.07 s: 3.12 s less than round 2's, on an index 8% larger, and still over 8 s.
 `v1-e39-t33` had estimated about 8.0 s at this size; decompression took 4,185 ms, against about 3,130 ms by that
@@ -143,22 +160,27 @@ they started, never named; each cell yes, no, or the count asked for. The coach 
 | Check | Yes / no | Date | Notes (no names) |
 |---|---|---|---|
 | 5. Sign in | | | |
-| 6. Search by words, filtered by event, caselist and side | | | |
-| 7. The result count shown | | | |
-| 8. Open a card; its provenance line on the card page | | | |
-| 9. *Back to results* returns to the same results | | | |
-| 10. *Open on openCaselist* opens the team's page in a new tab | | | |
-| 11. *Search by passage* finds the card a pasted sentence came from | | | |
-| 12. *Copy card* into Google Docs, formatting kept | | | |
-| 13. No provenance line in the pasted card | | | |
-| 14. *Download .docx* and a cart open in Google Docs | | | |
+| 6. Search by words, filtered by event, caselist and side | yes | 2026-12-28 | |
+| 7. The result count shown | yes | 2026-12-28 | |
+| 8. Open a card; its provenance line on the card page | yes | 2026-12-28 | |
+| 9. *Back to results* returns to the same results | yes | 2026-12-28 | |
+| 10. *Open on openCaselist* opens the team's page in a new tab | yes | 2026-12-28 | |
+| 11. *Search by passage* finds the card a pasted sentence came from | yes | 2026-12-28 | |
+| 12. *Copy card* into Google Docs, formatting kept | yes | 2026-12-28 | |
+| 13. No provenance line in the pasted card | yes | 2026-12-28 | |
+| 14. *Download .docx* and a cart open in Google Docs | yes | 2026-12-28 | |
+
+Rows 6 to 16 are the coach's own check of the live site, in the coach's prod account, all eleven yes
+(2026-12-28). They were not made on a school Chromebook, because the coach has none. **That check holds
+nothing up (the coach's decision, 2026-12-28):** it is made at the first debater's own sign-in on one
+and recorded then, and row 5 on the first school day.
 
 **Once, with Word**
 
 | Check | Yes / no | Date | Notes |
 |---|---|---|---|
-| 15. *Copy card* into Word, formatting kept | | | |
-| 16. A downloaded card opens in Word with Verbatim | | | |
+| 15. *Copy card* into Word, formatting kept | yes | 2026-12-28 | |
+| 16. A downloaded card opens in Word with Verbatim | yes | 2026-12-28 | |
 
 **Found in the beta**: each problem as one line, what it was and what was done (fixed in which deploy,
 or accepted by the coach), with no tester named.

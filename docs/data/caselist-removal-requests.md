@@ -21,6 +21,7 @@ exercises, so an exercise never takes a number a requester was given.
 |---|---|---|---|---|---|
 | `RM-2026-90` | 2026-10-01 | None: an operator exercise, not a request | `POLICY` | One synthetic team, all snapshots, in the synthetic caselist `testcl26`; dev only | **Completed in dev on 2026-10-01** (v1-e30-t07 real-IAM exercise, on commit `9ede19e`); see the note below |
 | `RM-2026-91` | 2026-11-07 | None: an operator exercise, not a request | `POLICY` | One synthetic file of the journey's seed (Quillfern Academy) in the synthetic caselist `testcl26`; dev only | **Completed in dev on 2026-11-07** (`v1-e39-t10`'s journey, J7, by `v1-e30-t33`'s removal from dev.380) |
+| `RM-2026-92` | 2026-12-28 | None: an operator exercise, not a request | `POLICY` | One synthetic file in the synthetic caselist `testcl26`; prod only | **Completed in prod on 2026-12-28** (item 9 of the promotion list, for `v1-e39-t10`); see the note below |
 
 ### `RM-2026-90`: the 2026-10-01 dev exercise on synthetic data
 
@@ -50,3 +51,26 @@ disclosure was involved, and no one is waiting for a confirmation.
 - **Permanent entries.** The dev suppression list and removal log now hold these 5 entries and that
   1 entry permanently, because both are append-only. They name only synthetic sha256 values. No
   `unsuppress` is planned: the synthetic files have no reason to come back.
+
+### `RM-2026-92`: the 2026-12-28 prod exercise on synthetic data
+
+This proved the takedown in prod under its real removal profile. Three made-up files were published to
+prod under `testcl26`, snapshot 2026-10-27, and one was removed. No real disclosure was involved, and no
+one is waiting for a confirmation.
+
+- **Result.** `DONE in prod`, with every count equal to the dry run's.
+  - **Bucket:** 6 object versions deleted. None is left under `raw/` or `parsed/`.
+  - **Manifests:** 1 rewritten without 1 row.
+  - **Aggregates:** 2 rewritten in place without 3 rows (1 in `index`, 2 in `occurrences`), and nothing
+    rebuilt. Read back afterwards, neither names the file.
+  - **Placement states:** 1 deleted, so the next parse of that directory writes a new one.
+  - **Suppression list:** 1 whole-file entry appended, and 1 entry that holds the removed path.
+- **The closing `caselist status`** found no version of a removed file, and no manifest or aggregate
+  version older than the removal. It also ended with `CASELIST_DRIFT`, because the files were published
+  from a separate folder and this machine holds no manifest of that snapshot. That is expected here.
+- **Not shown by it:** the card leaving the search. `testcl26` was not put in prod's search index, so
+  there was no card to look for. So the data-use policy's first gate item for the search pilot, which asks
+  for that in dev and in prod, stays open for prod (`v1-e39-t10`). Dev's journey of 2026-11-07 showed it
+  there (`RM-2026-91`).
+- **Permanent entries.** Prod's suppression list and removal log keep these entries, because both are
+  append-only. They name only synthetic values.

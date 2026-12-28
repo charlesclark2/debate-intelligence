@@ -90,6 +90,11 @@ ROUTE_REQUESTS: list[RouteRequest] = [
         "/landscape/{caselist}/positions/{position_id}",
         "/landscape/synthpolicy26/positions/invented-da",
     ),
+    RouteRequest(
+        "GET",
+        "/landscape/{caselist}/positions/{position_id}/{number}",
+        "/landscape/synthpolicy26/positions/invented-da/2",
+    ),
     RouteRequest("GET", "/coach", "/coach"),
     RouteRequest("GET", "/coach/cuts", "/coach/cuts"),
     RouteRequest("GET", "/coach/cuts/{job_id}", "/coach/cuts/0123456789abcdef0123456789abcdef"),

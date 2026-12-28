@@ -6,7 +6,8 @@ view `schools.md`, to signed-in members. What is decided here holds whatever ren
 * **Which pages there are** (:class:`LandscapePage`): the caselists, a caselist's report front page
   and one page per `#` part of it, its school view's front page, and one page per school, per team
   (`v1-e32-t57`: each `####` heading inside a school, the PM's ruling of 2026-11-07) and per
-  position (the PM's layout ruling of 2026-10-25, and the parts from the review of 2026-10-26, when one
+  position, or several for one past :data:`POSITION_PAGE_LIMIT` (`v1-e32-t71`; the PM's layout
+  ruling of 2026-10-25, and the parts from the review of 2026-10-26, when one
   report page had reached 92% of ADR-0019's 150 KB). The page kind is all an audit record says of
   where a member was, never which part, school or position.
 * **Which bundle is the newest** (:func:`bundle_file`): a bundle is
@@ -39,6 +40,7 @@ __all__ = [
     "LANDSCAPE_HOLD",
     "PAGE_BUDGET",
     "PAGE_FRAME_ALLOWANCE",
+    "POSITION_PAGE_LIMIT",
     "LANDSCAPE_PREFIX",
     "REPORT_FILE",
     "SCHOOL_VIEW_FILE",
@@ -62,6 +64,11 @@ LANDSCAPE_PREFIX: Final = "reports/landscape/"
 
 PAGE_BUDGET: Final = 150 * 1024
 """ADR-0019 (b) 1: a page, its script and its stylesheet, at most 153,600 bytes sent."""
+
+POSITION_PAGE_LIMIT: Final = PAGE_BUDGET * 3 // 4
+"""115,200 bytes: the budget less the quarter the landscape pages keep free (the PM's review of
+2026-10-26). A position whose page would send more, its frame allowance included, is cut into several
+pages (`v1-e32-t71`), each at or under it."""
 
 PAGE_FRAME_ALLOWANCE: Final = 28 * 1024
 """What a landscape page sends besides its body, allowed for: the site's header and the page's own
@@ -92,6 +99,7 @@ class LandscapePage(StrEnum):
     TEAM = "team"
     """One team's rounds, under its school (`v1-e32-t57`)."""
     POSITION = "position"
+    """A position's page, or any one of its pages when it has several (`v1-e32-t71`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +108,8 @@ class PageSize:
 
     kind: LandscapePage
     page: str
-    """The page's heading: a school, a team code or a position id; empty for the view's front page."""
+    """The page's heading: a school, a team code or a position id; empty for the view's front page. One of a
+    position's several pages also says which: `invented-da, page 2 of 3` (`v1-e32-t71`)."""
     body_bytes: int
     school: str | None = None
     """A team's school; `None` for any other page."""

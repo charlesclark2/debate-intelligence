@@ -22,7 +22,7 @@ from typing import Any, Final
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import Browser, BrowserContext, Page, Route, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, Request, Route, sync_playwright
 
 from debate_api.cookies import SESSION_COOKIE
 
@@ -74,7 +74,15 @@ def browser() -> Iterator[Browser]:
 class InProcess:
     """A Chromium context on the app, signed in, every request served in-process."""
 
-    def __init__(self, world: Any, browser: Browser, alter: Alter = unchanged) -> None:
+    def __init__(
+        self,
+        world: Any,
+        browser: Browser,
+        alter: Alter = unchanged,
+        *,
+        username: str = "debater.one",
+        groups: tuple[str, ...] = ("student",),
+    ) -> None:
         self.world = world
         self.origin = world.public_origin
         self.client = world.new_browser()
@@ -84,12 +92,12 @@ class InProcess:
         )
         self.context.route("**/*", self._serve)
         self.page: Page = self.context.new_page()
-        world.login.add_account("debater.one", "student")
+        world.login.add_account(username, *groups)
         self.context.add_cookies(
             [
                 {
                     "name": SESSION_COOKIE,
-                    "value": world.sealed_session(world.session_for("debater.one")),
+                    "value": world.sealed_session(world.session_for(username)),
                     "url": self.origin + "/",
                     "httpOnly": True,
                     "secure": True,
@@ -104,6 +112,12 @@ class InProcess:
         if f"{parts.scheme}://{parts.netloc}" != self.origin:
             route.abort()
             return
+        status, headers, body = self.answer(request)
+        route.fulfill(status=status, headers=headers, body=body)
+
+    def answer(self, request: Request) -> tuple[int, dict[str, str], bytes]:
+        """What the app answers, altered."""
+        parts = urlsplit(request.url)
         self.client.cookies.clear()
         headers = {name: value for name, value in request.headers.items() if name.lower() != "host"}
         if headers.get("origin") == self.origin:
@@ -122,7 +136,7 @@ class InProcess:
             response_headers["set-cookie"] = "\n".join(cookies)
         body = self.alter(parts.path, answer.status_code, response_headers, answer.content)
         response_headers.pop("content-length", None)
-        route.fulfill(status=answer.status_code, headers=response_headers, body=body)
+        return answer.status_code, response_headers, body
 
     def close(self) -> None:
         self.context.close()

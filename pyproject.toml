@@ -692,8 +692,9 @@ forbidden_modules = ["debate_api.container"]
 # ---------------------------------------------------------------------------------------------
 [tool.pytest.ini_options]
 minversion = "8.3"
-# Where the one pytest plugin of our own lives: run_in_parts, which adds `--part K/N` and is loaded
-# by the `-p` in addopts below. pytest puts `pythonpath` on sys.path before it loads `-p` plugins.
+# Where our own two pytest plugins live, each loaded by a `-p` in addopts below: run_in_parts, which
+# adds `--part K/N`, and record_failed_tests, which names failures for scripts/hard_stop.py. pytest
+# puts `pythonpath` on sys.path before it loads `-p` plugins.
 pythonpath = ["tests/pytest_plugins"]
 testpaths = [
     "packages/debate_core/tests",
@@ -719,6 +720,9 @@ addopts = [
     # `--part K/N` (tests/pytest_plugins/run_in_parts.py) runs one of N parts of the selection; the
     # N parts together are the whole of it. CI's `test` job is a matrix of them.
     "-p", "run_in_parts",
+    # Under scripts/hard_stop.py, each failing test's name goes to a file as it fails, so that a run
+    # stopped at its time limit still names them; otherwise it does nothing (v1-e41-t44).
+    "-p", "record_failed_tests",
     "--disable-socket",
     # The repository contract suite (v1-e02-t04) runs its `async def` tests on a real asyncio
     # loop, and a loop builds its self-pipe from `socket.socketpair()`. AF_UNIX sockets cannot

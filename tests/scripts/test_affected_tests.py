@@ -2276,6 +2276,24 @@ def test_both_passes_deal_their_tests_with_worksteal(workspace: Workspace) -> No
     assert (workspace.root / "dist.txt").read_text().split() == ["worksteal", "worksteal"]
 
 
+def test_the_failures_of_both_passes_reach_the_file_hard_stop_names(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    fails = "import pytest\n\n\ndef test_quick():\n    assert False\n\n\n"
+    fails += f"@pytest.mark.{SLOW}\ndef test_slow():\n    assert False\n"
+    workspace.commit({"tests/both/test_fails.py": fails})
+    failed = tmp_path / "failed-tests"
+    env = synthetic_packages_first(workspace)
+    env["PYTHONPATH"] = os.pathsep.join([env["PYTHONPATH"], str(REPO_ROOT / "tests" / "pytest_plugins")])
+    env |= {"PYTEST_ADDOPTS": "-p record_failed_tests", "HARD_STOP_FAILED_TESTS": str(failed)}
+
+    result = workspace.run("--run", "--slow", env=env)
+
+    assert result.status == 1, result.stdout + result.stderr
+    named = [line for line in failed.read_text(encoding="utf-8").splitlines() if line]
+    assert named == [f"tests/both/test_fails.py::{test}" for test in ("test_quick", "test_slow")]
+
+
 SETTINGS_FILE = f"{CORE}/application/settings.py"
 LIMITS_FILE = f"{CORE}/application/limits.py"
 SELECTION_FILE = f"{CORE}/application/card_selection.py"

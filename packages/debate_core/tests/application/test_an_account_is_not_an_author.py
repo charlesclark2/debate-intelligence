@@ -68,16 +68,19 @@ def resolve(
 ) -> tuple[CitationResolution, list[dict[str, Any]]]:
     """The cite of `raw`, `cite.choose` giving `answers`, or off when there are none; and what it saw."""
     router = ScriptedModelRouter(answers)
+    chooser = None
+    if answers:
+        registry = PromptRegistry.load(REPOSITORY / "prompts")
+        chooser = CiteChooser(guard=StructuredOutputGuard(router, registry))
 
     async def scenario() -> CitationResolution:
         world = CitationWorld()
-        guard = StructuredOutputGuard(router, PromptRegistry.load(REPOSITORY / "prompts"))
         service = CitationService(
             articles=world.articles,
             snapshots=world.snapshots,
             edit_log=world.edit_log,
             doi_metadata=world.doi_client if crossref else None,
-            chooser=CiteChooser(guard=guard) if answers else None,
+            chooser=chooser,
         )
         article = await world.articles.save(
             Article(article_id="01JT0DE0000000000000000064", canonical_url=url, title=url)
@@ -129,9 +132,10 @@ def test_a_name_that_is_no_account_stays_the_verified_author(name: str, where: s
     assert credited(raw) == ((name,), True)
 
 
-@pytest.mark.parametrize("more", [{}, {"meta": "openferry"}], ids=["alone", "in the author tag too"])
-def test_an_organization_that_typed_data_names_stays_in_any_case(more: dict[str, Any]) -> None:
-    assert credited(page(body("openferry"), **more)) == (("openferry",), True)
+@pytest.mark.parametrize("name", ["openferry", "harbortides"], ids=["another", "the site"])
+@pytest.mark.parametrize("tagged", [False, True], ids=["alone", "in the author tag too"])
+def test_an_organization_that_typed_data_names_stays_in_lower_case(name: str, tagged: bool) -> None:
+    assert credited(page(body(name), meta=name if tagged else "")) == ((name,), True)
 
 
 @pytest.mark.parametrize("name", ["mara-quell", "mara.quell", "mara_quell", "mara-quéll", "maraquell"])
@@ -406,10 +410,10 @@ def test_the_model_sees_the_lines_under_the_title_and_may_name_the_writer() -> N
     raw = page(person("admin"), under="<p>Mara Quell, Saltmarsh University</p>")
     named = {"author_names": [{"name": "Mara Quell", "region": 1}]}
 
-    resolution, (shown,) = resolve(raw, named)
+    resolution, calls = resolve(raw, named, {})
 
-    assert "Mara Quell" in shown["regions"]
-    assert "admin" not in shown["authors"]
+    assert "Mara Quell" in calls[0]["regions"]
+    assert "admin" not in calls[0]["authors"]
     assert (resolution.citation.authors.value, resolution.citation.authors.verified) == (
         ("Mara Quell",),
         False,

@@ -161,6 +161,10 @@ each with its block and what a good run prints, are in
    little. The record says whether one was seen.
 3. **Who changes the script when `v1-e42-t22` and `v1-e42-t23` merge?** **Recommendation:** one short follow-up in this task
    after `v1-e42-t23` merges and before the deploy. It would do the table above, and nothing else.
+4. **Does the journey wait for `v1-e42-t25`?** Its spec reached dev after this work was planned. It gives the day's count
+   back for a cut that ends at its spending limit. **Recommendation:** no. The operator uses articles of ordinary length, and
+   `v1-e42-t25` has tests of its own. If it is in the deployed build all the same, the follow-up of question 3 also changes
+   the script's words on which cuts are given back. The most the run can cost stays $1.50, because no money is given back.
 
 ## PM review
 

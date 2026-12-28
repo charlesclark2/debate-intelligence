@@ -326,7 +326,8 @@ uv run debate-research tub cutting usage --env prod
 
 This shows this month so far, by day and by account, in Chicago's days. Add `--from 2027-01-04 --to 2027-01-10`
 for other days. A cut that is still running, or whose cost is not known, counts at the full $0.75, and the last
-column says how many do. The report never shows what a student typed. It looks usernames up as it runs and keeps
+column says how many do. A student's card that joins two distant parts of its article can't be copied or downloaded, so
+it is left out of the count of cuts. Its dollars stay in. The report never shows what a student typed. It looks usernames up as it runs and keeps
 them nowhere, so an account you have removed shows only its identifier.
 
 No command here reads a cut. Your AWS sign-in could still show one, because a delete written by hand could return

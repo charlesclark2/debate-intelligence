@@ -58,7 +58,7 @@ from debate_core.evidence.card_types import CardType
 from debate_core.evidence.cut_extension import extension_problems, lengthened, read_labels
 from debate_core.evidence.cut_trim import trim_problems, trimmed
 from debate_core.evidence.explanations import shorten_explanation
-from debate_core.evidence.far_passages import judge_second_selection, lie_far_apart
+from debate_core.evidence.far_passages import joins_distant_parts, judge_second_selection, lie_far_apart
 from debate_core.evidence.labelled_markup_contract import LabelledMarkup
 from debate_core.evidence.labelled_passages import LabelledPassages
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
@@ -448,6 +448,7 @@ class CardSelector:
             )
             if second is not None:
                 selection, shortened_from = second
+        chosen = selection
         touch = passages_touch(selection, numbered, loaded.normalized.text)
         selection, joined = join_passages(selection, numbered)
         selection = widen_to_paragraph_edges(selection, numbered)
@@ -473,6 +474,7 @@ class CardSelector:
             selection=selection,
             characters_joined=joined,
             joined_passages_touch=touch,
+            joins_distant_parts=joins_distant_parts(chosen, selection, numbered),
             metadata=result.metadata.with_inputs(
                 snapshot_ids=[loaded.snapshot.snapshot_id], retrieval_ids=()
             ),

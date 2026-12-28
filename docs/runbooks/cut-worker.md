@@ -1310,7 +1310,8 @@ uv run debate-research tub cutting usage --env dev
 uv run debate-research tub cutting status --env dev
 ```
 Success looks like one cut in the total, at about $0.10 and never over $0.75, and `Cutting is off in dev.` Deleting a cut does
-not take it out of the figures.
+not take it out of the figures. A student's card that joins two distant parts of its article is left out of the count, and
+its dollars stay in (`v1-e42-t22`). So the total can show dollars with fewer cuts than were made, or with none.
 
 ## A new image, later
 
@@ -1347,6 +1348,20 @@ could not be confirmed. A tub that holds `v1-e42-t14` but not `v1-e42-t19` still
 the page, but the page says "Something went wrong on our side. Try again, and tell your coach if it repeats.", which is
 untrue. A tub older than `v1-e42-t14` cannot open that student's *Cut a card* page for up to seven days. The other way
 round is safe here too: an older worker never gives this reason, so the page shows the old words.
+
+**A card that joins two distant parts of the article** (`v1-e42-t22`). A cut's record now also says, yes or no, whether
+its card joins two parts that lie more than 5,000 characters apart in the article. A student can read such a card on its
+page but not copy or download it, and that cut doesn't count toward the day's cuts. The coach can copy and download
+their own, and it counts. This is why the tub goes before the worker here too, with cutting off:
+
+- **An older tub, a new worker's record.** The page opens as it always did, and nothing breaks. But it shows no warning
+  and both buttons, so a student could copy or download the joined card. The new worker gives the count back all the
+  same. So deploy the tub first, and never roll the tub back alone while cutting is on.
+- **A new tub, an older worker's record.** That record has no answer. A student can still read the card, but can't copy
+  or download it, and the page says that this site can't tell. The cut counts. This holds for every card a student cut
+  before the new worker, until its seven days are over. The coach's own page shows both buttons and no warning.
+- **What a student can still do.** The page shows the whole card, so a student can select its text by hand, print the
+  page or take a picture of it. Nothing tries to stop that, and nothing records it.
 
 ## Rolling back
 

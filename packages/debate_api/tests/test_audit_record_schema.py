@@ -371,7 +371,8 @@ def cut_job_records(sink: Sink) -> None:
     )
     results.write(job_id, manifest=serialize_manifest(manifest), document=CARD_TEXT.encode())
     jobs.claim(job_id, claim_id="a-claim", now=NOW)
-    jobs.finish(jobs.jobs[job_id], claim_id="a-claim", end=CutJobEnd(at=NOW, cost=CutCost(104_000)))
+    end = CutJobEnd(at=NOW, cost=CutCost(104_000), joins_distant_parts=False)
+    jobs.finish(jobs.jobs[job_id], claim_id="a-claim", end=end)
     copied = service.copy(job_id, subject=SUBJECT, role=Role.STUDENT)
     assert copied is not None and copied.text == CARD_TEXT
     assert service.document(job_id, subject=SUBJECT, role=Role.STUDENT) == CARD_TEXT.encode()

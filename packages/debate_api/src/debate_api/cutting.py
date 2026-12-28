@@ -107,7 +107,8 @@ def cut_status(request: Request, job_id: str) -> JSONResponse:
     Someone else's job, an expired one and an id nobody has answer alike.
     """
     try:
-        job = open_cutting(request).jobs.view(job_id, subject=_session(request).subject)
+        session = _session(request)
+        job = open_cutting(request).jobs.view(job_id, subject=session.subject, role=session.role)
     except StoreError:
         return JSONResponse({"message": _NOT_READ}, status_code=503)
     if job is None:

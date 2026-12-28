@@ -20,15 +20,18 @@
 {% for said in missing_text %}<p>{{ said }}</p>
 {% endfor %}<p>Compare the card with the article before you use it. <a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">Open the article<span class="new-tab"> (opens in a new tab)</span></a></p>
 </div>
+{% endif %}{% if joined %}<div class="cut-warning" data-tub-joined>
+{% for said in joined %}<p>{{ said }}</p>
+{% endfor %}</div>
 {% endif %}{% if every_word %}<p class="cut-warning" data-tub-every-word>{{ every_word }}</p>
 {% endif %}{% if long_card %}<p class="cut-warning" data-tub-long-card>{{ long_card }}</p>
-{% endif %}<div class="card-actions">
+{% endif %}{% if not job.kept_back %}<div class="card-actions">
 <button type="button" data-tub-copy="{{ path }}/copy" aria-describedby="copy-help">Copy card</button>
 <span id="copy-help" class="copy-help">Keeps its formatting.</span>
 <span class="copy-status" data-tub-copy-message role="status"></span>
 <div class="download-actions"><a href="{{ path }}/card.docx" download>Download .docx</a></div>
 </div>
-<div class="card-text">{{ card_html | safe }}</div>
+{% endif %}<div class="card-text">{{ card_html | safe }}</div>
 </article>
 {% elif progress %}<h1>Your cut is running</h1>
 <p class="notice" role="status" data-tub-cut-status="{{ path }}/status">{{ progress }}</p>

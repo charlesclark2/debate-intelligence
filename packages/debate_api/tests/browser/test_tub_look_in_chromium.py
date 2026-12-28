@@ -182,6 +182,12 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         warnings = boxes("dl ~ .cut-warning")
         assert len(warnings) == 4
         assert all(after["top"] - before["bottom"] >= 8 for before, after in pairwise(warnings))
+        job_id = cutting.submitted(cutting.student("debater.one"), token="synthetic-token-0002")
+        cutting.end(job_id, card=card_of(900), passage=lacking, joins_distant_parts=True)
+        look(f"/cut/{job_id}")
+        joined, text = boxes("[data-tub-joined]")[0], boxes(".card-text")[0]
+        assert page.locator(".card-actions").count() == 0
+        assert text["top"] - joined["bottom"] >= 8, "the card does not touch the warning above it"
 
         cutting.choices = CutChoices(
             topics=TOPICS, card_types=(CardType.LINK, CardType.IMPACT), sent_to=ModelCompany.ANTHROPIC

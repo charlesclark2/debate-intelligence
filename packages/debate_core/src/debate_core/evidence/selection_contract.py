@@ -433,6 +433,12 @@ class GeneratedCardSelection(DomainModel):
         exclude=True,
         description="Whether the answer's passages were joined with no word between them. Never serialized.",
     )
+    joins_distant_parts: bool | None = Field(
+        default=None,
+        exclude=True,
+        description="Whether the cut still holds a far gap between two of the answer's passages, or None "
+        "when nobody measured. Never serialized.",
+    )
     rationale_shortened_from: int | None = Field(
         default=None,
         gt=MAX_RATIONALE_CHARACTERS,

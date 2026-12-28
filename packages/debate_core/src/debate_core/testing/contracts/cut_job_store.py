@@ -90,12 +90,13 @@ def a_cut_job(
     card_type: CardType | None = None,
     created_at: datetime = CREATED_AT,
     sent_to: ModelCompany | None = None,
+    owner_role: Role = Role.STUDENT,
 ) -> CutJob:
     """A queued job, as the tub writes one."""
     return CutJob(
         job_id=job_id,
         owner=owner,
-        owner_role=Role.STUDENT,
+        owner_role=owner_role,
         sentence="Autonomous weapons lower the threshold for war",
         topic_id="ld-2027-jan-feb-military-ai",
         created_at=created_at,
@@ -197,6 +198,8 @@ class CutJobStoreContract:
             ),
             replace(DONE, every_word_underlined=True),
             replace(DONE, every_word_underlined=False),
+            replace(DONE, joins_distant_parts=True),
+            replace(DONE, joins_distant_parts=False),
             CutJobEnd(at=DONE.at, cost=CutCost(0), failure=CutFailure.NO_ARTICLE_FOUND),
             CutJobEnd(at=DONE.at, cost=UNKNOWN_COST, failure=CutFailure.TOOK_TOO_LONG),
         ],
@@ -209,6 +212,8 @@ class CutJobStoreContract:
             "done-from-a-short-text-and-not-checkable",
             "done-every-word-underlined",
             "done-a-word-left-bare",
+            "done-joins-distant-parts",
+            "done-joins-none",
             "failed-free",
             "failed-unknown-cost",
         ],
@@ -228,6 +233,7 @@ class CutJobStoreContract:
             cost=end.cost,
             passage=end.passage,
             every_word_underlined=end.every_word_underlined,
+            joins_distant_parts=end.joins_distant_parts,
         )
         other = CutJobEnd(
             at=end.at + timedelta(minutes=1), cost=CutCost(9), failure=CutFailure.INTERNAL_ERROR
@@ -399,6 +405,44 @@ class CutJobStoreContract:
 
         for tally in (store.team_day(DAY)[0], store.account_day(ACCOUNT, DAY)):
             assert (tally.cuts, tally.declined, tally.committed_microusd) == (1, 1, cost.microusd)
+
+    @pytest.mark.parametrize("cost", [CutCost(104_000), UNKNOWN_COST], ids=["known-cost", "unknown-cost"])
+    @pytest.mark.parametrize(
+        ("owner_role", "joins", "counted"),
+        [
+            (Role.STUDENT, True, 0),
+            (Role.STUDENT, False, 1),
+            (Role.STUDENT, None, 1),
+            (Role.COACH, True, 1),
+        ],
+        ids=["a-students-joined-card", "a-students-other-card", "a-record-with-no-answer", "the-coachs-own"],
+    )
+    def test_a_students_joined_cut_job_gives_back_its_count_once_and_no_dollar(
+        self, store: SwitchedCutJobStore, owner_role: Role, joins: bool | None, counted: int, cost: CutCost
+    ) -> None:
+        """`v1-e42-t22`: the coach's ruling of 2026-12-27. Neither a worker that ends the job again nor a
+        delete gives anything more back."""
+        job = reserve(store, a_cut_job(owner_role=owner_role))
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        end = replace(DONE, cost=cost, joins_distant_parts=joins)
+
+        assert store.finish(job, claim_id="first", end=end)
+        for claim_id in ("first", "second"):
+            assert not store.finish(job, claim_id=claim_id, end=end)
+        store.delete_job(JOB_ID)
+
+        spent = RESERVED_MICROUSD if cost.microusd is None else cost.microusd
+        for tally in (store.team_day(DAY)[0], store.account_day(ACCOUNT, DAY)):
+            assert (tally.cuts, tally.committed_microusd, tally.held_microusd) == (counted, spent, 0)
+            assert tally.at_full_price == (cost.microusd is None)
+
+        # The month is read by what still fits in it.
+        def asked(month_microusd: int) -> CutCreation:
+            caps = replace(ROOMY_CAPS, team_month_microusd=month_microusd)
+            return store.create(a_cut_job(OTHER_JOB_ID, owner=OTHER_ACCOUNT), caps=caps)
+
+        assert asked(spent + RESERVED_MICROUSD - 1).refusal is CutRefusal.TEAM_MONTH
+        assert asked(spent + RESERVED_MICROUSD) == CutCreation()
 
     def test_a_cut_job_counts_against_chicagos_day_and_month(self, store: SwitchedCutJobStore) -> None:
         new_year = datetime(2027, 1, 1, 6, tzinfo=UTC)

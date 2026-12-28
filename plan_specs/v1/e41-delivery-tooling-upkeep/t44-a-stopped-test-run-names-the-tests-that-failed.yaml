@@ -1,0 +1,108 @@
+# TASK v1-e41-t44-a-stopped-test-run-names-the-tests-that-failed - A test run stopped at its time limit still names the tests that failed
+# Epic: E41 — Delivery Tooling Upkeep | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e41-t44-a-stopped-test-run-names-the-tests-that-failed
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+  annotations:
+    debate/title: "A test run stopped at its time limit still names the tests that failed"
+spec:
+  # Filed by the PM, 2026-12-27, from the reviews of v1-e09-t82 and v1-e39-t41. P3.
+  description: >-
+    **A session's run can lose the name of a failing test.** `scripts/hard_stop.py` ends a run
+    at its limit, 600 seconds for the affected set. pytest names its failures only in the
+    summary at the end, so a run that is stopped first shows an F in the progress line and no
+    name. The reports of v1-e09-t70, v1-e09-t82 and v1-e39-t41 each had a failure like that. The
+    session then either runs everything again or reports a failure nobody can look up.
+    **The change.** A small plugin in `tests/pytest_plugins` writes each failing test's name to
+    a file as it fails, setup and teardown errors too. It works under pytest-xdist, where the
+    controller hears of every failure, and in the not-slow and the slow pass. When the limit
+    passes, `hard_stop.py` stops the whole process group, `affected_tests.py` with it, so
+    **`hard_stop.py` is the one that can still print the names.** It already hands its command a
+    file through an environment variable (HARD_STOP_CLOCK), and this can work the same way. The
+    session chooses, and the plugin does nothing when no file is named. A run that ends by
+    itself prints what it prints today. A stopped run with no failure so far says so in one
+    line, and says that the tests it did not reach are unknown.
+    **In the same task, if it stays small: one test that fails on some machines.**
+    `test_a_bundle_holds_the_manifests_and_a_compacted_database_and_nothing_else` first checks
+    that a deleted row is still in the database file. Where SQLite is built to wipe deleted data
+    it is not, so the test fails there on dev as well, in the PM's container for one. Its setup
+    sets `PRAGMA secure_delete = OFF` before it deletes. What the test proves stays the same.
+    **A change in `tests/pytest_plugins` selects the whole suite,** so the session runs its own
+    tests by name and leaves the rest to the pull request's CI.
+  priority: 3
+  constraints:
+    packages:
+      - tests/pytest_plugins
+      - scripts
+      - tests/scripts
+      - pyproject.toml
+      - packages/debate_core/tests
+      - docs/process
+    forbidden:
+      - "A test skipped, retried or loosened to get a run through"
+      - "The time limit raised, or the run stopped at the first failure"
+      - "A new dependency"
+      - "A change to which tests are chosen, or to an exit code"
+  context:
+    - kind: TaskRef
+      name: v1-e41-t05-test-runs-stopped-by-process-group
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e41-t39-a-sessions-test-run-on-the-mac-is-short
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A run under `hard_stop.py` that is stopped after a test has failed prints that test's
+        name, with and without pytest-xdist, by a test shown failing first.
+    - id: ac2
+      description: >-
+        A run that ends by itself prints no more than it did, a stopped run with no failure says
+        so, and the exit codes are unchanged, by test.
+    - id: ac3
+      description: >-
+        The bundle test passes where SQLite wipes deleted data and where it does not, or the
+        report says why it was left out.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e41-t44-a-stopped-test-run-names-the-tests-that-failed-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e41-delivery-tooling-upkeep
+spec:
+  description: >-
+    Each failing test's name is written to a file as it fails, and is printed when the run is
+    stopped.
+  goalRef:
+    name: v1-e41-t44-a-stopped-test-run-names-the-tests-that-failed
+  graph:
+    nodes:
+      - id: a-stopped-run-names-its-failures
+        kind: Task
+        name: A stopped run names its failures
+        description: >-
+          Each failing test's name is written to a file as it fails, and is printed when the run
+          is stopped.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: A stopped run names its failures checks pass
+            command: uv
+            args: [run, pytest, tests/scripts, -k, hard_stop]
+status:
+  phase: Pending

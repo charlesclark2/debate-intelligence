@@ -30,11 +30,13 @@ spec:
     name of an author in the card's cite, which a program can count, and how many hold an
     example, which is a reading. If almost none do, it may recommend waiting until card.select
     changes for another reason, and carrying the two rules then. A tag may still name a person
-    when the claim is about that person.
-    **If v1-e09-t60 does not build its question,** the proposal says whether the faults that
-    task names, such as a term a listener cannot know, are worth a line in the same version.
-    "May" in the source and "will" in the tag is not a fault, by the coach's rule of 2026-12-26,
-    and no wording here asks for caution.
+    when the claim is about that person. **v1-e09-t60 closed without building its question,** so
+    the proposal says whether the faults that task names, such as a term a listener cannot know,
+    are worth a line in the same version. "May" in the source and "will" in the tag is not a
+    fault, by the coach's rule of 2026-12-26, and no wording here asks for caution. **The
+    coach's marks of 2026-12-27** (v1-e09-t60) found 5 of 25 saved dev tags claiming too much
+    and 4 too weak. So no wording here asks for narrower tags in general, and the pass rule also
+    counts tags the coach marks too weak.
     **A pass rule is fixed before any recording.** The cuts and the underlining get no worse on
     dev in three samples, fewer tags break the two rules, and the coach reads the changed tags
     without being told which are new. Prod and the web's worker follow through the promotion

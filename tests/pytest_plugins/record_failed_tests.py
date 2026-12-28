@@ -8,7 +8,7 @@ plugin does nothing.
 
 * A run starts with an empty line. It tells hard_stop.py that a pytest run is reporting, so that "no
   test had failed" is never said of a command that was not pytest, and it ends a line that an earlier
-  run (`scripts/affected_tests.py --run --slow` makes two) was stopped in the middle of.
+  run of the same command (a session's affected set is two) was stopped in the middle of.
 * Under pytest-xdist the controller alone writes: its workers' reports all reach it.
 * The variable is taken out of the environment before a test runs or a worker starts, so a pytest run
   that a test starts cannot write its made-up failures here.

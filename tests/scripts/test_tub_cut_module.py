@@ -42,7 +42,7 @@ def test_nothing_starts_the_cut_worker_but_an_invoke_iam_allows() -> None:
     assert resources & STARTS_A_FUNCTION == set()
 
 
-def test_the_seven_day_rule_covers_every_object_in_the_result_bucket() -> None:
+def test_the_expiry_rule_covers_every_object_in_the_result_bucket() -> None:
     text = without_comments((MODULE / "result_bucket.tf").read_text(encoding="utf-8"))
     [lifecycle] = re.findall(r'resource "aws_s3_bucket_lifecycle_configuration".*?\n\}\n', text, re.DOTALL)
 

@@ -10,6 +10,7 @@ Marked `slow`, as that file is.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from importlib.resources import files
 from itertools import pairwise
 from pathlib import Path
@@ -256,6 +257,13 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         pilot.context.clear_cookies()
         pilot.sign_in_as_student("coach.one", "coach")
         look("/coach")
+        long_link = "https://example.org/" + "a" * 300
+        cutting.jobs.jobs[job_id] = replace(
+            cutting.jobs.jobs[job_id], link=long_link, removed_at=world.clock()
+        )
+        look("/coach/cuts")
+        assert page.locator(".cut-mark").count() == 2
+        look(f"/coach/cuts/{job_id}")
 
         pilot.context.clear_cookies()
         look("/signed-out")

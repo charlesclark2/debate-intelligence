@@ -24,7 +24,7 @@ output "owner_index_name" {
 }
 
 output "result_bucket_name" {
-  description = "The bucket holding each finished job's card for seven days."
+  description = "The bucket holding each finished job's card for 90 days."
   value       = aws_s3_bucket.results.bucket
 }
 

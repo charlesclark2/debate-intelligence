@@ -1,4 +1,4 @@
-<!-- docs-index: For the coach and students: accounts for the team evidence search, first sign-in, the authenticator app, the backup email, resets, lost phones, and who may cut a card on the web -->
+<!-- docs-index: For the coach and students: accounts for the team evidence search, first sign-in, the authenticator app, the backup email, resets, lost phones, who may cut a card on the web, and how the coach sees what debaters cut -->
 # Signing in to the team evidence search: a guide for the coach and students
 
 The team evidence search is at **<https://tub.wfbdebate.com/>**. It works in Chrome on a school
@@ -16,6 +16,7 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [The optional backup email](#the-optional-backup-email)
   - [A new phone, a lost phone, a forgotten password](#a-new-phone-a-lost-phone-a-forgotten-password)
   - [Downloading cards](#downloading-cards)
+  - [Cutting a card](#cutting-a-card)
 - [For the coach](#for-the-coach)
   - [Before you start](#before-you-start)
   - [Adding a student](#adding-a-student)
@@ -23,6 +24,7 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [Resetting a password or a phone](#resetting-a-password-or-a-phone)
   - [Suspending and removing accounts](#suspending-and-removing-accounts)
   - [Web cutting: the switch, the spend and who may cut](#web-cutting-the-switch-the-spend-and-who-may-cut)
+  - [Seeing what debaters cut](#seeing-what-debaters-cut)
 - [When something goes wrong](#when-something-goes-wrong)
 
 ## For students
@@ -132,6 +134,11 @@ card you added to the cart as one file. The file starts with its pocket heading 
 with no header page before them. Type a name in **Pocket name** beside the button to give the pocket
 your own name, up to 80 characters; left blank, it is "Team evidence search". The cards are copied
 from the files teams disclosed and are not checked by the search, as their pages say.
+
+### Cutting a card
+
+**Cutting a card.** Your coach can see everything you cut on the site: your sentence, your link and the card. Your coach
+can see it for 90 days, even if you take it off your list. Other students can't see it. Use it for debate work only.
 
 ## For the coach
 
@@ -254,7 +261,8 @@ Give the new temporary password in person, as when [adding a student](#adding-a-
 
 `disable` stops an account signing in and ends any open session within five minutes; `enable`
 undoes it. `remove` deletes the account and everything on it, its web cuts and the email included, and
-cannot be undone (the student would need a new account). Only the spend figures and the audit log are kept,
+cannot be undone (the student would need a new account). It erases the student's cuts from
+[your page of what debaters cut](#seeing-what-debaters-cut) too. Only the spend figures and the audit log are kept,
 under the account's internal identifier.
 
 ```bash
@@ -330,12 +338,19 @@ column says how many do. A student's card that joins two distant parts of its ar
 it is left out of the count of cuts. Its dollars stay in. The report never shows what a student typed. It looks usernames up as it runs and keeps
 them nowhere, so an account you have removed shows only its identifier.
 
-No command here reads a cut. Your AWS sign-in could still show one, because a delete written by hand could return
-the cut it was aimed at.
+No command here reads a cut. You see students' cuts on the site, where each opening is recorded ([how](#seeing-what-debaters-cut)).
+Your AWS sign-in could still show one, because a delete written by hand could return the cut it was aimed at.
 
 Web cuts have their own caps, which come out of the same $10 a day and $100 a month in prod as your own work
 there, and out of dev's $30 and $250 in dev
 ([model spend](../process/branching-and-environments.md#the-v1-cli-channels-dev-pre-releases-and-stable-releases)).
+
+### Seeing what debaters cut
+
+**Seeing what debaters cut.** Sign in and open **Coach**, then **What debaters cut**. Nothing alerts you, so look at it
+regularly. To stop one student, run `tub users cutting <username> off`. It takes up to five minutes, and a cut that is
+already running finishes. To stop everyone at once, run `tub cutting off`. Don't run `remove` until you have saved what
+you need, because it erases the student's cuts from your page too.
 
 ## When something goes wrong
 

@@ -208,7 +208,7 @@ output "tub_cut_owner_index_name" {
 }
 
 output "tub_cut_result_bucket_name" {
-  description = "The bucket holding each finished cut for seven days (debate-<env>-tub-cuts-<suffix>)."
+  description = "The bucket holding each finished cut for 90 days (debate-<env>-tub-cuts-<suffix>)."
   value       = module.tub_cut.result_bucket_name
 }
 

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}A debater's cut · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">{% endblock %}
+{% block main %}
+<nav class="back-link" aria-label="Back"><a href="/coach/cuts">Back to What debaters cut</a></nav>
+<h1>A debater's cut</h1>
+{% if cut.is_joined %}<p class="cut-mark">Joined card: the student can't copy or download it.</p>
+{% endif %}{% if cut.is_removed %}<p class="cut-mark">Removed from the student's list.</p>
+{% endif %}<dl class="article-facts">
+<div><dt>Student</dt><dd>{{ cut.student or "Username not recorded" }}</dd></div>
+<div><dt>Asked for</dt><dd>{{ asked }}</dd></div>
+<div><dt>Sentence</dt><dd>{{ cut.sentence }}</dd></div>
+<div><dt>Link given</dt><dd>{{ cut.link or "None" }}</dd></div>
+<div><dt>State</dt><dd>{{ state }}</dd></div>
+</dl>
+{% if card %}<article class="card" aria-labelledby="card-tag">
+<h2 id="card-tag" class="card-tag">{{ card.tag }}</h2>
+<p class="card-cite-line">{{ card.cite }}</p>
+<h3>The article it came from</h3>
+<dl class="article-facts">
+{% for name, value in article %}<div><dt>{{ name }}</dt><dd>{{ value or "Not found on the article's page" }}</dd></div>
+{% endfor %}<div><dt>Link</dt><dd><a href="{{ card.link }}" target="_blank" rel="noopener noreferrer">{{ card.link }}<span class="new-tab"> (opens in a new tab)</span></a></dd></div>
+</dl>
+<div class="card-text">{{ card_html | safe }}</div>
+</article>
+{% elif cut.card_unreadable %}<p class="problem">The card can't be opened right now. Try again in a minute.</p>
+{% elif problem %}<h2>What the student was told</h2>
+<p class="problem">{{ problem }}</p>
+{% endif %}
+{% endblock %}

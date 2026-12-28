@@ -42,7 +42,7 @@ One row per row of the policy's retention table, plus the stores the spec names 
 | Team files built from disclosed cards | Nothing. Kept indefinitely (team work product) | Counts them, and checks no card in them is from a purged season | [7](#step-7--built-files) |
 | The student search pilot's index | Superseded versions, within 30 days | Checks the current index holds no purged caselist; deletes superseded versions with `tub index prune`, the removal runbook's P4 | [5](#step-5--the-student-search-pilots-index) |
 | The pilot's access audit | After 400 days | Nothing: log retention deletes it | — |
-| A student's web cut on the tub (policy 1.25, from `v1-e42-t02`) | After 7 days, or sooner when the student deletes it or the account is removed | Nothing: the job table's and the result bucket's expiry delete it | — |
+| A student's web cut on the tub (policy 1.25, from `v1-e42-t02`; version 1.30, from `v1-e42-t23`) | After 90 days from the request, or sooner when the account is removed. From `v1-e42-t23`'s tub on, in each environment; 7 days until then. A student who takes a cut off their list erases nothing | Nothing: the job table's and the result bucket's expiry delete it | — |
 | The article fetched for a web cut | When its job ends | Nothing: the worker deletes it | — |
 | What a web cut sends to Anthropic (policy 1.27) | Within 30 days, or later if flagged | Nothing: Anthropic deletes it. It is on none of our stores | — |
 | The weekly cloud run's and a backfile import's working copies | When the task stops | Nothing: Fargate deletes them. The container keeps nothing between runs | — |

@@ -8,6 +8,7 @@
 {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
 <p>Give one sentence you want a card to prove. The site finds an article, or uses the one you link. An AI model chooses the passage and writes the tag. The card's words are then checked against the article.</p>
 <p>Check the card and its cite yourself before you use them.</p>
+<p>Your coach can see everything you cut here: your sentence, your link and the card. Your coach can see it for 90 days, even if you take it off your list. Use this for debate work only.</p>
 {% if closed %}
 <p class="notice">{{ closed }}{% if running %} <a href="{{ running }}">See how it is going</a>{% endif %}</p>
 {% else %}
@@ -47,9 +48,9 @@
 <p data-tub-message role="status"></p>
 </form>
 {% endif %}
-<p>If a card looks wrong, show it to your coach on your own screen. This site shows your cuts only to you.</p>
+<p>If a card looks wrong, tell your coach.</p>
 <h2>Your recent cuts</h2>
-{% if recent %}<p class="help">Each one is kept for 7 days.</p>
+{% if recent %}<p class="help">Each one stays on your list for 7 days.</p>
 <ul class="result-list">
 {% for cut in recent %}<li class="result">
 <p><a href="{{ cut.href }}">{{ cut.sentence }}</a></p>

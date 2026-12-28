@@ -1,8 +1,11 @@
 """The cut job's routes that change or follow a job, and who may use them (`v1-e42-t02`, `v1-e42-t04`).
 
 `POST /cut` starts a job and answers `202` with its page. `GET /cut/{job_id}/status` answers with what it is
-doing, for `cut.js`. `POST /cut/{job_id}/delete` erases a finished one. Each is for the student who asked
-for the job and nobody else. The pages, the card's copy and its file are :mod:`debate_api.cut_pages`'s.
+doing, for `cut.js`. `POST /cut/{job_id}/delete` takes a finished one off its student's list for good and
+erases nothing (`v1-e42-t23`): the path is the one a page opened before that sends. Each is for the student
+who asked for the job and nobody else: the coach's pages of students' cuts are
+:mod:`debate_api.coach_cut_pages`'s. A student's pages, the card's copy and its file are
+:mod:`debate_api.cut_pages`'s.
 
 **Who, and when.** `PilotServices.cutting` is None on a function that was not given web cutting's table,
 bucket and worker, which is every function until `v1-e42-t09` is applied. The gate
@@ -42,19 +45,20 @@ from debate_core.application.cut_jobs.service import (
     CutStillRunning,
 )
 from debate_core.application.cut_jobs.spending import CutRefusal
+from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.errors import StoreError
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
 
-__all__ = ["Cutting", "cut_status", "delete_cut", "may_cut", "open_cutting", "start_cut"]
+__all__ = ["Cutting", "cut_status", "may_cut", "open_cutting", "remove_cut", "start_cut"]
 
 _FIELDS: Final = frozenset({"token", "sentence", "link", "topic", "type"})
 _BODY_LIMIT: Final = 12 * (MAX_SENTENCE_CHARACTERS + MAX_LINK_CHARACTERS) + 1_024
 """A character is at most four bytes, and each byte at most three once it is urlencoded."""
 
 _NOT_STARTED: Final = "The cut could not be started. Try again in a minute."
-_STILL_RUNNING: Final = "This cut is still running. You can delete it once it finishes."
-_NOT_DELETED: Final = "The cut could not be deleted right now. Try again in a minute."
+_STILL_RUNNING: Final = "This cut is still running. You can take it off your list once it finishes."
+_NOT_REMOVED: Final = "The cut could not be taken off your list right now. Try again in a minute."
 _NOT_READ: Final = "The cut could not be looked up right now. Try again in a minute."
 
 
@@ -65,6 +69,8 @@ class Cutting:
     jobs: CutJobService
     may_cut: Callable[[Session], bool]
     """Whether this account has been given cutting. For anyone else the routes do not exist."""
+    students: StudentCuts
+    """The coach's reads of every student's cuts (`v1-e42-t23`), for the pages under `/coach`."""
     choices: Callable[[], CutChoices]
     """What the form offers and who is sent the text; a :class:`StoreError` when its files do not read."""
 
@@ -89,6 +95,7 @@ async def start_cut(request: Request) -> JSONResponse:
                 card_type=fields.get("type"),
             ),
             subject=session.subject,
+            username=session.username,
             role=session.role,
         )
     except InvalidCutRequest as refused:
@@ -104,7 +111,7 @@ async def start_cut(request: Request) -> JSONResponse:
 def cut_status(request: Request, job_id: str) -> JSONResponse:
     """What the job is doing, for `cut.js`, and whether it is over. Its page has the rest.
 
-    Someone else's job, an expired one and an id nobody has answer alike.
+    Someone else's job, one that left the reader's list and an id nobody has answer alike.
     """
     try:
         session = _session(request)
@@ -118,15 +125,15 @@ def cut_status(request: Request, job_id: str) -> JSONResponse:
     return JSONResponse({"final": False, "message": progress_words(job.state, job.stage)})
 
 
-def delete_cut(request: Request, job_id: str) -> JSONResponse:
-    """Erase the reader's own finished job, its card and its file. Any other id answers as none does."""
+def remove_cut(request: Request, job_id: str) -> JSONResponse:
+    """Take the reader's own finished job off their list. Any other id answers as none does."""
     try:
-        deleted = open_cutting(request).jobs.delete(job_id, subject=_session(request).subject)
+        removed = open_cutting(request).jobs.remove(job_id, subject=_session(request).subject)
     except CutStillRunning:
         return JSONResponse({"message": _STILL_RUNNING}, status_code=409)
     except StoreError:
-        return JSONResponse({"message": _NOT_DELETED}, status_code=503)
-    return JSONResponse({"location": "/cut?done=deleted"}) if deleted else not_found()
+        return JSONResponse({"message": _NOT_REMOVED}, status_code=503)
+    return JSONResponse({"location": "/cut?done=removed"}) if removed else not_found()
 
 
 def open_cutting(request: Request) -> Cutting:

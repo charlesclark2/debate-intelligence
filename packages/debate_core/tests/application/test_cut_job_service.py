@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import tomllib
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -62,6 +63,8 @@ from debate_core.testing.fakes.cut_jobs import (
 )
 
 STUDENT, OTHER = "11111111-2222-3333-4444-555555555555", "99999999-8888-7777-6666-555555555555"
+USERNAMES = {STUDENT: "zephyrine.one", OTHER: "zephyrine.two"}
+"""Made up, and caught by the search for "zephyr" in every log line and audit record."""
 TOKEN = "a-submission-token-0001"
 SENTENCE = "Zephyr winds raise granite costs"
 LINK = "https://example.org/zephyr-private"
@@ -109,7 +112,13 @@ class World:
 
     def submit(self, *, subject: str | None = None, **changes: str | None) -> str:
         asked = {"submission_token": TOKEN, "sentence": SENTENCE, "topic_id": "ld-2027", **changes}
-        return self.service.submit(CutRequest(**asked), subject=subject or STUDENT, role=self.role)  # pyright: ignore[reportArgumentType]
+        asked_by = subject or STUDENT
+        return self.service.submit(
+            CutRequest(**asked),  # pyright: ignore[reportArgumentType]
+            subject=asked_by,
+            username=USERNAMES[asked_by],
+            role=self.role,
+        )
 
     def ask_again(self, **changes: str | None) -> str:
         """The form of a page just opened, which has a token of its own."""
@@ -188,6 +197,7 @@ def test_a_cut_job_is_written_then_audited_then_started(world: World) -> None:
 
     job = world.jobs.jobs[job_id]
     assert (job.owner, job.sentence, job.link, job.state) == (STUDENT, SENTENCE, LINK, CutState.QUEUED)
+    assert (job.username, job.removed_at) == ("zephyrine.one", None)
     assert world.worker.started == [job_id]
     assert world.audit.records == [
         AuditRecord(
@@ -578,9 +588,16 @@ def test_a_cut_job_that_expired_died_or_went_as_the_list_was_read_is_listed_as_i
     dead = world.ask_again()
     world.now += timedelta(minutes=11)
     listed = world.jobs.jobs_of
-    world.jobs.jobs_of = lambda account: (*listed(account), "d" * 32)
+
+    def with_one_that_went(account: str, **bounds: datetime | None) -> tuple[str, ...]:
+        return (*listed(account, **bounds), "d" * 32)
+
+    world.jobs.jobs_of = with_one_that_went
+    world.jobs.calls.clear()
 
     desk = world.service.desk(subject=STUDENT)
+
+    assert world.jobs.calls.count("read") == 2, "a job kept for the coach alone is not even read"
 
     assert [(cut.job_id, cut.state) for cut in desk.recent] == [(dead, CutState.FAILED)]
     assert desk.running is None
@@ -588,7 +605,11 @@ def test_a_cut_job_that_expired_died_or_went_as_the_list_was_read_is_listed_as_i
 
 def test_an_index_that_named_someone_elses_cut_job_would_still_not_show_it(world: World) -> None:
     theirs = world.submit(subject=OTHER)
-    world.jobs.jobs_of = lambda account: (theirs,)
+
+    def names_theirs(account: str, **bounds: datetime | None) -> tuple[str, ...]:
+        return (theirs,)
+
+    world.jobs.jobs_of = names_theirs
 
     assert world.service.desk(subject=STUDENT).recent == ()
 
@@ -600,71 +621,73 @@ def test_the_desk_says_when_the_coach_has_web_cutting_off(world: World) -> None:
 
 
 # ------------------------------------------------------------------------------------------------
-# Deleting
+# Taking a cut off the student's list (`v1-e42-t23`)
 # ------------------------------------------------------------------------------------------------
 
 
-def test_a_student_deletes_their_own_cut_job_its_files_before_its_record_and_nothing_comes_back(
+def test_a_student_removes_their_own_cut_job_and_nothing_is_erased_and_nothing_of_theirs_answers_for_it(
     world: World,
 ) -> None:
     job_id = world.finished(verified_card())
-    spent = dict(world.jobs.tallies)
-    order: list[str] = []
-    delete_files, delete_job = world.results.delete, world.jobs.delete_job
-    world.results.delete = lambda job_id: (order.append("files"), delete_files(job_id))[1]
-    world.jobs.delete_job = lambda job_id: (order.append("record"), delete_job(job_id))[1]
+    kept, spent = world.jobs.jobs[job_id], dict(world.jobs.tallies)
+    world.now += timedelta(hours=1)
 
-    assert world.service.delete(job_id, subject=STUDENT)
+    assert world.service.remove(job_id, subject=STUDENT)
 
-    assert order == ["files", "record"], "the record is what finds the files"
-    assert (world.jobs.jobs, world.results.manifests, world.results.documents) == ({}, {}, {})
-    assert world.jobs.tallies == spent
-    assert world.service.view(job_id, subject=STUDENT, role=Role.STUDENT) is None
-
-
-def test_a_cut_job_whose_files_cannot_be_deleted_keeps_its_record_to_try_again(world: World) -> None:
-    job_id = world.finished(verified_card())
-    world.results.failing = {"delete"}
-    with pytest.raises(StoreUnavailable):
-        world.service.delete(job_id, subject=STUDENT)
-    assert job_id in world.jobs.jobs
-
-    world.results.failing = set()
-    world.jobs.failing = {"delete_job"}
-    with pytest.raises(StoreUnavailable):
-        world.service.delete(job_id, subject=STUDENT)
-    world.jobs.failing = set()
-
-    assert world.service.delete(job_id, subject=STUDENT)
-    assert world.jobs.jobs == {}
-
-
-def test_someone_elses_cut_job_is_not_deleted_and_looks_like_one_that_does_not_exist(world: World) -> None:
-    job_id = world.finished(verified_card())
-    world.jobs.calls.clear()
+    assert world.jobs.jobs == {job_id: replace(kept, removed_at=world.now)}
+    assert (list(world.results.manifests), list(world.results.documents)) == ([job_id], [job_id])
+    assert world.jobs.tallies == spent, "it gives no cut back"
     world.results.calls.clear()
+    assert world.service.view(job_id, subject=STUDENT, role=Role.STUDENT) is None
+    assert [taken_away(world, way, job_id) for way, _ in TAKEN_AWAY] == [None, None]
+    assert world.service.desk(subject=STUDENT).recent == ()
+    assert not world.service.remove(job_id, subject=STUDENT), "as an id nobody has"
+    assert world.results.calls == []
 
-    assert not world.service.delete(job_id, subject=OTHER)
-    assert not world.service.delete(job_id_for(OTHER, TOKEN), subject=OTHER)
+
+@pytest.mark.parametrize("over", ["removed", "a-week-old"])
+def test_a_form_sent_again_for_a_cut_that_left_the_students_list_starts_nothing_and_names_no_page(
+    world: World, over: str
+) -> None:
+    """The browser's Back button gives the old form, and its token names the old job."""
+    world.finished(verified_card())
+    if over == "removed":
+        assert world.service.remove(job_id_for(STUDENT, TOKEN), subject=STUDENT)
+    else:
+        world.now += timedelta(days=7)
+    started = list(world.worker.started)
+
+    with pytest.raises(InvalidCutRequest) as refused:
+        world.submit()
+
+    assert refused.value.reason == "Reload the page and try again."
+    assert (world.worker.started, len(world.jobs.jobs)) == (started, 1)
+
+
+def test_someone_elses_cut_job_is_not_removed_and_looks_like_one_that_does_not_exist(world: World) -> None:
+    job_id = world.finished(verified_card())
+    before = dict(world.jobs.jobs)
+    world.jobs.calls.clear()
+
+    assert not world.service.remove(job_id, subject=OTHER)
+    assert not world.service.remove(job_id_for(OTHER, TOKEN), subject=OTHER)
 
     assert world.jobs.calls == ["read", "read"]
-    assert world.results.calls == []
-    assert job_id in world.jobs.jobs
+    assert world.jobs.jobs == before
 
 
-def test_a_cut_job_still_running_is_not_deleted_until_it_is_over(world: World) -> None:
-    """Its worker would write a card nothing then names, and could not settle what it spent."""
+def test_a_cut_job_still_running_is_not_removed_until_it_is_over(world: World) -> None:
     job_id = world.submit()
     with pytest.raises(CutStillRunning):
-        world.service.delete(job_id, subject=STUDENT)
+        world.service.remove(job_id, subject=STUDENT)
     world.jobs.claim(job_id, claim_id="c", now=world.now)
     with pytest.raises(CutStillRunning):
-        world.service.delete(job_id, subject=STUDENT)
-    assert job_id in world.jobs.jobs
+        world.service.remove(job_id, subject=STUDENT)
+    assert world.jobs.jobs[job_id].removed_at is None
 
     world.now += timedelta(minutes=16)
 
-    assert world.service.delete(job_id, subject=STUDENT), "its worker is dead"
+    assert world.service.remove(job_id, subject=STUDENT), "its worker is dead"
     assert world.ask_again() in world.jobs.jobs, "and it no longer holds the account's place"
 
 

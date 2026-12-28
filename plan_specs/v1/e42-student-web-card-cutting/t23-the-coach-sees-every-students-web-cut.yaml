@@ -185,7 +185,7 @@ spec:
         In dev, a made-up student's cut is seen by the coach, removed by the student and still
         seen by the coach (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

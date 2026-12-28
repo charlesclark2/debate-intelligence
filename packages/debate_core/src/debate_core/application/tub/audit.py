@@ -55,6 +55,15 @@ account no longer had a second factor it may sign in with (PM ruling, 2026-10-20
 The four records of a cut name the job by its id and say whether it was asked with a sentence or a link.
 No record has a field the sentence, the link, a title or a word of the card could go into.
 
+## The coach's view of students' cuts (`v1-e42-t23`, the coach's decision of 2026-12-27)
+
+* `student-cuts-listed`: a coach opened a page of the list of students' cuts. It holds the coach's subject and
+  nothing of the list.
+* `student-cut-viewed`: a coach opened one student's cut. It names the job by its id, and not whose it is.
+
+Both are written before the page goes out, and one that cannot be written stops the page. Neither can be
+built for anyone but a coach.
+
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.
 """
@@ -142,6 +151,8 @@ class AuditAction(StrEnum):
     CUT_FINISHED = "cut-finished"
     CUT_COPIED = "cut-copied"
     CUT_DOWNLOADED = "cut-downloaded"
+    STUDENT_CUTS_LISTED = "student-cuts-listed"
+    STUDENT_CUT_VIEWED = "student-cut-viewed"
 
 
 _ONE_CARD: Final = frozenset({AuditAction.CARD_VIEWED, AuditAction.CARD_COPIED})
@@ -153,6 +164,7 @@ _CUTS: Final = frozenset(
         AuditAction.CUT_DOWNLOADED,
     }
 )
+_COACHS_VIEWS: Final = frozenset({AuditAction.STUDENT_CUTS_LISTED, AuditAction.STUDENT_CUT_VIEWED})
 _JOB_ID: Final = re.compile(CUT_JOB_ID_PATTERN)
 _OUTCOME: Final = re.compile(CUT_OUTCOME_PATTERN)
 
@@ -208,6 +220,9 @@ class AuditRecord:
 
     def _check_cut_fields(self) -> None:
         finished = (self.cut_outcome, self.cut_cost_microusd)
+        if self.action in _COACHS_VIEWS:
+            self._check_coachs_view()
+            return
         if self.action not in _CUTS:
             if (self.cut_job, self.cut_input, *finished) != (None,) * 4 or self.cut_cost_unknown:
                 raise ValueError(f"a {self.action.value} record names no cut")
@@ -228,6 +243,17 @@ class AuditRecord:
             raise ValueError("a finished cut gives its cost, or says it is unknown")
         if self.cut_cost_microusd is not None and self.cut_cost_microusd < 0:
             raise ValueError("a cost is never negative")
+
+    def _check_coachs_view(self) -> None:
+        if self.actor_role is not Role.COACH or self.actor_subject is None:
+            raise ValueError(f"a {self.action.value} record names the coach who opened it")
+        others = (self.count, self.account_subject, self.cut_input, self.cut_outcome, self.cut_cost_microusd)
+        if others != (None,) * 5 or self.cut_cost_unknown:
+            raise ValueError(f"a {self.action.value} record holds nothing of what was opened")
+        if (self.cut_job is not None) is not (self.action is AuditAction.STUDENT_CUT_VIEWED):
+            raise ValueError("a view of one cut names it, and a list names none")
+        if self.cut_job is not None and _JOB_ID.fullmatch(self.cut_job) is None:
+            raise ValueError("a cut is named by its job id")
 
     def _check_landscape_fields(self) -> None:
         bundle = (self.caselist, self.snapshot)

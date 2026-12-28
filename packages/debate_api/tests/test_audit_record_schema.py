@@ -33,6 +33,7 @@ from debate_core.application.cut_jobs.record import CutCost, CutJobEnd
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
 from debate_core.application.cut_jobs.service import CutJobService, CutRequest
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
+from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.ports.tub import DirectoryAccount
 from debate_core.application.tub.access_audit import AccessAuditService
 from debate_core.application.tub.accounts import AccountAdministration
@@ -66,6 +67,7 @@ AUDIT_RECORD_SCHEMA: Final = (
 NOW: Final = datetime(2026, 11, 2, 15, 0, tzinfo=UTC)
 SUBJECT: Final = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
 """A synthetic pool subject, in the UUID shape Cognito gives one."""
+COACH_SUBJECT: Final = "1a2b3c4d-5e6f-7081-92a3-b4c5d6e7f809"
 
 ACTIONS: Final = (
     "account-added",
@@ -93,6 +95,8 @@ ACTIONS: Final = (
     "cut-finished",
     "cut-copied",
     "cut-downloaded",
+    "student-cuts-listed",
+    "student-cut-viewed",
 )
 FIELDS: Final = {
     "format_version",
@@ -322,7 +326,8 @@ def every_action() -> dict[str, AuditRecord]:
 
 def cut_job_records(sink: Sink) -> None:
     """A cut asked for with a sentence and a link, and finished: the tub's record and the worker's. Then one
-    whose card, article and request all hold what a record may not, copied and downloaded."""
+    whose card, article and request all hold what a record may not, copied and downloaded, and listed and
+    opened by the coach."""
     jobs, results, worker = InMemoryCutJobStore(), InMemoryCutResultStore(), RecordingCutWorkerStarter()
     jobs.on = True
     service = CutJobService(
@@ -337,7 +342,7 @@ def cut_job_records(sink: Sink) -> None:
     asked = CutRequest(
         submission_token="synthetic-token-0001", sentence=CARD_TEXT, topic_id="ld-2027", link=URL
     )
-    service.submit(asked, subject=SUBJECT, role=Role.STUDENT)
+    service.submit(asked, subject=SUBJECT, username=USERNAME, role=Role.STUDENT)
 
     @asynccontextmanager
     async def refuses_to_open(**_: object) -> AsyncGenerator[CutPipeline]:
@@ -354,7 +359,10 @@ def cut_job_records(sink: Sink) -> None:
     asyncio.run(runner.run(worker.started[0]))
 
     job_id = service.submit(
-        replace(asked, submission_token="synthetic-token-0002"), subject=SUBJECT, role=Role.STUDENT
+        replace(asked, submission_token="synthetic-token-0002"),
+        subject=SUBJECT,
+        username=USERNAME,
+        role=Role.STUDENT,
     )
     card = build_card(
         verification_status=VerificationStatus.VERIFIED,
@@ -376,6 +384,10 @@ def cut_job_records(sink: Sink) -> None:
     copied = service.copy(job_id, subject=SUBJECT, role=Role.STUDENT)
     assert copied is not None and copied.text == CARD_TEXT
     assert service.document(job_id, subject=SUBJECT, role=Role.STUDENT) == CARD_TEXT.encode()
+    students = StudentCuts(jobs=jobs, results=results, audit=sink, clock=lambda: NOW)
+    assert len(students.page(subject=COACH_SUBJECT, role=Role.COACH).cuts) == 2
+    opened = students.cut(job_id, subject=COACH_SUBJECT, role=Role.COACH)
+    assert opened is not None and (opened.student, opened.sentence) == (USERNAME, CARD_TEXT)
 
 
 EVERY_ACTION: Final = every_action()
@@ -389,6 +401,11 @@ FINISHED: Final[dict[str, Any]] = {
     "action": AuditAction.CUT_FINISHED,
     "cut_outcome": "DONE",
     "cut_cost_microusd": 5,
+}
+OPENED: Final[dict[str, Any]] = {
+    "action": AuditAction.STUDENT_CUT_VIEWED,
+    "actor_role": Role.COACH,
+    "cut_job": "0" * 32,
 }
 
 
@@ -409,7 +426,7 @@ def test_audit_every_actions_record_meets_the_schema_and_holds_no_forbidden_valu
 
 
 def test_audit_the_access_records_carry_exactly_their_fields() -> None:
-    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-9:]}
+    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-11:]}
 
     common = {"format_version", "time", "action", "actor_role", "actor_subject"}
     assert shapes == {
@@ -423,6 +440,8 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
             ("cut-finished", "cut-copied", "cut-downloaded"),
             common | {"cut_job", "cut_input", "cut_outcome", "cut_cost_microusd"},
         ),
+        "student-cuts-listed": common,
+        "student-cut-viewed": common | {"cut_job"},
     }
     assert json.loads(EVERY_ACTION["landscape-viewed"].to_json())["page"] == "school"
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)
@@ -494,6 +513,12 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         pytest.param("cut-finished", {"cut_cost_microusd": 0.5}, id="a cost in part units"),
         pytest.param("cut-finished", {"count": 1}, id="a cut with a count"),
         pytest.param("searched", {"cut_job": "0" * 32}, id="a search naming a cut job"),
+        pytest.param("student-cuts-listed", {"cut_job": "0" * 32}, id="a list of cuts naming one"),
+        pytest.param("student-cuts-listed", {"count": 3}, id="a list of cuts with a count"),
+        pytest.param("student-cuts-listed", {"actor_role": "student"}, id="a student listing cuts"),
+        pytest.param("student-cut-viewed", {"actor_role": "student"}, id="a student opening one"),
+        pytest.param("student-cut-viewed", {"account_subject": SUBJECT}, id="a view naming the student"),
+        pytest.param("student-cut-viewed", {"cut_input": "link"}, id="a view saying what was asked"),
     ],
 )
 def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[str, Any]) -> None:
@@ -561,8 +586,15 @@ def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[st
         pytest.param(
             {"action": AuditAction.SEARCHED, "count": 1, "cut_job": "0" * 32}, id="a search naming a cut"
         ),
+        pytest.param({**OPENED, "actor_role": Role.STUDENT}, id="a student opening a cut as the coach"),
+        pytest.param({**OPENED, "actor_subject": None}, id="a cut opened by nobody named"),
+        pytest.param({**OPENED, "cut_job": None}, id="a cut opened and not named"),
+        pytest.param({**OPENED, "cut_job": USERNAME}, id="a cut opened and named by its student"),
+        pytest.param({**OPENED, "cut_input": "link"}, id="a cut opened and what was asked"),
+        pytest.param({**OPENED, "account_subject": SUBJECT}, id="a cut opened and whose it is"),
+        pytest.param({**OPENED, "action": AuditAction.STUDENT_CUTS_LISTED}, id="a list naming a cut"),
     ],
 )
 def test_audit_record_refuses_to_be_built_out_of_shape(fields: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
-        AuditRecord(time=NOW, actor_role=Role.STUDENT, actor_subject=SUBJECT, **fields)
+        AuditRecord(**{"time": NOW, "actor_role": Role.STUDENT, "actor_subject": SUBJECT, **fields})

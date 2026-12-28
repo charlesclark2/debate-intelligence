@@ -12,6 +12,7 @@ Subclass :class:`CutJobStoreContract` in a `Test...` class and give it a `store`
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
@@ -41,8 +42,8 @@ from debate_core.application.ports.cut_jobs import (
     AccountCutRemover,
     CoachCutSwitch,
     CutCreation,
-    CutJobStore,
     CutSpendReader,
+    StudentCutJobs,
 )
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
@@ -71,8 +72,14 @@ ROOMY_CAPS = CutCaps(100, 100_000_000, 100_000_000, 100_000_000)
 DONE = CutJobEnd(at=CREATED_AT + timedelta(minutes=3), cost=CutCost(123_456))
 
 
-class SwitchedCutJobStore(CutJobStore, CutSpendReader, CoachCutSwitch, AccountCutRemover, Protocol):
-    """A whole store: the tub's and the worker's part, and what the coach's commands use."""
+class SwitchedCutJobStore(CutSpendReader, CoachCutSwitch, AccountCutRemover, StudentCutJobs, Protocol):
+    """A whole store: the tub's and the worker's part, and what the coach's pages and commands use."""
+
+    def jobs_of(
+        self, account: str, *, since: datetime | None = None, before: datetime | None = None
+    ) -> Sequence[str]:
+        """The account's jobs: the student's list bounds it on one side, the coach's on both."""
+        ...
 
 
 def reserve(store: SwitchedCutJobStore, job: CutJob) -> CutJob:
@@ -91,6 +98,7 @@ def a_cut_job(
     created_at: datetime = CREATED_AT,
     sent_to: ModelCompany | None = None,
     owner_role: Role = Role.STUDENT,
+    username: str | None = "debater.one",
 ) -> CutJob:
     """A queued job, as the tub writes one."""
     return CutJob(
@@ -103,6 +111,7 @@ def a_cut_job(
         link=link,
         card_type=card_type,
         sent_to=sent_to,
+        username=username,
     )
 
 
@@ -117,6 +126,7 @@ class CutJobStoreContract:
             link="https://example.org/a?b=1",
             card_type=next(iter(CardType)),
             sent_to=ModelCompany.ANTHROPIC,
+            username=None,
         )
 
         reserve(store, plain)
@@ -420,8 +430,8 @@ class CutJobStoreContract:
     def test_a_students_joined_cut_job_gives_back_its_count_once_and_no_dollar(
         self, store: SwitchedCutJobStore, owner_role: Role, joins: bool | None, counted: int, cost: CutCost
     ) -> None:
-        """`v1-e42-t22`: the coach's ruling of 2026-12-27. Neither a worker that ends the job again nor a
-        delete gives anything more back."""
+        """`v1-e42-t22`: the coach's ruling of 2026-12-27. Neither a worker that ends the job again, nor its
+        student's removal, nor a delete gives anything more back."""
         job = reserve(store, a_cut_job(owner_role=owner_role))
         store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
         end = replace(DONE, cost=cost, joins_distant_parts=joins)
@@ -429,6 +439,7 @@ class CutJobStoreContract:
         assert store.finish(job, claim_id="first", end=end)
         for claim_id in ("first", "second"):
             assert not store.finish(job, claim_id=claim_id, end=end)
+        store.take_off_the_list(JOB_ID, at=DONE.at)
         store.delete_job(JOB_ID)
 
         spent = RESERVED_MICROUSD if cost.microusd is None else cost.microusd
@@ -478,6 +489,50 @@ class CutJobStoreContract:
         assert counted == [True] * 6 + [False]
         assert store.count_submission(OTHER_ACCOUNT, last_of_the_hour)
         assert store.count_submission(ACCOUNT, last_of_the_hour + timedelta(seconds=1))
+
+    # What a student's removal does, and what the lists read (`v1-e42-t23`) ---------------------------
+
+    def test_a_cut_job_its_student_removed_keeps_everything_and_the_first_time_it_was_removed(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        job = reserve(store, a_cut_job(link="https://example.org/a"))
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert store.finish(job, claim_id="first", end=DONE)
+        before = store.read(JOB_ID)
+        assert before is not None and before.removed_at is None
+
+        for minutes in (10, 20):
+            store.take_off_the_list(JOB_ID, at=CREATED_AT + timedelta(minutes=minutes))
+
+        assert store.read(JOB_ID) == replace(before, removed_at=CREATED_AT + timedelta(minutes=10))
+        assert list(store.jobs_of(ACCOUNT)) == [JOB_ID], "removing the account still finds it"
+
+    def test_removing_a_cut_job_that_is_gone_does_not_write_it_again(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        reserve(store, a_cut_job())
+        store.delete_job(JOB_ID)
+
+        store.take_off_the_list(JOB_ID, at=DONE.at)
+
+        assert (store.read(JOB_ID), list(store.jobs_of(ACCOUNT))) == (None, [])
+
+    def test_an_accounts_cut_jobs_can_be_asked_for_from_one_moment_up_to_another(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        first, last = CREATED_AT, CREATED_AT + timedelta(days=1)
+        instant = timedelta(milliseconds=1)
+        for job_id, at in (("a", first - instant), ("b", first), ("c", last - instant), ("d", last)):
+            reserve(store, a_cut_job(job_id * 32, created_at=at))
+            store.keep_from_cutting(ACCOUNT, now=at, until=at)
+        reserve(store, a_cut_job("e" * 32, owner=OTHER_ACCOUNT))
+
+        def asked(**bounds: datetime) -> str:
+            return "".join(job_id[0] for job_id in store.jobs_of(ACCOUNT, **bounds))
+
+        assert asked(since=first, before=last) == "bc"
+        assert asked(since=first) == "bcd"
+        assert asked() == "abcd"
 
     # What removing an account does ----------------------------------------------------------------
 

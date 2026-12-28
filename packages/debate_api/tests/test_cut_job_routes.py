@@ -29,6 +29,7 @@ from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutStage, CutState
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, CutCaps
+from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.errors import StoreUnavailable
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
@@ -109,7 +110,10 @@ class OpenCutting:
             caps=self.caps,
             choices=self._choices,
         )
-        cutting = Cutting(jobs=service, may_cut=may_cut, choices=self._choices)
+        students = StudentCuts(
+            jobs=self.jobs, results=self.results, audit=self.world.audit, clock=self.world.clock
+        )
+        cutting = Cutting(jobs=service, may_cut=may_cut, students=students, choices=self._choices)
         self.world.services = replace(self.world.services, cutting=cutting)
         self.world.app = create_app(self.world.services)
         self.world.browser = self.world.new_browser()
@@ -121,6 +125,12 @@ class OpenCutting:
         if granted:
             self.world.login.accounts[username].groups.add("card-cutting")
         return cast(Session, self.world.use_session(self.world.session_for(username)))
+
+    def coach(self) -> Session:
+        """The coach's session, now in the browser."""
+        if "the.coach" not in self.world.login.accounts:
+            self.world.login.add_account("the.coach", "coach")
+        return cast(Session, self.world.use_session(self.world.session_for("the.coach")))
 
     def submit(self, session: Session, **changes: str) -> Any:
         return self.world.post("/cut", {**FORM, **changes}, csrf_token=session.csrf_token)
@@ -383,7 +393,7 @@ def test_a_cut_job_is_queued_for_the_student_who_asked(cutting: OpenCutting) -> 
     assert answer.json() == {"location": location}
     job_id = location.removeprefix("/cut/")
     job = cutting.jobs.jobs[job_id]
-    assert (job.owner, job.owner_role) == (session.subject, Role.STUDENT)
+    assert (job.owner, job.owner_role, job.username) == (session.subject, Role.STUDENT, "debater.one")
     assert (job.sentence, job.link, job.topic_id) == (SENTENCE, "https://example.org/a?b=1", FORM["topic"])
     assert (job.state, job.created_at) == (CutState.QUEUED, cutting.world.clock())
     assert cutting.starter.started == [job_id]

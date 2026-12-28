@@ -67,7 +67,7 @@ the commit dev ran. Yes or no, and the step that failed if one did.
 
 | Check | Date | Dev's deployed commit | Passed | Notes |
 |---|---|---|---|---|
-| The dev cloud checks by hand (`3 passed`) | | | | |
+| The dev cloud checks by hand (`5 passed`; `3 passed` before `v1-e42-t05`) | | | | |
 | The journey (J6): every step `PASS` | 2026-11-05 | not read | yes | Index `ab5dd9d3ac95d07b` with the seed; build 1.1.0.dev342 |
 | The removed card gone five minutes after `DONE` (J8) | | | not run | J7's dry run planned every caselist's aggregates; stopped by the PM before `--execute` (`v1-e30-t33`) |
 | The seed out of dev's index (J9), shrink allowed for `testcl26` alone | 2026-11-05 | not read | yes | Index `e95f10c1a8fda754`, the stores as before the seed |

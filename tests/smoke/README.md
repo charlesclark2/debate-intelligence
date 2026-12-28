@@ -34,19 +34,23 @@ skip.
 |---|---|---|---|---|
 | **Recorded** | `tests/smoke -m "not live and not in_process"` | the installed pre-release (`DEBATE_SMOKE_BIN`) | every validate-dev run; must finish well inside 5 minutes | none, enforced (below) |
 | **Slow** | `-m "slow and not live and not eval and not operator_data"` over the whole suite | this checkout's source, at the validated commit | every validate-dev run | none: pytest-socket, as in `ci` |
-| **Dev cloud** | `tests/smoke/cloud -m "live and dev"` | the student search pilot deployed in dev, `https://tub.dev.wfbdebate.com/`, through CloudFront | every validate-dev run (its `cloud` job) | eight `GET` requests to the pilot, none signed in; no account, no secret, no AWS credential |
+| **Dev cloud** | `tests/smoke/cloud -m "live and dev"` | the student search pilot deployed in dev, `https://tub.dev.wfbdebate.com/`, through CloudFront | every validate-dev run (its `cloud` job) | 17 `GET` and three `POST` requests to the pilot, none signed in, and no sentence or link in any; no account, no secret, no AWS credential |
 | **Live canary** | `tests/smoke -m "live and canary"` | the installed pre-release | only when validate-dev is dispatched with `live: true` or the repository variable `VALIDATE_DEV_LIVE` is `true` | a handful of polite calls under the dev budget; **never OpenCaselist** |
 | **In-process** | `-m in_process` | this checkout's source, inside pytest's process | every PR, in `ci` | none |
 
 The **dev cloud** tier (`v1-e39-t10`) checks what dev serves, whichever commit was last deployed
 there: `/healthz`, the `302` to managed login for a page asked for without a session, the
 content-hashed `app.js` and `app.css` with their immutable cache header, and CloudFront's
-Content-Security-Policy on every answer. The checks are in
+Content-Security-Policy on every answer. For web cutting (`v1-e42-t05`) it checks that Cut a card and a cut
+job's page, status, copy and file are sent to managed login, that starting or deleting a cut without a
+session is refused with `401`, and that no answer says anything of a job. The checks are in
 [`cloud/pilot_checks.py`](cloud/pilot_checks.py), and
 `packages/debate_api/tests/test_cloud_smoke_checks.py` runs each against the real app, whole and
 broken, on every pull request that changes either. No check signs in: validate-dev holds no TOTP
-seed. The signed-in journey is the operator's `scripts/tub_dev_journey.py`
-([the runbook](../../docs/runbooks/evidence-search.md#the-signed-in-journey-on-dev)).
+seed. The signed-in journeys are the operator's: `scripts/tub_dev_journey.py`
+([the runbook](../../docs/runbooks/evidence-search.md#the-signed-in-journey-on-dev)), and for web cutting
+`scripts/web_cut_dev_journey.py`
+([the runbook](../../docs/runbooks/evidence-search.md#the-web-cutting-journey-on-dev-v1-e42-t05)).
 
 The recorded tier includes the checks that need S3 or OpenCaselist. They reach **stand-ins**, local
 servers on loopback, and nothing else (below, and [Adding a stand-in](#adding-a-stand-in)).

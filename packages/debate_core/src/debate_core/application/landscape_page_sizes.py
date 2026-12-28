@@ -2,7 +2,8 @@
 
 The PM's ruling of 2026-11-07: the dry run and the publish name every page the pilot cuts from the
 bundle's `schools.md` that would send ADR-0019's budget or more, and go on (Q2): the view's front page,
-each school, each team and each position (Q3). The pages are cut and rendered by
+each school, each team and each position (Q3), and each page of a position cut into several
+(`v1-e32-t71`). The pages are cut and rendered by
 :mod:`debate_core.arguments.landscape.pages`, the pilot's own code since the move (Q4), so a page's body
 is measured byte for byte as the pilot sends it; its frame is
 :data:`~debate_core.domain.landscape_pages.PAGE_FRAME_ALLOWANCE`, which a `debate_api` test holds the
@@ -29,9 +30,14 @@ def measure_school_view(markdown: str, caselist: str, *, budget: int = PAGE_BUDG
             for team in school.teams
         ]
     pages += [
-        PageSize(LandscapePage.POSITION, position.heading, _bytes(position.body_html))
+        PageSize(
+            LandscapePage.POSITION,
+            f"{page.heading}, {page.place}" if page.place else page.heading,
+            _bytes(page.body_html),
+        )
         for kind in view.kinds
         for position in kind.positions
+        for page in (position, *position.later_pages)
     ]
     return SchoolViewPageSizes(pages=tuple(pages), budget=budget)
 

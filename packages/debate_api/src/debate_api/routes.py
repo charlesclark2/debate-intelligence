@@ -33,6 +33,7 @@ from debate_api.download import card_download
 from debate_api.landscape_pages import (
     landscape_caselists,
     landscape_position,
+    landscape_position_page,
     landscape_report,
     landscape_report_part,
     landscape_school,
@@ -70,6 +71,7 @@ ROUTE_ACCESS: Final = {
     "/landscape/{caselist}/schools/{school}": Access.SIGNED_IN,
     "/landscape/{caselist}/schools/{school}/{team}": Access.SIGNED_IN,
     "/landscape/{caselist}/positions/{position_id}": Access.SIGNED_IN,
+    "/landscape/{caselist}/positions/{position_id}/{number}": Access.SIGNED_IN,
     "/coach": Access.COACH,
     "/cut": Access.CUTTING,
     "/cut/{job_id}": Access.CUTTING,
@@ -132,6 +134,12 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route(
         "/landscape/{caselist}/positions/{position_id}",
         landscape_position,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/landscape/{caselist}/positions/{position_id}/{number}",
+        landscape_position_page,
         methods=["GET"],
         include_in_schema=False,
     )

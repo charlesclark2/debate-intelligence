@@ -22,6 +22,7 @@ from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotSer
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.domain import AccessStatus, ProvenanceMode
 from debate_core.domain.model_contracts import ModelPrompt
+from debate_core.evidence import far_passages
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.numbered_snapshot import NumberedSnapshot
 from debate_core.evidence.selection_contract import CutTrim, GeneratedCardSelection, TrimLook
@@ -167,6 +168,30 @@ async def test_the_card_is_one_run_of_whole_paragraphs_inside_the_joined_cut(
     assert _cut(loaded, selected) == _text(*card)
     assert selected.trim is not None
     assert (selected.trim.first_paragraph, selected.trim.last_paragraph) == JOINED
+
+
+@pytest.mark.parametrize(
+    ("answer", "joins"),
+    [
+        pytest.param((1, 6), True, id="nothing-cut-off"),
+        pytest.param((3, 6), False, id="the-far-gap-s-start-cut-off"),
+        pytest.param((1, 3), False, id="the-far-gap-s-end-cut-off"),
+        pytest.param((4, 6), False, id="all-of-the-far-gap-cut-off"),
+        pytest.param((2, 5), True, id="only-a-near-gap-cut-off"),
+    ],
+)
+async def test_a_far_gap_a_trim_cut_off_the_card_does_not_count(
+    registry: PromptRegistry,
+    loaded: LoadedSnapshot,
+    monkeypatch: pytest.MonkeyPatch,
+    answer: tuple[int, int],
+    joins: bool,
+) -> None:
+    """`v1-e42-t22`. Paragraphs 2, 5 and 6 are chosen: the gap of 3 and 4 is far, and 5 touches 6."""
+    monkeypatch.setattr(far_passages, "FAR_APART_CHARACTERS", 60)
+    selector, _ = _selector(registry, [_selected((2, 2), (5, 5), (6, 6)), _card(*answer)])
+
+    assert (await selector.select(loaded, NEED)).joins_distant_parts is joins
 
 
 def _cut_off(prompt_id: str) -> InvalidModelOutput:

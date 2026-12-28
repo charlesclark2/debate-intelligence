@@ -163,7 +163,7 @@ class InMemoryCutJobStore(_MayFail):
         if not self._changed(job.job_id, allowed, lambda held: held.ended(end)):
             return False
         with self._lock:
-            settlement = settlement_of(end, job.sent_to)
+            settlement = settlement_of(end, job.sent_to, job.owner_role)
             for key in _tallies_of(job):
                 self.tallies[key] = self.tallies.get(key, Tally()).settled(settlement)
             if self.places.get(job.owner, (None,))[0] == job.job_id:

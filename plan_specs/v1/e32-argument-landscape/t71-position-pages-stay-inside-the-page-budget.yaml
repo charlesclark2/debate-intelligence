@@ -106,7 +106,7 @@ spec:
         through its pages, and `measure_school_view` finds none over 115,200 bytes on the
         newest policy report (operator, not on a Wednesday).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

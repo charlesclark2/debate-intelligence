@@ -14,6 +14,11 @@ worker wrote.
 The whole card is always shown and copied, whatever its length. A copy and a download are each recorded
 before the card or the file is sent, and one that cannot be recorded is not sent.
 
+A student's card that joins two distant parts of the article, and one whose record does not say whether it
+does, has its whole text on its page and no Copy card or download. Both addresses refuse it with the page's
+own sentence (`v1-e42-t22`), which on a joined one stands in place of the two warnings about using or trimming
+the card. The coach's own cut has both buttons and every warning. Anyone can still select the text by hand.
+
 The sentences that change with the route, the card or its failure are `debate_core`'s
 (:mod:`~debate_core.application.cut_jobs.page_words`), and the rest are the templates'.
 """
@@ -39,6 +44,8 @@ from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.page_words import (
     cite_check_words,
     every_word_underlined_words,
+    joined_card_words,
+    kept_back_words,
     long_card_words,
     missing_text_words,
     progress_words,
@@ -50,9 +57,10 @@ from debate_core.application.cut_jobs.record import (
     MAX_LINK_CHARACTERS,
     MAX_SENTENCE_CHARACTERS,
     CutState,
+    KeptBack,
     failure_message,
 )
-from debate_core.application.cut_jobs.service import CutDesk
+from debate_core.application.cut_jobs.service import CardKeptBack, CutDesk
 from debate_core.application.cut_jobs.spending import CutRefusal, refusal_message
 from debate_core.application.errors import StoreError
 from debate_core.application.tub.access_audit import AccessNotRecorded
@@ -123,13 +131,15 @@ def cut_job_page(job_id: str, request: Request) -> Response:
     """The reader's own job. Any other id is a page that does not exist."""
     session = _session(request)
     try:
-        job = open_cutting(request).jobs.view(job_id, subject=session.subject)
+        job = open_cutting(request).jobs.view(job_id, subject=session.subject, role=session.role)
     except StoreError:
         return _unreachable(request, _UNREACHABLE)
     if job is None:
         return not_found()
     card = job.card
     problem = failure_message(job.failure) if job.failure else None
+    # How to trim a card, or choose what to read of it, is no help with one that can't be saved.
+    usable = card is not None and job.kept_back is not KeptBack.JOINS_DISTANT_PARTS
     return pilot_state(request).renderer.render(
         "cut_job.html",
         holder=session,
@@ -144,8 +154,9 @@ def cut_job_page(job_id: str, request: Request) -> Response:
         cite_check=cite_check_words(card.unconfirmed) if card else None,
         missing_text=missing_text_words(job.passage) if card else (),
         short_text=short_text_words(job.passage) if card else None,
-        every_word=every_word_underlined_words(job.every_word_underlined) if card else None,
-        long_card=long_card_words(card.words) if card else None,
+        joined=joined_card_words(job.joins_distant_parts, job.kept_back) if card else (),
+        every_word=every_word_underlined_words(job.every_word_underlined) if usable else None,
+        long_card=long_card_words(card.words) if card and usable else None,
         deleting_leaves=what_deleting_leaves(job.sent_to),
     )
 
@@ -155,6 +166,8 @@ def cut_card_copy(job_id: str, request: Request) -> JSONResponse:
     session = _session(request)
     try:
         card = open_cutting(request).jobs.copy(job_id, subject=session.subject, role=session.role)
+    except CardKeptBack as kept:
+        return JSONResponse({"message": kept_back_words(kept.why)}, status_code=403)
     except (StoreError, AccessNotRecorded):
         return JSONResponse({"message": _CARD_UNREADABLE}, status_code=503)
     if card is None:
@@ -168,6 +181,14 @@ def cut_card_file(job_id: str, request: Request) -> Response:
     session = _session(request)
     try:
         document = open_cutting(request).jobs.document(job_id, subject=session.subject, role=session.role)
+    except CardKeptBack as kept:
+        return pilot_state(request).renderer.render(
+            "refused.html",
+            holder=session,
+            status_code=403,
+            heading="Your cut",
+            message=kept_back_words(kept.why),
+        )
     except (StoreError, AccessNotRecorded):
         return _unreachable(request, _CARD_UNREADABLE)
     if document is None:

@@ -513,7 +513,8 @@ def test_pr_ci_and_every_other_tier_select_none_of_the_cloud_checks_and_the_clou
     import validate_dev as driver
 
     cloud = selected(driver.CLOUD.marker_expression, CLOUD_CHECKS)
-    assert len(cloud) == 3, cloud
+    assert len(cloud) == 5, cloud
+    assert len([node for node in cloud if "_a_cut" in node]) == 2, "v1-e42-t05 ac1: web cutting's two"
     assert all(node.startswith("tests/smoke/cloud/") for node in cloud), cloud
     for expression in (
         ci_marker_expression(),

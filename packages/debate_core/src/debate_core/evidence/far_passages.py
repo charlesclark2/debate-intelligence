@@ -15,6 +15,9 @@ answer named, it does not hold all the text of a gap that caused the question, a
 supports the need no less than the first answer did. When the two answers point to different places, code
 cannot say which is right, so the first stands. The rule cannot tell the right half of an argument from the
 wrong one.
+
+**A card joins two distant parts** when it still holds such a gap once it is cut, with words of the article on
+both sides of it (v1-e42-t22).
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from debate_core.evidence.selection_contract import CardSelection, NeedAlignment
 __all__ = [
     "FAR_APART_CHARACTERS",
     "FAR_PASSAGES_REVISION",
+    "joins_distant_parts",
     "judge_second_selection",
     "largest_gap",
     "lie_far_apart",
@@ -58,6 +62,20 @@ def largest_gap(selection: CardSelection, numbered: NumberedSnapshot) -> int:
 def lie_far_apart(selection: CardSelection, numbered: NumberedSnapshot) -> bool:
     """Whether some gap between `selection`'s passages is over :data:`FAR_APART_CHARACTERS`."""
     return largest_gap(selection, numbered) > FAR_APART_CHARACTERS
+
+
+def joins_distant_parts(chosen: CardSelection, cut: CardSelection, numbered: NumberedSnapshot) -> bool:
+    """Whether a passage of `cut`, which a card is made of, holds a far gap between two passages of `chosen`.
+
+    `chosen` is the answer before its passages were joined. A gap that a later step cut off, so that nothing
+    on one side of it is left, does not count. A long passage the model named as one has no gap (v1-e42-t22).
+    """
+    held = [numbered.passage_range(passage) for passage in cut.passages]
+    return any(
+        gap_end - gap_start > FAR_APART_CHARACTERS
+        and any(start < gap_start and gap_end < end for start, end in held)
+        for gap_start, gap_end in _gaps(chosen, numbered)
+    )
 
 
 def judge_second_selection(

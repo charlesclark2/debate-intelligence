@@ -8,13 +8,15 @@ from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.page_words import (
     cite_check_words,
     every_word_underlined_words,
+    joined_card_words,
     long_card_words,
     missing_text_words,
     progress_words,
     what_deleting_leaves,
     where_the_text_goes,
 )
-from debate_core.application.cut_jobs.record import CutStage, CutState
+from debate_core.application.cut_jobs.record import CutStage, CutState, kept_back
+from debate_core.application.tub.identity import Role
 from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
 
@@ -142,6 +144,46 @@ def test_the_cut_page_warns_of_a_card_with_every_word_underlined_and_of_no_other
         "read, and take the underline off the rest, before you use this card in a round."
     )
     assert (every_word_underlined_words(False), every_word_underlined_words(None)) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("role", "joins", "said"),
+    [
+        (
+            Role.STUDENT,
+            True,
+            (
+                "This card joins two parts of the article that are far apart, with everything between them, "
+                "so it can't be copied or downloaded. Cut it again and ask for one claim.",
+                "This cut doesn't count as one of your cuts for the day.",
+            ),
+        ),
+        (
+            Role.STUDENT,
+            None,
+            (
+                "This site can't tell whether this card joins two distant parts of the article, so it can't "
+                "be copied or downloaded. Cut it again.",
+            ),
+        ),
+        (Role.STUDENT, False, ()),
+        (
+            Role.COACH,
+            True,
+            (
+                "This card joins two parts of the article that are far apart, with everything between them. "
+                "Cut it again and ask for one claim.",
+            ),
+        ),
+        (Role.COACH, None, ()),
+        (Role.COACH, False, ()),
+    ],
+)
+def test_the_cut_page_says_in_the_coachs_words_that_a_card_joins_two_distant_parts(
+    role: Role, joins: bool | None, said: tuple[str, ...]
+) -> None:
+    """Approved on 2026-12-27 (`v1-e42-t22`). None is a record that does not say."""
+    assert joined_card_words(joins, kept_back(joins, role)) == said
 
 
 def test_the_cut_page_warns_of_a_card_over_750_words_with_the_cards_own_count() -> None:

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ piece.heading }} · {{ bundle.caselist }} positions by school · Team evidence search{% endblock %}
+{% block title %}{{ piece.heading }}{% if piece.place %}, {{ piece.place }}{% endif %} · {{ bundle.caselist }} positions by school · Team evidence search{% endblock %}
 {% block main %}
 <nav class="back-link" aria-label="Back"><a href="/landscape/{{ bundle.caselist }}/schools">{{ view.title or "Positions by school" }}</a></nav>
 <h1>{% if piece.kind is not none %}<code>{{ piece.heading }}</code>{% else %}{{ piece.heading }}{% endif %}</h1>

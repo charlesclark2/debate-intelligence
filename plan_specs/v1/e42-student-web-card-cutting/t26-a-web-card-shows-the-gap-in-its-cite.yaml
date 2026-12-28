@@ -1,0 +1,197 @@
+# TASK v1-e42-t26-a-web-card-shows-the-gap-in-its-cite - A web card whose cite has a gap reaches the student, with the gap marked
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A web card whose cite has a gap reaches the student, with the gap marked"
+spec:
+  # Filed by the PM, 2026-12-28, from the coach's decision and approval that day. No further proposal.
+  description: >-
+    **The coach's decision, 2026-12-28.** Today a web cut gives no card when any required part
+    of the cite can't be confirmed, even when every word of the card matches its article. The
+    coach chose that day that the student gets such a card, with the gap marked. The student
+    fills in the part from the article, and the coach can see which cards had gaps. Prod has
+    this before the first student is granted cutting (v1-e42-t06).
+    **The words are approved.** The coach approved every new sentence in quotation marks below
+    on 2026-12-28, and how it works with them. They are used exactly. The warning names
+    whichever parts are missing.
+    **(1) What can be a gap.** The author, the title, the publication and the date, one or
+    several. The link can't: it must be confirmed, because it is how the student finds the rest,
+    and without it the cut ends as today. The check of the card's words does not change. If any
+    word fails it, there is no card. The card stays UNVERIFIED in its manifest, with its
+    reasons, and nothing calls it verified.
+    **(2) The value is never shown.** A page may state nothing for a part, or state something
+    the reader does not trust: a guess, a date in a form it refuses, a site's account name. The
+    student and the coach see the same words in both cases, and no value and no hint. A wrong
+    date offered as a hint is likely to be typed in. This holds for the page, its table, its
+    title and status, the copied text and the Word file. The record keeps the names of the gaps
+    and no value.
+    **(3) The mark stands in the cite itself,** so it travels with the card: "[ADD AUTHOR]",
+    "[ADD TITLE]", "[ADD PUBLICATION]" and "[ADD DATE]" where the part goes in the full cite.
+    The short cite reads "[ADD AUTHOR] 26" or "Lin [ADD YEAR]". Today it would put the
+    publication's name in the author's place, and "ND" for the year, which says that the article
+    has no date. The page, Copy card and the Word file show the same cite. The Word file has
+    these marks in place of the exporter's banner and its "unverified" marks.
+    **(4) The page.** Its first line, on a card with a gap only: "An AI model chose this passage
+    and wrote the tag. The card's words were checked against the article. The cite is not
+    finished, and the rest of it may be wrong, so check all of it before you use this card."
+    Under the cite, for two or more parts: "This site could not confirm the author and the date,
+    so the cite says [ADD AUTHOR] and [ADD DATE]. Open the article, find them there, and type
+    them in where the marks are. Don't guess. If you can't find one, ask your coach." For one
+    part: "This site could not confirm the date, so the cite says [ADD DATE]. Open the article,
+    find it there, and type it in where the mark is. Don't guess. If you can't find it, ask your
+    coach." When the date is a gap, it adds: "Put the year where it says [ADD YEAR]." In the
+    table of the article, that part's row says: "Not confirmed. Look for it in the article." In
+    the student's list: "Card ready, cite not finished".
+    **(5) The coach's view.** The list and the page of v1-e42-t23 say, with the parts named:
+    "Cite gap: the author, the date. The student was told to add what is missing." The coach
+    sees the marked cite the student saw. The site can't show whether the student filled it in,
+    and the guide says so.
+    **(6) Which card a cut gives.** A confirmed card still wins. A cut from a sentence goes on
+    to its other articles as today, and gives the first card with a gap only when none is
+    confirmed. If a limit, the clock or the off switch then stops the cut, the student gets the
+    card with the gap and not the message for the stop. A card with a gap ends the job as done.
+    It counts as one of the day's cuts, and its money counts as today. It can be copied and
+    downloaded, and each is in the audit as today.
+    **(7) Other rules that meet this one.** A joined card (v1-e42-t22) can't be saved by a
+    student, with a gap or not. Its page shows the joined warning and leaves out the sentence on
+    typing the parts in. Author credentials are recorded when found and never required, so they
+    are no gap. They show as today, and are left out when the author is a gap. The words of
+    v1-e42-t19 for a cite that can't be confirmed stay, for a link that can't be and for older
+    records. A page that names only a site account (v1-e09-t64) gives a card with "[ADD
+    AUTHOR]".
+    **(8) Two sides that change apart.** The tub is deployed before the worker. A new tub opens
+    an older record as today. The session says what an older tub does with a new record, and
+    shows by test that it never shows such a card as finished.
+    **(9) The rules that change.** ADR-0021 (6) says that only a VERIFIED card can be copied or
+    downloaded, and gets a dated line with this exception. ADR-0006 gets one too: such a card is
+    never presented as finished, because its cite and its page say that it isn't. The data-use
+    policy's gate asks that a card's words were checked, and that stays true. Its next version
+    after 1.30 adds: "A card can also be copied or downloaded when its words were checked
+    against the article but the site could not confirm its author, title, publication or date.
+    Its cite then has a mark in place of that part, and its page tells the student to add the
+    part from the article. The site never shows the student the value it could not confirm." It
+    holds in an environment from the day this task is live there. The policy, the guides and the
+    ADRs change in this task's own pull request. The session looks for every other line that
+    promises a confirmed cite and lists each one.
+    **What doesn't change.** The command line and its files. How a cite is read: reading more of
+    them right is v1-e09-t72, and each one it adds is a gap fewer.
+    **When.** After v1-e42-t22 and v1-e42-t23, never beside either, or beside v1-e42-t18,
+    v1-e42-t21, v1-e42-t24 or v1-e42-t25: all change the same record, service or pages. The next
+    deploy to dev waits for it, so that one deploy covers all three.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/adr
+      - docs/guides
+      - docs/policies
+      - docs/runbooks
+      - docs/README.md
+    forbidden:
+      - "An approved word changed without the coach"
+      - "A value that could not be confirmed shown, hinted at or logged, also on the coach's page"
+      - "A card with a gap called verified or finished anywhere"
+      - "A card given when any of its words failed the check, or when its link can't be confirmed"
+      - "A student given a joined card to copy or download"
+      - "A change to how a cite is read or verified, or to what the command line prints or writes"
+      - "A page, guide or policy that says this before the code that does it is merged"
+      - "A real article, author, link or card in a test, a fixture, the report or a log"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t23-the-coach-sees-every-students-web-cut
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The pages, the copied text, the Word file, the coach's view and the policy carry the
+        approved words exactly, by test where code writes them.
+    - id: ac2
+      description: >-
+        A cut whose only fault is one or more of the author, title, publication and date ends as
+        done with the card, marked in the page's cite, the copied text and the Word file, for
+        each part alone and for all four, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A value that could not be confirmed is in none of the page, its table, the status, the
+        copied text, the Word file, the coach's page, the job's record or a log, for a missing
+        value, a guess, a refused date and an account's name, by tests shown failing first.
+    - id: ac4
+      description: >-
+        A card with a word that fails its check, or with a link that can't be confirmed, gives
+        no card, as today. A confirmed card from a later article is given in place of one with a
+        gap, and a stop after a card with a gap gives that card, by test.
+    - id: ac5
+      description: >-
+        A student's joined card with a gap can't be copied or downloaded. A confirmed card's
+        page, copy and file are the same by a character, and so is every file the command line
+        writes, by test.
+    - id: ac6
+      description: >-
+        The coach's list and page name the gaps, and an older record opens as before, by test.
+    - id: ac7
+      description: >-
+        ADR-0006, ADR-0021, the policy and the guides carry the approved words, in the same pull
+        request as the code.
+    - id: ac8
+      description: >-
+        The coach has seen the page of a card with a gap, its Word file and the coach's view,
+        made from made-up cards, before the merge (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t26-a-web-card-shows-the-gap-in-its-cite-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    When only a part of the cite can't be confirmed, a web cut gives the card with a mark in
+    that part's place for the student to fill in from the article, and the coach sees which
+    cards had gaps.
+  goalRef:
+    name: v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
+  graph:
+    nodes:
+      - id: a-cites-gap-is-marked
+        kind: Task
+        name: A web card's cite gap is marked
+        description: >-
+          When only a part of the cite can't be confirmed, a web cut gives the card with a mark
+          in that part's place for the student to fill in from the article, and the coach sees
+          which cards had gaps.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: A web card's cite gap is marked checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_workers/tests, packages/debate_api/tests, -k, cut]
+status:
+  phase: Pending

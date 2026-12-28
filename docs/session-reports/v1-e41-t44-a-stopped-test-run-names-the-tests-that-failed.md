@@ -146,9 +146,19 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete, at 9ac2a5a. All three criteria pass.
+
+Checked by the PM, joined with dev on 2026-12-28:
+
+* The tests of `hard_stop.py`, `affected_tests.py` and the parts, the CI workflow's tests and the specs, docs and architecture tests pass (1,104). The rest is CI's: this branch selects the whole suite, so every check must be green.
+* **The bundle test passes in the PM's container**, whose SQLite wipes deleted data. It failed there before this change, on dev and on every branch.
+* **Five faults planted, all caught:** the variable left in the environment, uncollectable files left out, names not written at once, names read after the stop, and "no test had failed" said of a command that is not pytest.
+
+**The four choices, ruled: all stay.** Names on a signal too, because the summary is lost in the same way. Names read before the stop, so that a test the stop itself broke is not blamed. Uncollectable files named, because otherwise a run could claim that nothing had failed. No line about tests for a command that is not pytest, because the script cannot know.
+
+The line in `tests/README.md` that counts one plugin goes into the next PM batch.

@@ -65,15 +65,15 @@ def lie_far_apart(selection: CardSelection, numbered: NumberedSnapshot) -> bool:
 
 
 def joins_distant_parts(chosen: CardSelection, cut: CardSelection, numbered: NumberedSnapshot) -> bool:
-    """Whether `cut`, the one passage a card is made of, holds a far gap between two passages of `chosen`.
+    """Whether a passage of `cut`, which a card is made of, holds a far gap between two passages of `chosen`.
 
     `chosen` is the answer before its passages were joined. A gap that a later step cut off, so that nothing
     on one side of it is left, does not count. A long passage the model named as one has no gap (v1-e42-t22).
     """
-    (passage,) = cut.passages
-    start, end = numbered.passage_range(passage)
+    held = [numbered.passage_range(passage) for passage in cut.passages]
     return any(
-        gap_end - gap_start > FAR_APART_CHARACTERS and start < gap_start and gap_end < end
+        gap_end - gap_start > FAR_APART_CHARACTERS
+        and any(start < gap_start and gap_end < end for start, end in held)
         for gap_start, gap_end in _gaps(chosen, numbered)
     )
 

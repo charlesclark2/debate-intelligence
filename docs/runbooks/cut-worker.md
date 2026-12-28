@@ -1520,7 +1520,7 @@ with `v1-e42-t26` needs no new image, and there is nothing to apply.
   again, never as filled in, and says that the cite is not finished. But it has no fields, and both buttons, so a card can be copied or
   downloaded with its marks. A tub from before `v1-e42-t26` says that no card was cut. Nothing is lost: the answers are there again when
   the newer tub is. **Never roll the tub back alone while cutting is on.**
-- **"The card can't be opened right now" on a download alone.** The tub changes the cite inside the file the worker wrote. When that file
+- **"Your card can't be opened right now" on a download alone.** The tub changes the cite inside the file the worker wrote. When that file
   is not one card with the marks its record names, it gives nothing, records nothing, and logs `the Word file of cut job ... could not
   be finished`. The line has the job's id and no word of the card. Tell the maintainer.
 

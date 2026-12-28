@@ -602,3 +602,40 @@ data types as one, are dropped too.
 
 `cite.choose` stays at 1.1.0. No request changed for the 43 cards, so nothing was recorded again. Replayed, the golden cards score 0.856 and the second set
 0.931 as before, with integrity 0.
+
+## What a web page prints about itself (`v1-e09-t72`)
+
+**The "By ..." line, the linked names and the date under an article's title can now confirm a cite by themselves.** Before, only what a page states for
+machines could. The rules, ruled on by the PM on 2026-12-28:
+
+* **The author line verifies** when the page's metadata names nobody else, no second name stands with it, nothing says somebody else wrote the
+  article, and the line belongs to no other article. A firm's name is no person's. `retrieval/author_line.py` is the rule.
+* **Names in links under the title verify** when the links lead to the writers' own pages on the site. In a folder that may hold anybody,
+  every name also needs a role under it, and may stand nowhere in the article's text. `retrieval/linked_names.py` is the rule.
+* **A longer list of authors wins** when it holds everyone the metadata names, so a co-author is no longer left out.
+* **A day printed beside the title verifies** when it reads one way and nothing else on the page or in its address disagrees. **When two dates
+  disagree, nothing is verified.** `retrieval/printed_date.py` is the rule.
+* **A month or a year is shown as one.** The day on which a cite is made no longer fills in for a missing day, and an upload folder's month counts
+  only when the page prints its year.
+* **The site's name after a title is the publication** when the page's header or copyright line gives it too, and otherwise a marked guess.
+* **An address loses its page marker** ("#webpage"), and "A B and C D" in a PDF's properties is two authors.
+
+| Every required field verified, before the model step | Before | After |
+|---|---|---|
+| Stored dev web pages | 146 of 213 | 158 |
+| Stored dev PDFs | 3 of 38 | 3 |
+| Golden cards, web pages | 20 of 27 | 22 |
+| Golden cards, PDFs | 0 of 3 | 0 |
+| Second set | 12 of 13 | 12 |
+
+Every newly verified field was checked by hand against its page, and none is wrong. **The rules were written while looking at these pages,** so the
+counts say what they do here and not how often they are right elsewhere. Four limits are known:
+
+* A firm whose name looks like a person's, and that is not on the list, passes for one.
+* Another article's entry under the title is not seen when its link has fewer than four words.
+* A plain digit after a name, as a footnote mark, leaves the name unread.
+* A date Crossref deposits is not compared with the printed one.
+
+`cite.choose` stays at 1.1.0. No request changed for the 43 cards, so nothing was recorded again. Replayed, the golden cards score **0.877, against 0.856**. All of the
+gain is in the publication, 0.733 to 0.833. The second set stays at 0.931, and integrity is 0 on both. The report is
+`tests/evals/baselines/cites/cite.choose-1.1.0-what-a-page-prints__all.json`.

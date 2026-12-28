@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t72-a-cite-reads-what-the-source-says-about-itself.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t72-a-cite-reads-what-the-source-says-about-itself.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t72-a-cite-reads-what-the-source-says-about-itself` |
-| Session status | PARTIAL: a proposal that waits for the PM's ruling |
+| Session status | COMPLETE: the first piece, as ruled on 2026-12-28 |
 
 ## The PM's ruling, 2026-12-28
 
@@ -77,25 +77,117 @@ author missing. A condition that loses a right author or date is listed for the 
 
 ## Summary
 
-This is a proposal. No code and no prompt changed, and nothing was recorded. The task waits for the PM's ruling on the
-14 questions at the end.
+The first piece is built: the rules that read what a web page prints about itself. **By the built code, web pages with all four
+fields verified go from 146 to 158 of 213 stored dev sources, and from 20 to 22 of 27 golden cards.** The second set stays at 12 of
+13. No field is newly verified and wrong, and no right value is lost. No request to `cite.choose` changes, no prompt changed,
+and nothing was recorded.
 
-**Most of the gain needs no model call.** By replay, reading the author line, linked bylines and the date a page prints
-takes web pages with all four fields verified from 146 to 160 of 213 stored dev sources, and from 20 to 23 of the 27 web
-pages among the 30 golden cards. The second set is already 11 of 11. These rules are code, so they help the web and the
-command line alike, and no `cite.choose` request changes.
+**You expected 160 and 23.** Condition a1 stops one dev page and one golden card, whose metadata names a group of unexplained
+letters. The third page no longer verifies because its verified author was wrong.
 
-**The rule that helps most web pages is one the spec does not list.** The line "By ..." under a title never verifies an author. When the
-metadata names nobody, it is even read and then thrown away. Letting it count makes six dev sources fully verified: two whose
-line is thrown away today, and four whose line is used but left unverified. The next best web rule, the printed date, adds five.
+Replayed at no cost, the golden cards score **0.877, against 0.856**, and the second set 0.931 as before. Integrity is 0 on both.
 
-**PDFs are the worst group: 3 of 38 verify, all three from arXiv.** Nine of the other 35 open with a cover sheet that states
-all four fields. That way needs nothing from outside the file.
+**Please look first at** "Right values a condition stopped" and "Two new finds". Both finds are golden cards that verify a wrong or a
+missing author today. Fixing either changes that card's request, so I left them.
 
-**Please look first at** question 1 (may the author line verify), question 4 (two dates) and "Wrong values that are
-verified today", which lists faults outside this task's parts.
+## What was built, and the counts
 
-## Proposal
+The built code ran on the 253 dev snapshots and the 43 cards, offline, before the model step. "Before" is the branch's first commit.
+
+| All four fields verified | Before | Expected | Built |
+|---|---|---|---|
+| Dev web pages | 146 of 213 | 160 | **158** |
+| Dev PDFs | 3 of 38 | 3 | 3 |
+| Golden cards, web pages | 20 of 27 | 23 | **22** |
+| Golden cards, PDFs | 0 of 3 | 0 | 0 |
+| Second set | 12 of 13 | 12 | 12 |
+| Requests to `cite.choose` that change, of the 43 cards | – | 0 | **0** |
+
+**Newly verified in all four fields (13 snapshots, 12 articles):** 01M7V43X0F3ZX2ABNWV5QEM9NJ, 01M7VXJV45939VENKNPZTE678K,
+01M7VXKTWH0XGQA022P6TX2BWX, 01MA6JE1QZVVKPMYCKCP4VWHAE, 01MA6JJZ5W003Z8VSYT5X7P0NB, 01MA7GAFV4ZRZ1FTWD4MYZXJ3S (two snapshots),
+01MADYNYCQAN4CPFDRMWBXS5Q4, 01MAGYDG2R7F9NXAM4Z32QM3WG, 01MAGZ6ZR98T1SEZFRBNQ40VJ8, 01MAGZE3M95KWCQ8CX8T1P19MY,
+01MATAETMVCPCC6GB1QPEZZJB5 and 01MAWH3S4Q4VK065ZZXM87STB1. Cards: ld-006 and ld-017.
+
+### What each rule adds
+
+| Rule | A field newly verified on |
+|---|---|
+| A, the author line | 01M7V43X0F3ZX2ABNWV5QEM9NJ (ld-006), 01M7VXJV45939VENKNPZTE678K (ld-017), 01M7VXKTWH0XGQA022P6TX2BWX, 01MADYNYCQAN4CPFDRMWBXS5Q4, 01MATAETMVCPCC6GB1QPEZZJB5, 01MADYW6ESJWR6JF36E6H9RT6D |
+| B, names in links | 01M9YJNJ2DB10H1MKCM3V04V11, 01MA6JE1QZVVKPMYCKCP4VWHAE, 01MA6JJZ5W003Z8VSYT5X7P0NB, 01MAT07GBTVTN25CRKFHC9B35Y, 01MAWH3S4Q4VK065ZZXM87STB1 |
+| C, co-authors | The longer list on 01MA7GAFV4ZRZ1FTWD4MYZXJ3S (two snapshots), 01MAGZ6ZR98T1SEZFRBNQ40VJ8 and 01MATA4E12WV76HNK1TGFE970J. One string split in two on 01MADY03F0E2RN3HC8S11FWVA1 |
+| D, printed dates | 01MA6JJZ5W003Z8VSYT5X7P0NB, 01MA7GAFV4ZRZ1FTWD4MYZXJ3S (two snapshots), 01MAGYDG2R7F9NXAM4Z32QM3WG, 01MAGZ6ZR98T1SEZFRBNQ40VJ8, 01MAGZE3M95KWCQ8CX8T1P19MY, 01MAR5KZT7F0NKFFT23VYYERM6, 01MA370S5D08M5ZCKZYAWWC019 |
+| Part 7, the site's name | 01MAT071Z7NW2094P5EQJBSPYW. As marked guesses: 01M7VXJ6ZK50QYCRWQPNFH6X6Q (ld-013), 01M8ATMWSN8ZT8318811HWY47W (pf-035), 01M8ATMZXPVK3P098W96ZMDFXK, 01MADYW6ESJWR6JF36E6H9RT6D, 01MADZ4P5ND2J2QHRPDNR31YNQ |
+
+01MA370S5D08M5ZCKZYAWWC019 is the page that offers several links for one DOI. The day is the work's own. Its author and title are still the link
+service's, a row of your table that this piece does not take, and its cite is not fully verified.
+
+### Right values a condition stopped
+
+I loosened none of these.
+
+| Source | The prototype verified | What stops it |
+|---|---|---|
+| 01M7V467T0X8W9DTY477FYQ39D | The author | a1: the metadata's author is a few letters that nothing on the page explains |
+| policy-002 | The author | a1: the same |
+| 01M8ATMZXPVK3P098W96ZMDFXK, 01MADZ4P5ND2J2QHRPDNR31YNQ | The author | a4: the site's menu links to its book reviews. The condition reads the whole page, as ruled |
+| 01MAT9S0R87RKPSQH3EXAFQ3CX | The author | a2: two "By" lines, the first "by" the site's account |
+
+The names are still used, marked. No date the prototype verified is lost.
+
+**For your ruling, if you want a4's two back:** count only a book review heading or link in the article's own column. I have not tried it.
+
+### When two dates disagree
+
+* **The printed day is now shown, marked,** on 01MAGYHCNZJ02J1E28SMRKM77Z, 01MAGYHXPD7BTMQ1SMMFY9AQRQ and
+  01MAWH3VRMH9NQ64XSCPQR0MQ6. Before, the cite had the wrong day.
+* **The machine's day stays, marked,** on 01MAT071Z7NW2094P5EQJBSPYW, whose printed day is its last update.
+* **Four stay verified and right:** the ones in the proposal's last row, with an issue's month or a submission day beside the publication day.
+* **A printed day against a verified one:** on about 93 pages with both, they agree on every one.
+
+### Months, years and upload folders
+
+* **A tag's year or month replaces a later guess,** marked: 01MA3724C4G7K6EMXFNE4B0HJP, 01MA37790ZJTF94S22J1HBYWBH,
+  01MA377M7M4WRRMGS3BKASGGZ8, 01MAGZ3WQ6DB0EY03AE4RR5PYT and 01MAGZ2YQ4DG0K4NV1DM7S5JSE.
+* **Today's day is gone** from the six sources of part 11, in what `cite.choose` is offered too. On 01MAT07GBTVTN25CRKFHC9B35Y a day that
+  reads two ways gives way to its month.
+
+### The five rows of wrong values
+
+| Source | Now |
+|---|---|
+| 01MADYJ6A85H3681V6VW343XZK | The two writers it prints, marked |
+| 01MASYJ259TBDS668Z9ENGT9XH | The two writers it prints, verified |
+| 01MAT07847390EQ94WK181K7PN | The guest writer, verified |
+| 01M7VXJV45939VENKNPZTE678K (ld-017) | The page's own English statement of its publication |
+| 01M7VXKTWH0XGQA022P6TX2BWX | The dash is off the publication, so its name comes off the title |
+
+The same rules also corrected 01M7V43C17K69YTYVZ9XEDXFCJ, a second "staff reporter", and took a trailing bar off the publication of
+01MAT9QZKMBFB3KTA2A7TYVZB3, 01MAT9S0R87RKPSQH3EXAFQ3CX and 01MATAG1HT7DFN7F572M2868P4. 01MA3A916MYBG96VD147VGW5ZK, the commission, lists its members, marked, as you ruled.
+
+### Checked by hand
+
+I read every newly verified field against its page's own lines. **None is wrong.** Two verified authors are gone: 01MA3A916MYBG96VD147VGW5ZK, named in the proposal, and
+01MADYJ6A85H3681V6VW343XZK, which was wrong.
+
+### Two new finds
+
+Both are verified and wrong today, both were so before this task, and neither is in the proposal's table.
+
+| Card | What is wrong | Why I left it |
+|---|---|---|
+| pf-024 (01M8ATKK1SN2QFC9R7YW970R26) | The metadata's author is verified. The page prints another writer, with no space after "By", so no rule reads the line | Reading it changes the card's request |
+| pf-027 (01M8ATKYFZC1DQ6EMJPGCH8ZYK) | The structured data names one writer and the page's tags name two. **The cite is fully verified with an author missing** | The same |
+
+Each needs one recording by the operator, about a cent by the estimate in the proposal.
+
+### What can still go wrong
+
+* A firm that is not on a6's list, and whose name looks like a person's, passes for one.
+* Another article's entry under the title is not seen when its link has fewer than four words (part 10).
+* A plain digit after a name, as a footnote mark, leaves the whole line unread.
+* A date from Crossref is not compared with the printed day, and a verified date for machines is not compared with the address.
+
+## Proposal (as it stood at 68829de)
 
 ### How it was measured
 
@@ -455,44 +547,73 @@ condition 4 leaves the author unread.
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-cite-reads-what-the-source-says-about` | NOT STARTED | It needs the PM's ruling on this proposal |
+| `a-cite-reads-what-the-source-says-about` | DONE | The authors are complete by themselves at 7186f6e, so that commit can merge alone |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1 | NOT RUN | The proposal answers parts 2 to 12 with counts by id. Open: the PM's ruling, and the kinds of failure in the coach's own cuts, which nothing recorded |
-| ac2 | NOT RUN | No code before the ruling |
-| ac3 | NOT RUN | No code before the ruling |
-| ac4 | NOT RUN | No code before the ruling |
-| ac5 | NOT RUN | No code before the ruling. The counts above come from prototypes |
-| ac6 | NOT RUN | No code before the ruling |
-| Node: cite fields from the source checks pass | NOT RUN | No code or test changed |
+| ac1 | PASS | The proposal below the counts, ruled on 2026-12-28 |
+| ac3 | PASS | `test_dates_a_page_prints.py` → 88 passed. The tables on folders, tags and months failed before the code |
+| ac5 | PASS | The counts above, by replay: 0 newly wrong, 0 right values lost, 0 of 43 requests changed. `run_cite_eval.py --model-mode replay` → golden 0.877, second set 0.931, integrity 0 |
+| ac6 | PASS | `test_an_address_and_a_sites_name.py` and `test_page_metadata_readers.py` → 15 and 30 passed. Red first: the address and three PDF cases |
+| ac7 | PASS | `test_authors_a_page_prints.py` → 123 passed. Red first: 78 failed, 46 passed |
+| ac8 | PASS | `test_dates_a_page_prints.py`, each condition of D alone. Red first: 42 failed, 37 passed |
+| ac9 | PASS | `test_an_address_and_a_sites_name.py`, and the wrong values in `test_authors_a_page_prints.py`. Red first: 8 failed for the address and the site's name |
+| Node: cite fields from the source checks pass | PASS | `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "cite or citation or pdf_metadata"` → 1,713 passed, 2 expected failures, 19 s |
+
+ac2 and ac4 moved to later tasks with their parts.
+
+**Each condition was also broken on purpose:** 38 changes to the code, one at a time. 35 were caught at once. Three were not, so I changed those
+test pages, and now all 38 are caught, each by an assertion and none by a crash. The address-month rule came after that run and has only its own red run.
+
+**Other checks:** the affected set, once (`scripts/affected_tests.py --run --slow`) → 11,111 passed in 472 s and 59 slow tests passed in 64 s, at the last change of code. After it only
+two module docstrings were refilled, and the four test files above passed again. `ruff check`, `ruff format --check`, `pyright` on the whole project (0 errors), `lint-imports` (24
+kept, 0 broken), `scripts/validate_specs.py`, `scripts/check_links.py`, `scripts/check_thin_handlers.py` and
+`scripts/check_command_blocks.py --base origin/dev` all pass.
+
+**Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. No file in either changed.
 
 ## Files changed
 
-* `docs/session-reports/`: this report. Nothing else.
+* `packages/debate_core/src/debate_core/retrieval/`: new `linked_names.py`, `printed_date.py` and `stated_dates.py`; `author_line.py`,
+  `author_place.py`, `person_names.py`, `citation_harvest.py`, `own_publication.py`, `json_ld.py`, `page_title.py`, `own_column.py`
+  and `author_notes.py`.
+* `packages/debate_core/src/debate_core/application/`: new `printed_dates.py`; `citation_service.py` and `credited_authors.py`. Only
+  imports in `cite_choice.py` and `author_sources.py`.
+* `packages/debate_core/src/debate_core/integrations/`: `html_extractor.py` and `pdf_extractor.py`.
+* Tests and `tests/fixtures/citation/printed_page.py`, which writes the made-up pages.
+* `docs/data/cite-accuracy.md`, a new baseline report in `tests/evals/baselines/cites/`, this task's spec and this report.
+
+`format_cite`, the short cite, the renderers and `cut_jobs` are unchanged.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 27 tests in 3 new files, most of them tables (226 cases), and 5 cases in `test_page_metadata_readers.py` | 0 | About 2 |
 
-No test ran, since only this report changed. On the report, `scripts/validate_specs.py`, `scripts/check_links.py` and
-`scripts/check_command_blocks.py --base origin/dev` all ended in OK.
+Two tests, in `test_credited_authors.py` and `test_an_account_is_not_an_author.py`, now expect a verified author. They stated the part of
+`v1-e09-t59`'s ruling that this one replaces.
 
 ## Deviations from the spec
 
-* **ac1 asks for the kinds of failure "as the operator read them".** I counted them from the recordings on this Mac, as the PM's instructions for
-  this session say. The coach's own cuts recorded no kind, so there is nothing for the operator to read.
-* **Part 11 names three sources.** There are six.
+* **ac3 is reworded to what the proposal says.** My first wording asked the page to print the month of an upload folder, and of any tag.
+  The ruling asks for the folder's year. A month that a tag states is kept, marked, by part 11.
+* **Condition a4 reads the whole page,** menus too. That is the ruling's text, and it costs two right authors.
+* **Condition d2 is checked for a printed day only.** A date the page states for machines, verified as before, is not compared with the address.
 
 ## Decisions and assumptions
 
-* I matched the coach's cards to stored sources by the spec's description alone, and say so where it matters.
-* The prototypes are outside the repository. Every rule must be counted again when it is built.
-* Checks by eye are marked as such: what each PDF's first page states, and which years are right.
+* **Unexplained letters are somebody else.** a1 lists nobody, an organization, an account, the site or the same people. A few letters are none
+  of these, so the line stays marked.
+* **A link that shares or saves the article is no other article:** a preferred-source or meeting button, "available in" another language, or
+  "download". One right date was lost to such a link until then.
+* **"/" inside a name makes it no person's name.** So a PDF's "name/institution" stays whole, as part 6 says. Part 10's piece can split it.
+* **A paper's HTML copy on arXiv never verifies by its printed day,** which is the day it was built.
+* **01MATA4E12WV76HNK1TGFE970J** is an interview whose page names both people as authors. The cite now has both, as the page states. How an interview is credited is
+  `v1-e09-t80`'s question.
+* **Held-out cards:** the replay prints one total line for them with the others. I opened no label, answer or single card's score.
 
 ## Operator follow-ups
 
@@ -500,8 +621,12 @@ None.
 
 ## Follow-up work
 
-* The table "Wrong values that are verified today".
-* The web worker does not read an arXiv paper's abstract page (question 13).
+* The two new finds, pf-024 and pf-027, each with a recording.
+* Smaller oddities, all from before this task and none looked into: a login shown as the author on 01M7V45NY819PNJTJ60Y8KAAQN and 01M7VXMD24G531XR48SZHWE3EN, a first name alone on
+  01MADXVAXCXYNSVRCW3PTSXMSZ, and an agency as the author where the page prints a writer on 01MASYJ7G3WZYAWKXZYBSSKCVJ.
+* The later pieces, for the PM to file: PDFs (part 2 and half of part 3), `cite.choose`'s failures (part 5), two outlets and part 10, and arXiv
+  abstract pages on the web (question 13).
+* The proposal's rows this piece does not take: 01MA370S5D08M5ZCKZYAWWC019, and 01M8ATJC5DD6BV3YMD92PQ1PJ1 with pf-021.
 
 ## PM review
 

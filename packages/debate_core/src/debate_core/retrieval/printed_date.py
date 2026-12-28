@@ -4,20 +4,16 @@ Some pages state no publication date a machine can read, or state one in a form 
 the day under the title for everybody. :func:`read_printed_day` reads that line. The PM ruled on 2026-12-28
 that it may verify a date by itself, when all of these hold:
 
-1. It stands in the page's own column, at most two lines above the title or ten below it, before the article's
-   text,
-   and belongs to no other article's entry.
-2. Its line holds one whole day, the month in words or as year-month-day. Besides it there may be a weekday, a
-   time, a
-   reading time, a label such as "Published", or "By" and the authors.
-3. Neither its line nor the one before says that the day is another one (:data:`_ANOTHER_DAY`), or the day of
-   a
-   hearing or a talk (:data:`_ANOTHER_EVENT`), and the page is not typed as an event.
+1. It stands in the page's own column, at most two lines above the title or ten below it, before the
+   article's text, and belongs to no other article's entry.
+2. Its line holds one whole day, the month in words or as year-month-day. Besides it there may be a weekday,
+   a time, a reading time, a label such as "Published", or "By" and the authors.
+3. Neither its line nor the one before says that the day is another one (:data:`_ANOTHER_DAY`), or the day
+   of a hearing or a talk (:data:`_ANOTHER_EVENT`), and the page is not typed as an event.
 4. No other such day is printed there.
 5. Nothing the page states as its publication disagrees, in either reading of a form that has two: a tag,
-   typed data,
-   the `<time>` element on the line itself, or a day, month or year in the page's own address. The day a
-   record was made is no such statement.
+   typed data, the `<time>` element on the line itself, or a day, month or year in the page's own address.
+   The day a record was made is no such statement.
 6. It is not the day of the page's stated last change, unless a statement of its publication names that day
    too.
 7. Above the title it is not the day the page was fetched, which some mastheads print; and nowhere is it a

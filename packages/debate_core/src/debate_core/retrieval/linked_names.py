@@ -9,13 +9,12 @@ story and a person the article is about look much the same, so all of these must
 2. Their line holds nothing else but "By", "and", commas and titles such as "Dr".
 3. Each link's text is a person's full name, and its address is on the same site and ends in the surname.
 4. The address has a writers' folder (:data:`_WRITERS`). A folder that may hold anybody (:data:`_ANYBODY`)
-   counts
-   under a "By" or "Authors" label. With no label it counts only when every name has an office on the next
-   line and none of them stands in the article's text outside an author's bio.
+   counts under a "By" or "Authors" label. With no label it counts only when every name has an office on the
+   next line and none of them stands in the article's text outside an author's bio.
 5. No name in the list lacks such a link, and the list does not end in "and".
 6. No surname is in the title or the first paragraphs, where a person the article is about would be.
-7. The line above is no other label ("Photos by", "Topics"), nothing says somebody else wrote the article, and
-   the names are no other article's
+7. The line above is no other label ("Photos by", "Topics"), nothing says somebody else wrote the article,
+   and the names are no other article's
    (:meth:`~debate_core.retrieval.author_place.AuthorPlaces.opens_anothers_entry`).
 
 What is left is a topic linked in a writers' folder, to somebody the article's opening never names.

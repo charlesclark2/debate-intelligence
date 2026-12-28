@@ -196,7 +196,7 @@ spec:
         part 7, and the five shapes of a wrong verified value the ruling names verify nothing
         wrong, by tests shown failing first.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -771,17 +771,18 @@ def _whole_sentences(settings: Settings, markup_version: str) -> bool:
 
 def _card_mark_again_version(settings: Settings, registry: PromptRegistry) -> str | None:
     """The card.mark_again version `cut` asks about a card with every word underlined: dev's
-    `models.card_mark_again_version`, or None, and no card is asked about again, as none is in prod, whose
-    settings refuse it (`v1-e09-t58`).
+    `models.card_mark_again_version` when it is set (`v1-e09-t58`), which prod's settings refuse; otherwise
+    the promoted version (`v1-e09-t68`). None, and then no card is asked about again.
 
     A version no prompt file registers is refused here, before anything is fetched or asked.
     """
+    from debate_core.application.card_selection import CARD_MARK_AGAIN_VERSION
     from debate_core.evidence.selection_contract import CARD_MARK_AGAIN_PROMPT_ID
     from debate_core.integrations.models.errors import UnknownPromptError
 
     configured = settings.models.card_mark_again_version
     if configured is None:
-        return None
+        return CARD_MARK_AGAIN_VERSION
     try:
         registry.get(CARD_MARK_AGAIN_PROMPT_ID, configured)
     except UnknownPromptError as error:

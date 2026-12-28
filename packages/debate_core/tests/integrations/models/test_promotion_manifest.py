@@ -19,6 +19,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from debate_core.application.card_selection import (
+    CARD_MARK_AGAIN_VERSION,
     CARD_MARKUP_VERSION,
     CARD_SELECT_TYPED_VERSION,
     CARD_SELECT_VERSION,
@@ -32,7 +33,11 @@ from debate_core.application.landscape_model_stage import (
 from debate_core.application.query_expansion import EXPAND_PROMPT_ID, EXPAND_PROMPT_VERSION
 from debate_core.application.structured_output import REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION
 from debate_core.domain.model_contracts import TaskClass
-from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_SELECT_PROMPT_ID
+from debate_core.evidence.selection_contract import (
+    CARD_MARK_AGAIN_PROMPT_ID,
+    CARD_MARKUP_PROMPT_ID,
+    CARD_SELECT_PROMPT_ID,
+)
 from debate_core.integrations.models.errors import PromptRegistryError
 from debate_core.integrations.models.promotion_manifest import PROMOTION_MANIFEST_PATH, PromotionManifest
 from debate_core.integrations.models.prompt_lock import LockedVersion, PromptLock
@@ -581,6 +586,11 @@ def test_every_call_site_sends_the_version_the_manifest_promotes(
 def test_the_typed_card_select_constant_is_the_manifest_s_typed_pin(committed: PromotionManifest) -> None:
     """None on both sides until a typed version is promoted (v1-e09-t34)."""
     assert committed.typed_version_of(CARD_SELECT_PROMPT_ID) == CARD_SELECT_TYPED_VERSION
+
+
+def test_the_second_question_s_constant_is_the_manifest_s_pin(committed: PromotionManifest) -> None:
+    """None on both sides until a report with the second question on passes the gate (v1-e09-t68)."""
+    assert committed.version_of(CARD_MARK_AGAIN_PROMPT_ID) == CARD_MARK_AGAIN_VERSION
 
 
 def test_every_prompt_the_manifest_pins_has_a_call_site_constant_tied_to_it(

@@ -39,7 +39,11 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
-from debate_core.evidence.selection_contract import CARD_SELECT_PROMPT_ID
+from debate_core.evidence.selection_contract import (
+    CARD_MARK_AGAIN_PROMPT_ID,
+    CARD_MARKUP_PROMPT_ID,
+    CARD_SELECT_PROMPT_ID,
+)
 
 # Imported here, before pytest-socket is armed: urllib3, through trafilatura, opens a socket to look for
 # IPv6 when it is first imported.
@@ -54,6 +58,21 @@ from debate_workers.configuration import CutWorkerConfiguration
 from debate_workers.container import CutWorker, WorkerSeams
 
 REPOSITORY_ROOT: Final = Path(__file__).resolve().parents[3]
+EVERY_WORD: Final[dict[str, Any]] = {
+    "spans": [
+        {
+            "paragraph": 2,
+            "first_sentence": 1,
+            "last_sentence": 2,
+            "first_word": None,
+            "last_word": None,
+            "style": "underline",
+            "purpose": None,
+        }
+    ],
+    "rationale": "All of it is the claim.",
+}
+"""A `card.markup` 2.x answer that underlines the news page's second paragraph whole."""
 OPENALEX_WORKS: Final = (
     REPOSITORY_ROOT
     / "packages"
@@ -127,6 +146,10 @@ class BedrockStandIn:
     """What every call raises in place of an answer."""
     selection: dict[str, Any] | None = None
     """What `card.select` is answered with, in place of the second paragraph whole."""
+    markup: dict[str, Any] | None = None
+    """What `card.markup` is answered with, in place of the first four words."""
+    marked_again: dict[str, Any] | None = None
+    """What `card.mark_again` is answered with. It has no answer of its own."""
     input_tokens: int = 1000
     output_tokens: int = 100
     profiles: list[str | None] = field(default_factory=list[str | None])
@@ -165,9 +188,12 @@ class _StandInRouter:
         )
         if self._stand_in.raises is not None:
             raise self._stand_in.raises
-        scripted = {CLAIM_PROMPT_ID: READING, CARD_SELECT_PROMPT_ID: self._stand_in.selection}.get(
-            prompt.prompt_id
-        )
+        scripted = {
+            CLAIM_PROMPT_ID: READING,
+            CARD_SELECT_PROMPT_ID: self._stand_in.selection,
+            CARD_MARKUP_PROMPT_ID: self._stand_in.markup,
+            CARD_MARK_AGAIN_PROMPT_ID: self._stand_in.marked_again,
+        }.get(prompt.prompt_id)
         if scripted is None:
             answered = await self._cards.generate_structured(task_class, prompt, schema, params)
         else:

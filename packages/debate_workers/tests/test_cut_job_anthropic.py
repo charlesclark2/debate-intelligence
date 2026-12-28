@@ -12,7 +12,6 @@ import logging
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
-from functools import partial
 from io import StringIO
 from pathlib import Path
 from typing import Any, Final
@@ -21,7 +20,7 @@ import httpx2
 import pytest
 from tests.fixtures.card.every_page_router import EVERY_PAGE_SELECTION
 
-from debate_core.application.card_selection import CardSelector
+from debate_core.application import card_selection
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJob, CutState
 from debate_core.application.cut_jobs.spending import RESERVED_MICROUSD, Tally, job_day
@@ -35,6 +34,7 @@ from .cut_worker_world import (
     ANTHROPIC_PARAMETER,
     API_DATA_GOV_PARAMETER,
     ENVIRONMENT,
+    EVERY_WORD,
     JOB_ID,
     NEWS_PAGE,
     OPENALEX_PARAMETER,
@@ -62,21 +62,6 @@ CALL_COST: Final = 3_000
 
 ONE_ARTICLE: Final = ["https://www.dailymeridian.example/robots.txt", NEWS_PAGE]
 """What is fetched when the first article a search finds is the only one tried."""
-
-EVERY_WORD: Final[dict[str, Any]] = {
-    "spans": [
-        {
-            "paragraph": 2,
-            "first_sentence": 1,
-            "last_sentence": 2,
-            "first_word": None,
-            "last_word": None,
-            "style": "underline",
-            "purpose": None,
-        }
-    ],
-    "rationale": "All of it is the claim.",
-}
 
 
 def files_routed(tmp_path: Path, routes: str = CARD_ROUTES, **replaced: tuple[str, str]) -> dict[str, str]:
@@ -281,10 +266,8 @@ def test_a_cut_job_sends_anthropic_nothing_past_its_spending_limit(
 def test_a_cut_job_keeps_its_card_when_the_second_question_about_it_fails(
     cut_world: CutWorkerWorld, routed: CutWorker, name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """v1-e09-t58's question, which v1-e42-t15 turns on. Its first markup underlined every word."""
-    monkeypatch.setattr(
-        "debate_workers.container.CardSelector", partial(CardSelector, mark_again_version="1.0.0")
-    )
+    """v1-e09-t58's question, as a pin turns it on (v1-e09-t68). Its first markup underlined every word."""
+    monkeypatch.setattr(card_selection, "CARD_MARK_AGAIN_VERSION", "1.0.0")
     row = ROWS[name]
     cut_world.anthropic.replies = [None, cut_world.anthropic.answer(EVERY_WORD), row.reply]
     queue(cut_world, link=NEWS_PAGE)

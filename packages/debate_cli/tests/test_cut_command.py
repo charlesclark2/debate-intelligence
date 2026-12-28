@@ -46,6 +46,7 @@ from tests.fixtures.card.card_world import (
     CountingRouter,
     paragraphs_of,
 )
+from tests.fixtures.card.second_question_pinned import the_pinned_second_question
 from tests.fixtures.citation.citation_world import CrossrefAnswers
 from tests.fixtures.http.cassettes import (
     Cassette,
@@ -66,6 +67,7 @@ from debate_core.application import card_selection
 from debate_core.application.errors import (
     ModelAccessDenied,
     ModelRequestRejected,
+    ModelTimedOut,
     ProviderRateLimited,
     ProviderUnavailable,
 )
@@ -1419,6 +1421,61 @@ def test_a_cut_with_no_card_mark_again_version_set_asks_once_and_says_nothing_ne
     assert result.exit_code == ExitCode.OK, result.output
     assert prompts_called(router) == ["card.select@1.1.0", "card.markup@1.1.0"]
     assert "every_word_underlined" not in envelope(result)["data"]
+
+
+EVERY_SENTENCE: Final[dict[str, Any]] = {
+    "rationale": "All of it carries the warrant.",
+    "spans": [
+        {
+            "paragraph": 3,
+            "first_sentence": 1,
+            "last_sentence": 2,
+            "first_word": None,
+            "last_word": None,
+            "style": "underline",
+            "purpose": None,
+        }
+    ],
+}
+"""A card.markup 2.x answer that underlines P3 whole."""
+
+TIMED_OUT: Final = ModelTimedOut("bedrock", "a-model", "the call timed out")
+
+
+@pytest.mark.parametrize(
+    ("second", "asked", "every_word"),
+    [
+        ([FIRST_SENTENCE_PHRASE], ["card.mark_again@1.0.0"], False),
+        ([TIMED_OUT], ["card.mark_again@1.0.0"], True),
+        ([REFUSED_MARKUP, TIMED_OUT], ["card.mark_again@1.0.0", "model.repair@1.0.0"], True),
+    ],
+    ids=["answered", "time-runs-out", "time-runs-out-in-its-repair"],
+)
+def test_a_prod_cut_asks_again_from_its_pin_and_keeps_the_first_card_when_the_time_runs_out(
+    seams: Seams,
+    data_dir: Path,
+    out: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    second: list[Any],
+    asked: list[str],
+    every_word: bool,
+) -> None:
+    """v1-e09-t68, on a made-up manifest. The only time limit on the command line is a call's own."""
+    monkeypatch.setattr(card_selection, "CARD_MARK_AGAIN_VERSION", the_pinned_second_question())
+    monkeypatch.setenv("DEBATE_ENV", "prod")
+    selection, _ = one_paragraph_and_every_word_of_it()
+    router = ScriptedModelRouter([selection, EVERY_SENTENCE, *second])
+    seams.router = router
+
+    result = cut_news(out, json_output=True)
+
+    assert result.exit_code == ExitCode.OK, result.output
+    assert prompts_called(router) == ["card.select@1.1.0", "card.markup@2.0.0", *asked]
+    assert out.exists()
+    assert envelope(result)["data"].get("every_word_underlined", False) is every_word
+    [card] = stored_cards(data_dir)
+    underlined = [(span["start_offset"], span["end_offset"]) for span in card["spans"]]
+    assert (underlined == [(0, len(paragraphs_of("news-article")[2]))]) is every_word
 
 
 @pytest.mark.parametrize("setting", ["card_mark_again_version", "card_select_again_version"])

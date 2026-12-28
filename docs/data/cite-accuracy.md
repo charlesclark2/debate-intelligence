@@ -554,3 +554,26 @@ Metadata and the author line under the title count as they did.
 on 2026-12-27, with `python -m tests.evals.cites.record_changed_cites`. **Every field of all 30 golden cards scores as it did for `v1-e09-t59`:** 0.856,
 author 0.956, integrity 0. The second set stays at 0.931. The report is
 `tests/evals/baselines/cites/cite.choose-1.1.0-where-a-name-stands__all.json`.
+
+## What an encyclopedia's entry says about itself (`v1-e09-t82`)
+
+**An entry's cite now names its encyclopedia and is dated by the revision its text comes from.** Such an entry's metadata gives its author,
+title and first publication, and never names the encyclopedia. The rules, from the task's spec and the coach's ruling of 2026-12-27:
+
+* **The publication** is read only when the metadata names none. It is verified when the page's `<title>` is exactly the stated title and then one name
+  in brackets, and the page's own header or copyright line gives the same name. One place alone gives it unverified. A name that only the
+  header or the copyright line gives counts only when it calls itself an encyclopedia. `retrieval/own_publication.py` is the rule.
+* **The date** is that of the "substantive revision" the entry states beside its first publication, close under its title. "Updated" is no
+  revision. It comes before every other date, and it is the only one `cite.choose` is offered. `retrieval/entry_revision.py` is the rule.
+* **A garbled title** in the structured data gives way to the page's heading, when the two differ only in characters that are no letters or
+  digits and `og:title` is exactly that heading.
+
+| Before the model step | All 247 stored dev sources | The 43 cards |
+|---|---|---|
+| Publication | 9 gain one: 8 verified, 1 unverified. All 9 are right | 0 change |
+| Date | 7 move from the first publication to the revision. All 7 are right | 0 change |
+| Title | 1 loses the site's name at its end. None is garbled | 0 change |
+| Every required field verified | 137 → 145 | |
+
+`cite.choose` stays at 1.1.0. No request changed for the 43 cards, so nothing was recorded again. Replayed, the golden cards score 0.856 and the second set
+0.931 as before, with integrity 0.

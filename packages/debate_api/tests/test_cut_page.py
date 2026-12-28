@@ -275,7 +275,9 @@ def test_a_running_jobs_cut_page_shows_its_progress_and_where_the_script_asks_ag
     assert "/delete" not in page, "a running cut cannot be deleted"
 
 
-@pytest.mark.parametrize("failure", [CutFailure.NO_ARTICLE_FOUND, CutFailure.MODEL_DECLINED])
+@pytest.mark.parametrize(
+    "failure", [CutFailure.NO_ARTICLE_FOUND, CutFailure.MODEL_DECLINED, CutFailure.CITE_NOT_CONFIRMED]
+)
 def test_a_failed_jobs_cut_page_says_why_in_plain_words(cutting: OpenCutting, failure: CutFailure) -> None:
     job_id = cutting.submitted(cutting.student("debater.one"))
     cutting.end(job_id, failure=failure)

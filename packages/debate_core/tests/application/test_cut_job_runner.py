@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import logging
 import zipfile
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from io import BytesIO
-from typing import Final
+from typing import Any, Final
 
 import pytest
 from pydantic import BaseModel
@@ -23,8 +23,10 @@ from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld, paragraph
 from tests.fixtures.card.every_page_router import EVERY_PAGE_SELECTION, EveryPageRouter
 
 from debate_core.application.article_fetch import FetchReport, SnapshotSummary
+from debate_core.application.batch_cut_service import Cutting
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.card_selection import CardSelector
+from debate_core.application.card_types import CardFailure, CardFailureReason, CutRequest, CutResult
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs import runner
 from debate_core.application.cut_jobs.record import (
@@ -37,7 +39,7 @@ from debate_core.application.cut_jobs.record import (
     CutState,
 )
 from debate_core.application.cut_jobs.runner import WEB_CUT_OWNER_ID, CutJobRunner, CutPipeline
-from debate_core.application.errors import NotFound, ProviderUnavailable, StoreUnavailable
+from debate_core.application.errors import ModelDeclined, NotFound, ProviderUnavailable, StoreUnavailable
 from debate_core.application.export_service import ExportService
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search import SearchTopics
@@ -73,6 +75,9 @@ PROFILE: Final = load_format_profiles(REPOSITORY_ROOT / "config" / "format_profi
 LINK: Final = "https://news.example/article"
 VERIFYING, UNVERIFYING = "news-article", "government-press-release"
 """Card-world pages: one whose card verifies with the router's answers, and one that names no author."""
+CITE: Final = CardFailureReason.CITATION_UNVERIFIED
+PASSAGE: Final = tuple(reason for reason in CardFailureReason if reason is not CITE)
+"""Every reason that is about more than the cite, one added later included."""
 
 
 @pytest.fixture
@@ -93,6 +98,25 @@ class Refused:
     in_pdf: bool = False
 
 
+class FailingFor:
+    """Real cuts of pages that do not verify, each failing for the reasons a test names. Every reason's words
+    are the other kind's, so nothing that reads them can pass."""
+
+    def __init__(self, cutting: Cutting, reasons: Sequence[Sequence[CardFailureReason]]) -> None:
+        self._cutting = cutting
+        self._reasons = iter(reasons)
+
+    async def cut_card(self, request: CutRequest) -> CutResult:
+        result = await self._cutting.cut_card(request)
+        return replace(result, reasons=tuple(_failure_for(reason) for reason in next(self._reasons)))
+
+
+def _failure_for(reason: CardFailureReason) -> CardFailure:
+    if reason is CITE:
+        return CardFailure(reason, "SPAN_MISMATCH: the passage is not in the article", fields=("authors",))
+    return CardFailure(reason, "CITATION_UNVERIFIED: a required cite field is not verified: authors")
+
+
 @dataclass
 class Stage:
     """Everything one test sets, and everything its job did."""
@@ -111,6 +135,8 @@ class Stage:
     each_fetch_takes: timedelta = timedelta(0)
     open_error: Exception | None = None
     search_error: Exception | None = None
+    failing_for: Sequence[Sequence[CardFailureReason]] | None = None
+    """When set, why each cut's card is UNVERIFIED, in the order they are cut."""
 
     opened: int = 0
     closed: int = 0
@@ -173,7 +199,11 @@ class Stage:
                 reading=self,
                 searching=self,
                 fetching=self,
-                cutting=self.world.card_service,
+                cutting=(
+                    self.world.card_service
+                    if self.failing_for is None
+                    else FailingFor(self.world.card_service, self.failing_for)
+                ),
                 export=ExportService(
                     articles=self.world.articles,
                     clock=self.world.clock,
@@ -378,6 +408,12 @@ async def test_a_cut_job_whose_claim_cannot_be_tried_opens_nothing() -> None:
 UNAVAILABLE = ProviderUnavailable("bedrock", "no answer")
 REFUSED = NotFound("snapshot", "told to fail")
 OVER = BudgetExceededError.__new__(BudgetExceededError)
+DECLINED = ModelDeclined("card.select", "1.0.0", "declined")
+
+
+def no_passage() -> ScriptedModelRouter:
+    """A model whose choice of a passage is refused, and refused again after its one repair."""
+    return ScriptedModelRouter([{}, {}])
 
 
 @pytest.mark.parametrize(
@@ -387,7 +423,14 @@ OVER = BudgetExceededError.__new__(BudgetExceededError)
         (Stage({}, search_status=SearchStatus.PARTIAL), a_cut_job(), CutFailure.SEARCH_UNAVAILABLE, 250_000),
         (Stage({}, search_status=SearchStatus.FAILED), a_cut_job(), CutFailure.SEARCH_UNAVAILABLE, 250_000),
         (Stage({"a": Refused(), "b": Refused()}), a_cut_job(), CutFailure.ARTICLE_NOT_READABLE, 250_000),
-        (Stage({"a": UNVERIFYING}), a_cut_job(), CutFailure.NO_VERIFIED_CARD, 250_000),
+        (Stage({"a": UNVERIFYING}), a_cut_job(), CutFailure.CITE_NOT_CONFIRMED, 250_000),
+        (Stage(asked_again=no_passage()), a_cut_job(), CutFailure.NO_VERIFIED_CARD, None),
+        (
+            Stage({"a": UNVERIFYING}, asked_again=no_passage()),
+            a_cut_job(),
+            CutFailure.NO_VERIFIED_CARD,
+            None,
+        ),
         (Stage({"news": Refused()}), a_cut_job(link=LINK), CutFailure.ARTICLE_NOT_READABLE, 250_000),
         (
             Stage({"news": Refused(AccessStatus.ERROR, "non_public_address")}),
@@ -431,7 +474,7 @@ OVER = BudgetExceededError.__new__(BudgetExceededError)
         (
             Stage({"a": VERIFYING, "b": UNVERIFYING}, EveryPageRouter(tangential={1})),
             a_cut_job(),
-            CutFailure.NO_VERIFIED_CARD,
+            CutFailure.CITE_NOT_CONFIRMED,
             250_000,
         ),
         (
@@ -463,7 +506,9 @@ OVER = BudgetExceededError.__new__(BudgetExceededError)
         "nothing-found-by-the-providers-that-answered",
         "no-provider-answered",
         "every-article-refused",
-        "no-card-verified",
+        "only-the-cite-not-confirmed",
+        "no-passage",
+        "no-passage-and-the-cite-not-confirmed",
         "link-behind-a-paywall",
         "link-to-a-private-address",
         "link-to-a-page-with-its-article-in-a-pdf",
@@ -471,7 +516,7 @@ OVER = BudgetExceededError.__new__(BudgetExceededError)
         "found-article-at-a-private-address",
         "link-that-does-not-support-the-sentence",
         "every-article-read-does-not-support-the-sentence",
-        "one-does-not-support-it-and-one-does-not-verify",
+        "one-does-not-support-it-and-ones-cite-is-not-confirmed",
         "one-does-not-support-it-and-one-could-not-be-cut",
         "model-did-not-answer",
         "over-the-jobs-limit",
@@ -505,6 +550,56 @@ async def test_a_cut_job_ends_by_name_with_its_cost(
     )
 
 
+@pytest.mark.parametrize(
+    ("link", "failing_for", "failure"),
+    [
+        (LINK, [[CITE]], CutFailure.CITE_NOT_CONFIRMED),
+        *((LINK, [[reason]], CutFailure.NO_VERIFIED_CARD) for reason in PASSAGE),
+        *((LINK, [[reason, CITE]], CutFailure.NO_VERIFIED_CARD) for reason in PASSAGE),
+        (LINK, [[CITE, PASSAGE[0]]], CutFailure.NO_VERIFIED_CARD),
+        (None, [[CITE], [PASSAGE[0]]], CutFailure.CITE_NOT_CONFIRMED),
+        (None, [[PASSAGE[0]], [CITE]], CutFailure.CITE_NOT_CONFIRMED),
+        (None, [[PASSAGE[0]], [PASSAGE[1], CITE]], CutFailure.NO_VERIFIED_CARD),
+    ],
+)
+async def test_a_cut_job_says_the_cite_was_not_confirmed_when_one_card_failed_for_nothing_else(
+    link: str | None, failing_for: list[list[CardFailureReason]], failure: CutFailure
+) -> None:
+    """By the reasons' codes and never their words. Either ending counts, costs and keeps the same."""
+    pages = {"news": UNVERIFYING} if link else {"a": UNVERIFYING, "b": UNVERIFYING}
+    stage = Stage(pages, failing_for=failing_for)
+
+    job = await stage.run(a_cut_job(link=link))
+
+    assert (job.state, job.failure, job.cost) == (CutState.FAILED, failure, CutCost(250_000))
+    assert len(stage.fetched) == len(failing_for)
+    assert (stage.results.manifests, stage.results.documents) == ({}, {}), (
+        "no card, whole or in part, is kept"
+    )
+    assert (job.passage, job.every_word_underlined) == (None, None)
+    tally = stage.jobs.team_day(DAY)[0]
+    assert (tally.cuts, tally.committed_microusd, tally.declined) == (1, 250_000, 0)
+
+
+@pytest.mark.parametrize(
+    ("changes", "failure"),
+    [
+        ({"off_after": 1}, CutFailure.CUTTING_OFF),
+        ({"router": EveryPageRouter(refuse={2: OVER})}, CutFailure.LIMIT_REACHED),
+        ({"router": EveryPageRouter(refuse={2: DECLINED})}, CutFailure.MODEL_DECLINED),
+        ({"each_fetch_takes": timedelta(minutes=4)}, CutFailure.TOOK_TOO_LONG),
+    ],
+    ids=["turned-off", "over-the-jobs-limit", "declined", "out-of-time"],
+)
+async def test_a_cut_job_stopped_after_a_cite_was_not_confirmed_says_what_stopped_it(
+    changes: dict[str, Any], failure: CutFailure
+) -> None:
+    stage = Stage({name: UNVERIFYING for name in ("a", "b", "c")}, **changes)
+
+    assert (await stage.run()).failure is failure
+    assert "card.markup" in stage.router.prompts, "the first article's card was cut"
+
+
 async def test_a_cut_job_on_an_unknown_topic_asks_nobody_anything() -> None:
     stage = Stage()
 
@@ -519,7 +614,7 @@ async def test_a_cut_job_cuts_three_articles_and_no_fourth() -> None:
 
     job = await stage.run()
 
-    assert job.failure is CutFailure.NO_VERIFIED_CARD
+    assert job.failure is CutFailure.CITE_NOT_CONFIRMED
     assert stage.fetched == [url("a"), url("b"), url("c")]
 
 

@@ -817,7 +817,26 @@ jobs:
     steps:
       - name: Every check passed, or was skipped because an output it is gated on said there was nothing to check
         env:
-          NEEDS: ${{ toJSON(needs) }}
+          # Each needed job's result, and only the outputs GATES_OF_JOB reads. Never `toJSON(needs)`:
+          # it carries test-selection's lists of test files, and Linux starts no program with an
+          # environment variable over 128 KiB. On 2026-12-27 a pull request that reached most of the
+          # tests passed that, and this step failed with "Argument list too long" though every check
+          # had passed. A job added to `needs` is added here too.
+          NEEDS: >-
+            {"changes": {"result": ${{ toJSON(needs.changes.result) }}, "outputs": ${{ toJSON(needs.changes.outputs) }}},
+            "test-selection": {"result": ${{ toJSON(needs.test-selection.result) }},
+            "outputs": {"run_parts": ${{ toJSON(needs.test-selection.outputs.run_parts) }},
+            "run_slow": ${{ toJSON(needs.test-selection.outputs.run_slow) }}}},
+            "lint": {"result": ${{ toJSON(needs.lint.result) }}},
+            "typecheck": {"result": ${{ toJSON(needs.typecheck.result) }}},
+            "test": {"result": ${{ toJSON(needs.test.result) }}},
+            "partition-proof": {"result": ${{ toJSON(needs.partition-proof.result) }}},
+            "slow-tests": {"result": ${{ toJSON(needs.slow-tests.result) }}},
+            "import-boundaries": {"result": ${{ toJSON(needs.import-boundaries.result) }}},
+            "spec-validate": {"result": ${{ toJSON(needs.spec-validate.result) }}},
+            "terraform-checks": {"result": ${{ toJSON(needs.terraform-checks.result) }}},
+            "site": {"result": ${{ toJSON(needs.site.result) }}},
+            "workflow-lint": {"result": ${{ toJSON(needs.workflow-lint.result) }}}}
           # Each gated job and the outputs its `if:` requires to be 'true', as `job.output`. Its skip is
           # accepted when one of them is 'false'. A job missing from this map is not gated, so it has
           # to succeed.

@@ -1,0 +1,132 @@
+# TASK v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts - A student's card says when it joins two distant parts of the article
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A student's card says when it joins two distant parts of the article"
+spec:
+  # Filed by the PM, 2026-12-27, from the closing review of v1-e09-t73. P2 and small, with no proposal.
+  description: >-
+    **What is missing.** When the model chooses two parts of an article, the card holds
+    everything between them, because nothing is ever left out of a card's middle. If the two
+    parts are far apart, the card is mostly text nobody chose. In v1-e09-t73's count on real
+    needs, 11 of 50 cuts by prod's version joined parts with more than 5,000 characters between
+    them, about one in five. The coach's command line notes that a cut was joined. A student
+    sees at most the long card's warning (v1-e42-t15), which does not say that two distant parts
+    were joined.
+    **What is built.** When a web job ends with a card, its record keeps yes or no: whether the
+    largest single gap between two neighbouring chosen parts is over 5,000 characters. It uses
+    v1-e09-t73's own measure and limit, taken from the one place that task put them, and it
+    measures the passages the finished card was made from. Never the sum of the gaps: a card
+    that is rightly long can have many small ones. The card's page then shows one plain warning
+    beside the card. A job from before this task has no answer in its record: the page shows no
+    warning for it and never fails on it. It holds for every version of the prompt, and it asks
+    the model nothing.
+    **The words are a draft until the coach approves them:** "This card joins two parts of the
+    article that are far apart, with everything between them. Cut it again and ask for one
+    claim." The merge waits for that approval. The session shows the coach the page with made-up
+    cards.
+    **Beside the other warnings.** Nearly every such card is also over 750 words, so the long
+    card's warning shows too, and both tell the student to cut again and ask for one claim. The
+    report shows the page with both, and with all three, and says whether they read well
+    together. It changes no approved words. If one should give way, the report proposes that and
+    the PM and the coach rule.
+    **The card does not change.** Nothing is shortened, refused or asked for again. The Word
+    file and Copy card stay the same card as each other, and the warning is on the page alone.
+    **When.** After v1-e42-t11's first part is merged, and never beside it, because both change
+    the cut pages. v1-e42-t11 stays open after that merge, so it is not a prerequisite in the
+    graph: the PM says when. It also needs v1-e09-t73 on dev. **The first students do not wait
+    for it.** The tub is deployed before the worker, as for v1-e42-t15, and the report says what
+    an older tub does with a new record.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.evidence
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/runbooks
+    forbidden:
+      - "A card refused, shortened, cut again or changed"
+      - "The warning put in the Word file or in what Copy card copies"
+      - "A second measure or limit beside v1-e09-t73's"
+      - "The question of v1-e09-t73 turned on for `cut`, `find`, prod or the web"
+      - "The words of v1-e42-t15's warnings changed"
+      - "Any word of the card, the article or the student's sentence added to the record or a log"
+      - "The words merged before the coach has approved them"
+      - "A setting, a pin or a prompt changed"
+      - "A live model call, or a deploy by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t73-passages-far-apart-are-asked-for-once-more
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t15-a-students-card-says-when-every-word-is-underlined
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A web job whose card joins two parts with more than 5,000 characters between them keeps
+        that in its record. One with a gap of exactly 5,000, one with only small gaps that add
+        up to more, and one with a single passage keep the opposite. By tests shown failing
+        first.
+    - id: ac2
+      description: >-
+        The card's page shows the approved words for such a card and nothing for any other, and
+        a job from before this task opens with no warning, by tests shown failing first.
+    - id: ac3
+      description: >-
+        The card, the Word file, Copy card, the count toward the day's limit and the cost are
+        the same with and without the warning, by test.
+    - id: ac4
+      description: >-
+        The coach has approved the words and seen the page with this warning alone, and beside
+        the others (coach).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The card's page warns when the card joins two chosen parts of the article with more than
+    5,000 characters between them.
+  goalRef:
+    name: v1-e42-t22-a-students-card-says-when-it-joins-two-distant-parts
+  graph:
+    nodes:
+      - id: the-page-says-a-card-is-joined
+        kind: Task
+        name: The page says a card is joined
+        description: >-
+          The card's page warns when the card joins two chosen parts of the article with more
+          than 5,000 characters between them.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The page says a card is joined checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, packages/debate_workers/tests, -k, cut]
+status:
+  phase: Pending

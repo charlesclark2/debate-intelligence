@@ -20,6 +20,9 @@ anything unexpected is `INTERNAL_ERROR`. Its log line names the exception's type
 never its message, which can quote the article or the sentence. The `cut-finished` audit record follows,
 with the cost or the fact that it is unknown; one that cannot be written changes nothing already settled.
 
+**Only the cite** (`v1-e42-t19`). When no card verified and one of them failed for its cite and nothing else,
+the job says so, by that card's reason codes. The card is still neither kept nor shown.
+
 **What the card goes past.** A job that made a card also keeps what the passage check found on its page
 (`v1-e09-t44`), as kinds and counts and never the page's words. A job that failed keeps nothing.
 
@@ -54,7 +57,7 @@ from debate_core.application.batch_cut_service import (
     Retrieving,
     batch_candidates,
 )
-from debate_core.application.card_types import CutResult, EvidenceDoesNotSupportNeed
+from debate_core.application.card_types import CardFailureReason, CutResult, EvidenceDoesNotSupportNeed
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs.limits import WatchedArticles, WatchedModel
 from debate_core.application.cut_jobs.record import (
@@ -346,6 +349,8 @@ class _Attempt:
             return CutFailure.LIMIT_REACHED
         if articles.out_of_time or any(model.out_of_time for model in self._models):
             return CutFailure.TOOK_TOO_LONG
+        if any(result.reason_codes == _THE_CITE_ALONE for result in report.unverified):
+            return CutFailure.CITE_NOT_CONFIRMED
         if report.unverified:
             return CutFailure.NO_VERIFIED_CARD
         if any(model.unavailable for model in self._models):
@@ -409,6 +414,9 @@ class _Attempt:
 
 _LINK_REFUSALS: Final = frozenset({"non_public_address", "unsupported_scheme"})
 """The fetch errors that say the link itself may not be followed."""
+
+_THE_CITE_ALONE: Final = (CardFailureReason.CITATION_UNVERIFIED,)
+"""The reasons of a card whose passage matched its article: the verifier names every check that failed."""
 
 _UNSUPPORTED: Final = error_code_of_class(EvidenceDoesNotSupportNeed)
 

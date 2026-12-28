@@ -37,12 +37,25 @@ spec:
     first. The pass rule is committed before the recording. The proposal gives its cost by the
     budget guard, and the operator records on the PM's go. The rule reads longer and shorter
     cards, and LD, apart, and counts the cuts that have every word underlined.
-    **Step 3, how far the score can go.** The coach marks about eight dev cards a second time
-    without seeing the first marks, about 45 minutes. That shows how much two honest readings
-    differ, and so what score is the most to hope for. **It may happen whenever the coach has
-    time** (PM, 2026-12-27), before the proposal too. It makes no model call and commits the
-    coach to nothing. Its result helps decide whether v1-e09-t84 is worth reopening for the sake
-    of underlining. The new marks never change a golden card.
+    **Step 3, how far the score can go.** The coach marks ten dev cards a second time without
+    seeing the first marks. That shows how much two honest readings differ, and so what score is
+    the most to hope for. **Which cards** (PM, 2026-12-27): ten of the thirteen dev cards whose
+    passage and underlining have not changed since they were added on 2026-11-25: ld-006,
+    ld-009, pf-004, pf-008, pf-011, pf-024, pf-027, pf-033, policy-003, policy-006, policy-011,
+    policy-014 and policy-015. The ten are picked to cover a range of card lengths, and the
+    coach skips any card they remember. The 14 dev cards repaired or added on 2026-12-26 are
+    left out, because the coach had just worked on them. Only two of the thirteen are LD, so the
+    result says little about LD alone. **On five of the ten, the coach first chooses the passage
+    again from the whole article,** before seeing the old one. Then the coach underlines the
+    original passage on all ten. The order matters, because seeing the old passage spoils the
+    choice. **There is no pass mark.** The figures are reported as they are, passage and
+    underlining apart. It takes about an hour and a half, which is a guess. **When** (PM,
+    2026-12-27): not before about 2027-01-10. The coach has just marked v1-e09-t60's page of
+    tags, which shows the tool's own cuts of dev cards, and those would still be in mind. A card
+    already marked before then is kept apart in the result, with its date. It does not wait for
+    the proposal. It makes no model call and commits the coach to nothing. Its result helps
+    decide whether v1-e09-t84 is worth reopening for the sake of underlining. The new marks
+    never change a golden card.
     **When.** Students' cutting does not wait for this task, and neither does v1-e09-t78.
     Highlighting is not part of it.
   priority: 3
@@ -59,7 +72,7 @@ spec:
       - "A held-out card read or recorded"
       - "A second recording in this task"
       - "A golden card's marks changed"
-      - "The first marks shown to the coach before the second marking"
+      - "The first marks shown to the coach before the second marking, or the old passage before the coach has chosen it again"
       - "A sentence of a card underlined in full only because no choice was made"
   context:
     - kind: TaskRef
@@ -84,8 +97,9 @@ spec:
         records), and any move of dev waits for the PM's ruling.
     - id: ac4
       description: >-
-        The coach's second marking of about eight dev cards is recorded as figures, with how
-        much the two readings differ (coach).
+        The coach's second marking of ten unchanged dev cards, with the passage chosen again
+        first on five, is recorded as figures that say how much the two readings differ, with
+        no pass mark (coach).
 status:
   phase: Pending
 ---

@@ -121,6 +121,7 @@ def root_with(tmp_path: Path, old: str, new: str) -> Path:
             "models.card_markup_whole_sentences",
         ),
         ("[models]", '[models]\ncard_mark_again_version = "1.0.0"', "models.card_mark_again_version"),
+        ("[models]", '[models]\ncard_select_again_version = "1.0.0"', "models.card_select_again_version"),
         ("[models]", '[storage]\ndata_dir = "/tmp"\n[models]', "storage"),
         ("strict_links = true", "strict_links = [", "settings file did not read"),
         ("budget_usd_per_run = 0.75", 'budget_usd_per_run = "S3cret-value"', "budget_usd_per_run"),

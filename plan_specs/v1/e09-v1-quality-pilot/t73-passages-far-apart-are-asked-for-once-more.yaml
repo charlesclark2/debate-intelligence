@@ -55,8 +55,12 @@ spec:
     apart.
     **What is known for 1.1.0.** On version 3 of the golden set, two of the 27 dev cards,
     `pf-027` and `pf-033`, carry over 3,000 characters more than the coach's, the same two in
-    all three saved samples, and no LD card does. So the golden set can show that the step does
-    no harm, and it can say little about how much it helps. The proposal says what else would
+    all three saved samples, and no LD card does. (Corrected 2026-12-27.) Two LD cards, `ld-017`
+    and `ld-021`, do have over 3,000 characters between neighbouring passages, so a distance of
+    3,000 would ask about both. They are long because the coach's are. And `pf-027` is out of
+    this step's reach: since v1-e09-t62 prod's cut of it holds none of the coach's card. So the
+    golden set can show that the step does no harm, and it can say little about how much it
+    helps. The proposal says what else would
     show that, such as the coach's own long cuts, kept outside the repository. **Sonnet 4.6 is
     the risk:** with card.select 1.1.1 it was told that a card is one passage, and it chose the
     later half of `pf-027`, which held none of the coach's card on version 2, and missed the
@@ -76,6 +80,26 @@ spec:
     guard, stays inside the web's $0.75 or leaves the first cut whole, and that a job short of
     time keeps the first cut. The worker refuses any prompt that is not promoted, and that
     stays. It gets the step from the pin.
+    (PM ruling on the proposal, 2026-12-27.) **Accepted for a trial on dev, in three stages, and
+    each may stop the task.** Far is more than 5,000 characters in the largest single gap. The
+    words and the five rules are the proposal's. card.trim stays off and is not recorded. Nothing
+    for prod is built before stage 3.
+    **Stage 1: how often it happens on prod's version.** card.select 1.1.0 is asked once on
+    prod's route about each of the coach's real needs, kept outside the repository: the first
+    answer only, with no type, underlining or card. If fewer than four cuts have a gap over
+    5,000, the task stops there, and the warning on the page has to do.
+    **Stage 2: whether the question helps.** The step is built, off everywhere, and recorded on
+    `pf-033` and on up to eight of the real cuts from stage 1. It passes when the proposal's
+    conditions for dev hold and: at least four real cuts are asked about, the second answer is
+    kept on at least three, the coach calls at least three quarters of the kept ones usable,
+    rounded up, and none claims what its author does not. If the dev site's card of about 11,900
+    words is among them, its second card must be usable.
+    **Stage 3: prod,** only after stage 2 passes and on the PM's go: the gate, the cut worker,
+    the money and time rules, all 40 golden cards in three samples with held-out opened once, and
+    then the pin. It does not wait for v1-e09-t78. The $0.75 stays. A bound on tokens for each
+    byte of card text is proposed before it is built, and covers what is set aside for
+    card.markup and the guard's own check of that call.
+    **ac4 is read for stages 1 and 2, and ac5 for stage 3.**
   priority: 2
   constraints:
     packages:
@@ -136,7 +160,7 @@ spec:
         question only when it is pinned and keeps the first cut when money or time is short,
         by tests shown failing first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

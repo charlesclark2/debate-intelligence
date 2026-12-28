@@ -18,7 +18,7 @@ from playwright.sync_api import Browser, expect, sync_playwright
 
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.model_company import ModelCompany
-from debate_core.application.cut_jobs.record import CutStage
+from debate_core.application.cut_jobs.record import CutFailure, CutStage, failure_message
 from debate_core.domain import VerificationStatus
 from debate_core.evidence.card_types import CardType
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
@@ -109,6 +109,17 @@ def test_a_student_cuts_watches_copies_and_deletes_on_the_cut_pages(
         assert asked == ["Delete this cut? It can't be undone."] * 2
         assert cutting.jobs.jobs == {}
         expect(page.get_by_text("Your cut is deleted.")).to_be_visible()
+
+        page.get_by_label("Your sentence").fill(SENTENCE)
+        page.get_by_label("Topic").select_option(TOPICS[0].topic_id)
+        page.get_by_label("Impact").check()
+        cut.click()
+        page.wait_for_url("**/cut/*")
+        (job_id,) = cutting.jobs.jobs
+        cutting.end(job_id, failure=CutFailure.CITE_NOT_CONFIRMED)
+        expect(page.get_by_role("heading", name="No card was cut")).to_be_visible(timeout=8_000)
+        expect(page.get_by_text(failure_message(CutFailure.CITE_NOT_CONFIRMED))).to_be_visible()
+        pilot.check_page()
         assert pilot.foreign == []
     finally:
         pilot.close()

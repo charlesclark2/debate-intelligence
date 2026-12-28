@@ -42,6 +42,10 @@ candidate is `missing`. The publication date is chosen at the finest precision a
 taken only when no source states a day. So no cite that had a day loses it, and no year or month is
 ever completed to one.
 
+**A revised encyclopedia entry** (`v1-e09-t82`) is dated by the substantive revision it states beside its
+first publication, over every other date, Crossref's included: the text a card quotes is the revision's (the
+coach's ruling of 2026-12-27).
+
 **The page's own author line** (`v1-e09-t59`), "By ..." or "Authors: ..." under the article's title, is then
 set against the authors that won. When the two share nobody, the metadata named somebody else, such as the
 journal's editor, and the line's names are the cite's, unverified
@@ -325,6 +329,8 @@ def resolve_citation(
         published_at, precision = _chosen((partial[0],), verifies), partial[1]
     if not published_at and candidates.published_months:
         published_at, precision = _chosen(candidates.published_months, verifies), DatePrecision.MONTH
+    if candidates.revision is not None:
+        published_at, precision = _chosen((candidates.revision,), verifies), candidates.revision_precision
     people = (*deposit.authors, *(candidates.leading_authors or candidates.authors))
     organizations = (*deposit.organization_authors, *candidates.organization_authors)
     publication = _chosen((*deposit.publication, *candidates.publication), verifies)
@@ -847,6 +853,7 @@ def _cited_from(abstract: CitationCandidates, page: CitationCandidates) -> Citat
         publication=abstract.publication,
         published_at=abstract.published_at,
         published_months=(),
+        revision=None,
         dois=(),
     )
 

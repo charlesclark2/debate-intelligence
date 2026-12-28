@@ -10,6 +10,7 @@ Marked `slow`, as that file is.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from importlib.resources import files
 from itertools import pairwise
 from pathlib import Path
@@ -26,6 +27,8 @@ from debate_core.retrieval.passage_check import MissingCount, PassageCounts, Tex
 
 from ..test_cut_job_routes import TOPICS, OpenCutting
 from ..test_cut_page import card_of, finished
+from ..test_landscape_pages_split_positions import BUNDLE, POSITION, many_schools
+from ..test_landscape_pages_split_positions import Position as MadeUpPosition
 from .test_search_pages_in_chromium import VIEWPORTS, Pilot
 
 pytestmark = pytest.mark.slow
@@ -117,6 +120,45 @@ def test_a_table_wider_than_a_phone_is_reached_and_scrolled_by_keyboard(
         )
     finally:
         pilot.close()
+
+
+@pytest.mark.parametrize("viewport", list(VIEWPORTS))
+def test_a_middle_page_of_a_long_position_is_axe_clean_and_turned_by_keyboard(
+    make_landscape_world: Any, landscape_store: Any, chromium: Browser, viewport: str
+) -> None:
+    """`v1-e32-t71`: the links above the table and below it, as a browser and a screen reader have them."""
+    view = MadeUpPosition(many_schools(900)).view.encode()
+    world = make_landscape_world(
+        landscape_objects=landscape_store(
+            {f"{BUNDLE}/report.md": b"# Argument landscape\n", f"{BUNDLE}/schools.md": view}
+        )
+    )
+    pilot = Pilot(world, chromium, VIEWPORTS[viewport])
+    pilot.sign_in_as_student()
+    page = pilot.page
+    try:
+        page.goto(f"{pilot.origin}{POSITION}/2")
+        pilot.check_page()
+        expect(page.get_by_role("heading", level=1, name="invented-da")).to_be_visible()
+        expect(page.get_by_text("Page 2 of 3.", exact=True)).to_be_visible()
+        above = page.get_by_role("navigation", name="Pages of invented-da", exact=True)
+        below = page.get_by_role("navigation", name="Pages of invented-da, below its table", exact=True)
+        for links in above, below:
+            expect(links.get_by_role("link")).to_have_text(["Previous: page 1 of 3", "Next: page 3 of 3"])
+
+        pilot.tab_to("main a[rel=next]")
+        page.keyboard.press("Enter")
+        page.wait_for_url(f"{pilot.origin}{POSITION}/3")
+        pilot.tab_to("main a[rel=prev]")
+        page.keyboard.press("Enter")
+        page.wait_for_url(f"{pilot.origin}{POSITION}/2")
+        below.get_by_role("link", name="Previous: page 1 of 3").focus()
+        page.keyboard.press("Enter")
+        page.wait_for_url(f"{pilot.origin}{POSITION}")
+        assert pilot.foreign == []
+    finally:
+        pilot.close()
+        world.services.search_index.close()
 
 
 def test_a_date_in_a_table_stays_on_one_line_on_a_chromebook(landscape: Any, chromium: Browser) -> None:
@@ -215,6 +257,13 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         pilot.context.clear_cookies()
         pilot.sign_in_as_student("coach.one", "coach")
         look("/coach")
+        long_link = "https://example.org/" + "a" * 300
+        cutting.jobs.jobs[job_id] = replace(
+            cutting.jobs.jobs[job_id], link=long_link, removed_at=world.clock()
+        )
+        look("/coach/cuts")
+        assert page.locator(".cut-mark").count() == 2
+        look(f"/coach/cuts/{job_id}")
 
         pilot.context.clear_cookies()
         look("/signed-out")

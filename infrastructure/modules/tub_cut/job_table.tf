@@ -2,7 +2,7 @@
 # debate_core.integrations.cut_jobs writes it. v1-e42-t03 adds its spend counters and the coach's
 # switch under other keys.
 #
-# An item holds a student's sentence for seven days. So its TTL is `expires_at`, and there is no
+# An item holds a student's sentence and username for 90 days (v1-e42-t23). So its TTL is `expires_at`, and there is no
 # point-in-time recovery, no stream and no backup, each of which would keep the sentence longer (Q4).
 
 # tflint-ignore: aws_resource_missing_tags

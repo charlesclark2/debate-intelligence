@@ -105,11 +105,25 @@ spec:
     web cuts only, not searches.
     **When.** After v1-e42-t22 merges. Never beside v1-e42-t11, v1-e42-t18, v1-e42-t21,
     v1-e42-t22 or v1-e39-t40, which change the same record, service or pages. The next deploy to
-    dev waits for this task and for v1-e42-t26 after it (the PM, 2026-12-28), so that one deploy
-    covers both and v1-e42-t22. ADR-0021 gets dated lines wherever it says who reads a cut, how
-    long it is kept, and what the function may do.
+    dev waits for this task and for v1-e42-t26 and v1-e42-t27 after it (the PM, 2026-12-28), so
+    that one deploy covers all of them and v1-e42-t22. ADR-0021 gets dated lines wherever it
+    says who reads a cut, how long it is kept, and what the function may do.
     **v1-e41-t45 is on dev before that deploy too** (the PM, 2026-12-27). The cut worker
     installs from uv.lock, and until then its cards from PDFs can have split words.
+    (PM amendment, 2026-12-28.) **The small words the pages needed are approved.** This spec
+    gave no words for them, the session's report listed them, and the coach approved them as
+    built on 2026-12-28. From now on an approved word covers these too. **On a student's page:**
+    the heading and the button "Remove from my list"; "This cut is still running. You can take
+    it off your list once it finishes."; "The cut could not be taken off your list right now.
+    Try again in a minute." **On What debaters cut:** "Older cuts", "No cuts to show.",
+    "Username not recorded" for a cut from before this task, "Back to Coach", "A debater's cut",
+    the labels "Student", "Asked for", "Sentence", "Link given" (or "None"), "State" and "What
+    the student was told", and "Back to What debaters cut"; "The card can't be opened right now.
+    Try again in a minute."; "Debaters' cuts can't be opened right now. Try again in a minute."
+    **A coach's own cut** showed some sentences that aren't true for a coach. The coach approved
+    others that day, and v1-e42-t26 builds them, because it changes the same pages. **What is
+    left here** is each environment's plan and apply (ac6) and the check with a made-up student
+    in dev (ac7).
   priority: 1
   constraints:
     packages:
@@ -185,7 +199,7 @@ spec:
         In dev, a made-up student's cut is seen by the coach, removed by the student and still
         seen by the coach (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

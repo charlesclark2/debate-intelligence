@@ -253,7 +253,7 @@ run "job_table_is_on_demand_expires_its_items_and_keeps_no_backup" {
 
   assert {
     condition     = !aws_dynamodb_table.jobs.point_in_time_recovery[0].enabled && !coalesce(aws_dynamodb_table.jobs.stream_enabled, false)
-    error_message = "No point-in-time recovery and no stream: either would keep a student's sentence past its seven days (Q4)."
+    error_message = "No point-in-time recovery and no stream: either would keep a student's sentence past its 90 days (Q4)."
   }
 }
 
@@ -261,7 +261,7 @@ run "job_table_is_on_demand_expires_its_items_and_keeps_no_backup" {
 # ac4, and the bucket
 # ---------------------------------------------------------------------------------------------
 
-run "results_and_every_version_of_them_are_gone_within_days_of_the_seventh" {
+run "results_and_every_version_of_them_are_gone_within_days_of_the_ninetieth" {
   assert {
     condition     = aws_s3_bucket_versioning.results.versioning_configuration[0].status == "Disabled"
     error_message = "The result bucket keeps no versions, so an expired object is erased and not hidden."
@@ -290,8 +290,8 @@ run "results_and_every_version_of_them_are_gone_within_days_of_the_seventh" {
   }
 
   assert {
-    condition     = aws_s3_bucket_lifecycle_configuration.results.rule[0].expiration[0].days == 7
-    error_message = "The rule expires an object at seven days."
+    condition     = aws_s3_bucket_lifecycle_configuration.results.rule[0].expiration[0].days == 90
+    error_message = "The rule expires an object at 90 days, as long as its job's record is kept (v1-e42-t23)."
   }
 
   assert {

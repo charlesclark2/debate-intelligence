@@ -39,6 +39,13 @@ clock, and one that then writes `running` starts it again from zero, with the wh
 `scripts/affected_tests.py --run` does so while another worktree's run holds its lock
 (scripts/one_run_at_a_time.py). A command that writes nothing is bounded from its start.
 
+A stopped pytest run still names the tests that failed (v1-e41-t44). pytest names them only at its end,
+which a stopped run never reaches, so the script names a second file, in HARD_STOP_FAILED_TESTS, and
+tests/pytest_plugins/record_failed_tests.py writes each failing test there as it fails. After a stop, at
+the limit or by a signal, the script prints those names on stderr, or that no test had failed, and that
+the tests the run did not finish or reach are unknown. It says nothing of tests when no pytest run with
+that plugin had started, and nothing more than before when the command ended by itself.
+
 Python's standard library only, so it runs under any interpreter: macOS has no `setsid` command, and
 `subprocess`'s `start_new_session` calls setsid() on macOS and Linux alike.
 """
@@ -68,6 +75,8 @@ CLOCK = "HARD_STOP_CLOCK"
 WAITING = "waiting"
 RUNNING = "running"
 CLOCK_POLL_SECONDS = 0.2
+# The environment variable naming the file a pytest run writes its failing tests to.
+FAILED_TESTS = "HARD_STOP_FAILED_TESTS"
 FORWARDED_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
@@ -143,10 +152,14 @@ def _gone_within(run: subprocess.Popen[bytes], seconds: float) -> bool:
         time.sleep(POLL_SECONDS)
 
 
-def _stop_group(run: subprocess.Popen[bytes], grace: float) -> str:
-    """TERM the run's group, then KILL what is left after `grace`; say how it ended."""
+def _ignore_signals() -> None:
     for signum in FORWARDED_SIGNALS:
         signal.signal(signum, signal.SIG_IGN)
+
+
+def _stop_group(run: subprocess.Popen[bytes], grace: float) -> str:
+    """TERM the run's group, then KILL what is left after `grace`; say how it ended."""
+    _ignore_signals()
     _signal_group(run.pid, signal.SIGTERM)
     if _gone_within(run, grace):
         return f"sent TERM to process group {run.pid}, which ended"
@@ -157,6 +170,34 @@ def _stop_group(run: subprocess.Popen[bytes], grace: float) -> str:
         f"sent TERM to process group {run.pid}, then sent KILL after {grace:g} s, "
         f"and part of the group was still there {AFTER_KILL_SECONDS:g} s later"
     )
+
+
+def _stop_early(run: subprocess.Popen[bytes], grace: float, failed_tests: Path, why: str) -> None:
+    """Stop a run that had not ended, and say why, how, and which tests had failed by then."""
+    _ignore_signals()  # before the file is read: a signal then must not leave the group running
+    failures = _failures_so_far(failed_tests)  # before TERM, which can itself fail the test it interrupts
+    how = _stop_group(run, grace)
+    _say(f"{why}: {how}.")
+    if failures is not None:
+        _say(failures)
+
+
+def _failures_so_far(failed_tests: Path) -> str | None:
+    """What a stopped pytest run had reported; None when no pytest run had, or the file is gone."""
+    try:
+        text = failed_tests.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    if not text:
+        return None
+    *whole, last = text.split("\n")
+    # A pytest run starts with an empty line, and two runs of one command can fail the same test.
+    names = list(dict.fromkeys(line for line in whole if line))
+    if last:
+        names.append(f"{last} (cut off)")
+    failed = "no test" if not names else "1 test" if len(names) == 1 else f"{len(names)} tests"
+    heading = f"{failed} had failed before the stop. The tests it did not finish or reach are unknown."
+    return "\n  ".join([heading, *names])
 
 
 def _wait_within(run: subprocess.Popen[bytes], seconds: float, clock: Path) -> int:
@@ -188,15 +229,18 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory(prefix="hard-stop-") as scratch:
             clock = Path(scratch) / "clock"
             clock.touch()
-            return _run(args, clock)
+            failed_tests = Path(scratch) / "failed-tests"
+            failed_tests.touch()
+            return _run(args, clock, failed_tests)
     except _Interrupted as interrupted:  # before the command started, or after it ended
         return 128 + interrupted.signum
 
 
-def _run(args: argparse.Namespace, clock: Path) -> int:
+def _run(args: argparse.Namespace, clock: Path, failed_tests: Path) -> int:
     run: subprocess.Popen[bytes] | None = None
+    env = {**os.environ, CLOCK: str(clock), FAILED_TESTS: str(failed_tests)}
     try:
-        run = subprocess.Popen(args.command, start_new_session=True, env={**os.environ, CLOCK: str(clock)})
+        run = subprocess.Popen(args.command, start_new_session=True, env=env)
         returncode = _wait_within(run, args.seconds, clock)
     except FileNotFoundError:
         _say(f"command not found: {args.command[0]}")
@@ -206,15 +250,14 @@ def _run(args: argparse.Namespace, clock: Path) -> int:
         return COMMAND_NOT_RUNNABLE
     except subprocess.TimeoutExpired:
         assert run is not None
-        how = _stop_group(run, args.grace)
-        _say(f"stopped the run at its {args.seconds:g}-second limit: {how}.")
+        _stop_early(run, args.grace, failed_tests, f"stopped the run at its {args.seconds:g}-second limit")
         return STOPPED_AT_LIMIT
     except _Interrupted as interrupted:
         name = signal.Signals(interrupted.signum).name
         if run is None:
             return 128 + interrupted.signum
-        how = _stop_group(run, args.grace)
-        _say(f"received {name} before the {args.seconds:g}-second limit; stopped the run: {how}.")
+        why = f"received {name} before the {args.seconds:g}-second limit; stopped the run"
+        _stop_early(run, args.grace, failed_tests, why)
         return 128 + interrupted.signum
     if _group_exists(run.pid):
         how = _stop_group(run, args.grace)

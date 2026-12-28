@@ -140,9 +140,17 @@ class InMemoryCutJobStore(_MayFail):
         self._called("fail_unstarted")
         return self._ended(job, lambda held: held.state is CutState.QUEUED, end)
 
-    def jobs_of(self, account: str) -> tuple[str, ...]:
+    def jobs_of(
+        self, account: str, *, since: datetime | None = None, before: datetime | None = None
+    ) -> tuple[str, ...]:
         self._called("jobs_of")
-        owned = (job for job in self.jobs.values() if job.owner == account)
+        owned = (
+            job
+            for job in self.jobs.values()
+            if job.owner == account
+            and (since is None or job.created_at >= since)
+            and (before is None or job.created_at < before)
+        )
         return tuple(job.job_id for job in sorted(owned, key=lambda job: job.created_at))
 
     def keep_from_cutting(self, account: str, *, now: datetime, until: datetime) -> datetime | None:
@@ -154,6 +162,10 @@ class InMemoryCutJobStore(_MayFail):
             self.places[account] = (None, until)
             may_run_until = self.last_cut_until.get(account)
             return may_run_until if may_run_until is not None and may_run_until > now else None
+
+    def take_off_the_list(self, job_id: str, *, at: datetime) -> None:
+        self._called("take_off_the_list")
+        self._changed(job_id, lambda job: job.removed_at is None, lambda job: replace(job, removed_at=at))
 
     def delete_job(self, job_id: str) -> None:
         self._called("delete_job")

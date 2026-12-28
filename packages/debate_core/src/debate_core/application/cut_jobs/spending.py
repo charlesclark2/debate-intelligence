@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
@@ -59,6 +59,7 @@ __all__ = [
     "CutRefusal",
     "Settlement",
     "Tally",
+    "day_bounds",
     "job_day",
     "job_month",
     "refusal_message",
@@ -253,6 +254,15 @@ def team_refusal(tally: Tally, *, limit_microusd: int, now: datetime, used: CutR
 def job_day(created_at: datetime) -> date:
     """The day a job counts against: the one it was submitted on, in America/Chicago."""
     return budget_day(created_at)
+
+
+def day_bounds(day: date) -> tuple[datetime, datetime]:
+    """When `day` starts in America/Chicago, and when the next one does: :func:`job_day`'s other way round."""
+    first, last = (
+        datetime.combine(one, time.min, tzinfo=BUDGET_MONTH_ZONE).astimezone(UTC)
+        for one in (day, day + timedelta(days=1))
+    )
+    return first, last
 
 
 def job_month(created_at: datetime) -> CalendarMonth:

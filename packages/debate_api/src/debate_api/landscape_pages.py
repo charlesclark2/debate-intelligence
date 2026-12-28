@@ -11,7 +11,8 @@ team's signed-in members, students and coach alike, under the E39 gate's item 11
 | `GET /landscape/<caselist>/schools` | the school view's front page: its header, its schools, its positions |
 | `GET /landscape/<caselist>/schools/<school>` | one school, by its heading's anchor |
 | `GET /landscape/<caselist>/schools/<school>/<team>` | one team's rounds (`v1-e32-t57`) |
-| `GET /landscape/<caselist>/positions/<position id>` | one position's teams |
+| `GET /landscape/<caselist>/positions/<position id>` | one position's teams, or the first page of them |
+| `GET /landscape/<caselist>/positions/<position id>/<number>` | its page 2, 3 and on (`v1-e32-t71`) |
 
 Every one is a `GET` behind the gate, for any session, and changes nothing. The bundles come from
 :class:`~debate_core.application.tub.landscape_pages.LandscapeShelf`, which reads the bucket again
@@ -62,6 +63,7 @@ from debate_core.domain.landscape_pages import LandscapePage
 __all__ = [
     "landscape_caselists",
     "landscape_position",
+    "landscape_position_page",
     "landscape_report",
     "landscape_report_part",
     "landscape_school",
@@ -224,7 +226,18 @@ async def landscape_team(caselist: str, school: str, team: str, request: Request
 
 
 async def landscape_position(caselist: str, position_id: str, request: Request) -> HTMLResponse:
-    """One position's teams, by its id."""
+    """One position's teams, by its id: the first page of them when they are on several."""
+    return await _position(request, caselist, position_id, None)
+
+
+async def landscape_position_page(
+    caselist: str, position_id: str, number: str, request: Request
+) -> HTMLResponse:
+    """A long position's page 2, 3 and on (`v1-e32-t71`), by its number as its link writes it."""
+    return await _position(request, caselist, position_id, number)
+
+
+async def _position(request: Request, caselist: str, position_id: str, number: str | None) -> HTMLResponse:
     bundle = await _bundle(request, caselist)
     if isinstance(bundle, HTMLResponse):
         return bundle
@@ -234,6 +247,8 @@ async def landscape_position(caselist: str, position_id: str, request: Request) 
             request, "landscape_school_view.html", LandscapePage.POSITION, bundle, status_code=404, view=None
         )
     piece = view.position(position_id)
+    if piece is not None and number is not None:
+        piece = piece.later_page(number)
     if piece is None:
         return _refused(request, 404, _NOT_FOUND_HEADING, _NOT_FOUND)
     return await _shown(

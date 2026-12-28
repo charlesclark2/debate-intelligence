@@ -1,13 +1,18 @@
-"""The cut job's record: what it holds, its four states, its deadlines and its seven days (ADR-0021 (1)).
+"""The cut job's record: what it holds, its four states, its deadlines and its two lifetimes (ADR-0021 (1)).
 
 A job is written `QUEUED` by the tub, claimed `RUNNING` by the worker with a conditional write, and ends
 `DONE` or `FAILED`, which are final. Nothing sweeps the table, so what a job *is* depends on when it is
 read, and :func:`standing` is the one place that says so:
 
-* past :data:`JOB_LIFETIME` it does not exist, whatever the table still holds;
+* past :data:`JOB_LIFETIME`, 90 days, it does not exist, whatever the table still holds;
 * `QUEUED` for :data:`QUEUED_LIMIT`, or `RUNNING` for :data:`RUNNING_LIMIT`, it has failed: Lambda
   drops an event after ten minutes and stops a worker after fifteen. A claim refuses a job that old too,
   so a job once reported failed never starts afterwards.
+
+**One record, two readers** (`v1-e42-t23`, the coach's decision of 2026-12-27). The coach may read a
+student's job for all of its 90 days. The student who asked for it has it for :data:`STUDENT_LIFETIME`,
+seven days, or until they take it off their list, which erases nothing: :func:`standing_for_its_student` says
+so, and every page of theirs asks it.
 
 **Costs.** :class:`CutCost` is whole millionths of a dollar, or unknown. An unknown cost is never 0: a
 model call that was cut off, or that got no answer, may still be billed.
@@ -46,7 +51,9 @@ __all__ = [
     "MIN_SENTENCE_CHARACTERS",
     "NO_COST",
     "QUEUED_LIMIT",
+    "RELOAD_THE_PAGE",
     "RUNNING_LIMIT",
+    "STUDENT_LIFETIME",
     "UNKNOWN_COST",
     "CutCost",
     "CutFailure",
@@ -64,10 +71,16 @@ __all__ = [
     "job_id_for",
     "kept_back",
     "standing",
+    "standing_for_its_student",
 ]
 
-JOB_LIFETIME: Final = timedelta(days=7)
-"""How long a job and its result are kept, from the moment it is created (ADR-0021 (5))."""
+JOB_LIFETIME: Final = timedelta(days=90)
+"""How long a job and its result are kept, from the moment it is created (ADR-0021 (5)). The result bucket's
+own rule is as long (`infrastructure/modules/tub_cut`)."""
+
+STUDENT_LIFETIME: Final = timedelta(days=7)
+"""How long the pages of the student who asked for a job answer for it. The coach's do for all of
+:data:`JOB_LIFETIME` (`v1-e42-t23`)."""
 
 QUEUED_LIMIT: Final = timedelta(minutes=11)
 """How long a job may wait to be claimed: Lambda's ten-minute event age, and a minute over."""
@@ -79,6 +92,9 @@ MIN_SENTENCE_CHARACTERS: Final = 15
 MAX_SENTENCE_CHARACTERS: Final = 300
 MAX_LINK_CHARACTERS: Final = 2_048
 """How much a student may give of either (ADR-0021 (4))."""
+
+RELOAD_THE_PAGE: Final = "Reload the page and try again."
+"""What a form with no usable token is answered: the page makes a new one each time it is opened."""
 
 _LINK_PORTS: Final = frozenset({80, 443})
 """The ports the worker's fetcher follows under `http.strict_links`, for either scheme."""
@@ -272,11 +288,12 @@ class CutJobEnd:
 
 @dataclass(frozen=True, slots=True)
 class CutJob:
-    """One job. Its `repr` leaves out what the student typed, so no log line can hold it by accident."""
+    """One job. Its `repr` leaves out what the student typed and who they are, so no log line can hold either
+    by accident."""
 
     job_id: str
     owner: str
-    """The owner's Cognito subject: an opaque identifier, never a username."""
+    """The owner's Cognito subject: an opaque identifier."""
     owner_role: Role
     sentence: str = field(repr=False)
     topic_id: str
@@ -304,6 +321,11 @@ class CutJob:
     sent_to: ModelCompany | None = None
     """Which company its sentence and article go to, by the route the tub knew when it was asked for. None on
     a job from before `v1-e42-t04`, when a cut could only go to Amazon."""
+    username: str | None = field(default=None, repr=False)
+    """Who asked, as the coach knows them (`v1-e42-t23`), for the coach's own pages and nothing else. None on
+    a job from before it was kept."""
+    removed_at: datetime | None = None
+    """When its student took it off their list; None while they have not. The record and its files stay."""
 
     @property
     def expires_at(self) -> datetime:
@@ -334,7 +356,8 @@ class CutJob:
 
 
 def standing(job: CutJob, now: datetime) -> CutJob | None:
-    """`job` as it stands at `now`: None once expired, and failed once it has waited or run too long."""
+    """`job` as it stands at `now`: None once its 90 days are over, and failed once it has waited or run too
+    long. For its own student, ask :func:`standing_for_its_student`."""
     if now >= job.expires_at:
         return None
     if job.state is CutState.QUEUED and now - job.created_at >= QUEUED_LIMIT:
@@ -342,6 +365,13 @@ def standing(job: CutJob, now: datetime) -> CutJob | None:
     if job.state is CutState.RUNNING and now - (job.started_at or job.created_at) >= RUNNING_LIMIT:
         return replace(job, state=CutState.FAILED, failure=CutFailure.WORKER_STOPPED)
     return job
+
+
+def standing_for_its_student(job: CutJob, now: datetime) -> CutJob | None:
+    """`job` as its own student may have it at `now`: None once they removed it, and once it is a week old."""
+    if job.removed_at is not None or now >= job.created_at + STUDENT_LIFETIME:
+        return None
+    return standing(job, now)
 
 
 def is_job_id(text: str) -> bool:
@@ -352,7 +382,7 @@ def is_job_id(text: str) -> bool:
 def job_id_for(owner: str, submission_token: str) -> str:
     """The job id of one owner's one submission: the same click sent twice names the same job."""
     if _SUBMISSION_TOKEN.fullmatch(submission_token) is None:
-        raise InvalidCutRequest("Reload the page and try again.")
+        raise InvalidCutRequest(RELOAD_THE_PAGE)
     return hashlib.sha256(f"{owner}\n{submission_token}".encode()).hexdigest()[:32]
 
 

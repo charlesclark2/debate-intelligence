@@ -280,20 +280,8 @@ locals {
         Action   = "lambda:InvokeFunction"
         Resource = var.cut_worker.function_arn
       },
-      # A student's own delete (v1-e42-t04): the job's record, and its files under jobs/. The app checks
-      # whose job it is first. No limit on what the delete returns, because this role reads jobs already.
-      {
-        Sid      = "DeleteACutJob"
-        Effect   = "Allow"
-        Action   = "dynamodb:DeleteItem"
-        Resource = var.cut_worker.job_table_arn
-      },
-      {
-        Sid      = "DeleteACutsFiles"
-        Effect   = "Allow"
-        Action   = "s3:DeleteObject"
-        Resource = var.cut_worker.job_objects_arn
-      },
+      # No delete of a job or its files (v1-e42-t23): a student's removal is an update of the record, and
+      # what is kept is erased by its 90 days, or by the coach's `tub users remove` as TubAccounts.
     ]
   })
 }

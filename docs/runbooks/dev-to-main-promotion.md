@@ -486,7 +486,7 @@ from `main`.
 | The merge | 2026-12-26 | #1169 merged into `main` as `f4318dba`, a merge commit, with the same files as `52d162c9`. |
 | What `main` pins now | 2026-12-26 | `card.select` 1.1.0, `card.markup` 2.0.0 and `model.repair` 1.0.0, on Sonnet 4.6. |
 | A stable tag | | None. The stable build stays `v1.1.0`, so the coach's prod command line cuts as before. |
-| Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Open. One plan, 2026-12-28 or later and never on a Wednesday. From a `main` without `v1-e42-t14` it reads `1 to add, 4 to change, 0 to destroy`. From a `main` that holds it, `2 to add, 6 to change, 0 to destroy`, or `1 to add, 2 to change, 0 to destroy` if the first five were already applied. Use [the runbook](cut-worker.md#prod-the-plan-and-the-apply) of the checkout that applies it. Dev's apply for the student's delete was read back on 2026-12-26. It needs no new run image and no tub deploy first. |
+| Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Open. **Since `v1-e42-t23`: not from this `main`.** Its Terraform gives prod's tub a permission to delete cuts that `v1-e42-t23` takes away, so the apply waits for the promotion that carries `v1-e42-t23`. It is then one plan, never on a Wednesday, `2 to add, 7 to change, 0 to destroy`, before prod's tub, by [the runbook](cut-worker.md#prod-the-plan-and-the-apply) of that `main`. Dev's apply for the student's delete was read back on 2026-12-26. It needs no new run image and no tub deploy first. |
 | Prod's tub and cut worker | | Not deployed. Prod's tub stays on `f325570` and answers the cutting pages as not found. |
 
 ## The second promotion of 2026-12-26
@@ -502,4 +502,4 @@ to version 3 of the golden set (`v1-e09-t67`), and no pin or route changes.
 | The merge | 2026-12-26 | #1180 merged into `main` as `db7631e1`, a merge commit, with the same files as `d3c88192`. |
 | What `main` pins now | 2026-12-26 | As before: `card.select` 1.1.0, `card.markup` 2.0.0 and `model.repair` 1.0.0, on Sonnet 4.6. The baseline is sample 1 on version 3. |
 | A stable tag | | None. The stable build stays `v1.1.0`. |
-| Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Still open, as in the promotion before this one. |
+| Prod's apply for `v1-e42-t09` and `v1-e42-t04` | | Still open, as in the promotion before this one, and not from this `main` either. |

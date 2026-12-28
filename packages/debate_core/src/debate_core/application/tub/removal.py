@@ -9,7 +9,8 @@ In this order, and each step waits for the one before:
    can then ask for nothing.
 4. If a cut it asked for before may still be running, stop. Nothing has been deleted, and a worker could
    still write a result nobody would then find.
-5. For each of its jobs, delete the two files and then the record, since the record is what finds them.
+5. For each of its jobs, one its student took off their list too, delete the two files and then the record,
+   since the record is what finds them. The coach's pages lose them with it (`v1-e42-t23`).
 6. Delete the account. It goes last, because without it nobody can say whose jobs are whose.
 7. Record `account-removed`.
 
@@ -18,7 +19,7 @@ done, and what is left is found afresh. Only step 7 cannot be repeated, because 
 to name: :class:`AccountRemovedUnrecorded` says that the removal itself is complete.
 
 What the account spent stays counted for 400 days under its subject, and so does the audit log (ADR-0021
-(5)). A result whose record has already expired is erased by the bucket's own seven-day rule.
+(5)). A result whose record has already expired is erased by the bucket's own 90-day rule.
 """
 
 from __future__ import annotations

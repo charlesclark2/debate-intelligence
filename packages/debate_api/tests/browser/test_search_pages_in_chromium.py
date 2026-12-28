@@ -404,6 +404,7 @@ def test_search_filter_page_open_and_copy_a_card_by_keyboard(pilot: Pilot) -> No
     pilot.tab_to("#q", backwards=True)
     page.keyboard.press("Enter")
     expect(page.locator(".result")).to_have_count(1)
+    expect(page.locator(".result-tag a")).to_have_text("Zephyr winds raise granite costs")
 
     pilot.tab_to(".result-tag a")
     page.keyboard.press("Enter")

@@ -19,6 +19,9 @@ does, has its whole text on its page and no Copy card or download. Both addresse
 own sentence (`v1-e42-t22`), which on a joined one stands in place of the two warnings about using or trimming
 the card. The coach's own cut has both buttons and every warning. Anyone can still select the text by hand.
 
+Both pages say that the coach can see the cut, the form above itself every time (`v1-e42-t23`, the coach's
+words of 2026-12-27). What the coach sees is :mod:`debate_api.coach_cut_pages`'s.
+
 The sentences that change with the route, the card or its failure are `debate_core`'s
 (:mod:`~debate_core.application.cut_jobs.page_words`), and the rest are the templates'.
 """
@@ -50,7 +53,7 @@ from debate_core.application.cut_jobs.page_words import (
     missing_text_words,
     progress_words,
     short_text_words,
-    what_deleting_leaves,
+    what_removing_leaves,
     where_the_text_goes,
 )
 from debate_core.application.cut_jobs.record import (
@@ -67,9 +70,18 @@ from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
 from debate_core.domain.search_card_html import render_card_html
 
-__all__ = ["CUT_NOTICES", "cut_card_copy", "cut_card_file", "cut_form", "cut_job_page"]
+__all__ = [
+    "CUT_NOTICES",
+    "article_facts",
+    "asked_at",
+    "cut_card_copy",
+    "cut_card_file",
+    "cut_form",
+    "cut_job_page",
+    "state_words",
+]
 
-CUT_NOTICES: Final = {"deleted": "Your cut is deleted."}
+CUT_NOTICES: Final = {"removed": "The cut is off your list."}
 """The form's notices, chosen by a fixed key: the page never repeats what a URL says."""
 
 _UNREACHABLE_HEADING: Final = "Card cutting can't be reached"
@@ -121,7 +133,7 @@ def cut_form(request: Request) -> HTMLResponse:
         sentence_limit=MAX_SENTENCE_CHARACTERS,
         link_limit=MAX_LINK_CHARACTERS,
         recent=[
-            RecentCut(f"/cut/{cut.job_id}", cut.sentence, _STATES[cut.state], _chicago(cut.created_at))
+            RecentCut(f"/cut/{cut.job_id}", cut.sentence, state_words(cut.state), asked_at(cut.created_at))
             for cut in desk.recent
         ],
     )
@@ -150,14 +162,14 @@ def cut_job_page(job_id: str, request: Request) -> Response:
         problem=_CARD_UNREADABLE if job.card_unreadable else problem,
         card=card,
         card_html=render_card_html(card.runs) if card else None,
-        article=_article_facts(card) if card else (),
+        article=article_facts(card) if card else (),
         cite_check=cite_check_words(card.unconfirmed) if card else None,
         missing_text=missing_text_words(job.passage) if card else (),
         short_text=short_text_words(job.passage) if card else None,
         joined=joined_card_words(job.joins_distant_parts, job.kept_back) if card else (),
         every_word=every_word_underlined_words(job.every_word_underlined) if usable else None,
         long_card=long_card_words(card.words) if card and usable else None,
-        deleting_leaves=what_deleting_leaves(job.sent_to),
+        removing_leaves=what_removing_leaves(job.sent_to),
     )
 
 
@@ -211,7 +223,7 @@ def _why_closed(desk: CutDesk, now: datetime) -> str | None:
     return None
 
 
-def _article_facts(card: FinishedCard) -> tuple[tuple[str, str | None], ...]:
+def article_facts(card: FinishedCard) -> tuple[tuple[str, str | None], ...]:
     """The article's own facts beside its link; None for one its page did not give."""
     return (
         ("Title", card.title),
@@ -222,7 +234,12 @@ def _article_facts(card: FinishedCard) -> tuple[tuple[str, str | None], ...]:
     )
 
 
-def _chicago(moment: datetime) -> str:
+def state_words(state: CutState) -> str:
+    """How a job stands, for a list of them."""
+    return _STATES[state]
+
+
+def asked_at(moment: datetime) -> str:
     """`Dec 22, 9:05 AM`, in Chicago."""
     local = moment.astimezone(BUDGET_MONTH_ZONE)
     return f"{local:%b} {local.day}, {local:%I:%M %p}".replace(", 0", ", ")

@@ -137,6 +137,8 @@ _PLACES: Final = {
     "cut_job.html": "cut",
     "account.html": "account",
     "coach.html": "coach",
+    "coach_cut.html": "coach",
+    "coach_cuts.html": "coach",
 }
 """The part of the site each page is in: the menu's link to it is marked as the current page, and the
 stylesheet can name it. A card is found from two places, so no link is marked on its page."""

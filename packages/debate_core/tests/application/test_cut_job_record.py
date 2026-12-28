@@ -1,4 +1,4 @@
-"""The cut job's record: its ids, its deadlines, its seven days and what it accepts (`v1-e42-t02`)."""
+"""The cut job's record: its ids, its deadlines, its two lifetimes and what it accepts (`v1-e42-t02`)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from debate_core.application.cut_jobs.record import (
     is_job_id,
     job_id_for,
     standing,
+    standing_for_its_student,
 )
 from debate_core.testing.contracts.cut_job_store import CREATED_AT, a_cut_job
 
@@ -32,12 +33,17 @@ def state_at(job: CutJob, after: timedelta) -> tuple[CutState, CutFailure | None
 
 
 @pytest.mark.parametrize("state", list(CutState))
-def test_a_cut_job_past_its_seven_days_does_not_exist(state: CutState) -> None:
+def test_a_cut_job_is_its_students_for_seven_days_and_kept_for_ninety(state: CutState) -> None:
     job = replace(a_cut_job(), state=state, started_at=CREATED_AT)
 
-    assert state_at(job, 7 * DAY - INSTANT) is not None
-    assert state_at(job, 7 * DAY) is None
-    assert state_at(job, 30 * DAY) is None
+    def kept(after: timedelta) -> tuple[bool, bool]:
+        now = CREATED_AT + after
+        return standing_for_its_student(job, now) is not None, standing(job, now) is not None
+
+    assert kept(7 * DAY - INSTANT) == (True, True)
+    assert kept(7 * DAY) == (False, True)
+    assert kept(90 * DAY - INSTANT) == (False, True)
+    assert kept(90 * DAY) == (False, False)
 
 
 def test_a_cut_job_nobody_claims_has_failed_after_eleven_minutes() -> None:
@@ -174,3 +180,4 @@ def test_a_cut_jobs_repr_leaves_out_what_the_student_typed() -> None:
 
     assert "Autonomous" not in shown
     assert "private" not in shown
+    assert "debater.one" not in shown

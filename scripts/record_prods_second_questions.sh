@@ -23,7 +23,7 @@ stop() {
 }
 
 files_in() {
-  find "$1" -type f 2>/dev/null | wc -l | tr -d ' '
+  find "$1/" -type f 2>/dev/null | wc -l | tr -d ' '
 }
 
 if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then

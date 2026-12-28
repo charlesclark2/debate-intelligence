@@ -148,6 +148,7 @@ class ExportService:
         failures: Mapping[str, Sequence[CardFailure]] | None = None,
         headings: DocumentHeadings | None = None,
         marks_cite: bool = True,
+        cite_gaps: Sequence[str] = (),
     ) -> bytes:
         """``cards`` as a .docx in ``profile``, with their manifest embedded (`v1-e06-t04`).
 
@@ -155,10 +156,18 @@ class ExportService:
         `CardService`'s reasons by card id; each card that is not VERIFIED needs at least one, and its
         banner names each failure's code and the verifier's code beside it, once each. ``marks_cite``,
         off, leaves the "[... unverified]" marks out of every cite, for a web cut (`v1-e42-t11`); the
-        embedded manifest still says which fields are not confirmed.
+        embedded manifest still says which fields are not confirmed. ``cite_gaps`` are the parts of every
+        card's cite that a web cut could not confirm (`v1-e42-t26`): the cite has a mark in each one's place
+        (:mod:`~debate_core.application.cite_gaps`), and the document has neither a banner nor the other
+        marks. The caller has taken the values out of the cards already, so the manifest holds none.
         """
         return await self._docx(
-            cards, profile=profile, failures=failures or {}, headings=headings, marks_cite=marks_cite
+            cards,
+            profile=profile,
+            failures=failures or {},
+            headings=headings,
+            marks_cite=marks_cite,
+            cite_gaps=tuple(cite_gaps),
         )
 
     async def export_docx_bundle(
@@ -205,6 +214,7 @@ class ExportService:
         headings: DocumentHeadings | None,
         unverified_from: int | None = None,
         marks_cite: bool = True,
+        cite_gaps: tuple[str, ...] = (),
     ) -> bytes:
         if self._render_docx is None:
             raise ExportRefused("this export service was built with no DOCX renderer")
@@ -221,9 +231,10 @@ class ExportService:
             items = [
                 CardToRender(
                     card,
-                    _cite_text(card),
+                    _cite_text(card, cite_gaps),
                     _reason_codes(failures.get(card.card_id, ())),
                     marks_cite=marks_cite,
+                    cite_gaps=cite_gaps,
                 )
                 for card in cards
             ]
@@ -252,8 +263,8 @@ def _bundle_cards(verified: Sequence[CutResult], unverified: Sequence[CutResult]
     return [result.card for result in (*verified, *unverified)]
 
 
-def _cite_text(card: Card) -> CiteText:
-    formatted = format_cite(card.citation, provenance_mode=card.provenance_mode)
+def _cite_text(card: Card, cite_gaps: tuple[str, ...]) -> CiteText:
+    formatted = format_cite(card.citation, provenance_mode=card.provenance_mode, gaps=cite_gaps)
     return CiteText(short_cite=formatted.short_cite, full_cite=formatted.full_cite)
 
 

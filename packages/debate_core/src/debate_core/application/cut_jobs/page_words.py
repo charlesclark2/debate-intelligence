@@ -12,13 +12,17 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Final
 
+from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutStage, CutState, KeptBack
 from debate_core.evidence.card_length import LONG_CARD_WORDS
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, PassageCounts, TextKind, Uncheckable
 
 __all__ = [
+    "LOOK_IN_THE_ARTICLE",
     "cite_check_words",
+    "cite_gap_words",
+    "coach_cite_gap_words",
     "every_word_underlined_words",
     "joined_card_words",
     "kept_back_words",
@@ -65,6 +69,10 @@ _CITE_PARTS: Final = {
     "canonical_url": "the link",
     "accessed_at": "the accessed date",
 }
+
+LOOK_IN_THE_ARTICLE: Final = "Not confirmed. Look for it in the article."
+"""What the table of the article says for a part the cite has a mark for (`v1-e42-t26`), whether its page
+states nothing for it or something nobody could confirm."""
 
 _REASONS: Final = {
     Uncheckable.NOT_A_WEB_PAGE: "the article is not a web page",
@@ -182,6 +190,30 @@ def cite_check_words(unconfirmed: Sequence[str]) -> str | None:
     parts = _listed([_CITE_PARTS[name] for name in unconfirmed])
     them = "it" if len(unconfirmed) == 1 and unconfirmed[0] != "author_credentials" else "them"
     return f"Check {parts}. This site could not confirm {them}."
+
+
+def cite_gap_words(gaps: Sequence[str]) -> str | None:
+    """Which parts of the cite the student is to add, and how (`v1-e42-t26`, the coach's words of 2026-12-28),
+    by :attr:`FinishedCard.cite_gaps`; None for a cite with none."""
+    if not gaps:
+        return None
+    parts, marks = _listed([_CITE_PARTS[name] for name in gaps]), _listed([GAP_MARKS[name] for name in gaps])
+    then = (
+        "find it there, and type it in where the mark is. Don't guess. If you can't find it, ask your coach."
+        if len(gaps) == 1
+        else "find them there, and type them in where the marks are. Don't guess. If you can't find one, ask "
+        "your coach."
+    )
+    said = f"This site could not confirm {parts}, so the cite says {marks}. Open the article, {then}"
+    return f"{said} Put the year where it says {YEAR_MARK}." if "published_at" in gaps else said
+
+
+def coach_cite_gap_words(gaps: Sequence[str]) -> str | None:
+    """What the coach's pages say of the same card; None for a cite with no gap."""
+    if not gaps:
+        return None
+    parts = ", ".join(_CITE_PARTS[name] for name in gaps)
+    return f"Cite gap: {parts}. The student was told to add what is missing."
 
 
 def _listed(parts: Sequence[str]) -> str:

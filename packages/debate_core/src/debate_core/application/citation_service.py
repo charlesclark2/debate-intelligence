@@ -150,9 +150,10 @@ authors with their credentials in parentheses (first name first, whichever way t
 and past ten the first with "et al.", `v1-e09-t41`), the title in quotes, the publication, the date at
 the precision its source states it (`September 14, 2026`, `September 2026` or `2026`, `v1-e06-t13`;
 the short cite's "YY" is the year at any precision), the URL, the accessed date, and where the text
-came from when the platform did not retrieve it. Team conventions are format profiles' business
-(`v1-e06-t03`). The returned :class:`FormattedCite` names every field that is shown unverified, and
-every field that is missing, so an export can mark them.
+came from when the platform did not retrieve it. A web cut names the parts nobody could confirm, and each
+has a mark in its place (:mod:`debate_core.application.cite_gaps`, `v1-e42-t26`). Team conventions are format
+profiles' business (`v1-e06-t03`). The returned :class:`FormattedCite` names every field that is shown
+unverified, and every field that is missing, so an export can mark them.
 """
 
 from __future__ import annotations
@@ -172,6 +173,7 @@ from debate_core.application.cite_choice import (
     CiteChooser,
     cite_offer,
 )
+from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK, without_gaps
 from debate_core.application.credited_authors import (
     ISSUER_NOTE,
     PrintedAuthors,
@@ -922,22 +924,37 @@ def _retrieved_url(snapshot: SourceSnapshot) -> str:
     return snapshot.retrieved_url if snapshot.retrieved_url is not None else snapshot.canonical_url
 
 
-def format_cite(citation: Citation, *, provenance_mode: ProvenanceMode) -> FormattedCite:
-    """The short cite and the full cite line for `citation`; see the module docstring."""
+def format_cite(
+    citation: Citation, *, provenance_mode: ProvenanceMode, gaps: Sequence[str] = ()
+) -> FormattedCite:
+    """The short cite and the full cite line for `citation`; see the module docstring.
+
+    `gaps` names the parts a web cut could not confirm (:mod:`~debate_core.application.cite_gaps`,
+    `v1-e42-t26`): each one's value is taken out before anything is written, and its mark stands in its place.
+    """
+    citation = without_gaps(citation, gaps)
+    marks = {name: GAP_MARKS[name] for name in gaps}
     day = stated_day(citation.published_at)
-    short = f"{_short_name(citation)} {f'{day.year % 100:02d}' if day is not None else NO_DATE}"
+    year = f"{day.year % 100:02d}" if day is not None else NO_DATE
+    short = (
+        f"{marks.get('authors') or _short_name(citation)} {YEAR_MARK if 'published_at' in marks else year}"
+    )
     precision = citation.published_at_precision
     parts: list[str] = []
     names, credentials = citation.authors.value, citation.author_credentials.value
-    if names:
+    if "authors" in marks:
+        parts.append(marks["authors"])
+    elif names:
         parts.append(_listed(names) + (f" ({credentials})" if credentials else ""))
     elif credentials:
         parts.append(f"({credentials})")
-    if citation.title.value:
-        parts.append(f'"{citation.title.value}"')
-    if citation.publication.value:
-        parts.append(citation.publication.value)
-    if day is not None:
+    if title := marks.get("title") or citation.title.value:
+        parts.append(f'"{title}"')
+    if publication := marks.get("publication") or citation.publication.value:
+        parts.append(publication)
+    if "published_at" in marks:
+        parts.append(marks["published_at"])
+    elif day is not None:
         parts.append(_date_at(day, precision))
     if citation.canonical_url.value:
         parts.append(citation.canonical_url.value)

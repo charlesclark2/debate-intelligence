@@ -118,7 +118,7 @@
     "cut_outcome": {
       "type": "string",
       "pattern": "^[A-Z][A-Z_]{1,39}$",
-      "description": "How a cut ended: DONE for a verified card, or the failure's code."
+      "description": "How a cut ended: DONE for a card, also one with a gap in its cite, or the failure's code."
     },
     "cut_cost_microusd": {
       "type": "integer",

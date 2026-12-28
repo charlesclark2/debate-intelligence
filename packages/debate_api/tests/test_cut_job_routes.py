@@ -150,6 +150,7 @@ class OpenCutting:
         every_word_underlined: bool | None = None,
         cost: CutCost = CutCost(1),  # noqa: B008 - frozen
         joins_distant_parts: bool | None = False,
+        cite_gaps: tuple[str, ...] = (),
     ) -> None:
         """What the worker does last: `card` cut from `article`, or `failure`."""
         if card is not None:
@@ -168,6 +169,7 @@ class OpenCutting:
             passage=passage,
             every_word_underlined=every_word_underlined,
             joins_distant_parts=joins_distant_parts if failure is None else None,
+            cite_gaps=cite_gaps,
         )
         self.jobs.finish(self.jobs.jobs[job_id], claim_id="a-claim", end=end)
 

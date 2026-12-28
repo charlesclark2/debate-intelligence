@@ -12,6 +12,9 @@ nothing has to notice them. :func:`settlement_of` is the one place that says wha
 of the article, gives its count back and no dollar. So the account's dollars alone limit how many of those it
 can cut in a day.
 
+**A stop after a card with a gap in its cite** (`v1-e42-t26`). The job is DONE with that card. It counts and
+costs as the stop did when it gave no card, and a declined request is still one of the day's declined cuts.
+
 **Whose bill it is on** (`v1-e42-t14`). A tally also keeps the part Anthropic bills, which the month's report
 must not compare with the AWS bill. A job the tub said goes to Anthropic reserves all of it there, and its
 end says what was: the sentence's reading stays Bedrock's.
@@ -222,7 +225,7 @@ def settlement_of(end: CutJobEnd, sent_to: ModelCompany | None, owner_role: Role
         end.state is CutState.DONE
         and kept_back(end.joins_distant_parts, owner_role) is KeptBack.JOINS_DISTANT_PARTS
     )
-    declined = end.failure is CutFailure.MODEL_DECLINED
+    declined = CutFailure.MODEL_DECLINED in {end.failure, end.stopped_by}
     reserved = reserved_at_anthropic(sent_to)
     bills = end.anthropic_cost or (end.cost if reserved else NO_COST)
     at_anthropic = (RESERVED_MICROUSD if bills.microusd is None else bills.microusd) - reserved

@@ -88,6 +88,19 @@ spec:
     **When.** After v1-e42-t22 and v1-e42-t23, never beside either, or beside v1-e42-t18,
     v1-e42-t21, v1-e42-t24 or v1-e42-t25: all change the same record, service or pages. The next
     deploy to dev waits for it, so that one deploy covers all three.
+    (PM amendment, 2026-12-28, from the review of v1-e42-t23.) **(10) A coach's own cuts.** No
+    other coach can open a coach's own cuts, so on them some of v1-e42-t23's sentences are not
+    true. The coach approved these words on 2026-12-28. When the signed-in person is a coach: Cut
+    a card says above the form, in place of the paragraph that starts "Your coach can see
+    everything you cut here": "This site shows your own cuts only to you, for 7 days. Use this for
+    debate work only." Below the form, "If a card looks wrong, tell your coach." is left out. The
+    cut's own page says, in place of "Your coach can see this cut. Other students can't. If
+    something here looks wrong, tell your coach.": "This site shows this cut only to you." Under
+    Remove from my list it says: "This takes the cut off your list, and you won't be able to open
+    it again. It doesn't give you a cut back." What that paragraph adds after it stays. The
+    session's role decides, never the job's words. A student's pages do not change by a character
+    for this. The wait and failure messages that say to tell the coach stay, and the report lists
+    the ones a coach can meet.
   priority: 1
   constraints:
     packages:
@@ -158,8 +171,14 @@ spec:
       description: >-
         The coach has seen the page of a card with a gap, its Word file and the coach's view,
         made from made-up cards, before the merge (operator).
+    - id: ac9
+      description: >-
+        (PM amendment, 2026-12-28.) On Cut a card and on a cut's own page, a signed-in coach reads
+        the approved words of (10) and none of the sentences they replace. A student reads every one
+        of those sentences, and their pages are the same by a character, by tests shown failing
+        first.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

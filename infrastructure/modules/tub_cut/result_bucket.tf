@@ -1,13 +1,14 @@
 # The result bucket (ADR-0021 (1) 5 and (5)): jobs/<job id>/card.json and card.docx. The worker writes
 # them, the tub's function reads them and serves them, and no browser is given an S3 address.
 #
-# A result is gone within days of its seventh day, every version of it included (Q4). The bucket has
+# A result is gone within days of its ninetieth day, as long as its job's record is kept
+# (v1-e42-t23, the coach's decision of 2026-12-27), every version of it included (Q4). The bucket has
 # never kept versions, so S3's expiry erases the object. The versioning setting is written out so that
 # somebody turning it on shows up in the next plan, and the rule would still remove an older version a
 # day after the object.
 #
 # Encrypted with S3's own key, not a customer key: neither role then needs a key permission, and
-# nothing here outlives its week.
+# nothing here outlives its 90 days.
 
 # tflint-ignore: aws_resource_missing_tags
 resource "aws_s3_bucket" "results" {
@@ -56,14 +57,14 @@ resource "aws_s3_bucket_lifecycle_configuration" "results" {
   depends_on = [aws_s3_bucket_versioning.results]
 
   rule {
-    id     = "erase-results-after-seven-days"
+    id     = "erase-results-after-ninety-days"
     status = "Enabled"
 
     # Every object in the bucket.
     filter {}
 
     expiration {
-      days = 7
+      days = 90
     }
 
     noncurrent_version_expiration {

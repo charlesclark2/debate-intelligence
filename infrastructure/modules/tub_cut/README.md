@@ -18,7 +18,7 @@ Everything is named `debate-<env>-tub-cut`, but for the bucket, `debate-<env>-tu
 |---|---|---|
 | `main.tf` | Names and ARNs; the image repository | Every ARN a policy names is built from its name, so a first plan shows both roles in full. The last five images are kept |
 | `job_table.tf` | The job table and its one index | On demand. `expires_at` is the TTL attribute, and there is no point-in-time recovery, so an expired job is gone. The index is owner, then `created_at`, and holds keys only: no sentence, link or cost |
-| `result_bucket.tf` | The result bucket | Private, TLS only, objects expired at seven days. Versioning is off, and a rule still expires an older version after a day, in case someone turns it on |
+| `result_bucket.tf` | The result bucket | Private, TLS only, objects expired at 90 days, as long as a job's record is kept. Versioning is off, and a rule still expires an older version after a day, in case someone turns it on |
 | `parameters.tf` | The three provider keys' SecureStrings | Written with a placeholder through `value_wo`, so the key the coach stores never enters state |
 | `worker_role.tf` | The worker's role | ADR-0021's permissions table, exactly. No evidence bucket and no Cognito. It appends to the audit log and does nothing else to it |
 | `worker_function.tf` | The function, its event settings and its log | arm64, 2,048 MB, 900 s, reserved concurrency 3, no retry, an event dropped after 600 s. No URL and no trigger |

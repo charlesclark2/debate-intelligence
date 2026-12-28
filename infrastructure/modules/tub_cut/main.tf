@@ -7,7 +7,7 @@
 #
 #   main.tf             the names and ARNs, and the image repository
 #   job_table.tf        the job table and its one index
-#   result_bucket.tf    the result bucket, its seven-day expiry and its TLS-only policy
+#   result_bucket.tf    the result bucket, its 90-day expiry and its TLS-only policy
 #   parameters.tf       the two provider keys' parameters
 #   worker_role.tf      the worker's role, whole
 #   worker_function.tf  the function, its log group and its event settings

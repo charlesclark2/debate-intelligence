@@ -447,6 +447,13 @@ NAMED = [
 UNREACHED = "The tests it did not finish or reach are unknown."
 
 
+def _said(stderr: str) -> list[str]:
+    """hard_stop.py's own lines, which come last, once the run is gone. An xdist worker that outlives its
+    controller for a moment may have warned of it before them."""
+    _, start, rest = stderr.partition("hard_stop: ")
+    return (start + rest).splitlines()
+
+
 def _run_of(
     tmp_path: Path, files: dict[str, str], others: int, workers: int, limit: str
 ) -> subprocess.Popen[str]:
@@ -471,7 +478,7 @@ def test_hard_stop_names_each_test_that_failed_before_the_limit_once(tmp_path: P
     code, _, stderr, _ = _finish(_run_of(tmp_path, FAILING_FILES | {"test_holds.py": HOLDS}, 7, workers, "1"))
 
     assert code == STOPPED_AT_LIMIT
-    said, *after = stderr.splitlines()
+    said, *after = _said(stderr) or [""]
     assert said.startswith("hard_stop: stopped the run at its 1-second limit: sent TERM to process group ")
     # Not `test_made_up`: a run that a test starts is no part of the run that was stopped.
     heading = f"hard_stop: 5 tests had failed before the stop. {UNREACHED}"
@@ -487,8 +494,9 @@ def test_hard_stop_names_the_failures_of_a_run_a_signal_interrupts(tmp_path: Pat
     code, _, stderr, _ = _finish(run)
 
     assert code == 128 + signal.SIGINT
-    assert stderr.startswith("hard_stop: received SIGINT before the 60-second limit; stopped the run: ")
-    assert [line.strip() for line in sorted(stderr.splitlines()[2:])] == NAMED
+    said, _, *names = _said(stderr) or ["", ""]
+    assert said.startswith("hard_stop: received SIGINT before the 60-second limit; stopped the run: ")
+    assert [name.strip() for name in sorted(names)] == NAMED
 
 
 def test_hard_stop_says_so_when_no_test_had_failed_and_that_the_rest_are_unknown(tmp_path: Path) -> None:
@@ -496,7 +504,7 @@ def test_hard_stop_says_so_when_no_test_had_failed_and_that_the_rest_are_unknown
     code, _, stderr, _ = _finish(_run_of(tmp_path, files, 1, 0, "1"))
 
     assert code == STOPPED_AT_LIMIT
-    assert stderr.splitlines()[1:] == [f"hard_stop: no test had failed before the stop. {UNREACHED}"]
+    assert _said(stderr)[1:] == [f"hard_stop: no test had failed before the stop. {UNREACHED}"]
 
 
 def test_hard_stop_adds_nothing_to_a_run_with_failures_that_ends_by_itself(tmp_path: Path) -> None:
@@ -512,12 +520,12 @@ def test_hard_stop_adds_nothing_to_a_run_with_failures_that_ends_by_itself(tmp_p
         (":", ""),  # not pytest: nothing was reported, and the message is the one it always was
         (f'rm "${FAILED_TESTS}"', ""),
         (
-            f'printf "\\na.py::test_whole\\na.py::test_\\377ha" >> "${FAILED_TESTS}"',
+            f'printf "\\na.py::test_whole\\n\\na.py::test_whole\\na.py::test_\\377ha" >> "${FAILED_TESTS}"',
             f"hard_stop: 2 tests had failed before the stop. {UNREACHED}\n"
             "  a.py::test_whole\n  a.py::test_\\ufffdha (cut off)\n",
         ),
     ],
-    ids=["nothing reported", "file gone", "last line half written"],
+    ids=["nothing reported", "file gone", "a name twice and one half written"],
 )
 def test_hard_stop_says_it_stopped_the_run_whatever_became_of_the_file(
     before_it_holds: str, said_after: str

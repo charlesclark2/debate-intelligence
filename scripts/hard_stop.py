@@ -191,7 +191,8 @@ def _failures_so_far(failed_tests: Path) -> str | None:
     if not text:
         return None
     *whole, last = text.split("\n")
-    names = [line for line in whole if line]  # a pytest run starts with an empty line
+    # A pytest run starts with an empty line, and two runs of one command can fail the same test.
+    names = list(dict.fromkeys(line for line in whole if line))
     if last:
         names.append(f"{last} (cut off)")
     failed = "no test" if not names else "1 test" if len(names) == 1 else f"{len(names)} tests"

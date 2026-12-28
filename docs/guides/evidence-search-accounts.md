@@ -33,6 +33,9 @@ You need three things: the **username** and **temporary password** the coach giv
 and your phone with an authenticator app on it ([which app](#choosing-an-authenticator-app)). The
 temporary password works for seven days; after that, ask the coach for a new one.
 
+**Install the authenticator app before you open the link.** The sign-in is timed, and installing an app
+can take longer than a step allows ([how long each step has](#how-long-each-step-has)).
+
 1. Open <https://tub.wfbdebate.com/>. You are sent to the sign-in page, at `auth.tub.wfbdebate.com`.
 2. Enter your username and the temporary password.
 3. Choose your own password: at least 12 characters. A short sentence you will remember works well.
@@ -49,6 +52,34 @@ same way and enter a code. Email codes are only a backup; your account needs the
 **On a shared Chromebook, sign out when you finish**: the *Sign out* button is in the menu on every
 page. The search also signs you out on its own after an hour without using it, and twelve hours after
 you signed in.
+
+#### How long each step has
+
+| Step | Time |
+|---|---|
+| All of it, from opening the link to being signed in | 15 minutes |
+| Choosing your own password (step 3) | 8 minutes |
+| Two-step sign-in (step 4) | 3 minutes |
+| The search's own *Set up your authenticator app* page, if you see it | 15 minutes |
+
+The times for steps 3 and 4 are from the documentation of Amazon, which runs the sign-in page. Amazon
+also says that it may stop a sign-in that takes more than five minutes in all. **It does stop a slow
+one.** When we tried it on 27 December 2026, the code from the app was entered about four minutes after
+the temporary password, and the page said *Session expired. Login again.* So have your phone in your
+hand, and do the steps without a break.
+
+#### If the time runs out
+
+Nothing is lost, and your account still works.
+
+1. Close the window, and open <https://tub.wfbdebate.com/> in a new one.
+2. Sign in with the password you chose at step 3. If you had not chosen one yet, use the temporary
+   password.
+3. If a page asks you to set up the authenticator app again, delete the first entry for the search from
+   your app. Then scan the new QR code and enter the code it gives. Codes from the first entry no longer
+   work.
+
+Ask the coach for a reset only if neither password works from a new window.
 
 ### Choosing an authenticator app
 
@@ -161,6 +192,11 @@ Give it to the student in person. It works for 7 days, and they choose their own
 The temporary password is shown only here, once. It is not in the audit log, and nobody can look it
 up later: if it is lost, run `reset`. Give it to the student in person, not by email or message. For
 another coach, use `--role coach`.
+
+**Have the student install an authenticator app before they open the link.** The first sign-in is timed
+([how long each step has](#how-long-each-step-has)). A student who runs out of time goes on with the same
+account, from a new window ([what they do](#if-the-time-runs-out)). Run `reset` only if neither password
+works from a new window.
 
 `tub users list --env prod` shows every account's username, role and whether it may cut cards, and nothing
 else, not even whether a student added an email.
@@ -302,7 +338,8 @@ there, and out of dev's $30 and $250 in dev
 
 | What you see | What it means | What to do |
 |---|---|---|
-| *Sign-in did not finish* | The sign-in took more than five minutes, or was started in another tab | Choose *Start again* |
+| *Sign-in did not finish* | Most often, the sign-in took more than fifteen minutes, or was started in another tab or browser. The page gives the reason | Choose *Try again*. Nothing is lost |
+| *Session expired. Login again.* | Amazon's sign-in page ran out of time | Nothing is lost. Close the window, open the link in a new one and start again ([which password, and the app](#if-the-time-runs-out)) |
 | *Your account is not set up for the search yet* | The account has no role | The coach checks `tub users list`; an account listed with role `none` needs removing and adding again |
 | *That code was not accepted* | The code was old or mistyped | Enter the newest code the app shows; check the phone's clock is set automatically |
 | You are sent back to the sign-in page | You were signed out: an hour without use, twelve hours since signing in, or the coach reset or disabled the account | Sign in again; if that fails, ask the coach |

@@ -348,8 +348,29 @@ def every_need_passed() -> dict[str, dict[str, Any]]:
         "test_files": "",
         "parts": "[1, 2, 3, 4, 5, 6, 7, 8]",
         "files_to_parts": "",
+        "run_slow": "true",
+        "slow_test_files": "",
     }
     return needs
+
+
+NEEDS_EXPRESSION = re.compile(r"\$\{\{ toJSON\(needs((?:\.[\w-]+)*)\) \}\}")
+
+
+def needs_as_github_renders_it(needs: Mapping[str, Any]) -> str:
+    """The `ci` step's NEEDS variable for a run with these `needs`: each `toJSON(needs...)` in it
+    replaced by its value. A name the run does not hold is null, as GitHub gives it."""
+
+    def value(match: re.Match[str]) -> str:
+        found: Any = needs
+        for name in match.group(1).split(".")[1:]:
+            found = found.get(name) if isinstance(found, Mapping) else None
+        return json.dumps(found, indent=2)
+
+    [step] = jobs()["ci"]["steps"]
+    rendered = NEEDS_EXPRESSION.sub(value, step["env"]["NEEDS"])
+    assert "${{" not in rendered, f"an expression this test does not read: {rendered}"
+    return rendered
 
 
 def run_ci(tmp_path: Path, needs: Mapping[str, Any]) -> tuple[int, list[str]]:
@@ -360,7 +381,7 @@ def run_ci(tmp_path: Path, needs: Mapping[str, Any]) -> tuple[int, list[str]]:
     completed = subprocess.run(
         ["bash", "--noprofile", "--norc", "-e", "-c", step["run"]],
         cwd=tmp_path,
-        env={"PATH": os.environ["PATH"], "NEEDS": json.dumps(needs), **environment},
+        env={"PATH": os.environ["PATH"], "NEEDS": needs_as_github_renders_it(needs), **environment},
         capture_output=True,
         text=True,
         timeout=30,
@@ -379,6 +400,41 @@ def test_ci_passes_when_every_job_passed(tmp_path: Path) -> None:
     status, lines = run_ci(tmp_path, every_need_passed())
     assert status == 0, lines
     assert len(lines) == len(jobs()["ci"]["needs"])
+
+
+def test_ci_hands_its_step_every_job_it_needs_and_every_output_a_gate_reads() -> None:
+    """A job missing from NEEDS would never be judged, so its failure would pass."""
+    needs = every_need_passed()
+    handed = json.loads(needs_as_github_renders_it(needs))
+    assert set(handed) == set(jobs()["ci"]["needs"])
+    assert {job: given["result"] for job, given in handed.items()} == dict.fromkeys(handed, "success")
+    for gates in gates_ci_reads().values():
+        for gate in gates:
+            holder, _, output = gate.partition(".")
+            assert handed[holder]["outputs"][output] == needs[holder]["outputs"][output], gate
+
+
+def test_ci_passes_when_the_chosen_test_files_are_too_long_for_one_environment_variable(
+    tmp_path: Path,
+) -> None:
+    """2026-12-27: every check of a pull request passed, but the lists of its chosen test files took
+    NEEDS over the 128 KiB Linux allows one variable, and the step could not start."""
+    needs = every_need_passed()
+    lists = "\n".join(f"tests/some_package/test_a_file_with_a_long_name_{n}.py" for n in range(3000))
+    assert len(lists) > 128 * 1024
+    needs[SELECTION_JOB]["outputs"] |= {"test_files": lists, "slow_test_files": lists}
+    status, lines = run_ci(tmp_path, needs)
+    assert status == 0, lines
+    assert len(lines) == len(jobs()["ci"]["needs"])
+
+
+@pytest.mark.parametrize("job", jobs()["ci"]["needs"])
+def test_ci_fails_when_any_one_job_it_needs_failed(tmp_path: Path, job: str) -> None:
+    needs = every_need_passed()
+    needs[job]["result"] = "failure"
+    status, lines = run_ci(tmp_path, needs)
+    assert status == 1
+    assert verdict_of(lines, job) == f"FAIL  {job}: failure"
 
 
 def no_tests_chosen() -> dict[str, dict[str, Any]]:

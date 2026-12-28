@@ -1,7 +1,7 @@
 """Sign-in, from the redirect to managed login to a session, and each request after (ADR-0019 (d)).
 
 **The callback** accepts an answer only when it carries the `state` of a transaction this browser
-started in the last five minutes, and only after the code has been redeemed with that
+started in the last fifteen minutes, and only after the code has been redeemed with that
 transaction's PKCE verifier and the ID token's signature, issuer, audience, expiry, use and `nonce`
 have been checked. Cognito does not insist on PKCE for a confidential client, so the app does: every
 transaction carries an `S256` challenge, and every exchange sends its verifier.
@@ -165,7 +165,7 @@ class SignInService:
         if transaction is None:
             raise SignInRefused(SignInRefusal.NO_TRANSACTION, "this browser has no sign-in in progress")
         if not transaction_is_current(transaction, now):
-            raise SignInRefused(SignInRefusal.TOO_SLOW, "the sign-in took longer than five minutes")
+            raise SignInRefused(SignInRefusal.TOO_SLOW, "the sign-in took longer than fifteen minutes")
         if provider_error:
             raise SignInRefused(SignInRefusal.PROVIDER_ERROR, "managed login answered with an error")
         if not state or not hmac.compare_digest(state.encode(), transaction.state.encode()):

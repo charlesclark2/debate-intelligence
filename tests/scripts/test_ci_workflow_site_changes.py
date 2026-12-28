@@ -8,7 +8,8 @@ Two things, each a mistake that would be silent until after a merge:
   its first prod build was `scripts/site_deploy.sh` after the merge. The prod build runs in ci's
   `site` job, which is one of the `ci` check's needs, and `ci` is what protect-main requires, so
   no ruleset changes.
-* A change only under site/ selects no Python tests, while a change under scripts/ (site_deploy.sh,
+* A change only under site/ selects no Python tests, but for the two files the tub's look is copied from
+  (v1-e39-t40), while a change under scripts/ (site_deploy.sh,
   site_smoke.py, check_promotion_source.py among it) still does. Before this, ci's python filter
   held `'**/*.md'`, so a page edit into main ran the whole Python selection.
 
@@ -335,7 +336,12 @@ def changes_outputs(
     }
 
 
-SITE_FILES = tracked("site/")
+# The website's colors and logo, which packages/debate_api/tests/test_tub_look.py holds the tub's to.
+SITE_FILES_A_PYTHON_TEST_READS = (
+    "site/src/styles/tokens.css",
+    "site/public/brand/wfb-mark-white-knockout.png",
+)
+SITE_FILES = [path for path in tracked("site/") if path not in SITE_FILES_A_PYTHON_TEST_READS]
 SITE_SCRIPTS = ["scripts/site_deploy.sh", "scripts/site_smoke.py", "scripts/check_promotion_source.py"]
 # refresh-generated-files.yml's two files, which no Python test reads (v1-e41-t15).
 GENERATED_FILES = ["ROADMAP.md", "docs/README.md"]
@@ -387,6 +393,13 @@ def test_a_change_only_under_site_selects_no_python_tests_and_runs_the_site_job(
     assert outputs["site"] == "true"
     for path in [*SITE_FILES, new_page]:
         assert changes_outputs([path], context)["python"] == "false", path
+
+
+@pytest.mark.parametrize("path", SITE_FILES_A_PYTHON_TEST_READS)
+def test_a_change_to_the_websites_colors_or_logo_selects_the_python_tests(path: str) -> None:
+    assert (REPO_ROOT / path).is_file()
+    outputs = changes_outputs([path], PULL_REQUEST_INTO_DEV)
+    assert (outputs["python"], outputs["site"]) == ("true", "true")
 
 
 @pytest.mark.parametrize("path", SITE_SCRIPTS)

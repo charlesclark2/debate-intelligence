@@ -204,6 +204,10 @@ jobs:
               # tests/scripts read the workflows themselves: their permissions, triggers and
               # pinned runners (test_workflow_runners.py, test_back_merge_workflow.py).
               - '.github/workflows/**'
+              # The website's colors and logo, which the tub's look is held to
+              # (packages/debate_api/tests/test_tub_look.py, v1-e39-t40).
+              - 'site/src/styles/tokens.css'
+              - 'site/public/brand/wfb-mark-white-knockout.png'
             infrastructure:
               - *workflow
               - 'infrastructure/**'
@@ -241,9 +245,10 @@ jobs:
       # Every Markdown file outside site/, for the python output (v1-e36-t12). Until then the python
       # filter held '**/*.md', so a page edit under site/ ran the whole Python selection on a pull
       # request into main. A filter excludes a path only when every pattern must match, so this is a
-      # step of its own. Under site/ no Python test reads anything but the Markdown links, which
+      # step of its own. Of the Markdown under site/, Python tests read only the links, which
       # spec-validate checks on every pull request, and the single-interpreter scan in
-      # tests/architecture, which already ran for no other site/ file; the site job checks the rest.
+      # tests/architecture, which runs for no other site/ file but the two in the python filter; the
+      # site job checks the rest.
       # ROADMAP.md and docs/README.md are left out too (v1-e41-t15): refresh-generated-files.yml
       # regenerates them, the tests that read such files read fixtures, the single-interpreter scan
       # exempts ROADMAP.md, and spec-validate checks their links and descriptions. So the bot's
@@ -674,8 +679,8 @@ jobs:
       - name: docs_index.py --check-descriptions
         run: uv run --frozen python scripts/docs_index.py --check-descriptions
       # Every trigger: every tracked Markdown file's relative links and anchors, the check
-      # tests/docs/test_check_links.py runs over the repository. A change only under site/ selects no
-      # Python tests (v1-e36-t12), and site/README.md links into docs/ and to its own headings, so
+      # tests/docs/test_check_links.py runs over the repository. A change to Markdown under site/ selects
+      # no Python tests (v1-e36-t12), and site/README.md links into docs/ and to its own headings, so
       # this is where a site-only pull request has its links checked. It takes about a second.
       - name: check_links.py
         run: uv run --frozen python scripts/check_links.py

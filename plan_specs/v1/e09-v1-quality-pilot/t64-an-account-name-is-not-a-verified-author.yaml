@@ -86,7 +86,7 @@ spec:
         On the 43 cards no card's author gets worse and every integrity count stays 0
         (counts only).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

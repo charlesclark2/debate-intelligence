@@ -6,20 +6,73 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t64-an-account-name-is-not-a-verified-author.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t64-an-account-name-is-not-a-verified-author.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t64-an-account-name-is-not-a-verified-author` |
-| Session status | PARTIAL: the proposal is ready for the PM. No code is written |
+| Session status | COMPLETE: built to the PM's ruling of 2026-12-27. 67 tests of the affected set are left to CI |
 
 ## Summary
 
-**I recommend one rule: a name is an account when it is one of a few account or role words, or is written like a login and the page never
-spells it out as a person's full name.** Such a name is dropped, so `cite.choose` can look for the writer.
+**A site's account, such as "admin", is no longer an author.** It is dropped with its credentials. Its place goes to a person the page names, or to
+nobody, and then the card is UNVERIFIED and `cut` quotes the account.
 
-* **It changes 2 of the 120 dev sources, both rightly, and none of the 43 cards.** No request of the 43 changes, so there is nothing to record.
-* **`policy-014` stays as it is.** Its data also gives a name written like a login, but its page shows the same name in full.
-* **The third source from `v1-e09-t59` is not an account.** Its data gives the writer's own first name. The rule leaves it alone.
+* **The counts are the proposal's, exactly.** The 43 cards are unchanged: every author, status, score and request, with integrity 0. Of the 120 dev sources,
+  2 change, and of the other 132 copies, 1. `policy-014` and both copies with its shape stay as they were.
+* **Those counts show that the rule does no harm there, not how well it finds accounts.** I chose it on the same pages, and they hold only three accounts.
+  The tests carry the rest: 151, on made-up pages. 80 of them fail on the code before this task.
+* **Nothing was recorded, and no model or site was called.**
 
-Six questions for the PM are [at the end](#questions-for-the-pm).
+[Five things for the PM to know](#for-the-pm-to-know) come from building it. None needs an answer before the merge.
+
+## What was built
+
+| Where | What |
+|---|---|
+| `retrieval/account_names.py`, new | Whether a name is an account: the word list, the login's form, and the full name that saves a login |
+| `retrieval/citation_harvest.py` | Which full names on the page count, whose names are the site's, and who comes next |
+| `application/credited_authors.py` | Drops the account after `t59`'s author line, so anybody beside it keeps today's status. Also the note |
+| `application/citation_service.py` | Applies it to a retrieved page only. Takes the account off the model's list, and keeps `t59`'s issuer rule off |
+| `retrieval/json_ld.py`, `own_statement.py` | `t59`'s reading of a publisher named by `@id` moved, so both rules share it |
+| `docs/data/cite-accuracy.md` | The rule and its counts |
+
+**The four findings in the ruling, settled:**
+
+| Finding | What happens now |
+|---|---|
+| a. The site's name can save an account | The site's, publication's, publisher's or a typed organization's name never counts as the full name, and never takes the account's place as a person |
+| b. The account's credentials stay behind | They go, and so does a bio about it. That also holds where Crossref gives the authors |
+| c. An organization can step in | Not the site, the publication or the publisher, nor for `cite.choose` to pick. Any other typed organization stands, verified |
+| d. "Posted by admin" is read whole | The four openings are read as "By" when judging an account. What other bylines give is unchanged |
+
+**Step 3 as ruled:** a full name counts only as the whole text of a byline, an author link or a link to that login's own page, with the article's title, or as the
+opening of the bio that typed data gives that login. All three stored pages keep their author this way.
+
+**Who takes the account's place, in order:** the author line under the title, unverified; the next place that names only people, with its usual status; the
+"how to cite" line; a typed organization that is not the site; whoever `cite.choose` names, unverified; nobody.
+
+## The counts on the finished code
+
+| Set | Changed | Which |
+|---|---|---|
+| The 43 cards | 0 | Golden 0.856 and second set 0.931, as before. Integrity 0 |
+| The 120 dev sources | 2 | `01MA7FH9918R87AEZDX2JXC7NM`, `01MA7G8E4TVRXM5YH9MNSK4N09`: account dropped |
+| The other 132 copies | 1 | `01MAT9S0RV1WPX5Q06GMX0FCZC`: account dropped |
+
+All three have no author before the model step, carry the note, and give `cite.choose` exactly the request the proposal predicted. No other field of any source changed.
+
+## For the PM to know
+
+1. **An unmarked "By Mara Quell" line does not save "mara-quell".** The ruling counts an element that names an author, and a plain paragraph is none by its
+   markup. The cite is then credited to "Mara Quell" from that line, unverified as `t59` ruled, where today the login is verified. No stored page has this.
+2. **A personal site named after its writer loses a login.** On a site called "Mara Quell", the login "mara-quell" is dropped, because the site's name never counts. That follows
+   finding a. I did not count the site's address as its name there, so "maraquell" on `maraquell.example` stays. For an organization the address does count as the site.
+3. **"Posted by admin in News" is not caught.** The words after the name make it no account, and it stays the verified author, as today. Nor is an
+   organization that typed data calls "admin", since a typed organization stays.
+4. **"Posted by Mara Quell" is still printed whole,** as today. The ruling let me change that only if the counts held. I left it, because
+   "Published by" would then turn a publisher into a verified author.
+5. **A "how to cite" line gives initials,** so a cite may say "M. Quell" there. That is `t71`'s rule.
 
 ## The proposal
+
+**Kept as the PM ruled on it, at `367a971`.** Where the two differ, the ruling and [What was built](#what-was-built) hold: "staff", "editor" and "contributor" are off
+the list, "guest" stands only before author, user or admin, and step 3 is tighter.
 
 ### How it was measured
 
@@ -145,6 +198,8 @@ A needs 0 calls, B needs 1 and C needs 2, at about $0.003 each by `t71`'s record
 
 ## Questions for the PM
 
+**All six are answered by the ruling of 2026-12-27.**
+
 1. **Is D the rule?** I recommend yes. It finds both accounts among the 120 and changes no right author.
 2. **Is the word list right?** I recommend it as written. Only "admin" is measured, but none of the words is a likely one-word author.
 3. **Is the account dropped, rather than kept unverified?** I recommend dropping it. The model then sees the lines under the title, and no cite prints
@@ -161,29 +216,44 @@ A needs 0 calls, B needs 1 and C needs 2, at about $0.003 each by `t71`'s record
 
 | Node | Status | Notes |
 |---|---|---|
-| `an-account-name-is-not-a-verified-autho` | Not started | Waits for the ruling |
+| `an-account-name-is-not-a-verified-autho` | Done | `pytest packages/debate_core/tests tests/evals -k "cite or citation or author"`, in two parts: 2,327 passed, 2 expected failures |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| ac1: the counts, `policy-014`'s page, one way picked, and a ruling | NOT RUN | The proposal above has the first three. The ruling is the PM's |
-| ac2: an account gives no verified author, and a person the page states is cited | NOT RUN | No code before the ruling |
-| ac3: a real one-word author and `policy-014` are unchanged | NOT RUN | No code before the ruling. The scratch copy leaves `policy-014` unchanged |
-| ac4: no author gets worse on the 43 cards, integrity 0 | NOT RUN | No code before the ruling. In the scratch copy no final cite or score changes |
-| Node: account names checks pass | NOT RUN | No code before the ruling |
+| ac1: the counts, `policy-014`'s page, one way picked, and a ruling | PASS | The proposal at `367a971`, and the PM's ruling of 2026-12-27 |
+| ac2: an account gives no verified author, and a person the page states is cited | PASS | `test_an_account_is_not_an_author.py`, `test_cut_job_on_an_accounts_page.py`. On the old code 80 of the 151 fail, each because the account is still credited or offered |
+| ac3: a real one-word author and `policy-014` are unchanged | PASS | The "stays" tests, with a hyphen, a dot, an underscore and an accent. `policy-014` replays with the same author and status |
+| ac4: no author gets worse on the 43 cards, integrity 0 | PASS | `run_cite_eval.py --choose 1.1.0`, replayed on both sets: exit 0, same scores, integrity 0. Every final cite is identical |
+| Node: account names checks pass | PASS | `pytest packages/debate_core/tests tests/evals -k "cite or citation or author"`, in two parts: 2,327 passed, 2 expected failures |
 
-## Files changed
+## Checks
 
-This report only.
+| Check | Result |
+|---|---|
+| Affected set, `affected_tests.py --run --slow` with `hard_stop.py 600` | **Stopped at 600 seconds, at 99%: 10,656 of 10,723 tests passed, none failed, and 67 had not reported.** The load was near 40, with two other worktrees testing. Its slow pass never started |
+| The tests nearest the change, run again after that (the plan node's command, in two parts) | 2,327 passed, 2 expected failures |
+| The slow tests the affected set reaches: end to end, browser and Word | 55 passed. 1 skipped, since LibreOffice is not installed here |
+| `ruff check .`, `ruff format .`, `pyright` on the whole project, `lint-imports` | Clean. 0 errors, 24 contracts kept |
+| `check_thin_handlers.py`, `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | OK |
+| 27 deliberate breaks of the rule, one at a time | All caught. The first round missed one, so I made that test stricter |
+
+**Left to CI:**
+
+* `tests/smoke` and the CLI's `bucket_mode` tests. I changed no file in either.
+* The 67 tests that had not reported. The run prints only dots, so I can't name them.
+* The LibreOffice test, and the slow planted-break tests of `affected_tests.py`, which this task does not touch.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 151, in two new files | 0 | About 2 in one process |
 
-No test was run, since no code changed.
+* **The runner's test is in its own file.** A real harvested page whose only author is "admin" ends in `CITE_NOT_CONFIRMED` with the approved words, and the same page by a
+  person gives a card.
+* **The two limits have tests:** "tide" and an untyped "openferry" are dropped, and the note quotes them.
 
 ## Deviations from the spec
 
@@ -191,17 +261,21 @@ None. One fact differs from it: the spec counts 3 sources of the 120 with an acc
 
 ## Decisions and assumptions
 
-* **The goal stays InProgress** until the ruling and the build.
-* **No name, site or title of a stored page is in this report.** "Mara Quell", "Harbor News", "Harbor Staff" and "tide" are made up.
+* **"A place `t71` lets a name count" is read as the place where `t71` may verify a name:** with the article's title. A name kept only as a guess, away from the title, saves no login.
+* **When the author line shares the login's name, the line's names are cited.** Otherwise dropping "mara-quell" beside "Tobin Asher" would lose Mara Quell.
+* **A name that typed data gives an organization is no login,** even where the author tag repeats it in lower case.
+* **The note quotes one account,** the one that was cited.
+* **Every name in this report and in the tests is made up.**
 
 ## Operator follow-ups
 
-None.
+None. Stored cards keep their authors until they are cut again.
 
 ## Follow-up work
 
 * **`policy-014` prints its author as an address, in lower case with a hyphen.** The page gives the proper spelling, so a small rule could print that. It
   would change that card's author, so it needs its own ruling. Two other stored copies have the same shape.
+* **"Posted by admin in News" and "Posted by Mara Quell"** could be one small task about what a byline's opening and ending words are.
 
 ## PM review
 

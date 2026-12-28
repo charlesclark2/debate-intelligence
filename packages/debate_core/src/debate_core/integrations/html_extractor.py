@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from importlib.metadata import version
 from typing import Any, Final, cast
 from urllib.parse import urljoin
@@ -60,7 +60,7 @@ import trafilatura
 from lxml import etree
 from readability import Document as ReadabilityDocument  # pyright: ignore[reportMissingTypeStubs]
 
-from debate_core.domain.enums import CitationFieldSource
+from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.integrations.library_logs import silence
 from debate_core.integrations.page_blocks import put_back
 from debate_core.integrations.page_formulas import write_plainly
@@ -81,6 +81,7 @@ from debate_core.retrieval.extraction import (
 )
 from debate_core.retrieval.fetch_types import FetchResult
 from debate_core.retrieval.json_ld import json_ld_nodes, json_ld_types
+from debate_core.retrieval.stated_dates import days_written_in, says_the_period
 
 __all__ = [
     "DEFAULT_MAX_BYTES",
@@ -392,6 +393,10 @@ class HtmlDateReader:
     The page's reference list is taken out of that tree first (:data:`_REFERENCE_LISTS`, `v1-e09-t41`): the
     day an author read a source ("Accessed: 2025-02-05") was once printed as the paper's own date.
 
+    **Its day is kept only when the page states that very day** in a form that reads one way: in words, or
+    as year, month and day (`v1-e09-t72`). From a month alone htmldate makes the day on which it runs, and it
+    reads "4/8/2016" as either day. When the page states only the month, the month is kept; else nothing is.
+
     The date is a heuristic day; `raw` names htmldate, its version and the date. A page that is not
     HTML, does not decode, or that htmldate cannot read gives no candidate and no error. htmldate may
     take a page's modified date when the page states no published date in its metadata.
@@ -422,9 +427,36 @@ class HtmlDateReader:
         if not isinstance(found, str):
             return CitationCandidates()
         stated = datetime.strptime(found, _HTMLDATE_FORMAT).replace(tzinfo=UTC)
-        return CitationCandidates(
-            published_at=(Harvested(stated, CitationFieldSource.HEURISTIC, f"{_HTMLDATE}: {found}"),)
-        )
+        said = _said_in(tree)
+        if stated.date() in days_written_in(said) or _in_figures(markup + retrieved_url, stated.date()):
+            day = Harvested(stated, CitationFieldSource.HEURISTIC, f"{_HTMLDATE}: {found}")
+            return CitationCandidates(published_at=(day,))
+        month = stated.replace(day=1)
+        if says_the_period(said, month.date(), DatePrecision.MONTH):
+            said_as = f"{_HTMLDATE}: {month:%Y-%m}"
+            return CitationCandidates(
+                published_months=(Harvested(month, CitationFieldSource.HEURISTIC, said_as),)
+            )
+        return CitationCandidates()
+
+
+def _in_figures(text: str, day: date) -> bool:
+    """Whether `text` holds `day` as year, month and day, in any of the forms sites write."""
+    forms = (
+        f"{day:%Y-%m-%d}", f"{day:%Y/%m/%d}", f"{day:%Y%m%d}",
+        f"{day.year}/{day.month}/{day.day}", f"{day.year}-{day.month}-{day.day}",
+    )  # fmt: skip
+    return any(form in text for form in forms)
+
+
+def _said_in(tree: HtmlElement) -> str:
+    """What a page may state a date in: the values of its tags and times, and its text."""
+    said: list[str] = []
+    for element in tree.iter():
+        if _tag(element) is not None:
+            said += [element.get("content") or "", element.get("datetime") or "", element.text or ""]
+        said.append(element.tail or "")
+    return " ".join(" ".join(said).split()).replace(" ,", ",")
 
 
 _REFERENCE_LISTS: Final = frozenset(

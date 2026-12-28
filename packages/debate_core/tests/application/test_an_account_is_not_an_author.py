@@ -291,7 +291,7 @@ def test_a_person_beside_an_account_keeps_the_status_they_have_today(line: str) 
         pytest.param({"meta": "Mara Quell"}, True, id="the author tag"),
         pytest.param({"after": '<p class="byline">By Mara Quell</p>'}, False, id="a far byline"),
         pytest.param({"under": f"<p>{AUTHOR_LINK}</p>"}, True, id="an author link"),
-        pytest.param({"under": "<p>By Mara Quell</p>"}, False, id="the author line"),
+        pytest.param({"under": "<p>By Mara Quell</p>"}, True, id="the author line"),
         pytest.param({"after": CITED.format(TITLE)}, True, id="how to cite"),
     ],
 )  # fmt: skip
@@ -403,7 +403,7 @@ def test_crossrefs_authors_stand_without_the_accounts_credentials() -> None:
 def test_a_login_the_author_line_spells_out_gives_way_to_the_line_and_loses_nobody() -> None:
     raw = page(person("mara-quell"), person("Tobin Asher"), under="<p>By Mara Quell and Tobin Asher</p>")
 
-    assert credited(raw) == (("Mara Quell", "Tobin Asher"), False)
+    assert credited(raw) == (("Mara Quell", "Tobin Asher"), True)
 
 
 def test_the_model_sees_the_lines_under_the_title_and_may_name_the_writer() -> None:

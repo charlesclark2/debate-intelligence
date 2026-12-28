@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 
+from debate_core.application.cite_answers import AnswerProblem, CiteAnswers, GapAnswer, StatedDate
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.page_words import (
+    answer_problem_words,
     cite_check_words,
-    cite_gap_words,
     coach_cite_gap_words,
     every_word_underlined_words,
+    finish_the_cite_words,
+    gap_card_words,
     joined_card_words,
     long_card_words,
     missing_text_words,
@@ -139,54 +144,138 @@ def test_the_cut_page_names_each_part_of_the_cite_nobody_confirmed(
     assert cite_check_words(fields) == said
 
 
+CHECKED = (
+    "An AI model chose this passage and wrote the tag. The card's words were checked against the article."
+)
+AT = datetime(2026, 12, 31, 5, 59, tzinfo=UTC)
+"""Still December 30 in Chicago."""
+AUTHOR, DATE = GapAnswer("authors", ("Mara Quell",)), GapAnswer("published_at", StatedDate(1987))
+NO_AUTHOR, NO_DATE = GapAnswer("authors", None), GapAnswer("published_at", None)
+TITLE, PUBLICATION = GapAnswer("title", "Gusts"), GapAnswer("publication", "Bugle")
+
+
 @pytest.mark.parametrize(
-    ("gaps", "student", "coach"),
+    ("gaps", "student", "coach", "joined"),
     [
-        ((), None, None),
-        (
-            ("published_at",),
-            "This site could not confirm the date, so the cite says [ADD DATE]. Open the article, find it "
-            "there, and type it in where the mark is. Don't guess. If you can't find it, ask your coach. "
-            "Put the year where it says [ADD YEAR].",
-            "Cite gap: the date. The student was told to add what is missing.",
-        ),
-        (
-            ("title",),
-            "This site could not confirm the title, so the cite says [ADD TITLE]. Open the article, find it "
-            "there, and type it in where the mark is. Don't guess. If you can't find it, ask your coach.",
-            "Cite gap: the title. The student was told to add what is missing.",
-        ),
         (
             ("authors", "published_at"),
-            "This site could not confirm the author and the date, so the cite says [ADD AUTHOR] and "
-            "[ADD DATE]. Open the article, find them there, and type them in where the marks are. Don't "
-            "guess. If you can't find one, ask your coach. Put the year where it says [ADD YEAR].",
-            "Cite gap: the author, the date. The student was told to add what is missing.",
+            "This site could not confirm the author and the date. Open the article, find them there, and "
+            "type them in. Don't guess. If the article doesn't give an author or a date, say so below. If "
+            "you aren't sure, ask your coach.",
+            "Cite gap: the author, the date. The student has not added them, so the card can't be copied or "
+            "downloaded.",
+            "Cite gap: the author, the date. This card is also joined, so the student is not asked to add "
+            "them.",
         ),
         (
-            ("authors", "title", "publication"),
-            "This site could not confirm the author, the title and the publication, so the cite says "
-            "[ADD AUTHOR], [ADD TITLE] and [ADD PUBLICATION]. Open the article, find them there, and type "
-            "them in where the marks are. Don't guess. If you can't find one, ask your coach.",
-            "Cite gap: the author, the title, the publication. The student was told to add what is missing.",
+            ("published_at",),
+            "This site could not confirm the date. Open the article, find it there, and type it in. Don't "
+            "guess. If the article doesn't give a date, say so below. If you aren't sure, ask your coach.",
+            "Cite gap: the date. The student has not added it, so the card can't be copied or downloaded.",
+            "Cite gap: the date. This card is also joined, so the student is not asked to add it.",
         ),
         (
-            ("authors", "title", "publication", "published_at"),
-            "This site could not confirm the author, the title, the publication and the date, so the cite "
-            "says [ADD AUTHOR], [ADD TITLE], [ADD PUBLICATION] and [ADD DATE]. Open the article, find them "
-            "there, and type them in where the marks are. Don't guess. If you can't find one, ask your "
-            "coach. Put the year where it says [ADD YEAR].",
-            "Cite gap: the author, the title, the publication, the date. The student was told to add what is "
-            "missing.",
+            ("title", "publication"),
+            "This site could not confirm the title and the publication. Open the article, find them there, "
+            "and type them in. Don't guess. If you aren't sure, ask your coach.",
+            "Cite gap: the title, the publication. The student has not added them, so the card can't be "
+            "copied or downloaded.",
+            "Cite gap: the title, the publication. This card is also joined, so the student is not asked to "
+            "add them.",
         ),
     ],
-    ids=["none", "date", "title", "two", "three", "four"],
+    ids=["author-and-date", "date", "title-and-publication"],
 )
-def test_the_cut_pages_name_each_gap_of_a_cite_in_the_coachs_words(
-    gaps: tuple[str, ...], student: str | None, coach: str | None
+def test_the_cut_pages_ask_for_each_missing_part_of_a_cite_in_the_coachs_words(
+    gaps: tuple[str, ...], student: str, coach: str, joined: str
 ) -> None:
-    """Approved by the coach on 2026-12-28 (`v1-e42-t26`)."""
-    assert (cite_gap_words(gaps), coach_cite_gap_words(gaps)) == (student, coach)
+    """Approved by the coach on 2026-12-28 (`v1-e42-t27`), and so is every sentence below."""
+    assert finish_the_cite_words(gaps, to_coach=False) == (
+        student,
+        "Your coach can see what you type here for 90 days.",
+    )
+    assert finish_the_cite_words(gaps, to_coach=True) == (
+        student.removesuffix(" If you aren't sure, ask your coach."),
+    )
+    assert coach_cite_gap_words(gaps, None, is_joined=False) == (coach,)
+    assert coach_cite_gap_words(gaps, None, is_joined=True) == (joined,)
+
+
+@pytest.mark.parametrize(
+    ("given", "added", "coach"),
+    [
+        (
+            (AUTHOR, DATE),
+            " You added the author and the date, and this site has not confirmed them.",
+            ("Cite gap: the author, the date. Added by the student on December 30, not confirmed.",),
+        ),
+        (
+            (NO_AUTHOR, TITLE, PUBLICATION, DATE),
+            " You added the title, the publication and the date, and this site has not confirmed them.",
+            (
+                "Cite gap: the title, the publication, the date. Added by the student on December 30, not "
+                "confirmed.",
+                "Cite gap: the author. The student says that the article names no author.",
+            ),
+        ),
+        (
+            (AUTHOR, NO_DATE),
+            " You added the author, and this site has not confirmed it.",
+            (
+                "Cite gap: the author. Added by the student on December 30, not confirmed.",
+                "Cite gap: the date. The student says that the article gives no date.",
+            ),
+        ),
+        (
+            (NO_AUTHOR, NO_DATE),
+            "",
+            (
+                "Cite gap: the author. The student says that the article names no author.",
+                "Cite gap: the date. The student says that the article gives no date.",
+            ),
+        ),
+    ],
+    ids=["both", "three-and-no-author", "author-and-no-date", "neither"],
+)
+def test_the_cut_pages_say_which_parts_of_a_cite_were_added_and_which_the_article_lacks(
+    given: tuple[GapAnswer, ...], added: str, coach: tuple[str, ...]
+) -> None:
+    answers = CiteAnswers(given, AT)
+
+    assert gap_card_words(answers, is_kept_back=False) == (
+        f"{CHECKED}{added} Check the whole cite before you use this card."
+    )
+    assert coach_cite_gap_words(answers.parts, answers, is_joined=False) == coach
+
+
+def test_the_cut_page_of_a_card_with_a_gap_says_first_that_its_cite_is_not_finished() -> None:
+    assert gap_card_words(None, is_kept_back=False) == (
+        f"{CHECKED} The cite is not finished, so this card can't be copied or downloaded yet. The rest of "
+        "the cite may be wrong, so check all of it."
+    )
+    assert gap_card_words(None, is_kept_back=True) == (
+        f"{CHECKED} The cite is not finished, and the rest of it may be wrong, so check all of it before you "
+        "use this card."
+    )
+
+
+def test_the_cut_page_says_what_is_wrong_with_each_part_of_a_cite_in_the_coachs_words() -> None:
+    said = {
+        ("authors", AnswerProblem.MISSING): "Fill in the author, or say that the article names none.",
+        ("title", AnswerProblem.MISSING): "Fill in the title.",
+        ("publication", AnswerProblem.MISSING): "Fill in the publication.",
+        ("published_at", AnswerProblem.MISSING): "Fill in the year, or say that the article gives no date.",
+        ("published_at", AnswerProblem.NOT_A_DATE): "That isn't a date an article can have. Check it.",
+        ("authors", AnswerProblem.BOTH): (
+            "You typed an author and also said that the article names none. Choose one."
+        ),
+        ("published_at", AnswerProblem.BOTH): (
+            "You typed a date and also said that the article gives none. Choose one."
+        ),
+        ("title", AnswerProblem.NOT_USABLE): "Reload the page and try again.",
+    }
+
+    assert {asked: answer_problem_words(*asked) for asked in said} == said
 
 
 def test_the_cut_page_warns_of_a_card_with_every_word_underlined_and_of_no_other() -> None:

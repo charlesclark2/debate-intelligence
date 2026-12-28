@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
+from debate_core.application.cite_answers import CiteAnswers, GapAnswer
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutState
 from debate_core.application.cut_jobs.student_cuts import (
     CUTS_ON_A_PAGE,
@@ -273,6 +274,17 @@ def test_a_cut_whose_card_has_a_gap_names_it_and_one_whose_card_is_another_opens
     assert (cut.state, cut.cite_gaps, cut.card.title) == (CutState.DONE, ("title",), None)
     assert '"[ADD TITLE]"' in cut.card.cite and "Zephyr Guess" not in cut.card.cite
     assert {line.job_id: line.cite_gaps for line in world.page().cuts}[job_id] == ("title",)
+    assert cut.cite_answers is None
+
+    answers = CiteAnswers((GapAnswer("title", "Slate"),), NOW)
+    since = NOW - DAY
+    assert world.jobs.keep_cite_answers(job_id, account=ONE, answers=answers, asked_after=since)
+    world.jobs.take_off_the_list(job_id, at=NOW)
+    world.now = NOW + 89 * DAY
+    then = world.cut(job_id)
+    assert then is not None and then.card is not None
+    assert (then.is_removed, then.cite_answers, then.card.title) == (True, answers, "Slate"), "all 90 days"
+    assert "Slate" not in repr(then)
     assert wrong is not None
     assert (wrong.state, wrong.failure, wrong.cite_gaps, wrong.card) == (
         CutState.FAILED,

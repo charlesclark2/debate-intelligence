@@ -16,7 +16,18 @@ metadata:
 spec:
   # Filed by the PM, 2026-12-26, from the coach's cuts on dev. P2: every one of the 28 UNVERIFIED
   # cards failed on its cite alone.
+  # PM ruling, 2026-12-28, on the proposal in the session report: this task now holds the first
+  # piece only. Parts 2, 5, 9 and 10 and the PDF half of part 3 are moved to later tasks.
   description: >-
+    **(PM ruling, 2026-12-28.) The proposal is accepted, and this task is its first piece: what
+    a web page prints about itself.** It holds parts 6, 7, 8, 11 and 12, the web half of part 3,
+    and the author line under a title, which may now verify an author. The conditions are the
+    ruling's, copied at the top of the session report. Moved to later tasks by this ruling:
+    part 2, the PDF half of part 3, and parts 5, 9 and 10. Part 4 is answered and needs no
+    build. Part 1 is v1-e09-t82. Below is the task as it was first filed.
+    **The author line.** "By Mara Quell" under a title verifies an author when the page's
+    metadata names nobody else, no second name stands with it, nothing says somebody else wrote
+    the article, and the line belongs to no other article. A firm's name is no person's.
     **Stop at a proposal; the PM rules before any code.** The coach ran 45 cut commands on dev
     on 2026-12-26. Of 40 cards, 28 are UNVERIFIED, all for the cite and none for the evidence.
     The proposal may split this into more than one task.
@@ -28,24 +39,25 @@ spec:
     cite takes "First published" and the quoted text is that of a later "substantive revision",
     which the page states beside it. Today's cards say 04 where the text is from 2023. The coach
     decides which date a cite shows. The PM recommends the revision's year.
-    **2. PDFs on university and personal sites cannot verify at all.** Every value read from a
+    (Moved to a later task by the PM's ruling of 2026-12-28.) **2. PDFs on university and personal sites cannot verify at all.** Every value read from a
     PDF is a heuristic by rule, so even a right author and title are marked. Of the ten such
     cards, some had a file's name for a title, and some had no title or no author at all. The
     proposal first says what each one's first page states. It then compares what could verify a
     field: a repository's own page for the paper, a cover sheet that says how to cite it, a DOI
     on the first page, or a title and authors on the first page that a scholarly index confirms.
     Today's trust rules stay: a file's properties alone never verify anything.
-    **3. A date that is only the upload's.** A year and month in a site's upload folder, and a
+    (The PDF half, a file's creation date, is moved to a later task by the PM's ruling of
+    2026-12-28. The web half stays.) **3. A date that is only the upload's.** A year and month in a site's upload folder, and a
     PDF's creation date, became the cite's date. On one card that gave 16 for a paper from 2023.
     They are marked unverified, but the year is what a judge hears. The proposal says when such
     a date is left out.
-    **4. Web pages whose author, title, publication and date all failed: 3 cards,** and one more
+    (Answered in the proposal; no build of its own.) **4. Web pages whose author, title, publication and date all failed: 3 cards,** and one more
     page since, seen in a real cut and in v1-e09-t73's trial. The proposal says for each what
     the page states about itself and what could have read it. It also says whether an author
     that cite.choose names is verified when code finds that same name as the page's own byline,
     by v1-e09-t71's rule for where a name counts. Today a value the model picks is never
     verified, even when it is right.
-    **5. What fails so often in cite.choose.** "structured output failed validation" printed
+    (Moved to a later task by the PM's ruling of 2026-12-28.) **5. What fails so often in cite.choose.** "structured output failed validation" printed
     about 19 times in the 32 cuts whose output was kept. The cards' own records show one repair
     among all their card.select and card.markup calls, so the rest is cite.choose, the only
     other call a cut makes. Its first answer failed on 11 of 30 cards when it was measured too.
@@ -84,14 +96,14 @@ spec:
     (PM amendment, 2026-12-27.) **Part 1 is now v1-e09-t82,** the publication and the date of a
     revised entry. It comes first and this task builds on it. The proposal here covers parts 2
     to 12.
-    (PM amendment, 2026-12-27.) **9. A story republished by another outlet.** On one of the
+    (PM amendment, 2026-12-27; moved to a later task by the PM's ruling of 2026-12-28.) **9. A story republished by another outlet.** On one of the
     coach's web cuts, a local station's page carried a national network's story. The cite named
     the station alone. The byline gave the network in parentheses after the author's name. The
     proposal says when a byline's parentheses name the outlet a story came from, how the cite
     shows both, and how many stored sources have the same shape. The station did publish the
     page, so the cite today is incomplete and not false, and no student's first grant waits for
     this.
-    (PM amendment, 2026-12-27.) **10. Two author shapes v1-e09-t71 left open.** Another
+    (PM amendment, 2026-12-27; moved to a later task by the PM's ruling of 2026-12-28.) **10. Two author shapes v1-e09-t71 left open.** Another
     article's entry right under the title still gives a wrong verified author when the writer's
     name stands on its own line above the link, or when the link has fewer than four words and
     is no heading. No stored page has either. Closing the first takes the right author from
@@ -145,31 +157,43 @@ spec:
     - kind: TaskRef
       name: v1-e09-t82-an-encyclopedia-entry-names-its-encyclopedia
       relation: dependsOn
+  # PM ruling, 2026-12-28: ac2 (a republished story), ac4 (a repaired cite.choose answer) and the
+  # PDF half of ac3 (covers and creation dates) are moved to later tasks. ac7 to ac9 say what the
+  # ruling asks of this piece.
   acceptanceCriteria:
     - id: ac1
       description: >-
-        The proposal answers parts 2 to 12 with counts by id, gives the kinds of failure in
-        cite.choose as the operator read them, and is ruled on.
-    - id: ac2
-      description: >-
-        A made-up republished story gives the outlets as ruled for part 9, by tests shown
-        failing first.
+        The proposal answers parts 2 to 12 with counts by id, and is ruled on. (The kinds of
+        failure in cite.choose, read by the operator, are moved to the later task for part 5.)
     - id: ac3
       description: >-
-        A made-up PDF verifies only in the ways ruled, and an upload folder's date or a
-        creation date is used only as ruled, by tests shown failing first.
-    - id: ac4
-      description: >-
-        A repaired cite.choose answer prints no warning, and a line about a failed one names
-        the call, by tests.
+        On a made-up web page, a year and month in an upload folder or in a tag is the cite's
+        date only when the page also prints it, and a page that states only a month gets no
+        day, by tests shown failing first.
     - id: ac5
       description: >-
-        On the 43 cards and the dev sources no field is verified and wrong, no right value
-        is lost, and every integrity count stays 0 (counts only).
+        On the 43 cards and the dev sources no field is newly verified and wrong, no right value
+        is lost beyond the ones the ruling names, no request to cite.choose changes, and every
+        integrity count stays 0 (counts only).
     - id: ac6
       description: >-
         A cite's address carries no page marker, and two authors in one string of a PDF's
         properties are two authors, by tests shown failing first.
+    - id: ac7
+      description: >-
+        On made-up pages, the author line, names in links and a list of co-authors verify an
+        author only under the ruling's conditions A, B and C, and every shape the ruling lists
+        stays unverified or unused, by tests shown failing first.
+    - id: ac8
+      description: >-
+        On made-up pages, a printed date verifies only under the ruling's conditions D, each
+        shown alone, and nothing is verified when two dates disagree, by tests shown failing
+        first.
+    - id: ac9
+      description: >-
+        On made-up pages, the site's name after a title is the publication only as ruled for
+        part 7, and the five shapes of a wrong verified value the ruling names verify nothing
+        wrong, by tests shown failing first.
 status:
   phase: InProgress
 ---

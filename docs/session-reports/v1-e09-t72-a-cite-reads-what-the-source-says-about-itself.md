@@ -8,6 +8,73 @@
 | Branch | `task/v1-e09-t72-a-cite-reads-what-the-source-says-about-itself` |
 | Session status | PARTIAL: a proposal that waits for the PM's ruling |
 
+## The PM's ruling, 2026-12-28
+
+The proposal below (at 68829de) is accepted with these conditions. This session builds the first piece only: the rules
+that read a web page. The PM files the other pieces as tasks of their own.
+
+**The fourteen questions**
+
+| Question | Ruling |
+|---|---|
+| 1 | Yes. The author line may verify an author, with the conditions under A. This replaces the part of `v1-e09-t59`'s ruling that left such a line unverified |
+| 2 | Yes, with one change to condition 4, under B |
+| 3 | Yes, with three more conditions, under D |
+| 4 | Yes to both. Nothing is verified when two dates disagree |
+| 5 | Yes, with C |
+| 6 | Yes, each field only when the cover's reference and its other lines agree. In the PDF task |
+| 7 | Yes, when page 1 states exactly one DOI, outside a footnote and a reference list. In the PDF task. No repository pages and no index searches |
+| 8 | Yes. A marked gap is better than a wrong year |
+| 9 | Yes. Only the last name after the title counts |
+| 10 | No |
+| 11 | Yes. When the repair saved the answer, print nothing. When both fail, print: "cite.choose gave no usable answer. The cite uses only what the page states: check its author." In the task for part 5 |
+| 12 | Yes to all three, in the last task. How a cite shows two outlets is the coach's to approve, so that task asks first |
+| 13 | Yes, as its own task |
+| 14 | Yes to the order. The first piece takes the first three rows of the table of wrong values and the last two |
+
+**Why question 1 has conditions.** Today's `read_author_line` was built for a line that never verifies. On made-up pages
+whose metadata names nobody, it returns "Mara Quell" alone when she wrote the book under review, when a second name stands
+after a bar or on the next line, and when her line belongs to another article's entry. It also returns the names of firms.
+
+**A. The author line** verifies only when all of these hold. If one fails, the names are still used, unverified, except in a5.
+
+* a1. The metadata names nobody, or an organization, or an account by `v1-e09-t64`'s rule, or the site, or the same people.
+  "Same" is `same_person` for each name. A shared surname alone never verifies anything.
+* a2. No further name stands with it: none after "|", "·", "/" or a spaced dash on its own line, no second "By" line, and
+  no line under it that is only a person's name.
+* a3. Under the title and before the text, nothing says somebody else wrote the article: "Reviewed by", "Review by",
+  "Interview by", "As told to", "Adapted from" or "Excerpted from". "Medically reviewed by", "Fact-checked by", "Edited by",
+  "Translated by" and "Photos by" do not count against it.
+* a4. No heading or link that names a book review, and no typed Review whose item is by that person.
+* a5. The next line does not open another article, and the line shares no box with another article's link. If either is so,
+  the line is not used at all. `author_place`'s rule decides, with no second copy. This also holds for a line with the label "By".
+* a6. `names_a_body` also refuses firms, universities and agencies whose names look like a person's. Whole names rather than
+  single words, and none may be an author in the 43 cards or the stored sources. A name nobody thought of can still pass, and
+  the module's docstring says so.
+* The footnote mark after a name comes off. `v1-e09-t59`'s 14 lines stay.
+
+**B. Names in links.** The seven conditions below, with this change: in a folder that may hold anybody (people, person,
+profile, team) and with no "By" or "Authors" label, an office or role under the name is not enough by itself. It verifies only
+when every name has one, and none of the names stands anywhere in the article's text outside an author bio. a3 and a5 hold here too.
+
+**C. Co-authors.** The longer list wins only when it holds everyone the metadata names. It is verified only when every name on
+it can be read and none is labelled as editor, reviewer, translator or photographer. More than one marked name with no byline
+label gives no verified author.
+
+**D. Printed dates.** The eight conditions below, and:
+
+* d1. The day is not after the day the page was fetched.
+* d2. A year, month or day in the page's own address counts as something the page states: if it disagrees, nothing is verified.
+* d3. A page typed as an event, or whose line or the line before says "Hearing", "Remarks", "Delivered" or "Recorded", does not
+  verify by its printed day.
+
+**E. Also in this piece.** Part 11, the web half of part 3, part 6 whole, part 7, and the five rows of wrong values. For the row
+whose publication is in another language, the page's own English statement wins. If it states none, it is left unverified.
+
+**Limits.** No request to `cite.choose` may change, no prompt changes, and nothing is recorded. `format_cite`, the short cite,
+the renderers and `cut_jobs` stay as they are (`v1-e42-t26` changes them). No commit may leave a page fully verified with an
+author missing. A condition that loses a right author or date is listed for the PM and not loosened.
+
 ## Summary
 
 This is a proposal. No code and no prompt changed, and nothing was recorded. The task waits for the PM's ruling on the

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Student search pilot audit record",
-  "description": "One event in debate-<env>-tub-audit (ADR-0019 (e) 3; data-use policy E39 gate item 4). The format version, the time, the action, the actor's role and pool subject, and the account it changed, the cards it reached, a count, or the kind of landscape page shown with its bundle's caselist and snapshot (v1-e39-t17), or a cut job's id, input kind, outcome and cost (v1-e42-t02). Nothing else: additionalProperties is false, so a query, URL, token, name, team code, school, sentence, link, evidence text or IP address has no field to go in. Held to debate_core.application.tub.audit by packages/debate_api/tests/test_audit_record_schema.py.",
+  "description": "One event in debate-<env>-tub-audit (ADR-0019 (e) 3; data-use policy E39 gate item 4). The format version, the time, the action, the actor's role and pool subject, and the account it changed, the cards it reached, a count, or the kind of landscape page shown with its bundle's caselist and snapshot (v1-e39-t17), or a cut job's id, input kind, outcome and cost (v1-e42-t02), or, for a coach who opened students' cuts, the opened job's id (v1-e42-t23). Nothing else: additionalProperties is false, so a query, URL, token, name, team code, school, sentence, link, evidence text or IP address has no field to go in. Held to debate_core.application.tub.audit by packages/debate_api/tests/test_audit_record_schema.py.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -45,7 +45,9 @@
         "cut-requested",
         "cut-finished",
         "cut-copied",
-        "cut-downloaded"
+        "cut-downloaded",
+        "student-cuts-listed",
+        "student-cut-viewed"
       ]
     },
     "actor_role": {
@@ -381,11 +383,6 @@
           "anyOf": [
             {
               "required": [
-                "cut_job"
-              ]
-            },
-            {
-              "required": [
                 "cut_input"
               ]
             },
@@ -402,6 +399,74 @@
             {
               "required": [
                 "cut_cost_unknown"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "enum": [
+              "cut-requested",
+              "cut-finished",
+              "cut-copied",
+              "cut-downloaded",
+              "student-cut-viewed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "cut_job"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "cut_job"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "enum": [
+              "student-cuts-listed",
+              "student-cut-viewed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "actor_subject"
+        ],
+        "properties": {
+          "actor_role": {
+            "const": "coach"
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "count"
+              ]
+            },
+            {
+              "required": [
+                "cards"
+              ]
+            },
+            {
+              "required": [
+                "account_subject"
               ]
             }
           ]

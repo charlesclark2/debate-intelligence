@@ -5,4 +5,5 @@
 <p>This is the {{ environment }} pilot. Students' accounts are created, reset, disabled and removed
 with <code>debate-research tub users</code> on the coach's computer; the guide for coaches and
 students is <code>docs/guides/evidence-search-accounts.md</code>.</p>
-{% endblock %}
+{% if cutting_open %}<p><a href="/coach/cuts">What debaters cut</a></p>
+{% endif %}{% endblock %}

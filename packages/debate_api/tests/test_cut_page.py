@@ -1,4 +1,4 @@
-"""The Cut a card page: the form, a job's own page, its card, Copy card, the Word file and the delete.
+"""The Cut a card page: the form, a job's own page, its card, Copy card, the Word file and the removal.
 
 `v1-e42-t04`. Every sentence, article and account is made up. The routes' gate, limits and refusals are
 `test_cut_job_routes.py`'s, and what a browser does is `browser/test_cut_page_in_chromium.py`'s.
@@ -110,7 +110,29 @@ def test_the_cut_page_says_what_the_ai_does_and_what_not_to_type(cutting: OpenCu
     assert "An AI model chooses the passage and writes the tag." in said
     assert "Check the card and its cite yourself before you use them." in said
     assert "Don't type anyone's name, and don't paste another team's card." in said
-    assert "If a card looks wrong, show it to your coach on your own screen." in said
+    assert "If a card looks wrong, tell your coach." in said
+    assert "Each one stays on your list for 7 days." not in said, "there is nothing on it yet"
+
+
+@pytest.mark.parametrize("on", [True, False], ids=["the-form", "turned-off"])
+def test_the_cut_page_says_above_the_form_every_time_what_the_coach_can_see(
+    cutting: OpenCutting, on: bool
+) -> None:
+    """The coach's words of 2026-12-27 (`v1-e42-t23`)."""
+    finished(cutting)
+    cutting.jobs.on = on
+
+    page = markup(cutting, "/cut")
+
+    said = words(page)
+    assert (
+        "Your coach can see everything you cut here: your sentence, your link and the card. Your coach can "
+        "see it for 90 days, even if you take it off your list. Use this for debate work only."
+    ) in said
+    assert "Each one stays on your list for 7 days." in said
+    assert "only to you" not in said
+    if on:
+        assert page.index("Your coach can see everything") < page.index("data-tub-cut-form")
 
 
 @pytest.mark.parametrize(
@@ -278,7 +300,7 @@ def test_a_running_jobs_cut_page_shows_its_progress_and_where_the_script_asks_ag
     assert f'data-tub-cut-status="/cut/{job_id}/status"' in page
     assert "Checking the card's words against the article." in words(page)
     assert SENTENCE in words(page)
-    assert "/delete" not in page, "a running cut cannot be deleted"
+    assert "/delete" not in page, "a running cut cannot be removed"
 
 
 @pytest.mark.parametrize(
@@ -313,7 +335,6 @@ def test_a_finished_jobs_cut_page_shows_the_card_and_the_article_it_came_from(cu
     assert "An AI model chose this passage and wrote the tag." in said
     assert "The card's words were checked against the article." in said
     assert "Check the cite yourself before you use this card." in said
-    assert "If something here looks wrong, show this page to your coach on your own screen." in said
     for part in (shown.tag, shown.cite, shown.title, shown.publication, shown.authors, shown.published):
         assert part is not None and " ".join(part.split()) in said
     assert '<a href="https://journal.example.org/methane?a=1&amp;b=2" target="_blank" rel="noopener' in page
@@ -513,19 +534,19 @@ def test_a_typed_address_gives_a_cut_that_joins_distant_parts_to_the_coach_alone
 
 
 def test_the_other_answers_about_a_cut_hold_no_part_of_its_card(cutting: OpenCutting) -> None:
-    """The status, the list of recent cuts and the delete, for a card kept from its student (`v1-e42-t22`)."""
+    """The status, the list of recent cuts and the removal, of a card kept from its student (`v1-e42-t22`)."""
     card = verified()
     path = finished_for(cutting, "student", True, card)
     csrf_token = cutting.world.session_cookie().csrf_token
 
     status = cutting.world.browser.get(path + "/status")
     listed = markup(cutting, "/cut")
-    deleted = cutting.world.post(f"{path}/delete", {}, csrf_token=csrf_token)
+    removed = cutting.world.post(f"{path}/delete", {}, csrf_token=csrf_token)
 
     assert status.json() == {"final": True}
     assert path in listed and "Card ready" in words(listed)
-    assert deleted.json() == {"location": "/cut?done=deleted"}
-    for answer in (status.text, listed, deleted.text):
+    assert removed.json() == {"location": "/cut?done=removed"}
+    for answer in (status.text, listed, removed.text):
         assert card.tag not in answer and card.evidence_text[:40] not in answer
 
 
@@ -659,27 +680,39 @@ def test_a_cut_page_copy_or_file_that_cannot_be_recorded_is_not_given_and_says_s
 
 
 # ------------------------------------------------------------------------------------------------
-# Deleting, and other people's jobs
+# Taking a cut off the list, and other people's jobs
 # ------------------------------------------------------------------------------------------------
 
 
-def test_a_student_deletes_a_cut_from_its_page_and_it_is_gone(cutting: OpenCutting) -> None:
+def test_a_student_takes_a_cut_off_their_list_and_it_is_gone_for_them_and_not_erased(
+    cutting: OpenCutting,
+) -> None:
     path = finished(cutting)
+    job_id = path.removeprefix("/cut/")
     session = cutting.world.session_cookie()
 
     answer = cutting.world.post(f"{path}/delete", {}, csrf_token=session.csrf_token)
 
-    assert (answer.status_code, answer.json()) == (200, {"location": "/cut?done=deleted"})
-    assert (cutting.jobs.jobs, cutting.results.manifests, cutting.results.documents) == ({}, {}, {})
-    assert "Your cut is deleted." in words(markup(cutting, "/cut?done=deleted"))
+    assert (answer.status_code, answer.json()) == (200, {"location": "/cut?done=removed"})
+    assert (
+        list(cutting.jobs.jobs)
+        == list(cutting.results.manifests)
+        == list(cutting.results.documents)
+        == [job_id]
+    )
+    listed = markup(cutting, "/cut?done=removed")
+    assert "The cut is off your list." in words(listed) and path not in listed
     for more in CARD_PATHS:
         assert as_answered(cutting.world.browser.get(path + more)) == as_answered(
             cutting.world.browser.get("/no-such-page")
         )
+    again = cutting.world.post(f"{path}/delete", {}, csrf_token=session.csrf_token)
+    nobodys = cutting.world.post(f"/cut/{'0' * 32}/delete", {}, csrf_token=session.csrf_token)
+    assert as_answered(again) == as_answered(nobodys)
     assert "synthetic" not in words(markup(cutting, "/cut?done=synthetic")), "a notice is one of ours"
 
 
-def test_a_running_cut_and_a_store_that_does_not_answer_delete_nothing_and_say_so(
+def test_a_running_cut_and_a_store_that_does_not_answer_remove_nothing_and_say_so(
     cutting: OpenCutting,
 ) -> None:
     session = cutting.student("debater.one")
@@ -688,39 +721,48 @@ def test_a_running_cut_and_a_store_that_does_not_answer_delete_nothing_and_say_s
 
     running = cutting.world.post(path, {}, csrf_token=session.csrf_token)
     cutting.end(job_id, card=verified())
-    cutting.results.failing = {"delete"}
+    cutting.jobs.failing = {"take_off_the_list"}
     broken = cutting.world.post(path, {}, csrf_token=session.csrf_token)
 
     assert (running.status_code, running.json()) == (
         409,
-        {"message": "This cut is still running. You can delete it once it finishes."},
+        {"message": "This cut is still running. You can take it off your list once it finishes."},
     )
     assert (broken.status_code, broken.json()) == (
         503,
-        {"message": "The cut could not be deleted right now. Try again in a minute."},
+        {"message": "The cut could not be taken off your list right now. Try again in a minute."},
     )
-    assert job_id in cutting.jobs.jobs
+    assert cutting.jobs.jobs[job_id].removed_at is None
 
 
 @pytest.mark.parametrize(
     ("choices", "held"), [(UNTYPED, False), (BY_ANTHROPIC, True)], ids=["bedrock", "anthropic"]
 )
-def test_a_cut_page_says_beside_the_delete_what_it_leaves_with_the_company_that_cut_it(
+def test_a_cut_page_says_who_sees_it_and_what_removing_it_leaves_with_the_coach_and_the_company(
     cutting: OpenCutting, choices: CutChoices, held: bool
 ) -> None:
     cutting.choices = choices
     path = finished(cutting)
     cutting.choices = BY_ANTHROPIC if choices is UNTYPED else UNTYPED
 
-    said = words(markup(cutting, path))
+    page = markup(cutting, path)
+    said = words(page)
 
-    assert "This erases your sentence, the card and its file from this site." in said
-    assert "It doesn't give you a cut back." in said
+    assert (
+        "Your coach can see this cut. Other students can't. If something here looks wrong, tell your coach."
+    ) in said
+    assert (
+        "This takes the cut off your list, and you won't be able to open it again. Your coach can still see "
+        "it until 90 days after you asked for it. It doesn't give you a cut back."
+    ) in said
+    assert "Remove from my list</button>" in page
+    assert 'data-tub-confirm="Remove this cut from your list? You can&#39;t bring it back."' in page
+    assert "only to you" not in said and "elete this cut" not in page
     assert ("It does not delete the copy Anthropic may hold" in said) is held
 
 
 @pytest.mark.parametrize("reader", ["student", "coach"])
-def test_someone_elses_cut_page_card_file_and_delete_answer_as_if_there_were_none(
+def test_someone_elses_cut_page_card_file_and_removal_answer_as_if_there_were_none(
     cutting: OpenCutting, reader: str
 ) -> None:
     path = finished(cutting)
@@ -737,4 +779,4 @@ def test_someone_elses_cut_page_card_file_and_delete_answer_as_if_there_were_non
     assert as_answered(theirs) == as_answered(nobodys)
     assert theirs.status_code == 404
     assert cutting.results.calls == [], "another student's files are never touched"
-    assert path.removeprefix("/cut/") in cutting.jobs.jobs
+    assert cutting.jobs.jobs[path.removeprefix("/cut/")].removed_at is None

@@ -9,13 +9,17 @@ needing a session, so a route that forgets to say what it needs is closed, not o
 | `PENDING_ENROLMENT` | a pending enrolment only | the authenticator page and its confirm |
 | `ENROLMENT` | a session, or a pending enrolment | sign-out |
 | `SIGNED_IN` | a session | every other page |
-| `COACH` | a coach's session | coach pages |
+| `COACH` | a coach's session | `/coach` and every path under it |
 | `CUTTING` | a session given cutting, once it is open | `/cut` and every path under it |
 
 **Cutting** (`v1-e42-t02`). Every path under `/cut` needs `CUTTING`, whether a route claims it or not, so
 none can fall back to "any session". On a function without web cutting's settings such a path is answered
 exactly as one that does not exist, for the coach too, and on one with them, for every account that was
 not given cutting (:func:`debate_api.cutting.may_cut`).
+
+**The coach's part** (`v1-e42-t23`). Every path under `/coach` needs `COACH` in the same way: one of its
+pages shows what students cut, by name, so a route added there cannot be open to a student by being left out
+of the table.
 
 :meth:`RouteAccess.register` refuses `PUBLIC` for any path but those four, so a fifth session-free
 route cannot be added without changing this module.
@@ -54,6 +58,7 @@ from debate_core.application.tub.sessions import PendingEnrolment, Session
 from debate_core.application.tub.sign_in import SessionEnded
 
 __all__ = [
+    "COACH_PATH",
     "CUTTING_PATH",
     "SAFE_METHODS",
     "SESSION_FREE_PATHS",
@@ -67,6 +72,7 @@ __all__ = [
 SESSION_FREE_PATHS: Final = frozenset({"/healthz", "/auth/callback", "/signed-out"})
 STATIC_PREFIX: Final = "/static/"
 CUTTING_PATH: Final = "/cut"
+COACH_PATH: Final = "/coach"
 SAFE_METHODS: Final = frozenset({"GET", "HEAD"})
 AUTHENTICATOR_PAGE: Final = "/account/authenticator"
 ACCOUNT_PAGE: Final = "/account"
@@ -81,6 +87,10 @@ class Access(StrEnum):
     CUTTING = "cutting"
 
 
+_PARTS: Final = {CUTTING_PATH: Access.CUTTING, COACH_PATH: Access.COACH}
+"""The parts of the site whose every path needs one access, whether a route claims it or not."""
+
+
 class RouteAccess:
     """The access each route path needs. Unregistered paths need a session."""
 
@@ -92,15 +102,17 @@ class RouteAccess:
             raise ValueError(
                 f"{path} cannot be session-free: only {sorted(SESSION_FREE_PATHS)} and /static/ are"
             )
-        if _is_cutting(path) is not (access is Access.CUTTING):
-            raise ValueError(f"{path} cannot be {access}: cutting is every path under {CUTTING_PATH}, alone")
+        for part, its_access in _PARTS.items():
+            if _is_under(path, part) is not (access is its_access):
+                raise ValueError(f"{path} cannot be {access}: {its_access} is every path under {part}, alone")
         self._by_path[path] = access
 
     def access_of(self, path: str) -> Access:
         if path.startswith(STATIC_PREFIX):
             return Access.PUBLIC
-        if _is_cutting(path):
-            return Access.CUTTING
+        for part, its_access in _PARTS.items():
+            if _is_under(path, part):
+                return its_access
         return self._by_path.get(path, Access.SIGNED_IN)
 
     @property
@@ -108,8 +120,8 @@ class RouteAccess:
         return dict(self._by_path)
 
 
-def _is_cutting(path: str) -> bool:
-    return path == CUTTING_PATH or path.startswith(f"{CUTTING_PATH}/")
+def _is_under(path: str, part: str) -> bool:
+    return path == part or path.startswith(f"{part}/")
 
 
 def state_change_refusal(headers: Mapping[str, str], *, csrf_token: str, public_origin: str) -> str | None:

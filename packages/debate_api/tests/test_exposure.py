@@ -67,6 +67,8 @@ CONCRETE_PATHS: Final = {
         "/landscape/synthpolicy26/positions/no-such-position",
     ],
     "/coach": ["/coach"],
+    "/coach/cuts": ["/coach/cuts"],
+    "/coach/cuts/{job_id}": ["/coach/cuts/0123456789abcdef0123456789abcdef"],
     "/cut": ["/cut"],
     "/cut/{job_id}": ["/cut/0123456789abcdef0123456789abcdef"],
     "/cut/{job_id}/status": ["/cut/0123456789abcdef0123456789abcdef/status"],

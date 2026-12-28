@@ -44,11 +44,11 @@
 <h2>What you asked for</h2>
 <p>{{ job.sentence }}</p>
 {% if job.link %}<p class="help">From the link you gave: {{ job.link }}</p>
-{% endif %}<p class="help">If something here looks wrong, show this page to your coach on your own screen. This site shows it only to you.</p>
-{% if not progress %}<h2>Delete this cut</h2>
-<p>This erases your sentence, the card and its file from this site. It can't be undone. It doesn't give you a cut back.{% if deleting_leaves %} {{ deleting_leaves }}{% endif %}</p>
-<form method="post" action="{{ path }}/delete" data-tub-confirm="Delete this cut? It can't be undone.">
-<button type="submit" class="secondary">Delete this cut</button>
+{% endif %}<p class="help">Your coach can see this cut. Other students can't. If something here looks wrong, tell your coach.</p>
+{% if not progress %}<h2>Remove from my list</h2>
+<p>This takes the cut off your list, and you won't be able to open it again. Your coach can still see it until 90 days after you asked for it. It doesn't give you a cut back.{% if removing_leaves %} {{ removing_leaves }}{% endif %}</p>
+<form method="post" action="{{ path }}/delete" data-tub-confirm="Remove this cut from your list? You can&#39;t bring it back.">
+<button type="submit" class="secondary">Remove from my list</button>
 <p data-tub-message role="status"></p>
 </form>
 {% endif %}

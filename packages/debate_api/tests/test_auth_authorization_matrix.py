@@ -91,6 +91,8 @@ ROUTE_REQUESTS: list[RouteRequest] = [
         "/landscape/synthpolicy26/positions/invented-da",
     ),
     RouteRequest("GET", "/coach", "/coach"),
+    RouteRequest("GET", "/coach/cuts", "/coach/cuts"),
+    RouteRequest("GET", "/coach/cuts/{job_id}", "/coach/cuts/0123456789abcdef0123456789abcdef"),
     RouteRequest("POST", "/cut", "/cut", {"sentence": "synthetic"}),
     RouteRequest("GET", "/cut", "/cut"),
     RouteRequest("GET", "/cut/{job_id}", "/cut/0123456789abcdef0123456789abcdef"),
@@ -101,7 +103,7 @@ ROUTE_REQUESTS: list[RouteRequest] = [
 ]
 
 SESSION_FREE = {"/healthz", "/static/{digest}/{name}", "/auth/callback", "/signed-out"}
-COACH_ONLY = {"/coach"}
+COACH_ONLY = {"/coach", "/coach/cuts", "/coach/cuts/{job_id}"}
 CLOSED = {path for path, access in ROUTE_ACCESS.items() if access is Access.CUTTING}
 """Not there for anyone on a function without web cutting's settings, which this file's world is. The last
 section opens them."""

@@ -20,6 +20,8 @@ from debate_core.application.errors import StoreError
 
 __all__ = [
     "AccountCutRemover",
+    "CoachCutJobs",
+    "CoachCutResults",
     "CoachCutSwitch",
     "CutCreation",
     "CutJobStore",
@@ -161,29 +163,57 @@ class CutResultStore(Protocol):
 
 
 class StudentCutJobs(CutJobStore, Protocol):
-    """The job table as the tub has it: a student's jobs can be counted, listed and deleted (`v1-e42-t04`).
+    """The job table as the tub has it for a student: their jobs can be counted, listed and taken off their
+    list (`v1-e42-t04`, `v1-e42-t23`). Nothing here deletes one.
 
-    `jobs_of` gives ids alone. Whoever shows or deletes a job reads it first and checks whose it is.
+    `jobs_of` gives ids alone. Whoever shows or removes a job reads it first and checks whose it is.
     """
 
     def account_day(self, account: str, day: date) -> Tally:
         """One account's day; an empty tally when it asked for nothing."""
         ...
 
-    def jobs_of(self, account: str) -> Sequence[str]:
-        """The ids of every job the account asked for that is still kept, oldest first."""
+    def jobs_of(self, account: str, *, since: datetime) -> Sequence[str]:
+        """The ids of the jobs the account asked for at `since` or later, oldest first."""
         ...
 
-    def delete_job(self, job_id: str) -> None:
-        """Delete the job's record; nothing if it is gone. What it spent stays counted."""
+    def take_off_the_list(self, job_id: str, *, at: datetime) -> None:
+        """Keep on the job's record that its student removed it at `at`, and change nothing else.
+
+        The first time stands. Nothing when the record is gone, which this never writes again.
+        """
         ...
 
 
-class StudentCutResults(CutResultStore, CutResultRemover, Protocol):
-    """The result bucket as the tub has it: a student's card can be downloaded and deleted (`v1-e42-t04`)."""
+class StudentCutResults(CutResultStore, Protocol):
+    """The result bucket as the tub has it for a student: their card's file can be downloaded."""
 
     def read_document(self, job_id: str) -> bytes | None:
         """The card's .docx, or None when there is none."""
+        ...
+
+
+class CoachCutJobs(Protocol):
+    """The job table as the coach's pages read it (`v1-e42-t23`): by day, then by account. It only reads."""
+
+    def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
+        """The team's day, and the accounts that asked for a cut on it."""
+        ...
+
+    def jobs_of(self, account: str, *, since: datetime, before: datetime) -> Sequence[str]:
+        """The ids of the jobs the account asked for from `since` up to and not at `before`, oldest first."""
+        ...
+
+    def read(self, job_id: str) -> CutJob | None:
+        """The job as written, expired or not."""
+        ...
+
+
+class CoachCutResults(Protocol):
+    """The result bucket as the coach's pages read it: the card to show, and never its file."""
+
+    def read_manifest(self, job_id: str) -> bytes | None:
+        """The card's manifest, or None when there is none."""
         ...
 
 

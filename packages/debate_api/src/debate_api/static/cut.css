@@ -37,6 +37,11 @@ textarea { width: 100%; }
 
 .cut-warning p:first-child { margin: 0; }
 
+/* On the coach's pages of what debaters cut (v1-e42-t23): a mark, and a link a student gave, which may be long. */
+.cut-mark { margin: 0.25rem 0; font-weight: 700; }
+
+.cut-link { overflow-wrap: anywhere; }
+
 @media (min-width: 48rem) {
   .cut-types { grid-template-columns: 1fr 1fr; }
 

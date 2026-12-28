@@ -12,7 +12,7 @@ from debate_core.application.cut_jobs.page_words import (
     long_card_words,
     missing_text_words,
     progress_words,
-    what_deleting_leaves,
+    what_removing_leaves,
     where_the_text_goes,
 )
 from debate_core.application.cut_jobs.record import CutStage, CutState, kept_back
@@ -109,12 +109,12 @@ def test_the_cut_page_says_which_company_gets_the_text_and_how_long_it_keeps_it(
 
 
 def test_deleting_a_cut_says_what_anthropic_may_still_hold_and_nothing_of_the_kind_for_amazon() -> None:
-    assert what_deleting_leaves(ModelCompany.ANTHROPIC) == (
+    assert what_removing_leaves(ModelCompany.ANTHROPIC) == (
         "It does not delete the copy Anthropic may hold, which Anthropic keeps for up to 30 days, or longer "
         "if its safety checks flagged it."
     )
-    assert what_deleting_leaves(ModelCompany.AMAZON) is None
-    assert what_deleting_leaves(None) is None, "every job from before the company was kept was Amazon's"
+    assert what_removing_leaves(ModelCompany.AMAZON) is None
+    assert what_removing_leaves(None) is None, "every job from before the company was kept was Amazon's"
 
 
 @pytest.mark.parametrize(

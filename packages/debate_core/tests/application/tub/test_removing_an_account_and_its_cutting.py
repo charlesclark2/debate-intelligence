@@ -19,10 +19,12 @@ import pytest
 
 from debate_core.application.cut_jobs.record import CutCost, CutJob, CutJobEnd
 from debate_core.application.cut_jobs.spending import LONGEST_JOB, CutRefusal
+from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.errors import NotFound, StoreAccessDenied, StoreUnavailable
 from debate_core.application.ports.cut_jobs import CutCreation
 from debate_core.application.ports.tub import DirectoryAccount
 from debate_core.application.tub.audit import AuditRecord
+from debate_core.application.tub.identity import Role
 from debate_core.application.tub.removal import (
     AccountRemoval,
     AccountRemovalNotFinished,
@@ -145,6 +147,10 @@ class World:
         files = [*self.results.manifests, *self.results.documents]
         return sorted({*jobs, *(job_id for job_id in files if job_id != OTHERS)})
 
+    def coach_sees(self) -> list[str]:
+        cuts = StudentCuts(jobs=self.jobs, results=self.results, audit=Audit(), clock=lambda: self.now)
+        return [cut.job_id for cut in cuts.page(subject="the-coach", role=Role.COACH).cuts]
+
     def asks_for_a_cut(self) -> CutCreation:
         return self.jobs.create(a_cut_job("d" * 32, created_at=self.now), caps=ROOMY_CAPS)
 
@@ -160,7 +166,14 @@ def world() -> World:
 def test_removing_an_account_deletes_its_cuts_first_and_keeps_the_spend_and_everyone_elses(
     world: World,
 ) -> None:
+    """Also one its student took off their list, and from the coach's pages too (`v1-e42-t23`)."""
+    world.jobs.take_off_the_list(SECOND, at=world.now)
+    world.now += timedelta(days=60)
+    assert world.coach_sees() == [OTHERS, SECOND, FIRST]
+
     world.remove()
+
+    assert world.coach_sees() == [OTHERS]
 
     assert (world.directory.account, world.cuts_left()) == (None, [])
     assert world.asks_for_a_cut() == CutCreation(CutRefusal.ALREADY_RUNNING), (

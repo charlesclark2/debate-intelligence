@@ -1,7 +1,7 @@
 """The Cut a card pages in Chromium, at a Chromebook's sizes and a phone's (`v1-e42-t04`).
 
 What only a browser shows: the script sends the form and goes to the cut's page, that page follows the job
-and loads the card by itself, Copy card's write is allowed, the delete asks first, and every page passes the
+and loads the card by itself, Copy card's write is allowed, the removal asks first, and every page passes the
 checks the search pages pass (the edge's CSP, no sideways scroll, axe). The browser and the app are
 `test_search_pages_in_chromium.py`'s. Everything on the pages is made up.
 
@@ -42,7 +42,7 @@ def chromium() -> Iterator[Browser]:
 
 
 @pytest.mark.parametrize("viewport", list(VIEWPORTS))
-def test_a_student_cuts_watches_copies_and_deletes_on_the_cut_pages(
+def test_a_student_cuts_watches_copies_and_removes_on_the_cut_pages(
     auth_world: Any, chromium: Browser, viewport: str
 ) -> None:
     cutting = OpenCutting(auth_world)
@@ -101,21 +101,22 @@ def test_a_student_cuts_watches_copies_and_deletes_on_the_cut_pages(
                 dialog.dismiss()
 
         page.on("dialog", answer)
-        delete = page.get_by_role("button", name="Delete this cut")
-        delete.click()
-        assert job_id in cutting.jobs.jobs, "the student said no"
-        delete.click()
-        page.wait_for_url("**/cut?done=deleted")
-        assert asked == ["Delete this cut? It can't be undone."] * 2
-        assert cutting.jobs.jobs == {}
-        expect(page.get_by_text("Your cut is deleted.")).to_be_visible()
+        remove = page.get_by_role("button", name="Remove from my list")
+        remove.click()
+        assert cutting.jobs.jobs[job_id].removed_at is None, "the student said no"
+        remove.click()
+        page.wait_for_url("**/cut?done=removed")
+        assert asked == ["Remove this cut from your list? You can't bring it back."] * 2
+        assert cutting.jobs.jobs[job_id].removed_at is not None
+        expect(page.get_by_text("The cut is off your list.")).to_be_visible()
+        first = job_id
 
         page.get_by_label("Your sentence").fill(SENTENCE)
         page.get_by_label("Topic").select_option(TOPICS[0].topic_id)
         page.get_by_label("Impact").check()
         cut.click()
         page.wait_for_url("**/cut/*")
-        (job_id,) = cutting.jobs.jobs
+        (job_id,) = cutting.jobs.jobs.keys() - {first}
         cutting.end(job_id, failure=CutFailure.CITE_NOT_CONFIRMED)
         expect(page.get_by_role("heading", name="No card was cut")).to_be_visible(timeout=8_000)
         expect(page.get_by_text(failure_message(CutFailure.CITE_NOT_CONFIRMED))).to_be_visible()

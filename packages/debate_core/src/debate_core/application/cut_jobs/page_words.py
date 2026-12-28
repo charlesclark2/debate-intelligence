@@ -26,7 +26,7 @@ __all__ = [
     "missing_text_words",
     "progress_words",
     "short_text_words",
-    "what_deleting_leaves",
+    "what_removing_leaves",
     "where_the_text_goes",
 ]
 
@@ -198,8 +198,8 @@ def where_the_text_goes(company: ModelCompany) -> str:
     )
 
 
-def what_deleting_leaves(company: ModelCompany | None) -> str | None:
-    """Said beside the delete button: what deleting a job sent to `company` does not delete."""
+def what_removing_leaves(company: ModelCompany | None) -> str | None:
+    """Said beside *Remove from my list*: what a job sent to `company` leaves with that company."""
     if company is not ModelCompany.ANTHROPIC:
         return None
     return (

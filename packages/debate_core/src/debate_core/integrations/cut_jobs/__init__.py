@@ -467,10 +467,42 @@ class DynamoDbCutJobStore:
             job, end, condition="#state = :before", values={":before": {"S": CutState.QUEUED.value}}
         )
 
+    # What a student's removal does --------------------------------------------------------------------
+
+    def take_off_the_list(self, job_id: str, *, at: datetime) -> None:
+        """One attribute of a record that is there. An update would otherwise write a record that is gone."""
+        with self._translated("UpdateItem"):
+            try:
+                self._client.update_item(
+                    TableName=self._table,
+                    Key=_key(job_id),
+                    UpdateExpression="SET removed_at = :at",
+                    ConditionExpression="attribute_exists(pk) AND attribute_not_exists(removed_at)",
+                    ExpressionAttributeValues={":at": _moment(at)},
+                )
+            except ClientError as refused:
+                if _code(refused) != "ConditionalCheckFailedException":
+                    raise
+
     # What removing an account does --------------------------------------------------------------------
 
-    def jobs_of(self, account: str) -> tuple[str, ...]:
-        """Read from the owner index, whose items hold a job's keys and nothing a student typed."""
+    def jobs_of(
+        self, account: str, *, since: datetime | None = None, before: datetime | None = None
+    ) -> tuple[str, ...]:
+        """Read from the owner index, whose items hold a job's keys and nothing a student typed.
+
+        The index is sorted by when a job was made, so a bound is part of the question, and an account's
+        older jobs are not read to leave them out.
+        """
+        asked, values = "#owner = :account", {":account": {"S": account}}
+        first = {"N": "0"} if since is None else _moment(since)
+        if before is not None:
+            # Both ends count in a BETWEEN, and a moment is whole milliseconds.
+            asked += " AND created_at BETWEEN :first AND :last"
+            values |= {":first": first, ":last": _moment(before - timedelta(milliseconds=1))}
+        elif since is not None:
+            asked += " AND created_at >= :first"
+            values[":first"] = first
         found: list[str] = []
         page: dict[str, Any] = {}
         while True:
@@ -478,9 +510,9 @@ class DynamoDbCutJobStore:
                 answer = self._client.query(
                     TableName=self._table,
                     IndexName=OWNER_INDEX,
-                    KeyConditionExpression="#owner = :account",
+                    KeyConditionExpression=asked,
                     ExpressionAttributeNames={"#owner": "owner"},
-                    ExpressionAttributeValues={":account": {"S": account}},
+                    ExpressionAttributeValues=values,
                     **page,
                 )
             found.extend(str(item["pk"]["S"]).removeprefix(_JOB_PARTITION) for item in answer["Items"])
@@ -708,6 +740,8 @@ def _item_of(job: CutJob) -> dict[str, Any]:
         item["card_type"] = {"S": job.card_type.value}
     if job.sent_to is not None:
         item["sent_to"] = {"S": job.sent_to.value}
+    if job.username is not None:
+        item["username"] = {"S": job.username}
     return item
 
 
@@ -819,6 +853,9 @@ def _job_of(item: _Item) -> CutJob:
             bool(item["joins_distant_parts"]["BOOL"]) if "joins_distant_parts" in item else None
         ),
         sent_to=ModelCompany(sent_to) if sent_to is not None else None,
+        # One older than v1-e42-t23 has no username, and no student could take it off a list.
+        username=text("username"),
+        removed_at=moment("removed_at"),
     )
 
 

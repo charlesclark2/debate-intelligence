@@ -33,6 +33,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from datetime import date, datetime
+from typing import Final
 
 from debate_core.application.errors import DomainError, StoreError
 from debate_core.application.ports.tub import AuditSink
@@ -44,13 +45,18 @@ __all__ = ["AccessAuditService", "AccessNotRecorded"]
 
 logger = logging.getLogger(__name__)
 
+_PAGES: Final = frozenset(
+    {AuditAction.LANDSCAPE_VIEWED, AuditAction.STUDENT_CUTS_LISTED, AuditAction.STUDENT_CUT_VIEWED}
+)
+"""The accesses to a page and not to one card."""
+
 
 class AccessNotRecorded(DomainError):
-    """The record of an access could not be written, so the card or the landscape page was not sent."""
+    """The record of an access could not be written, so the card or the page was not sent."""
 
     def __init__(self, action: AuditAction) -> None:
         self.action = action
-        what = "page" if action is AuditAction.LANDSCAPE_VIEWED else "card"
+        what = "page" if action in _PAGES else "card"
         super().__init__(f"a {action.value} record could not be written, so the {what} was not sent")
 
 

@@ -12,7 +12,8 @@ import logging
 import threading
 from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from dataclasses import replace
+from datetime import datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, cast
@@ -36,7 +37,9 @@ from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     CutCost,
     CutFailure,
+    CutJob,
     CutJobEnd,
+    CutStage,
     CutState,
     failure_message,
 )
@@ -52,6 +55,7 @@ from debate_core.application.errors import (
 from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
 from debate_core.application.tub.audit import AuditRecord
 from debate_core.application.tub.identity import Role
+from debate_core.evidence.card_types import CardType
 from debate_core.integrations import cut_jobs
 from debate_core.integrations.cut_jobs import (
     DynamoDbCutJobStore,
@@ -137,7 +141,7 @@ class TestDynamoDbCutJobStore(CutJobStoreContract):
         return dynamodb_store
 
 
-def test_a_cut_job_is_one_item_with_its_expiry_seven_days_on(
+def test_a_cut_job_is_one_item_with_its_expiry_ninety_days_on(
     dynamodb_store: DynamoDbCutJobStore, table: Any
 ) -> None:
     reserve(dynamodb_store, a_cut_job(link="https://example.org/a"))
@@ -145,7 +149,7 @@ def test_a_cut_job_is_one_item_with_its_expiry_seven_days_on(
     (item,) = [item for item in table.scan()["Items"] if "owner" in item]
 
     assert (item["pk"], item["sk"]) == (f"JOB#{JOB_ID}", "JOB")
-    assert int(item["expires_at"]) == int((CREATED_AT + timedelta(days=7)).timestamp())
+    assert int(item["expires_at"]) == int((CREATED_AT + timedelta(days=90)).timestamp())
     assert int(item["created_at"]) == round(CREATED_AT.timestamp() * 1000)
     assert set(item) == {
         "pk",
@@ -159,6 +163,7 @@ def test_a_cut_job_is_one_item_with_its_expiry_seven_days_on(
         "state",
         "created_at",
         "expires_at",
+        "username",
     }
 
 
@@ -263,7 +268,9 @@ def test_two_web_cut_submissions_at_once_reserve_what_is_left_once(
     def press_cut(number: int) -> str | CutRefusal:
         asked = CutRequest(f"synthetic-token-{number}", "Zephyr winds raise granite costs", "ld-2027")
         try:
-            return service.submit(asked, subject=accounts[number], role=Role.STUDENT)
+            return service.submit(
+                asked, subject=accounts[number], username=f"debater.{number}", role=Role.STUDENT
+            )
         except CutRefused as refused:
             return refused.refusal
 
@@ -377,6 +384,82 @@ def test_a_cut_job_record_with_a_fact_this_build_does_not_know_reads_as_it_would
 
     assert without is not None and without.state is CutState.DONE
     assert dynamodb_store.read(JOB_ID) == without
+
+
+def _job_of_before_the_coachs_view(item: Mapping[str, Any]) -> CutJob:
+    """How a worker of commit `f1cdbc8`, the last before `v1-e42-t23`, reads a record: its own `_job_of`,
+    kept word for word. The tub is deployed first, so that worker meets records of this build."""
+
+    def text(name: str) -> str | None:
+        return str(item[name]["S"]) if name in item else None
+
+    def moment(name: str) -> datetime | None:
+        return cut_jobs._moment_of(item[name]) if name in item else None  # pyright: ignore[reportPrivateUsage]
+
+    created_at = moment("created_at")
+    if created_at is None:
+        raise KeyError("created_at")
+    card_type, stage, failure = text("card_type"), text("stage"), text("failure_code")
+    sent_to = text("sent_to")
+    cost = None
+    if "cost_unknown" in item:
+        cost = CutCost(None if item["cost_unknown"]["BOOL"] else int(item["cost_microusd"]["N"]))
+    return CutJob(
+        job_id=str(item["job_id"]["S"]),
+        owner=str(item["owner"]["S"]),
+        owner_role=Role(item["owner_role"]["S"]),
+        sentence=str(item["sentence"]["S"]),
+        topic_id=str(item["topic_id"]["S"]),
+        created_at=created_at,
+        link=text("link"),
+        card_type=CardType(card_type) if card_type is not None else None,
+        state=CutState(item["state"]["S"]),
+        stage=CutStage(stage) if stage is not None else None,
+        claim_id=text("claim_id"),
+        started_at=moment("started_at"),
+        finished_at=moment("finished_at"),
+        failure=cut_jobs._failure_of(failure) if failure is not None else None,  # pyright: ignore[reportPrivateUsage]
+        cost=cost,
+        passage=cut_jobs._passage_of(item),  # pyright: ignore[reportPrivateUsage]
+        every_word_underlined=(
+            bool(item["every_word_underlined"]["BOOL"]) if "every_word_underlined" in item else None
+        ),
+        joins_distant_parts=(
+            bool(item["joins_distant_parts"]["BOOL"]) if "joins_distant_parts" in item else None
+        ),
+        sent_to=ModelCompany(sent_to) if sent_to is not None else None,
+    )
+
+
+def test_a_worker_from_before_the_coachs_view_runs_a_cut_job_this_tub_wrote_and_loses_nothing(
+    dynamodb_store: DynamoDbCutJobStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = reserve(dynamodb_store, a_cut_job(link="https://example.org/a", sent_to=ModelCompany.AMAZON))
+    with monkeypatch.context() as older:
+        older.setattr(cut_jobs, "_job_of", _job_of_before_the_coachs_view)
+        claimed = dynamodb_store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert claimed is not None
+        dynamodb_store.record_stage(JOB_ID, claim_id="first", stage=CutStage.CUTTING)
+        assert dynamodb_store.finish(claimed, claim_id="first", end=DONE)
+    assert claimed == replace(asked.claimed("first", CREATED_AT), username=None), "all it knows of"
+
+    dynamodb_store.take_off_the_list(JOB_ID, at=DONE.at)
+    with monkeypatch.context() as older:
+        older.setattr(cut_jobs, "_job_of", _job_of_before_the_coachs_view)
+        removed = dynamodb_store.read(JOB_ID)
+
+    now = dynamodb_store.read(JOB_ID)
+    assert now is not None and (now.username, now.removed_at) == ("debater.one", DONE.at)
+    assert removed == replace(now, username=None, removed_at=None)
+
+
+def test_a_cut_job_from_before_the_coachs_view_has_no_username_and_was_not_removed(
+    dynamodb_store: DynamoDbCutJobStore, table: Any
+) -> None:
+    job = reserve(dynamodb_store, a_cut_job())
+    table.update_item(Key={"pk": f"JOB#{JOB_ID}", "sk": "JOB"}, UpdateExpression="REMOVE username")
+
+    assert dynamodb_store.read(JOB_ID) == replace(job, username=None)
 
 
 def test_a_cut_result_is_kept_as_two_files_under_its_job(moto_account: None) -> None:
@@ -618,6 +701,7 @@ def test_what_aws_refuses_a_cut_job_is_a_store_error(failure: Exception, expecte
         lambda: jobs.team_day(DAY),
         lambda: jobs.turn(on=True, at=CREATED_AT),
         lambda: jobs.jobs_of(ACCOUNT),
+        lambda: jobs.take_off_the_list(JOB_ID, at=DONE.at),
         lambda: jobs.keep_from_cutting(ACCOUNT, now=CREATED_AT, until=DONE.at),
         lambda: jobs.delete_job(JOB_ID),
         lambda: results.delete(JOB_ID),
@@ -636,9 +720,11 @@ def test_no_log_line_holds_what_the_student_typed(
     reserve(dynamodb_store, job)
     dynamodb_store.claim(JOB_ID, claim_id="c", now=CREATED_AT)
     dynamodb_store.read(JOB_ID)
+    dynamodb_store.take_off_the_list(JOB_ID, at=DONE.at)
 
     assert "Autonomous weapons" not in caplog.text
     assert "a-private-link" not in caplog.text
+    assert "debater.one" not in caplog.text
 
 
 def test_a_configured_endpoint_does_not_take_a_cut_jobs_calls(

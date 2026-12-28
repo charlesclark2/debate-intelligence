@@ -59,6 +59,7 @@ from debate_core.application.card_download import CardDownloadService
 from debate_core.application.caselist.camp_metadata import load_camp_aliases
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
+from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.evidence_search import EvidenceSearchService
 from debate_core.application.ports.persistence import SnapshotStore
 from debate_core.application.ports.tub import AuditSink
@@ -251,16 +252,19 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
     if names is None or caps is None:
         return None
     region, choices = configuration.region, CutChoiceFiles(configuration.cut_files)
+    jobs = DynamoDbCutJobStore(build_dynamodb_client(region=region), table=names.table)
+    results = S3CutResultStore(build_result_bucket_client(region=region), bucket=names.result_bucket)
     service = CutJobService(
-        jobs=DynamoDbCutJobStore(build_dynamodb_client(region=region), table=names.table),
-        results=S3CutResultStore(build_result_bucket_client(region=region), bucket=names.result_bucket),
+        jobs=jobs,
+        results=results,
         worker=LambdaCutWorkerStarter(build_lambda_client(region=region), function=names.worker_function),
         audit=audit,
         clock=_now,
         caps=caps,
         choices=choices,
     )
-    return Cutting(jobs=service, may_cut=may_cut, choices=choices)
+    students = StudentCuts(jobs=jobs, results=results, audit=audit, clock=_now)
+    return Cutting(jobs=service, may_cut=may_cut, students=students, choices=choices)
 
 
 def _open_index(path: Path, index_id: str) -> SqliteSearchIndexReader:

@@ -77,6 +77,24 @@ def test_the_tubs_colors_are_the_websites_and_each_is_named_once() -> None:
     assert [rule.strip() for rule in rules if not re.match(CARD_CLASS, rule.strip())] == []
 
 
+def test_the_cut_pages_take_every_color_from_app_css_by_its_name() -> None:
+    """`cut.css` is a second stylesheet: a color written there as a number would keep to nothing."""
+    css = re.sub(r"/\*.*?\*/", "", STATIC.joinpath("cut.css").read_text(), flags=re.DOTALL)
+    # What a rule that paints says, beside a length and a color's name in app.css.
+    painted = re.findall(r"[{;]\s*((?:color|background|border|outline|box-shadow)[\w-]*):\s*([^;}]+)", css)
+    others = {
+        (rule, word)
+        for rule, value in painted
+        if not rule.endswith(("radius", "width"))
+        for word in re.sub(r"var\(--[\w-]+\)", "", value).split()
+        if not re.fullmatch(r"[\d.]+(?:px|rem)?|solid|inset", word)
+    }
+
+    assert len(painted) >= 5 and others == set()
+    assert "--" not in re.sub(r"var\(--[\w-]+\)", "", css), "it names no color of its own"
+    assert set(re.findall(r"var\((--[\w-]+)\)", css)) <= set(colors(STYLESHEET))
+
+
 CARD_CLASS: Final = r"\.card-(?:undertag|analytic|highlight-\w+)$"
 
 
@@ -91,16 +109,23 @@ CARD_CLASS: Final = r"\.card-(?:undertag|analytic|highlight-\w+)$"
         ("--accent", "--tint", 6.97, 4.5),
         ("--muted", "--white", 6.94, 4.5),
         ("--muted", "--tint", 6.01, 4.5),
-        # Lines, not words: a field's edge, and the bar under the part of a report that is open.
+        # A warning on a finished cut: its words, and the link and the small note in them.
+        ("--text", "--label-tint", 16.22, 4.5),
+        ("--accent", "--label-tint", 7.49, 4.5),
+        ("--muted", "--label-tint", 6.46, 4.5),
+        # Lines, not words: a field's edge, the bar under the part of a report that is open, and a
+        # warning's edge on each side of it.
         ("--edge", "--white", 4.31, 3.0),
         ("--warm", "--white", 4.18, 3.0),
+        ("--label-edge", "--white", 6.33, 3.0),
+        ("--label-edge", "--label-tint", 5.90, 3.0),
     ],
 )
 def test_each_pair_of_the_tubs_colors_has_the_contrast_the_website_states(
     foreground: str, background: str, ratio: float, least: float
 ) -> None:
-    """The ratios are written from tokens.css's own table. The focus ring is navy on white and on the
-    tint, and light on navy."""
+    """The ratios are written from tokens.css's own table, but for the pairs with a color the website has
+    none of. The focus ring is navy on white and on the tint, and light on navy."""
 
     def luminance(color: str) -> float:
         channels = [int(color[at : at + 2], 16) / 255 for at in (1, 3, 5)]

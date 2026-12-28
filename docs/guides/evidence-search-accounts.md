@@ -72,14 +72,16 @@ hand, and do the steps without a break.
 
 Nothing is lost, and your account still works.
 
-1. Close the window, and open <https://tub.wfbdebate.com/> in a new one.
+1. Close the window, and open <https://tub.wfbdebate.com/> in a new one. If you can't get in there,
+   close every Chrome window and use an Incognito window: open Chrome's menu (the three dots) and
+   choose *New Incognito window*. If your Chromebook doesn't offer that, tell the coach.
 2. Sign in with the password you chose at step 3. If you had not chosen one yet, use the temporary
    password.
 3. If a page asks you to set up the authenticator app again, delete the first entry for the search from
    your app. Then scan the new QR code and enter the code it gives. Codes from the first entry no longer
    work.
 
-Ask the coach for a reset only if neither password works from a new window.
+Ask the coach for a reset only if neither password works in an Incognito window, or you can't open one.
 
 ### Choosing an authenticator app
 
@@ -196,7 +198,7 @@ another coach, use `--role coach`.
 **Have the student install an authenticator app before they open the link.** The first sign-in is timed
 ([how long each step has](#how-long-each-step-has)). A student who runs out of time goes on with the same
 account, from a new window ([what they do](#if-the-time-runs-out)). Run `reset` only if neither password
-works from a new window.
+works in an Incognito window, or the Chromebook doesn't offer one.
 
 `tub users list --env prod` shows every account's username, role and whether it may cut cards, and nothing
 else, not even whether a student added an email.

@@ -1244,6 +1244,13 @@ TYPE_GUIDANCE_SAMPLES: Final = tuple(
 v1-e09-t13: three days of one pair each, replayed and committed after the third (the PM's rulings Q13 A,
 Q14 A and Q16 A)."""
 
+ASKED_FOR_ONE_PASSAGE: Final = tuple(
+    "card.select-1.1.0+card.select_again-1.0.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-3__"
+    f"explanations-shortened__sample-{number}.json"
+    for number in (1, 2, 3)
+)
+"""v1-e09-t73's dev trial: prod's saved answers, with `card.select_again` asked about `pf-033`."""
+
 COMMITTED_REPORTS_REPRODUCE: Final = {
     "card.select-1.0.0+card.markup-1.0.0__anthropic.claude-haiku-4-5-20251001-v1-0.json": DOES_NOT_REPLAY,
     f"{BASELINE_STEM}.json": DOES_NOT_REPLAY,
@@ -1275,6 +1282,7 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     MARKUP_BY_NUMBER_ON_PRODS_CUTS: REPRODUCES,
     PRODS_CUTS_EXPLANATIONS_SHORTENED: REPRODUCES,
     **dict.fromkeys((*PRODS_STATE_ON_GOLDEN_3, *DEVS_STATE_ON_GOLDEN_3, *NEWER_MODEL_ON_DEV), REPRODUCES),
+    **dict.fromkeys(ASKED_FOR_ONE_PASSAGE, REPRODUCES),
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
@@ -1433,6 +1441,12 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
         PRODS_STATE_ON_GOLDEN_3,
         {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA},
     ),
+    **{
+        name: {"card.select": SELECTION_SCHEMA}
+        if "sample-2" in name
+        else {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA}
+        for name in ASKED_FOR_ONE_PASSAGE
+    },
 }
 """The answer schemas each committed report's repairs carried, by the prompt repaired, written by hand from
 the operator's cassettes: each root's `model.repair` cassettes by `failed_prompt` and the SHA-256 of their

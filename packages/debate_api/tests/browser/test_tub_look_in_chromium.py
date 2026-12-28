@@ -11,12 +11,21 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from importlib.resources import files
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Final
 
 import pytest
 from playwright.sync_api import Browser, Page, Playwright, expect, sync_playwright
 
+from debate_api.cookies import ENROLMENT_COOKIE
+from debate_core.application.cut_jobs.choices import CutChoices
+from debate_core.application.cut_jobs.model_company import ModelCompany
+from debate_core.evidence.card_types import CardType
+from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
+
+from ..test_cut_job_routes import TOPICS, OpenCutting
+from ..test_cut_page import card_of, finished
 from .test_search_pages_in_chromium import VIEWPORTS, Pilot
 
 pytestmark = pytest.mark.slow
@@ -106,6 +115,119 @@ def test_a_table_wider_than_a_phone_is_reached_and_scrolled_by_keyboard(
         assert page.evaluate(
             f"{fits}.length > 0 && {fits}.every((one) => one.scrollWidth <= one.clientWidth)"
         )
+    finally:
+        pilot.close()
+
+
+def test_a_date_in_a_table_stays_on_one_line_on_a_chromebook(landscape: Any, chromium: Browser) -> None:
+    """Chrome breaks a date after a hyphen when a table is short of room, as beside the section list."""
+    lines = """() => Array.from(document.querySelectorAll(".landscape-body td"))
+        .filter((cell) => /^\\d{4}-\\d\\d-\\d\\d$/.test(cell.textContent.trim()))
+        .map((cell) => {
+            const words = document.createRange();
+            words.selectNodeContents(cell);
+            return new Set(Array.from(words.getClientRects(), (box) => box.top)).size;
+        })"""
+    for viewport in ("chromebook 1366x768", "chromebook 1280x800"):
+        pilot = Pilot(landscape, chromium, VIEWPORTS[viewport])
+        pilot.sign_in_as_student()
+        pilot.page.goto(pilot.origin + REPORT + "/report/affirmative")
+        found = pilot.page.evaluate(lines)
+        scrolls = "Array.from(document.querySelectorAll('.landscape-body table'), (one) => one.tabIndex)"
+        stops = pilot.page.evaluate(scrolls)
+        pilot.close()
+        assert found == [1] * 5, viewport
+        assert set(stops) == {-1}, "no table is made to scroll for it"
+
+
+# ------------------------------------------------------------------------------------------------
+# The cut pages, and the pages with little on them
+# ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("viewport", list(VIEWPORTS))
+def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their_fields(
+    auth_world: Any, chromium: Browser, viewport: str
+) -> None:
+    world = auth_world
+    cutting = OpenCutting(world)
+    pilot = Pilot(world, chromium, VIEWPORTS[viewport])
+    pilot.sign_in_as_student("debater.one", "card-cutting")
+    page = pilot.page
+
+    def look(path: str, status: int = 200) -> None:
+        answer = page.goto(pilot.origin + path)
+        assert answer is not None and answer.status == status, path
+        pilot.check_page()
+
+    def boxes(selector: str) -> list[dict[str, float]]:
+        return page.locator(selector).evaluate_all("(all) => all.map((one) => one.getBoundingClientRect())")
+
+    def fields_have_room(forms: int) -> None:
+        """No control of a form is nearer another than half a rem, nor a form nearer the next than one."""
+        selector = "main form input:not([type=hidden]), main form button"
+        found = boxes(selector)
+        for one in found:
+            for other in found:
+                across = max(one["left"] - other["right"], other["left"] - one["right"])
+                down = max(one["top"] - other["bottom"], other["top"] - one["bottom"])
+                assert one == other or max(across, down) >= 8, (page.url, one, other)
+        around = boxes("main form")
+        assert len(around) == forms
+        assert all(after["top"] - before["bottom"] >= 16 for before, after in pairwise(around)), page.url
+
+    try:
+        lacking = PassageCounts((MissingCount(TextKind.HEADING, 1, 30),), may_be_only_an_abstract=True)
+        look(finished(cutting, card_of(900), passage=lacking, every_word_underlined=True))
+        warnings = boxes("dl ~ .cut-warning")
+        assert len(warnings) == 4
+        assert all(after["top"] - before["bottom"] >= 8 for before, after in pairwise(warnings))
+
+        cutting.choices = CutChoices(
+            topics=TOPICS, card_types=(CardType.LINK, CardType.IMPACT), sent_to=ModelCompany.ANTHROPIC
+        )
+        look("/cut")
+        page.get_by_role("radio", name="Impact").check()
+        pilot.check_page()
+        link, impact = boxes(".cut-type")
+        assert (link["top"] == impact["top"]) is not viewport.startswith("phone"), "two columns, or one"
+        # The chosen type's edge is thicker, so it is not told from the others by a color alone.
+        shadows = page.locator(".cut-type").evaluate_all(
+            "(all) => all.map((one) => getComputedStyle(one).boxShadow)"
+        )
+        assert shadows[0] == "none" and shadows[1].endswith("0px 0px 0px 1px inset")
+
+        account = world.login.accounts["debater.one"]
+        look("/account")
+        fields_have_room(1)
+        account.email = "debater@example.test"
+        look("/account")
+        fields_have_room(3)
+        look("/coach", 403)
+        look("/landscape/none26", 404)
+
+        pilot.context.clear_cookies()
+        pilot.sign_in_as_student("coach.one", "coach")
+        look("/coach")
+
+        pilot.context.clear_cookies()
+        look("/signed-out")
+        look("/auth/callback?code=made-up&state=made-up", 400)
+
+        world.login.add_account("new.debater", "student", has_authenticator=False)
+        signing_in = world.new_browser()
+        world.sign_in("new.debater", browser=signing_in)
+        enrolment = signing_in.cookies.get(ENROLMENT_COOKIE)
+        pilot.context.add_cookies(
+            [{"name": ENROLMENT_COOKIE, "value": enrolment, "url": pilot.origin + "/", "secure": True}]
+        )
+        look("/account/authenticator")
+        fields_have_room(1)
+        # On a screen narrower than the code, it is made smaller and not cut.
+        page.set_viewport_size({"width": 320, "height": 640})
+        pilot.check_page()
+        (picture,), (code,) = boxes("figure svg"), boxes("figure svg path")
+        assert picture["left"] < code["left"] and code["right"] < picture["right"] <= 320
     finally:
         pilot.close()
 

@@ -1,0 +1,117 @@
+# TASK v1-e42-t24-the-coach-stops-one-student-at-once - The coach stops one student's cutting at once, from the site
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t24-the-coach-stops-one-student-at-once
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The coach stops one student's cutting at once, from the site"
+spec:
+  # Filed by the PM, 2026-12-27, from the proposal the coach approved that day.
+  description: >-
+    **Why.** The coach's page (v1-e42-t23) shows a cut that shouldn't have been made. To stop
+    that student today, the coach needs the Mac and `tub users cutting <username> off`, and it
+    takes up to five minutes, because a session remembers its groups that long. The only stop
+    that works at once turns cutting off for everyone.
+    **What is built.** A button on a student's cut, on the coach's page, that says "Stop
+    cutting" and asks once before it acts. From then on the student's next request to cut is
+    refused, with no wait. The same place gives cutting back. A cut that is already running
+    finishes, and the page says so. Searching is not touched.
+    **How.** The stop is a record of its own for the account, in the table the tub already
+    writes, checked in the same single write that starts a cut, as the coach's switch for
+    everyone is. It lasts until a coach takes it away. It is not the short block that removing
+    an account uses, which ends by itself. The session shows how the stop and the command line's
+    grant fit together, so that one never says that a student can cut while the other says not.
+    The PM expects no new AWS permission.
+    **Recorded.** Who stopped or gave back cutting, for which account and when, without a
+    sentence, title or username. **The words are the coach's to approve** before the merge, what
+    the student reads among them.
+    **When.** After v1-e42-t23. No student's access waits for it. Not beside v1-e42-t18 or
+    v1-e42-t21, which change the same files. No proposal is needed.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - docs/adr
+      - docs/guides
+      - docs/runbooks
+    forbidden:
+      - "A student able to stop or restore anyone's cutting"
+      - "A stop that ends by itself"
+      - "A sentence, title, card text or username in the audit or a log"
+      - "An account removed or a cut erased by the button"
+      - "The words merged before the coach has approved them"
+      - "A new AWS permission without the PM's ruling"
+      - "A deploy or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t23-the-coach-sees-every-students-web-cut
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        After a stop, the student's next request to cut is refused at once, in the same write
+        that would start it, and a second request at the same moment can't slip past, by tests
+        shown failing first.
+    - id: ac2
+      description: >-
+        Only a coach can stop a student or give cutting back, both are in the audit log without
+        a sentence, title or username, and a student who sends the same request is refused, by
+        test.
+    - id: ac3
+      description: >-
+        The stop has no end date, a running cut finishes, search still works, and `tub users
+        cutting` and the page never disagree about whether a student can cut, by test.
+    - id: ac4
+      description: >-
+        The coach has approved the words and used the button in dev on a made-up student
+        (coach).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t24-the-coach-stops-one-student-at-once-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A button on the coach's page stops one student from starting a cut, at once and without the
+    command line.
+  goalRef:
+    name: v1-e42-t24-the-coach-stops-one-student-at-once
+  graph:
+    nodes:
+      - id: the-coach-stops-one-student
+        kind: Task
+        name: The coach stops one student's cutting
+        description: >-
+          A button on the coach's page stops one student from starting a cut, at once and
+          without the command line.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The coach stops one student's cutting checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, cut]
+status:
+  phase: Pending

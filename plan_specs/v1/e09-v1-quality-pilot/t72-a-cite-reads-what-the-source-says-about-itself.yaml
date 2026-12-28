@@ -39,11 +39,12 @@ spec:
     PDF's creation date, became the cite's date. On one card that gave 16 for a paper from 2023.
     They are marked unverified, but the year is what a judge hears. The proposal says when such
     a date is left out.
-    **4. Web pages whose author, title, publication and date all failed: 3 cards.** The proposal
-    says for each what the page states about itself and what could have read it. It also says
-    whether an author that cite.choose names is verified when code finds that same name as the
-    page's own byline, by v1-e09-t71's rule for where a name counts. Today a value the model
-    picks is never verified, even when it is right.
+    **4. Web pages whose author, title, publication and date all failed: 3 cards,** and one more
+    page since, seen in a real cut and in v1-e09-t73's trial. The proposal says for each what
+    the page states about itself and what could have read it. It also says whether an author
+    that cite.choose names is verified when code finds that same name as the page's own byline,
+    by v1-e09-t71's rule for where a name counts. Today a value the model picks is never
+    verified, even when it is right.
     **5. What fails so often in cite.choose.** "structured output failed validation" printed
     about 19 times in the 32 cuts whose output was kept. The cards' own records show one repair
     among all their card.select and card.markup calls, so the rest is cite.choose, the only

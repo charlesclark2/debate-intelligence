@@ -27,9 +27,11 @@ spec:
     the pairs that do not support, near misses counted apart and shown, and wrongly flags at
     most 10% of those that do. If none passes, the task closes as a recorded miss.
     **Quietly first.** A reader that passes scores 30 real cards out of sight, and its answers
-    are compared with the coach's yes or no. Then the PM rules on whether the coach sees a note,
-    beside the note v1-e09-t60 already gives. It never refuses a card, marks one UNVERIFIED or
-    changes a tag in this task.
+    are compared with the coach's yes or no. In v1-e09-t60 the coach agreed with only 4 of the
+    17 tags a model had called too strong. So the reader is scored against the coach's marks and
+    never against a model's. Then the PM rules on whether the coach sees a note, beside the note
+    v1-e09-t60 already gives. It never refuses a card, marks one UNVERIFIED or changes a tag in
+    this task.
     **Students' cuts are not in it.** The data-use policy lets a student's cut leave Amazon only
     for choosing and marking the passage. A reader on Bedrock would need no change to that. One
     at Anthropic would, and that is the coach's to approve. The report says which reader won and

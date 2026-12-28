@@ -93,6 +93,10 @@ spec:
     coach, 2026-12-28). v1-e42-t26 is on prod before the first grant. Until then a web cut gives
     no card when any part of the cite can't be confirmed. The review after the first week also
     counts the cards with a gap, by part, and the coach reads some of them.
+    (PM amendment, 2026-12-28.) **A cite's missing parts are filled in before a card is saved**
+    (the coach, 2026-12-28). v1-e42-t27 is on prod before the first grant, so that no student
+    copies or downloads an unfinished cite. The review after the first week also counts how many
+    gaps were filled in, and how many were answered as not given.
   priority: 2
   constraints:
     packages:
@@ -109,6 +113,7 @@ spec:
       - "Any student granted cutting in prod while a student can copy or download a joined card there"
       # The coach's condition, 2026-12-28.
       - "Any student granted cutting in prod before a web card with a gap in its cite is given and marked there"
+      - "Any student granted cutting in prod while a card with a part of its cite missing can be copied or downloaded there"
       - "Any student granted cutting in prod before the coach can see students' cuts there, or before the school has been told of it"
   context:
     - kind: TaskRef
@@ -163,6 +168,10 @@ spec:
     # The coach, 2026-12-28: a card whose only fault is a part of its cite is given with the gap marked.
     - kind: TaskRef
       name: v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
+      relation: dependsOn
+    # The coach, 2026-12-28: no student copies or downloads a card whose cite has a part missing.
+    - kind: TaskRef
+      name: v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

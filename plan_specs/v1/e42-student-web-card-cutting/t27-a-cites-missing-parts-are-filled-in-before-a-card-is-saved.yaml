@@ -1,0 +1,221 @@
+# TASK v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved - A cite's missing parts are filled in before a card can be saved
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A cite's missing parts are filled in before a card can be saved"
+spec:
+  # Filed by the PM, 2026-12-28, from the coach's review of v1-e42-t26 and approval of the words that day. No further proposal.
+  description: >-
+    **The coach's decisions, 2026-12-28.** With v1-e42-t26 a card whose cite has a gap can be
+    copied and downloaded with a mark in the missing part's place. The coach looked at its pages
+    and asked for more: a required field for each missing part, with Copy card and Download
+    closed until they are filled in. The coach then chose to have this before the first student
+    is granted cutting (v1-e42-t06).
+    **The words.** The coach approved every new sentence in quotation marks below on 2026-12-28,
+    with the policy's text in part 12 and how it works. They are used exactly. They are in
+    quotation marks below. The samples have the author and the date missing; the sentences name
+    whichever parts are.
+    **(1) The fields.** The card's page has one for each part v1-e42-t26 records as a gap, and
+    none for any other part. An author takes one or more names, with a semicolon between two,
+    and a box for an organization. A title and a publication take one line. A date takes a year,
+    and a month and a day if the article gives them. An author or a date can instead be answered
+    with "The article names no author" or "The article gives no date", so that nobody is pushed
+    to make one up. A title or a publication has no such answer.
+    **(2) What the page never does.** It shows no value the site found and could not confirm,
+    and gives no hint that there was one, also when what was typed differs from it. It checks
+    only that a part is filled in and that a date is a real one, not in the future. It can't
+    tell whether what was typed is right, and no page, guide or policy says that it can.
+    **(3) The server holds the rule.** The copy and the download are both refused until every
+    gap has an answer, whatever the page shows, and a refusal writes no record of a copy or a
+    download. When all are answered, the page, the copied text and the Word file show one and
+    the same cite.
+    **(4) The cite says who supplied a part.** Each part goes in its usual place, in the full
+    cite and the short one. The full cite ends with a note such as "author and date added by
+    hand, not confirmed", so it travels with the card. For an answer that the article gives
+    none, the cite says "no author given" or "no date" in that place, and the short cite is made
+    as the command line makes one without an author or a date. The card stays UNVERIFIED in its
+    manifest. A part added by hand is never called verified or confirmed.
+    **(5) What is kept.** What was typed is kept on the cut's own record, for the same 90 days,
+    with the time of the last change, and goes when the record goes. The person can change it,
+    and the newest answer stands. It is never put in a log, an audit record or a usage report,
+    and never sent to a model. The student sees it for the 7 days they can open the cut.
+    **(6) The Word file.** The worker wrote it before anybody typed anything. The tub makes the
+    finished one when it is asked for, and stores no second file. The card's words and
+    formatting are the same by a character as in the worker's file.
+    **(7) The page's words.** First line, before: "An AI model chose this passage and wrote the
+    tag. The card's words were checked against the article. The cite is not finished, so this
+    card can't be copied or downloaded yet. The rest of the cite may be wrong, so check all of
+    it." Heading: "Finish the cite". Under it: "This site could not confirm the author and the
+    date. Open the article, find them there, and type them in. Don't guess. If the article
+    doesn't give an author or a date, say so below. If you aren't sure, ask your coach." and
+    "Your coach can see what you type here for 90 days." Labels: "Author", "Title",
+    "Publication", "Year", "Month", "Day". Help: "Full name, as the article gives it. Put a
+    semicolon between two authors."; "This is an organization, not a person"; "As the article
+    gives it."; "The newspaper, journal or site that published it."; "Add the month and the day
+    if the article gives them." Buttons: "Save the cite" and, later, "Change what you added".
+    First line, after: "An AI model chose this passage and wrote the tag. The card's words were
+    checked against the article. You added the author and the date, and this site has not
+    confirmed them. Check the whole cite before you use this card." Beside each added part in
+    the table of the article: "Added by you, not confirmed". In the list: "Card ready, cite not
+    finished", then "Card ready, you added part of the cite".
+    **(8) What a refusal says.** "Fill in the author, or say that the article names none.";
+    "Fill in the title."; "Fill in the publication."; "Fill in the year, or say that the article
+    gives no date."; "That isn't a date an article can have. Check it."; "You typed an author
+    and also said that the article names none. Choose one."; "You typed a date and also said
+    that the article gives none. Choose one." At the address of the copy or the download: "This
+    card's cite is not finished, so it can't be copied or downloaded yet. Fill in the missing
+    parts on its page."
+    **(9) The coach's view of a student's cut.** Before: "Cite gap: the author, the date. The
+    student has not added them, so the card can't be copied or downloaded." After: "Cite gap:
+    the author, the date. Added by the student on December 30, not confirmed." In the table:
+    "Added by the student, not confirmed", "The student says that the article names no author"
+    or "The student says that the article gives no date". The coach only looks, and changes
+    nothing there.
+    **(10) Joined cards.** A student can't save a joined card (v1-e42-t22), so its page shows
+    the joined warning and no fields. The coach's page says: "Cite gap: the author, the date.
+    This card is also joined, so the student is not asked to add them."
+    **(11) The coach's own cuts** have the same fields and the same rule, joined or not. Two
+    sentences are left out there: "If you aren't sure, ask your coach." and "Your coach can see
+    what you type here for 90 days."
+    **(12) The policy.** Version 1.32, or the next one free, puts this in place of the sentences
+    of v1-e42-t26: "A card can also be copied or downloaded when its words were checked against
+    the article but the site could not confirm its author, title, publication or date. The
+    student must first type in each missing part, or say that the article gives no author or no
+    date. The card's cite says which parts were added by hand and not confirmed, and the site
+    never calls them confirmed. The site never shows the student the value it could not confirm.
+    What the student types is kept with the cut, for the same 90 days. The student's coaches can
+    see it. It is never sent to an AI model and never put in a log." It holds in an environment
+    from the day this task is live there. The policy, ADR-0021, ADR-0006 and the guides change
+    in this task's own pull request, and nothing says this earlier. The guide's line that the
+    site can't show whether a student filled a gap in goes.
+    **(13) Older records.** A card with a gap from before this task has no answers, so it waits
+    for them as a new one does. A card with no gap doesn't change by a character. The worker
+    does not change.
+    **When.** After v1-e42-t26, and before v1-e42-t05's follow-up session and the next deploy to
+    dev, so that one deploy covers them all. Never beside v1-e42-t18, v1-e42-t21, v1-e42-t24,
+    v1-e42-t25 or v1-e42-t28, which change the same record, service or pages.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.evidence
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/adr
+      - docs/guides
+      - docs/policies
+      - docs/runbooks
+      - docs/README.md
+    forbidden:
+      - "An approved word changed without the coach"
+      - "A value that could not be confirmed shown, hinted at or logged"
+      - "A part added by hand called verified or confirmed"
+      - "A typed value in a log, an audit record or a usage report, or sent to a model"
+      - "A copy or a download given while a gap has no answer"
+      - "A student given a joined card to copy or download"
+      - "A change to how a cite is read or verified, or to what the command line prints or writes"
+      - "A page, guide or policy that says this before the code that does it is merged"
+      - "A new AWS permission without the PM's ruling"
+      - "A real article, author, link or card in a test, a fixture, the report or a log"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t26-a-web-card-shows-the-gap-in-its-cite
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The page, the copied text, the Word file, the coach's view, the refusals and the policy
+        carry the approved words exactly, by test where code writes them.
+    - id: ac2
+      description: >-
+        Copy and download are refused, with no audit record of either, until every gap has an
+        answer, for each part alone and for all four, by a typed address too, by tests shown
+        failing first.
+    - id: ac3
+      description: >-
+        With every gap answered, the page, the copied text and the Word file hold the same cite,
+        with the note on what was added by hand. The Word file's card has the same words and
+        formatting as the worker's, by test.
+    - id: ac4
+      description: >-
+        An answer that the article names no author, or gives no date, opens the copy and the
+        download and is written as such in the cite. A title or a publication can't be answered
+        that way, by test.
+    - id: ac5
+      description: >-
+        An impossible or future date, an empty part, both answers at once, an overlong value,
+        control characters and markup are refused or shown as plain text, on every page and in
+        the Word file, by test.
+    - id: ac6
+      description: >-
+        No value the site found and could not confirm is on any page, in the copy, in the file
+        or in a log, also when a typed value differs from it, and no typed value is in a log or
+        an audit record, by tests shown failing first.
+    - id: ac7
+      description: >-
+        Only the person who asked for the cut can add or change a part. Another student and a
+        coach looking at a student's cut are refused, a student's joined card takes none, and
+        removing an account erases what was typed, by test.
+    - id: ac8
+      description: >-
+        The coach's list and page say whether each gap was filled in and by whom, and the
+        coach's own cuts follow the same rule, by test.
+    - id: ac9
+      description: >-
+        The policy, ADR-0021, ADR-0006 and the guides say this in the same pull request as the
+        code.
+    - id: ac10
+      description: >-
+        The coach has seen the page before and after, the Word file and the coach's view, made
+        from made-up cards, before the merge (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A web card whose cite has a gap can't be copied or downloaded until the person who cut it
+    has filled in each missing part, or said that the article gives none. The cite says which
+    parts were added by hand.
+  goalRef:
+    name: v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved
+  graph:
+    nodes:
+      - id: a-cites-missing-parts-are-filled-in
+        kind: Task
+        name: Missing cite parts are filled in
+        description: >-
+          A web card whose cite has a gap can't be copied or downloaded until the person who cut
+          it has filled in each missing part, or said that the article gives none. The cite says
+          which parts were added by hand.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Missing cite parts are filled in checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, cut]
+status:
+  phase: Pending

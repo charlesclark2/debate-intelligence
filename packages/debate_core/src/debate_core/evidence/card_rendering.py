@@ -17,7 +17,8 @@ Two texts are decided here, from those values and the card alone:
 * :func:`cite_marks`, one mark per cite field the cite shows without verifying, from the citation's
   own flags: "[author unverified]" for a field shown unverified, or a required field that is not
   verified at all; "[author cleared by student]" for a field the student's last cite edit emptied
-  (`Citation.cleared_by_student`), which is the student's decision, not a failure to verify.
+  (`Citation.cleared_by_student`), which is the student's decision, not a failure to verify. A web cut's
+  card is rendered without them (:attr:`CardToRender.marks_cite`, `v1-e42-t11`).
 
 This module imports no document library, so the application layer can build these values and
 `v1-e06-t07`'s reader can share them without reaching python-docx (the import contract "Document
@@ -92,6 +93,9 @@ class CardToRender:
     card: Card
     cite: CiteText
     unverified_reasons: tuple[str, ...] = ()
+    marks_cite: bool = True
+    """Whether the cite is followed by its :func:`cite_marks`. Off for a web cut's card alone, whose page
+    names those fields instead (`v1-e42-t11`). Nothing else in the document depends on it."""
 
     def __post_init__(self) -> None:
         not_codes = [reason for reason in self.unverified_reasons if not REASON_CODE.match(reason)]

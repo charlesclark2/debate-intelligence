@@ -50,7 +50,7 @@ from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlencode, urlsplit
 
 if TYPE_CHECKING:  # pragma: no cover - Playwright is imported only by the commands that drive a browser
-    from playwright.sync_api import BrowserContext, Page
+    from playwright.sync_api import BrowserContext, Locator, Page
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[1]
 STRUCTURAL: Final = REPO_ROOT / "tests" / "fixtures" / "debate_files" / "structural"
@@ -196,6 +196,51 @@ def wait_for_sign_in(page: Page, base_url: str, say: Say, *, seconds: int = SIGN
     step(say, "sign in", signed_in.is_visible(), f"back on {page.url} without 'Signed in as'")
 
 
+def press_copy_card(page: Page) -> str:
+    """Press Copy card, and return what the page says once the copy is made or refused."""
+    page.get_by_role("button", name="Copy card").click()
+    # app.js says "Copying the card" while the copy is fetched, then what happened.
+    page.wait_for_function(
+        """() => {
+            const said = (document.querySelector("[data-tub-copy-message]") || {}).textContent || "";
+            return said !== "" && !said.startsWith("Copying");
+        }""",
+        timeout=STEP_TIMEOUT_MS,
+    )
+    return page.locator("[data-tub-copy-message]").inner_text()
+
+
+def read_clipboard(page: Page, context: BrowserContext, origin: str) -> dict[str, Any]:
+    """The `html` and `text` on the window's clipboard."""
+    context.grant_permissions(["clipboard-read", "clipboard-write"], origin=origin)
+    return page.evaluate(
+        """async () => {
+            const [item] = await navigator.clipboard.read();
+            const html = await (await item.getType("text/html")).text();
+            const text = await (await item.getType("text/plain")).text();
+            return { html, text };
+        }"""
+    )
+
+
+def download_docx(page: Page, offered: Locator, downloads: Path) -> tuple[str, str]:
+    """Press `offered`, and return the file's name and its `document.xml`, "" when it is not a .docx.
+
+    The file is deleted again before this returns."""
+    with page.expect_download(timeout=STEP_TIMEOUT_MS) as downloading:
+        offered.click()
+    saved = downloads / "downloaded.docx"
+    downloading.value.save_as(saved)
+    try:
+        with zipfile.ZipFile(saved) as docx:
+            document = docx.read("word/document.xml").decode("utf-8")
+    except (zipfile.BadZipFile, KeyError):
+        document = ""
+    finally:
+        saved.unlink(missing_ok=True)
+    return downloading.value.suggested_filename, document
+
+
 def run_journey(
     page: Page, context: BrowserContext, base_url: str, card: JourneyCard, downloads: Path, say: Say
 ) -> str:
@@ -228,27 +273,9 @@ def run_journey(
     back = page.get_by_role("link", name="Back to results")
     step(say, "back link", back.count() == 1, "no 'Back to results' link")
 
-    page.get_by_role("button", name="Copy card").click()
-    message = page.locator("[data-tub-copy-message]")
-    # app.js says "Copying the card" while the copy is fetched, then what happened.
-    page.wait_for_function(
-        """() => {
-            const said = (document.querySelector("[data-tub-copy-message]") || {}).textContent || "";
-            return said !== "" && !said.startsWith("Copying");
-        }""",
-        timeout=STEP_TIMEOUT_MS,
-    )
-    said = message.inner_text()
+    said = press_copy_card(page)
     step(say, "Copy card", said.startswith("Copied."), f"the page said {said!r}")
-    context.grant_permissions(["clipboard-read", "clipboard-write"], origin=origin)
-    clipboard: dict[str, Any] = page.evaluate(
-        """async () => {
-            const [item] = await navigator.clipboard.read();
-            const html = await (await item.getType("text/html")).text();
-            const text = await (await item.getType("text/plain")).text();
-            return { html, text };
-        }"""
-    )
+    clipboard = read_clipboard(page, context, origin)
     step(say, "the copy holds the card", card.tag in clipboard["text"], "the copied text has no tag")
     step(
         say,
@@ -265,20 +292,8 @@ def run_journey(
         "the card page offers no download: the index was parsed by another parser than the one this "
         "deploy runs (v1-e39-t08)",
     )
-    with page.expect_download(timeout=STEP_TIMEOUT_MS) as downloading:
-        offered.click()
-    saved = downloads / "downloaded.docx"
-    downloading.value.save_as(saved)
-    try:
-        name = downloading.value.suggested_filename
-        with zipfile.ZipFile(saved) as docx:
-            document = docx.read("word/document.xml").decode("utf-8")
-        words_found = all(word in document for word in card.tag.split())
-    except (zipfile.BadZipFile, KeyError) as problem:
-        name, words_found = downloading.value.suggested_filename, False
-        say(f"the download is not a .docx: {type(problem).__name__}")
-    finally:
-        saved.unlink(missing_ok=True)
+    name, document = download_docx(page, offered, downloads)
+    words_found = all(word in document for word in card.tag.split())
     step(
         say,
         "download",

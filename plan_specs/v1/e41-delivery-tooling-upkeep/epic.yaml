@@ -1111,6 +1111,7 @@ spec:
         goalRef: v1-e41-t43-the-installed-build-runs-the-tested-libraries
       dependsOn:
       - ext-v1-e01-t22-install-resolves-once
+      - t45
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e41-t43-the-installed-build-runs-the-tested-libraries reports phase Succeeded
@@ -1141,5 +1142,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t44-a-stopped-test-run-names-the-tests-that-failed
+    - id: t45
+      kind: Task
+      name: 'PDFs are read without split words, by moving one library in the lock'
+      description: >-
+        uv.lock moves pypdf alone to 7.4.2, after a check of the saved PDFs, the golden cards
+        from them and the saved recordings.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t45-pdfs-are-read-without-split-words.yaml
+        goalRef: v1-e41-t45-pdfs-are-read-without-split-words
+      dependsOn:
+      - ext-v1-e04-t04-content-extraction
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t45-pdfs-are-read-without-split-words reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t45-pdfs-are-read-without-split-words
 status:
   phase: Pending

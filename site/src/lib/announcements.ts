@@ -186,8 +186,8 @@ export function calendarDateIn(timeZone: string, instant: Date): string {
 
 /**
  * The day the build is for: SITE_BUILD_DATE when it is set, which is how the tests pin it and how
- * a dev preview can show next week's page, and otherwise today in America/Chicago. The deploy
- * blocks refuse to run with any SITE_ variable left over, so a prod build uses today.
+ * a dev preview can show next week's page, and otherwise today in America/Chicago. Nothing refuses a
+ * deploy run with it still set, so it is set on one command and never exported.
  */
 export function readBuildDate(env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): string {
   const set = env[BUILD_DATE_VARIABLE]

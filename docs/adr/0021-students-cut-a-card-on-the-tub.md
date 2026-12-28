@@ -338,7 +338,9 @@ cutting before then.
 ### (6) The card: no added line in the copy, its origin on the page
 
 1. **A copied or downloaded card carries no provenance line** (policy 1.11): the tag, the cite and the
-   evidence, through the same copy code and Verbatim `.docx` writer as today.
+   evidence, through the same copy code and Verbatim `.docx` writer as today. *Amended 2026-12-26 (the PM's ruling on
+   `v1-e42-t04`, built in `v1-e42-t11`):* the file has exactly the copy's cite. It leaves out the marks, such as
+   "[credentials unverified]", that a command line card's file has, and the card's page names those fields instead.
 2. **The card's page shows where it came from:** the article's title, publication, author, date and link,
    the date it was fetched, and this sentence: "An AI model chose this passage and wrote the tag. The
    card's words were checked against the article." The cite's author and date are labelled as read from
@@ -384,8 +386,10 @@ fail.
    Until then a kritik card is cut with the untyped version.
 4. **How types reach students.** A promotion pins the typed version, with a report of its own that passes the
    gate ([the runbook](../runbooks/prompt-promotion.md#promoting-a-typed-cardselect-version)). The worker and the
-   page follow the pin when each is next deployed. **The worker goes first,** because it refuses a type it does
-   not offer. The tub's image also has to hold `prompts/` before the page can ask which types to offer
+   page follow the pin when each is next deployed. **Cutting is turned off, then the tub is deployed, then the worker**
+   (the PM's ruling of 2026-12-27, which replaces "the worker goes first"). An old worker refuses a type it does not
+   offer, and an old tub may not read a new worker's record, so no job may be made between the two
+   ([the order](../runbooks/cut-worker.md#the-order-of-the-deploys)). The tub's image also has to hold `prompts/` before the page can ask which types to offer
    (`v1-e42-t04`). A promotion that changes prod's routing file reaches the web the same way. **If that route is on Anthropic's own API, the web must not follow until** the coach
    approves another policy version and the key has a home in AWS. The worker refuses a route whose
    provider is not Bedrock, so a promotion cannot make that change by accident.

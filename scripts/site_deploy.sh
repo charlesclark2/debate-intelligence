@@ -26,9 +26,10 @@
 # Both are overridable (SITE_TERRAFORM_PROFILE, SITE_PUBLISHER_PROFILE) so that an environment
 # whose state a maintainer cannot read can fall back to debate-admin without editing this file.
 #
-# SITE_DEBATER_LOGIN=on puts the Debater login link to the tub in the footer of every page of this
-# build, and a deploy without it takes the link off again (v1-e37-t19; "The Debater login link" in
-# the runbook says when). The last lines of a deploy say which it was.
+# Whether the footer has the Debater login link to the tub is the switch showInFooter in
+# site/content/site.yaml, and SITE_DEBATER_LOGIN=on or =off on the command wins over it for this one
+# deploy (v1-e37-t21; "The Debater login link" in the runbook says when). The first and the last lines
+# of a deploy say whether the link is on, which of the two decided, and when they differ.
 #
 # What it does, in order:
 #
@@ -87,8 +88,8 @@ Environment:
   SITE_TERRAFORM_PROFILE   AWS profile for `terraform output`   (default: debate-<env>)
   SITE_PUBLISHER_PROFILE   AWS profile for the sync and the invalidation
                            (default: debate-<env>-site)
-  SITE_DEBATER_LOGIN       on puts the Debater login link in the footer of every page
-                           (default: off, which takes it off a site that has it)
+  SITE_DEBATER_LOGIN       on or off: whether the footer of every page has the Debater login link
+                           (default: what showInFooter in site/content/site.yaml says)
 USAGE
 }
 
@@ -135,13 +136,51 @@ terraform_profile="${SITE_TERRAFORM_PROFILE:-debate-${environment}}"
 publisher_profile="${SITE_PUBLISHER_PROFILE:-debate-${environment}-site}"
 terraform_dir="${REPO_ROOT}/infrastructure/envs/${environment}"
 
-# The build reads anything but `on` as off, so a misspelling would quietly deploy without the link.
-debater_login="${SITE_DEBATER_LOGIN:-off}"
+# --- The Debater login link --------------------------------------------------------------------
+#
+# The build decides, from the same two places (site/src/lib/feature-flags.ts): SITE_DEBATER_LOGIN,
+# which it inherits from this script's own environment when the operator set it, and otherwise the
+# switch in site.yaml. This works out the same answer first, so that the deploy can say it. It reads
+# the switch strictly, one line and no other spelling, and refuses what it cannot read.
+
+saved_login="$(
+  awk '
+    /^[^ #]/ { in_block = /^debaterLogin:/ }
+    in_block && /^  showInFooter:/ { switches++; line = $0 }
+    END {
+      if (switches != 1) exit
+      if (line ~ /^  showInFooter: +true *( #.*)?$/) print "on"
+      if (line ~ /^  showInFooter: +false *( #.*)?$/) print "off"
+    }
+  ' "${SITE_DIR}/content/site.yaml"
+)" || fail "could not read site/content/site.yaml."
+[ -n "${saved_login}" ] \
+  || fail "showInFooter in site/content/site.yaml must be true or false, on one line under debaterLogin."
+
+debater_login="${SITE_DEBATER_LOGIN:-${saved_login}}"
 case "${debater_login}" in
-  on) debater_login_says="Debater login link: on. It is in the footer of every page." ;;
+  on) debater_login_says="Debater login link: on. Every page of this build has it." ;;
   off) debater_login_says="Debater login link: off. No page of this build has it." ;;
-  *) fail "SITE_DEBATER_LOGIN is '${debater_login}'. Write on or off, or leave it unset for off." ;;
+  *) fail "SITE_DEBATER_LOGIN is '${debater_login}'. Write on or off, or leave it unset to follow showInFooter in site/content/site.yaml." ;;
 esac
+
+if [ -n "${SITE_DEBATER_LOGIN:-}" ]; then
+  debater_login_says="${debater_login_says} SITE_DEBATER_LOGIN on the command decided that."
+  if [ "${debater_login}" != "${saved_login}" ]; then
+    debater_login_says="${debater_login_says}
+The switch in site/content/site.yaml differs: the next deploy without SITE_DEBATER_LOGIN is ${saved_login}."
+  fi
+else
+  debater_login_says="${debater_login_says} The switch in site/content/site.yaml decided that."
+  # `next build` loads these files, so one that sets it would decide instead of the switch.
+  for env_file in "${SITE_DIR}"/.env*; do
+    if [ -f "${env_file}" ] && grep -qE '^[[:space:]]*(export[[:space:]]+)?SITE_DEBATER_LOGIN[[:space:]]*=' "${env_file}"; then
+      fail "site/$(basename "${env_file}") sets SITE_DEBATER_LOGIN. Take that line out: it would overrule the switch in site/content/site.yaml."
+    fi
+  done
+fi
+
+echo "${debater_login_says}"
 
 # --- The tools this needs ---------------------------------------------------------------------
 #
@@ -236,7 +275,7 @@ echo "site url:     ${site_url}"
 
 step "Building site/ for ${environment} (SITE_ENV=${environment}, SITE_URL=${site_url})"
 
-SITE_ENV="${environment}" SITE_URL="${site_url}" SITE_DEBATER_LOGIN="${debater_login}" \
+SITE_ENV="${environment}" SITE_URL="${site_url}" \
   pnpm --dir "${SITE_DIR}" build \
   || fail "the ${environment} build failed. Nothing has been uploaded."
 

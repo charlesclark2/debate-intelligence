@@ -369,8 +369,9 @@ manifest refuses a typed pin with no report.
       typed_report: tests/evals/baselines/card_spans/<the typed report>.json
 ```
 
-Merging it into `dev` makes the next web deploy in `dev` offer types too. Deploy the cut worker before the tub: a
-worker without the pin refuses a job that names a type.
+Merging it into `dev` makes the next web deploy in `dev` offer types too. The tub and the cut worker are deployed in
+[one order](cut-worker.md#the-order-of-the-deploys), with cutting off: a worker without the pin refuses a job that names a
+type.
 
 **What each report is compared with.** Both reports are always on the head's golden set, and main's thresholds
 apply to each alone.

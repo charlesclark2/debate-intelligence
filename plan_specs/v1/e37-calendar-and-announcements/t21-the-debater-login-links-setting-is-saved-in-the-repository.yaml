@@ -83,7 +83,7 @@ spec:
       description: >-
         The runbook, the coach's guide and `site/README.md` say what the deploy now does.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -240,9 +240,25 @@ recorded as the coach's approval for `ac8`, which is still open.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete, at 4fc8abc. The task is set to Succeeded with this review, because the coach has looked at the made-up pages. The coach opens the two Word files just before the pull request, as its first step.
+
+**What I checked, for a debater**
+
+- No value that could not be confirmed is in the page, its table, the status, the copy, the Word file, the coach's pages, the record or the log.
+- A student's joined card still can't be copied or downloaded, with a gap or not.
+- A verified card's page, copy and file are unchanged, and so are the command line's files, by the session's comparison and the tests.
+- I broke the code in nine ways, seven of them in these rules. The tests caught all nine.
+- Joined with dev and v1-e09-t72: no conflict, so either may merge first. 19,227 related tests passed and one failed, a file-permission test that cannot pass where I ran it (as root). Ruff and pyright are clean.
+
+**Rulings**
+
+- The coach's feedback: the report's part on it changes no code. It rightly says that nothing of it is built here. The two ideas are now v1-e42-t27 and v1-e42-t28.
+- Storing the record as `FAILED` beside the names of the gaps is right: an older tub never calls such a card ready.
+- `INTERNAL_ERROR` after a card with a gap keeps today's end. Right.
+- "The student was told to add what is missing" is not true of a student's joined card. It misleads no debater, so it does not hold the merge. v1-e42-t27 changes these words, so it takes this too, with the coach's approval.
+- The other approved sentences the report lists stay as they are.

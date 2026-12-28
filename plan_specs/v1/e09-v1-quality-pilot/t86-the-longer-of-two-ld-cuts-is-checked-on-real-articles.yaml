@@ -56,6 +56,11 @@ spec:
     v1-e42-t19 and v1-e42-t11), and ahead of v1-e42-t18 and E43's builds. It needs only stage 1
     of v1-e09-t73, so the PM may start it once those answers are saved, with `--force` if that
     task is still open. If they don't exist, it does not start.
+    (PM ruling on the proposal, 2026-12-27.) **Closed at the proposal, with nothing built or
+    recorded.** The longer cut on LD is untested on real articles, and did not fail. **Two facts
+    above are corrected:** there are six LD needs and not about nine, because the coach's three
+    cuts on the dev site are of articles already among the six. And three of prod's six saved
+    cuts for them have a largest single gap over 5,000 characters, not one.
   priority: 2
   constraints:
     packages:
@@ -100,7 +105,7 @@ spec:
         No version, route or setting that `cut`, `find` or the web's worker uses changes, by
         test.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

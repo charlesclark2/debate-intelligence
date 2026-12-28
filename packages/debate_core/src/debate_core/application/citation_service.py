@@ -39,8 +39,13 @@ source, the first found. One exception: the authors a page's own author tag name
 (`leading_authors`, `v1-e09-t41`) win over its JSON-LD, and lose only to Crossref. A field with no
 candidate is `missing`. The publication date is chosen at the finest precision any source states
 (`v1-e06-t13`): a day from any source, by that precedence, before a Crossref year or month, which is
-taken only when no source states a day. So no cite that had a day loses it, and no year or month is
-ever completed to one.
+taken only when no source states a day. No year or month is ever completed to a day. When the page's metadata
+states a year or a month alone, and the page prints it, a guessed day gives way to it (`v1-e09-t72`).
+
+**The day a page prints beside its title** (`v1-e09-t72`) is then set against the date that won. It is the
+cite's, verified, when no source gave one that verifies and nothing the page states disagrees. When two dates
+disagree, nothing is verified (:mod:`~debate_core.application.printed_dates`). Never a paper's copy on arXiv,
+a revised entry, or a date from Crossref.
 
 **A revised encyclopedia entry** (`v1-e09-t82`) is dated by the substantive revision it states beside its
 first publication, over every other date, Crossref's included: the text a card quotes is the revision's (the
@@ -181,6 +186,7 @@ from debate_core.application.ports.cite_pages import CitePages, CitePageUnavaila
 from debate_core.application.ports.doi_metadata import DoiMetadataSource, DoiWork
 from debate_core.application.ports.page_metadata import PageMetadataReader
 from debate_core.application.ports.persistence import ArticleRepository
+from debate_core.application.printed_dates import credit_the_printed_day
 from debate_core.application.snapshot_service import LoadedSnapshot, SnapshotService
 from debate_core.domain import Article, Card, Citation, CitationField, ProvenanceMode, SourceSnapshot
 from debate_core.domain.citation import CITATION_FIELD_NAMES
@@ -340,10 +346,14 @@ def resolve_citation(
     """
     deposit = _deposit_candidates(work)
     verifies = provenance_mode is ProvenanceMode.PUBLISHER_RETRIEVED
-    published_at = _chosen((*deposit.published_at, *candidates.published_at), verifies)
-    precision = DatePrecision.DAY
+    days = (*deposit.published_at, *candidates.published_at)
+    if candidates.period is not None:
+        days = tuple(day for day in days if day.source is not _HEURISTIC)
+    published_at, precision = _chosen(days, verifies), DatePrecision.DAY
     if not published_at and (partial := _deposit_partial_date(work)) is not None:
         published_at, precision = _chosen((partial[0],), verifies), partial[1]
+    if not published_at and candidates.period is not None:
+        published_at, precision = _chosen((candidates.period,), verifies), candidates.period_precision
     if not published_at and candidates.published_months:
         published_at, precision = _chosen(candidates.published_months, verifies), DatePrecision.MONTH
     if candidates.revision is not None:
@@ -611,6 +621,7 @@ class CitationService:
             )
         mode = snapshot.provenance_mode
         page_warning: str | None = None
+        paper: ArxivLink | None = None
         abstract: CitationCandidates | None = None
         dois = tuple(filter(None, [article.identifiers.doi]))
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
@@ -642,6 +653,10 @@ class CitationService:
         accounts = candidates.without_accounts
         if mode is ProvenanceMode.PUBLISHER_RETRIEVED:
             page = _PageAuthors.read(source, citation, candidates)
+            if paper is None and candidates.revision is None:
+                citation = credit_the_printed_day(
+                    citation, candidates.printed_day, snapshot.retrieved_at.astimezone(UTC).date()
+                )
             if abstract is None:
                 citation = credit_the_author_line(citation, page.printed)
             if accounts is not None:
@@ -892,6 +907,8 @@ def _cited_from(abstract: CitationCandidates, page: CitationCandidates) -> Citat
         published_at=abstract.published_at,
         published_months=(),
         revision=None,
+        period=None,
+        printed_day=None,
         dois=(),
         without_accounts=None,
     )

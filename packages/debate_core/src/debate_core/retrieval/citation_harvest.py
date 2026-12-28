@@ -60,6 +60,10 @@ source in the order of the lists below. The same value from the same source is l
   citation service takes over every other date. A title in the JSON-LD or the meta tags that differs from
   the page's heading only in characters that are no letters or digits is left out when `og:title` is exactly
   that heading, so the cite takes the heading's.
+* **The day printed beside the title** (`v1-e09-t72`) is no candidate: :attr:`CitationCandidates.printed_day`
+holds
+  it (:mod:`~debate_core.retrieval.printed_date`), and the citation service sets it against the date that won.
+  :attr:`CitationCandidates.period` is the year or month that is all the metadata states.
 * **Heuristic** (`heuristic`), never verified: the `<title>` element, which usually carries the
   site's name too, and a date in the URL's path (`/2026/03/14/` or `2026-03-14`, a whole date only).
 * **Retrieval** (`retrieval`): the retrieved URL itself, canonicalized, as the URL of last resort. It
@@ -105,7 +109,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from functools import cached_property
 from typing import Any, Final, cast
 from urllib.parse import unquote, urljoin, urlsplit
@@ -143,6 +147,14 @@ from debate_core.retrieval.person_names import (
     reads_as_a_person,
     same_person,
     states_an_office,
+)
+from debate_core.retrieval.printed_date import DatesForMachines, PrintedDay, read_printed_day
+from debate_core.retrieval.stated_dates import (
+    StatedDate,
+    address_date,
+    parse_stated_date,
+    period_of,
+    says_the_period,
 )
 
 __all__ = [
@@ -219,6 +231,12 @@ class CitationCandidates:
     revision: Harvested[datetime] | None = None
     """When a revised entry says it was revised (`v1-e09-t82`): the cite's date, over every other one."""
     revision_precision: DatePrecision = DatePrecision.DAY
+    period: Harvested[datetime] | None = None
+    """The year or month that is all the page's metadata states, when the page prints it too, at its first day
+    (`v1-e09-t72`): a guess, but a better one than a day the metadata does not state."""
+    period_precision: DatePrecision = DatePrecision.YEAR
+    printed_day: PrintedDay | None = None
+    """The day printed beside the title (:mod:`~debate_core.retrieval.printed_date`, `v1-e09-t72`)."""
     canonical_url: tuple[Harvested[str], ...] = ()
     dois: tuple[str, ...] = ()
     """Bare lowercase DOIs the metadata and the URLs state, in order, once each."""
@@ -227,83 +245,6 @@ class CitationCandidates:
     not_people: tuple[str, ...] = ()
     """The names among `authors` that are no writer's: an organization's, the site's or an account's
     (`v1-e09-t72`)."""
-
-
-@dataclass(frozen=True, slots=True)
-class StatedDate:
-    """A publication date as a page states it: the instant in UTC, and the calendar day it names.
-
-    The two differ for a time late in the day west of UTC: "2026-09-14T22:30:00-04:00" is 02:30 UTC
-    on the 15th, but the page names the 14th, and the 14th is what a cite should print.
-    """
-
-    moment: datetime
-    calendar_date: date
-
-
-# --------------------------------------------------------------------------------------------
-# Dates
-# --------------------------------------------------------------------------------------------
-
-_MONTHS: Final = {
-    name: number
-    for number, names in enumerate(
-        (
-            ("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",),
-            ("june", "jun"), ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"),
-            ("october", "oct"), ("november", "nov"), ("december", "dec"),
-        ),
-        start=1,
-    )
-    for name in names
-}  # fmt: skip
-_ISO_DATE: Final = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
-_ISO_DATETIME: Final = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*")
-_SLASHED_DATE: Final = re.compile(r"(\d{4})/(\d{1,2})/(\d{1,2})")
-_MONTH_DAY_YEAR: Final = re.compile(r"([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})")
-_DAY_MONTH_YEAR: Final = re.compile(r"(\d{1,2})\s+([A-Za-z]+)\.?,?\s+(\d{4})")
-_URL_PATH_DATE: Final = re.compile(r"(?:^|/)(\d{4})[/-](\d{2})[/-](\d{2})(?=$|[/-])")
-_URL_PATH_MONTH: Final = re.compile(r"(?:^|/)(\d{4})/(\d{2})/(?!\d{1,2}(?:$|[/-]))(?=[^/])")
-"""A year folder and a month folder with more path after them, the next segment not a day."""
-
-
-def parse_stated_date(text: str) -> StatedDate | None:
-    """The date `text` states, or `None` when it states no whole date.
-
-    Accepts an ISO 8601 date or date-time (with an offset, `Z`, or none, when only its day is kept),
-    `YYYY/MM/DD`, and a month written out or abbreviated ("March 3, 2026", "Sept. 14, 2026",
-    "3 March 2026"). A year or a month alone is no date: it would need a day the page never stated.
-    Nor is an all-number date with the day first or the month first, which cannot be told apart.
-    """
-    stripped = text.strip()
-    if _ISO_DATETIME.fullmatch(stripped):
-        try:
-            stated = datetime.fromisoformat(stripped)
-        except ValueError:
-            return None
-        if stated.tzinfo is None:
-            return _whole_day(stated.date())
-        return StatedDate(stated.astimezone(UTC), stated.date())
-    if match := _ISO_DATE.fullmatch(stripped) or _SLASHED_DATE.fullmatch(stripped):
-        return _day(int(match[1]), int(match[2]), int(match[3]))
-    if match := _MONTH_DAY_YEAR.fullmatch(stripped):
-        month = _MONTHS.get(match[1].lower())
-        return None if month is None else _day(int(match[3]), month, int(match[2]))
-    if match := _DAY_MONTH_YEAR.fullmatch(stripped):
-        month = _MONTHS.get(match[2].lower())
-        return None if month is None else _day(int(match[3]), month, int(match[1]))
-    return None
-
-
-def _day(year: int, month: int, day: int) -> StatedDate | None:
-    try:
-        return _whole_day(date(year, month, day))
-    except ValueError:
-        return None
-
-
-def _whole_day(day: date) -> StatedDate:
-    return StatedDate(datetime(day.year, day.month, day.day, tzinfo=UTC), day)
 
 
 def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> CitationCandidates:
@@ -323,6 +264,9 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         published_months=_once((*first.published_months, *more.published_months)),
         revision=first.revision or more.revision,
         revision_precision=(first if first.revision is not None else more).revision_precision,
+        period=first.period or more.period,
+        period_precision=(first if first.period is not None else more).period_precision,
+        printed_day=first.printed_day or more.printed_day,
         canonical_url=_once((*first.canonical_url, *more.canonical_url)),
         dois=tuple(dict.fromkeys((*first.dois, *more.dois))),
         without_accounts=first.without_accounts or more.without_accounts,
@@ -333,6 +277,11 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
 # --------------------------------------------------------------------------------------------
 # The URL alone
 # --------------------------------------------------------------------------------------------
+
+
+_URL_PATH_DATE: Final = re.compile(r"(?:^|/)(\d{4})[/-](\d{2})[/-](\d{2})(?=$|[/-])")
+_URL_PATH_MONTH: Final = re.compile(r"(?:^|/)(\d{4})/(\d{2})/(?!\d{1,2}(?:$|[/-]))(?=[^/])")
+"""A year folder and a month folder with more path after them, the next segment not a day."""
 
 
 def harvest_url(retrieved_url: str) -> CitationCandidates:
@@ -362,7 +311,7 @@ def _with_url_heuristics(
 
 def _path_date(url: str) -> Harvested[datetime] | None:
     match = _URL_PATH_DATE.search(urlsplit(url).path)
-    stated = _day(int(match[1]), int(match[2]), int(match[3])) if match else None
+    stated = parse_stated_date("-".join(match.groups())) if match else None
     return (
         None
         if stated is None or match is None
@@ -431,6 +380,7 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
         found = replace(found, publication=page.own_publication(found))
     found = replace(found, without_accounts=page.without_accounts(found))
     found = page.with_its_revision(replace(found, not_people=page.not_people(found)))
+    found = page.with_its_period(replace(found, printed_day=page.printed_day(found)))
     return _with_url_heuristics(found, retrieved_url, page.title_element())
 
 
@@ -687,6 +637,16 @@ _META_DATE: Final = (
     "citation_publication_date", "citation_date", "citation_online_date", "article:published_time",
     "dc.date", "dcterms.date", "dc.date.issued", "dcterms.issued", "date",
 )  # fmt: skip
+_BEPRESS_DATE: Final = "bepress_citation_date"
+"""Where a repository puts the year or month of a paper's publication; its other tags hold the upload's
+day."""
+_OF_ITS_PUBLICATION: Final = re.compile(
+    r"publish|publication|issued|pub-?date|article-date|submitted|^(?:date|dc\.date|dcterms\.date)$|citation.*date"
+)
+"""The names of tags that say when a page was published, in whatever form (`v1-e09-t72`)."""
+_OF_ITS_CHANGE: Final = re.compile(r"modif|updat|lastdate|revis")
+_PERIOD_LINE_CHARS: Final = 250
+_COPYRIGHT: Final = re.compile(r"copyright|\u00a9|\(c\)", re.IGNORECASE)
 _META_URL: Final = ("citation_public_url", "citation_abstract_html_url")
 _META_DOI: Final = (
     "citation_doi",
@@ -973,6 +933,53 @@ class _Page:
             revision=Harvested(moment, _BYLINE, revision.text),
             revision_precision=revision.precision,
         )
+
+    def printed_day(self, found: CitationCandidates) -> PrintedDay | None:
+        """The day printed beside the title (:mod:`~debate_core.retrieval.printed_date`)."""
+        nodes = list(json_ld_nodes(self._json_ld_blocks))
+        kinds = [kind for node in nodes for kind in json_ld_types(node)]
+        addresses = (self._url, *(candidate.value for candidate in found.canonical_url))
+        stated = DatesForMachines(
+            published=(
+                *(node["datePublished"] for node in nodes if isinstance(node.get("datePublished"), str)),
+                *self._meta_dates(_OF_ITS_PUBLICATION),
+                *(address for url in addresses if (address := address_date(url)) is not None),
+            ),
+            changed=(
+                *(node["dateModified"] for node in nodes if isinstance(node.get("dateModified"), str)),
+                *self._meta_dates(_OF_ITS_CHANGE),
+            ),
+            is_an_event=any(kind.endswith("Event") for kind in kinds)
+            or any("event" in kind.lower() for kind in self.meta.get("og:type", [])),
+        )
+        times = [element for element in self._elements if element.tag == "time" and element.get("datetime")]
+        return read_printed_day(self.places, times, stated)
+
+    def _meta_dates(self, names: re.Pattern[str]) -> Iterator[str]:
+        for name, values in self.meta.items():
+            if names.search(name) and not (names is _OF_ITS_PUBLICATION and _OF_ITS_CHANGE.search(name)):
+                yield from (value for value in values if "://" not in value)
+
+    def with_its_period(self, found: CitationCandidates) -> CitationCandidates:
+        """`found` with the year or month that is all its metadata states, when its own column prints it."""
+        published = (self._article_node or {}).get("datePublished")
+        said = [published, *map(self._first_meta, (*_META_DATE, _BEPRESS_DATE))]
+        statements = [one for one in said if isinstance(one, str)]
+        for statement in statements:
+            if (period := period_of(statement)) is None:
+                continue
+            first, precision = period
+            if any(
+                len(line.text) <= _PERIOD_LINE_CHARS
+                and _COPYRIGHT.search(line.text) is None
+                and says_the_period(line.text, first, precision)
+                for line in self.places.lines
+            ):
+                source = Harvested(
+                    datetime(first.year, first.month, 1, tzinfo=UTC), _HEURISTIC, statement.strip()
+                )
+                return replace(found, period=source, period_precision=precision)
+        return found
 
     def _bylined(self, place: Place) -> tuple[str, ...]:
         """The names standing at `place`: the first element's classed as a byline, else every `rel="author"`

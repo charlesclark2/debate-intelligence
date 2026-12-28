@@ -161,7 +161,8 @@ class AuthorPlaces:
     def opens_anothers_entry(self, first: int, last: int, names: tuple[str, ...]) -> bool:
         """Whether the author line on lines `first` to `last`, which names `names`, is another article's: the
         next line is that article's title, or the line shares a box with a link to it (`v1-e09-t72`)."""
-        if last + 1 < len(self.lines) and self._opens_an_article(last + 1, names):
+        follows = last + 1
+        if follows not in (self._title, len(self.lines)) and self._opens_an_article(follows, names):
             return True
         said = self.lines[first].text
         holder = self._smallest_around(first, said)

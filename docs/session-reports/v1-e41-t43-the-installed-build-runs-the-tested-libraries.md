@@ -6,22 +6,22 @@
 | Spec | [`plan_specs/v1/e41-delivery-tooling-upkeep/t43-the-installed-build-runs-the-tested-libraries.yaml`](../../plan_specs/v1/e41-delivery-tooling-upkeep/t43-the-installed-build-runs-the-tested-libraries.yaml) |
 | Epic / release | `v1-e41-delivery-tooling-upkeep` / `v1.8` |
 | Branch | `task/v1-e41-t43-the-installed-build-runs-the-tested-libraries` |
-| Session status | BLOCKED on the PM: step 1 is done, and it met the session prompt's stop condition. Nothing of step 2 is built |
+| Session status | PARTIAL. Built and tested; ac4 is the operator's. **Merges only after `v1-e41-t45` is on dev, and never on a Wednesday** |
 
 ## Summary
 
-**Installing the lock's versions today would make the coach's cuts from PDFs worse.** The lock's pypdf
-(6.21.2) prints some words of a PDF in two pieces, as if "economy" were "econ omy". Of the 8 saved PDFs,
-3 have this in 14 to 23 paragraphs of every 100, and a fourth in 2 paragraphs. pypdf 7.4.2, which the
-coach's Mac runs now, reads all 431 of those words whole and breaks none the lock reads whole.
+**An install now takes the library versions the tests ran on.** Each release carries `constraints.txt`: every
+third-party package the command line needs, at the version in its commit's `uv.lock`, listed in `SHA256SUMS`.
+`install_channel.sh` holds both the rehearsal and the real install to it. The weekly run's image runs the same
+script, and its deploy script now fetches the file too.
 
-**Web pages are not a reason to wait.** 73 of the 76 compared pages give the same text, and the other 3
-differ by a heading or two lines. A parsed caselist file and a landscape report do not change.
+**It never falls back without a word.** A package the lock does not hold is refused, and so is a build that
+lists the file and lost it. Only a build from before this task installs the newest packages, and it says so in
+one line. The checks of `v1-e01-t22` all stay.
 
-The session prompt says to stop and ask the PM when the lock's versions would make the cuts worse, so the
-session stopped before writing any code or test. The cut worker for the web is built from the lock, so its
-PDF cuts have the same broken words today. The question and a recommendation are under
-[Question for the PM](#question-for-the-pm).
+**This must not merge yet.** The comparison found that the lock's pypdf breaks words in PDFs that the newer one
+reads whole. The PM ruled that `v1-e41-t45` moves pypdf alone to 7.4.2 first, so the coach's PDF cuts never get
+worse. This branch does not touch `uv.lock`.
 
 ## The comparison
 
@@ -87,6 +87,9 @@ The lock's set holds 73 third-party packages and the newest 69.
   word, and at least one piece is not. The word list is the Mac's dictionary and the words of the saved web
   pages, so the count is close and not exact. The session also looked at samples from each PDF.
 * No page's title, author, date or site hint differs.
+* **lxml's version changed the text of no page.** It stays at the lock's version either way.
+* **trafilatura stays at 2.3.1** (the PM's ruling). The three web pages that differ, for whoever looks at it
+  later: `second-set/case-07`, `second-set/case-08` and `author-page/f7230f73`.
 
 ### Which package causes what
 
@@ -114,57 +117,95 @@ The new versions change neither a parsed caselist file nor a landscape report, o
   expected failures each time.
 * These are test files, most of them made up. No real caselist file was compared.
 
-## Question for the PM
+### What the PM ruled on it, 2026-12-27
 
-**The lock's pypdf reads PDFs worse than the one the coach has now. In what order should the two changes
-land?**
+1. `v1-e41-t45` moves only pypdf to 7.4.2 in `uv.lock`, with its own check of the golden cards from PDFs
+   (`ld-007`, `ld-009`, `pf-014`). This task was built meanwhile and merges only after that is on dev.
+2. trafilatura does not move.
 
-1. **Move pypdf alone to 7.4.2 in the lock first, then this task (recommended).** A separate small task
-   changes that one line of `uv.lock`, with its own check. This session builds step 2 meanwhile, because the
-   installer does not depend on which versions the lock holds. This branch merges only after that change is on
-   dev. The coach's PDF cuts then never get worse, and the web's get better at its next deploy.
-2. **Go on now with the lock as it is.** The coach's PDF cuts have broken words from the next install until
-   the lock moves.
-3. **Hold this task until the lock has moved.** Safe, and slower than the first for no gain.
+With pypdf 7.4.2 and everything else at the lock, the PDF, web page and page-metadata extractor tests and the
+retrieval tests pass (1,148).
 
-What the lock change can rely on: with pypdf 7.4.2 and everything else at the lock, the PDF, web page and
-page-metadata extractor tests and the retrieval tests pass (1,148). `pypdf>=6.0` in `pyproject.toml` already
-allows it. Its own check still has to cover the golden cards from PDFs (`ld-007`, `ld-009` and `pf-014` in the
-repository).
+## What was built
 
-**Should trafilatura move too?** Recommendation: no. It changes 3 of 76 pages, one for the better, one for
-the worse and one that can't be told, and it brings the SOCKS warning back.
+* **The file.** Both release workflows run `uv export --package debate-cli --frozen` before they write
+  `SHA256SUMS`. It is the tub's command with two differences: no hashes, and no comments. It keeps every
+  platform's markers, so one file serves a Mac and the Linux image. It names 78 packages today.
+* **The installer** checks the file with the other assets, gives it to both installs, then compares what the
+  rehearsal took with it. A constraint only holds the packages it names, so this comparison is what refuses one
+  the lock does not hold. It runs before the real install.
+* **The image's script** downloads the file with the other assets. If it ever loses it, the installer inside the
+  image refuses, because `SHA256SUMS` lists it.
+
+**A real install was run** on a build stamped and packed from this branch, into a temporary tool directory:
+
+| | trafilatura | pypdf | lxml |
+|---|---|---|---|
+| Installed on this Mac by the script | 2.3.1 | 6.21.2 | 6.1.3 |
+| The same file resolved for Linux arm64, wheels only | 2.3.1 | 6.21.2 | 6.1.3 |
+
+These are this branch's lock. After `v1-e41-t45`, pypdf reads 7.4.2 in both. No image was built, and the
+operator's own install was not touched.
+
+**Every place that lists or downloads the assets:**
+
+| Place | What it needed |
+|---|---|
+| `release.yml`, `dev-prerelease.yml` | Write, list and publish the file |
+| `install_channel.sh`, `caselist_run_deploy.sh` | Fetch it by name |
+| `validate-dev.yml`, `scripts/validate_dev.py` | Nothing: they run those two scripts from the build's own commit |
+| `check_stable_release.py`, `stamp_build.py` | Nothing: neither lists the assets, and the wheel check reads wheels only |
+| `ops/launchd/install.sh` | Nothing: it uses the build already installed |
+
+**An older copy of the installer refuses a newer build.** It checks `SHA256SUMS` and does not fetch the new file,
+so it stops with "SHA256SUMS verification failed" and installs nothing. The install block below takes the script
+from the build's own tag, so it cannot meet this.
 
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-installed-build-runs-the-tested-lib` | Not started | Stopped after the comparison, as the session prompt says |
+| `the-installed-build-runs-the-tested-lib` | Done | Its acceptance command passes |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: against an index with a newer release, the script installs the lock's version | NOT RUN | Not built: stopped at step 1 |
-| ac2: the assets hold the constraints file, a bad or missing one is refused, an older build installs and says so, and the image's script fetches it | NOT RUN | Not built: stopped at step 1 |
+| ac1: against an index with a newer release, the script installs the lock's version | PASS | `test_the_locked_version_is_installed_though_the_index_offers_a_newer_one`. Before the change: `assert '2.0' == '1.0'` |
+| ac2: the assets hold the file with its checksum | PASS | `test_release_constraints_file.py` runs each workflow's own step and compares its file with `uv.lock`. Failed first |
+| ac2: a file that does not match is refused | PASS | `test_a_constraints_file_that_is_not_the_published_one_is_refused[listed and altered]`. It passed before the change too: the old checksum check already caught it, and no test covered it |
+| ac2: a file that is listed and missing is refused | PASS | The same test, `[listed and missing]`. Failed first, on the message that names the file |
+| ac2: a build that lists none installs, with a line saying so | PASS | `test_a_build_from_before_the_constraints_file_installs_as_it_did_and_says_so`. Failed first |
+| ac2: the run image's script fetches the file | PASS | `test_the_image_is_given_the_builds_locked_versions`. Failed first |
 | ac3: the report gives the pages that differ by id, which set read each better, and whether parsed files or the landscape could change | PASS | [The comparison](#the-comparison): 11 of 84 differ, 8 PDFs and 3 web pages; parsed files and landscape unchanged |
-| ac4: an install on the operator's Mac and the next image report the lock's versions | NOT RUN | The operator's, after the merge |
-| Node: `uv run pytest tests/scripts -k install_channel` | NOT RUN | Nothing under it changed |
+| ac4: an install on the operator's Mac and the next image report the lock's versions | NOT RUN | The operator's, after `v1-e41-t45` and this task are on dev |
+| Node: `uv run pytest tests/scripts -k install_channel` | PASS | 50 passed in 68 s |
+
+A package the lock does not hold, and one at another version, are refused before the real install
+(`test_what_the_lock_does_not_hold_is_refused_before_the_real_install`, failed first).
 
 ## Checks run
 
 | Check | Result |
 |---|---|
-| Extraction of the 90 pages under each set | 88 extracted, 2 pasted texts refused, the same under both |
-| Parser and landscape tests under each set | 2,498 passed, 2 expected failures, twice |
-| Extractor and retrieval tests with pypdf 7.4.2 on the lock | 1,148 passed |
-| `uv run scripts/validate_specs.py` | Exit 0: 874 files, 43 epics, 807 tasks, 24 releases |
+| The new tests on the unchanged scripts | 13 failed, 2 passed: the altered file above, and an existing test the filter also chose |
+| The affected set, `--run --slow`, after the last code change | 130 test files, 3,800 passed in 319 s; 12 slow tests passed in 47 s |
+| Left to the pull request's CI | 10 test files, 129 tests, in `tests/smoke` and `bucket_mode` |
+| `ruff format --check`, `ruff check`, `lint-imports`, `shellcheck`, `scripts/actionlint.sh` | Clean |
+| `pyright` on the three changed or new test files with new code | 0 errors |
+| `uv run scripts/validate_specs.py` | Exit 0 |
 | `scripts/check_command_blocks.py --base origin/dev`, `scripts/check_links.py` | Exit 0, both |
-| The affected set, ruff, pyright, `lint-imports` | Not run: this branch changes no code, only this report |
+| The three operator blocks for the Mac | Run unedited in a temporary home, with stand-ins for `gh`, `date` and `pgrep`: six wrong states each refused, the right one installed |
 
 ## Files changed
 
-* `docs/session-reports/`: this report. Nothing else.
+* `scripts/install_channel.sh`, `scripts/caselist_run_deploy.sh`: fetch, check and hold to the file.
+* `.github/workflows/release.yml`, `dev-prerelease.yml`: write, list and publish it.
+* `ops/caselist_run/Dockerfile`: its header comment only.
+* `tests/scripts/`: below.
+* `docs/process/branching-and-environments.md`, `docs/runbooks/caselist-scheduled-sync.md`,
+  `docs/runbooks/caselist-cloud-run.md`, `packages/debate_cli/README.md`: what a release holds, what the installer
+  says, and how to read an image's versions.
 
 The comparison's scripts, environments and extracted text are in the session's temporary folder and are not
 committed, because they hold article text.
@@ -173,30 +214,120 @@ committed, because they hold article text.
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 6 functions, 10 cases | 0 | About 4 |
+
+**Existing tests edited**, each because the list of assets or steps changed:
+
+* `test_release_workflow.py::test_the_artifact_carries_exactly_what_install_channel_downloads_and_the_notes`
+* `test_release_workflow.py::test_the_release_is_a_full_release_under_the_pushed_tag_with_the_changelog_notes`
+* `test_dev_prerelease_workflow.py`: the `BUILD` list of steps, which two tests read
+
+The helper `write_release` in `test_install_channel.py` takes an optional constraints file. No existing call changed.
 
 ## Deviations from the spec
 
-* **The task stops before its build.** The spec leaves the lock alone and expects any better reading to be a
-  later change. The session prompt adds a stop when the lock would make the cuts worse, and it applied.
+None. The spec on dev now names `v1-e41-t45` as a prerequisite; this branch gets that text at its next sync.
 
 ## Decisions and assumptions
 
-* "Large enough" was read as: broken words printed inside a card's text, in 14 to 23 paragraphs of every 100 in 3
-  of the 8 PDFs.
-* The golden cards' stored text was not touched, and no golden snapshot was made again.
+* **No hashes in the file.** `SHA256SUMS` covers the file itself. The versions are what the ruling asks for, and the
+  packages came from PyPI without hashes before.
+* **A `constraints.txt` that is there and not listed is refused,** as an unlisted wheel already is.
+* The comparison read "large enough" as broken words printed inside a card's text, in 14 to 23 paragraphs of every
+  100 in 3 of the 8 PDFs.
 
 ## Operator follow-ups
 
-None yet. The install and version blocks come with the build. The rule stands for all of them: no merge, no
-install and no new image on a Wednesday, and each block will refuse one in Chicago time.
+**Nothing here happens on a Wednesday:** no merge, no install, no new image. The blocks refuse one in Chicago time.
+
+### 1. Before the merge
+
+`v1-e41-t45` must be on dev. This only reads, and says whether the branch may be synced and merged.
+
+**Operator command** (expected runtime ~5 s)
+Where: your Mac, any shell
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence
+if [ "$(TZ=America/Chicago date +%u)" = "3" ]; then echo "STOP: it is Wednesday in Chicago; merge on another day"; elif ! git fetch --quiet origin dev; then echo "STOP: could not fetch dev"; elif git show origin/dev:uv.lock | grep -A1 '^name = "pypdf"$' | grep -qx 'version = "7.4.2"'; then echo "OK: dev's lock has pypdf 7.4.2; sync this branch, then merge it"; else echo "STOP: v1-e41-t45 is not on dev yet"; fi
+```
+After the sync the session runs the affected set again. The pull request opens with `--partial`, because ac4 is open.
+
+### 2. The first build that has the file
+
+After the merge, wait for its dev pre-release and its `validate-dev`. That run also builds the weekly run's image
+from it, so it is the first proof on Linux. This block picks the newest build and checks it. It changes nothing but
+the shell's `TAG`.
+
+**Operator command** (expected runtime ~10 s)
+Where: your Mac, a new terminal
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence
+choose_locked_build() {
+  local newest pypdf state
+  newest="$(gh release list --repo charlesclark2/debate-intelligence --limit 1 --json tagName --jq '.[0].tagName')"
+  [ -n "$newest" ] || { echo "STOP: no release found; is gh signed in?"; return 1; }
+  git fetch --quiet origin "refs/tags/${newest}:refs/tags/${newest}" || { echo "STOP: could not fetch $newest"; return 1; }
+  gh release view "$newest" --repo charlesclark2/debate-intelligence --json assets --jq '.assets[].name' | grep -qx 'constraints.txt' || { echo "STOP: $newest has no constraints.txt; wait for a build made after the merge"; return 1; }
+  pypdf="$(git show "${newest}:uv.lock" | grep -A1 '^name = "pypdf"$' | sed -n 's/^version = "\(.*\)"$/\1/p')"
+  [ "$pypdf" = "7.4.2" ] || { echo "STOP: the lock of $newest holds pypdf $pypdf, not 7.4.2; the lock change is not in it"; return 1; }
+  state="$(gh api "repos/charlesclark2/debate-intelligence/commits/$(git rev-parse "${newest}^{commit}")/status" --jq '[.statuses[] | select(.context == "validate-dev")][0].state')"
+  [ "$state" = "success" ] || { echo "STOP: validate-dev on $newest says '${state}', not success; wait for it"; return 1; }
+  TAG="$newest"
+  echo "TAG=$TAG is ready to install"
+}
+TAG=""
+choose_locked_build
+```
+Success is `TAG=<tag> is ready to install`. A `STOP:` line says what to wait for.
+
+### 3. The install
+
+It uses the installer from the build's own tag. The installer rehearses first, and leaves today's install alone if
+anything fails there.
+
+**Operator command** (expected runtime ~1 min)
+Where: the same terminal
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence
+install_locked_build() {
+  local folder outcome
+  [ "$(TZ=America/Chicago date +%u)" != "3" ] || { echo "STOP: it is Wednesday in Chicago, the weekly run's day; install on another day"; return 1; }
+  [ -n "$TAG" ] || { echo "STOP: TAG is not set; run the first block in this shell"; return 1; }
+  ! env | grep -qE '^(UV_TOOL_DIR|UV_TOOL_BIN_DIR|UV_CONSTRAINT|UV_OVERRIDE|DEBATE_[A-Z_]+)=' || { echo "STOP: a UV_ or DEBATE_ override is set in this shell; open a new one"; return 1; }
+  ! pgrep -f 'bin/debate-research' > /dev/null || { echo "STOP: debate-research is running; wait for it to finish"; return 1; }
+  folder="$(mktemp -d)"
+  git show "${TAG}:scripts/install_channel.sh" > "${folder}/install_channel.sh" || { echo "STOP: could not read the installer of $TAG"; return 1; }
+  sh "${folder}/install_channel.sh" "$TAG" > "${folder}/install.log" 2>&1
+  outcome=$?
+  grep -E '^Every third-party package|^This build lists no constraints|^install_channel:|^Installed debate-research' "${folder}/install.log"
+  echo "install exit=${outcome}, log: ${folder}/install.log"
+}
+install_locked_build
+```
+Success is three lines: `Every third-party package is at the version of the build's uv.lock.`, `Installed
+debate-research <version> from <tag>`, and `install exit=0`. A `warning` about `PATH` does not stop it.
+
+### 4. The versions on the Mac
+
+It asks the installed tool's own environment.
+
+**Operator command** (expected runtime ~1 s)
+Where: the same terminal
+```bash
+"$(uv tool dir)/debate-cli/bin/python" -c 'import importlib.metadata as m; [print(n, m.version(n)) for n in ("debate-cli", "lxml", "pypdf", "trafilatura")]'
+```
+Success is the new build's version, then `lxml 6.1.3`, `pypdf 7.4.2` and `trafilatura 2.3.1`. The SOCKS warning is
+gone too.
+
+### 5. The next new run image
+
+**Don't build one only for this.** After the next image built for another reason, run "The image's library versions"
+in [`caselist-cloud-run.md`](../runbooks/caselist-cloud-run.md). It prints the three versions in the image and in the
+release's lock, and they must be the same.
 
 ## Follow-up work
 
-* Move pypdf to 7.4.2 in `uv.lock`, in a task of its own with its own check of the golden cards from PDFs. The
-  web's cut worker (`scripts/tub_cut_deploy.sh`) installs from the lock, so it needs a deploy afterwards.
-* `packages/debate_cli/README.md` also shows a plain `uv tool install` of the two wheels. It takes the newest
-  packages too, so step 2 should correct that passage.
+None beyond `v1-e41-t45`. That task's version reaches the web's cut worker at its next deploy.
 
 ## PM review
 

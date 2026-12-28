@@ -104,7 +104,11 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
    sentence, searching, reading an article, cutting, checking. If the student closes the page, the job
    carries on, and the Cut a card page lists their recent jobs.
 7. **Only the owner reads a job.** Every read compares the job's owner with the session's subject. A
-   job that belongs to someone else answers exactly as one that does not exist.
+   job that belongs to someone else answers exactly as one that does not exist. *Amended 2026-12-27 (`v1-e42-t23`, the
+   coach's decision of that day):* every route that serves a student still works this way, and answers for 7 days or until
+   the student takes the cut off their list. **A coach also reads every student's jobs, for 90 days,** through reads and
+   pages of their own that can change nothing. A coach's own cuts are not in that list. The list goes a day at a time: the
+   team's tally names that day's accounts, and the owner index then gives each one's jobs, so nothing scans the table.
 8. **Deadlines.** The worker starts no new article after 8 minutes and no model call it could not
    finish before 14, and then ends the job as `FAILED` with "took too long". *(PM ruling, 2026-12-22:)* a
    call still running at minute 14 is cut off, and none starts with under 120 seconds left, a repair
@@ -123,8 +127,8 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
 
 | | Tub function (added to what it has) | Worker |
 |---|---|---|
-| Job table | Read and write, query its owner index, and delete from `v1-e42-t04` | Read and update |
-| Result bucket | Read, and delete from `v1-e42-t04` | Write |
+| Job table | Read and write, and query its owner index. Delete from `v1-e42-t04` until `v1-e42-t23` | Read and update |
+| Result bucket | Read. Delete from `v1-e42-t04` until `v1-e42-t23` | Write |
 | Worker function | Invoke, this one only | None |
 | Models | **None** | The inference profiles prod's routing file names, and no other |
 | Evidence bucket, Cognito | Unchanged | **None** |
@@ -158,6 +162,10 @@ included, to someone who holds the coach's credentials. No permission changes fo
 
 *Built 2026-12-26 (`v1-e42-t04`).* The tub's role gains the two deletes: `dynamodb:DeleteItem` on the job table and
 `s3:DeleteObject` on the result bucket's `jobs/` objects, each in a statement of its own.
+
+*Amended 2026-12-27 (`v1-e42-t23`).* The tub's role loses both deletes again. A student's removal is now an update of the
+record, and no page deletes a job. The coach's pages need no new permission. In dev the deletes go after the new tub is
+deployed, because the old one still uses them. `TubAccounts` keeps its own two for `tub users remove`.
 
 *Added by the PM, 2026-12-23 (ruling 7 on the same proposal).* `tub users remove` on an account whose cut is
 running signs the account out, keeps it from signing in or asking for another cut, and says plainly that the
@@ -304,6 +312,12 @@ the cost. **None holds the sentence, the link, the article's title or any words 
 record does hold the sentence beside the opaque subject, never beside a username, and only for the
 retention in (5). The application log holds job ids, stages and codes.
 
+*Amended 2026-12-27 (`v1-e42-t23`).* **The job record now also holds the student's username,** which the tub writes when the
+cut is asked for, so that a coach can see whose cut it is. It stays out of the audit log, the application log and the
+usage report. The audit log gains `student-cuts-listed` and `student-cut-viewed`: a coach opened the list, or one cut.
+Each is written before the page is sent, and if it can't be written the page isn't sent. Each holds the coach's subject
+and role, and the second the job's id. Neither holds whose cut it was or anything of what it says.
+
 ### (5) Data: what is sent, what is kept, for how long
 
 | Goes to | What | Why |
@@ -335,6 +349,13 @@ Who asked is not sent there either.
 
 DynamoDB deletes an expired item "within a few days", so the app also refuses any job past its time.
 Removing a student's account deletes their jobs and results in the same command.
+
+*Amended 2026-12-27 (`v1-e42-t23`, the coach's decision, policy version 1.30).* **The sentence, the link, the card and its
+`.docx` are kept 90 days from the request.** The student's own pages answer for 7 days, as before. **A student no longer
+deletes a job: they take it off their list,** which sets a time on the record and erases nothing. From then on their pages
+treat it as not there, and the coach's still show it, with a mark. After 90 days it is gone for both. There is one record
+and one set of files, with no second copy for the coach. Removing the account still erases both, for the coach too. This
+holds in an environment from the day the tub with that task is deployed there.
 
 This needs the data-use policy's next version, 1.25. The current policy covers disclosed and camp cards
 and puts fetched articles out of scope. The
@@ -473,7 +494,7 @@ The tub's $10 a month budget alarm does not watch models. The account's model bu
 
 | Decision | V2 replaces it with | Kept |
 |---|---|---|
-| (1) Job | [`v2-e13-t01`](../../plan_specs/v2/e13-async-jobs/t01-job-model.yaml)'s `Job` and repository, [`t02`](../../plan_specs/v2/e13-async-jobs/t02-sqs-workers.yaml)'s SQS and Fargate workers, [`t03`](../../plan_specs/v2/e13-async-jobs/t03-card-job-workflow.yaml)'s Step Functions workflow, [`t05`](../../plan_specs/v2/e13-async-jobs/t05-job-status-api.yaml)'s status API with live events | The states' names, owner-only reads, the submission token. Nothing is migrated: jobs live 7 days |
+| (1) Job | [`v2-e13-t01`](../../plan_specs/v2/e13-async-jobs/t01-job-model.yaml)'s `Job` and repository, [`t02`](../../plan_specs/v2/e13-async-jobs/t02-sqs-workers.yaml)'s SQS and Fargate workers, [`t03`](../../plan_specs/v2/e13-async-jobs/t03-card-job-workflow.yaml)'s Step Functions workflow, [`t05`](../../plan_specs/v2/e13-async-jobs/t05-job-status-api.yaml)'s status API with live events | The states' names, owner-only reads, the submission token. Nothing is migrated: jobs live 7 days (90 since `v1-e42-t23`, 2026-12-27) |
 | (2) Spending | E19's production quotas, on a ledger every process shares. The fixed slice ends then | Reserve, hold, settle; the student's messages; the switch |
 | (3) Grant | Nothing at first: V2 keeps the pool | The group |
 | (4) Limits | Limits at V2's API; `v2-e13-t05` already requires the address check | The address check, in `debate_core`; the audit's fields |
@@ -545,6 +566,10 @@ depends on.
 
 **Keeping jobs for the season.** It would be convenient for students, and is the beginning of a card library.
 It also keeps what a minor wrote for months beside an account. V2 decides that with its own policy version.
+*2026-12-27 (`v1-e42-t23`):* part of this is now chosen, for another reason. A cut is kept 90 days, so that the coach can find
+unsafe use and check the cards. That does keep what a minor wrote for months beside a name. In return the page says so above
+the form, each opening is recorded, and removing the account erases it. Keeping jobs for the whole season, or as a card
+library for students, stays rejected.
 
 **Dev's routes in dev.** Covered in [(7)](#7-models-and-prompts-prods-in-both-environments).
 
@@ -592,7 +617,7 @@ The PM ruled on the proposal's ten questions, each as recommended, so nothing in
 | 4. Who may cut | A: a `card-cutting` Cognito group the coach adds |
 | 5. A link with no sentence | A: not allowed |
 | 6. Models and prompts | A: prod's in both environments, Bedrock only. Card types wait for a promotion after `v1-e09-t30` |
-| 7. How long a job is kept | A: 7 days, deletable sooner |
+| 7. How long a job is kept | A: 7 days, deletable sooner. *2026-12-27, the coach's decision (`v1-e42-t23`): 90 days for the coach. A student can open it for 7, or until they take it off their list, which erases nothing* |
 | 8. Telling the school | A: the coach tells the activities director and IT before any prod grant |
 | 9. The way in | A: a "Debater login" footer link on wfbdebate.com to tub.wfbdebate.com |
 | 10. Semantic Scholar | A: not at first |

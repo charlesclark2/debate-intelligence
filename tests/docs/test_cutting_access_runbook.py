@@ -1,5 +1,5 @@
 """The runbook's blocks that apply the coach's cutting permissions and the cut worker's third key, and check
-them (`v1-e42-t09`, ac8; `v1-e42-t14`, ac5).
+them (`v1-e42-t09`, ac8; `v1-e42-t14`, ac5; prod's one plan with `v1-e42-t23`'s in it, ac6).
 
 The functions are read out of `docs/runbooks/cut-worker.md` and run as the operator pastes them, with
 `terraform`, `aws` and `date` stubbed and `/tmp` a folder of the test's own. A saved plan holds secrets in
@@ -25,6 +25,7 @@ RUNBOOK = REPO_ROOT / "docs" / "runbooks" / "cut-worker.md"
 USER_POOL = Path("infrastructure/modules/evidence_search/user_pool.tf")
 PARAMETERS = Path("infrastructure/modules/evidence_search/parameters.tf")
 THE_WORKERS_KEYS = Path("infrastructure/modules/tub_cut/parameters.tf")
+THE_TUBS_STATEMENTS = Path("infrastructure/modules/evidence_search/main.tf")
 SPENDING = Path("packages/debate_core/src/debate_core/application/cut_jobs/spending.py")
 THE_TUBS_NAMES = 'evidence_search_deployer_user_names = ["x"]\nevidence_search_accounts_user_names = ["x"]\n'
 THE_WORKERS_IMAGE = f'tub_cut_image_digest = "sha256:{"ab" * 32}"\n'
@@ -62,7 +63,14 @@ THE_KEY = {
         }.items()
     },
 }
-BOTH = THE_COACHS_PERMISSIONS | THE_KEY
+THE_NINETY_DAYS = {
+    "module.tub_cut.aws_s3_bucket_lifecycle_configuration.results": {
+        "actions": ["update"],
+        "before": {"rule": 1},
+        "after": {"rule": 2},
+    }
+}
+ALL_OF_PRODS = THE_COACHS_PERMISSIONS | THE_KEY | THE_NINETY_DAYS
 COOKIE_KEYS = {"actions": ["update"], "before": {"value_wo_version": None}, "after": {"value_wo_version": 1}}
 
 TERRAFORM = r"""
@@ -104,8 +112,8 @@ class World:
         envs = self.checkout / "infrastructure" / "envs"
         for directory in (self.stubs, self.tmp, envs / "dev", envs / "prod"):
             directory.mkdir(parents=True)
-        for file in (USER_POOL, THE_WORKERS_KEYS):
-            (self.checkout / file).parent.mkdir(parents=True)
+        for file in (USER_POOL, THE_TUBS_STATEMENTS, THE_WORKERS_KEYS):
+            (self.checkout / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO_ROOT / file, self.checkout / file)
         (self.checkout / PARAMETERS).write_text("  value_wo_version = 1\n")
         for environment in ("dev", "prod"):
@@ -185,22 +193,26 @@ def without(changes: dict[str, dict[str, object]], address: str) -> dict[str, di
     return {name: change for name, change in changes.items() if name != address}
 
 
-@pytest.mark.parametrize(
-    ("changes", "says"),
-    [(BOTH, "OK: the eight changes expected"), (THE_KEY, "OK: the three changes expected")],
-    ids=["with-the-coachs-permissions", "the-key-alone"],
-)
-def test_prods_plan_is_kept_when_it_is_one_of_the_two_lists(
-    world: World, changes: dict[str, dict[str, object]], says: str
-) -> None:
+def test_prods_one_plan_is_kept_when_it_holds_all_three_tasks_changes(world: World) -> None:
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=world.checkout, check=True)
-    world.plan(changes)
+    world.plan(ALL_OF_PRODS)
 
     said = world.run("cutting_access_plan prod")
 
-    assert says in said
+    assert "OK: the nine changes expected and no other." in said
     assert world.saved_for_prod.exists()
     assert not world.saved.exists()
+
+
+def test_prod_is_not_planned_from_a_main_whose_tub_may_still_delete_a_cut(world: World) -> None:
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=world.checkout, check=True)
+    world.plan(ALL_OF_PRODS)
+    (world.checkout / THE_TUBS_STATEMENTS).write_text('sid = "DeleteACutJob"')
+
+    said = world.run("cutting_access_plan prod")
+
+    assert "STOP: this main does not hold v1-e42-t23" in said
+    assert world.calls == []
 
 
 THE_ROLE = "module.tub_cut.aws_iam_role_policy.worker"
@@ -219,24 +231,28 @@ THE_TUB_REDEPLOYED = {
     [
         ("dev", without(THE_KEY, THE_ROLE)),
         ("dev", THE_KEY | {_MODULE + "aws_ssm_parameter.cookie_keys": COOKIE_KEYS}),
-        ("dev", BOTH),
+        ("dev", ALL_OF_PRODS),
+        ("dev", THE_KEY | THE_NINETY_DAYS),
         ("dev", {}),
-        ("prod", without(BOTH, THE_TUBS_ROLE)),
-        ("prod", BOTH | {_MODULE + "aws_ssm_parameter.cookie_keys": COOKIE_KEYS}),
-        ("prod", BOTH | THE_TUB_REDEPLOYED),
-        ("prod", without(THE_KEY, THE_ROLE)),
+        ("prod", without(ALL_OF_PRODS, THE_TUBS_ROLE)),
+        ("prod", ALL_OF_PRODS | {_MODULE + "aws_ssm_parameter.cookie_keys": COOKIE_KEYS}),
+        ("prod", ALL_OF_PRODS | THE_TUB_REDEPLOYED),
+        ("prod", THE_COACHS_PERMISSIONS | THE_KEY),
+        ("prod", THE_KEY),
         ("prod", THE_COACHS_PERMISSIONS),
         ("prod", {}),
     ],
     ids=[
         "dev-one-missing",
         "dev-one-extra",
-        "dev-with-the-coachs-permissions-again",
+        "dev-with-prods-list",
+        "dev-the-key-and-the-ninety-days",
         "dev-nothing",
-        "prod-one-of-eight-missing",
+        "prod-one-of-nine-missing",
         "prod-one-extra",
         "prod-the-tubs-image-too",
-        "prod-one-of-three-missing",
+        "prod-without-the-ninety-days",
+        "prod-the-key-alone",
         "prod-the-coachs-permissions-alone",
         "prod-nothing",
     ],

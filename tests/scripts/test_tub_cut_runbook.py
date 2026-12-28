@@ -77,7 +77,7 @@ def test_no_block_applies_without_a_plan_somebody_has_read() -> None:
     assert len(applies) == 6
     for block in applies:
         assert re.search(
-            r"apply -input=false (cut-worker(-function)?|cutting-access|student-delete)\.tfplan", block
+            r"apply -input=false (cut-worker(-function)?|cutting-access|ninety-days)\.tfplan", block
         )
         assert " plan -" not in block
 
@@ -141,13 +141,13 @@ def changing_blocks() -> list[str]:
     """The blocks that apply, or point the function at another image, without the deploy script's refusal.
 
     The two that only define a function are tested by running it: `cutting_access_apply` in
-    `tests/docs/test_cutting_access_runbook.py`, and `student_delete_apply` below.
+    `tests/docs/test_cutting_access_runbook.py`, and `ninety_days_apply` below.
     """
     return [
         block
         for block in blocks()
         if re.search(r"terraform\b.* apply\b|update-function-code", block)
-        and not block.startswith(("cutting_access_apply() (", "student_delete_apply() ("))
+        and not block.startswith(("cutting_access_apply() (", "ninety_days_apply() ("))
     ]
 
 
@@ -276,14 +276,15 @@ def test_a_plan_without_the_tubs_two_lines_stops(pasted: Pasted) -> None:
     assert pasted.calls == []
 
 
-# The student's delete (`v1-e42-t04`, ac5) ---------------------------------------------------------
+# The 90 days and the permission taken away, in dev (`v1-e42-t23`, ac6) ----------------------------
 
-THE_DELETES = Path("infrastructure/modules/evidence_search/main.tf")
+THE_TUBS_ROLE = Path("infrastructure/modules/evidence_search/main.tf")
+THE_BUCKET = Path("infrastructure/modules/tub_cut/result_bucket.tf")
 THE_FUNCTIONS_ROLE = "module.evidence_search.aws_iam_role_policy.function"
-THE_COACHS_SET = "module.evidence_search.aws_ssoadmin_permission_set.accounts[0]"
+THE_FILES_EXPIRY = "module.tub_cut.aws_s3_bucket_lifecycle_configuration.results"
 PLANS = r"""
 directory="${1#-chdir=}"
-[ "$2" = plan ] && echo secret > "$directory/student-delete.tfplan" && echo 'Plan: some changes.'
+[ "$2" = plan ] && echo secret > "$directory/ninety-days.tfplan" && echo 'Plan: some changes.'
 [ "$2" = "${FAILS:-}" ] && exit 1
 [ "$2" = show ] && cat plan.json
 exit 0
@@ -297,13 +298,14 @@ def function(name: str) -> str:
 
 
 @pytest.fixture
-def deleting(pasted: Pasted) -> Pasted:
+def keeping(pasted: Pasted) -> Pasted:
     """A checkout that holds this task, and a `terraform` whose plan is the two changes expected."""
-    (pasted.checkout / THE_DELETES).parent.mkdir(parents=True)
-    shutil.copy(REPO_ROOT / THE_DELETES, pasted.checkout / THE_DELETES)
+    for file in (THE_TUBS_ROLE, THE_BUCKET):
+        (pasted.checkout / file).parent.mkdir(parents=True)
+        shutil.copy(REPO_ROOT / file, pasted.checkout / file)
     pasted.tfvars("dev").write_text(f'{PILOT_LINES}tub_cut_image_digest = "{DIGEST}"\n', encoding="utf-8")
     write_stub(pasted.stubs, "terraform", PLANS)
-    will_change(pasted, {THE_FUNCTIONS_ROLE: "policy", THE_COACHS_SET: "description"})
+    will_change(pasted, {THE_FUNCTIONS_ROLE: "policy", THE_FILES_EXPIRY: "rule"})
     return pasted
 
 
@@ -315,73 +317,84 @@ def will_change(pasted: Pasted, attributes: dict[str, str]) -> None:
     (pasted.checkout / "plan.json").write_text(json.dumps({"resource_changes": changes}), encoding="utf-8")
 
 
-def run_student_delete(pasted: Pasted, step: str, **environment: str) -> tuple[str, bool]:
+def run_ninety_days(pasted: Pasted, step: str, **environment: str) -> tuple[str, bool]:
     """What one of the two functions says, and whether a saved plan is left."""
     here = f"{pasted.checkout}/"
     said = pasted.run(
-        f"{function(f'student_delete_{step}')}\nstudent_delete_{step}".replace("/tmp/", here), **environment
+        f"{function(f'ninety_days_{step}')}\nninety_days_{step}".replace("/tmp/", here), **environment
     )
-    saved = pasted.checkout / "infrastructure" / "envs" / "dev" / "student-delete.tfplan"
+    saved = pasted.checkout / "infrastructure" / "envs" / "dev" / "ninety-days.tfplan"
     return said, saved.exists()
 
 
-def test_the_student_deletes_plan_is_kept_only_when_it_is_the_two_changes_and_is_applied_once(
-    deleting: Pasted,
+def test_the_ninety_days_plan_is_kept_only_when_it_is_the_two_changes_and_is_applied_once(
+    keeping: Pasted,
 ) -> None:
-    said, saved = run_student_delete(deleting, "plan")
+    said, saved = run_ninety_days(keeping, "plan")
     assert ("OK: the two changes expected and no other." in said, saved) == (True, True), said
 
-    said, saved = run_student_delete(deleting, "apply")
+    said, saved = run_ninety_days(keeping, "apply")
     assert ("OK: applied." in said, saved) == (True, False), said
-    assert deleting.calls == [
-        ["terraform", "-chdir=infrastructure/envs/dev", "apply", "-input=false", "student-delete.tfplan"]
+    assert keeping.calls == [
+        ["terraform", "-chdir=infrastructure/envs/dev", "apply", "-input=false", "ninety-days.tfplan"]
     ]
-    assert "STOP: there is no saved plan" in run_student_delete(deleting, "apply")[0]
+    assert "STOP: there is no saved plan" in run_ninety_days(keeping, "apply")[0]
 
 
 @pytest.mark.parametrize(
     "attributes",
     [
         {THE_FUNCTIONS_ROLE: "policy"},
-        {THE_FUNCTIONS_ROLE: "policy", THE_COACHS_SET: "description", "module.tub_cut.x": "policy"},
-        {THE_FUNCTIONS_ROLE: "policy", THE_COACHS_SET: "session_duration"},
+        {THE_FUNCTIONS_ROLE: "policy", THE_FILES_EXPIRY: "rule", "module.tub_cut.x": "policy"},
+        {THE_FUNCTIONS_ROLE: "policy", THE_FILES_EXPIRY: "bucket"},
         {},
     ],
     ids=["one-missing", "one-too-many", "another-attribute", "nothing"],
 )
-def test_any_other_plan_for_the_students_delete_stops_and_is_not_kept(
-    deleting: Pasted, attributes: dict[str, str]
+def test_any_other_plan_for_the_ninety_days_stops_and_is_not_kept(
+    keeping: Pasted, attributes: dict[str, str]
 ) -> None:
-    will_change(deleting, attributes)
+    will_change(keeping, attributes)
 
-    said, saved = run_student_delete(deleting, "plan")
+    said, saved = run_ninety_days(keeping, "plan")
 
     assert "STOP: this is not the plan expected" in said
     assert ("OK:" in said, saved) == (False, False)
 
 
 @pytest.mark.parametrize("fails", ["plan", "show"])
-def test_a_student_delete_plan_that_fails_leaves_no_saved_plan(deleting: Pasted, fails: str) -> None:
-    said, saved = run_student_delete(deleting, "plan", FAILS=fails)
+def test_a_ninety_days_plan_that_fails_leaves_no_saved_plan(keeping: Pasted, fails: str) -> None:
+    said, saved = run_ninety_days(keeping, "plan", FAILS=fails)
 
     assert ("STOP: the " in said, "OK:" in said, saved) == (True, False, False), said
 
 
-def test_the_student_deletes_blocks_reach_no_terraform_when_they_should_not(deleting: Pasted) -> None:
+def test_the_ninety_dayss_blocks_reach_no_terraform_when_they_should_not(keeping: Pasted) -> None:
     for step in ("plan", "apply"):
-        (deleting.checkout / "infrastructure" / "envs" / "dev" / "student-delete.tfplan").touch()
-        said = run_student_delete(deleting, step, TF_VAR_environment="prod")[0]
-        assert ("STOP: a DEBATE_ or Terraform override" in said, deleting.calls) == (True, [])
-    (deleting.checkout / THE_DELETES).write_text("", encoding="utf-8")
-    assert "STOP: this checkout does not hold v1-e42-t04" in run_student_delete(deleting, "plan")[0]
-    assert deleting.calls == []
+        (keeping.checkout / "infrastructure" / "envs" / "dev" / "ninety-days.tfplan").touch()
+        said = run_ninety_days(keeping, step, TF_VAR_environment="prod")[0]
+        assert ("STOP: a DEBATE_ or Terraform override" in said, keeping.calls) == (True, [])
+
+
+@pytest.mark.parametrize(
+    ("file", "text"),
+    [(THE_TUBS_ROLE, 'sid = "DeleteACutJob"'), (THE_BUCKET, 'id = "erase-results-after-seven-days"')],
+    ids=["the-tub-still-deletes", "seven-days"],
+)
+def test_a_checkout_with_half_of_the_ninety_days_is_refused_before_a_plan(
+    keeping: Pasted, file: Path, text: str
+) -> None:
+    (keeping.checkout / file).write_text(text, encoding="utf-8")
+
+    assert "STOP: this checkout does not hold v1-e42-t23" in run_ninety_days(keeping, "plan")[0]
+    assert keeping.calls == []
 
 
 @pytest.mark.parametrize("step", ["plan", "apply"])
-def test_the_student_deletes_blocks_stop_on_a_wednesday(deleting: Pasted, step: str) -> None:
-    said = deleting.run(f"{function(f'student_delete_{step}')}\nstudent_delete_{step}", weekday=WEDNESDAY)
+def test_the_ninety_dayss_blocks_stop_on_a_wednesday(keeping: Pasted, step: str) -> None:
+    said = keeping.run(f"{function(f'ninety_days_{step}')}\nninety_days_{step}", weekday=WEDNESDAY)
 
-    assert ("STOP: it is Wednesday" in said, deleting.calls) == (True, [])
+    assert ("STOP: it is Wednesday" in said, keeping.calls) == (True, [])
 
 
 @pytest.mark.parametrize(

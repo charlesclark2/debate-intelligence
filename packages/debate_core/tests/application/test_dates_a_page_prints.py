@@ -68,7 +68,14 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
         # What stands on the line before it is no label
         *(
             pytest.param(page(box(before, DAY)), id=before)
-            for before in ("Published", "Posted on:", "Date of publication", "Mara Quell", "By Mara Quell")
+            for before in (
+                "Published",
+                "First published",
+                "Posted on:",
+                "Date of publication",
+                "Mara Quell",
+                "By Mara Quell",
+            )
             + ("By Harbor News Staff", "News", "Opinion / Analysis", "Harbor News")
             + ("5 min read", "Photo credit: Tobin Asher", "Share", "Volume 9, Issue 3", TITLE)
         ),
@@ -200,6 +207,7 @@ def test_a_label_on_the_days_own_line_leaves_it_unread(label: str) -> None:
             page(box("Deadlines", DAY), footer=f"<nav>{link('Deadlines', '/deadlines')}</nav>"), id="a menu's"
         ),
         pytest.param(page(box("Port Policy", DAY)), id="a section that nothing shows to be one"),
+        pytest.param(page(box("Permit lapses", DAY, DAY)), id="a label over the day printed twice"),
         pytest.param(
             page(box("Approved by Mara Quell", DAY), head=tag("author", "Mara Quell")),
             id="Approved by its author",

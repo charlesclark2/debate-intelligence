@@ -135,6 +135,8 @@ class LinesBeforeADay:
         if first is None or first == self._places.title_line:
             return False
         line = self._lines[first]
+        if _OF_PUBLICATION.fullmatch(line) is not None:
+            return False
         if _REPRINTED.search(line) is not None and not self._is_a_sentence(line):
             return True
         if _SAYS_IT_WAS_PUBLISHED.search(before_the_day) or self._is_a_byline(before_the_day):
@@ -143,7 +145,7 @@ class LinesBeforeADay:
 
     def _is_a_label(self, index: int) -> bool:
         line = self._lines[index]
-        if any(form.fullmatch(line) for form in (_OF_PUBLICATION, _READING_TIME, _A_BUTTON)):
+        if any(form.fullmatch(line) for form in (_READING_TIME, _A_BUTTON)):
             return False
         if self._is_a_sentence(line) or _A_PICTURES.match(line) or self._names_the_author(index):
             return False
@@ -208,6 +210,8 @@ class LinesBeforeADay:
             if letters(link.text(spaced_blocks=True)) in _spelled(_folders(link.get("href"), whole=True))
         }
         line = _DAY_ONCE_MORE.sub(" ", line)
+        if not letters(line):
+            return False
         parts = [letters(part) for part in _BETWEEN_SECTIONS.split(line) if _AN_ISSUE.fullmatch(part) is None]
         shown = self._sections | linked
         return letters(line) in shown or all(part in shown for part in parts if part)

@@ -50,6 +50,7 @@ from debate_core.application.cut_jobs.service import (
 )
 from debate_core.application.cut_jobs.spending import CutRefusal
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
+from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.errors import StoreError
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
@@ -75,6 +76,8 @@ class Cutting:
     """Whether this account has been given cutting. For anyone else the routes do not exist."""
     students: StudentCuts
     """The coach's reads of every student's cuts (`v1-e42-t23`), for the pages under `/coach`."""
+    spending: TeamSpending
+    """The coach's read of what cuts cost this month (`v1-e42-t29`), for the page of it there."""
     choices: Callable[[], CutChoices]
     """What the form offers and who is sent the text; a :class:`StoreError` when its files do not read."""
 

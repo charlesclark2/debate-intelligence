@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Spending and cards · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">{% endblock %}
+{% block main %}
+<nav class="back-link" aria-label="Back"><a href="/coach">Back to Coach</a></nav>
+<h1 id="spending-and-cards">Spending and cards</h1>
+{% for line in lines %}<p>{{ line }}</p>
+{% endfor %}{% if rows %}<table class="debaters" aria-labelledby="spending-and-cards">
+<thead><tr><th scope="col">Debater</th><th scope="col">Cuts this month</th><th scope="col">Cost this month</th><th scope="col">Cuts left today</th></tr></thead>
+<tbody>
+{% for name, cuts, cost, left in rows %}<tr><th scope="row">{{ name }}</th><td>{{ cuts }}</td><td>{{ cost }}</td><td>{{ "–" if left is none else left }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p>No cuts yet this month.</p>
+{% endif %}<p>{{ limits }}</p>
+{% endblock %}

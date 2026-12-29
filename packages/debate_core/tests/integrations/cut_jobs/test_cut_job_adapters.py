@@ -662,8 +662,12 @@ def test_the_count_of_cards_is_one_item_more_with_no_name_and_no_expiry_beside_a
     """`v1-e42-t29`, the two orders of its deploys. A worker from before it ends a job without the count, so
     this tub's page has the spending and no card. This worker writes nothing else that such a tub's table did
     not hold, and a tub from before it asks for no item by the count's key."""
+
+    def counts_no_card(_end: CutJobEnd, _role: Role) -> bool:
+        return False
+
     with monkeypatch.context() as older:
-        older.setattr(CutJobEnd, "gives_a_card_to", lambda end, role: False)
+        older.setattr(CutJobEnd, "gives_a_card_to", counts_no_card)
         without = _run_a_cut_job(dynamodb_store, table)
     assert dynamodb_store.cards_counted() is None
     assert dynamodb_store.team_month(CalendarMonth(2026, 12)).committed_microusd == 5
@@ -672,10 +676,12 @@ def test_the_count_of_cards_is_one_item_more_with_no_name_and_no_expiry_beside_a
 
     counted_by: list[str] = []
     client = cast(Any, build_dynamodb_client(region=REGION))
-    client.meta.events.register(
-        "before-parameter-build.dynamodb.*",
-        lambda params, model, **_: counted_by.append(model.name) if "'CARDS'" in str(params) else None,
-    )
+
+    def writes_the_count(params: dict[str, Any], model: Any, **_: Any) -> None:
+        if "'CARDS'" in str(params):
+            counted_by.append(model.name)
+
+    client.meta.events.register("before-parameter-build.dynamodb.*", writes_the_count)
     count, *others = _run_a_cut_job(DynamoDbCutJobStore(client, table=TABLE), table)
 
     assert count == {"pk": "CARDS", "sk": "TEAM", "cards": 1, "counted_since": "2026-12-22"}

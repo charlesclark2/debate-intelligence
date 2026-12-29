@@ -186,9 +186,7 @@ def build_team_months_client(*, region: str) -> DynamoDbClient:
     connect, one to answer, and no second try (`v1-e42-t29`)."""
     return cast(
         DynamoDbClient,
-        _client(
-            "dynamodb", region, connect_timeout=1, read_timeout=1, retries={"total_max_attempts": 1}
-        ),
+        _client("dynamodb", region, connect_timeout=1, read_timeout=1, retries={"total_max_attempts": 1}),
     )
 
 

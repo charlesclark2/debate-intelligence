@@ -271,9 +271,16 @@ It ended in `SUCCESS: 1 call(s), $0.0029, 1 changed case(s): case-08`.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, complete. This is the second part; it closes ac3 and with it the task.
+
+* **What I tried:** the same 40 made-up bylines and 35 outlets as in the first review, in a line and in marks. Every listed outlet and agency now comes off the name, and none of them is a second writer. With another person in the metadata, a link that says "Harbor Silt Correspondent" no longer replaces that person.
+* **The recording:** I read the block before it ran and Charlie's output after. One call, $0.0029, for `case-08` alone. Both sets hold, 0.880 and 0.931 with integrity 0, and `case-08`'s author is right and verified. The recorded answer is not in the repository, and the golden report is restored.
+* **Tests:** at e1539ae, on dev at 8a9f39a, 11,977 related tests passed and two failed. `test_a_stored_blob_is_read_only` fails in my container on plain dev too. `test_a_byline_in_capitals_or_a_crowd_of_authors_does_not_stall_a_cite` passed its 5 seconds while my runs overlapped; alone it takes 2.0 seconds, against 1.9 on dev. I planted eight faults and the tests caught all eight. Only documents and the phase changed after that commit. The rest is left to the pull request's CI, which must be green before the merge.
+* **Not repeated by me:** the comparison of the 253 dev sources and the 43 cards.
+
+**Rulings.** An outlet inside a name in the metadata gets a small P3 task, and is no gate. The cases under "What is still read wrong" are accepted as limits. The price of ruling 2 is accepted too: when the metadata names only the first of two real writers and a comma alone adds the second, both are shown and marked as not confirmed.

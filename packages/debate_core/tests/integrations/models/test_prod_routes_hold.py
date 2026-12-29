@@ -326,7 +326,9 @@ def test_prod_s_own_file_sends_no_call_off_bedrock_but_the_card_prompts(
     """The file prod runs, with a Claude API key set, as prod's per-user file may hold one."""
     monkeypatch.setenv("DEBATE_PROVIDERS__ANTHROPIC_API_KEY", "rh-K3y-4Wd9")
 
-    assert refused_off_bedrock(prod_settings(tmp_path)) == []
+    refused = refused_off_bedrock(prod_settings(tmp_path))
+
+    assert refused == [], f"prod sends these off Bedrock, which ADR-0023 does not allow: {', '.join(refused)}"
 
 
 def test_the_card_prompts_and_their_repairs_are_every_call_that_may_leave_bedrock(tmp_path: Path) -> None:

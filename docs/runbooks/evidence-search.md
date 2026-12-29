@@ -1383,7 +1383,7 @@ Success looks like `0`. The seed archive goes with it; J1 writes it again, the s
 A made-up student cuts real cards on dev, and the coach sees what the student cut. **You sign in by hand**, twice, in
 Chromium windows that `scripts/web_cut_dev_journey.py` opens. Nothing stores a password, an authenticator's seed or a
 session, and both windows' profiles are deleted when the script ends. The script prints steps and counts, never a
-sentence, a link, a title, a word of a card, a name or an id.
+sentence, a link, a title, a word of a card, what you type into a cite, a name or an id.
 
 It is one run, and it closes four checks: `v1-e42-t05`'s ac2 and ac3, `v1-e42-t06`'s ac5 and `v1-e42-t23`'s ac7. The
 results go in [the record](../data/web-cutting-dev-journey.md).
@@ -1391,7 +1391,9 @@ results go in [the record](../data/web-cutting-dev-journey.md).
 **When.** Only when all of these are true:
 
 - The PM has said that cutting may be turned on in dev.
-- Dev's tub and cut worker both hold `v1-e42-t22`, `v1-e42-t23` and `v1-e41-t45`. Step 4 checks it.
+- Dev's tub and cut worker both hold `v1-e42-t22`, `v1-e42-t23`, `v1-e42-t26`, `v1-e42-t27`, `v1-e41-t45` and the second
+  part of `v1-e42-t05`, which has the worker's log line for an article that gave no text. Step 4 checks it.
+- You have chosen the page for the second cut, as below.
 - It is not a Wednesday, and Chicago's midnight is at least two hours away. A new day would start a new limit.
 - Nobody else is cutting in dev.
 
@@ -1400,7 +1402,19 @@ calls. A cut starts only while its whole $0.75 still fits in the account's $1.50
 back leaves its dollars spent. No limit is changed for the run. A second run on another day, or with another made-up
 account, has an allowance of its own.
 
-**How long.** About 45 minutes. The cuts take a few minutes each, and never more than 27.
+**How long.** About 50 minutes. The cuts take a few minutes each, and never more than 27.
+
+**Choose the page for the second cut first.** That cut is from a link, and its card should come back with a gap in its
+cite: a part this site could not confirm. The script then checks that nobody can copy or download the card, asks you to
+type the part in, and checks what the student and the coach see after it. It is one of the three cuts, not one more.
+
+- Choose a public page of a few paragraphs or more that shows **no date anywhere**: not at the top, not at the end, not
+  beside "updated". An organization's background or explainer page is often like this. One that names no author may do
+  too. A news story or a journal article won't, because it states both.
+- A page can state a date that you can't see. Then the card comes back with its whole cite, and the script asks for the
+  third cut from such a page too. So have a second page ready.
+- **Write the links on paper, and type them only into the form.** Never put one in this repository, a pull request, a
+  command or a message. The record names only the kind of page, such as "an explainer page with no date".
 
 Use one terminal for every step but step 7. Before you start, once: `uv run playwright install chromium`, and sign in to
 `debate-admin` and `debate-dev-tub-accounts` with `aws sso login --profile <name>`.
@@ -1444,7 +1458,9 @@ prints `It selects with card.select <version> on <model>, and with <version> for
 the two versions.** Step 8 asks for them. An ending of `has no version for a cut with a card type` means that there is
 no second one.
 
-This reads the commit each function's image was built from, and looks for the three tasks in its history.
+This reads the commit each function's image was built from, and looks for the five other tasks in its history. The second
+part of `v1-e42-t05` can't be found that way, because the commits of its first part and of its second both begin with
+`v1-e42-t05`. So the block looks in that commit's own code for the words of the worker's log line.
 
 **Operator command** (expected runtime seconds; read-only)
 Where: the same terminal
@@ -1459,15 +1475,16 @@ holds_the_journeys_tasks() (
     if ! printf '%s' "$built_from" | grep -qE '^[0-9a-f]{40}$'; then echo "STOP: ${name} was not built from a commit alone. Deploy it again from a clean checkout"; exit 1; fi
     if ! git cat-file -e "${built_from}^{commit}" 2> /dev/null; then echo "STOP: this checkout does not have the commit ${name} was built from"; exit 1; fi
     echo "${name} was built from ${built_from}"
-    for task in v1-e42-t22 v1-e42-t23 v1-e41-t45; do
+    for task in v1-e42-t22 v1-e42-t23 v1-e42-t26 v1-e42-t27 v1-e41-t45; do
       if [ "$(git log --format=%s "$built_from" | grep -c "^${task}-")" -gt 0 ]; then echo "OK: ${name} holds ${task}"; else echo "MISSING: ${name} does not hold ${task}"; missing=1; fi
     done
+    if git grep -q 'an article gave no text to cut' "$built_from" -- packages/debate_core/src/debate_core/application/cut_jobs/runner.py; then echo "OK: ${name} holds the second part of v1-e42-t05"; else echo "MISSING: ${name} does not hold the second part of v1-e42-t05"; missing=1; fi
   done
   if [ "$missing" = 0 ]; then echo "OK: the journey can run"; else echo "STOP: deploy what is missing first"; exit 1; fi
 )
 holds_the_journeys_tasks
 ```
-Success looks like the two commits, six `OK:` lines and `OK: the journey can run`. Write the two commits in the record.
+Success looks like the two commits, twelve `OK:` lines, six for each function, and then `OK: the journey can run`. Write the two commits in the record.
 
 Then the checks that need no account:
 
@@ -1495,7 +1512,7 @@ Success looks like `Cutting is on in dev, for you and for the accounts you gave 
 
 At least five minutes after step 3.
 
-**Operator command** (expected runtime ~30 min, most of it waiting for cuts)
+**Operator command** (expected runtime ~35 min, most of it waiting for cuts)
 Where: the same terminal, not on a Wednesday
 ```bash
 cd "$WT"
@@ -1504,22 +1521,66 @@ if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday, t
 The first line says the most it can cost. Then do what each `NOW` line asks:
 
 1. **Sign in as the made-up student** in the window that opens.
-2. **Cut from one sentence, then from one link.** Use a debate sentence of your own with no name in it, and a public
-   article you chose. The link is the second cut. The script asks for more cuts until the day's limit closes the form,
-   which is after three, or after more if a card is joined or a cut fails at no cost. The form says *2 cuts left* at
-   first, not 3, because it counts only the cuts whose whole $0.75 is sure to fit.
-3. **Sign in as the coach** in the second window. Open **Coach**, then **What debaters cut**, then the made-up student's
-   cut that the script names by its number in this run. The script does the rest there, and takes the cut off the
-   student's list by itself.
-4. **Turn cutting off** when the script asks: step 7, in another terminal. It waits 15 minutes for it.
+2. **Cut from one sentence.** Use a debate sentence of your own with no name in it. The form says *2 cuts left* at first,
+   not 3, because it counts only the cuts whose whole $0.75 is sure to fit.
+3. **Cut from one link:** the page you chose, with a sentence that it can prove.
+4. **Sign in as the coach** in the second window, when it opens. The script moves about in both windows by itself, so
+   leave the coach's one alone after that.
+5. **Finish the cite**, in the student's window. Open the article from its link on the page and look for the missing part.
+   Type it in, or tick that the article gives none, and press **Save the cite**. If you find the part, type it: that checks
+   more. You have 15 minutes.
+6. **Cut again** until the day's limit closes the form. That is after three cuts, or after more if a card is joined or a
+   cut fails at no cost.
+7. **Turn cutting off** when the script asks: step 7, in another terminal. It waits 15 minutes for it.
 
-A good run prints one `PASS` line a step. For each cut they are `cut 1 started`, `cut 1 is over` and `cut 1, from a
-sentence: a card`, and once, on the first card, `Copy card`, `the copy holds the card` and `download`. The rest are:
+After each sign-in there is a `PASS sign in`. A good run of three cuts, whose second card has the gap, then prints these
+lines, with the `NOW` lines between them:
 
 ```text
+PASS the first window is a student's
+PASS the form is open
+PASS the form says that the coach sees the cuts
+PASS cut 1 started
+PASS cut 1 is over
+PASS cut 1, from a sentence: a card
+PASS cut 1, from a sentence: it can be saved
+PASS Copy card
+PASS the copy holds the card
+PASS download
+PASS cut 2 started
+PASS cut 2 is over
+PASS cut 2, from a link: a card with a gap in its cite
+PASS cut 2, from a link: its page says that the cite is not finished
+PASS cut 2, from a link: its cite has a mark for each missing part
+Missing from the cite: author, date.
+PASS cut 2, from a link: an unfinished card has no button to save it
+PASS cut 2, from a link: the site refuses an unfinished card's copy
+PASS cut 2, from a link: the site refuses an unfinished card's file
+PASS cut 2, from a link: the student's list says that the cite is not finished
+PASS the second window is the coach's
+PASS What debaters cut is under Coach
+PASS cut 2, from a link: the coach's list and page name the gap
+PASS cut 2, from a link: the cite was saved
+PASS cut 2, from a link: its page says what was added by hand
+PASS cut 2, from a link: the cite has what was filled in
+PASS cut 2, from a link: the cite says what was added by hand
+PASS cut 2, from a link: it can be saved
+PASS cut 2, from a link: Copy card
+PASS cut 2, from a link: the copy holds the card
+PASS cut 2, from a link: download
+PASS cut 2, from a link: the copy has the finished cite
+PASS cut 2, from a link: the file has the finished cite
+PASS cut 2, from a link: the student's list says how the cite was finished
+PASS cut 2, from a link: the coach's list and page say how it was finished
+PASS cut 2, from a link: the coach's page has the finished cite
+PASS cut 3 started
+PASS cut 3 is over
+PASS cut 3, from a sentence: a card
+PASS cut 3, from a sentence: it can be saved
 PASS the day's limit closes the form
 PASS the site refuses a cut past the limit
-PASS the second window is the coach's
+The limit came after 3 cuts.
+NOT SEEN a joined card: no card of this run joined two distant parts, which about one in five does. The run is complete without it, and v1-e42-t22's steps are still to be seen on dev.
 PASS the coach opens the student's cut
 PASS the coach's page gives no copy and no file
 PASS the cut is still on the student's list
@@ -1537,6 +1598,9 @@ journey: every step passed
 ```
 
 - **`no card` for a cut is not a failure of the run.** It is a result, and step 8 gives its code.
+- **`Missing from the cite`** names the parts your page did not confirm. A page with no date gives `date` alone.
+- **`NOT SEEN a card with a gap in its cite`** is not a failure either. Every card came back with its whole cite, or joined,
+  or there was no card. The run is complete without it. Tell the PM.
 - **`NOT SEEN a joined card`** is not one either. About one card in five joins two distant parts, so a run may have none.
   When there is one, its own `PASS` lines say that neither button is there, that the site refuses its copy and its file,
   and that the day's cut is given back.
@@ -1575,10 +1639,13 @@ SINCE="$(cat "$HOME/web-cut-journey-start-seconds")000"
 aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-audit --start-time "$SINCE" --filter-pattern '?"cut-requested" ?"cut-finished"' --output json > "$LOGS/audit.json" && aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-cut --start-time "$SINCE" --filter-pattern '"cut job"' --output json > "$LOGS/worker.json" && uv run python scripts/web_cut_dev_journey.py record "$LOGS/audit.json" "$LOGS/worker.json" --card-select "$SELECT" --card-select-typed="$SELECT_TYPED"
 rm -rf "$LOGS"
 ```
-Success looks like a table with one row for each cut, then the version, the average beside ADR-0021's $0.10, and the
-articles tried. Paste all of it to the PM: it holds no sentence, link, name or id. It goes in
-[the record](../data/web-cutting-dev-journey.md), which also says where each number comes from. **The number of articles
-refused to the worker's address can't be read today,** and the table says so.
+Success looks like a table with one row for each cut, then the version, the average beside ADR-0021's $0.10, the articles
+tried, the articles refused to the worker's address, and the other reasons an article gave no text, by their codes. Paste
+all of it to the PM: it holds no sentence, link, name or id. It goes in [the record](../data/web-cutting-dev-journey.md),
+which also says where each number comes from.
+
+`not known` under *Refused to the worker's address* means that the worker wrote no reason for those articles. One from before
+the second part of `v1-e42-t05` writes none. Step 4 should have stopped the run then, so tell the PM.
 
 `STOP: a cut has no finished record yet` means the logs are a minute behind: paste the block again.
 

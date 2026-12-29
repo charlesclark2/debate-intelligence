@@ -191,3 +191,134 @@ Checked by the PM, joined with dev on 2026-12-28, v1-e42-t22 included:
 4. **The journey does not wait for v1-e42-t25.** If that task is in the deployed build anyway, the follow-up also updates which cuts the script says are given back.
 
 Cutting stays off in dev until the coach says that it may be on for the journey. The journey is not run on a Wednesday.
+
+# Second session: the count of refused articles, and the journey on the real pages
+
+| | |
+|---|---|
+| Session status | PARTIAL: everything a session can do is done. The journey is the operator's |
+| Date | 2026-12-28 |
+
+## Summary of the second session
+
+The four parts of the follow-up are built. The cut worker logs one line for each article that gave it no text, and `record`
+counts the refused ones from it. The journey runs on the merged pages of `v1-e42-t22`, `v1-e42-t23`, `v1-e42-t26` and
+`v1-e42-t27`, and its second cut now shows a cite with a gap, from the mark to the finished file. The two approved sentences
+are on the pages. The runbook checks for all of it before a run.
+
+ac1 stays PASS. **ac2 and ac3 are NOT RUN**, because the journey is the operator's, so the task stays `InProgress` and the
+merge is `--partial`. The most the journey can cost is still $1.50, and it asks for no more cuts than before.
+
+**Look at first:** question 1. `BLOCKED` can count too many and too few, and the brief asked for another rule to be proposed
+and this one built.
+
+This session made no deploy, sign-in, model call, AWS call or request to dev.
+
+## Acceptance criteria after the second session
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: validate-dev runs the account-free checks, by the workflow's own test | PASS | As above. Neither the checks nor the workflow changed |
+| ac2: the dev journey has run | NOT RUN | The operator's, after a dev deploy and the coach's word |
+| ac3: the cost per job and the articles refused to the worker's address, beside the estimate | NOT RUN | The operator's. The number can be read now |
+
+## What was built
+
+**The worker's line.** `cut job <id>: an article gave no text to cut: BLOCKED, HTTP 403`, with the access status as its code
+and the HTTP status or `none`. It holds the words `cut job`, so step 8's filter finds it, and the script's pattern for a stage
+doesn't match it. An article that was cut has none, nor has a link the worker never asked for. An article whose reading was
+stopped at minute 14 is `UNKNOWN, HTTP none`. Nothing else about the worker changed.
+
+**The record.** The last column is the number of `BLOCKED` articles. The lines under the table say what it can't tell, and
+count each other status by its code. Without the worker's line the cell says `not known`. When a cut has the line for only
+some of its articles, it says `at least 1, and 2 not known`. It never says 0 while a reason is missing.
+
+**The gap step is the second cut, the one from a link.** If that card comes back with its whole cite, the third cut is asked
+for in the same way, so the step never adds a cut. The script checks, in this order:
+
+| When | What |
+|---|---|
+| Before | The page's words and a mark for each missing part. No button. The copy and the file refused at their addresses. The student's list. The coach's list and page |
+| The operator | Fills in the missing part. The script waits 15 minutes |
+| After | The page's words, the cite and its note. The same cite in the copied text, in the Word file and on the coach's page. The student's list, and the coach's list and page |
+
+A run with no such card says `NOT SEEN` and is still complete. The script says which parts were missing, by name, and never
+what was typed.
+
+**The sentences are the pages' own.** The script takes them from `debate_core` where they are there. The rest are only in the
+templates, and the browser test runs the script on those templates. The test has the approved sentences written out.
+
+## Shown failing first
+
+| What | Before | After |
+|---|---|---|
+| The worker's line | 1 failed, 95 passed | 298 passed, with the worker's own tests |
+| The two sentences | 13 failed, 155 passed. 10 of the 13 failed on the missing yes or no, 3 on the words | 302 passed |
+| `record` | 6 failed | 14 passed |
+| The journey, new tests on the old script | 25 failed, 11 passed. The 11 are faults the old script caught too | 36 passed |
+
+Step 4's block was run in zsh with stand-ins for `aws`: twelve `OK:` lines for this branch, and `MISSING` and `STOP` for the
+commit before it.
+
+**Other checks.** The affected set, once: 153 of 982 test files, 5,432 passed in 352 s and 89 slow ones passed in 178 s. After it
+only two long lines of a record test were rewrapped, and that file passes (14). `ruff format --check` and `ruff check` clean,
+`pyright` on the whole project 0 errors, `lint-imports` 24 kept, `check_thin_handlers.py`, `validate_specs.py`,
+`check_links.py`, `docs_index.py --check-descriptions` and `check_command_blocks.py --base origin/dev` OK.
+
+**Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. Nothing in either changed.
+
+## Tests added and removed in the second session
+
+| Tests added | Tests changed or removed | Seconds added |
+|---|---|---|
+| 20: 1 of the worker's line, 3 of `record`, 1 case of a refused cite field, 15 of the journey in Chromium (11 planted faults, 4 others) | Changed: `test_cut_page_words.py`'s one case for the old sentence now holds the new one, for three fields. The stand-in for a joined card is gone from the journey's test, which runs on the real pages. Removed: 1, the good run with a joined card, now two tests | Under 2 outside the slow tier. The journey's 36 browser tests take 39 s in five processes. In one process the run was stopped at 115 s with 35 of them passed, on a Mac busy with other work (load 42), so the seconds added there were not measured: the first session's 22 took about 44 s |
+
+## Deviations in the second session
+
+- **The task's packages on dev list `packages/debate_api/tests`, and not `debate_api` itself.** The brief allows
+  `debate_api` for the two sentences, as the PM's word. The change there is one line of `cut_pages.py` and its docstring. The
+  spec was not changed.
+
+## Decisions in the second session
+
+- **The coach's window opens during the gap step,** and the script goes to the cut by itself, through **Coach** and *What
+  debaters cut*. The operator no longer opens the cut by hand.
+- **The script checks that the form has the student's words** about who sees the cuts, and names the coach's words if it
+  finds those.
+- **The runbook's step 6 list is held by a test,** line for line, with what the script says.
+- **`v1-e42-t25` is not on dev,** so the words on which cuts are given back stay as they were.
+- **Step 4 looks for the log line's words in the code of both functions' commits,** because the tub needs this session too,
+  for its two sentences.
+
+## What the operator does, in order
+
+1. **Merge `--partial`,** after the PM's review and with the pull request's CI green.
+2. **Deploy dev's tub and cut worker,** with cutting off, in
+   [the order of the deploys](../runbooks/cut-worker.md#the-order-of-the-deploys).
+3. **Choose the page for the second cut,** and a spare, as the runbook says. Keep the links on paper.
+4. **Wait for the coach's word** that cutting may be on in dev, and a day that is not a Wednesday.
+5. **Follow [the runbook](../runbooks/evidence-search.md#the-web-cutting-journey-on-dev-v1-e42-t05), steps 1 to 10.** About
+   50 minutes. Step 4 must end in `OK: the journey can run`.
+6. **Paste step 6's lines and step 8's record to the PM,** with the kind of page and never its link.
+
+## Questions for the PM from the second session
+
+1. **Should "refused to the worker's address" follow a more honest rule than `BLOCKED`?** `BLOCKED` counts HTTP 451, which is a
+   refusal for legal reasons and not of an address. It leaves out a site that answers 401 or 403 to its robots.txt, because
+   the worker then stops before the article and writes `ROBOTS_DISALLOWED, HTTP none`, the same as for a site whose robots.txt
+   forbids the page. It also leaves out a site that drops the connection, which is `ERROR, HTTP none`.
+   **Recommendation:** keep `BLOCKED` for this run. The record prints the HTTP statuses and the count of each other code, so
+   all three can be seen. If the run shows any `ROBOTS_DISALLOWED`, file a small task that adds the robots reason to the
+   line, and count a refused robots.txt from then on.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

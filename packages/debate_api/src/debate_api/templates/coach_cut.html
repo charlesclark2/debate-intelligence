@@ -3,7 +3,7 @@
 {% block page_assets %}
 <link rel="stylesheet" href="{{ cut_css }}">{% endblock %}
 {% block main %}
-<nav class="back-link" aria-label="Back"><a href="/coach/cuts">Back to What debaters cut</a></nav>
+<nav class="back-link" aria-label="Back"><a href="/coach/debaters/{{ cut.account }}">Back to this debater's cuts</a></nav>
 <h1>A debater's cut</h1>
 {% if cut.is_joined %}<p class="cut-mark">Joined card: the student can't copy or download it.</p>
 {% endif %}{% for said in cite_gap %}<p class="cut-mark">{{ said }}</p>

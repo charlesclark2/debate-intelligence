@@ -215,10 +215,15 @@ class StudentCutResults(CutResultStore, Protocol):
 
 
 class CoachCutJobs(Protocol):
-    """The job table as the coach's pages read it (`v1-e42-t23`): by day, then by account. It only reads."""
+    """The job table as the coach's pages read it (`v1-e42-t23`, `v1-e42-t28`): by day, then by account. It
+    only reads."""
 
     def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
         """The team's day, and the accounts that asked for a cut on it."""
+        ...
+
+    def account_day(self, account: str, day: date) -> Tally:
+        """One account's day; an empty tally when it asked for nothing."""
         ...
 
     def jobs_of(self, account: str, *, since: datetime, before: datetime) -> Sequence[str]:

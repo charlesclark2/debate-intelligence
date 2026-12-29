@@ -115,6 +115,7 @@ FIELDS: Final = {
     "cut_outcome",
     "cut_cost_microusd",
     "cut_cost_unknown",
+    "cut_past_limit",
 }
 
 # What the event around a record held, every one of which a record must never hold.
@@ -447,6 +448,19 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)
 
 
+def test_audit_a_coachs_cut_job_past_the_limit_says_so_and_any_other_says_nothing() -> None:
+    """`v1-e42-t18`: so a record from before it reads as within the limit."""
+    past = AuditRecord(
+        time=NOW, actor_role=Role.COACH, actor_subject=COACH_SUBJECT, **{**CUT, "cut_past_limit": True}
+    )
+
+    written = json.loads(past.to_json())
+
+    audit_record_validator().validate(written)
+    assert written["cut_past_limit"] is True
+    assert "cut_past_limit" not in json.loads(EVERY_ACTION["cut-requested"].to_json())
+
+
 def test_audit_a_cut_job_of_unknown_cost_says_so_and_gives_no_number() -> None:
     record = AuditRecord(
         time=NOW,
@@ -506,6 +520,7 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         pytest.param("cut-requested", {"cut_input": URL}, id="a cut's input given whole"),
         pytest.param("cut-requested", {"cut_outcome": "DONE"}, id="a cut finished before it started"),
         pytest.param("cut-requested", {"cut_cost_unknown": True}, id="a cut costed before it started"),
+        pytest.param("cut-requested", {"cut_past_limit": True}, id="a student's cut past the limit"),
         pytest.param("cut-requested", {"cards": [CARDS[0]]}, id="a cut naming a card of the store"),
         pytest.param("cut-finished", {"cut_outcome": f"No card for {CARD_TEXT}"}, id="an outcome in words"),
         pytest.param("cut-finished", {"cut_cost_unknown": True}, id="a cost both known and unknown"),
@@ -578,6 +593,10 @@ def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[st
         pytest.param({**CUT, "cut_outcome": "DONE"}, id="a cut finished before it started"),
         pytest.param({**CUT, "cut_cost_unknown": True}, id="a cut costed before it started"),
         pytest.param({**CUT, "count": 1}, id="a cut with a count"),
+        pytest.param({**CUT, "cut_past_limit": True}, id="a student's cut past the limit"),
+        pytest.param(
+            {**FINISHED, "actor_role": Role.COACH, "cut_past_limit": True}, id="a finished cut past the limit"
+        ),
         pytest.param({**FINISHED, "cut_outcome": None}, id="a finished cut with no outcome"),
         pytest.param({**FINISHED, "cut_outcome": CARD_TEXT}, id="an outcome in words"),
         pytest.param({**FINISHED, "cut_cost_microusd": None}, id="an unknown cost not said to be"),

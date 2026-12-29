@@ -99,9 +99,10 @@ class Pilot:
         at: datetime = DAY,
         cost: int | None = 50_000,
         failure: CutFailure | None = None,
+        past_limit: bool = False,
     ) -> None:
         """A finished cut; one that is still running when `cost` is None."""
-        job = reserve(self.jobs, a_cut_job(job_id, owner=owner, created_at=at))
+        job = reserve(self.jobs, a_cut_job(job_id, owner=owner, created_at=at, past_limit=past_limit))
         self.jobs.claim(job_id, claim_id="c", now=at)
         if cost is not None:
             self.results.write(job_id, manifest=b"{}", document=b"PK")
@@ -215,15 +216,15 @@ def test_the_coach_reads_cutting_spend_by_day_and_by_student(
     caplog.set_level(logging.DEBUG)
     pilot.cut("a" * 32, at=DAY - timedelta(days=1))
     pilot.cut("b" * 32, failure=CutFailure.MODEL_DECLINED)
-    pilot.cut("c" * 32, owner=OTHER_ACCOUNT, cost=None)
+    pilot.cut("c" * 32, owner=OTHER_ACCOUNT, cost=None, past_limit=True)
     words = ("cutting", "usage", "--from", "2026-12-01", "--to", "2026-12-22", "--env", "dev")
 
     used = data(tub(*words, "--pool-id", POOL))
     table = tub(*words, "--pool-id", POOL, json_output=False).stdout
 
-    half_a_dime = {"cuts": 1, "cost_usd": 0.05, "at_full_price": 0, "declined": 0}
+    half_a_dime = {"cuts": 1, "cost_usd": 0.05, "at_full_price": 0, "declined": 0, "past_limit": 0}
     declined = {**half_a_dime, "declined": 1}
-    running = {"cuts": 1, "cost_usd": 0.75, "at_full_price": 1, "declined": 0}
+    running = {"cuts": 1, "cost_usd": 0.75, "at_full_price": 1, "declined": 0, "past_limit": 1}
     assert used["days"] == [
         {
             "day": "2026-12-20",
@@ -236,14 +237,21 @@ def test_the_coach_reads_cutting_spend_by_day_and_by_student(
             "cost_usd": 0.8,
             "at_full_price": 1,
             "declined": 1,
+            "past_limit": 1,
             "accounts": [
                 {"account": ACCOUNT, "username": NAME, **declined},
                 {"account": OTHER_ACCOUNT, "username": None, **running},
             ],
         },
     ]
-    assert used["total"] == {"cuts": 3, "cost_usd": 0.85, "at_full_price": 1, "declined": 1}
-    assert NAME in table and "0.8500" in table and "Declined" in table
+    assert used["total"] == {
+        "cuts": 3,
+        "cost_usd": 0.85,
+        "at_full_price": 1,
+        "declined": 1,
+        "past_limit": 1,
+    }
+    assert NAME in table and "0.8500" in table and "Declined" in table and "Past limit" in table
     for text in (json.dumps(used), table, caplog.text):
         assert SENTENCE not in text
     assert NAME not in caplog.text
@@ -263,7 +271,15 @@ def test_cutting_spend_is_printed_with_ids_when_no_name_is_found(pilot: Pilot, p
     used = data(result)
     assert used["usernames_looked_up"] is False
     assert used["days"][0]["accounts"] == [
-        {"account": ACCOUNT, "username": None, "cuts": 1, "cost_usd": 0.05, "at_full_price": 0, "declined": 0}
+        {
+            "account": ACCOUNT,
+            "username": None,
+            "cuts": 1,
+            "cost_usd": 0.05,
+            "at_full_price": 0,
+            "declined": 0,
+            "past_limit": 0,
+        }
     ]
     assert "shown by id" in result.stderr
 

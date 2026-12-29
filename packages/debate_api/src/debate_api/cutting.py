@@ -12,10 +12,13 @@ who asked for the job and nobody else: the coach's pages of students' cuts are
 bucket and worker, which is every function until `v1-e42-t09` is applied. The gate
 (:mod:`debate_api.access`) then answers every path under `/cut` as a page that does not exist, for the
 coach too, and no route here runs. Otherwise they exist for the coach and for an account in the
-`card-cutting` group (:func:`may_cut`), and for nobody else. The coach keeps a student's limits.
+`card-cutting` group (:func:`may_cut`), and for nobody else. The coach has a student's limits, and in dev
+may choose one more cut past them (`v1-e42-t18`): the field `past_limit`, which the job service refuses from
+any other session, whatever a form says.
 
 **A refusal** says why in one sentence a student can act on: `400` for a form to correct, `429` for the
-hour's submissions, `409` for the switch, a cut already running and the caps (`v1-e42-t03`).
+hour's submissions, `409` for the switch, a cut already running and the caps (`v1-e42-t03`). A coach who may
+go past the limit that refused is also given `past_limit`, the words `cut.js` puts beside that choice.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ from starlette.concurrency import run_in_threadpool
 from debate_api.not_found import not_found
 from debate_api.state import pilot_state
 from debate_core.application.cut_jobs.choices import CutChoices
-from debate_core.application.cut_jobs.page_words import progress_words
+from debate_core.application.cut_jobs.page_words import own_limits_words, progress_words
 from debate_core.application.cut_jobs.record import (
     MAX_LINK_CHARACTERS,
     MAX_SENTENCE_CHARACTERS,
@@ -53,7 +56,7 @@ from debate_core.application.tub.sessions import Session
 
 __all__ = ["Cutting", "cut_status", "form_fields", "may_cut", "open_cutting", "remove_cut", "start_cut"]
 
-_FIELDS: Final = frozenset({"token", "sentence", "link", "topic", "type"})
+_FIELDS: Final = frozenset({"token", "sentence", "link", "topic", "type", "past_limit"})
 _BODY_LIMIT: Final = 12 * (MAX_SENTENCE_CHARACTERS + MAX_LINK_CHARACTERS) + 1_024
 """A character is at most four bytes, and each byte at most three once it is urlencoded."""
 
@@ -94,6 +97,7 @@ async def start_cut(request: Request) -> JSONResponse:
                 topic_id=fields.get("topic", ""),
                 link=fields.get("link"),
                 card_type=fields.get("type"),
+                past_limit="past_limit" in fields,
             ),
             subject=session.subject,
             username=session.username,
@@ -103,7 +107,9 @@ async def start_cut(request: Request) -> JSONResponse:
         return JSONResponse({"message": refused.reason}, status_code=400)
     except CutRefused as refused:
         too_many = refused.refusal is CutRefusal.TOO_MANY_THIS_HOUR
-        return JSONResponse({"message": refused.message}, status_code=429 if too_many else 409)
+        own = refused.own_limits
+        offered = {"past_limit": own_limits_words(own)} if own is not None and own.reached else {}
+        return JSONResponse({"message": refused.message, **offered}, status_code=429 if too_many else 409)
     except (CutNotStarted, StoreError):
         return JSONResponse({"message": _NOT_STARTED}, status_code=503)
     return JSONResponse({"location": f"/cut/{job_id}"}, status_code=202)

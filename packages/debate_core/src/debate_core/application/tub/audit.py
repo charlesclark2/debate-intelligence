@@ -40,7 +40,9 @@ account no longer had a second factor it may sign in with (PM ruling, 2026-10-20
 ## Cuts (`v1-e42-t02`, the PM's ruling of 2026-12-22, Q12)
 
 * `cut-requested`: written by the tub when a student asks for a card, before the worker is started. A
-  cut whose record cannot be written is not started.
+  cut whose record cannot be written is not started. A coach's record says `cut_past_limit` when they chose
+  the cut past their own daily or hourly limit (`v1-e42-t18`). Any other says nothing of it, and so does one
+  from before that.
 * `cut-finished`: written by the cut worker when its job ends, with `DONE` or the failure's code, and the
   cost in millionths of a dollar or `cut_cost_unknown`.
 * `cut-copied` and `cut-downloaded` (`v1-e42-t04`, the PM's ruling of 2026-12-26): written by the tub before a
@@ -200,6 +202,8 @@ class AuditRecord:
     """What a finished cut cost, in millionths of a dollar. Absent when :attr:`cut_cost_unknown`."""
     cut_cost_unknown: bool = False
     """Whether a finished cut's cost could not be known: said outright, so it is never read as 0."""
+    cut_past_limit: bool = False
+    """Whether a coach chose the cut past their own daily or hourly limit (`v1-e42-t18`)."""
 
     def __post_init__(self) -> None:
         if self.count is not None and self.count < 0:
@@ -219,6 +223,10 @@ class AuditRecord:
         self._check_cut_fields()
 
     def _check_cut_fields(self) -> None:
+        if self.cut_past_limit and (
+            self.action is not AuditAction.CUT_REQUESTED or self.actor_role is not Role.COACH
+        ):
+            raise ValueError("only a coach's request for a cut goes past a limit")
         finished = (self.cut_outcome, self.cut_cost_microusd)
         if self.action in _COACHS_VIEWS:
             self._check_coachs_view()
@@ -297,4 +305,6 @@ class AuditRecord:
                 fields[name] = value
         if self.cut_cost_unknown:
             fields["cut_cost_unknown"] = True
+        if self.cut_past_limit:
+            fields["cut_past_limit"] = True
         return json.dumps(fields, sort_keys=True, separators=(",", ":"))

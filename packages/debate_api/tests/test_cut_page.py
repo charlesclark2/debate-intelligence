@@ -17,7 +17,8 @@ from debate_core.application.cut_jobs import page_words
 from debate_core.application.cut_jobs.choices import CutChoices, what_a_card_type_shows
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.model_company import ModelCompany
-from debate_core.application.cut_jobs.record import CutFailure, CutStage, failure_message
+from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutStage, failure_message
+from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.domain import Card, CitationField, CitationFieldSource, VerificationStatus
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.manifest import SnapshotReference
@@ -218,6 +219,67 @@ def test_the_cut_page_takes_no_sentence_when_no_cut_would_be_accepted(cutting: O
     closed_saying("You've used today's cuts. You can cut again tomorrow.")
     cutting.jobs.on = False
     closed_saying("Your coach has turned off card cutting for now.")
+
+
+PAST_LIMIT: Final = re.compile(
+    r"<div [^>]*data-tub-past-limit(?P<hidden> hidden)?>(?P<inside>.*?)</p>\n</div>", re.S
+)
+
+
+def cuts_made(cutting: OpenCutting, session: Any, count: int) -> None:
+    for number in range(count):
+        cutting.end(
+            cutting.submitted(session, token=f"synthetic-token-{number:04}"),
+            card=verified(),
+            cost=CutCost(90_000),
+        )
+
+
+def test_the_cut_page_offers_the_coach_one_more_cut_only_once_a_limit_is_reached(auth_world: Any) -> None:
+    """`v1-e42-t18`."""
+    cutting = OpenCutting(auth_world, caps=WEB_CUT_CAPS["dev"])
+    session = cutting.coach()
+    cuts_made(cutting, session, 2)
+
+    within = markup(cutting, "/cut")
+    offered = PAST_LIMIT.search(within)
+    assert offered is not None and offered["hidden"]
+    assert " disabled" in offered["inside"], "a hidden box holds nothing up"
+    assert "$" not in within and "limit of" not in within
+
+    cutting.end(
+        cutting.submitted(session, token="synthetic-token-0003"), card=verified(), cost=CutCost(90_000)
+    )
+    page = markup(cutting, "/cut")
+    offered = PAST_LIMIT.search(page)
+    assert offered is not None and not offered["hidden"]
+    (box,) = re.findall(r'<input[^>]*name="past_limit"[^>]*>', offered["inside"])
+    assert " required" in box and " disabled" not in box and " checked" not in box
+    said = words(page)
+    assert (
+        "You have reached your limit of 3 cuts a day. So far today: 3 cuts counted and $0.27 spent. "
+        "Cut one more card past my limit This is for one cut only. The limit on what a cut may cost and the "
+        "site's money for the day and the month still hold."
+    ) in said
+    assert 'name="sentence"' in page and "You can cut again tomorrow" not in said
+
+
+@pytest.mark.parametrize("who", ["student-in-dev", "student-in-prod", "coach-in-prod"])
+def test_the_cut_page_at_the_limit_is_closed_with_no_choice_and_no_dollar_to_anyone_else(
+    auth_world: Any, who: str
+) -> None:
+    role, _, environment = who.partition("-in-")
+    cutting = OpenCutting(auth_world, caps=WEB_CUT_CAPS[environment])
+    session = cutting.coach() if role == "coach" else cutting.student("debater.one")
+    before = markup(cutting, "/cut")
+    cuts_made(cutting, session, cutting.caps.account_day_cuts)
+
+    page = markup(cutting, "/cut")
+
+    assert "You've used today's cuts. You can cut again tomorrow." in words(page)
+    assert 'name="sentence"' in before and 'name="sentence"' not in page
+    for shown in (before, page):
+        assert "past_limit" not in shown and "past-limit" not in shown and "$" not in shown
 
 
 def test_the_cut_page_lists_the_students_own_recent_cuts_and_nobody_elses(cutting: OpenCutting) -> None:

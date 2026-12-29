@@ -164,9 +164,15 @@ The note under the table is used as approved. Two cases differ from it:
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted. ac1 to ac5 hold. **ac6 is met too:** the coach approved the words on 2026-12-29 and looked at the made-up pages the same day, and said that all of them look great. The spec's phase is left for the next PM batch, so this merges as partial.
+
+* **What I read:** the reads behind the three pages, the routes and who may open them, the audit record and its schema, the templates and the journey's change. Every page is the coach's alone. Each opening is recorded before anything is given, and nothing is given when the record can't be written. An address and a record hold the opaque id and never the username. The words are the approved ones, compared by a script.
+* **Tests:** joined with dev at f7016e6, 3,478 related tests passed and none failed, 62 of them in Chromium. I planted ten faults and all ten were caught: a student let in, an opening not recorded, a page given without its record, a coach listed, a coach's cut shown, an older debater hidden, 31 days counted, a username in an address, the link to older cuts lost, and a record of one debater's list without its account. The rest is left to the pull request's CI, which must be green before the merge.
+* **The two files outside the packages** are accepted. The audit test needs the schema, and the dev journey read the list that this task replaced.
+
+**Answers.** 1. No reading side by side now. Open the page once on dev after the tub's next deploy, and file a task if it takes more than about 2 seconds. 2. Leave the note: both cases are rare and the figures are right. 3. Yes: ADR-0021 (1) item 7 and its paragraph on the audit log are amended in the next PM batch. The policy needs no change, because it already lets a coach see each student's cuts by name.

@@ -621,6 +621,12 @@ def test_the_metadata_is_kept_only_beside_two_words_and_a_role(
     assert credited(page(f"<p>By {said}</p>", head=head)) == expected
 
 
+def test_a_line_in_doubt_still_names_the_writer_that_one_place_of_the_metadata_names() -> None:
+    head = typed(author={"name": "Dana Pike"}) + tag("author", "Mara Quell")
+    under = "<p>By Mara Quell Reporter</p><p>With Tobin Ray</p>"
+    assert credited(page(under, head=head)) == (QUELL, MARKED)
+
+
 @pytest.mark.parametrize(
     ("said", "names"),
     [

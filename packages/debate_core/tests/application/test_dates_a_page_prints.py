@@ -166,6 +166,10 @@ def test_a_day_printed_beside_the_title_verifies(raw: bytes) -> None:
     assert citation.published_at.source is CitationFieldSource.BYLINE
 
 
+def test_a_day_beside_a_place_and_a_role_is_read_as_beside_a_writer() -> None:
+    assert dated(page(line(f"By Hong Kong Correspondent {DAY}"))) == (PRINTED, True)
+
+
 @pytest.mark.parametrize("path", ["/2026/05/silt", "/2026/silt", "/2026/may/04/silt", "/silt-may-4-2026"])
 def test_an_address_that_says_the_same_leaves_it_verified(path: str) -> None:
     assert dated(page(line(DAY)), SITE_ROOT + path) == (PRINTED, VERIFIED)

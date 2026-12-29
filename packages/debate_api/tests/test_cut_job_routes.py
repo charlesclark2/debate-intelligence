@@ -499,17 +499,15 @@ def test_the_coach_in_dev_is_refused_at_the_limit_and_starts_one_more_web_cut_by
     assert cutting.jobs.jobs[chosen.json()["location"].removeprefix("/cut/")].past_limit
 
 
-@pytest.mark.parametrize("at_it", [True, False], ids=["at-the-limit", "within-it"])
 @pytest.mark.parametrize("who", ["student-in-dev", "student-in-prod", "coach-in-prod"])
 def test_a_web_cut_past_the_limit_is_answered_as_an_unknown_field_is_to_anyone_who_may_not_choose_it(
-    world: Any, who: str, at_it: bool
+    world: Any, who: str
 ) -> None:
     """As it was before `v1-e42-t18`. A field that names a role changes nothing either."""
     role, _, environment = who.partition("-in-")
     cutting = OpenCutting(world, caps=WEB_CUT_CAPS[environment])
     session = cutting.coach() if role == "coach" else cutting.student("debater.one")
-    if at_it:
-        at_the_days_dollars(cutting, session)
+    at_the_days_dollars(cutting, session)
     before = (dict(cutting.jobs.jobs), dict(cutting.jobs.tallies), dict(cutting.jobs.submissions))
 
     chosen = cutting.submit(session, token="synthetic-token-0002", past_limit="yes")

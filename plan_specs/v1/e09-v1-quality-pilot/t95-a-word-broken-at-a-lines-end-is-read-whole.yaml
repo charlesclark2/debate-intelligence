@@ -91,7 +91,7 @@ spec:
         No golden snapshot is remade without the PM's word, and the requests that changed are
         listed by id.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

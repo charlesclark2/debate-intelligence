@@ -20,6 +20,9 @@ anything unexpected is `INTERNAL_ERROR`. Its log line names the exception's type
 never its message, which can quote the article or the sentence. The `cut-finished` audit record follows,
 with the cost or the fact that it is unknown; one that cannot be written changes nothing already settled.
 
+**An article with no text to cut** has one log line (`v1-e42-t05`): the job's id, the access status and the
+HTTP status. It names no host, link or title and gives no reason in words. An article that was cut has none.
+
 **A gap in the cite** (`v1-e42-t26`, the coach's decision of 2026-12-28). A verified card always wins. When
 none verified, the job gives the first card that failed for its cite and nothing else, by its reason codes,
 and whose cite lacks only an author, a title, a publication or a date. What nobody could confirm is taken
@@ -94,7 +97,7 @@ from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.tub import AuditSink
 from debate_core.application.query_expansion import UnknownExpansionChoice
 from debate_core.application.tub.audit import AuditAction, AuditRecord
-from debate_core.domain import SearchStatus, Ulid
+from debate_core.domain import AccessStatus, SearchStatus, Ulid
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.format_profile import ResolvedFormatProfile
 from debate_core.evidence.underline_share import card_underlines_every_word
@@ -333,6 +336,7 @@ class _Attempt:
             started_at=self._started_at,
             clock=self._ports.clock,
             report=self._report,
+            gave_no_text=self._gave_no_text,
             cutting_is_on=self._cutting_is_on,
             model_ended_it=lambda: self._ended_by() is not None,
         )
@@ -458,6 +462,15 @@ class _Attempt:
             )
         except StoreError as problem:
             logger.warning("cut job %s: stage not written: %s", self._job.job_id, error_code_of(problem))
+
+    def _gave_no_text(self, status: AccessStatus, http_status: int | None) -> None:
+        # `scripts/web_cut_dev_journey.py` counts these words, and the journey's runbook looks for them.
+        logger.info(
+            "cut job %s: an article gave no text to cut: %s, HTTP %s",
+            self._job.job_id,
+            status.value,
+            http_status or "none",
+        )
 
 
 _LINK_REFUSALS: Final = frozenset({"non_public_address", "unsupported_scheme"})

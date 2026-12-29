@@ -256,6 +256,7 @@ def test_a_card_row_holds_ids_counts_and_scores_only() -> None:
         "need_alignment",
         "counts",
         "scores",
+        "selection_before_markup",
         "calls",
         "repairs",
         "input_tokens",

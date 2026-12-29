@@ -6,7 +6,8 @@ The pipeline is the CLI's, unchanged. What a web job adds sits on two of its por
 * :class:`WatchedArticles` is the port that reads an article. It starts none after minute 8
   (:data:`ARTICLE_DEADLINE`), fetches at most :data:`MAX_ARTICLES_FETCHED` and lets at most
   :data:`MAX_ARTICLES_CUT` be cut (PM ruling, 2026-12-22, Q2). Before each it looks at the coach's switch,
-  and starts none once cutting is off (`v1-e42-t03`).
+  and starts none once cutting is off (`v1-e42-t03`). It says of each one that gave no text to cut what its
+  access status was (`v1-e42-t05`).
 * :class:`WatchedModel` is the model router. A call starts only with :data:`MINIMUM_CALL_TIME` left
   before minute 14 (:data:`MODEL_DEADLINE`), and is cut off then if it is still running (Q3). It is the
   outermost router, so a repair call follows the same rule as a first one.
@@ -57,6 +58,7 @@ from debate_core.application.errors import (
 )
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.settings import ConfigurationError
+from debate_core.domain import AccessStatus
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
@@ -78,6 +80,7 @@ __all__ = [
     "ArticleLimitReached",
     "CutTookTooLong",
     "CuttingTurnedOff",
+    "GaveNoText",
     "ModelEndedTheCut",
     "ReportStage",
     "RequestDeclined",
@@ -101,6 +104,10 @@ MAX_ARTICLES_FETCHED: Final = 10
 
 type ReportStage = Callable[[CutStage], Awaitable[None]]
 """Says what the job is doing now."""
+
+type GaveNoText = Callable[[AccessStatus, int | None], None]
+"""Is told the access status and the HTTP status, None when no page answered, of an article with no text to
+cut."""
 
 _NOT_BILLED: Final = (
     BudgetExceededError,
@@ -171,6 +178,7 @@ class WatchedArticles:
         started_at: datetime,
         clock: Callable[[], datetime],
         report: ReportStage,
+        gave_no_text: GaveNoText,
         cutting_is_on: Callable[[], Awaitable[bool]],
         model_ended_it: Callable[[], bool] = lambda: False,
     ) -> None:
@@ -179,6 +187,7 @@ class WatchedArticles:
         self._started_at = started_at
         self._clock = clock
         self._report = report
+        self._gave_no_text = gave_no_text
         self._cutting_is_on = cutting_is_on
         self._model_ended_it = model_ended_it
         self.fetched = 0
@@ -209,7 +218,11 @@ class WatchedArticles:
                 report = await self._fetching.retrieve(url)
         except TimeoutError:
             self.out_of_time = True
+            self._gave_no_text(AccessStatus.UNKNOWN, None)
             raise CutTookTooLong from None
+        if report.snapshot is None:
+            answered = report.evidence.status_code if report.evidence is not None else None
+            self._gave_no_text(report.access_status, answered)
         self.last_fetch_error = report.evidence.fetch_error if report.evidence is not None else None
         self.last_article_in_pdf = report.evidence is not None and report.evidence.article_in_pdf
         return report

@@ -24,8 +24,9 @@ cite, in the place of each part nobody could confirm. Its page begins by saying 
 finished. Where the two buttons would be it has the form for those parts (:mod:`debate_api.cite_form`), and
 both addresses refuse until each one is answered. Then the page, the copy and the file have the same cite,
 which says what was added by hand, and so does the table of the article. A student's joined card has the
-mark and no form. The list says how the cite stands. The value the site could not confirm is on no page, and
-no page says there was one.
+mark and no form. The list says how the cite stands, and "you added part of the cite" only when something
+was typed in (`v1-e42-t05`, the coach's words of the same day). The value the site could not confirm is on no
+page, and no page says there was one.
 
 Both pages say that the coach can see the cut, the form above itself every time (`v1-e42-t23`, the coach's
 words of 2026-12-27). To a coach they say instead that the site shows these cuts only to them (`v1-e42-t26`),
@@ -156,9 +157,7 @@ def cut_form(request: Request) -> HTMLResponse:
             RecentCut(
                 f"/cut/{cut.job_id}",
                 cut.sentence,
-                _CITE_ADDED_TO
-                if cut.cite_gaps and not cut.unanswered_gaps
-                else state_words(cut.state, cut.unanswered_gaps),
+                _CITE_ADDED_TO if cut.cite_added_to else state_words(cut.state, cut.unanswered_gaps),
                 asked_at(cut.created_at),
             )
             for cut in desk.recent

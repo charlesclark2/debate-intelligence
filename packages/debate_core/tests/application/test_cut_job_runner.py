@@ -123,6 +123,7 @@ class Refused:
     status: AccessStatus = AccessStatus.PAYWALLED
     fetch_error: str | None = None
     in_pdf: bool = False
+    http: int | None = None
 
 
 class FailingFor:
@@ -324,8 +325,10 @@ class Stage:
         if isinstance(page, Refused):
             return FetchReport.model_construct(
                 access_status=page.status,
-                reason="refused",
-                evidence=AccessEvidence(fetch_error=page.fetch_error, article_in_pdf=page.in_pdf),
+                reason=f"{url} refused",
+                evidence=AccessEvidence(
+                    status_code=page.http, fetch_error=page.fetch_error, article_in_pdf=page.in_pdf
+                ),
                 fetched=True,
                 snapshot=None,
             )
@@ -1161,6 +1164,34 @@ async def test_no_cut_job_log_line_or_audit_record_holds_the_sentence_the_link_t
         "another query",
     ):
         assert words not in said
+
+
+async def test_a_cut_job_logs_the_status_of_each_article_that_gave_no_text_and_of_no_other(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The whole of each line: its job, the access status and the HTTP status, and nothing of the page. The
+    dev journey's record counts these words (`scripts/web_cut_dev_journey.py`)."""
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+    stage = Stage(
+        {
+            "refused": Refused(AccessStatus.BLOCKED, http=403),
+            "wall": Refused(AccessStatus.PAYWALLED, http=200),
+            "gone": Refused(AccessStatus.NOT_FOUND, http=404),
+            "rules": Refused(AccessStatus.ROBOTS_DISALLOWED, "robots_disallowed"),
+            "news": VERIFYING,
+            "never-asked": Refused(),
+        }
+    )
+
+    assert (await stage.run()).state is CutState.DONE
+
+    said = [line.getMessage() for line in caplog.records if "no text" in line.getMessage()]
+    assert said == [
+        f"cut job {JOB_ID}: an article gave no text to cut: BLOCKED, HTTP 403",
+        f"cut job {JOB_ID}: an article gave no text to cut: PAYWALLED, HTTP 200",
+        f"cut job {JOB_ID}: an article gave no text to cut: NOT_FOUND, HTTP 404",
+        f"cut job {JOB_ID}: an article gave no text to cut: ROBOTS_DISALLOWED, HTTP none",
+    ]
 
 
 def _with_topic(topic: str) -> CutJob:

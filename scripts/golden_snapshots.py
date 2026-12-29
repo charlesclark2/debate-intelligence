@@ -117,6 +117,7 @@ from debate_core.integrations.local import (
 
 __all__ = [
     "ACCESS_STATUSES_DROPPED",
+    "APPROVED_GAPS_KEY",
     "DEFAULT_SNAPSHOT_FOLDER",
     "EXPECTED_FORMAT",
     "HAND_COPIED_LINKS",
@@ -766,6 +767,10 @@ def reproduces_through_breaks(
 #: known: the platform cut it and the coach kept it (the coach's ruling of 2026-12-22).
 SELECTION_ORIGINS: Final = frozenset({"tool-cut"})
 
+#: The gaps of the article's own text the coach approved, one by one (v1-e09-t69): each one's place, size
+#: and date, never its text. Only a case with such a gap has the key.
+APPROVED_GAPS_KEY: Final = "approved_gaps"
+
 _CASE_KEYS: Final = frozenset(
     {
         "case_id",
@@ -782,8 +787,26 @@ _CASE_KEYS: Final = frozenset(
         "parser_version",
         "imported_on",
         "snapshot",
+        APPROVED_GAPS_KEY,
     }
 )
+_APPROVAL_KEYS: Final = frozenset({"start", "characters", "approved_on"})
+
+
+def _approval_problems(approvals: Any) -> list[str]:
+    if not isinstance(approvals, list) or not approvals:
+        return ["approved_gaps is not a non-empty list"]
+    for one in approvals:
+        if not (
+            isinstance(one, dict)
+            and set(one) == _APPROVAL_KEYS
+            and _is_offset(one["start"])
+            and _is_offset(one["characters"])
+            and isinstance(one["approved_on"], str)
+            and _ISO_DATE.fullmatch(one["approved_on"])
+        ):
+            return ["an approved gap is not {start, characters, approved_on}"]
+    return []
 
 
 def case_structure_problems(case: Mapping[str, Any], folder_name: str, *, kritik: bool = False) -> list[str]:
@@ -801,6 +824,8 @@ def case_structure_problems(case: Mapping[str, Any], folder_name: str, *, kritik
         problems.append(f"unexpected keys: {', '.join(extra)}")
     if "selection_origin" in case and case["selection_origin"] not in SELECTION_ORIGINS:
         problems.append("selection_origin is not a known origin")
+    if APPROVED_GAPS_KEY in case:
+        problems += _approval_problems(case[APPROVED_GAPS_KEY])
     snapshot = case.get("snapshot")
     if not isinstance(snapshot, dict):
         return [*problems, "no snapshot record"]

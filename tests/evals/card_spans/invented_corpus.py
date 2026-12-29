@@ -111,6 +111,9 @@ class InventedCard:
     repair_markup: bool = False
     """The first markup answered is one the guard refuses, and the repair answers `markup_answer`
     (v1-e09-t23): a `model.repair` call that carries card.markup's answer schema."""
+    refuse_markup: bool = False
+    """The markup answered and its repair are both ones the guard refuses, so the card is cut and has no marks
+    (v1-e09-t38)."""
 
     @property
     def text(self) -> str:
@@ -445,8 +448,10 @@ def _record(
         answers = [
             *([card.refused_select_answer()] if card.repair_selection else []),
             card.select_answer(),
-            *([card.refused_markup_answer(versions[1])] if card.repair_markup else []),
-            card.markup_answer(versions[1]),
+            *([card.refused_markup_answer(versions[1])] if card.repair_markup or card.refuse_markup else []),
+            card.refused_markup_answer(versions[1])
+            if card.refuse_markup
+            else card.markup_answer(versions[1]),
         ]
         reprompt = card.reprompt_answer()
         if reprompt is not None:
@@ -466,7 +471,11 @@ def _record(
         selected = run(selector.select(loaded, card.need, given))
     except ModelOutputError:
         return
-    run(selector.mark_up(loaded, selected, card.need))
+    try:
+        run(selector.mark_up(loaded, selected, card.need))
+    except ModelOutputError:
+        if not card.refuse_markup:
+            raise
 
 
 def write_class_routing(folder: Path) -> Path:

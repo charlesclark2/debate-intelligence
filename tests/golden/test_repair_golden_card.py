@@ -29,6 +29,7 @@ from tests.golden.snapshot_world import (  # noqa: E402
     World,
     build_world,
     card,
+    coach_approves_gaps,
     envelope,
     tree,
 )
@@ -63,7 +64,9 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captur
 
 
 def _label(world: World) -> int:
-    return label.main(["--snapshots", str(world.snapshots), "--fixtures", str(world.fixtures)])
+    return label.main(
+        ["--snapshots", str(world.snapshots), "--fixtures", str(world.fixtures)], approve=coach_approves_gaps
+    )
 
 
 def _expected(world: World, case_id: str = "ld-001") -> dict[str, Any]:
@@ -91,7 +94,8 @@ def _repair(world: World, *repairs: dict[str, Any], execute: bool = True) -> int
             "--fixtures",
             str(world.fixtures),
             *(["--execute"] if execute else []),
-        ]
+        ],
+        approve=coach_approves_gaps,
     )
 
 

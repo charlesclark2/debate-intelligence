@@ -123,9 +123,8 @@ class DocumentWords:
         """How often the document has a word of each form, and each two neighbors of a longer compound."""
         counts: Counter[str] = Counter()
         for word, count in (self._text + self._left_out).items():
-            parts = word.split("-")
-            pairs = {f"{one}-{next_one}" for one, next_one in pairwise(parts)} if len(parts) > 2 else set()
-            for form in {form for one in (word, *pairs) for form in _forms_of(one)}:
+            neighbors = [f"{one}-{next_one}" for one, next_one in pairwise(word.split("-"))]
+            for form in {form for one in (word, *neighbors) for form in _forms_of(one)}:
                 counts[form] += count
         return counts
 

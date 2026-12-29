@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 95 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 90 | 60 | 439 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 90 | 61 | 439 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 67 | 206 |
@@ -427,7 +427,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [A landscape report says in one line what each position argues](plan_specs/v1/e32-argument-landscape/t69-a-report-says-what-each-position-argues.yaml) `v1-e32-t69-a-report-says-what-each-position-argues` | Succeeded | 2 | 2.0 |
 | [A model writes a short summary of what teams argue on each position, and the coach judges it before any debater sees one](plan_specs/v1/e32-argument-landscape/t70-a-written-summary-of-each-position.yaml) `v1-e32-t70-a-written-summary-of-each-position` | Pending | 5 | 8.0 |
 | [A position's page in the school view is split before it passes the page budget, with every team kept](plan_specs/v1/e32-argument-landscape/t71-position-pages-stay-inside-the-page-budget.yaml) `v1-e32-t71-position-pages-stay-inside-the-page-budget` | InProgress | 2 | 4.0 |
-| [One command copies dev's finished landscape report to prod, after checking that it was accepted](plan_specs/v1/e32-argument-landscape/t72-devs-finished-landscape-report-is-copied-to-prod.yaml) `v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod` | Pending | 2 | 4.0 |
+| [One command copies dev's finished landscape report to prod, after checking that it was accepted](plan_specs/v1/e32-argument-landscape/t72-devs-finished-landscape-report-is-copied-to-prod.yaml) `v1-e32-t72-devs-finished-landscape-report-is-copied-to-prod` | InProgress | 2 | 4.0 |
 
 #### [E33 — Evidence File Builder](plan_specs/v1/e33-file-builder/epic.yaml)
 
@@ -654,7 +654,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The promotion gate refuses a report without the long explanation rule, and a card type with no held-out case](plan_specs/v1/e09-v1-quality-pilot/t65-the-gate-refuses-a-report-made-without-the-explanation-rule.yaml) `v1-e09-t65-the-gate-refuses-a-report-made-without-the-explanation-rule` | Succeeded | 2 | 2.0 |
 | [No golden card's cite carries a cutter's mark, and the importer knows the forms it missed](plan_specs/v1/e09-v1-quality-pilot/t66-no-golden-cite-carries-a-cutters-mark.yaml) `v1-e09-t66-no-golden-cite-carries-a-cutters-mark` | Succeeded | 1 | 1.0 |
 | [Prod's baseline and event floors move to version 3 of the golden set](plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml) `v1-e09-t67-prods-baseline-on-golden-set-version-3` | Succeeded | 2 | 2.0 |
-| [Prod asks again about a card that comes back with every word underlined](plan_specs/v1/e09-v1-quality-pilot/t68-prod-asks-again-about-a-card-with-every-word-underlined.yaml) `v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined` | Pending | 2 | 3.0 |
+| [Prod asks again about a card that comes back with every word underlined](plan_specs/v1/e09-v1-quality-pilot/t68-prod-asks-again-about-a-card-with-every-word-underlined.yaml) `v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined` | Succeeded | 2 | 3.0 |
 | [The golden importer shows every gap in a card, and refuses one that leaves out the article's own text](plan_specs/v1/e09-v1-quality-pilot/t69-a-golden-cards-gaps-are-seen-before-it-is-a-case.yaml) `v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case` | Pending | 1 | 4.0 |
 | [A page with no article text is refused before a model is asked, and an answer that does not support the need is no card](plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml) `v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked` | InProgress | 2 | 6.0 |
 | [A name from a menu, a list or a credit elsewhere on the page is never the cite's verified author](plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml) `v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author` | Succeeded | 1 | 5.0 |

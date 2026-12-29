@@ -63,6 +63,7 @@ from debate_core.application.federated_search import FederatedSearchService, Sea
 from debate_core.application.federated_search_articles import ArticleMatchingStage
 from debate_core.application.federated_search_types import StagesInOrder
 from debate_core.application.ports.card_edit_log import CardEditEntry
+from debate_core.application.ports.cite_pages import CitePages
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.query_expansion import (
     ARGUMENT_TAXONOMY_PATH,
@@ -77,6 +78,7 @@ from debate_core.domain.model_contracts import ModelProvider
 from debate_core.evidence.docx_renderer import render_cards_docx
 from debate_core.evidence.format_profile import load_format_profiles
 from debate_core.integrations.bedrock import bedrock_router_factory
+from debate_core.integrations.cite_pages import CITE_PAGES_DIRECTORY, FileCitePages
 from debate_core.integrations.claude_platform import (
     claude_http_client,
     claude_key_answer,
@@ -235,7 +237,10 @@ class CutWorker:
 
     @asynccontextmanager
     async def open_pipeline(
-        self, *, watch: Callable[[ModelRouter], ModelRouter]
+        self,
+        *,
+        watch: Callable[[ModelRouter], ModelRouter],
+        watch_pages: Callable[[CitePages], CitePages],
     ) -> AsyncGenerator[CutPipeline]:
         """The services one claimed job runs with, over a directory of its own."""
         anthropic = await asyncio.to_thread(self._anthropic_key) if self._calls_anthropic else None
@@ -249,12 +254,16 @@ class CutWorker:
                 anthropic_api_key=anthropic,
             )
             with SqliteDatabase.open(settings.storage.data_dir) as database:
-                async with self._composed(settings, database, watch) as pipeline:
+                async with self._composed(settings, database, watch, watch_pages) as pipeline:
                     yield pipeline
 
     @asynccontextmanager
     async def _composed(
-        self, settings: Settings, database: SqliteDatabase, watch: Callable[[ModelRouter], ModelRouter]
+        self,
+        settings: Settings,
+        database: SqliteDatabase,
+        watch: Callable[[ModelRouter], ModelRouter],
+        watch_pages: Callable[[CitePages], CitePages],
     ) -> AsyncGenerator[CutPipeline]:
         root = self._configuration.files_root
         clock, ids = _Clock(self._seams.clock), _Ids()
@@ -338,6 +347,10 @@ class CutWorker:
                         edit_log=_NoCardEdits(),
                         doi_metadata=dois,
                         page_metadata=PageMetadata(),
+                        # What `cut` gives its own, so an arXiv paper's cite is the same (`v1-e42-t33`).
+                        cite_pages=watch_pages(
+                            FileCitePages(settings.storage.data_dir / CITE_PAGES_DIRECTORY, fetcher=fetcher)
+                        ),
                     ),
                     verifier=EvidenceVerifier(articles=articles, snapshots=snapshots, clock=clock),
                     cards=SqliteCardRepository(database),

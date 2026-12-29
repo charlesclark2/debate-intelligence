@@ -65,10 +65,10 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 116 | 95 | 434 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 94 | 68 | 463 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 95 | 68 | 469 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
-| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 67 | 206 |
+| [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 103 | 67 | 212 |
 | [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 34 | 12 | 196 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 11 | 0 | 66 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
@@ -351,7 +351,7 @@ Weekly argument-landscape reports show which positions are being read and with w
 | [An installed build reads the Anthropic API key from the user's own settings, so it runs outside the checkout](plan_specs/v1/e05-model-router/t25-anthropic-key-from-the-per-user-settings.yaml) `v1-e05-t25-anthropic-key-from-the-per-user-settings` | Succeeded | 1 | 2.0 |
 | [The card calls can use the providers' prompt cache, and every cached token is counted at its price](plan_specs/v1/e05-model-router/t26-card-calls-can-use-the-prompt-cache.yaml) `v1-e05-t26-card-calls-can-use-the-prompt-cache` | Pending | 1 | 6.0 |
 | [The platform plans to spend at most $400 a month in all, and one report shows the month so far against it](plan_specs/v1/e05-model-router/t27-the-platform-spends-at-most-400-dollars-a-month.yaml) `v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month` | Succeeded | 3 | 8.0 |
-| [Dev's models get $239 a month, so that web cuts' worst case stays inside the $400](plan_specs/v1/e05-model-router/t28-dev-gives-up-11-dollars-so-the-month-stays-within-400.yaml) `v1-e05-t28-dev-gives-up-11-dollars-so-the-month-stays-within-400` | Pending | 1 | 6.0 |
+| [Dev's models get $239 a month, so that web cuts' worst case stays inside the $400](plan_specs/v1/e05-model-router/t28-dev-gives-up-11-dollars-so-the-month-stays-within-400.yaml) `v1-e05-t28-dev-gives-up-11-dollars-so-the-month-stays-within-400` | InProgress | 1 | 6.0 |
 
 #### [E32 — Argument Landscape Reports](plan_specs/v1/e32-argument-landscape/epic.yaml)
 
@@ -608,7 +608,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The model names sentences and words by id, not character offsets](plan_specs/v1/e09-v1-quality-pilot/t18-spans-by-sentence-and-word-ids.yaml) `v1-e09-t18-spans-by-sentence-and-word-ids` | Succeeded | 2 | 8.0 |
 | [Card prompts carry a few worked examples, chosen by similarity to the need](plan_specs/v1/e09-v1-quality-pilot/t19-few-shot-examples-for-select-and-markup.yaml) `v1-e09-t19-few-shot-examples-for-select-and-markup` | Succeeded | 4 | 6.0 |
 | [Cite accuracy is measured, dates come from htmldate, and quals are written from the author's bio](plan_specs/v1/e09-v1-quality-pilot/t20-cite-accuracy-measured-and-quals-written.yaml) `v1-e09-t20-cite-accuracy-measured-and-quals-written` | Succeeded | 1 | 6.0 |
-| [Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric](plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml) `v1-e09-t21-extraction-keeps-the-whole-argument` | Pending | 3 | 6.0 |
+| [Extraction favours recall and marks headings, captions and quotes, measured by the extraction-miss metric](plan_specs/v1/e09-v1-quality-pilot/t21-extraction-keeps-the-whole-argument.yaml) `v1-e09-t21-extraction-keeps-the-whole-argument` | InProgress | 3 | 6.0 |
 | [A cutter's mark written as a bare word or initials after a cite's closing bracket is scrubbed from the golden cards](plan_specs/v1/e09-v1-quality-pilot/t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed.yaml) `v1-e09-t22-a-cutters-mark-after-the-cites-bracket-is-scrubbed` | Succeeded | 1 | 3.0 |
 | [The committed-reports pin compares the markup answer schema a repair carries, and the reports it then marks are replayed or re-recorded](plan_specs/v1/e09-v1-quality-pilot/t23-committed-reports-pin-compares-the-markup-answer-schema.yaml) `v1-e09-t23-committed-reports-pin-compares-the-markup-answer-schema` | Succeeded | 2 | 3.0 |
 | [Kritik guidance is tested once five kritik golden cards are in](plan_specs/v1/e09-v1-quality-pilot/t24-kritik-guidance-tested-once-five-kritik-cards-are-in.yaml) `v1-e09-t24-kritik-guidance-tested-once-five-kritik-cards-are-in` | Succeeded | 1 | 6.0 |
@@ -682,6 +682,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A byline with a role, a day or the site's name after the name is read as its writer, and never as a longer name](plan_specs/v1/e09-v1-quality-pilot/t92-words-after-the-name-in-a-byline-are-never-part-of-it.yaml) `v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it` | Succeeded | 1 | 6.0 |
 | [An article whose words run together is read with its spaces, or is refused with a reason](plan_specs/v1/e09-v1-quality-pilot/t93-an-article-whose-words-run-together-is-read-with-its-spaces.yaml) `v1-e09-t93-an-article-whose-words-run-together-is-read-with-its-spaces` | Pending | 1 | 6.0 |
 | [A byline that names only a place or a subject and a role credits nobody, and hides no real writer](plan_specs/v1/e09-v1-quality-pilot/t94-a-place-or-a-subject-before-a-role-is-never-an-author.yaml) `v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author` | Pending | 1 | 6.0 |
+| [A word that a PDF breaks at the end of a line is read whole](plan_specs/v1/e09-v1-quality-pilot/t95-a-word-broken-at-a-lines-end-is-read-whole.yaml) `v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole` | Pending | 1 | 6.0 |
 
 
 ### v1.6 — Public team website
@@ -907,6 +908,7 @@ The weekly caselist run (pull, import, publish, parse, search index) runs in the
 | [The installed command line runs the library versions the repository tested](plan_specs/v1/e41-delivery-tooling-upkeep/t43-the-installed-build-runs-the-tested-libraries.yaml) `v1-e41-t43-the-installed-build-runs-the-tested-libraries` | InProgress | 2 | 4.0 |
 | [A test run stopped at its time limit still names the tests that failed](plan_specs/v1/e41-delivery-tooling-upkeep/t44-a-stopped-test-run-names-the-tests-that-failed.yaml) `v1-e41-t44-a-stopped-test-run-names-the-tests-that-failed` | Succeeded | 2 | 6.0 |
 | [PDFs are read without split words, by moving one library in the lock](plan_specs/v1/e41-delivery-tooling-upkeep/t45-pdfs-are-read-without-split-words.yaml) `v1-e41-t45-pdfs-are-read-without-split-words` | Succeeded | 1 | 3.0 |
+| [Test runs in two worktrees don't slow each other past the time limit](plan_specs/v1/e41-delivery-tooling-upkeep/t46-test-runs-in-two-worktrees-dont-slow-each-other.yaml) `v1-e41-t46-test-runs-in-two-worktrees-dont-slow-each-other` | Pending | 1 | 6.0 |
 
 
 ### v1.9 — Students cut a card on the tub
@@ -949,7 +951,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The Coach page shows how often debaters use the site](plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml) `v1-e42-t30-the-coach-page-shows-how-the-site-is-used` | Pending | 1 | 6.0 |
 | [A debater can send the coach a feature request, and the coach can post it on GitHub](plan_specs/v1/e42-student-web-card-cutting/t31-a-debater-sends-the-coach-a-feature-request.yaml) `v1-e42-t31-a-debater-sends-the-coach-a-feature-request` | Pending | 1 | 6.0 |
 | [A debater is asked now and then how well the site works for them](plan_specs/v1/e42-student-web-card-cutting/t32-a-debater-is-asked-to-review-the-site.yaml) `v1-e42-t32-a-debater-is-asked-to-review-the-site` | Pending | 1 | 6.0 |
-| [The web reads an arXiv paper's abstract page, as the command line does](plan_specs/v1/e42-student-web-card-cutting/t33-the-web-reads-an-arxiv-papers-abstract-page.yaml) `v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page` | Pending | 2 | 6.0 |
+| [The web reads an arXiv paper's abstract page, as the command line does](plan_specs/v1/e42-student-web-card-cutting/t33-the-web-reads-an-arxiv-papers-abstract-page.yaml) `v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page` | InProgress | 2 | 6.0 |
 | [A cut from a sentence goes on to the next article when one is too long for its limit](plan_specs/v1/e42-student-web-card-cutting/t34-a-sentences-cut-tries-the-next-article-after-one-too-long.yaml) `v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long` | Pending | 1 | 6.0 |
 
 

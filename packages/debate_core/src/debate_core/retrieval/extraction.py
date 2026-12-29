@@ -12,7 +12,8 @@ break; it does not correct, summarize or rewrite. The one place it touches chara
 that ends in a hyphen (:mod:`debate_core.retrieval.pdf_layout`), and every such join is recorded
 here as a :class:`LineJoin`, with what was decided and on what evidence, so that verification
 (E03) and a reviewer can see exactly where the text differs from the printed lines. Every line
-removed as a running header, footer or page number is recorded too, as a :class:`RemovedLine`.
+removed as a running line, a page number, a footnote or a caption is recorded too, as a :class:`RemovedLine`.
+On a web page the mark of a footnote comes out, and each is recorded as a :class:`RemovedNote`.
 
 **A refusal is an exception, never a partial result.** An encrypted PDF, a page that declares
 itself paywalled, a type no extractor reads, a document past the size or page limit: each raises
@@ -30,7 +31,7 @@ from typing import Final, Literal, Protocol, Self
 
 from pydantic import Field, model_validator
 
-from debate_core.domain import DomainModel, NonEmptyText
+from debate_core.domain import DomainModel, LeftOut, LeftOutKind, NonEmptyText
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.fetch_types import FetchResult
 
@@ -44,12 +45,16 @@ __all__ = [
     "ExtractionError",
     "ExtractionQuality",
     "JoinDecision",
+    "LeftOut",
+    "LeftOutKind",
     "LineEndCharacter",
     "LineJoin",
+    "NoteKind",
     "PageEdge",
     "PaywallMarkerFound",
     "RemovalReason",
     "RemovedLine",
+    "RemovedNote",
     "TooManyPages",
     "UnreadableDocument",
     "UnsupportedContentType",
@@ -307,13 +312,19 @@ class RemovalReason(StrEnum):
     """Why a PDF line was left out of the text."""
 
     RUNNING_HEADER = "running_header"
-    """Its exact text is near the top of two or more pages."""
+    """Its text is near the top of two or more pages, the same but for a number that advances with them."""
 
     RUNNING_FOOTER = "running_footer"
-    """Its exact text is near the bottom of two or more pages."""
+    """As above, near the bottom."""
 
     PAGE_NUMBER = "page_number"
     """Its whole text is a page-number form whose number advances with the page."""
+
+    FOOTNOTE = "footnote"
+    """It is of a note at the foot of its page (:mod:`debate_core.retrieval.pdf_footnotes`)."""
+
+    CAPTION = "caption"
+    """It is of a caption at the foot of its page."""
 
 
 class RemovedLine(DomainModel):
@@ -323,6 +334,25 @@ class RemovedLine(DomainModel):
     edge: PageEdge = Field(description="Whether it was near the top or the bottom of the page.")
     reason: RemovalReason = Field(description="Which rule removed it.")
     text: str = Field(description="The line as extracted.")
+
+
+class NoteKind(StrEnum):
+    """What the mark of a note is."""
+
+    NUMBER = "number"
+    LETTER = "letter"
+    """A roman number among them."""
+    SYMBOL = "symbol"
+    LABEL = "label"
+    """Words and a number: "Footnote 105"."""
+
+
+class RemovedNote(DomainModel):
+    """The mark of one note that a web page's text had, and has no more (v1-e09-t21)."""
+
+    kind: NoteKind = Field(description="What the mark was.")
+    paragraph_index: int = Field(ge=0, description="Which paragraph of the ExtractedContent it was in.")
+    offset: int = Field(ge=0, description="Where it stood: after this many characters of that paragraph.")
 
 
 class ArticlePdf(DomainModel):
@@ -362,7 +392,14 @@ class ExtractedContent(DomainModel):
         default=(), description="Every PDF line joined at a hyphen, in reading order; empty for HTML."
     )
     removed_lines: tuple[RemovedLine, ...] = Field(
-        default=(), description="Every PDF line left out as a header, footer or page number; empty for HTML."
+        default=(),
+        description="Every PDF line left out as a running line, page number, footnote or caption.",
+    )
+    left_out: tuple[LeftOut, ...] = Field(
+        default=(), description="The same by page, kind and length, with the lines that may be a footnote."
+    )
+    removed_notes: tuple[RemovedNote, ...] = Field(
+        default=(), description="Every mark of a note left out of a web page's text; empty for a PDF."
     )
     article_pdf: ArticlePdf | None = Field(
         default=None, description="The PDF a web page shows or declares of its article, if it does."
@@ -391,4 +428,11 @@ class ExtractedContent(DomainModel):
                 raise ValueError(f"a line join's offset {join.offset} is past its paragraph's end")
             if join.hyphen_kept and paragraph[join.offset : join.offset + 1] != join.character:
                 raise ValueError(f"a kept join's character is not at offset {join.offset} of its paragraph")
+        for note in self.removed_notes:
+            if note.paragraph_index >= len(self.paragraphs):
+                raise ValueError(
+                    f"a removed note names paragraph {note.paragraph_index}, which does not exist"
+                )
+            if note.offset > len(self.paragraphs[note.paragraph_index]):
+                raise ValueError(f"a removed note's offset {note.offset} is past its paragraph's end")
         return self

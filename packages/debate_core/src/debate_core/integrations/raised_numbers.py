@@ -14,6 +14,7 @@ from enum import Enum, auto
 from typing import Final, Protocol
 
 __all__ = [
+    "LABELS",
     "NUMBER",
     "RAISED_BEFORE",
     "SLASH",
@@ -96,13 +97,13 @@ _MONTHS: Final = (
     r"Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|"
     r"Nov(?:ember)?|Dec(?:ember)?"
 )
-_LABELS: Final = (
+LABELS: Final = (
     r"(?i:fig(?:ure)?s?|tab(?:le)?s?|charts?|sec(?:tion|t)?s?|ch(?:apter|ap)?s?|pages?|pp?(?=\.))|"
     r"Parts?|Articles?|Art|Title|Volume|Vol|Nos?(?=\.)|Equations?|Eqs?|Appendix|App|Annex|Exhibit|Box|Step|Phase|"
     r"Item|Rule|Act|Amendment|Resolution|Proposition"
 )
 _A_DAY_OR_LABEL: Final = re.compile(
-    rf"(?:\b(?:{_MONTHS}|{_LABELS})(?:\.\s*|\s+)|\u00a7\s*)[\d.]*\d"
+    rf"(?:\b(?:{_MONTHS}|{LABELS})(?:\.\s*|\s+)|\u00a7\s*)[\d.]*\d"
     r"(?:(?:\s*[,&\u2013-]\s*|\s+(?:and|or|to)\s+)[\d.]*\d)*\Z"
 )
 """The number, or the last of several: "September 11", "Fig. 3.2", "pages 12 and 13"."""

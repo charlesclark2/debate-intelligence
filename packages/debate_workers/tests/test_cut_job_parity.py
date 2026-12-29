@@ -22,8 +22,10 @@ from typer.testing import CliRunner
 
 from debate_cli.app import create_app
 from debate_cli.container import ServiceContainer
+from debate_core.evidence.docx_manifest_part import embedded_manifest_bytes
 from debate_core.integrations import bedrock
 
+from .arxiv_paper import ABSTRACT, PDF_LINK, ROBOTS, arxiv_transport
 from .cut_worker_world import (
     API_DATA_GOV_KEY,
     JOB_ID,
@@ -68,20 +70,11 @@ def give_the_cli_the_workers_settings(monkeypatch: pytest.MonkeyPatch, data_dir:
             monkeypatch.setenv(f"DEBATE_{section.upper()}__{name.upper()}", text)
 
 
-@pytest.mark.parametrize("page", [None, NEWS_PAGE, THINK_TANK_PAGE, JOURNAL_PDF])
-def test_a_cut_job_cuts_the_card_find_cuts(
-    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str | None
+def give_the_cli_the_workers_outside(
+    cut_world: CutWorkerWorld, monkeypatch: pytest.MonkeyPatch, data_dir: Path
 ) -> None:
-    """On every page found together, and on each page found alone: a report, a news page, a PDF with a DOI."""
-    cut_world.providers.only_page = page
-    cut_world.queue()
-    cut_world.run()
-    workers_calls = list(cut_world.bedrock.calls)
-    manifest = cut_world.results.read_manifest(JOB_ID)
-    assert manifest is not None
-    cut_world.bedrock.calls.clear()
-
-    give_the_cli_the_workers_settings(monkeypatch, tmp_path / "data")
+    """The worker's settings, pages, providers and scripted Bedrock, under the CLI's own composition root."""
+    give_the_cli_the_workers_settings(monkeypatch, data_dir)
     monkeypatch.setattr(bedrock, "bedrock_router_factory", cut_world.bedrock.factory)
     build = ServiceContainer.__init__
 
@@ -96,6 +89,22 @@ def test_a_cut_job_cuts_the_card_find_cuts(
         self.override("discovery_transport", httpx.MockTransport(cut_world.providers.handle))
 
     monkeypatch.setattr(ServiceContainer, "__init__", with_seams)
+
+
+@pytest.mark.parametrize("page", [None, NEWS_PAGE, THINK_TANK_PAGE, JOURNAL_PDF])
+def test_a_cut_job_cuts_the_card_find_cuts(
+    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str | None
+) -> None:
+    """On every page found together, and on each page found alone: a report, a news page, a PDF with a DOI."""
+    cut_world.providers.only_page = page
+    cut_world.queue()
+    cut_world.run()
+    workers_calls = list(cut_world.bedrock.calls)
+    manifest = cut_world.results.read_manifest(JOB_ID)
+    assert manifest is not None
+    cut_world.bedrock.calls.clear()
+
+    give_the_cli_the_workers_outside(cut_world, monkeypatch, tmp_path / "data")
     out = tmp_path / "bundle.docx"
     result = CliRunner().invoke(
         create_app(), ["find", SENTENCE, "--topic", TOPIC, "--cards", "1", "--output", str(out)]
@@ -107,3 +116,42 @@ def test_a_cut_job_cuts_the_card_find_cuts(
     cli_card = json.loads(out.with_name("bundle.manifest.json").read_text(encoding="utf-8"))["cards"][0]
     assert workers_card["verification_status"] == "VERIFIED"
     assert comparable(workers_card) == comparable(cli_card)
+
+
+def test_a_cut_job_cites_an_arxiv_pdf_as_the_cut_command_cites_it(
+    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e42-t33`: both read the paper's abstract page, and every field of the two cites is the same."""
+    cut_world.pages = arxiv_transport()
+    cut_world.queue(link=PDF_LINK)
+    job = cut_world.run()
+    workers_requests = list(cut_world.pages.requested)
+    manifest = cut_world.results.read_manifest(JOB_ID)
+    assert manifest is not None
+    cut_world.pages.requested.clear()
+
+    give_the_cli_the_workers_outside(cut_world, monkeypatch, tmp_path / "data")
+    out = tmp_path / "card.docx"
+    result = CliRunner().invoke(create_app(), ["cut", PDF_LINK, "--need", SENTENCE, "--output", str(out)])
+
+    assert result.exit_code == 0, result.output
+    (workers_card,) = json.loads(manifest)["cards"]
+    embedded = embedded_manifest_bytes(out.read_bytes())
+    assert embedded is not None
+    (cli_card,) = json.loads(embedded)["cards"]
+    workers_cite, cli_cite = workers_card["citation"], cli_card["citation"]
+    # When each run fetched the PDF. No other field may differ, `published_at` among them.
+    assert workers_cite.pop("accessed_at") and cli_cite.pop("accessed_at")
+    assert workers_cite == cli_cite
+    stated = {
+        name: (workers_cite[name]["value"], workers_cite[name]["verified"])
+        for name in ("authors", "title", "publication", "published_at")
+    }
+    assert stated == {
+        "authors": (["Mara Quell", "Tobin Asher"], True),
+        "title": ("Counting Tides with Small Models", True),
+        "publication": ("arXiv:2403.98765v2", True),
+        "published_at": ("2024-03-04T00:00:00Z", True),
+    }
+    assert (workers_card["verification_status"], job.cite_gaps) == ("VERIFIED", ())
+    assert workers_requests == cut_world.pages.requested == [ROBOTS, PDF_LINK, ABSTRACT]

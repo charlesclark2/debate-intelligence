@@ -235,6 +235,48 @@
       "title": "DatePrecision",
       "type": "string"
     },
+    "LeftOut": {
+      "additionalProperties": false,
+      "description": "How much of one kind one page of a PDF had, and never its words (v1-e09-t53).",
+      "properties": {
+        "page_number": {
+          "description": "The page's place in the file, from 1.",
+          "minimum": 1,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/LeftOutKind",
+          "description": "What the lines are."
+        },
+        "characters": {
+          "description": "Their length, as the page has them.",
+          "minimum": 1,
+          "title": "Characters",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page_number",
+        "kind",
+        "characters"
+      ],
+      "title": "LeftOut",
+      "type": "object"
+    },
+    "LeftOutKind": {
+      "description": "What some of a PDF's lines are. Values are stable: a snapshot's record holds them.",
+      "enum": [
+        "running_header",
+        "running_footer",
+        "page_number",
+        "footnote",
+        "caption",
+        "may_be_a_footnote"
+      ],
+      "title": "LeftOutKind",
+      "type": "string"
+    },
     "ProvenanceMode": {
       "description": "Where a snapshot's or card's text came from.\n\nThis travels from the snapshot onto every card cut from it, so a reader can always tell\npublisher-retrieved evidence from text a person supplied.",
       "enum": [
@@ -428,6 +470,15 @@
       ],
       "default": null,
       "description": "Cite fields the user stated when they supplied this text (`v1-e06-t12`): the title, authors, publication and date, never verified. Only a USER_SUPPLIED snapshot has them. Left out of the stored record when there are none, so a snapshot stated nothing for is stored as before."
+    },
+    "left_out": {
+      "default": [],
+      "description": "What a PDF's text leaves out, by page, kind and length: running lines, page numbers, footnotes and captions, and beside them the lines that stay and may be a footnote (`v1-e09-t53`). Never a word of them. Left out of the stored record when there is nothing.",
+      "items": {
+        "$ref": "#/$defs/LeftOut"
+      },
+      "title": "Left Out",
+      "type": "array"
     }
   },
   "required": [

@@ -23,6 +23,12 @@ even where the stop with no card would give its count back: the person has a car
 must not compare with the AWS bill. A job the tub said goes to Anthropic reserves all of it there, and its
 end says what was: the sentence's reading stays Bedrock's.
 
+**A cut past the account's own limits** (`v1-e42-t18`). Where :attr:`CutCaps.coach_may_go_past_own` says so,
+the coach may choose one more cut past the cuts a day, the account's dollars a day and the hour's
+submissions. Its reservation leaves out the account's own two conditions and nothing else, so every tally
+still counts it, and the team's day and month refuse it as they refuse any other. It settles as any other
+does.
+
 **Days and months** are America/Chicago's, by the functions the budget guard uses. A job belongs to the day
 and month it was submitted in, whenever it ends.
 
@@ -30,7 +36,8 @@ and month it was submitted in, whenever it ends.
 each environment, is what the command line may spend (`v1-e42-t09`): neither can see the other's ledger, so
 the two are fixed parts of one environment's day and month: $30 and $239 in dev, $10 and $100 in prod.
 
-Money is whole millionths of a dollar throughout. No message holds a dollar figure or what was typed.
+Money is whole millionths of a dollar throughout. No message here holds a dollar figure or what was typed:
+what the coach is told of their own limits is in :mod:`~debate_core.application.cut_jobs.page_words`.
 """
 
 from __future__ import annotations
@@ -64,6 +71,8 @@ __all__ = [
     "WEB_CUT_CAPS",
     "CutCaps",
     "CutRefusal",
+    "OwnLimit",
+    "OwnLimits",
     "Settlement",
     "Tally",
     "day_bounds",
@@ -89,6 +98,14 @@ TALLY_LIFETIME: Final = timedelta(days=400)
 """How long the dollars and counts are kept (ADR-0021 (5))."""
 
 
+class OwnLimit(StrEnum):
+    """A limit of one account's own, which the coach may choose to go past (`v1-e42-t18`)."""
+
+    CUTS_A_DAY = "cuts-a-day"
+    DOLLARS_A_DAY = "dollars-a-day"
+    REQUESTS_AN_HOUR = "requests-an-hour"
+
+
 @dataclass(frozen=True, slots=True)
 class CutCaps:
     """One environment's caps on web cuts."""
@@ -97,6 +114,24 @@ class CutCaps:
     account_day_microusd: int
     team_day_microusd: int
     team_month_microusd: int
+    coach_may_go_past_own: bool = False
+    """Whether the coach may choose one more cut past the account's own limits (`v1-e42-t18`)."""
+
+    def may_go_past(self, role: Role) -> bool:
+        """Whether an account of `role` may choose a cut past its own limits here."""
+        return self.coach_may_go_past_own and role is Role.COACH
+
+    def day_limits_reached(self, spent: Tally) -> tuple[OwnLimit, ...]:
+        """Which of the account's own daily limits would refuse the next cut of one that has `spent` this.
+        None exactly when :meth:`cuts_left` is not 0."""
+        return tuple(
+            limit
+            for limit, is_reached in (
+                (OwnLimit.CUTS_A_DAY, spent.cuts >= self.account_day_cuts),
+                (OwnLimit.DOLLARS_A_DAY, not spent.has_room(self.account_day_microusd)),
+            )
+            if is_reached
+        )
 
     def cuts_left(self, spent: Tally) -> int:
         """How many more cuts an account that has `spent` this today is sure of.
@@ -112,12 +147,13 @@ class CutCaps:
 
 WEB_CUT_CAPS: Final[Mapping[str, CutCaps]] = MappingProxyType(
     {
-        "dev": CutCaps(3, 1_500_000, 2_000_000, 10_000_000),
-        "prod": CutCaps(5, 1_500_000, 3_000_000, 30_000_000),
+        "dev": CutCaps(3, 1_500_000, 2_000_000, 10_000_000, coach_may_go_past_own=True),
+        "prod": CutCaps(5, 1_500_000, 3_000_000, 30_000_000, coach_may_go_past_own=False),
     }
 )
 """ADR-0021 (2)'s table. The team's day and month are the web's share of the environment's: $30 and
-$239 in dev, $10 and $100 in prod (`v1-e05-t28`)."""
+$239 in dev, $10 and $100 in prod (`v1-e05-t28`). Prod's coach may not go past the account's own limits
+(`v1-e42-t18`): each such cut would come out of the $3 a day the students share there."""
 
 
 class CutRefusal(StrEnum):
@@ -145,8 +181,23 @@ _MESSAGES: Final = {
 }
 
 
-def refusal_message(refusal: CutRefusal, now: datetime) -> str:
-    """What the student is told. A time in it is Chicago's."""
+_TO_THE_COACH: Final = {
+    CutRefusal.TEAM_DAY: (
+        "The site's money for cutting cards is used up for today, for everyone. No cut can start until "
+        "tomorrow, yours included."
+    ),
+    CutRefusal.TEAM_MONTH: (
+        "The site's money for cutting cards is used up for this month, for everyone. No cut can start until "
+        "next month, yours included."
+    ),
+}
+"""What the coach is told instead of a sentence that says to ask the coach (`v1-e42-t18`)."""
+
+
+def refusal_message(refusal: CutRefusal, now: datetime, role: Role = Role.STUDENT) -> str:
+    """What an account of `role` is told. A time in it is Chicago's."""
+    if role is Role.COACH and refusal in _TO_THE_COACH:
+        return _TO_THE_COACH[refusal]
     if refusal is not CutRefusal.TOO_MANY_THIS_HOUR:
         return _MESSAGES[refusal]
     again = (submission_hour(now) + timedelta(hours=1)).astimezone(BUDGET_MONTH_ZONE)
@@ -172,8 +223,13 @@ class Tally:
     """How many cuts the AI's safety checks declined (`v1-e42-t14`)."""
     anthropic_microusd: int = 0
     """The part of what is committed that Anthropic bills, which is on no AWS bill (`v1-e42-t14`)."""
+    past_limit: int = 0
+    """How many cuts started past the account's own limit (`v1-e42-t18`). Counted as each starts, and no end
+    gives one back: it did go past, whatever became of it."""
 
-    def reserved(self, until: datetime, sent_to: ModelCompany | None = None) -> Tally:
+    def reserved(
+        self, until: datetime, sent_to: ModelCompany | None = None, *, past_limit: bool = False
+    ) -> Tally:
         return replace(
             self,
             cuts=self.cuts + 1,
@@ -182,6 +238,7 @@ class Tally:
             at_full_price=self.at_full_price + 1,
             held_until=until,
             anthropic_microusd=self.anthropic_microusd + reserved_at_anthropic(sent_to),
+            past_limit=self.past_limit + int(past_limit),
         )
 
     def settled(self, settlement: Settlement) -> Tally:
@@ -198,6 +255,15 @@ class Tally:
     def has_room(self, limit_microusd: int) -> bool:
         """Whether one more whole reservation stays within `limit_microusd`."""
         return self.committed_microusd + RESERVED_MICROUSD <= limit_microusd
+
+
+@dataclass(frozen=True, slots=True)
+class OwnLimits:
+    """How an account that may go past its own limits stands against them (`v1-e42-t18`)."""
+
+    reached: tuple[OwnLimit, ...]
+    today: Tally
+    caps: CutCaps
 
 
 @dataclass(frozen=True, slots=True)

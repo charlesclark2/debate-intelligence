@@ -1,26 +1,38 @@
-"""The coach's reads of every student's cuts: a list, and one cut (`v1-e42-t23`, the coach's decision of
-2026-12-27, ADR-0021 (4) and (5)).
+"""The coach's reads of students' cuts: the debaters, one debater's cuts, and one cut (`v1-e42-t23`,
+`v1-e42-t28`, the coach's decisions of 2026-12-27 and 2026-12-28, ADR-0021 (4) and (5)).
 
 **Who and what.** A coach, and every cut a student asked for in the last 90 days
 (:data:`~debate_core.application.cut_jobs.record.JOB_LIFETIME`), also one the student took off their list. A
 coach's own cut is not one. These methods only read, and the ones that serve a student are
 :class:`~debate_core.application.cut_jobs.service.CutJobService`'s and do not change whom they serve.
 
-**How the list stays fast.** Nothing lists the table. The team's tally of a day names the accounts that asked
-for a cut on it, the owner index gives each one's jobs of that day, and each job is then read. A page is whole
-days, newest first, until it has :data:`CUTS_ON_A_PAGE` cuts, and names the day an older page starts from. So
-it costs one small read for each day it passes, and then only the jobs it shows, however many the 90 days
-hold. It opens no card: one cut's own page does.
+**The debaters.** Each with a cut that is still kept. The cuts asked for are counted from the jobs. The count
+toward the daily limit and the dollars are the tallies `tub cutting usage` reads
+(:mod:`~debate_core.application.cut_jobs.usage`), for the same days of Chicago's, so the two agree. A tally is
+kept longer than a job, so an account with tallies and no job is not listed.
 
-**Recorded first.** Each page of the list, and each cut, is written to the audit log with the coach's account,
-and the job's id where there is one, before it is given. When the record cannot be written, nothing is given:
-:class:`~debate_core.application.tub.access_audit.AccessNotRecorded`. An id with no cut to show is no access.
+**Whose cuts.** A tally names an account by its opaque id. The username is the one the account's newest job
+keeps, None where that job is from before it was kept. Its role is that job's too: an account is made with its
+role, and no command changes it.
+
+**What a page reads.** Nothing lists the table. The list of debaters reads the team's tally of each of the 90
+days, which names that day's accounts. For each account it then makes one query of the owner index, or two
+when it has no cut in the last 30 days, and reads one job and a tally for each of those 30 days it cut on. It
+reads no other job, however many there are. One debater's page makes one query and reads the jobs it shows and
+one more: whole days, newest first, until it has :data:`CUTS_ON_A_PAGE`, and it names the day an older page
+starts from. Neither opens a card: one cut's own page does.
+
+**Recorded first.** The list of debaters, each page of one debater's cuts and each cut is written to the audit
+log with the coach's account before it is given: one debater's page with that account's opaque id, and a cut
+with the job's. When the record cannot be written, nothing is given:
+:class:`~debate_core.application.tub.access_audit.AccessNotRecorded`. An id with nothing to show is no access.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable, Iterator
+import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Final
@@ -41,17 +53,22 @@ from debate_core.application.errors import StoreError
 from debate_core.application.ports.cut_jobs import CoachCutJobs, CoachCutResults
 from debate_core.application.ports.tub import AuditSink
 from debate_core.application.tub.access_audit import AccessNotRecorded
-from debate_core.application.tub.audit import AuditAction, AuditRecord
+from debate_core.application.tub.audit import ACCOUNT_SUBJECT_PATTERN, AuditAction, AuditRecord
 from debate_core.application.tub.identity import Role
 
-__all__ = ["CUTS_ON_A_PAGE", "StudentCut", "StudentCuts", "StudentCutsPage"]
+__all__ = ["COUNTED_DAYS", "CUTS_ON_A_PAGE", "Debater", "StudentCut", "StudentCuts", "StudentCutsPage"]
 
 logger = logging.getLogger(__name__)
 
 CUTS_ON_A_PAGE: Final = 25
-"""How many cuts are enough for one page of the list. The day that reaches it is given whole."""
+"""How many cuts are enough for one page of a debater's. The day that reaches it is given whole."""
+
+COUNTED_DAYS: Final = 30
+"""The days the list of debaters counts, today among them."""
 
 _ONE_DAY: Final = timedelta(days=1)
+
+_ACCOUNT: Final = re.compile(ACCOUNT_SUBJECT_PATTERN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +76,8 @@ class StudentCut:
     """One student's cut as the coach may see it. Its `repr` leaves out who asked and what they typed."""
 
     job_id: str
+    account: str
+    """The student's account, by its opaque id."""
     student: str | None = field(repr=False)
     """The student's username; None on a record from before it was kept."""
     asked_at: datetime
@@ -82,16 +101,40 @@ class StudentCut:
 
 
 @dataclass(frozen=True, slots=True)
+class Debater:
+    """One student with a cut that is still kept, and what they cut in the last :data:`COUNTED_DAYS` days. Its
+    `repr` leaves out who they are."""
+
+    account: str
+    """Their account's opaque id, which is what an address and a record name them by."""
+    username: str | None = field(repr=False)
+    """None when their newest cut is from before it was kept."""
+    cuts: int
+    """The cuts they asked for, whatever became of each."""
+    counted: int
+    """How many of those count toward the daily limit."""
+    cost_microusd: int
+    """What all of them cost, with the whole reservation for one that has not said."""
+    last_cut: datetime
+    """When they asked for their newest cut, which may be from before those days."""
+
+
+@dataclass(frozen=True, slots=True)
 class StudentCutsPage:
-    """One page of the list, newest first."""
+    """One page of one student's cuts, newest first, and never an empty one."""
 
     cuts: tuple[StudentCut, ...]
     before: date | None = None
     """What to ask the next page for: the cuts before this day. None when there are no older ones."""
 
+    @property
+    def student(self) -> str | None:
+        """Whose they are: the username the newest of them that has one keeps."""
+        return next((cut.student for cut in self.cuts if cut.student is not None), None)
+
 
 class StudentCuts:
-    """Gives a coach students' cuts, and records each time."""
+    """Gives a coach the debaters and their cuts, and records each time."""
 
     def __init__(
         self,
@@ -106,23 +149,48 @@ class StudentCuts:
         self._audit = audit
         self._clock = clock
 
-    def page(self, *, subject: str, role: Role, before: date | None = None) -> StudentCutsPage:
-        """The newest cuts, or the newest of those asked for before the day `before`, in Chicago's days."""
+    def debaters(self, *, subject: str, role: Role) -> tuple[Debater, ...]:
+        """Every debater with a cut that is still kept, by username, with their last 30 days."""
         now = self._clock()
-        oldest, day = job_day(now - JOB_LIFETIME), job_day(now)
-        if before is not None:
-            day = min(day, max(before, oldest) - _ONE_DAY)
+        today = job_day(now)
+        first_counted = today - (COUNTED_DAYS - 1) * _ONE_DAY
+        cut_on: dict[str, list[date]] = {}
+        day = job_day(now - JOB_LIFETIME)
+        while day <= today:
+            _, accounts = self._jobs.team_day(day)
+            for account in accounts:
+                counted = cut_on.setdefault(account, [])
+                if day >= first_counted:
+                    counted.append(day)
+            day += _ONE_DAY
+        found = [self._debater(account, days, first_counted, now) for account, days in cut_on.items()]
+        self._record(AuditAction.STUDENT_CUTS_LISTED, subject, role, now)
+        return tuple(sorted((one for one in found if one is not None), key=_by_username))
+
+    def page(
+        self, account: str, *, subject: str, role: Role, before: date | None = None
+    ) -> StudentCutsPage | None:
+        """The newest cuts of the student `account` is, or the newest of those from before the day `before`,
+        in Chicago's days. None, with no record, when there are none to show."""
+        now = self._clock()
+        oldest, tomorrow = now - JOB_LIFETIME, job_day(now) + _ONE_DAY
+        until, _ = day_bounds(tomorrow if before is None else min(before, tomorrow))
+        if _ACCOUNT.fullmatch(account) is None or until <= oldest:
+            return None
         cuts: list[StudentCut] = []
         older: date | None = None
-        while day >= oldest:
-            _, accounts = self._jobs.team_day(day)
-            if accounts and len(cuts) >= CUTS_ON_A_PAGE:
+        for job_id in reversed(self._jobs.jobs_of(account, since=oldest, before=until)):
+            job = self._students(job_id, now)
+            if job is None:
+                continue
+            day = job_day(job.created_at)
+            if len(cuts) >= CUTS_ON_A_PAGE and day != job_day(cuts[-1].asked_at):
                 older = day + _ONE_DAY
                 break
-            asked = [_cut_of(job) for job in self._asked_on(day, accounts, now)]
-            cuts.extend(sorted(asked, key=lambda cut: cut.asked_at, reverse=True))
-            day -= _ONE_DAY
-        self._record(AuditAction.STUDENT_CUTS_LISTED, subject, role, now)
+            cuts.append(_cut_of(job))
+        if not cuts:
+            return None
+        self._record(AuditAction.ONE_STUDENTS_CUTS_LISTED, subject, role, now, account=account)
         return StudentCutsPage(tuple(cuts), older)
 
     def cut(self, job_id: str, *, subject: str, role: Role) -> StudentCut | None:
@@ -137,13 +205,38 @@ class StudentCuts:
         self._record(AuditAction.STUDENT_CUT_VIEWED, subject, role, now, job_id=job_id)
         return cut
 
-    def _asked_on(self, day: date, accounts: Iterable[str], now: datetime) -> Iterator[CutJob]:
-        since, before = day_bounds(day)
-        for account in accounts:
-            for job_id in self._jobs.jobs_of(account, since=since, before=before):
-                job = self._students(job_id, now)
-                if job is not None:
-                    yield job
+    def _debater(
+        self, account: str, cut_on: Iterable[date], first_counted: date, now: datetime
+    ) -> Debater | None:
+        """The student `account` is, from what they cut on the days `cut_on`. None for a coach, and for an
+        account whose cuts are all gone."""
+        counted_from, _ = day_bounds(first_counted)
+        _, until = day_bounds(job_day(now))
+        asked, newest = self._still_there(account, since=counted_from, before=until)
+        if newest is None:
+            _, newest = self._still_there(account, since=now - JOB_LIFETIME, before=counted_from)
+        if newest is None or newest.owner_role is not Role.STUDENT or standing(newest, now) is None:
+            return None
+        tallies = [self._jobs.account_day(account, day) for day in cut_on]
+        return Debater(
+            account=account,
+            username=newest.username,
+            cuts=asked,
+            counted=sum(tally.cuts for tally in tallies),
+            cost_microusd=sum(tally.committed_microusd for tally in tallies),
+            last_cut=newest.created_at,
+        )
+
+    def _still_there(self, account: str, *, since: datetime, before: datetime) -> tuple[int, CutJob | None]:
+        """How many jobs the account asked for between the two, and the newest. The index may name one for a
+        moment after its account was removed: such a job is left out."""
+        job_ids = list(self._jobs.jobs_of(account, since=since, before=before))
+        while job_ids:
+            newest = self._jobs.read(job_ids[-1])
+            if newest is not None:
+                return len(job_ids), newest
+            job_ids.pop()
+        return 0, None
 
     def _students(self, job_id: str, now: datetime) -> CutJob | None:
         """The job as it stands, when a student asked for it and its 90 days are not over."""
@@ -172,9 +265,23 @@ class StudentCuts:
         return replace(cut, card=card)
 
     def _record(
-        self, action: AuditAction, subject: str, role: Role, now: datetime, *, job_id: str | None = None
+        self,
+        action: AuditAction,
+        subject: str,
+        role: Role,
+        now: datetime,
+        *,
+        account: str | None = None,
+        job_id: str | None = None,
     ) -> None:
-        record = AuditRecord(time=now, action=action, actor_role=role, actor_subject=subject, cut_job=job_id)
+        record = AuditRecord(
+            time=now,
+            action=action,
+            actor_role=role,
+            actor_subject=subject,
+            account_subject=account,
+            cut_job=job_id,
+        )
         try:
             self._audit.record(record)
         except StoreError as problem:
@@ -182,9 +289,15 @@ class StudentCuts:
             raise AccessNotRecorded(action) from problem
 
 
+def _by_username(debater: Debater) -> tuple[bool, str, str]:
+    """One with no username recorded comes last."""
+    return debater.username is None, (debater.username or "").casefold(), debater.account
+
+
 def _cut_of(job: CutJob) -> StudentCut:
     return StudentCut(
         job_id=job.job_id,
+        account=job.owner,
         student=job.username,
         asked_at=job.created_at,
         sentence=job.sentence,

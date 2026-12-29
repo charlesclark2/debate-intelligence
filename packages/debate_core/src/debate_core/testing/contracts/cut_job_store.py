@@ -108,6 +108,7 @@ def a_cut_job(
     sent_to: ModelCompany | None = None,
     owner_role: Role = Role.STUDENT,
     username: str | None = "debater.one",
+    past_limit: bool = False,
 ) -> CutJob:
     """A queued job, as the tub writes one."""
     return CutJob(
@@ -121,6 +122,7 @@ def a_cut_job(
         card_type=card_type,
         sent_to=sent_to,
         username=username,
+        past_limit=past_limit,
     )
 
 
@@ -136,6 +138,8 @@ class CutJobStoreContract:
             card_type=next(iter(CardType)),
             sent_to=ModelCompany.ANTHROPIC,
             username=None,
+            owner_role=Role.COACH,
+            past_limit=True,
         )
 
         reserve(store, plain)
@@ -324,6 +328,64 @@ class CutJobStoreContract:
         assert made == CutCreation(refusal)
         assert (store.read(OTHER_JOB_ID) is None) is (refusal is not None)
         assert (store.team_day(DAY) == before) is (refusal is not None)
+
+    @pytest.mark.parametrize(
+        "caps",
+        [replace(ROOMY_CAPS, account_day_cuts=1), replace(ROOMY_CAPS, account_day_microusd=1_499_999)],
+        ids=["account-count", "account-day"],
+    )
+    def test_a_cut_job_past_its_accounts_limit_is_reserved_counted_and_settled_as_any_other(
+        self, store: SwitchedCutJobStore, caps: CutCaps
+    ) -> None:
+        """`v1-e42-t18`. It leaves out the account's own two conditions and nothing else of the write."""
+        self._spent_one(store, UNKNOWN_COST)
+        assert store.create(a_cut_job(OTHER_JOB_ID), caps=caps) == CutCreation(CutRefusal.ACCOUNT_DAY)
+        past = a_cut_job(OTHER_JOB_ID, owner_role=Role.COACH, past_limit=True)
+
+        assert store.create(past, caps=caps) == CutCreation()
+
+        for tally in (store.team_day(DAY)[0], store.account_day(ACCOUNT, DAY)):
+            assert (tally.cuts, tally.past_limit) == (2, 1)
+            assert (tally.committed_microusd, tally.held_microusd) == (1_500_000, RESERVED_MICROUSD)
+        store.claim(OTHER_JOB_ID, claim_id="first", now=CREATED_AT)
+        assert store.finish(past, claim_id="first", end=AT_ITS_LIMIT)
+        for tally in (store.team_day(DAY)[0], store.account_day(ACCOUNT, DAY)):
+            assert (tally.cuts, tally.past_limit) == (1, 1), "the count comes back, and it did go past"
+            assert (tally.committed_microusd, tally.held_microusd) == (750_000 + 123_456, 0)
+
+    @pytest.mark.parametrize(
+        ("caps", "refusal"),
+        [
+            (replace(ROOMY_CAPS, team_day_microusd=1_499_999), CutRefusal.TEAM_DAY),
+            (replace(ROOMY_CAPS, team_month_microusd=1_499_999), CutRefusal.TEAM_MONTH),
+            (ROOMY_CAPS, CutRefusal.ALREADY_RUNNING),
+            (ROOMY_CAPS, CutRefusal.TURNED_OFF),
+        ],
+        ids=["team-day", "team-month", "another-is-running", "cutting-is-off"],
+    )
+    def test_a_cut_job_past_its_accounts_limit_is_refused_by_every_other_rule(
+        self, store: SwitchedCutJobStore, caps: CutCaps, refusal: CutRefusal
+    ) -> None:
+        if refusal is CutRefusal.ALREADY_RUNNING:
+            reserve(store, a_cut_job())
+        else:
+            self._spent_one(store, UNKNOWN_COST)
+        store.turn(on=refusal is not CutRefusal.TURNED_OFF, at=CREATED_AT)
+        before = (store.team_day(DAY), store.account_day(ACCOUNT, DAY))
+        past = a_cut_job(OTHER_JOB_ID, owner_role=Role.COACH, past_limit=True)
+
+        made = store.create(past, caps=replace(caps, account_day_cuts=1))
+
+        assert made.refusal is refusal
+        assert store.read(OTHER_JOB_ID) is None
+        assert (store.team_day(DAY), store.account_day(ACCOUNT, DAY)) == before
+
+    @staticmethod
+    def _spent_one(store: SwitchedCutJobStore, cost: CutCost) -> None:
+        """One ended cut of the account's, at `cost`. It ends as it is asked for, so nothing is running."""
+        job = reserve(store, a_cut_job())
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert store.finish(job, claim_id="first", end=replace(DONE, at=CREATED_AT, cost=cost))
 
     def test_a_cut_job_waits_only_for_dollars_that_may_come_back(self, store: SwitchedCutJobStore) -> None:
         reserve(store, a_cut_job())
@@ -576,6 +638,22 @@ class CutJobStoreContract:
         assert counted == [True] * 6 + [False]
         assert store.count_submission(OTHER_ACCOUNT, last_of_the_hour)
         assert store.count_submission(ACCOUNT, last_of_the_hour + timedelta(seconds=1))
+        assert store.submissions_in_hour(ACCOUNT, last_of_the_hour + timedelta(seconds=1)) == 1
+
+    def test_a_cut_job_asked_for_past_the_hours_six_is_counted_and_a_refused_one_is_not(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        """`v1-e42-t18`."""
+        assert store.submissions_in_hour(ACCOUNT, CREATED_AT) == 0
+        within = [store.count_submission(ACCOUNT, CREATED_AT, past_limit=True) for _ in range(6)]
+        assert not store.count_submission(ACCOUNT, CREATED_AT)
+        assert store.submissions_in_hour(ACCOUNT, CREATED_AT) == 6
+
+        past = [store.count_submission(ACCOUNT, CREATED_AT, past_limit=True) for _ in range(2)]
+
+        assert (within, past) == ([True] * 6, [False] * 2)
+        assert store.submissions_in_hour(ACCOUNT, CREATED_AT) == 8
+        assert not store.count_submission(ACCOUNT, CREATED_AT), "and the choice was for those alone"
 
     # What a student's removal does, and what the lists read (`v1-e42-t23`) ---------------------------
 

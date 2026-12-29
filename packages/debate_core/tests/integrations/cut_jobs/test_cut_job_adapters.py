@@ -254,6 +254,35 @@ def test_two_web_cut_submissions_at_once_reserve_what_is_left_once(
     spent = reserve(dynamodb_store, a_cut_job("e" * 32, owner="an-earlier-student"))
     dynamodb_store.claim(spent.job_id, claim_id="c", now=CREATED_AT)
     dynamodb_store.finish(spent, claim_id="c", end=CutJobEnd(at=CREATED_AT, cost=CutCost(750_000)))
+
+    answers, started = _two_press_cut_at_once(accounts, Role.STUDENT)
+
+    assert refusal in answers
+    assert [answer for answer in answers if answer is not refusal] == started
+    team, _ = dynamodb_store.team_day(DAY)
+    assert (team.cuts, team.committed_microusd) == (2, 1_500_000)
+
+
+def test_two_web_cuts_the_coach_chooses_past_the_limit_at_once_start_one(
+    dynamodb_store: DynamoDbCutJobStore,
+) -> None:
+    """`v1-e42-t18`: $0.80 of the account's $1.50 is spent, and the site's day has room for one more."""
+    spent = reserve(dynamodb_store, a_cut_job("e" * 32, owner_role=Role.COACH))
+    dynamodb_store.claim(spent.job_id, claim_id="c", now=CREATED_AT)
+    dynamodb_store.finish(spent, claim_id="c", end=CutJobEnd(at=CREATED_AT, cost=CutCost(800_000)))
+
+    answers, started = _two_press_cut_at_once((ACCOUNT, ACCOUNT), Role.COACH, past_limit=True)
+
+    assert CutRefusal.ALREADY_RUNNING in answers
+    assert [answer for answer in answers if answer is not CutRefusal.ALREADY_RUNNING] == started
+    team, _ = dynamodb_store.team_day(DAY)
+    assert (team.cuts, team.committed_microusd, team.past_limit) == (2, 1_550_000, 1)
+
+
+def _two_press_cut_at_once(
+    accounts: tuple[str, str], role: Role, *, past_limit: bool = False
+) -> tuple[list[str | CutRefusal], list[str]]:
+    """What each of two submissions in dev was answered, and the jobs a worker was started for."""
     client = cast(Any, AllReserveAtOnce(build_dynamodb_client(region=REGION), 2))
     worker = RecordingCutWorkerStarter()
     service = CutJobService(
@@ -267,21 +296,19 @@ def test_two_web_cut_submissions_at_once_reserve_what_is_left_once(
     )
 
     def press_cut(number: int) -> str | CutRefusal:
-        asked = CutRequest(f"synthetic-token-{number}", "Zephyr winds raise granite costs", "ld-2027")
+        asked = CutRequest(
+            f"synthetic-token-{number}",
+            "Zephyr winds raise granite costs",
+            "ld-2027",
+            past_limit=past_limit,
+        )
         try:
-            return service.submit(
-                asked, subject=accounts[number], username=f"debater.{number}", role=Role.STUDENT
-            )
+            return service.submit(asked, subject=accounts[number], username=f"person.{number}", role=role)
         except CutRefused as refused:
             return refused.refusal
 
-    with ThreadPoolExecutor(2) as students:
-        answers = list(students.map(press_cut, range(2)))
-
-    assert refusal in answers
-    assert [answer for answer in answers if answer is not refusal] == worker.started
-    team, _ = dynamodb_store.team_day(DAY)
-    assert (team.cuts, team.committed_microusd) == (2, 1_500_000)
+    with ThreadPoolExecutor(2) as people:
+        return list(people.map(press_cut, range(2))), worker.started
 
 
 def test_a_claim_sent_again_after_a_lost_answer_finds_itself(dynamodb_store: DynamoDbCutJobStore) -> None:
@@ -580,14 +607,23 @@ def _job_of_before_the_coachs_view(item: Mapping[str, Any]) -> CutJob:
 def test_a_worker_from_before_the_coachs_view_runs_a_cut_job_this_tub_wrote_and_loses_nothing(
     dynamodb_store: DynamoDbCutJobStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    asked = reserve(dynamodb_store, a_cut_job(link="https://example.org/a", sent_to=ModelCompany.AMAZON))
+    asked = reserve(
+        dynamodb_store,
+        a_cut_job(
+            link="https://example.org/a",
+            sent_to=ModelCompany.AMAZON,
+            owner_role=Role.COACH,
+            past_limit=True,
+        ),
+    )
     with monkeypatch.context() as older:
         older.setattr(cut_jobs, "_job_of", _job_of_before_the_coachs_view)
         claimed = dynamodb_store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
         assert claimed is not None
         dynamodb_store.record_stage(JOB_ID, claim_id="first", stage=CutStage.CUTTING)
         assert dynamodb_store.finish(claimed, claim_id="first", end=DONE)
-    assert claimed == replace(asked.claimed("first", CREATED_AT), username=None), "all it knows of"
+    known = replace(asked.claimed("first", CREATED_AT), username=None, past_limit=False)
+    assert claimed == known, "all it knows of"
 
     dynamodb_store.take_off_the_list(JOB_ID, at=DONE.at)
     with monkeypatch.context() as older:
@@ -596,7 +632,8 @@ def test_a_worker_from_before_the_coachs_view_runs_a_cut_job_this_tub_wrote_and_
 
     now = dynamodb_store.read(JOB_ID)
     assert now is not None and (now.username, now.removed_at) == ("debater.one", DONE.at)
-    assert removed == replace(now, username=None, removed_at=None)
+    assert now.past_limit, "nor does that worker's end take it off the record (`v1-e42-t18`)"
+    assert removed == replace(now, username=None, removed_at=None, past_limit=False)
 
 
 def test_a_cut_job_from_before_the_coachs_view_has_no_username_and_was_not_removed(
@@ -844,6 +881,8 @@ def test_what_aws_refuses_a_cut_job_is_a_store_error(failure: Exception, expecte
         lambda: results.read_manifest(JOB_ID),
         jobs.is_on,
         lambda: jobs.count_submission("an-account", CREATED_AT),
+        lambda: jobs.count_submission("an-account", CREATED_AT, past_limit=True),
+        lambda: jobs.submissions_in_hour("an-account", CREATED_AT),
         lambda: jobs.team_day(DAY),
         lambda: jobs.turn(on=True, at=CREATED_AT),
         lambda: jobs.jobs_of(ACCOUNT),

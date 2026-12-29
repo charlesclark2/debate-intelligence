@@ -259,20 +259,31 @@ class DynamoDbCutJobStore:
         item = self._item(_team_day_key(day)) or {}
         return _tally_of(item), frozenset(item.get("accounts", {}).get("SS", ()))
 
-    def count_submission(self, account: str, now: datetime) -> bool:
+    def submissions_in_hour(self, account: str, now: datetime) -> int:
+        item = self._item(_hour_key(account, submission_hour(now))) or {}
+        return int(item["submissions"]["N"]) if "submissions" in item else 0
+
+    def count_submission(self, account: str, now: datetime, *, past_limit: bool = False) -> bool:
         hour = submission_hour(now)
+        key, counted = _hour_key(account, hour), "SET expires_at = :expires ADD submissions :one"
+        values = {":expires": _expiry(hour + timedelta(days=1)), ":one": {"N": "1"}}
         with self._translated("UpdateItem"):
+            if past_limit:
+                answer = self._client.update_item(
+                    TableName=self._table,
+                    Key=key,
+                    UpdateExpression=counted,
+                    ExpressionAttributeValues=values,
+                    ReturnValues="UPDATED_NEW",
+                )
+                return int(answer["Attributes"]["submissions"]["N"]) <= SUBMISSIONS_AN_HOUR
             try:
                 self._client.update_item(
                     TableName=self._table,
-                    Key=_composed(f"RATE#{account}", f"HOUR#{hour:%Y-%m-%dT%H}Z"),
-                    UpdateExpression="SET expires_at = :expires ADD submissions :one",
+                    Key=key,
+                    UpdateExpression=counted,
                     ConditionExpression="attribute_not_exists(submissions) OR submissions < :most",
-                    ExpressionAttributeValues={
-                        ":expires": _expiry(hour + timedelta(days=1)),
-                        ":one": {"N": "1"},
-                        ":most": {"N": str(SUBMISSIONS_AN_HOUR)},
-                    },
+                    ExpressionAttributeValues={**values, ":most": {"N": str(SUBMISSIONS_AN_HOUR)}},
                 )
             except ClientError as refused:
                 if _code(refused) != "ConditionalCheckFailedException":
@@ -304,8 +315,8 @@ class DynamoDbCutJobStore:
                 "Update": self._reserved(
                     _account_day_key(job.owner, job_day(job.created_at)),
                     job,
-                    limit_microusd=caps.account_day_microusd,
-                    most_cuts=caps.account_day_cuts,
+                    limit_microusd=None if job.past_limit else caps.account_day_microusd,
+                    most_cuts=None if job.past_limit else caps.account_day_cuts,
                 )
             },
             {
@@ -369,23 +380,25 @@ class DynamoDbCutJobStore:
         key: Mapping[str, Any],
         job: CutJob,
         *,
-        limit_microusd: int,
+        limit_microusd: int | None,
         most_cuts: int | None = None,
         account: str | None = None,
     ) -> dict[str, Any]:
-        """One tally with `job`'s whole reservation on it, if that stays within its limits."""
+        """One tally with `job`'s whole reservation on it, if that stays within the limits it is given."""
         until = job.created_at + LONGEST_JOB
-        room = "(attribute_not_exists(committed) OR committed <= :room)"
+        room: list[str] = []
         added = "cuts :one, committed :whole, held :whole, at_full_price :one"
         values: dict[str, Any] = {
             ":one": {"N": "1"},
             ":whole": {"N": str(RESERVED_MICROUSD)},
-            ":room": {"N": str(limit_microusd - RESERVED_MICROUSD)},
             ":until": _moment(until),
             ":expires": _expiry(until + TALLY_LIFETIME),
         }
+        if limit_microusd is not None:
+            room.append("(attribute_not_exists(committed) OR committed <= :room)")
+            values[":room"] = {"N": str(limit_microusd - RESERVED_MICROUSD)}
         if most_cuts is not None:
-            room += " AND (attribute_not_exists(cuts) OR cuts < :most)"
+            room.append("(attribute_not_exists(cuts) OR cuts < :most)")
             values[":most"] = {"N": str(most_cuts)}
         if account is not None:
             added += ", accounts :account"
@@ -394,11 +407,13 @@ class DynamoDbCutJobStore:
         if at_anthropic:
             added += ", anthropic :anthropic"
             values[":anthropic"] = {"N": str(at_anthropic)}
+        if job.past_limit:
+            added += ", past_limit :one"
         return {
             "TableName": self._table,
             "Key": key,
             "UpdateExpression": f"SET held_until = :until, expires_at = :expires ADD {added}",
-            "ConditionExpression": room,
+            **({"ConditionExpression": " AND ".join(room)} if room else {}),
             "ExpressionAttributeValues": values,
             "ReturnValuesOnConditionCheckFailure": "ALL_OLD",
         }
@@ -713,6 +728,10 @@ def _place_key(account: str) -> dict[str, Any]:
     return _composed(f"HOLD#{account}", "RUNNING")
 
 
+def _hour_key(account: str, hour: datetime) -> dict[str, Any]:
+    return _composed(f"RATE#{account}", f"HOUR#{hour:%Y-%m-%dT%H}Z")
+
+
 def _account_day_key(account: str, day: date) -> dict[str, Any]:
     return _composed(f"SPEND#ACCOUNT#{account}", f"DAY#{day.isoformat()}")
 
@@ -742,6 +761,7 @@ def _tally_of(item: _Item) -> Tally:
         held_until=(_moment_of(item["held_until"]) if "held_until" in item else None),
         declined=number("declined"),
         anthropic_microusd=number("anthropic"),
+        past_limit=number("past_limit"),
     )
 
 
@@ -779,6 +799,9 @@ def _item_of(job: CutJob) -> dict[str, Any]:
         item["sent_to"] = {"S": job.sent_to.value}
     if job.username is not None:
         item["username"] = {"S": job.username}
+    if job.past_limit:
+        # Only when it is so. An older build reads the attributes it knows by name, and this is not one.
+        item["past_limit"] = {"BOOL": True}
     return item
 
 
@@ -974,6 +997,7 @@ def _job_of(item: _Item) -> CutJob:
         username=text("username"),
         removed_at=moment("removed_at"),
         cite_answers=_answers_of(item, cite_gaps),
+        past_limit="past_limit" in item and bool(item["past_limit"]["BOOL"]),
     )
 
 

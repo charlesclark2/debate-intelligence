@@ -2105,5 +2105,64 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole
+    - id: t96
+      kind: Task
+      name: 'A cut says when numbered notes came off only one page of its PDF'
+      description: >-
+        When numbered notes came out of only one page of a PDF and the card includes that page,
+        the cut says so.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t96-a-cut-says-when-notes-came-off-only-one-page.yaml
+        goalRef: v1-e09-t96-a-cut-says-when-notes-came-off-only-one-page
+      dependsOn:
+      - t53
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t96-a-cut-says-when-notes-came-off-only-one-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t96-a-cut-says-when-notes-came-off-only-one-page
+    - id: t97
+      kind: Task
+      name: 'An outlet comes off a writer''s name in a page''s metadata'
+      description: >-
+        When a page's author tag holds a writer and an outlet, the cite gives the writer alone.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t97-an-outlet-comes-off-a-name-in-the-metadata.yaml
+        goalRef: v1-e09-t97-an-outlet-comes-off-a-name-in-the-metadata
+      dependsOn:
+      - t94
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t97-an-outlet-comes-off-a-name-in-the-metadata reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t97-an-outlet-comes-off-a-name-in-the-metadata
+    - id: t98
+      kind: Task
+      name: 'A word that a PDF breaks across two paragraphs is read whole'
+      description: >-
+        A word that starts at the end of one PDF paragraph and ends in the next is read whole,
+        where the two are one paragraph.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t98-a-word-broken-across-two-paragraphs-is-read-whole.yaml
+        goalRef: v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole
+      dependsOn:
+      - t95
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole
 status:
   phase: Pending

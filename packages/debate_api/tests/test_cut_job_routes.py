@@ -474,6 +474,59 @@ def test_a_web_cut_that_is_refused_says_why_and_a_seventh_in_the_hour_when_to_co
     assert (cutting.jobs.jobs, cutting.starter.calls) == ({}, [])
 
 
+def at_the_days_dollars(cutting: OpenCutting, session: Session) -> None:
+    cutting.end(cutting.submitted(session), failure=CutFailure.NO_VERIFIED_CARD, cost=CutCost(800_000))
+
+
+def test_the_coach_in_dev_is_refused_at_the_limit_and_starts_one_more_web_cut_by_choosing_it(
+    world: Any,
+) -> None:
+    """`v1-e42-t18`. The refusal has what the page needs to offer the choice."""
+    cutting = OpenCutting(world, caps=WEB_CUT_CAPS["dev"])
+    session = cutting.coach()
+    at_the_days_dollars(cutting, session)
+
+    without_it = cutting.submit(session, token="synthetic-token-0002")
+    chosen = cutting.submit(session, token="synthetic-token-0002", past_limit="yes")
+
+    assert without_it.status_code == 409
+    assert without_it.json() == {
+        "message": "You've used today's cuts. You can cut again tomorrow.",
+        "past_limit": "Your $1.50 a day has no room for another cut, which may cost up to $0.75. "
+        "So far today: 1 cut counted and $0.80 spent.",
+    }
+    assert chosen.status_code == 202
+    assert cutting.jobs.jobs[chosen.json()["location"].removeprefix("/cut/")].past_limit
+
+
+@pytest.mark.parametrize("who", ["student-in-dev", "student-in-prod", "coach-in-prod"])
+def test_a_web_cut_past_the_limit_is_answered_as_an_unknown_field_is_to_anyone_who_may_not_choose_it(
+    world: Any, who: str
+) -> None:
+    """As it was before `v1-e42-t18`. A field that names a role changes nothing either."""
+    role, _, environment = who.partition("-in-")
+    cutting = OpenCutting(world, caps=WEB_CUT_CAPS[environment])
+    session = cutting.coach() if role == "coach" else cutting.student("debater.one")
+    at_the_days_dollars(cutting, session)
+    before = (dict(cutting.jobs.jobs), dict(cutting.jobs.tallies), dict(cutting.jobs.submissions))
+
+    chosen = cutting.submit(session, token="synthetic-token-0002", past_limit="yes")
+    unknown = cutting.submit(session, token="synthetic-token-0002", another="yes")
+    as_coach = cutting.submit(session, token="synthetic-token-0002", past_limit="yes", role="coach")
+
+    assert as_answered(chosen) == as_answered(unknown) == as_answered(as_coach)
+    assert (chosen.status_code, chosen.json()) == (400, {"message": "Reload the page and try again."})
+    assert (cutting.jobs.jobs, cutting.jobs.tallies, cutting.jobs.submissions) == before
+
+
+def test_a_web_cut_past_the_limit_from_an_account_not_given_cutting_finds_no_page(world: Any) -> None:
+    cutting = OpenCutting(world, caps=WEB_CUT_CAPS["dev"])
+    session = cutting.student("debater.one", granted=False)
+
+    assert cutting.submit(session, past_limit="yes").status_code == 404
+    assert (cutting.jobs.jobs, cutting.jobs.tallies, cutting.jobs.submissions) == ({}, {}, {})
+
+
 def test_a_web_cut_given_or_taken_away_takes_effect_within_five_minutes(cutting: OpenCutting) -> None:
     cutting.student("debater.one", granted=False)
     groups = cutting.world.login.accounts["debater.one"].groups

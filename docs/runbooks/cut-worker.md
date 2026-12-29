@@ -1,4 +1,4 @@
-<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the 90 days a cut is kept, the Anthropic key and its check, the order of the deploys, which commit is deployed and what it selects with, a trial cut in dev, a made-up student's cut that the coach sees, later deploys and rollback -->
+<!-- docs-index: Standing up the tub's cut worker in dev and then prod: the two applies, the provider keys, the image, the read-back, the coach's cutting permissions, the 90 days a cut is kept, the Anthropic key and its check, the order of the deploys, which commit is deployed and what it selects with, a trial cut in dev, one cut past the coach's own limit, a made-up student's cut that the coach sees, later deploys and rollback -->
 # Runbook: the tub's cut worker
 
 **No step here redeploys the tub's own function, `debate-<env>-tub`.** `dev` carries the search index's
@@ -1374,6 +1374,39 @@ Success looks like one cut in the total, at about $0.10 and never over $0.75, an
 list does not take it out of the figures. A student's card that joins two distant parts of its article is left out of the count, and
 its dollars stay in (`v1-e42-t22`). So the total can show dollars with fewer cuts than were made, or with none.
 
+## The coach goes past their own limit, in dev
+
+`v1-e42-t18`'s ac6, once. The coach makes the day's three cuts and one more past the limit. **Not on a Wednesday.** At ADR-0021's
+planning figure the four cost about $0.40. Do it on a day with no other web cuts in dev: the site's $2 a day stops a cut that would
+start with more than $1.25 already spent or held, and the coach can't go past that.
+
+**1. Deploy dev's tub,** and nothing else: [the tub's own runbook, step
+8](evidence-search.md#step-8--deploy-dev-as-tubdeployer-and-check-it-through-cloudfront). Turn cutting off before it. The worker can
+stay as it is: it reads a job written by the newer tub and leaves the new mark alone. (If a pinned prompt or the web cuts' route also
+changed since the last deploy, follow [the order of the deploys](#the-order-of-the-deploys) instead.) No Terraform apply is needed.
+
+**2. Turn cutting on,** as in [the trial cut](#a-trial-cut-in-dev), step 1.
+
+**3. Make three cuts.** Sign in to `https://tub.dev.wfbdebate.com/cut` as the coach. Cut three cards as in the trial cut's step 2,
+one after the other. A cut that fails before it costs anything gives its count back, so make another. *It shows* no dollar
+figure on the form while cuts are left.
+
+**4. Make one more.** Open the form again. *It shows* `You have reached your limit of 3 cuts a day.` with the day's count and cost, and an
+empty box, *Cut one more card past my limit*. Press *Cut a card* without ticking it: the browser asks for the box, and nothing you typed is
+lost. Tick it and press again. The cut starts. Afterwards open the form once more: the box is empty again.
+
+**5. Turn cutting off, and read the figures.**
+
+**Operator command** (expected runtime seconds)
+Where: `$WT`
+```bash
+cd "$WT"
+uv run debate-research tub cutting off --env dev
+uv run debate-research tub cutting usage --env dev
+```
+Success looks like today's row for the coach's account with `4` under *Cuts* and `1` under *Past limit*. *Cuts* is lower if a cut gave its
+count back, and *Past limit* never is.
+
 ## The coach sees a made-up student's cut, in dev
 
 `v1-e42-t23`'s ac7, once, after [dev's apply](#dev-the-apply). The coach plays a student who doesn't exist, sees the cut as the coach,
@@ -1412,13 +1445,13 @@ uv run debate-research tub cutting off --env dev
 Success looks like `Cutting is off in dev. No new cut starts, and a running one stops before its next article.`
 
 **4. See it as the coach.** In your usual window, signed in as the coach, open **Coach**, then **What debaters cut**. Success looks like
-the cut at the top, with `debater.example` beside it. Open it: the sentence, the link, and the card or why there was none are there,
-and there is no button to copy, download or remove anything.
+`debater.example` in the table, with `1` under *Cuts in the last 30 days*. Choose it: the cut is on that debater's page. Open the cut:
+the sentence, the link, and the card or why there was none are there, and there is no button to copy, download or remove anything.
 
 **5. Remove it as the student.** In the Incognito window, on the cut's page, press *Remove from my list*, then *OK*. Success looks like
 *The cut is off your list.* Then open `https://tub.dev.wfbdebate.com/coach/cuts` in the same window. The student is refused.
 
-**6. See it again as the coach.** Load the list again. Success looks like the same cut, now marked *Removed from the student's list.*,
+**6. See it again as the coach.** Load the debater's page again. Success looks like the same cut, now marked *Removed from the student's list.*,
 and its page still opens.
 
 **7. See that each opening was recorded.** This counts the last hour's records and prints none.
@@ -1426,12 +1459,12 @@ and its page still opens.
 **Operator command** (expected runtime seconds; read-only)
 Where: your Mac, anywhere
 ```bash
-for ACTION in student-cuts-listed student-cut-viewed; do
+for ACTION in student-cuts-listed one-students-cuts-listed student-cut-viewed; do
   echo "${ACTION}: $(aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-audit \
     --start-time "$(( ($(date +%s) - 3600) * 1000 ))" --filter-pattern "\"${ACTION}\"" --query 'length(events)' --output json)"
 done
 ```
-Success looks like a number of at least `2` after each. A new record can take a minute to be found.
+Success looks like a number of at least `1` after `student-cuts-listed`, and at least `2` after each of the others. A new record can take a minute to be found.
 
 **8. Remove the account.**
 
@@ -1441,8 +1474,8 @@ Where: `$WT`, the terminal of step 1
 cd "$WT"
 uv run debate-research tub users remove debater.example --env dev
 ```
-Success looks like `Removed debater.example. Its cuts are deleted. Any open session ends within five minutes.` Load the coach's list once
-more: the cut is gone from it.
+Success looks like `Removed debater.example. Its cuts are deleted. Any open session ends within five minutes.` Load *What debaters
+cut* once more: `debater.example` is gone from it.
 
 ## A new image, later
 

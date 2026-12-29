@@ -46,7 +46,12 @@ __all__ = ["AccessAuditService", "AccessNotRecorded"]
 logger = logging.getLogger(__name__)
 
 _PAGES: Final = frozenset(
-    {AuditAction.LANDSCAPE_VIEWED, AuditAction.STUDENT_CUTS_LISTED, AuditAction.STUDENT_CUT_VIEWED}
+    {
+        AuditAction.LANDSCAPE_VIEWED,
+        AuditAction.STUDENT_CUTS_LISTED,
+        AuditAction.ONE_STUDENTS_CUTS_LISTED,
+        AuditAction.STUDENT_CUT_VIEWED,
+    }
 )
 """The accesses to a page and not to one card."""
 

@@ -27,6 +27,8 @@ class AccountUsage:
     """How many of the cuts count at the whole $0.75: running, dead, or of unknown cost."""
     declined: int = 0
     """How many the AI's safety checks declined (`v1-e42-t14`): never why, or what was asked."""
+    past_limit: int = 0
+    """How many started past the account's own limit, by the coach's choice (`v1-e42-t18`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +41,7 @@ class DayUsage:
     at_full_price: int
     accounts: tuple[AccountUsage, ...]
     declined: int = 0
+    past_limit: int = 0
 
 
 class CutUsageService:
@@ -48,7 +51,7 @@ class CutUsageService:
         self._tallies = tallies
 
     def usage(self, first: date, last: date) -> tuple[DayUsage, ...]:
-        """Each day from `first` to `last` on which a cut counts, oldest first."""
+        """Each day from `first` to `last` on which a cut counts or went past a limit, oldest first."""
         days = (first + timedelta(days=number) for number in range((last - first).days + 1))
         return tuple(used for used in map(self._day, days) if used is not None)
 
@@ -63,9 +66,15 @@ class CutUsageService:
             cost_microusd=team.committed_microusd,
             at_full_price=team.at_full_price,
             declined=team.declined,
+            past_limit=team.past_limit,
             accounts=tuple(
                 AccountUsage(
-                    account, tally.cuts, tally.committed_microusd, tally.at_full_price, tally.declined
+                    account,
+                    tally.cuts,
+                    tally.committed_microusd,
+                    tally.at_full_price,
+                    tally.declined,
+                    tally.past_limit,
                 )
                 for account, tally in tallies
                 if _counts(tally)
@@ -74,4 +83,4 @@ class CutUsageService:
 
 
 def _counts(tally: Tally) -> bool:
-    return tally.cuts > 0 or tally.committed_microusd > 0
+    return tally.cuts > 0 or tally.committed_microusd > 0 or tally.past_limit > 0

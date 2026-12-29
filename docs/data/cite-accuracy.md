@@ -732,7 +732,7 @@ PM's of 2026-12-27. The places and subjects are one list, `_A_BEAT` in `retrieva
 * **In an element marked as the author's, only names are credited.** A role before the name comes off, every full name of a list counts, "Staff" beside a person is nobody, and a name ends at its footnote's star.
 * **A line that may hold a title or a first name** (an editor called Dean) credits nobody. "Judge" and "Ambassador" stay with the full name after them.
 
-**No stored cite changes, of 253 dev sources and 43 cards**, in value, source, mark or quoted text, and no request to `cite.choose` changes, so nothing was recorded. Every score is as above: the golden cards at
+**The first part changed no stored cite, of 253 dev sources and 43 cards**, in value, source, mark or quoted text, and no request to `cite.choose` changes, so nothing was recorded. Every score is as above: the golden cards at
 0.880 and the second set at 0.931, with integrity 0 on both. No phrase of the list is a name on any of the 296 stored pages.
 
 | Pages with two words and a role, of 251, counted before the change | Dev sources | Cards | A person's name | With a different name in the metadata |
@@ -741,5 +741,41 @@ PM's of 2026-12-27. The places and subjects are one list, `_A_BEAT` in `retrieva
 | Such a line with a comma before the role | 1 (`01M7V467TNE55X2336N67A104A`) | 1 (`policy-002`) | 2 | 2. The comma shows a name, so today's rule stays |
 | An element marked as the author's, the role right after the two words | 4 | 0 | 3 | 2, one of them a login |
 
-**One fault stays, because closing it would change a recorded request.** Where an element gives one name whole and holds an agency behind a comma, the agency stays in the confirmed name: `case-08` and
-`01MAGW79456DCVYNRHHV43KC2Z`. The author is right in both.
+**An outlet or an agency behind a writer's name is no part of the name and no second writer** (the second part, by the PM's rulings of 2026-12-29). This holds in a line and in an element marked as the author's. The
+outlets are in the one list `_A_BODY` of `retrieval/person_names.py`: the words a newspaper's name ends with, and whole names where that word is a surname too.
+
+* **An outlet on no list** is still a second confirmed writer when it is shaped like a name and the metadata names nobody. When the metadata names exactly the first person, and only a comma adds the second, both are marked as
+  not confirmed. This takes the confirmed mark off no author of the 253 dev sources and the 43 cards.
+* **A place on no list and a role, in a link,** no longer replaces a different name in the metadata.
+
+| Changed by the second part | Kind of change |
+|---|---|
+| `01MAGW79456DCVYNRHHV43KC2Z` | authors: the agency came off, still confirmed |
+| `case-08` | authors: the agency came off, still confirmed. Its request to `cite.choose` changed and was recorded again, with one call |
+
+Replayed after that with no model, the golden cards score 0.880 and the second set 0.931, as before, with integrity 0 on both. No other request changed.
+
+## A PDF's cover sheet, the DOI on its first page, and its dates (`v1-e09-t88`)
+
+**A PDF's cite can now be confirmed from its own first page.** The rules are the PM's of 2026-12-28, and each is described where it lives: `retrieval/cover_sheet.py`, `retrieval/first_page_doi.py`,
+`retrieval/first_page_dates.py`, `retrieval/file_properties.py` and `application/cover_and_deposit.py`.
+
+* **A repository's cover sheet** confirms a field only when its recommended reference and another of its lines agree on it. What one line alone states is shown, not confirmed.
+* **The one DOI on page 1** confirms the cite through Crossref when the registered title is the page's title and an author's surname is on the page. One in a footnote or a reference list does not count, and there is never a second lookup.
+* **When the cover and Crossref disagree** on a field, it is shown and not confirmed.
+* **The day a file was made is never used.** An address's month or day is used only when page 1 states its year and gives no date of its own.
+* **A file's name is never a title,** and an institution after a slash is no part of an author.
+* **An organization's name keeps its comma** in the full cite, on a web page too.
+
+| The 38 PDFs stored in dev, with no model and no request | Before | After |
+|---|---|---|
+| All four fields confirmed | 3 | 6 |
+| Confirmed fields, of 152 | 15 | 35 |
+| Date taken from the day the file was made | 18 | 0 |
+| No date | 1 | 13 |
+
+No confirmed value was lost. Four of the PDFs have one DOI on page 1, and no answer for any of them is saved, so what Crossref adds to them is not measured.
+
+**Of the 43 cards, one changes: `ld-009`,** in its unconfirmed date. A meeting's days, which the first page also names, are no longer offered to `cite.choose`, and the day after its "Date:" label is. Its answer was recorded again, with one call.
+
+Replayed after that with no model, the golden cards score 0.880 and the second set 0.931, as before, with integrity 0 on both.

@@ -319,6 +319,10 @@ left the team.
 A student can cut a card on the web only when **both** are true: cutting is on, and you gave it to that student.
 Nobody has it until you give it. You need no grant yourself, and your own web cuts have a student's limits.
 
+**In dev you can go past your own limits, one cut at a time.** Once you reach your cuts a day, your $1.50 a day or your 6 requests
+an hour, the form says which one, with your cuts and their cost so far. Tick *Cut one more card past my limit* to start that one cut.
+The $0.75 a cut and the site's money for the day and the month still hold. Prod doesn't offer this.
+
 **Do not turn cutting on until the PM says it is ready.** Then check first
 [which commit the deployed worker is from](../runbooks/cut-worker.md#which-commit-the-deployed-worker-is-from).
 `tub cutting on` changes nothing until you add `--worker-checked`, which says that you did. Without it, the command
@@ -354,7 +358,8 @@ uv run debate-research tub cutting usage --env prod
 
 This shows this month so far, by day and by account, in Chicago's days. Add `--from 2027-01-04 --to 2027-01-10`
 for other days. A cut that is still running, or whose cost is not known, counts at the full $0.75, and the column
-before the last says how many do. The last column counts the cuts the model declined.
+*At the full $0.75* says how many do. *Declined* counts the cuts the model declined. *Past limit* counts the cuts you chose to start
+past your own limit.
 
 Three kinds of cut are left out of the count of cuts: one that failed before it cost anything; a student's card that joins two
 distant parts of its article, which can't be copied or downloaded; and any cut, yours included, that its own $0.75 limit
@@ -372,14 +377,20 @@ there, and out of dev's $30 and $239 in dev
 
 ### Seeing what debaters cut
 
-**Seeing what debaters cut.** Sign in and open **Coach**, then **What debaters cut**. Nothing alerts you, so look at it
-regularly. To stop one student, run `tub users cutting <username> off`. It takes up to five minutes, and a cut that is
+**Seeing what debaters cut.** Sign in and open **Coach**, then **What debaters cut**. It lists every debater with a cut from
+the last 90 days. Choose a debater to see their cuts, newest first, and choose a cut to see its card. Nothing alerts you, so
+look at it regularly. To stop one student, run `tub users cutting <username> off`. It takes up to five minutes, and a cut that is
 already running finishes. To stop everyone at once, run `tub cutting off`. Don't run `remove` until you have saved what
 you need, because it erases the student's cuts from your page too.
 
+**The figures beside each debater.** They are for the last 30 days, today included, in Chicago's days. *Cuts in the last 30
+days* is every cut the debater asked for, whatever became of it. *Counted toward the daily limit* and the cost are the same
+figures as `tub cutting usage` gives for those days, with the cost rounded up to a cent. A debater whose last cut was 31 to 90
+days ago is still listed, with zeros. *Username not recorded* means that the cut is from before the site kept usernames.
+
 **A gap in a cite.** When the site could not confirm a card's author, title, publication or date, the student must type in
 each missing part, or say that the article gives no author or no date, before they can copy or download the card ([what the
-student does](#cutting-a-card)). The list and the cut's page say *Cite gap*, name the parts, and say whether the student has
+student does](#cutting-a-card)). The debater's page and the cut's page say *Cite gap*, name the parts, and say whether the student has
 added them and on what day. The cut's page shows what they typed, with *Added by the student, not confirmed* under it. **The
 site can't tell whether what they typed is right,** so check it against the article. You can't change it there. The site never
 shows you or the student the value it could not confirm. When a card also joins two distant parts of its article, the student

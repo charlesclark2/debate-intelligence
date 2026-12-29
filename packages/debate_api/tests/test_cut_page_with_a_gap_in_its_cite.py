@@ -91,9 +91,13 @@ def save(cutting: OpenCutting, path: str, typed: Mapping[str, str], username: st
 
 
 def seen_by_the_coach(cutting: OpenCutting, path: str) -> tuple[str, str]:
-    """The cut's own page and the list, as the coach has them."""
+    """The cut's own page and its student's list, as the coach has them."""
     cutting.coach()
-    return markup(cutting, f"/coach{path.replace('/cut/', '/cuts/')}"), markup(cutting, "/coach/cuts")
+    student = cutting.jobs.jobs[path.removeprefix("/cut/")].owner
+    return tuple(  # type: ignore[return-value]
+        markup(cutting, one)
+        for one in (f"/coach{path.replace('/cut/', '/cuts/')}", f"/coach/debaters/{student}")
+    )
 
 
 def cite_in_the_file(document: bytes) -> str:

@@ -401,6 +401,23 @@ def test_a_cut_jobs_log_says_how_anthropic_failed_by_status_and_type_alone(
     assert "qxzv" not in "".join(caplog.messages)
 
 
+@pytest.mark.parametrize(
+    "kind", ["The article on qxzv is too long", "too_large\nqxzv"], ids=["words", "lines"]
+)
+def test_a_cut_jobs_log_leaves_out_an_anthropic_error_type_that_is_not_shaped_as_one(
+    cut_world: CutWorkerWorld, routed: CutWorker, caplog: pytest.LogCaptureFixture, kind: str
+) -> None:
+    """A type is a word such as `request_too_large`. Any other text could repeat what was sent."""
+    cut_world.anthropic.replies = [refused(413, kind)]
+    queue(cut_world, link=NEWS_PAGE)
+
+    with caplog.at_level(logging.WARNING, logger="debate_core.application.cut_jobs"):
+        cut_world.run(routed)
+
+    assert "a call to Anthropic failed: HTTP 413, no type" in caplog.messages
+    assert "qxzv" not in caplog.text
+
+
 # ------------------------------------------------------------------------------------------------
 # The check of the key
 # ------------------------------------------------------------------------------------------------

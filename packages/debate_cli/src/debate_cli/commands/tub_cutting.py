@@ -21,7 +21,8 @@ running one before its next article. Neither `off` nor `status` asks for anythin
 **`usage`** gives each day's cuts and dollars, for the team and for each account, in Chicago's days. A cut
 that is running, that died or that never said what it cost counts at the whole $0.75 it reserved, and the
 report says how many do. It also counts the cuts the AI's safety checks **declined**, never why or what was
-asked. Usernames are looked up as it runs and are kept nowhere; a removed account shows
+asked, and the cuts the coach chose to start **past the limit** of their own account (`v1-e42-t18`), also one
+that gave its count back. Usernames are looked up as it runs and are kept nowhere; a removed account shows
 its id alone. Without a pool id, or when the lookup fails, the figures are printed with ids.
 
 ## Exit codes
@@ -142,6 +143,8 @@ def usage(
     cost = sum(day.cost_microusd for day in used.days)
     cuts = sum(day.cuts for day in used.days)
     declined = sum(day.declined for day in used.days)
+    past_limit = sum(day.past_limit for day in used.days)
+    counts = (at_full_price, declined, past_limit)
     cli.output.success(
         command_name(ctx),
         {
@@ -156,13 +159,17 @@ def usage(
                 "cost_usd": _usd(cost),
                 "at_full_price": at_full_price,
                 "declined": declined,
+                "past_limit": past_limit,
             },
         },
         display=TableSpec(
-            columns=("Day", "Username", "Account", "Cuts", "Cost (USD)", "At the full $0.75", "Declined"),
+            columns=(
+                *("Day", "Username", "Account", "Cuts", "Cost (USD)", "At the full $0.75", "Declined"),
+                "Past limit",
+            ),
             rows=[
                 *(row for day in used.days for row in _rows(day, names or {})),
-                ("Total", "", "", str(cuts), _shown(cost), str(at_full_price), str(declined)),
+                ("Total", "", "", str(cuts), _shown(cost), *map(str, counts)),
             ],
             title=f"Web cuts in {environment.value}, {since.isoformat()} to {to.isoformat()}",
             caption=(
@@ -220,12 +227,14 @@ def _figures(used: DayUsage | AccountUsage) -> dict[str, JsonValue]:
         "cost_usd": _usd(used.cost_microusd),
         "at_full_price": used.at_full_price,
         "declined": used.declined,
+        "past_limit": used.past_limit,
     }
 
 
 def _rows(day: DayUsage, names: Mapping[str, str]) -> list[tuple[str, ...]]:
     def row(username: str, account: str, used: DayUsage | AccountUsage) -> tuple[str, ...]:
-        figures = (str(used.cuts), _shown(used.cost_microusd), str(used.at_full_price), str(used.declined))
+        counts = (used.at_full_price, used.declined, used.past_limit)
+        figures = (str(used.cuts), _shown(used.cost_microusd), *map(str, counts))
         return day.day.isoformat(), username, account, *figures
 
     accounts = [row(names.get(who.account, "-"), who.account, who) for who in day.accounts]

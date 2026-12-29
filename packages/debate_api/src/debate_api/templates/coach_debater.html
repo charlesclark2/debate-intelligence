@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set heading = student ~ "'s cuts" if student else "Username not recorded" %}
+{% block title %}{{ heading }} · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">{% endblock %}
+{% block main %}
+<nav class="back-link" aria-label="Back"><a href="/coach/cuts">Back to What debaters cut</a></nav>
+<h1>{{ heading }}</h1>
+<p>Every cut from the last 90 days, newest first.</p>
+<ul class="result-list">
+{% for cut, state, asked, cite_gap in cuts %}<li class="result">
+<p><a href="/coach/cuts/{{ cut.job_id }}">{{ cut.sentence }}</a></p>
+<p class="help">Asked for {{ asked }}. {{ state }}.</p>
+{% if cut.link %}<p class="help cut-link">Link given: {{ cut.link }}</p>
+{% endif %}{% if cut.is_joined %}<p class="cut-mark">Joined card: the student can't copy or download it.</p>
+{% endif %}{% for said in cite_gap %}<p class="cut-mark">{{ said }}</p>
+{% endfor %}{% if cut.is_removed %}<p class="cut-mark">Removed from the student's list.</p>
+{% endif %}</li>
+{% endfor %}</ul>
+{% if older %}<p><a href="/coach/debaters/{{ account }}?before={{ older.isoformat() }}">Older cuts</a></p>
+{% endif %}
+{% endblock %}

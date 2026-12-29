@@ -179,12 +179,12 @@ class PlannedTub:
     # The coach's pages -----------------------------------------------------------------------
 
     def coachs_page(self, path: str, status: int, headers: dict[str, str], body: bytes) -> bytes:
-        if not path.startswith("/coach/cuts"):
+        if not path.startswith(("/coach/cuts/", "/coach/debaters/")):
             return body
         said = body.decode()
-        if self.fault == "the coach is not told of the removal" and path != "/coach/cuts":
+        if self.fault == "the coach is not told of the removal" and path.startswith("/coach/cuts/"):
             said = said.replace("Removed from the student's list.", "")
-        if self.fault == "the coach's list doesn't name the gap" and path == "/coach/cuts":
+        if self.fault == "the coach's list doesn't name the gap" and path.startswith("/coach/debaters/"):
             said = said.replace("Cite gap:", "")
         if self.fault == "the coach has another cite":
             said = said.replace("added by hand", "found")

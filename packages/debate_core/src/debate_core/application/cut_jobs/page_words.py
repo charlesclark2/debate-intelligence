@@ -37,6 +37,7 @@ __all__ = [
     "cite_check_words",
     "coach_cite_gap_words",
     "coach_gives_none_words",
+    "dollars",
     "every_word_underlined_words",
     "finish_the_cite_words",
     "gap_card_words",
@@ -143,19 +144,19 @@ def own_limits_words(own: OwnLimits) -> str:
     limits = {
         OwnLimit.CUTS_A_DAY: f"You have reached your limit of {caps.account_day_cuts} cuts a day.",
         OwnLimit.DOLLARS_A_DAY: (
-            f"Your {_dollars(caps.account_day_microusd)} a day has no room for another cut, "
-            f"which may cost up to {_dollars(RESERVED_MICROUSD)}."
+            f"Your {dollars(caps.account_day_microusd)} a day has no room for another cut, "
+            f"which may cost up to {dollars(RESERVED_MICROUSD)}."
         ),
         OwnLimit.REQUESTS_AN_HOUR: f"You have reached your limit of {SUBMISSIONS_AN_HOUR} requests an hour.",
     }
     counted = f"{today.cuts} {'cut' if today.cuts == 1 else 'cuts'} counted"
-    so_far = f"So far today: {counted} and {_dollars(today.committed_microusd)} spent"
+    so_far = f"So far today: {counted} and {dollars(today.committed_microusd)} spent"
     if today.at_full_price:
-        so_far += f", with {_dollars(RESERVED_MICROUSD)} for each cut whose cost is not known"
+        so_far += f", with {dollars(RESERVED_MICROUSD)} for each cut whose cost is not known"
     return " ".join([*(limits[limit] for limit in own.reached), f"{so_far}."])
 
 
-def _dollars(microusd: int) -> str:
+def dollars(microusd: int) -> str:
     """Rounded up to a cent, so a cost is never said to be less than it was."""
     cents = -(-microusd // 10_000)
     return f"${cents // 100}.{cents % 100:02}"

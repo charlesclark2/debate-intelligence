@@ -297,6 +297,15 @@ def _line_starts(text: str) -> list[int]:
     return starts
 
 
+def _page_lines(  # pyright: ignore[reportUnusedFunction]
+    page: pypdf.PageObject,
+) -> tuple[PositionedLine, ...]:
+    """The page's lines in drawing order, with no power written: `scripts/golden_gaps.py` lines a frozen
+    snapshot up with them."""
+    runs = page_runs(page)
+    return page_lines(runs, runs)
+
+
 def _metadata_hints(reader: PdfReader) -> UnverifiedMetadataHints:
     try:
         info = reader.metadata

@@ -106,7 +106,7 @@ UNCLEAR: Final = {
     "after brackets with no sum": ("It took half (45%)", SetOff("2"), " of them."),
     "a power of nought": ("The scale starts at 10", SetOff("0"), " grains."),
     "after a name that ends in ten": ("They met the G10", SetOff("2"), " twice."),
-    "after a lowered ten": ("They took log", SetOff("10", up=-1.0), SetOff("8"), " grains."),
+    "after a lowered ten": ("They took log", SetOff("10", up=-1.0), SetOff("8", up=2.0), " grains."),
     "two notes after a number": ("They tried 12", SetOff("4,15"), " ways."),
     "a two its font misnames": ("The score is (f - x)", SetOff("%"), " here."),
     "a comma in it": ("It says so (as we did)", SetOff("4,115"), " twice."),

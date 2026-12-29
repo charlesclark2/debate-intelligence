@@ -68,7 +68,7 @@ spec:
         docs/data gives v1-e09-t36's selection differences on both means, from an offline
         replay (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

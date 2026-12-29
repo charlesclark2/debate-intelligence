@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t38-a-refused-cards-selection-is-scored.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t38-a-refused-cards-selection-is-scored.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t38-a-refused-cards-selection-is-scored` |
-| Session status | PARTIAL: built and tested; ac3 waits for the operator's one offline reading |
+| Session status | COMPLETE |
 
 ## Summary
 
@@ -15,9 +15,9 @@ metrics keep their values: such a card still scores 0 in them and still counts a
 `selection_before_markup`, shown as "Selection F1 before markup". A report made before today has none, still replays
 unedited, and is never counted as a 0. No rule and no gate reads it.
 
-ac1 and ac2 pass. ac3 needs [one offline block](#operator-follow-ups) from the operator, under a minute, so the Goal stays
-InProgress. Only v1-e09-t36's comparisons on card.select 1.4.0 can be read: five of its eight reports, card.select
-1.2.0's, stopped replaying at v1-e09-t43. There is [one question for the PM](#question-for-the-pm).
+All three criteria pass and the Goal is Succeeded. The operator's offline replay ran on 2026-12-28: on card.select 1.4.0,
+Sonnet 5.6 against 5.5 on held-out goes from -0.014 to -0.038, and it still does not resolve. Only v1-e09-t36's comparisons
+on 1.4.0 could be replayed: five of its eight reports, card.select 1.2.0's, stopped replaying at v1-e09-t43. There is [one question for the PM](#question-for-the-pm).
 
 ## Plan nodes
 
@@ -31,7 +31,7 @@ InProgress. Only v1-e09-t36's comparisons on card.select 1.4.0 can be read: five
 |---|---|---|
 | ac1: a card refused by card.markup is scored in its row and in the second mean, one refused by card.select scores 0 in both, and today's metrics are unchanged; red first | PASS | `tests/evals/card_spans/test_refused_card_selection.py`: `11 failed` before the code, `11 passed` with it. The refused card scores 128/181 in its row and 0.854 in the second mean, with 0 and 0.500 in today's |
 | ac2: every committed report that replayed still does, unedited, and the new mean is paired only when both reports have it | PASS | By tests: an older report replays with its bytes unchanged; a figure that differs, or is missing from one row, exits 2; the comparison is tried new with new, old with new and new with old. The 85 committed reports' replay states are pinned by the existing tests, unchanged. Two committed reports of dev cards were also replayed from the saved answers and reproduced (version 2's Sonnet 5.6 sample 4, and dev's state on version 3, sample 4). `git diff --stat origin/dev -- tests/evals/baselines` prints nothing |
-| ac3: docs/data gives v1-e09-t36's selection differences on both means, from an offline replay | NOT RUN | The operator's. The table is in [card-select-sonnet-5-6.md](../data/card-select-sonnet-5-6.md#with-a-refused-cards-selection-scored-v1-e09-t38), marked as waiting; the block below was tried on made-up reports |
+| ac3: docs/data gives v1-e09-t36's selection differences on both means, from an offline replay | PASS | The operator ran the block on 2026-12-28: six replays `exit=0`, `committed reports changed: 0`, and [the figures](#the-reading-2026-12-28). They are in [card-select-sonnet-5-6.md](../data/card-select-sonnet-5-6.md#with-a-refused-cards-selection-scored-v1-e09-t38), which names the two 1.2.0 dev rows that cannot be read |
 | Node: `uv run pytest tests/evals/card_spans tests/scripts -k "card_span or refused"` | PASS | `1458 passed in 40.03s`, 8 workers |
 
 Other checks:
@@ -104,7 +104,7 @@ None.
 * **v1-e09-t17's three samples are in the block.** They are the baseline of v1-e09-t36's 1.4.0 comparison and hold all
   of its refused cards. Without them there is no difference to read.
 * **Rows filled in without a replay.** Where neither report refused a card the two means are equal by definition, so
-  two rows of the table come from the committed reports.
+  1.2.0's held-out row comes from the committed reports.
 * **Token-level selection F1 still gives a refused card 0.** The spec asks for the character-level figure only.
 
 ## Question for the PM
@@ -117,6 +117,22 @@ high. One report in each refused cards (`ld-016`; `ld-009` and `pf-008`) and no 
 * **B:** file a task that scores those three selections from the saved answers, without replaying the markup.
 
 ## Operator follow-ups
+
+**The block ran on 2026-12-28; nothing is left to run.** It is kept as the record.
+
+### The reading, 2026-12-28
+
+| card.select 1.4.0 | Cards | Selection F1: difference (95% interval) | Before markup: difference (95% interval) |
+|---|---|---|---|
+| Held-out, 5.5 → 5.6 at high | 10 | 0.563 → 0.549: -0.014 (-0.075 to +0.045) | 0.588 → 0.549: -0.038 (-0.122 to +0.038) |
+| Dev, 5.5 → 5.6 at high | 20 | 0.674 → 0.670: -0.003 (-0.167 to +0.155) | 0.706 → 0.670: -0.036 (-0.211 to +0.131) |
+| All, 5.5 → 5.6 at high | 30 | 0.637 → 0.630: -0.007 (-0.116 to +0.099) | 0.667 → 0.630: -0.037 (-0.154 to +0.076) |
+| Dev, 5.6 at medium → high | 20 | 0.633 → 0.670: +0.037 (+0.001 to +0.100) | the same |
+
+Today's column equals v1-e09-t36's committed figures. Each replay also printed its recording's cost and lines saying
+`structured output failed validation`: those are the recorded answers read again, and nothing was spent.
+
+### The block
 
 **One block, offline: no model call, no AWS session, nothing recorded.** It replays six committed reports from the
 answers saved on the Mac, writes them scored again to a new folder
@@ -175,8 +191,6 @@ row; and `committed reports changed: 0`. Paste back everything printed.
 their first line pointing at a made-up checkout, `HOME` at an empty folder, and `uv` replaced by a stand-in that adds the
 made-up cards' folders. All six replays exited 0, both means printed, and no report changed. With one report altered
 and one folder of answers missing, those two said `exit=2`, and the last line counted the altered report.
-
-**After the reading:** the figures go into the table in `card-select-sonnet-5-6.md`, and ac3 and the Goal can close.
 
 ## Follow-up work
 

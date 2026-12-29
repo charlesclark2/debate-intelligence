@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import boto3
+import botocore.session
 import pytest
 from botocore.loaders import JSONFileLoader
 from tests.fixtures.parse_pipeline.build_parse_world import WEEKS
@@ -87,9 +88,12 @@ def test_a_world_after_another_reads_no_service_model_from_disk(
         return load_file(self, file_path)
 
     monkeypatch.setattr(JSONFileLoader, "load_file", recorded)
+    searched: list[list[str]] = []
     for folder in ("first", "second"):
         read.clear()
         with pytest.MonkeyPatch.context() as patched, open_world(tmp_path / folder, patched) as world:
             publishes_a_week(world)
+            searched.append(list(botocore.session.Session().get_component("data_loader").search_paths))
 
     assert read == [], "the second world read these again"
+    assert searched[0] == searched[1], "the first world's sessions changed where the second's look"

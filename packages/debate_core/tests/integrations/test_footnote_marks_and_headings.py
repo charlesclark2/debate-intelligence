@@ -121,6 +121,14 @@ TAKEN_OUT: Final = {
         f'{START}<sup><a href="/levees#ref-7">7</a></sup> {REST}',
         f"{START} {REST}",
     ),
+    "in brackets after a space, in the middle of a sentence": (
+        'The older levee <a href="#ref-7">[7]</a> held for nine years.',
+        "The older levee held for nine years.",
+    ),
+    "two raised ones with a comma and a space between them": (
+        'The older levee<sup><a href="#fn3">3</a></sup>, <sup><a href="#fn4">4</a></sup> held then.',
+        "The older levee held then.",
+    ),
     # On the line like any other number, and touching what is before it.
     "on the line after a full stop": (f'{START}<a href="#fn157">157</a> {REST}', f"{START} {REST}"),
     "on the line after a quotation mark and after a word": (
@@ -236,6 +244,10 @@ STAYS: Final = {
     "a number after an abbreviation": (
         'The levee held until Sept. <a href="#fn3">11</a> Then the U.S. <a href="#fn4">30</a> Corps came.',
         "The levee held until Sept. 11 Then the U.S. 30 Corps came.",
+    ),
+    "a number that opens its sentence": (
+        'The older levee fell. <a href="#fn3">157</a> people lost their homes.',
+        "The older levee fell. 157 people lost their homes.",
     ),
     "a number with a sign after it that opens its sentence": (
         'The older levee held. <a href="#fn3">30</a>% of Quell was dry.',

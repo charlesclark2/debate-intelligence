@@ -70,6 +70,18 @@ spec:
     **A heading stands on its own line.** A bold line that ends in a line break and stands before a
     sentence in the same paragraph is a heading only if the whole line is bold and it is not a
     sentence. When unclear, it is left and counted.
+    (PM amendment 2026-12-29, from the review of the first part.) **A plain number that is a word
+    of its sentence stays**, whether a link or a class names it a note: "killed 157 people". Plain
+    is not raised, not in brackets and not a label. It comes out only when it touches the word, the
+    full stop, the comma or the closing quotation mark before it, or stands between the end of one
+    sentence and the start of the next.
+    (PM rulings 2026-12-29, for the rest of this task.) **1. Raised numbers with no link** come out
+    only where they rise in order from 1 and the page ends in a numbered list that has a note for
+    each. **2. A link to a note the page does not have:** only a raised or bracketed mark whose
+    address names a note comes out. This may change v1-e09-t75's cases for this shape, and the
+    report lists each one it changes. **3. A note's whole text in the sentence:** the number and
+    the text both stay. No text inside a card is left out, and here the page shows the reader that
+    text. The cards with one stay named on the coach's list.
   priority: 2
   constraints:
     packages:

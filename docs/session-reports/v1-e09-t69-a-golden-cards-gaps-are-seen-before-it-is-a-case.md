@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t69-a-golden-cards-gaps-are-seen-before-it-is-a-case.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t69-a-golden-cards-gaps-are-seen-before-it-is-a-case.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case` |
-| Session status | PARTIAL: built and tested; ac4 waits for one command the operator runs <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE: every criterion passes. The pull request's CI must be green before the merge <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -14,9 +14,8 @@
 `repair`, `label_golden_card.py` and `check --snapshots` find gaps with one function, from the alignment the labels
 already used. The only way past a gap of running text is the coach's `yes` in the terminal for that one gap.
 
-* **The 8 listed dev cases agree**, all 16 gaps, in size and in kind.
-* **The 7 listed held-out cases are not checked yet.** The goal stays InProgress until the operator runs
-  [one command](#operator-follow-ups), which takes a few seconds.
+* **All 15 listed cases agree**, all 27 gaps, in size and in kind, and none is running text. The operator ran the check on
+  the whole set on 2026-12-28, and it ended `clean`.
 * No case, label, split, digest or golden set version changed. No model was called.
 * **For the PM to rule on:** two script files outside the spec's package list ([Deviations](#deviations-from-the-spec)).
 
@@ -35,7 +34,7 @@ Tests are in `tests/scripts/test_golden_card_gaps.py` unless another file is nam
 | ac1 every gap printed | PASS | Each kind has made-up pages: `test_a_block_the_page_marks_as_something_else_is_that`, `test_a_footnote_and_the_next_pages_header_are_page_furniture`, `test_a_line_in_larger_type_is_a_heading`. Not placed: `test_a_gap_the_script_cannot_place_is_running_text`. Mixed: `test_running_text_beside_anything_else_is_running_text_and_two_other_kinds_are_both_named`. The tests of the commands look for the exact printed line, and for a word planted in the gap, which never appears |
 | ac2 running text refused | PASS | `test_a_card_that_leaves_out_article_text_with_no_mark_gets_no_label`, shaped like `ld-025`, **failed on the old code**: it printed `labelled 1, not labelled 0` and wrote `expected.json`. Approval: `test_the_coachs_approval_of_the_gap_is_recorded_without_its_text_and_not_asked_again`, `test_each_gap_is_approved_on_its_own` |
 | ac3 approval stops counting | PASS | `test_an_approval_stops_counting_when_the_gap_moves_or_its_size_changes` (moved, resized, both), `test_an_approval_does_not_outlive_its_page_even_where_place_and_size_are_the_same`. No terminal: `test_a_card_with_an_unapproved_gap_does_not_become_a_case_when_it_meets_its_page` |
-| ac4 version 3's gaps | NOT RUN | Dev half done: 8 of 8 cases agree ([table](#the-listed-cases-against-the-script)). The held-out half reads held-out pages, so it is the operator's. No committed case changed: `git diff` on the case folders is empty |
+| ac4 version 3's gaps | PASS | The operator's `check --snapshots`, 2026-12-28: `snapshots verified: 41 of 41`, `evidence reproduced: 41 of 41`, 27 `gap:` lines, `clean`. They match the 15 listed cases ([table](#the-listed-cases-against-the-script)), and no other case has a gap. No committed case changed: `git diff` on the case folders is empty |
 
 **Tests shown failing first**
 
@@ -71,15 +70,15 @@ sizes of all 15 match the committed offsets ([how I read them](#decisions-and-as
 | `policy-003` | dev | 3 ellipsis | 3 punctuation alone | Yes |
 | `policy-006` | dev | 3 ellipsis | 3 punctuation alone | Yes |
 | `policy-018` | dev | 28, 42 headings | 28, 42 a heading | Yes |
-| `ld-007` | held-out | 359 footnote | Operator's run | Expected: page furniture |
-| `ld-015` | held-out | 2 ellipsis | Operator's run | Expected: punctuation alone |
-| `pf-001` | held-out | 4 ellipsis | Operator's run | Expected: punctuation alone |
-| `pf-003` | held-out | 36, 54 headings; 3 ellipsis | Operator's run | Expected: a heading, twice; punctuation alone |
-| `pf-014` | held-out | 23 page header; 3 ellipsis; 215 footnotes and a page header | Operator's run | Expected: page furniture; punctuation alone; page furniture |
-| `policy-002` | held-out | 2 ellipsis | Operator's run | Expected: punctuation alone |
-| `policy-016` | held-out | 2 ellipsis | Operator's run | Expected: punctuation alone |
+| `ld-007` | held-out | 359 footnote | 359 page furniture | Yes |
+| `ld-015` | held-out | 2 ellipsis | 2 punctuation alone | Yes |
+| `pf-001` | held-out | 4 ellipsis | 4 punctuation alone | Yes |
+| `pf-003` | held-out | 36, 54 headings; 3 ellipsis | 36, 54 a heading; 3 punctuation alone | Yes |
+| `pf-014` | held-out | 23 page header; 3 ellipsis; 215 footnotes and a page header | 23 page furniture; 3 punctuation alone; 215 page furniture | Yes |
+| `policy-002` | held-out | 2 ellipsis | 2 punctuation alone | Yes |
+| `policy-016` | held-out | 2 ellipsis | 2 punctuation alone | Yes |
 
-The other 19 dev cases have no gap. I ran the check on a scratch copy of the 27 dev folders, then labelled that copy
+The other 26 cases have no gap. The held-out rows are from the operator's run. I ran the check on a scratch copy of the 27 dev folders, then labelled that copy
 again: every `expected.json` and `case.json` came out byte for byte the same.
 
 ## Files changed
@@ -128,18 +127,12 @@ The cases pass 25 because each rule for a kind has a page that fits it and one t
 
 ## Operator follow-ups
 
-One command, which closes ac4. It only reads, prints no words, and should take a few seconds (the 27 dev cases took 2).
+None is open. The operator ran this on 2026-12-28, for ac4. It only reads and prints no words.
 
 ```sh
 cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case
 .venv/bin/python scripts/import_golden_card.py check --snapshots ~/.debate-intelligence/golden-snapshots
 ```
-
-It worked if it prints `snapshots verified: 41 of 41`, `evidence reproduced: 41 of 41`, the `gap:` lines and, last,
-`clean`. Paste the whole output back: the `gap:` lines fill the seven held-out rows above.
-
-If the last line is `NOT CLEAN`, a line `snapshot: <case id>: the card leaves out the article's own text, …` names each
-case the script takes for running text. The PM rules on those; nothing should be changed to make them pass.
 
 ## Follow-up work
 

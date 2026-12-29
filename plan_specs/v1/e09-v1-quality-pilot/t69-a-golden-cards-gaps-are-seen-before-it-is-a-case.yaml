@@ -92,7 +92,7 @@ spec:
         pages), and the report compares them with the 15 listed cases. No committed case
         changes.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

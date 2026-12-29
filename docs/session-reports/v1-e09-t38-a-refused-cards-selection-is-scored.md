@@ -201,9 +201,17 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete.
+
+* **What I checked:** I read the change, and ran 2,351 related tests (evals, card span scripts, specs, docs) on this branch joined with today's dev and with `v1-e09-t91`. 2,344 passed. The other 7 are tests of the deploy scripts, which this task does not touch; they fail in my container on dev too, and CI runs them. I planted five faults and the tests caught each one. No committed report changed, and no rule or gate reads the new figure.
+* **The new option, `--score-again-into`:** accepted. It writes only after a replay reproduces its report, and only outside every checkout.
+* **The reading:** it closes ac3. I read its figures in the report and did not run the replay again. No difference between Sonnet 5.5 and 5.6 is resolved on either mean, so the ruling of 2026-12-22 stands and dev stays on Sonnet 5.5. The one interval that doesn't hold 0, Sonnet 5.6 at medium against high effort on dev, compares two efforts of a model we don't use, and changes nothing.
+
+**Ruling on the question:** A. The two dev rows for `card.select` 1.2.0 stay "not known". Its held-out row is known, and no open decision reads the others.
+
+**Before the merge:** CI must be green. It runs `tests/smoke` and `bucket_mode`.

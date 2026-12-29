@@ -70,7 +70,7 @@ spec:
         The runbook gives the coach the steps for prod's workspace, limit and key, and says
         when to do them.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

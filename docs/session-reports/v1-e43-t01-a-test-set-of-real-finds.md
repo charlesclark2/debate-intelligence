@@ -38,7 +38,7 @@ queries each, up to 20 results per query and source, 6 sources. The proposal's f
 `01MAGZ3JVEEECFR95DGY7SERFX` and `01MAGZ4J31W5H0EHJBNSBC4MCS`.
 
 - **A replay works.** I rebuilt all five from the store with today's code. All 100 stored scores came out the
-  same, twice, in about 0.05 seconds a search, with no network.
+  same, and a second replay gave the same order. It took about 0.05 seconds a search, with no network.
 - **They hold 726 different articles**, 108 to 164 a search.
 - **Five searches are few.** Their topics may not be like the coach's 20 sentences, so the row counts below are
   estimates.
@@ -354,7 +354,17 @@ are free.
 
 ## Checks
 
-@@CHECKS@@
+| Check | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 50 test files, `1593 passed in 192.45s`; no slow test among them. Run on the committed proposal; only this report's wording changed after it |
+| `scripts/validate_specs.py` | `OK: 903 files, 43 epics, 836 tasks, 24 releases` |
+| `scripts/check_command_blocks.py --base origin/dev` | OK, this report included |
+| `scripts/check_links.py` | `OK: 5567 relative links and anchors in 993 Markdown files` |
+| `ruff format --check .`, `ruff check .`, `lint-imports` | all pass; `Contracts: 24 kept, 0 broken` |
+| `pyright` | Not run: no Python file changed |
+
+Left to the pull request's `ci`: whatever the affected run leaves out by design, `tests/smoke` and the command
+line's `bucket_mode` tests.
 
 ## Deviations from the spec
 

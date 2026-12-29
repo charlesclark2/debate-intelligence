@@ -3,12 +3,12 @@
 
 | | |
 |---|---|
-| Policy version | 1.31 |
-| Status | **Approved**, version 1.31, by Charlie 2026-12-28. What it adds holds in an environment from the day `v1-e42-t26` is live there ([item 7](#e42--students-cut-a-card-on-the-tub-v19)). What version 1.30 added holds in an environment from the day the tub with `v1-e42-t23` is deployed there ([from when](#personal-data)). See [Approval](#approval). |
+| Policy version | 1.32 |
+| Status | **Approved**, version 1.32, by Charlie 2026-12-28. What it adds holds in an environment from the day `v1-e42-t27` is live there ([item 7](#e42--students-cut-a-card-on-the-tub-v19)). What version 1.30 added holds in an environment from the day the tub with `v1-e42-t23` is deployed there ([from when](#personal-data)). See [Approval](#approval). |
 | Owner | Charlie Clark (product owner and head coach) |
 | Written by | v1-e30-t01-caselist-data-use-policy implementation session, 2026-09-19 |
 | Applies to | Everything the platform collects from OpenCaselist and OpenEv, and everything derived from it, in every environment |
-| Approved by | Charlie Clark, product owner and head coach, 2026-09-19 (versions 1.0 and 1.1), 2026-10-01 (versions 1.3 and 1.4), 2026-10-10 (versions 1.5 and 1.6), 2026-10-11 (version 1.7), 2026-10-13 (version 1.8), 2026-10-15 (version 1.9), 2026-10-19 (version 1.10), 2026-10-22 (versions 1.11 and 1.12) and 2026-10-24 (versions 1.13, 1.14 and 1.15) and 2026-10-25 (versions 1.16, 1.17 and 1.18) and 2026-10-30 (version 1.19) and 2026-11-01 (versions 1.20 and 1.21) and 2026-11-02 (version 1.22) and 2026-11-05 (version 1.23) and 2026-11-12 (version 1.24) and 2026-12-17 (version 1.25) and 2026-12-25 (version 1.26) and 2026-12-26 (versions 1.27 and 1.28); version 1.29 records an answer and is approved by the merge of its pull request; 2026-12-27 (version 1.30) and 2026-12-28 (version 1.31) |
+| Approved by | Charlie Clark, product owner and head coach, 2026-09-19 (versions 1.0 and 1.1), 2026-10-01 (versions 1.3 and 1.4), 2026-10-10 (versions 1.5 and 1.6), 2026-10-11 (version 1.7), 2026-10-13 (version 1.8), 2026-10-15 (version 1.9), 2026-10-19 (version 1.10), 2026-10-22 (versions 1.11 and 1.12) and 2026-10-24 (versions 1.13, 1.14 and 1.15) and 2026-10-25 (versions 1.16, 1.17 and 1.18) and 2026-10-30 (version 1.19) and 2026-11-01 (versions 1.20 and 1.21) and 2026-11-02 (version 1.22) and 2026-11-05 (version 1.23) and 2026-11-12 (version 1.24) and 2026-12-17 (version 1.25) and 2026-12-25 (version 1.26) and 2026-12-26 (versions 1.27 and 1.28); version 1.29 records an answer and is approved by the merge of its pull request; 2026-12-27 (version 1.30) and 2026-12-28 (versions 1.31 and 1.32) |
 | Next review | Start of the 2027-28 season, or sooner if a source's terms change |
 
 This is the policy that governs how the Debate Intelligence Platform collects, stores, uses and
@@ -713,10 +713,13 @@ Every item is proven by a named test or an operator record before a student is g
    that the coach can see everything they cut, and for how long.
 7. **Only a card whose words were checked against the article** can be copied or downloaded. It carries no provenance
    line, and its page shows the article it came from. A card can also be copied or downloaded when its words were checked
-   against the article but the site could not confirm its author, title, publication or date. Its cite then has a mark in
-   place of that part, and its page tells the student to add the part from the article. The site never shows the student the
-   value it could not confirm. (Version 1.31. The last three sentences hold in an environment from the day `v1-e42-t26` is
-   live there. Until that day a card whose cite could not be confirmed is not given at all.)
+   against the article but the site could not confirm its author, title, publication or date. The student must first type
+   in each missing part, or say that the article gives no author or no date. The card's cite says which parts were added by
+   hand and not confirmed, and the site never calls them confirmed. The site never shows the student the value it could not
+   confirm. What the student types is kept with the cut, for the same 90 days. The student's coaches can see it. It is never
+   sent to an AI model and never put in a log. (Version 1.32. From "A card can also" on, this holds in an environment from
+   the day `v1-e42-t27` is live there. Until that day a card whose cite could not be confirmed is not given at all, or, where
+   only `v1-e42-t26` is live, version 1.31's rule holds: it is given with a mark in place of the part.)
 8. **Every request, result, copy and download is audited** for 400 days without the sentence, the link, the title or any
    card text. Every time a coach opens the list or a cut is recorded for 400 days, without the sentence, the link, the
    title or any card text.
@@ -777,7 +780,7 @@ before the thing it gates.
 
 ## Approval
 
-**Version 1.31 of this policy is approved.** Publishing caselist and OpenEv imports, loading the
+**Version 1.32 of this policy is approved.** Publishing caselist and OpenEv imports, loading the
 real corpus into dev, model classification over real disclosed text, and automated download (E34)
 are unblocked, each still subject to its own conditions in [Gates](#gates). Version 1.1 recorded
 the maintainer's confirmation of scheduled API downloads and the 10-per-minute rate limit.
@@ -1068,16 +1071,23 @@ from the day that task is live there, and the earlier rule holds until then. No 
 It loosens a rule, so it needs the coach's approval: Charlie approved version 1.31 on 2026-12-28, and merging its pull
 request records the approval below.
 
+Version 1.32 asks the student to finish such a cite first (`v1-e42-t27`, ADR-0006 and ADR-0021). The card can't be copied or
+downloaded until each missing part is typed in, or the student says that the article gives no author or no date, and the
+cite says which parts were added by hand. It puts its sentences in place of version 1.31's in item 7 of the
+[E42 gate](#e42--students-cut-a-card-on-the-tub-v19) and changes nothing else. It holds in an environment from the day that
+task is live there. No student had cutting when it was approved. It keeps something new that a student types, so it needs
+the coach's approval: Charlie approved version 1.32 on 2026-12-28, and merging its pull request records the approval below.
+
 The standing rule for every future version: until this table records an approval of that version,
 nothing this policy governs may happen under it.
 
 | Field | Value |
 |---|---|
-| Policy version | 1.31 (2026-12-28); 1.30 (2026-12-27); 1.29 (on the merge of its pull request); 1.28 and 1.27 (2026-12-26); 1.26 (2026-12-25); 1.25 (2026-12-17); 1.24 (2026-11-12); 1.23 (2026-11-05); 1.22 (2026-11-02); 1.21 and 1.20 (2026-11-01); 1.19 (2026-10-30); 1.18, 1.17 and 1.16 (2026-10-25); 1.15, 1.14 and 1.13 (2026-10-24); 1.12 and 1.11 (2026-10-22); 1.10 (2026-10-19); 1.9 (2026-10-15); 1.8 (2026-10-13); 1.7 (2026-10-11); 1.6 and 1.5 (2026-10-10); 1.4 and 1.3 approved 2026-10-01, 1.3 including version 1.2's correction to rule 3; 1.0 and 1.1 approved 2026-09-19 |
+| Policy version | 1.32 and 1.31 (2026-12-28); 1.30 (2026-12-27); 1.29 (on the merge of its pull request); 1.28 and 1.27 (2026-12-26); 1.26 (2026-12-25); 1.25 (2026-12-17); 1.24 (2026-11-12); 1.23 (2026-11-05); 1.22 (2026-11-02); 1.21 and 1.20 (2026-11-01); 1.19 (2026-10-30); 1.18, 1.17 and 1.16 (2026-10-25); 1.15, 1.14 and 1.13 (2026-10-24); 1.12 and 1.11 (2026-10-22); 1.10 (2026-10-19); 1.9 (2026-10-15); 1.8 (2026-10-13); 1.7 (2026-10-11); 1.6 and 1.5 (2026-10-10); 1.4 and 1.3 approved 2026-10-01, 1.3 including version 1.2's correction to rule 3; 1.0 and 1.1 approved 2026-09-19 |
 | Approved by | Charlie Clark |
 | Role | Product owner and head coach |
-| Approval date | 2026-12-28 (version 1.31); 2026-12-27 (version 1.30); on the merge of its pull request (version 1.29); 2026-12-26 (versions 1.28 and 1.27); 2026-12-25 (version 1.26); 2026-12-17 (version 1.25); 2026-11-12 (version 1.24); 2026-11-05 (version 1.23); 2026-11-02 (version 1.22); 2026-11-01 (versions 1.20 and 1.21); 2026-10-30 (version 1.19); 2026-10-25 (versions 1.18, 1.17 and 1.16; 1.15, 1.14 and 1.13: 2026-10-24; 1.12 and 1.11: 2026-10-22; 1.10: 2026-10-19; 1.9: 2026-10-15; 1.8: 2026-10-13; 1.7: 2026-10-11; 1.5 and 1.6: 2026-10-10; 1.3 and 1.4: 2026-10-01; 1.0 and 1.1: 2026-09-19) |
-| Scope of approval | Sections [Scope](#scope) through [Review and change control](#review-and-change-control) of version 1.31, including the [clause register](#clause-register) read 2026-09-19 and the [community disclosure norms](#community-disclosure-norms), both confirmed by Charlie |
+| Approval date | 2026-12-28 (versions 1.32 and 1.31); 2026-12-27 (version 1.30); on the merge of its pull request (version 1.29); 2026-12-26 (versions 1.28 and 1.27); 2026-12-25 (version 1.26); 2026-12-17 (version 1.25); 2026-11-12 (version 1.24); 2026-11-05 (version 1.23); 2026-11-02 (version 1.22); 2026-11-01 (versions 1.20 and 1.21); 2026-10-30 (version 1.19); 2026-10-25 (versions 1.18, 1.17 and 1.16; 1.15, 1.14 and 1.13: 2026-10-24; 1.12 and 1.11: 2026-10-22; 1.10: 2026-10-19; 1.9: 2026-10-15; 1.8: 2026-10-13; 1.7: 2026-10-11; 1.5 and 1.6: 2026-10-10; 1.3 and 1.4: 2026-10-01; 1.0 and 1.1: 2026-09-19) |
+| Scope of approval | Sections [Scope](#scope) through [Review and change control](#review-and-change-control) of version 1.32, including the [clause register](#clause-register) read 2026-09-19 and the [community disclosure norms](#community-disclosure-norms), both confirmed by Charlie |
 | Open questions resolved at approval | **5** — removal contact address is `ctcb57@gmail.com`. **7** — two-season retention stands. **8** — resolved by a PM spec change to v1-e29-t03 / v1-e30-t07. **2** (version 1.1) — maintainer confirmed scheduled API downloads at 10 file downloads per minute. **6** (version 1.10) — the school's activities director and IT approved the tool for students; no district review for the E39 pilot. **4** (version 1.20) — zero retention and no invocation logging recorded, by the coach's decision without a written no-training term. **6** (version 1.29) — the activities director and IT approved students' web cuts using Anthropic, with no conditions |
 | Open questions accepted as known gaps | **1** — OpenCaselist privacy page unread. **3** — OpenEv distribution and per-camp terms unread |
 | Open questions left open | **6** — for the V2 tub, if its scope goes beyond the pilot's |

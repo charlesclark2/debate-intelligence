@@ -32,6 +32,7 @@ from botocore.exceptions import (
 )
 from moto import mock_aws
 
+from debate_core.application.cite_answers import CiteAnswers, GapAnswer, StatedDate
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
@@ -421,6 +422,98 @@ def test_a_cut_job_record_with_no_gap_this_build_can_name_has_no_card(
     )
 
 
+ANSWERS = CiteAnswers(
+    (GapAnswer("authors", ("Zephyrine Quarrel",)), GapAnswer("published_at", StatedDate(1987, 3))),
+    CREATED_AT + timedelta(hours=1),
+)
+
+
+def _answer(store: DynamoDbCutJobStore, answers: CiteAnswers = ANSWERS) -> bool:
+    since = CREATED_AT - timedelta(days=1)
+    return store.keep_cite_answers(JOB_ID, account=ACCOUNT, answers=answers, asked_after=since)
+
+
+def test_two_saves_of_a_cut_jobs_cite_at_once_leave_one_of_them_whole(
+    dynamodb_store: DynamoDbCutJobStore, table: Any
+) -> None:
+    """Each is one write of one attribute, so there is no moment with half of it."""
+    before = _finished_with_gaps(dynamodb_store, table)
+    client = cast(Any, OneRequestAtATime(build_dynamodb_client(region=REGION), 2))
+    store = DynamoDbCutJobStore(client, table=TABLE)
+    other = CiteAnswers((GapAnswer("authors", None), GapAnswer("published_at", None)), ANSWERS.at)
+
+    def save(answers: CiteAnswers) -> bool:
+        return _answer(store, answers)
+
+    with ThreadPoolExecutor(2) as savers:
+        assert list(savers.map(save, (ANSWERS, other))) == [True, True]
+
+    read = dynamodb_store.read(JOB_ID)
+    assert read is not None and read.cite_answers in (ANSWERS, other)
+    after = table.get_item(Key={"pk": f"JOB#{JOB_ID}", "sk": "JOB"})["Item"]
+    assert {name for name in after if after[name] != before.get(name)} == {"cite_answers"}
+
+
+def test_deleting_a_cut_job_erases_what_was_typed_for_its_cite(
+    dynamodb_store: DynamoDbCutJobStore, table: Any
+) -> None:
+    """As removing its owner's account does. No other item of the table has a word of it."""
+    _finished_with_gaps(dynamodb_store, table)
+    assert _answer(dynamodb_store)
+    assert "Quarrel" in str(table.scan()["Items"])
+
+    dynamodb_store.delete_job(JOB_ID)
+
+    assert not _answer(dynamodb_store)
+    assert "Quarrel" not in str(table.scan()["Items"])
+
+
+def test_a_tub_from_before_a_cite_could_be_finished_reads_its_cut_job_with_the_gaps_still_open(
+    dynamodb_store: DynamoDbCutJobStore, table: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e42-t27`. `v1-e42-t26`'s tub reads the attributes it knows by name, so not the answers."""
+    _finished_with_gaps(dynamodb_store, table)
+    before = dynamodb_store.read(JOB_ID)
+    assert _answer(dynamodb_store)
+
+    def not_read(item: object, cite_gaps: object) -> None: ...
+
+    with monkeypatch.context() as older:
+        older.setattr(cut_jobs, "_answers_of", not_read)
+        there = dynamodb_store.read(JOB_ID)
+
+    assert there == before and there is not None
+    assert (there.state, there.unanswered_gaps) == (CutState.DONE, GAPS.cite_gaps)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "REMOVE cite_answers.given.authors",
+        "SET cite_answers.given.volume = cite_answers.given.authors",
+        "SET cite_answers.given.published_at.#month = :far",
+        "SET cite_answers.given = :far",
+    ],
+    ids=["one-missing", "one-too-many", "a-month-no-year-has", "another-shape"],
+)
+def test_answers_for_a_cut_jobs_cite_that_this_build_cannot_read_are_none(
+    dynamodb_store: DynamoDbCutJobStore, table: Any, change: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The page opens and asks again, and the card is given to nobody until then."""
+    _finished_with_gaps(dynamodb_store, table)
+    assert _answer(dynamodb_store)
+    names = {"ExpressionAttributeNames": {"#month": "month"}} if "#month" in change else {}
+    values = {"ExpressionAttributeValues": {":far": 13}} if ":far" in change else {}
+    key = {"pk": f"JOB#{JOB_ID}", "sk": "JOB"}
+    table.update_item(Key=key, UpdateExpression=change, **names, **values)
+
+    read = dynamodb_store.read(JOB_ID)
+
+    assert read is not None
+    assert (read.state, read.cite_answers, read.unanswered_gaps) == (CutState.DONE, None, GAPS.cite_gaps)
+    assert "does not read" in caplog.text and "Quarrel" not in caplog.text
+
+
 def test_a_cut_job_record_with_a_fact_this_build_does_not_know_reads_as_it_would_without_it(
     dynamodb_store: DynamoDbCutJobStore, table: Any
 ) -> None:
@@ -756,6 +849,7 @@ def test_what_aws_refuses_a_cut_job_is_a_store_error(failure: Exception, expecte
         lambda: jobs.jobs_of(ACCOUNT),
         lambda: jobs.take_off_the_list(JOB_ID, at=DONE.at),
         lambda: jobs.keep_from_cutting(ACCOUNT, now=CREATED_AT, until=DONE.at),
+        lambda: _answer(jobs),
         lambda: jobs.delete_job(JOB_ID),
         lambda: results.delete(JOB_ID),
     ):
@@ -773,8 +867,12 @@ def test_no_log_line_holds_what_the_student_typed(
     reserve(dynamodb_store, job)
     dynamodb_store.claim(JOB_ID, claim_id="c", now=CREATED_AT)
     dynamodb_store.read(JOB_ID)
+    assert dynamodb_store.finish(job, claim_id="c", end=GAPS)
+    assert _answer(dynamodb_store)
+    assert "Quarrel" not in repr(dynamodb_store.read(JOB_ID))
     dynamodb_store.take_off_the_list(JOB_ID, at=DONE.at)
 
+    assert "Quarrel" not in caplog.text
     assert "Autonomous weapons" not in caplog.text
     assert "a-private-link" not in caplog.text
     assert "debater.one" not in caplog.text

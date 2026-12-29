@@ -19,6 +19,7 @@ from typing import Protocol
 
 import pytest
 
+from debate_core.application.cite_answers import CiteAnswers, GapAnswer, StatedDate
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     QUEUED_LIMIT,
@@ -66,10 +67,17 @@ JOB_ID = "0123456789abcdef0123456789abcdef"
 OTHER_JOB_ID = "f" * 32
 CREATED_AT = datetime(2026, 12, 22, 15, 0, 0, 250_000, tzinfo=UTC)
 DAY = date(2026, 12, 22)
+DAY_BEFORE = CREATED_AT - timedelta(days=1)
 ACCOUNT = "11111111-2222-3333-4444-555555555555"
 OTHER_ACCOUNT = "99999999-8888-7777-6666-555555555555"
 ROOMY_CAPS = CutCaps(100, 100_000_000, 100_000_000, 100_000_000)
 DONE = CutJobEnd(at=CREATED_AT + timedelta(minutes=3), cost=CutCost(123_456))
+TWO_GAPS = replace(DONE, cite_gaps=("authors", "published_at"))
+ALL_GAPS = replace(DONE, cite_gaps=("authors", "title", "publication", "published_at"))
+TWO_ANSWERS = CiteAnswers(
+    (GapAnswer("authors", None), GapAnswer("published_at", StatedDate(1987, 3))),
+    DONE.at + timedelta(minutes=1),
+)
 
 
 class SwitchedCutJobStore(CutSpendReader, CoachCutSwitch, AccountCutRemover, StudentCutJobs, Protocol):
@@ -551,6 +559,78 @@ class CutJobStoreContract:
         assert asked(since=first, before=last) == "bc"
         assert asked(since=first) == "bcd"
         assert asked() == "abcd"
+
+    # What finishing a card's cite does (`v1-e42-t27`) ---------------------------------------------------
+
+    @pytest.mark.parametrize(
+        "answers",
+        [
+            (
+                GapAnswer("authors", ("Mara Quell", "Ivo <Reed>")),
+                GapAnswer("title", "Gusts & Slate"),
+                GapAnswer("publication", "The Slate Bugle"),
+                GapAnswer("published_at", StatedDate(1987, 3, 5)),
+            ),
+            (
+                GapAnswer("authors", ("Slate Board",), is_organization=True),
+                GapAnswer("title", "Gusts"),
+                GapAnswer("publication", "Bugle"),
+                GapAnswer("published_at", None),
+            ),
+        ],
+        ids=["people-and-a-day", "an-organization-and-no-date"],
+    )
+    def test_what_was_typed_for_a_cut_jobs_cite_is_kept_whole_and_the_newest_stands(
+        self, store: SwitchedCutJobStore, answers: tuple[GapAnswer, ...]
+    ) -> None:
+        job = reserve(store, a_cut_job())
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert store.finish(job, claim_id="first", end=ALL_GAPS)
+        before = store.read(JOB_ID)
+        assert before is not None and before.unanswered_gaps == ALL_GAPS.cite_gaps
+        first = CiteAnswers(
+            (GapAnswer("authors", None), *answers[1:3], GapAnswer("published_at", StatedDate(1987))), DONE.at
+        )
+        newest = CiteAnswers(answers, DONE.at + timedelta(days=1))
+
+        for given in (first, newest):
+            assert store.keep_cite_answers(JOB_ID, account=ACCOUNT, answers=given, asked_after=DAY_BEFORE)
+
+        kept = store.read(JOB_ID)
+        assert kept == replace(before, cite_answers=newest)
+        assert kept is not None and kept.unanswered_gaps == ()
+
+    @pytest.mark.parametrize(
+        "why",
+        ["running", "no-card", "no-gap", "other-gaps", "someone-elses", "off-the-list", "too-old", "gone"],
+    )
+    def test_nothing_is_typed_into_a_cut_job_that_is_not_its_owners_finished_card_with_those_gaps(
+        self, store: SwitchedCutJobStore, why: str
+    ) -> None:
+        job = reserve(store, a_cut_job())
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        ends = {
+            "no-card": replace(DONE, failure=CutFailure.CITE_NOT_CONFIRMED),
+            "no-gap": DONE,
+            "other-gaps": ALL_GAPS,
+        }
+        if why != "running":
+            assert store.finish(job, claim_id="first", end=ends.get(why, TWO_GAPS))
+        if why == "off-the-list":
+            store.take_off_the_list(JOB_ID, at=DONE.at)
+        if why == "gone":
+            store.delete_job(JOB_ID)
+        before = store.read(JOB_ID)
+
+        kept = store.keep_cite_answers(
+            JOB_ID,
+            account=OTHER_ACCOUNT if why == "someone-elses" else ACCOUNT,
+            answers=TWO_ANSWERS,
+            asked_after=CREATED_AT if why == "too-old" else DAY_BEFORE,
+        )
+
+        assert (kept, store.read(JOB_ID)) == (False, before)
+        assert (before is None) is (why == "gone")
 
     # What removing an account does ----------------------------------------------------------------
 

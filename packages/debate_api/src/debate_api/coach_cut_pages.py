@@ -7,7 +7,8 @@ with the article it came from, or what the student was told when there was none.
 **Only to look at.** Neither page has a form, a Copy card or a download, and no route here changes or gives
 away anything. Both say where a card joins two distant parts, and where the student took the cut off their
 list, and nothing where the record has no answer. Both name each part of the card's cite that nobody could
-confirm (`v1-e42-t26`), and neither the value. The site can't show whether the student added it.
+confirm (`v1-e42-t26`), and neither the value. Both say whether the student has answered for it
+(`v1-e42-t27`), and one cut's own page shows what they typed.
 
 **Who, and what is kept.** Every path under `/coach` is the coach's alone (:mod:`debate_api.access`). Each
 opening is in the audit log before the page is sent, and a page that cannot be recorded is not sent: that is
@@ -27,6 +28,7 @@ from debate_api.not_found import not_found
 from debate_api.state import pilot_state
 from debate_core.application.cut_jobs.page_words import coach_cite_gap_words
 from debate_core.application.cut_jobs.record import failure_message
+from debate_core.application.cut_jobs.student_cuts import StudentCut
 from debate_core.application.errors import StoreError
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
@@ -57,9 +59,9 @@ def student_cuts_page(request: Request) -> Response:
         cuts=[
             (
                 cut,
-                state_words(cut.state, cut.cite_gaps),
+                _state(cut),
                 asked_at(cut.asked_at),
-                coach_cite_gap_words(cut.cite_gaps),
+                _cite_gap(cut),
             )
             for cut in page.cuts
         ],
@@ -83,14 +85,22 @@ def student_cut_page(job_id: str, request: Request) -> Response:
         "coach_cut.html",
         holder=session,
         cut=cut,
-        state=state_words(cut.state, cut.cite_gaps),
+        state=_state(cut),
         asked=asked_at(cut.asked_at),
-        cite_gap=coach_cite_gap_words(cut.cite_gaps),
+        cite_gap=_cite_gap(cut),
         problem=failure_message(cut.failure) if cut.failure else None,
         card=card,
         card_html=render_card_html(card.runs) if card else None,
-        article=article_facts(card) if card else (),
+        article=article_facts(card, of_a_student=True) if card else (),
     )
+
+
+def _state(cut: StudentCut) -> str:
+    return state_words(cut.state, () if cut.cite_answers else cut.cite_gaps)
+
+
+def _cite_gap(cut: StudentCut) -> tuple[str, ...]:
+    return coach_cite_gap_words(cut.cite_gaps, cut.cite_answers, is_joined=cut.is_joined)
 
 
 def _unreachable(request: Request) -> Response:

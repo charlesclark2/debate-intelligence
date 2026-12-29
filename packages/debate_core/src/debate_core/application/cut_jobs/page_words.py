@@ -4,7 +4,8 @@
 :func:`~debate_core.application.cut_jobs.record.failure_message`, a refusal's are
 :func:`~debate_core.application.cut_jobs.spending.refusal_message`, and a card type's plain line is
 :func:`~debate_core.application.cut_jobs.choices.what_a_card_type_shows`. No sentence here holds a dollar
-figure or a word of the article.
+figure or a word of the article, or anything a person typed for a gap in a cite. What is said of such a gap
+(`v1-e42-t27`) is in the words the coach approved on 2026-12-28.
 """
 
 from __future__ import annotations
@@ -12,18 +13,26 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Final
 
-from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK
+from debate_core.application.budget import BUDGET_MONTH_ZONE
+from debate_core.application.cite_answers import MAY_BE_NONE, AnswerProblem, CiteAnswers
 from debate_core.application.cut_jobs.model_company import ModelCompany
-from debate_core.application.cut_jobs.record import CutStage, CutState, KeptBack
+from debate_core.application.cut_jobs.record import RELOAD_THE_PAGE, CutStage, CutState, KeptBack
 from debate_core.evidence.card_length import LONG_CARD_WORDS
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, PassageCounts, TextKind, Uncheckable
 
 __all__ = [
+    "ADDED_BY_THE_READER",
+    "ADDED_BY_THE_STUDENT",
+    "ARTICLE_GIVES_NONE",
+    "CITE_NOT_FINISHED",
     "LOOK_IN_THE_ARTICLE",
+    "answer_problem_words",
     "cite_check_words",
-    "cite_gap_words",
     "coach_cite_gap_words",
+    "coach_gives_none_words",
     "every_word_underlined_words",
+    "finish_the_cite_words",
+    "gap_card_words",
     "joined_card_words",
     "kept_back_words",
     "long_card_words",
@@ -73,6 +82,38 @@ _CITE_PARTS: Final = {
 LOOK_IN_THE_ARTICLE: Final = "Not confirmed. Look for it in the article."
 """What the table of the article says for a part the cite has a mark for (`v1-e42-t26`), whether its page
 states nothing for it or something nobody could confirm."""
+
+ADDED_BY_THE_READER: Final = "Added by you, not confirmed"
+ADDED_BY_THE_STUDENT: Final = "Added by the student, not confirmed"
+"""What the same table says beside a part a person answered: on their own page, and on the coach's."""
+
+ARTICLE_GIVES_NONE: Final = {
+    "authors": "The article names no author",
+    "published_at": "The article gives no date",
+}
+"""The other answer to a gap, by cite field: on the form, and in the table once it is given."""
+
+CITE_NOT_FINISHED: Final = (
+    "This card's cite is not finished, so it can't be copied or downloaded yet. Fill in the missing parts on "
+    "its page."
+)
+"""What both addresses answer while a gap has no answer."""
+
+_AN_ANSWER: Final = {"authors": "an author", "published_at": "a date"}
+
+_ANSWER_PROBLEMS: Final = {
+    ("authors", AnswerProblem.MISSING): "Fill in the author, or say that the article names none.",
+    ("title", AnswerProblem.MISSING): "Fill in the title.",
+    ("publication", AnswerProblem.MISSING): "Fill in the publication.",
+    ("published_at", AnswerProblem.MISSING): "Fill in the year, or say that the article gives no date.",
+    ("published_at", AnswerProblem.NOT_A_DATE): "That isn't a date an article can have. Check it.",
+    ("authors", AnswerProblem.BOTH): (
+        "You typed an author and also said that the article names none. Choose one."
+    ),
+    ("published_at", AnswerProblem.BOTH): (
+        "You typed a date and also said that the article gives none. Choose one."
+    ),
+}
 
 _REASONS: Final = {
     Uncheckable.NOT_A_WEB_PAGE: "the article is not a web page",
@@ -192,28 +233,90 @@ def cite_check_words(unconfirmed: Sequence[str]) -> str | None:
     return f"Check {parts}. This site could not confirm {them}."
 
 
-def cite_gap_words(gaps: Sequence[str]) -> str | None:
-    """Which parts of the cite the student is to add, and how (`v1-e42-t26`, the coach's words of 2026-12-28),
-    by :attr:`FinishedCard.cite_gaps`; None for a cite with none."""
-    if not gaps:
-        return None
-    parts, marks = _listed([_CITE_PARTS[name] for name in gaps]), _listed([GAP_MARKS[name] for name in gaps])
-    then = (
-        "find it there, and type it in where the mark is. Don't guess. If you can't find it, ask your coach."
-        if len(gaps) == 1
-        else "find them there, and type them in where the marks are. Don't guess. If you can't find one, ask "
-        "your coach."
+def gap_card_words(answers: CiteAnswers | None, *, is_kept_back: bool) -> str:
+    """The first words on the page of a card whose cite has a gap: what was checked, and how its cite stands.
+
+    `is_kept_back` is a joined card on a student's page, whose cite nobody is asked to finish. After every
+    part was said to be missing from the article, nothing was added, and nothing is said to have been."""
+    checked = (
+        "An AI model chose this passage and wrote the tag. The card's words were checked against the article."
     )
-    said = f"This site could not confirm {parts}, so the cite says {marks}. Open the article, {then}"
-    return f"{said} Put the year where it says {YEAR_MARK}." if "published_at" in gaps else said
+    if answers is not None:
+        added = answers.added
+        them = _it_or_them(added)
+        by_hand = f" You added {_parts(added)}, and this site has not confirmed {them}." if added else ""
+        return f"{checked}{by_hand} Check the whole cite before you use this card."
+    if is_kept_back:
+        return (
+            f"{checked} The cite is not finished, and the rest of it may be wrong, so check all of it before "
+            "you use this card."
+        )
+    return (
+        f"{checked} The cite is not finished, so this card can't be copied or downloaded yet. The rest of "
+        "the cite may be wrong, so check all of it."
+    )
 
 
-def coach_cite_gap_words(gaps: Sequence[str]) -> str | None:
-    """What the coach's pages say of the same card; None for a cite with no gap."""
+def finish_the_cite_words(gaps: Sequence[str], *, to_coach: bool) -> tuple[str, ...]:
+    """What the form for a cite's missing parts says above its fields, a paragraph each. A coach has no coach
+    to ask or to be seen by."""
+    it = _it_or_them(gaps)
+    said = [
+        f"This site could not confirm {_parts(gaps)}. Open the article, find {it} there, and type {it} in. "
+        "Don't guess."
+    ]
+    if can_be_none := [_AN_ANSWER[name] for name in gaps if name in MAY_BE_NONE]:
+        said[0] += f" If the article doesn't give {' or '.join(can_be_none)}, say so below."
+    if not to_coach:
+        said[0] += " If you aren't sure, ask your coach."
+        said.append("Your coach can see what you type here for 90 days.")
+    return tuple(said)
+
+
+def answer_problem_words(part: str, problem: AnswerProblem) -> str:
+    """What the form says of one part it did not take. A value longer than its field allows, or with a
+    character no field gives, did not come from the page."""
+    return _ANSWER_PROBLEMS.get((part, problem), RELOAD_THE_PAGE)
+
+
+def coach_gives_none_words(part: str) -> str:
+    """What the coach's table says of a part a student answered that the article does not give."""
+    none = ARTICLE_GIVES_NONE[part]
+    return f"The student says that {none[0].lower()}{none[1:]}"
+
+
+def coach_cite_gap_words(
+    gaps: Sequence[str], answers: CiteAnswers | None, *, is_joined: bool
+) -> tuple[str, ...]:
+    """What the coach's list and page say of a student's card whose cite has a gap: a line for the parts
+    that were typed in, and one for each the student says the article does not give. Nothing for a cite
+    with no gap."""
     if not gaps:
-        return None
-    parts = ", ".join(_CITE_PARTS[name] for name in gaps)
-    return f"Cite gap: {parts}. The student was told to add what is missing."
+        return ()
+    if answers is None:
+        then = (
+            f"This card is also joined, so the student is not asked to add {_it_or_them(gaps)}."
+            if is_joined
+            else f"The student has not added {_it_or_them(gaps)}, so the card can't be copied or downloaded."
+        )
+        return (f"{_gap(gaps)} {then}",)
+    day = answers.at.astimezone(BUDGET_MONTH_ZONE)
+    none = tuple(f"{_gap([part])} {coach_gives_none_words(part)}." for part in answers.said_to_be_none)
+    if not answers.added:
+        return none
+    return (f"{_gap(answers.added)} Added by the student on {day:%B} {day.day}, not confirmed.", *none)
+
+
+def _gap(parts: Sequence[str]) -> str:
+    return f"Cite gap: {', '.join(_CITE_PARTS[name] for name in parts)}."
+
+
+def _parts(names: Sequence[str]) -> str:
+    return _listed([_CITE_PARTS[name] for name in names])
+
+
+def _it_or_them(names: Sequence[str]) -> str:
+    return "it" if len(names) == 1 else "them"
 
 
 def _listed(parts: Sequence[str]) -> str:

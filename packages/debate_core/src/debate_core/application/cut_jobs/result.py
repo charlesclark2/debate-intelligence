@@ -17,7 +17,8 @@ logger = logging.getLogger(__name__)
 
 def card_of(results: CoachCutResults, job: CutJob) -> FinishedCard | None:
     """`job`'s one card, when it is VERIFIED, or is UNVERIFIED for exactly the parts of its cite that the
-    job's record names as gaps (`v1-e42-t26`). None for a result that is missing or is anything else.
+    job's record names as gaps (`v1-e42-t26`). None for a result that is missing or is anything else. Its cite
+    holds what the job's owner answered for those gaps (`v1-e42-t27`).
 
     Whose job it is, is the caller's to have checked. Raises a
     :class:`~debate_core.application.errors.StoreError` when the result cannot be read just now.
@@ -36,7 +37,7 @@ def card_of(results: CoachCutResults, job: CutJob) -> FinishedCard | None:
     if (len(cards), len(articles)) != (1, 1) or not _is_what_the_record_says(cards[0], job.cite_gaps):
         logger.error("cut job %s has a result that is not the one card its record says", job.job_id)
         return None
-    return FinishedCard.of(cards[0], articles[0], cite_gaps=job.cite_gaps)
+    return FinishedCard.of(cards[0], articles[0], cite_gaps=job.cite_gaps, answers=job.cite_answers)
 
 
 def _is_what_the_record_says(card: Card, cite_gaps: tuple[str, ...]) -> bool:

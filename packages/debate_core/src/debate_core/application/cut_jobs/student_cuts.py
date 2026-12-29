@@ -25,6 +25,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Final
 
+from debate_core.application.cite_answers import CiteAnswers
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.record import (
     JOB_LIFETIME,
@@ -70,7 +71,10 @@ class StudentCut:
     is_removed: bool
     """Whether the student took it off their own list."""
     cite_gaps: tuple[str, ...] = ()
-    """The parts its card's cite has a mark for (`v1-e42-t26`)."""
+    """The parts of its card's cite nobody could confirm (`v1-e42-t26`)."""
+    cite_answers: CiteAnswers | None = field(default=None, repr=False)
+    """What the student answered for them, and when (`v1-e42-t27`), also once they took the cut off their
+    list."""
     card: FinishedCard | None = None
     """The card, where one cut was opened. The list has none."""
     card_unreadable: bool = False
@@ -163,6 +167,7 @@ class StudentCuts:
                 failure=CutFailure.RESULT_MISSING,
                 is_joined=False,
                 cite_gaps=(),
+                cite_answers=None,
             )
         return replace(cut, card=card)
 
@@ -189,4 +194,5 @@ def _cut_of(job: CutJob) -> StudentCut:
         is_joined=job.joins_distant_parts is True,
         is_removed=job.removed_at is not None,
         cite_gaps=job.cite_gaps,
+        cite_answers=job.cite_answers,
     )

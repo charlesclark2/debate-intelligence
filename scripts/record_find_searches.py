@@ -37,7 +37,7 @@ from tests.evals.find_set.split import check_digests, committed_split, read_sent
 from tests.evals.find_set.stopping import Stop, run_without_private_words  # noqa: E402
 
 from debate_cli.build_info import current_build_info  # noqa: E402
-from debate_core.application.settings import load_settings  # noqa: E402
+from debate_core.application.settings import ConfigurationError, load_settings  # noqa: E402
 from debate_core.integrations.models.model_mode import MODEL_MODE_VARIABLE, ModelMode  # noqa: E402
 from debate_core.integrations.models.usage import UsageLog  # noqa: E402
 
@@ -58,7 +58,10 @@ def run(arguments: argparse.Namespace) -> int:
     numbers = [one.number for one in sentences]
     if arguments.only and not set(arguments.only) <= set(numbers):
         raise Stop("--only names a sentence the set does not have")
-    settings = load_settings(environment="dev")
+    try:
+        settings = load_settings(environment="dev")
+    except ConfigurationError as error:  # read from the settings files alone, so it can name what is wrong
+        raise Stop(f"the dev settings did not load: {error}") from None
     recorder = Recorder(folder, REPO_ROOT, settings, max_usd=arguments.max_cost)
     with folder.only_one_command():
         if arguments.check:

@@ -172,6 +172,8 @@ UNLIKE = {
     "chinese": "该计划的费用是委员会尚未被告知的部分。",
     "greek": "Το κόστος του σχεδίου είναι το μέρος που δεν έχει εξηγηθεί. ",
     "words-run-together": "Thecostoftheplanisthepartofitthat thecouncilhasnotbeentoldabout ",
+    "english-joined-by-strokes": "the/cost/of/the/plan is/the/part/of/it that/the/council/has/not ",
+    "english-full-of-symbols": "The cost ∑∂ of the plan ≤≥ is the part of it that the council has not. ",
     "a-table-of-numbers": "2024 | 13.7 | 88.21 | 4,019 | -3.2 | 0.004 | the | 71 | 19.5 | of | 6 ",
     "links": "https://example.org/a/very/long/address/of/a/page?with=its&own=query#and-more ",
     "letters-spaced-out": "t h e c o s t o f t h e p l a n i s t h e p a r t o f i t ",

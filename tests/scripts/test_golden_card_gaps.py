@@ -10,7 +10,7 @@ import io
 import json
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -191,7 +191,13 @@ def _pdf(
     if headers:
         first.insert(0, DrawnLine(f"The {HIDDEN} Review 11", 72, 760, 9))
     text = "\n".join(line.text for line in [*first, *second] * times)
-    return pdf_bytes([first, second] * times), text
+    # A copy stands lower than the one before, or its first lines would be read as a repeated header.
+    pages = [
+        [replace(line, y=line.y - 30 * copy) for line in page]
+        for copy in range(times)
+        for page in (first, second)
+    ]
+    return pdf_bytes(pages), text
 
 
 def _of_pdf(

@@ -237,7 +237,7 @@ import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from enum import StrEnum
 from io import BytesIO
@@ -255,6 +255,18 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import golden_snapshots as snapshots  # noqa: E402
 import scrub_docx_fixture as scrub  # noqa: E402
 from analyze_team_formatting import select_files  # noqa: E402
+from golden_gaps import (  # noqa: E402
+    ApproveGap,
+    Gap,
+    LabelProblem,
+    LabelRefused,
+    SavedPage,
+    find_gaps,
+    gaps_of_card,
+    keep_approvals,
+    settle_gaps,
+    terminal_gap_approval,
+)
 from tests.evals.parser.digests import MissingDigestKeyError, keyed_digest, require_key  # noqa: E402
 
 from debate_core.application.snapshot_service import LoadedSnapshot  # noqa: E402
@@ -322,6 +334,7 @@ __all__ = [
     "source_link",
     "strip_cutter_mark",
     "team_card",
+    "write_case",
     "write_index",
     "write_shortlist",
 ]
@@ -1344,6 +1357,10 @@ class ImportedCase:
         )
 
 
+def write_case(case_dir: Path, case: Mapping[str, Any]) -> None:
+    (case_dir / CASE_NAME).write_text(json.dumps(case, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def _existing_cases(fixtures_dir: Path) -> list[dict[str, Any]]:
     return [
         json.loads(path.read_text(encoding="utf-8")) for path in sorted(fixtures_dir.glob(f"*/{CASE_NAME}"))
@@ -1440,7 +1457,7 @@ def _import_one(
         "parser_version": parser.parser_version,
         "imported_on": today.isoformat(),
     }
-    (case_dir / CASE_NAME).write_text(json.dumps(case, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_case(case_dir, case)
     return ImportedCase(
         case_id=case_id,
         candidate_id=candidate.candidate_id,
@@ -1650,6 +1667,7 @@ REPAIR_UNSPLITTABLE: Final = "a stretch ends inside a run that holds more than t
 REPAIR_NOT_CONFIRMED: Final = "the coach's confirmation is missing"
 REPAIR_CUTTER_MARK: Final = "the cite carries what looks like a cutter's mark"
 REPAIR_REREAD_DIFFERS: Final = "the repaired card does not re-read as approved"
+REPAIR_LEAVES_TEXT_OUT: Final = LabelProblem.RUNNING_TEXT_LEFT_OUT.value
 
 _REPAIR_KEYS: Final = frozenset(
     {
@@ -2023,6 +2041,8 @@ class RepairedCase:
     case: dict[str, Any]
     changed: tuple[str, ...]
     snapshot: LoadedSnapshot | None = None
+    gaps: tuple[Gap, ...] = ()
+    gap_lines: tuple[str, ...] = ()
 
     def summary(self) -> str:
         return f"{self.case_id}: {', '.join(self.changed)}"
@@ -2186,11 +2206,13 @@ def _repair_one(
     if new is None:
         case = json.loads((fixtures_dir / case_id / CASE_NAME).read_text(encoding="utf-8"))
         try:
-            page = snapshots.load_recorded_snapshot(
-                snapshot_folder / case_id, snapshots.SnapshotRecord.from_json(case["snapshot"])
-            ).text
+            record = snapshots.SnapshotRecord.from_json(case["snapshot"])
+            page = snapshots.load_recorded_snapshot(snapshot_folder / case_id, record).text
         except (snapshots.SnapshotProblem, KeyError) as error:
             raise RepairRefused(case_id, REPAIR_UNREADABLE) from error
+        saved = SavedPage(
+            (snapshot_folder / case_id / snapshots.RAW_NAME).read_bytes(), record.content_type, page
+        )
         expected = fixtures_dir / case_id / EXPECTED_NAME
         labelled = json.loads(expected.read_text(encoding="utf-8"))["segments"] if expected.is_file() else []
         segments = labelled
@@ -2211,6 +2233,7 @@ def _repair_one(
         except snapshots.StoreError as error:
             raise RepairRefused(case_id, REPAIR_UNREADABLE) from error
         page = loaded.normalized.text
+        saved = SavedPage(loaded.raw_bytes, loaded.snapshot.content_type, page)
         style = etree.Element(_w("rPr"))
         etree.SubElement(style, _w("rStyle")).set(_w("val"), _CITE_STYLE)
         _set_text(opened.cite, [(new["short_cite"], style), (cite[len(new["short_cite"]) :], None)])
@@ -2279,7 +2302,25 @@ def _repair_one(
         case["research_need"] = tag
     case["omission_cut"] = has_omission_cut(card.evidence_text, markers)
     case["length_band"] = length_band(_body_paragraph_count(reread, card)).value
-    return RepairedCase(case_id, content, case, tuple(changed), loaded)
+    gaps, unseen = _gaps_or_why_not(
+        case_id, card, saved, markers, kritik=snapshots.is_kritik_set(fixtures_dir)
+    )
+    return RepairedCase(case_id, content, case, tuple(changed), loaded, gaps, unseen)
+
+
+def _gaps_or_why_not(
+    case_id: str, card: ParsedCard | None, page: SavedPage, markers: Sequence[str], *, kritik: bool
+) -> tuple[tuple[Gap, ...], tuple[str, ...]]:
+    """A card's gaps on its page, or the line that says why no label can be made, so none is seen.
+
+    Such a card is no case either: `label_golden_card.py` refuses it for the same reason.
+    """
+    if card is None:
+        return (), (f"gaps not seen: {case_id}: {TEAM_CARD_UNREADABLE}",)
+    try:
+        return gaps_of_card(card.evidence_text, page, markers, kritik=kritik), ()
+    except LabelRefused as refused:
+        return (), (f"gaps not seen: {case_id}: {refused}",)
 
 
 def repair_cases(
@@ -2290,8 +2331,13 @@ def repair_cases(
     *,
     today: date,
     execute: bool,
+    approve: ApproveGap,
 ) -> tuple[list[RepairedCase], list[RepairRefused]]:
-    """Apply every repair, or, when one is refused, none. Without `execute`, write nothing."""
+    """Apply every repair, or, when one is refused, none. Without `execute`, write nothing.
+
+    `approve` is asked about each gap of running text a repaired card has, once every repair applies and
+    only with `execute`. One that is not approved is a refusal like any other.
+    """
     parser = DebateDocxParser()
     taken = {case["case_id"] for case in _existing_cases(fixtures_dir)} | set(retired_ids(fixtures_dir))
     repaired: list[RepairedCase] = []
@@ -2303,6 +2349,13 @@ def repair_cases(
             repaired.append(one)
         except RepairRefused as refusal:
             refused.append(refusal)
+    asking = execute and not refused
+    for place, one in enumerate(repaired):
+        settled = settle_gaps(one.case, one.gaps, approve if asking else None, today)
+        if settled.refused and asking:
+            refused.append(RepairRefused(one.case_id, REPAIR_LEAVES_TEXT_OUT))
+        keep_approvals(one.case, settled.approvals)
+        repaired[place] = replace(one, gap_lines=one.gap_lines + settled.lines)
     if execute and not refused:
         for one in repaired:
             folder = fixtures_dir / one.case_id
@@ -2310,9 +2363,7 @@ def repair_cases(
             if one.snapshot is not None:
                 snapshots.write_snapshot_copy(one.snapshot, snapshot_folder / one.case_id)
             (folder / EXCERPT_NAME).write_bytes(one.team_card)
-            (folder / CASE_NAME).write_text(
-                json.dumps(one.case, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-            )
+            write_case(folder, one.case)
         write_index(fixtures_dir)
     return repaired, refused
 
@@ -2444,6 +2495,7 @@ class SnapshotCheck:
     snapshots_verified: int = 0
     evidence_reproduced: int = 0
     problems: list[tuple[str, str]] = field(default_factory=list)
+    gap_lines: list[str] = field(default_factory=list)
 
     @property
     def clean(self) -> bool:
@@ -2451,7 +2503,10 @@ class SnapshotCheck:
 
 
 def check_snapshots(fixtures_dir: Path, snapshot_folder: Path) -> SnapshotCheck:
-    """Every case against its local snapshot copy: digests, then its offsets against the team card."""
+    """Every case against its local snapshot copy: digests, its offsets against the team card, and its gaps.
+
+    Nobody is asked here: a gap of running text with no approval in `case.json` is a problem.
+    """
     report = SnapshotCheck()
     parser = DebateDocxParser()
     markers = parser.profile.cite.wiki_ellipsis_markers
@@ -2462,9 +2517,8 @@ def check_snapshots(fixtures_dir: Path, snapshot_folder: Path) -> SnapshotCheck:
             report.problems.append((case_id, NO_SNAPSHOT_RECORD))
             continue
         try:
-            text = snapshots.load_recorded_snapshot(
-                snapshot_folder / case_id, snapshots.SnapshotRecord.from_json(case["snapshot"])
-            )
+            record = snapshots.SnapshotRecord.from_json(case["snapshot"])
+            text = snapshots.load_recorded_snapshot(snapshot_folder / case_id, record)
         except snapshots.SnapshotProblem as problem:
             report.problems.append((case_id, problem.code.value))
             continue
@@ -2489,6 +2543,12 @@ def check_snapshots(fixtures_dir: Path, snapshot_folder: Path) -> SnapshotCheck:
             report.evidence_reproduced += 1
         else:
             report.problems.append((case_id, NOT_REPRODUCED))
+            continue
+        raw = (snapshot_folder / case_id / snapshots.RAW_NAME).read_bytes()
+        settled = settle_gaps(case, find_gaps(SavedPage(raw, record.content_type, text.text), segments), None)
+        report.gap_lines += settled.lines
+        if settled.refused:
+            report.problems.append((case_id, LabelProblem.RUNNING_TEXT_LEFT_OUT.value))
     return report
 
 
@@ -2499,6 +2559,7 @@ class RecordReport:
     recorded: list[str] = field(default_factory=list)
     dropped: list[tuple[str, str]] = field(default_factory=list)
     not_recorded: list[tuple[str, str]] = field(default_factory=list)
+    gap_lines: list[str] = field(default_factory=list)
     statuses: Counter[str] = field(default_factory=Counter)
     by_source_type: dict[str, Counter[str]] = field(
         default_factory=lambda: {source_type.value: Counter() for source_type in SourceType}
@@ -2513,13 +2574,21 @@ def record_sources(
     *,
     execute: bool,
     drop_errors: bool = False,
+    approve: ApproveGap,
+    today: date,
 ) -> RecordReport:
     """Record every case's snapshot from its fetch report, or drop it; without `execute`, plan only.
 
     `drop_errors` is for after an ERROR case's one retry (the PM's ruling of 2026-11-19): a case
     whose report is still ERROR is dropped too. Every other outcome is unchanged by it.
+
+    This is where a card first meets its saved page, so each gap it leaves there is found here. With
+    `execute`, `approve` is asked about each gap of running text, and a case with one the coach does not
+    approve is not recorded.
     """
     report = RecordReport()
+    parser = DebateDocxParser()
+    markers = parser.profile.cite.wiki_ellipsis_markers
     for case in sorted(_existing_cases(fixtures_dir), key=lambda case: case["case_id"]):
         case_id = case["case_id"]
         link = case.get("source_link") or ""
@@ -2548,13 +2617,25 @@ def record_sources(
             report.not_recorded.append((case_id, str(error)))
             continue
         record = snapshots.SnapshotRecord.of(loaded, url=link, final_url=reading.final_url)
+        if (case.get("snapshot") or {}).get("normalized_text_sha256") != record.normalized_text_sha256:
+            # Another page: a gap approved on the old one is not a gap of this one, wherever it stands.
+            keep_approvals(case, [])
+        page = SavedPage(loaded.raw_bytes, record.content_type, loaded.normalized.text)
+        card = team_card(fixtures_dir / case_id, parser)
+        gaps, unseen = _gaps_or_why_not(
+            case_id, card, page, markers, kritik=snapshots.is_kritik_set(fixtures_dir)
+        )
+        settled = settle_gaps(case, gaps, approve if execute else None, today)
+        report.gap_lines += [*unseen, *settled.lines]
+        if execute and settled.refused:
+            report.not_recorded.append((case_id, LabelProblem.RUNNING_TEXT_LEFT_OUT.value))
+            continue
         if execute:
             snapshots.write_snapshot_copy(loaded, snapshot_folder / case_id)
             case["source_link"] = link
             case["snapshot"] = record.to_json()
-            (fixtures_dir / case_id / CASE_NAME).write_text(
-                json.dumps(case, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-            )
+            keep_approvals(case, settled.approvals)
+            write_case(fixtures_dir / case_id, case)
         report.recorded.append(case_id)
     if execute:
         write_index(fixtures_dir, retired=[case_id for case_id, _ in report.dropped])
@@ -2576,6 +2657,7 @@ def record_lines(report: RecordReport, *, execute: bool) -> list[str]:
     lines += [f"  {case_id}: {status}" for case_id, status in report.dropped]
     lines.append(f"not recorded: {len(report.not_recorded)}")
     lines += [f"  {case_id}: {reason}" for case_id, reason in report.not_recorded]
+    lines += report.gap_lines
     if not execute:
         lines.append("dry run: nothing written; run again with --execute to record and drop")
     return lines
@@ -2705,7 +2787,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _repair_command(arguments: argparse.Namespace, today: date) -> int:
+def _repair_command(arguments: argparse.Namespace, today: date, approve: ApproveGap) -> int:
     if _inside_repository(arguments.approved):
         print("the approved repairs quote the cards; keep them outside the repository", file=sys.stderr)
         return 2
@@ -2728,9 +2810,12 @@ def _repair_command(arguments: argparse.Namespace, today: date) -> int:
         arguments.store or folder,
         today=today,
         execute=arguments.execute,
+        approve=approve,
     )
     for one in repaired:
         print(one.summary())
+        for line in one.gap_lines:
+            print(line)
     for refusal in refused:
         print(f"refused {refusal}")
     written = arguments.execute and not refused
@@ -2751,8 +2836,10 @@ def main(
     *,
     today: date | None = None,
     attest: Callable[[str], bool] | None = None,
+    approve: ApproveGap | None = None,
 ) -> int:
     arguments = _build_parser().parse_args(argv)
+    approve = approve or terminal_gap_approval(sys.stdin, sys.stdout)
     if arguments.command == "list":
         if _inside_repository(arguments.output):
             print(
@@ -2790,7 +2877,7 @@ def main(
             print("dry run: nothing written; run again with --execute to retire")
         return 0
     if arguments.command == "repair":
-        return _repair_command(arguments, today or date.today())
+        return _repair_command(arguments, today or date.today(), approve)
     if arguments.command == "index":
         write_index(arguments.fixtures)
         print(f"{INDEX_NAME}: {len(_existing_cases(arguments.fixtures))} cases")
@@ -2819,6 +2906,8 @@ def main(
             folder,
             execute=arguments.execute,
             drop_errors=arguments.drop_errors,
+            approve=approve,
+            today=today or date.today(),
         )
         for line in record_lines(recorded, execute=arguments.execute):
             print(line)
@@ -2858,6 +2947,8 @@ def main(
         against = check_snapshots(arguments.fixtures, arguments.snapshots.expanduser())
         print(f"snapshots verified: {against.snapshots_verified} of {against.cases}")
         print(f"evidence reproduced: {against.evidence_reproduced} of {against.cases}")
+        for line in against.gap_lines:
+            print(line)
         for case_id, problem in against.problems:
             print(f"snapshot: {case_id}: {problem}")
         clean = clean and against.clean

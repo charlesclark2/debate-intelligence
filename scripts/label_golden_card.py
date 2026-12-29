@@ -9,7 +9,7 @@ repository: the PM's ruling of 2026-11-14, Q2 B):
     uv run scripts/label_golden_card.py --snapshots ~/.debate-intelligence/golden-snapshots --render-expected
     uv run scripts/label_golden_card.py --render-expected --check
 
-It prints counts and case IDs, never text.
+It prints counts, places and case IDs, never text.
 
 ## Labelling: `expected.json`, offsets only
 
@@ -25,6 +25,10 @@ read back and checked (`golden_snapshots.load_recorded_snapshot`) and the team c
   it: a cut the cutter made without a marker. Each found stretch is a segment, `[start, end)` of
   the snapshot's text. A stretch that cannot be found leaves the case unlabelled, with the
   stretch's number and how many of its compared characters were found;
+* **gaps** (`v1-e09-t69`). What the page has between two segments and the card does not hold is a gap. Each
+  is printed with its place, its size and what it is (`scripts/golden_gaps.py`). A gap of the author's
+  running text leaves the case unlabelled unless the coach approves that one gap in the terminal;
+  `case.json` then records its place, its size and the date;
 * **spans.** Each underline (Verbatim's underline and its `Emphasis`, which is underlined) and each
   highlight of the card is carried through the normalizer's offset map onto the characters of the
   snapshot the alignment matched, one span per segment it touches, trimmed of whitespace, merged
@@ -98,7 +102,7 @@ import json
 import sys
 from collections.abc import Coroutine, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Final
 
@@ -111,9 +115,15 @@ import import_golden_card as golden  # noqa: E402
 from golden_gaps import (  # noqa: E402
     MINIMUM_UNMARKED_WORDS,
     Alignment,
+    ApproveGap,
     LabelProblem,
     LabelRefused,
+    SavedPage,
     align_stretches,
+    find_gaps,
+    keep_approvals,
+    settle_gaps,
+    terminal_gap_approval,
 )
 from tests.golden.docx_structure import describe, differences, extract  # noqa: E402
 
@@ -189,6 +199,7 @@ class CaseLabel:
     highlights: int
     highlight_characters_cut_back: int
     breaks: tuple[snapshots.TextBreak, ...] = ()
+    gap_lines: tuple[str, ...] = ()
 
     def summary(self) -> str:
         breaks = "".join(f"\n  break {n}: {one.summary()}" for n, one in enumerate(self.breaks, start=1))
@@ -336,9 +347,13 @@ def _verified_text(case_id: str, record: snapshots.SnapshotRecord, snapshot_fold
 
 
 def label_case(
-    case_dir: Path, snapshot_folder: Path, parser: DebateDocxParser
-) -> tuple[dict[str, Any], CaseLabel]:
-    """`expected.json` for one case, and its counts; raise :class:`LabelRefused`."""
+    case_dir: Path, snapshot_folder: Path, parser: DebateDocxParser, approve: ApproveGap, today: date
+) -> tuple[dict[str, Any], CaseLabel, dict[str, Any] | None]:
+    """`expected.json` for one case, its counts, and `case.json` where an approval of a gap changed it.
+
+    `approve` is asked about each gap of running text the coach has not approved. Raises
+    :class:`LabelRefused`.
+    """
     case = json.loads((case_dir / golden.CASE_NAME).read_text(encoding="utf-8"))
     case_id = case["case_id"]
     record = _record_of(case)
@@ -350,6 +365,13 @@ def label_case(
     normalized = normalize(card.evidence_text, NORMALIZER_VERSION)
     stretches = snapshots.team_stretches(normalized.text, markers)
     alignment = align_stretches(text.text, stretches, kritik=snapshots.is_kritik_set(case_dir.parent))
+    page = SavedPage(
+        (snapshot_folder / case_id / snapshots.RAW_NAME).read_bytes(), record.content_type, text.text
+    )
+    settled = settle_gaps(case, find_gaps(page, alignment.segments), approve, today)
+    if settled.refused:
+        raise LabelRefused(LabelProblem.RUNNING_TEXT_LEFT_OUT, gap_lines=settled.lines)
+    approvals_changed = keep_approvals(case, settled.approvals)
     spans, cut_back = _spans(card, normalized, alignment, text.text)
     markup_spans = [
         EvidenceMarkupSpan(start, end, style) for style in SpanStyle for start, end in spans[style]
@@ -372,7 +394,7 @@ def label_case(
     }
     if alignment.breaks:
         expected["breaks"] = [one.to_json() for one in alignment.breaks]
-    return expected, CaseLabel(
+    counts = CaseLabel(
         case_id=case_id,
         segments=len(segments),
         unmarked_cuts=alignment.unmarked_cuts,
@@ -380,7 +402,9 @@ def label_case(
         highlights=len(spans[SpanStyle.HIGHLIGHT]),
         highlight_characters_cut_back=cut_back,
         breaks=tuple(alignment.breaks),
+        gap_lines=settled.lines,
     )
+    return expected, counts, case if approvals_changed else None
 
 
 # --------------------------------------------------------------------------------------------
@@ -474,16 +498,22 @@ def _cases(fixtures_dir: Path) -> list[Path]:
     return sorted(path.parent for path in fixtures_dir.glob(f"*/{golden.CASE_NAME}"))
 
 
-def _label_all(fixtures_dir: Path, snapshot_folder: Path) -> int:
+def _label_all(fixtures_dir: Path, snapshot_folder: Path, approve: ApproveGap, today: date) -> int:
     parser = DebateDocxParser()
     labelled = refused = 0
     for case_dir in _cases(fixtures_dir):
         try:
-            expected, counts = label_case(case_dir, snapshot_folder, parser)
+            expected, counts, case = label_case(case_dir, snapshot_folder, parser, approve, today)
         except LabelRefused as refusal:
             refused += 1
+            for line in refusal.gap_lines:
+                print(line)
             print(f"{case_dir.name}: NOT LABELLED: {refusal}")
             continue
+        for line in counts.gap_lines:
+            print(line)
+        if case is not None:
+            golden.write_case(case_dir, case)
         (case_dir / golden.EXPECTED_NAME).write_text(
             json.dumps(expected, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
@@ -525,7 +555,9 @@ def _render_all(fixtures_dir: Path, snapshot_folder: Path, *, check: bool) -> in
     return 0 if rendered and not differ and not failed else 1
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None, *, today: date | None = None, approve: ApproveGap | None = None
+) -> int:
     parser = argparse.ArgumentParser(
         prog="label_golden_card.py", description=(__doc__ or "").split("\n\n")[0]
     )
@@ -544,7 +576,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--check goes with --render-expected")
     if arguments.render_expected:
         return _render_all(arguments.fixtures, folder, check=arguments.check)
-    return _label_all(arguments.fixtures, folder)
+    return _label_all(
+        arguments.fixtures,
+        folder,
+        approve or terminal_gap_approval(sys.stdin, sys.stdout),
+        today or date.today(),
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

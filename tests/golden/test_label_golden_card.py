@@ -33,6 +33,7 @@ from tests.golden.snapshot_world import (  # noqa: E402
     World,
     build_world,
     card,
+    coach_approves_gaps,
     envelope,
 )
 
@@ -118,7 +119,10 @@ def labelled_world(
 
 
 def _label(world: World, *extra: str) -> int:
-    return label.main(["--snapshots", str(world.snapshots), "--fixtures", str(world.fixtures), *extra])
+    return label.main(
+        ["--snapshots", str(world.snapshots), "--fixtures", str(world.fixtures), *extra],
+        approve=coach_approves_gaps,
+    )
 
 
 def _expected(world: World, name: str) -> dict[str, Any]:

@@ -214,7 +214,7 @@ def test_a_day_that_may_not_be_its_publication_is_not_read(raw: bytes) -> None:
     + ["Mara Quell, due", "The dredgers must send the port every form that it asks for no later than:"],
 )
 def test_a_day_under_a_label_that_is_not_publication_is_shown_and_marked(label: str) -> None:
-    """No list holds "Permit lapses", "Hatch count" or "Town Hall", and nothing shows whose name "Mara Quell" is."""
+    """No list holds "Permit lapses" or "Town Hall", and nothing shows whose name "Mara Quell" is."""
     for raw in (
         page(box(label, DAY)),
         page(over=box(label, DAY)),

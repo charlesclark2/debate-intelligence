@@ -23,7 +23,7 @@ space alone would not say where the name ends.
 
 * **A name's own beginning ends no name** (:data:`_BEGINNINGS`): "McQuell", "DeQuell" and "LaPike" are whole,
   and so is "McDean", though a dean is a role. That rule, and not the capital, tells "McQuell" from
-  "QuellHarbor". "Dana DeMay 3, 2026", which reads as no name either way, is a line that can be read both ways.
+  "QuellHarbor". "Dana DeMay 3, 2026" can be read both ways, since "DeMay 3" is no name.
 * In capitals nothing shows the place but the next words. A whole day, a weekday and "PUBLISHED" or "UPDATED"
   end no surname, so they are read; a role or the site's name is not.
 
@@ -264,7 +264,7 @@ class JoinedBy:
         if not both_ways or unknown is None:
             return text
         following = _BETWEEN_NAMES.search(rest, unknown, end or len(_the_names(rest)))
-        if following is not None:
+        if following is not None and _A_DAY.match(rest, unknown) is None:
             return rest[:unknown] + text[following.start() :]
         return rest[:unknown] + A_NAMES_END + rest[unknown:]
 

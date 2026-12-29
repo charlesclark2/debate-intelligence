@@ -291,7 +291,7 @@ def test_a_line_that_may_run_on_holds_back_the_name_that_takes_an_accounts_place
     [
         pytest.param("<p>By Mara Quell1 and Tobin Asher2</p>", id="footnotes"),
         pytest.param(
-            '<p class="author">Mara QuellAffiliation:Port</p><p class="author">Tobin AsherAffiliation:Bay</p>',
+            '<p class="author">Mara QuellCentre:Port</p><p class="author">Tobin AsherCentre:Bay</p>',
             id="a mark for each that runs on",
         ),
     ],

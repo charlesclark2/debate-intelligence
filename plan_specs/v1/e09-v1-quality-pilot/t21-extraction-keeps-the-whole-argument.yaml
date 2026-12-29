@@ -51,6 +51,25 @@ spec:
     **Golden set version 2 keeps its snapshots** while v1-e09-t48 and v1-e09-t49 score on it. The
     golden articles are measured under the new extractor beside the set, and their snapshots are
     re-derived in its next version (v1-e09-t39).
+    (PM amendment 2026-12-28.) **The first part is built alone, and the task closes as partial.** It
+    is "Footnote marks in web articles" and ac4, under ac1's and ac3's rules. It does not touch
+    fast, favor_precision, the 250-character fallback or navigation paragraphs, and does not
+    measure ac2.
+    **What comes out.** A footnote's mark comes out only when the page itself shows it is a link to
+    a note: its text is only a number, a letter, a symbol such as * or a label such as "Footnote
+    105", with or without brackets, and it links to a note on the same page, or the page's markup
+    names it as a note reference. What tells a note from a power is in one place, not two.
+    **What stays.** A raised number with no link and nothing that names it a note, a power, an
+    ordinal, a year or a page number that is a link, a citation in words such as "(Quell 2020)",
+    and any number the author wrote. When it is unclear, it stays, and the unclear ones on the
+    stored pages are counted for the PM.
+    **The words around it** are as a reader would see them: "by law.157 The next" becomes "by law.
+    The next". No other character moves. What came out is recorded by kind, count and place, as
+    v1-e09-t44 and v1-e09-t75 record theirs, and the missing-text check does not report it as lost
+    article text. The page's own list of notes is not touched here.
+    **A heading stands on its own line.** A bold line that ends in a line break and stands before a
+    sentence in the same paragraph is a heading only if the whole line is bold and it is not a
+    sentence. When unclear, it is left and counted.
   priority: 2
   constraints:
     packages:
@@ -61,6 +80,10 @@ spec:
       - tests/evals
       - docs/data
       - docs/adr
+      # PM amendment, 2026-12-28, for the first part only: the missing-text check, and the coach's list.
+      - debate_core.retrieval
+      - scripts/list_cards_missing_text.py
+      - tests/scripts
     forbidden:
       - A live request in a test
       - A stored snapshot changed in place

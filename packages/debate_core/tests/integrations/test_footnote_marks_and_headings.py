@@ -43,10 +43,10 @@ START: Final = "The district may raise the rate by law."
 REST: Final = "The next year it raised the rate for both of the older wards."
 
 
-def content_of(block: str) -> ExtractedContent:
+def content_of(block: str, notes: str = NOTES) -> ExtractedContent:
     page = (
         f'<!DOCTYPE html><html><head><title>Levees</title><link rel="canonical" href="{ADDRESS}"></head>'
-        f"<body>{article_with(block)}<footer>{OTHER_PLACES}<ol>{NOTES}</ol></footer></body></html>"
+        f"<body>{article_with(block)}<footer>{OTHER_PLACES}<ol>{notes}</ol></footer></body></html>"
     )
     fetched = FetchResult(
         requested_url=ADDRESS,
@@ -140,8 +140,8 @@ STAYS: Final = {
         "The act has a second rate [157] that no ward has paid.",
     ),
     "a year that is a link": (
-        'The older levee held (Quell, <a href="#ref-7">2020</a>, 56) for nine years.',
-        "The older levee held (Quell, 2020, 56) for nine years.",
+        'The older levee held (Quell <a href="#ref-7">2020</a>, 56) for nine years.',
+        "The older levee held (Quell 2020, 56) for nine years.",
     ),
     "a citation in words": (
         'The older levee held <a href="#ref-7">(Quell 2020)</a> for nine years.',
@@ -154,6 +154,10 @@ STAYS: Final = {
     "a figure that is a link, in a class called a reference": (
         'The older levee is in Figure <a class="ltx_ref" href="#fig3">3</a> as it was.',
         "The older levee is in Figure 3 as it was.",
+    ),
+    "a raised number that leads to a figure, in a class called a note": (
+        'The older levee<sup class="note"><a href="#fig3">3</a></sup> held for nine years.',
+        "The older levee3 held for nine years.",
     ),
     "a section": (
         'The rate is set out in section <a href="#sec3">3</a> of this report.',
@@ -175,6 +179,10 @@ STAYS: Final = {
     "a label the author sends the reader to": (
         'The older levee held; see <a href="#fn3">note 3</a> for the dates.',
         "The older levee held; see note 3 for the dates.",
+    ),
+    "a number after the word that names it": (
+        'The older levee held, and note <a href="#fn3">3</a> gives the dates.',
+        "The older levee held, and note 3 gives the dates.",
     ),
     "in brackets with other words": (
         'The older levee held [<a href="#ref-7">7</a>, see also the annex] for years.',
@@ -210,8 +218,24 @@ def test_extract_leaves_what_the_page_does_not_show_to_be_a_notes_mark(number: s
     assert content.removed_notes == ()
 
 
+def test_extract_changes_no_character_of_a_page_with_no_notes() -> None:
+    first = (
+        "The rate [157] grew by 1.05<sup>8</sup> in 1911, the 2<sup>nd</sup> of its two  years.<sup>3</sup>"
+    )
+    second = "<b>Both wards</b> paid * for <a href='/a'>7</a> of the 9 levees (Quell 2020)."
+    content = content_of(f"<p>{first}</p><h2>Who paid</h2><p>{second}</p>", notes="")
+    assert content.paragraphs == (
+        *OPENING,
+        "The rate [157] grew by 1.05^8 in 1911, the 2nd of its two years.3",
+        "Who paid",
+        "Both wards paid * for 7 of the 9 levees (Quell 2020).",
+        *CLOSING,
+    )
+    assert content.removed_notes == ()
+
+
 def test_extract_leaves_the_pages_own_list_of_notes_as_it_is() -> None:
-    first = 'The act of 1911 set the first of the two rates, and <a href="#fn-b">[2]</a> has the second.'
+    first = 'The act of 1911 set the first of the two rates <a href="#fn-b">[2]</a>. The second came later.'
     listed = (
         f'<p id="fn-a"><a href="#fnref-a">[1]</a> {first}</p>'
         '<p id="fn-b"><a href="#fnref-b">[2]</a> The act of 1923 set the second of the two rates.</p>'
@@ -220,7 +244,7 @@ def test_extract_leaves_the_pages_own_list_of_notes_as_it_is() -> None:
     assert extracted(body + listed) == (
         *OPENING,
         f"{START} {REST}",
-        "[1] The act of 1911 set the first of the two rates, and [2] has the second.",
+        "[1] The act of 1911 set the first of the two rates [2]. The second came later.",
         "[2] The act of 1923 set the second of the two rates.",
         *CLOSING,
     )

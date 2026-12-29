@@ -145,9 +145,23 @@ cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intellig
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete.
+
+* **What I checked:** I read the change and ran 1,251 related tests on this branch joined with today's dev; all passed. The golden tests also pass with `v1-e09-t77` joined, which changes the PDF reader this uses. I planted six faults (an approval that ignores the size, running text beside another kind let through, a yes with no terminal, a place found twice in a PDF, a check that passes a refused gap, an approval that outlives its page), and the tests caught each one.
+
+**Rulings on the three questions**
+
+1. **The two script files:** accepted. The key has to be allowed where `case.json` is checked, and one function for both scripts is what the spec asks for.
+2. **The held-out labels:** reading them broke the brief, and the session was right to say so. It does not spend the held-out set. What it saw is the size of each gap, which `golden-set-versions.md` already lists, and two one-line tags that `INDEX.md` already shows. It saw no page, no card text, no score and no model answer, and no prompt, label or rule for cutting changed because of it. So `v1-e09-t78` keeps its one look, and its result will mean what it would have meant. Two limits go with this:
+   * No session that writes or tunes a cutting prompt may use what this one saw. This session does no such work.
+   * A later brief that touches the golden set says to find a case's split by its id, and not to print `INDEX.md`, because it shows held-out tags beside dev ones.
+3. **The kritik set:** yes. The operator runs `check --snapshots` on it before its next use, and the PM rules on anything it refuses. Nothing uses that set now, so it need not be run today.
+
+**One thing to know, with `v1-e09-t77`:** a PDF's text can now hold a `^` that the PDF's own lines do not. A gap within 40 characters of one cannot be placed, so it counts as running text and is refused. That is the safe side, and no golden PDF has such a number today.
+
+**Left to the pull request's CI:** 9 tests in `tests/smoke` and `bucket_mode`. It must be green before the merge.

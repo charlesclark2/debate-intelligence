@@ -49,7 +49,7 @@ from debate_core.retrieval.citation_harvest import page_facts
 from debate_core.retrieval.json_ld import json_ld_people
 from debate_core.retrieval.page_title import folded, the_title_line
 from debate_core.retrieval.person_names import CREDENTIAL, ROLE, TITLES, name_words, same_person
-from debate_core.retrieval.public_suffix import registrable_domain
+from debate_core.retrieval.writers_page import on_the_same_site
 
 __all__ = [
     "MAX_NOTE_CHARS",
@@ -62,7 +62,6 @@ __all__ = [
     "has_an_author_heading",
     "is_a_bio",
     "names_in_full",
-    "on_the_same_site",
     "read_page",
     "says_author_at",
     "under_the_title",
@@ -634,16 +633,6 @@ def _address(base: str, href: str) -> str | None:
     if parts.scheme not in ("http", "https") or not host or any(c.isspace() for c in address):
         return None
     return address
-
-
-def _site(url: str) -> str:
-    host = (urlsplit(url).hostname or "").lower()
-    return registrable_domain(host) or host
-
-
-def on_the_same_site(first: str, second: str) -> bool:
-    """Whether two addresses are on one site: the same registrable domain."""
-    return bool(_site(first)) and _site(first) == _site(second)
 
 
 def _is_the_page(address: str, url: str) -> bool:

@@ -1,5 +1,5 @@
 """Who a cite credits when its page's own statements disagree, or name nobody (v1-e09-t59, v1-e09-t64,
-v1-e09-t72, v1-e09-t87).
+v1-e09-t72, v1-e09-t87, v1-e09-t91).
 
 Rules on top of the precedence :mod:`~debate_core.application.citation_service` takes each field by, ruled on
 by the PM on 2026-12-26, 2026-12-27 and 2026-12-28. The last one never verifies an author.
@@ -37,8 +37,9 @@ each other (:func:`_from_every_place`):
 A person spelled two ways, or named twice, is one, and so is a writer's own handle beside the name. A desk, a
 body, the site and an account are nobody.
 
-**A line whose "By" may be joined to a name** ("BYMARA QUELL") credits nobody. The metadata's name beside it
-stays verified only when it is a name the line may give.
+**A line that may be run together** ("BYMARA QUELL", "By Mara QuellHarbor") credits nobody, and neither does
+an element marked as the author's (`v1-e09-t91`). The metadata's name beside it stays verified only when it is
+a name the line may give.
 
 Crossref's authors, and arXiv's abstract page's, are never set against a line or another place.
 
@@ -46,7 +47,8 @@ Crossref's authors, and arXiv's abstract page's, are never set against a line or
 (:mod:`debate_core.retrieval.account_names`). It comes after the author line, so whoever stands beside an
 account keeps the status they had. An account that stood alone gives its place to the first of these:
 
-* the next place on the page that names people, with that place's own status;
+* the next place on the page that names people, with that place's own status, or unverified beside a line that
+  may be run together and names somebody else;
 * the page's "how to cite" line;
 * an organization typed as an author that is not the site, the publication or the publisher;
 * nobody, and :func:`account_note` says which account the page names.
@@ -110,6 +112,8 @@ class PrintedAuthors:
     """Whom elements classed as a byline name with the title, when no line shows that they are the authors."""
     not_people: tuple[str, ...] = ()
     """Those of them that are an organization's, the site's or an account's."""
+    may_be_marked: tuple[tuple[tuple[str, ...], ...], ...] = ()
+    """The people of each way to read a mark beside the title that may be run together (`v1-e09-t91`)."""
 
     @classmethod
     def of(
@@ -123,7 +127,8 @@ class PrintedAuthors:
     ) -> PrintedAuthors:
         stated = tuple(c for c in candidates.authors if c.source is not CitationFieldSource.HEURISTIC)
         marked = candidates.marked_beside_the_title
-        return cls(line, linked, editors, otherwise, stated, marked, candidates.not_people)
+        unclear = candidates.may_be_marked
+        return cls(line, linked, editors, otherwise, stated, marked, candidates.not_people, unclear)
 
     def people_in(self, names: Sequence[str]) -> tuple[str, ...]:
         """Those of `names` that may be a writer's, each person once."""
@@ -155,16 +160,20 @@ class PrintedAuthors:
 
 def credit_the_author_line(citation: Citation, printed: PrintedAuthors) -> Citation:
     """`citation` with its authors set against what the page prints; see the module docstring."""
-    line = printed.line
     if citation.authors.source is CitationFieldSource.CROSSREF:
         return citation
+    return _beside_an_unclear_line(_by_the_line(citation, printed), printed)
+
+
+def _by_the_line(citation: Citation, printed: PrintedAuthors) -> Citation:
+    line = printed.line
     if line is None or not line.names or not printed.verifies(line):
         citation = _from_every_place(citation, printed)
     stated = citation.authors
     if line is None or not line.names:
         linked = printed.linked
         if linked is None or not (stated.value is None or _holds_everyone(linked, citation)):
-            return _beside_an_unclear_line(citation, line)
+            return citation
         line = linked
     if stated.value is None:
         return _credited_to(citation, line, printed.verifies(line))
@@ -224,13 +233,24 @@ def _from_every_place(citation: Citation, printed: PrintedAuthors) -> Citation:
     )
 
 
-def _beside_an_unclear_line(citation: Citation, line: AuthorLine | None) -> Citation:
-    """`citation`, whose authors are not verified beside a line that may name somebody else."""
-    stated = citation.authors
-    if line is None or not line.may_name or not stated.verified or stated.value is None:
+def _beside_an_unclear_line(citation: Citation, printed: PrintedAuthors) -> Citation:
+    """`citation`, whose authors are not verified beside a line or a mark that may name somebody else."""
+    stated, line = citation.authors, printed.line
+    readings = line.may_name if line is not None else ()
+    if not (readings or printed.may_be_marked) or not stated.verified or stated.value is None:
         return citation
-    from_a_tag = stated.source is not CitationFieldSource.BYLINE
-    if from_a_tag and any(_are_among(stated.value, people) for people in line.may_name):
+    names = stated.value
+    apart_from_it = stated.source is not CitationFieldSource.BYLINE or (
+        line is not None and names == line.names
+    )
+    on_the_line = not readings or any(_are_among(names, people) for people in readings)
+    if (
+        apart_from_it
+        and on_the_line
+        and all(
+            any(people and _are_among(people, names) for people in mark) for mark in printed.may_be_marked
+        )
+    ):
         return citation
     return citation.evolve(authors=_unverified(stated.value, stated))
 
@@ -325,11 +345,12 @@ def leave_out_the_accounts(
             verified=following.source is not CitationFieldSource.HEURISTIC,
             raw=following.raw,
         )
-    return citation.evolve(
+    citation = citation.evolve(
         authors=authors,
         authors_are_organizations=following is not None and not page.next_authors,
         author_credentials=theirs,
     )
+    return citation if printed is None else _beside_an_unclear_line(citation, printed)
 
 
 def account_note(page: WithoutAccounts) -> str:

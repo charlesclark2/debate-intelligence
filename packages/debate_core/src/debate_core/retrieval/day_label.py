@@ -7,9 +7,15 @@ says which it is. It is no label when it is one of these:
 
 * A known label of publication ("Published", "Date"), or a picture's credit, a reading time or a button.
 * The page's title, or its description.
-* Its author: a name the page states as an author, a byline, or the author's role under either. A name that
-  the page states nowhere counts when it reads as a person's and holds no ordinary word, which is one of
-  :data:`_A_LABELS_WORD` or one the page also writes in small letters.
+* A byline, the author's name, or the author's role under either. **The look of the words shows no name**:
+  "Town Hall" and "Mara Quell" are shaped alike (`v1-e09-t91`). A line counts as a name only when the page
+  itself shows that it is its writer's, in one of these ways: its metadata or a byline names the same person;
+  the line links to that person's own page in a folder of writers; its element is marked as an author's; or a
+  role stands right under it ("Port Correspondent", and no institution). The last is the weakest sign, so the
+  name must then hold no ordinary word, which is one of :data:`_A_LABELS_WORD` or one the page also writes in
+  small letters.
+* A byline says no more than whose the article is. When a label that is none of publication follows the names
+  on it, "By Mara Quell | Updated", or when it may be run together with something unknown, it is a label.
 * **A section's name, when the page itself shows that it is one.** A label and a section's name look alike,
   so the words do not decide it. The page types or tags its article with the section, names its site so,
   links to it in a menu, or has it as a folder of its own address or of the line's own link. A few names
@@ -19,9 +25,9 @@ says which it is. It is no label when it is one of these:
 A day whose own line says that it was published, or gives its author before it, needs no line before it.
 Only a line that says "reprinted" holds back even that one: the day is the first print's.
 
-**Its limits.** A section that nothing on the page shows as one holds the day back, and the cite shows it
-marked. A label of two capitalized words that no list holds, and that the page writes nowhere else, reads as
-a name.
+**Its limits.** A section, or a writer's name, that nothing on the page shows as one holds the day back, and
+the cite shows it marked. A label of two capitalized words that no list holds still reads as a name when the
+line under it is a role ("Town Hall" over "City Manager"), or when the page marks it as its author's.
 """
 
 from __future__ import annotations
@@ -29,14 +35,22 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Final
 from urllib.parse import unquote, urlsplit
 
 from debate_core.retrieval.author_line import people_on
 from debate_core.retrieval.author_place import AuthorPlaces
+from debate_core.retrieval.joined_by import A_DAYS_LABEL
 from debate_core.retrieval.page_title import letters
-from debate_core.retrieval.person_names import names_nobody, same_person, states_an_office
+from debate_core.retrieval.person_names import (
+    names_an_institution,
+    names_nobody,
+    same_person,
+    states_an_office,
+)
 from debate_core.retrieval.stated_dates import WHOLE_DAY
+from debate_core.retrieval.writers_page import links_to_its_writer
 
 __all__ = ["LinesBeforeADay", "PageNames"]
 
@@ -98,6 +112,10 @@ _AN_ISSUE: Final = re.compile(r"\W*(?:vol(?:ume)?|issue|no|number)\b\.?\s*\d+\W*
 _AN_OUTLET: Final = re.compile(r"\s*[,(|].*")
 """What follows a writer's name on its line: "Mara Quell, Harbor News"."""
 _BY: Final = re.compile(r"\W*(?P<what>(?:[^\W\d_][\w'’-]*\s+){0,3})by\b[\s:]*(?P<whom>.+)", re.IGNORECASE)
+_AFTER_THE_NAMES: Final = re.compile(
+    rf"\s*[|·•].*?(?:\b|(?<=[a-z]))(?P<label>{A_DAYS_LABEL})\b.*", re.IGNORECASE
+)
+"""A label of a day after the names on a byline: "By Mara Quell | Updated"."""
 _DONE_BY_A_WRITER: Final = frozenset({"written", "posted", "published", "reported", "authored"})
 
 
@@ -159,20 +177,50 @@ class LinesBeforeADay:
 
     def _names_the_author(self, index: int) -> bool:
         line = self._lines[index]
-        if self._is_a_name(line) or self._is_a_byline(line):
+        if self._places.lines[index].may_say is not None:
+            return False
+        if self._is_the_writers_name(index) or self._is_a_byline(line):
             return True
-        above = self._lines[index - 1] if index > 0 else ""
-        a_role = states_an_office(line) and _A_LABELS_WORD.search(line) is None
-        return a_role and (self._is_a_name(above) or self._is_a_byline(above))
+        if index == 0 or not states_an_office(line) or _A_LABELS_WORD.search(line) is not None:
+            return False
+        above = self._lines[index - 1]
+        a_name = bool(people_on(above)) and _BY.fullmatch(above) is None
+        by_its_role = a_name and _A_LABELS_WORD.search(above) is None and not self._writes_small(above)
+        return (
+            self._is_the_writers_name(index - 1)
+            or self._is_a_byline(above)
+            or (by_its_role and not names_an_institution(line))
+        )
 
-    def _is_a_name(self, line: str) -> bool:
+    def _is_the_writers_name(self, index: int) -> bool:
+        """Whether line `index` is a name that the page shows to be its writer's."""
+        line = self._lines[index]
         if _BY.fullmatch(line) is not None:
             return False
-        people = people_on(line)
         alone = _AN_OUTLET.sub("", line)
-        if any(names and all(map(self._is_an_author, names)) for names in (people, people_on(alone))):
-            return _A_LABELS_WORD.search(line[len(alone) :]) is None
-        return bool(people) and _A_LABELS_WORD.search(line) is None and not self._writes_small(line)
+        marked = [name for names in self._places.names_marked_on(index) for name in names]
+        links = self._places.links_on(index)
+
+        def is_shown(name: str) -> bool:
+            return (
+                self._is_an_author(name)
+                or any(same_person(name, one) for one in (*marked, *self._bylined))
+                or any(links_to_its_writer(link, name, self._names.address) for link in links)
+            )
+
+        if not any(names and all(map(is_shown, names)) for names in (people_on(line), people_on(alone))):
+            return False
+        return _A_LABELS_WORD.search(line[len(alone) :]) is None
+
+    @cached_property
+    def _bylined(self) -> tuple[str, ...]:
+        """Everybody whom a byline of the page's own column names, wherever it stands."""
+        found: list[str] = []
+        for line in self._places.lines:
+            byline = _BY.fullmatch(line.text) if line.may_say is None else None
+            if byline is not None and not set(byline["what"].lower().split()) - _DONE_BY_A_WRITER:
+                found += people_on(byline["whom"])
+        return tuple(found)
 
     def _is_an_author(self, name: str) -> bool:
         return any(same_person(name, author) for author in self._names.authors)
@@ -184,6 +232,8 @@ class LinesBeforeADay:
         what, whom = match["what"].lower().split(), match["whom"].strip()
         people = people_on(whom) or people_on(_AN_OUTLET.sub("", whom))
         if any(word.endswith("ed") and word not in _DONE_BY_A_WRITER for word in what):
+            return False
+        if (after := _AFTER_THE_NAMES.search(whom)) and not _OF_PUBLICATION.fullmatch(after["label"]):
             return False
         if people:
             return not set(what) - _DONE_BY_A_WRITER or all(map(self._is_an_author, people))

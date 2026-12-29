@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final
 
-from debate_core.retrieval.joined_by import JoinedBy
+from debate_core.retrieval.joined_by import A_NAMES_END, JoinedBy
 from debate_core.retrieval.page_title import is_the_title, letters, title_forms
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element
 
@@ -61,19 +61,25 @@ class PageLine:
     """One line or paragraph of the page's own column (`v1-e09-t59`)."""
 
     text: str
-    """What it says, with the space that a page left out after "By"
-    (:mod:`~debate_core.retrieval.joined_by`)."""
+    """What it says, with the space that a page left out after "By" or after a byline's names, where a bar
+    stands too: "By Mara Quell | Staff Writer" (:mod:`~debate_core.retrieval.joined_by`)."""
     leads_elsewhere: bool = False
     """Whether it is another article's title: a link that is a heading, or of four words or more, and that
     names no journal's issue."""
     joined: str | None = None
-    """The line exactly as the page has it, when that space was put in (`v1-e09-t87`)."""
+    """The line exactly as the page has it, when such a space was put in (`v1-e09-t87`)."""
     may_say: str | None = None
-    """What the line may say as well, "BY MARA QUELL" for "BYMARA QUELL", when nothing shows which it says."""
+    """What the line may say as well, when nothing shows which it says: "BY MARA QUELL" for "BYMARA QUELL",
+    or "By Mara Quell | Harbor" for "By Mara QuellHarbor" (`v1-e09-t91`)."""
 
     @property
     def as_printed(self) -> str:
         return self.joined or self.text
+
+    @property
+    def quoted(self) -> str:
+        """The line as a cite quotes it: as the page prints it, where :attr:`text` has a bar it does not."""
+        return self.as_printed if A_NAMES_END in self.text else self.text
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,11 +158,16 @@ def read_own_column(root: Element) -> OwnColumn:
         waiting.extend((child, in_a_link, False) for child in reversed(node.children))
     end_the_line()
     joined_by = JoinedBy([line.text for line in lines], _site_names(root))
-    return OwnColumn(tuple(_with_by_apart(line, joined_by) for line in lines), opens_on, root, joined_by)
+    apart = tuple(
+        _with_words_apart(line, joined_by, goes_on)
+        for line, goes_on in zip(lines, joined_by.go_on(), strict=True)
+    )
+    return OwnColumn(apart, opens_on, root, joined_by)
 
 
-def _with_by_apart(line: PageLine, joined_by: JoinedBy) -> PageLine:
-    spaced, may_say = joined_by.spaced(line.text), joined_by.other_reading(line.text)
+def _with_words_apart(line: PageLine, joined_by: JoinedBy, goes_on: bool) -> PageLine:
+    spaced = joined_by.spaced(line.text, a_byline=goes_on)
+    may_say = joined_by.other_reading(line.text, a_byline=goes_on)
     if spaced == line.text and may_say is None:
         return line
     return replace(line, text=spaced, joined=line.text, may_say=may_say)

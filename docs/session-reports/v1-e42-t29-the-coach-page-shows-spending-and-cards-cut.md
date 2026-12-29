@@ -208,9 +208,20 @@ apply mends it with no second deploy.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, partial: ac1 to ac6 pass, and ac7's second half, the check beside `tub cutting usage`, is the operator's after the apply and the deploys.
+
+- **What the PM read:** all of the code and the Terraform, the runbook's new section and the report. Only a coach opens the page, the opening is recorded before anything is sent, and the record holds no figure and no name. Every account that cut this month is in one row, so the rows add up to the team's tally.
+- **Dev on prod's page:** one `GetItem` on one partition of one table. The partition also holds the team's days, as ruled; the app asks for the month's item only.
+- **Tests, joined with dev at 79c101b:** 2,627 passed: 1,090 of the API's, 886 of the core's and 651 of the worker's, the runbook's, the docs' and the specs'. 12 faults planted, 12 caught. The Terraform tests were not run again. The rest is the pull request's CI, which must be green.
+- **The clash with dev:** one paragraph of ADR-0021's audit log, where `v1-e42-t28`'s corrected note and this task's stand side by side. The PM joined them and kept both.
+- **The coach's look:** on 2026-12-29 the coach approved the made-up pages, having been shown the six new wordings with them.
+- **The schema file** outside the packages is accepted: the audit test requires it.
+
+**Rulings.** 1. *Cuts this month* stays as built, in agreement with `tub cutting usage`. 2. Not in this task. A small later task adds one sentence for cutting being off, in words the coach approves.
+
+**Prod.** The nine changes are not applied yet. If the promotion that carries this task comes first, their one plan carries this read too, and the PM looks for `ReadDevsTeamTotalsOnly` and `TUB_CUT_DEV_TABLE` in it. Otherwise this task has its own plan of two changes.

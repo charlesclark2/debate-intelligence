@@ -715,14 +715,78 @@ def test_a_marks_second_name_keeps_the_letters_after_it() -> None:
         )
 
 
-def test_another_outlet_behind_a_comma_is_no_writer_of_its_own() -> None:
-    outlet = "Associated Press"
-    for wrap in A_LINE_AND_MARKS[:2]:
-        assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == (QUELL, VERIFIED)
-    # Where an element gives one name whole, it stays in the name: without it a recorded request changes.
-    for wrap in A_LINE_AND_MARKS[2:]:
-        assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == ((f"Mara Quell, {outlet}",), VERIFIED)
+OUTLETS: Final = (
+    ["Boston Globe", "Miami Herald", "Chicago Tribune", "Texas Tribune", "Kyiv Independent"]
+    + ["Rolling Stone", "Vanity Fair", "Mother Jones", "USA Today", "Ars Technica", "Breaking Defense"]
+    + ["Just Security", "Inside Higher Ed", "Associated Press", "The Boston Globe", "New York Post"]
+)
+SILT_TIDES: Final = ("Mara Quell", "Silt Tides")
+"""An outlet that is on no list."""
+
+
+@pytest.mark.parametrize("outlet", OUTLETS)
+def test_an_outlet_behind_a_name_is_no_part_of_it_and_no_second_writer(outlet: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        under = wrap.format(f"Mara Quell, {outlet}")
+        assert credited(page(under)) == (QUELL, VERIFIED)
+        assert credited(page(under, head=tag("author", "Mara Quell"))) == (QUELL, VERIFIED)
+        beside_another = QUELL if wrap == A_LINE_AND_MARKS[0] else ("Dana Pike",)
+        assert credited(page(under, head=PIKE)) == (beside_another, MARKED)
         assert credited(page(wrap.format(f"Mara Quell, Tobin Asher, {outlet}"))) == (BOTH, VERIFIED)
+
+
+@pytest.mark.parametrize(
+    "name", ["Mara Post", "Mara Sun", "Tobin Star", "Mara Ledger", "Linh Daily", "Mara Stone", "Herald Quell"]
+)
+def test_a_person_with_a_word_of_a_newspapers_name_is_a_second_writer(name: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        assert credited(page(wrap.format(f"Mara Quell, {name}"))) == (("Mara Quell", name), VERIFIED)
+
+
+@pytest.mark.parametrize("names", [BOTH, SILT_TIDES, (*BOTH, "Linh Le")])
+def test_who_stands_only_behind_a_comma_is_not_confirmed_beside_metadata_that_names_the_first_alone(
+    names: tuple[str, ...],
+) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        under = wrap.format(", ".join(names))
+        assert credited(page(under)) == (names, VERIFIED)
+        assert credited(page(under, head=tag("author", "Mara Quell"))) == (names, MARKED)
+        assert credited(page(under, head=typed(author={"name": "Mara Quell"}))) == (names, MARKED)
+        everybody = "".join(tag("citation_author", name) for name in names)
+        assert credited(page(under, head=everybody)) == (names, VERIFIED)
+
+
+@pytest.mark.parametrize(
+    "under",
+    [
+        pytest.param("<p>By Mara Quell and Tobin Asher</p>", id="a line with an and"),
+        pytest.param('<p class="byline">Mara Quell and Tobin Asher</p>', id="a mark with an and"),
+        pytest.param(
+            '<p>By <a rel="author" href="/m">Mara Quell</a>, <a rel="author" href="/t">Tobin Asher</a></p>',
+            id="a mark of his own",
+        ),
+    ],
+)
+def test_a_second_writer_whom_more_than_a_comma_shows_is_confirmed(under: str) -> None:
+    assert credited(page(under, head=tag("author", "Mara Quell"))) == (BOTH, VERIFIED)
+
+
+@pytest.mark.parametrize(
+    "under",
+    [
+        '<p>By <a rel="author" href="/x">Harbor Silt Correspondent</a></p>',
+        '<p>By <span itemprop="author">Harbor Silt Correspondent</span></p>',
+        '<p class="byline">By Harbor Silt Correspondent</p>',
+        '<p class="byline">By <a href="/x">Harbor Silt Correspondent</a></p>',
+    ],
+)
+def test_a_mark_with_the_role_in_it_does_not_show_that_two_words_are_a_name(under: str) -> None:
+    assert credited(page(under, head=PIKE)) == KEPT
+
+
+def test_a_mark_that_holds_the_name_alone_shows_that_two_words_before_a_role_are_one() -> None:
+    under = '<p>By <a rel="author" href="/m">Mara Quell</a> Contributor</p>'
+    assert credited(page(under, head=PIKE)) == (QUELL, VERIFIED)
 
 
 def test_what_the_cite_quotes_keeps_the_role_before_the_name() -> None:

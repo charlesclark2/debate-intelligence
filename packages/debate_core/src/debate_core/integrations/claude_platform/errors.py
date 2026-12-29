@@ -25,7 +25,8 @@ CLAUDE_EXTRA: Final = "debate-core[claude]"
 """The extra that installs `anthropic[aws]`. The CLI depends on it; a bare `debate-core` does not."""
 
 API_KEY_VARIABLE: Final = "DEBATE_PROVIDERS__ANTHROPIC_API_KEY"
-"""Where the first-party API key is read from: `.env` or the environment, never a committed file."""
+"""Where the first-party API key is read from: the environment, `.env` or the per-user credentials file,
+never a committed file."""
 
 RUNBOOK: Final = "docs/runbooks/claude-api-provider.md"
 """The runbook that says how to set either provider up."""
@@ -51,8 +52,8 @@ def missing_api_key() -> ConfigurationError:
     """An anthropic_api route was asked to call, and no API key is set."""
     return ConfigurationError(
         f"a route names provider anthropic_api, and providers.anthropic_api_key is not set: put "
-        f"{API_KEY_VARIABLE} in .env or the environment, or in dev in ~/.debate-research/dev.env "
-        f"({RUNBOOK}), or route the class elsewhere",
+        f"{API_KEY_VARIABLE} in .env, the environment or this environment's own per-user file, "
+        f"~/.debate-research/dev.env or prod.env ({RUNBOOK}), or route the class elsewhere",
         field="providers.anthropic_api_key",
     )
 

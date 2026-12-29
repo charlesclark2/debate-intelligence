@@ -289,9 +289,9 @@ promotion needs all of these:
 1. **A report that passes under main's thresholds.** A threshold change has to reach `main` in an earlier
    promotion ([below](#changing-thresholds-the-coach-approved-label)).
 2. **A provider prod can call.** Neither works today:
-   * **The Claude API:** `~/.debate-research/prod.env` refuses the key
-     ([claude-api-provider.md](claude-api-provider.md#rules-the-code-enforces)). A `Blocked` task allows it. The coach
-     creates prod's own key, in its own Console workspace with its own spend limit, only when a route is ready to use it.
+   * **The Claude API:** prod has no key yet. `~/.debate-research/prod.env` may hold one since `v1-e09-t50`. The coach
+     creates it, in its own Console workspace with its own spend limit, only when a route is ready to use it
+     ([the steps](claude-api-provider.md#prods-key-only-when-a-route-is-ready-to-use-it)).
    * **Bedrock:** the account's Sonnet 5.5 quota is 0 in all three regions, and AWS closed the requests to raise it (read
      2026-12-25). The Bedrock grant
      (`infrastructure/modules/bedrock_access`) and the cut worker's role read the routing files' class routes only.
@@ -302,7 +302,9 @@ promotion needs all of these:
    report, and the call site's version constant.
 
 `packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` lets a prompt and its repair leave
-the class's route only when the manifest records it, and holds every other call to its class's.
+the class's route only when the manifest records it, and holds every other call to its class's. Whatever the manifest
+records, it lets only `card.select`, `card.markup`, `card.mark_again` and their repairs leave Bedrock (`v1-e09-t50`).
+`card.select_again` takes `card.select`'s route, so promoting it beside a Claude route needs a ruling first.
 
 ### The next card promotions, in order
 

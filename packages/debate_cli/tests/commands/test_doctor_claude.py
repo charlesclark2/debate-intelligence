@@ -5,7 +5,8 @@ it runs over a mock transport, so the command, its rows and its JSON are what is
 refused key never fails the command or prints its value. Nothing reaches a network.
 
 Since v1-e05-t25 an installed dev build run outside any checkout finds the key in the per-user file,
-`~/.debate-research/dev.env`, and the row names which source supplied it. Those tests stamp this process
+`~/.debate-research/dev.env`, and since v1-e09-t50 a stable build finds prod's in `prod.env`. The row names
+which source supplied it. Those tests stamp this process
 as a published build, run it from a folder no checkout is around, and give it a home folder under
 `tmp_path`; no fragment of a key may appear in anything the command prints.
 """
@@ -292,22 +293,20 @@ def test_with_no_key_anywhere_the_dev_hint_names_the_per_user_file(
     assert api.requests == []
 
 
-def test_an_installed_prod_build_refuses_the_key_in_its_per_user_file_unread(
+def test_an_installed_prod_build_checks_the_key_in_its_own_per_user_file_and_never_shows_it(
     api: ModelsApi, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     installed_build(monkeypatch, "stable")
     per_user_file(monkeypatch, tmp_path, f"DEBATE_PROVIDERS__ANTHROPIC_API_KEY={KEY}", environment="prod")
+    api.replies.append(httpx2.Response(200, json=MODELS))
 
-    result = runner.invoke(create_app(), ["--json", "doctor", "--claude"])
+    exit_code, envelope, result = doctor_json()
 
-    assert result.exit_code != 0
-    error = json.loads(result.stdout.splitlines()[0])["error"]
-    assert (
-        "~/.debate-research/prod.env line 1: DEBATE_PROVIDERS__ANTHROPIC_API_KEY is not read"
-        in error["message"]
-    )
-    assert "anthropic_api" in error["message"]
-    assert api.requests == []
+    assert exit_code == 0, result.stdout + result.stderr
+    (found, _) = envelope["data"]["claude_providers"]
+    assert (found["reachable"], found["source"]) == (True, "user-env:~/.debate-research/prod.env")
+    (request,) = api.requests
+    assert KEY in sent_key(request)
     assert_no_fragment_of(KEY, result.stdout + result.stderr)
 
 

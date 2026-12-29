@@ -441,8 +441,6 @@ class _WebPage:
                 continue
             if _is_punctuation(self._text[first:last]):
                 yield GapKind.PUNCTUATION
-            elif self._text[paragraph.start() : first].strip() or self._text[last : paragraph.end()].strip():
-                yield GapKind.RUNNING_TEXT  # part of a paragraph the card holds the rest of
             else:
                 yield self._of_paragraph(paragraph.start(), paragraph.end(), gap, shared)
 
@@ -454,7 +452,7 @@ class _WebPage:
             if number is None or len(self._kept_in[number]) != len(self._runs[number].words):
                 return GapKind.RUNNING_TEXT  # not all of it is on the page where the snapshot has it
             if not self._kept_in[number] <= gap:
-                return GapKind.RUNNING_TEXT
+                return GapKind.RUNNING_TEXT  # part of a paragraph the card holds the rest of
             kinds.add(self._of_run(self._runs[number], shared))
         return kinds.pop() if len(kinds) == 1 else GapKind.RUNNING_TEXT
 

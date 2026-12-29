@@ -319,6 +319,10 @@ left the team.
 A student can cut a card on the web only when **both** are true: cutting is on, and you gave it to that student.
 Nobody has it until you give it. You need no grant yourself, and your own web cuts have a student's limits.
 
+**In dev you can go past your own limits, one cut at a time.** Once you reach your cuts a day, your $1.50 a day or your 6 requests
+an hour, the form says which one, with your cuts and their cost so far. Tick *Cut one more card past my limit* to start that one cut.
+The $0.75 a cut and the site's money for the day and the month still hold. Prod doesn't offer this.
+
 **Do not turn cutting on until the PM says it is ready.** Then check first
 [which commit the deployed worker is from](../runbooks/cut-worker.md#which-commit-the-deployed-worker-is-from).
 `tub cutting on` changes nothing until you add `--worker-checked`, which says that you did. Without it, the command
@@ -354,7 +358,8 @@ uv run debate-research tub cutting usage --env prod
 
 This shows this month so far, by day and by account, in Chicago's days. Add `--from 2027-01-04 --to 2027-01-10`
 for other days. A cut that is still running, or whose cost is not known, counts at the full $0.75, and the column
-before the last says how many do. The last column counts the cuts the model declined.
+*At the full $0.75* says how many do. *Declined* counts the cuts the model declined. *Past limit* counts the cuts you chose to start
+past your own limit.
 
 Three kinds of cut are left out of the count of cuts: one that failed before it cost anything; a student's card that joins two
 distant parts of its article, which can't be copied or downloaded; and any cut, yours included, that its own $0.75 limit

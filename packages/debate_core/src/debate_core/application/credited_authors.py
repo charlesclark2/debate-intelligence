@@ -1,5 +1,5 @@
 """Who a cite credits when its page's own statements disagree, or name nobody (v1-e09-t59, v1-e09-t64,
-v1-e09-t72, v1-e09-t87, v1-e09-t91, v1-e09-t92).
+v1-e09-t72, v1-e09-t87, v1-e09-t91, v1-e09-t92, v1-e09-t94).
 
 Rules on top of the precedence :mod:`~debate_core.application.citation_service` takes each field by, ruled on
 by the PM on 2026-12-26, 2026-12-27 and 2026-12-28. The last one never verifies an author.
@@ -16,6 +16,12 @@ line (:mod:`debate_core.retrieval.author_line`), or with none the names in links
   line may be cut short. Only somebody the page itself labels its editor is dropped.
 * They name the same people, or a typed organization and the line are one body ("The Associated Press", "By
   Associated Press"): nothing changes. "Editor" in a bio is a role, and drops nobody.
+
+* **The line is two words and a role, and the metadata names a different person: the metadata's name is kept,
+  unverified** (`v1-e09-t94`). "Harbor Silt" in "By Harbor Silt Correspondent" may be a place, and no list
+  holds every one. This takes a right name out of the cite where the line does name its writer, "By Mara Quell
+  Contributor", and the metadata whoever runs the site. When both name one person, nothing changes, and a line
+  with no role right after two words follows the rules above.
 
 **The line verifies its authors** when nothing on the page speaks against it (:attr:`AuthorLine.doubt`) and
 the metadata names nobody else: nobody, only the site, an organization or an account, or in one of its
@@ -40,6 +46,8 @@ body, the site and an account are nobody.
 **A line that can be read more than one way** ("BYMARA QUELL", "By Mara QuellHarbor", "By Mara Quell in Port
 City") credits nobody, and neither does an element marked as the author's (`v1-e09-t91`, `v1-e09-t92`). The
 metadata's name beside it stays verified only when it is a name the line may give.
+
+A name ends at its footnote's mark, "Mara J. Quell*Affiliation", wherever the page states it (`v1-e09-t94`).
 
 Crossref's authors, and arXiv's abstract page's, are never set against a line or another place.
 

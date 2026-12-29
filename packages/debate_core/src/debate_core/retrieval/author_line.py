@@ -1,4 +1,5 @@
-"""The line under an article's title that names its authors (v1-e09-t59, v1-e09-t72, v1-e09-t92).
+"""The line under an article's title that names its authors (v1-e09-t59, v1-e09-t72, v1-e09-t92,
+v1-e09-t94).
 
 A page's metadata may name whoever runs the site, or nobody. The line a reader sees under the title ("By Mara
 Quell", or "Authors:" with the names on the next line) names who wrote the article. :func:`read_author_line`
@@ -17,7 +18,10 @@ read only where nothing else can be meant (the PM's rulings of 2026-12-26 and 20
   Quell, Staff Writer"), and ends them; so does a whole day ("By Mara Quell May 4, 2026", `v1-e09-t87`). A
   footnote's mark after a name comes off. "By Mara Quell Staff Writer", with that space or without it, ends
   its names in the same way (:mod:`~debate_core.retrieval.joined_by`). After "By", "Mara Dean" and "Mara
-  Judge" are people, though a dean is a role.
+  Judge" are people, though a dean is a role. The staff beside a person is nobody ("By Mara Quell and Staff"),
+  and so is an agency or a listed place behind a comma ("By Mara Quell, Associated Press").
+* **A place or a subject before a role is nobody**, "By Hong Kong Correspondent" (`v1-e09-t94`). Any two words
+  and a role are :attr:`AuthorLine.before_a_role`, since no list holds every place.
 * **A line may begin with its day**: "May 3, 2026 | By Mara Quell". It may only say who posted the article, so
   any other line that names people comes before it, and one that names somebody else puts that line in doubt.
   "Updated May 9, 2026 by Mara Quell", with no bar, is not read.
@@ -430,20 +434,27 @@ def people_marked(text: str, not_people: Bodies, *, as_one_name: bool = False) -
     begins with no full name, or lists nothing.
 
     An element may give one name whole (`as_one_name`), and some sites write the outlet into it: "Mara Quell,
-    Harbor Times". One that the page does not name as its own stays there, and nobody is listed."""
+    Harbor Times". One that the page does not name as its own stays there, and nobody is listed. A list ends
+    at its first entry that is no name, so a writer behind a role is not read: "Mara Quell, Staff Writer, and
+    Tobin Asher"."""
     names = _AFTER_THE_NAMES.split(text, maxsplit=1)[0].strip()
     if ";" in names:
         people = tuple(natural_order(name.strip()) for name in names.split(";") if name.strip())
         return people if len(people) > 1 and all(map(reads_as_a_person, people)) else ()
+    names = names.rstrip(" -–—")
     first, *others = (item.strip().rstrip(_FOOTNOTE_MARKS) for item in _BETWEEN_NAMES.split(names))
-    if not others or not reads_as_a_writer(first) or others[0].strip(".").casefold() in _PART_OF_A_NAME:
+    if (
+        not others
+        or not reads_as_a_writer(_without_letters(first))
+        or others[0].strip(".").casefold() in _PART_OF_A_NAME
+    ):
         return ()
     found = [first]
     for separator, item in zip(_BETWEEN_NAMES.findall(names), others, strict=True):
         if _LETTERS_AFTER_A_NAME.fullmatch(item):
             continue
         reads_as_one = reads_as_a_writer if _AND.search(separator) is not None else reads_as_a_person
-        if not_people.hold(item) or not reads_as_one(item):
+        if not_people.hold(item) or not reads_as_one(_without_letters(item)):
             known = (
                 not_people.hold(item) or is_the_staff(item) or states_an_office(item) or names_a_beat(item)
             )
@@ -452,6 +463,12 @@ def people_marked(text: str, not_people: Bodies, *, as_one_name: bool = False) -
             break
         found.append(item)
     return tuple(dict.fromkeys(found))[:_NAMES_READ]
+
+
+def _without_letters(name: str) -> str:
+    """`name` without the letters after it: "Tobin Asher" for "Tobin Asher III"."""
+    before, _, last = name.rpartition(" ")
+    return before if _LETTERS_AFTER_A_NAME.fullmatch(last) is not None else name
 
 
 def _is_nobodys(item: str, separator: str) -> bool:

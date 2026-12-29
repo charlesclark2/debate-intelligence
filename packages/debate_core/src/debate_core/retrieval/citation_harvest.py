@@ -36,22 +36,24 @@ source in the order of the lists below. The same value from the same source is l
   credentials are then kept only for the people it names.
 * **OpenGraph** (`opengraph`): `og:title`, `og:site_name` as the publication, `og:url`.
 * **Byline** (`byline`): the first element classed `byline`, `byline-author`, `author`, `authors`,
-  `author-name`, `article-author` or `contributor` that names anyone, else the `rel="author"` links,
-  else the `itemprop="author"` elements. Names are its `itemprop="name"` parts, else its links, else
-  its text with a leading "By" dropped, cut at the first comma, bar, middle dot or dash, and split
-  on "and", "&" and ";". A sign before a name ("+ Quell, M") is dropped, and so is the text of a
-  link beside one ("More by this author"), from any source (`v1-e09-t41`). So "By Dana Whitfield,
-  Science Correspondent" names Dana Whitfield and nothing else. The date is a `<time datetime>`
-  inside a byline of the page's own, or an `itemprop="datePublished"`. **When several classed elements name
-  people beside the title** (`v1-e09-t72`), all of them are read. They count when the page's author line names
-  them all; with no such line they may be a commission's members, and are a guess. **Where a name stands
-  decides whether it counts** (:mod:`~debate_core.retrieval.author_place`, `v1-e09-t71`): one away from the
-  article's title is kept with the source `heuristic`, and one from a menu, a footer, comments or a box about
-  other articles is not read. A page that names nobody in any other way is cited to the people its own "how to
-  cite" line names (:mod:`~debate_core.retrieval.own_citation`, `v1-e09-t71`). **Author credentials** come
-  from an explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
-  `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim when they
-  name one of the page's authors in full.
+  `author-name`, `article-author` or `contributor` that names anyone, else the `rel="author"` links, else the
+  `itemprop="author"` elements. Names are its `itemprop="name"` parts, else its links, else its text with a
+  leading "By" dropped, cut at the first bar, middle dot or dash, and split on commas, "and", "&" and ";".
+  Behind a comma only a person's full name counts (`v1-e09-t94`,
+  :func:`~debate_core.retrieval.author_line.people_marked`). A part or a link that gives one name and an
+  outlet that is not the page's, "Mara Quell, Associated Press", is kept whole. A sign before a name ("+
+  Quell, M") is dropped, and so is the text of a link beside one ("More by this author"), from any source
+  (`v1-e09-t41`). So "By Dana Whitfield, Science Correspondent" names Dana Whitfield and nothing else. The
+  date is a `<time datetime>` inside a byline of the page's own, or an `itemprop="datePublished"`. **When
+  several classed elements name people beside the title** (`v1-e09-t72`), all of them are read. They count
+  when the page's author line names them all; with no such line they may be a commission's members, and are a
+  guess. **Where a name stands decides whether it counts** (:mod:`~debate_core.retrieval.author_place`,
+  `v1-e09-t71`): one away from the article's title is kept with the source `heuristic`, and one from a menu, a
+  footer, comments or a box about other articles is not read. A page that names nobody in any other way is
+  cited to the people its own "how to cite" line names (:mod:`~debate_core.retrieval.own_citation`,
+  `v1-e09-t71`). **Author credentials** come from an explicit author bio: an element classed `author-bio`,
+  `author-bios`, `bio`, `about-author`, `about-the-author`, `contributor-bio` or `author-description`, whose
+  paragraphs are kept verbatim when they name one of the page's authors in full.
 * **The site's name after the title** (`v1-e09-t72`), "Silt Rises | Harbor News", is the publication of a page
 whose
   metadata names none, by the same rule as an encyclopedia's.

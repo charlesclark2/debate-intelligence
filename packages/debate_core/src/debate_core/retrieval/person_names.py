@@ -7,6 +7,10 @@ by are lists, so a name it does not know the shape of is refused and never guess
 Sachs", "Johns Hopkins" and "Xinhua" are. A firm, university or agency nobody thought of is read as a person,
 and since `v1-e09-t72` a page's author line may verify it. Add such a name whole when one turns up. A name
 that is as likely a real person's, such as "Edward Jones" or "George Mason", is left out on purpose.
+
+**So does a place or a subject of news** (:func:`names_a_beat`): "Hong Kong" and "Data Journalism" are on
+:data:`_A_BEAT`, the one list of them, and so is what ends in "City" or "County". "Harbor Silt" is not, and
+reads as a person (`v1-e09-t94`).
 """
 
 from __future__ import annotations

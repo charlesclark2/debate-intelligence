@@ -540,7 +540,12 @@ A_BEAT_AND_A_ROLE: Final = (
     + ["San Francisco Reporter", "Silicon Valley Editor", "Data Journalism Editor"]
     + ["Artificial Intelligence Reporter", "Nobel Laureate Economist", "Middle East Correspondent"]
     + ["Kansas City Reporter", "Orange County Reporter", "Port City Reporter", "HONG KONG CORRESPONDENT"]
-    + ["Senior Harbor Correspondent", "Health Care Reporter", f"Hong Kong Correspondent {DAY}"]
+    + [
+        "Senior Harbor Correspondent",
+        "Senior Hong Kong Correspondent",
+        "Health Care Reporter",
+        f"Hong Kong Correspondent {DAY}",
+    ]
 )
 A_LINE_AND_MARKS: Final = ("<p>By {}</p>", *MARKS)
 
@@ -638,6 +643,7 @@ def test_the_metadata_is_kept_only_beside_two_words_and_a_role(
         pytest.param("Mara Quell, Tobin Asher, Harbor News", BOTH, id="the site behind"),
         pytest.param("Mara Quell, PhD, Tobin Asher, MD", BOTH, id="letters after each"),
         pytest.param("Mara Quell, Staff Writer", QUELL, id="a role behind"),
+        pytest.param(f"Mara Quell and Tobin Asher – {DAY}", BOTH, id="a dash and a day behind"),
         # Staff is nobody.
         pytest.param("Mara Quell and Staff", QUELL, id="and Staff"),
         pytest.param("Mara Quell, Tobin Asher and Harbor News Staff", BOTH, id="and the site's staff"),
@@ -684,6 +690,23 @@ def test_a_title_stays_with_the_full_name_after_it(name: str) -> None:
 def test_a_place_or_the_site_behind_a_comma_is_no_writer(outlet: str) -> None:
     for wrap in A_LINE_AND_MARKS:
         assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == (QUELL, VERIFIED)
+
+
+def test_a_list_whose_last_name_is_unclear_credits_nobody() -> None:
+    everybody = "".join(tag("citation_author", name) for name in (*BOTH, "Linh Le"))
+    for wrap in A_LINE_AND_MARKS:
+        under = wrap.format("Mara Quell, Tobin Asher and Linh Le in Port City")
+        assert credited(page(under)) == NOBODY
+        assert credited(page(under, head=PIKE)) == KEPT
+        assert credited(page(under, head=everybody)) == ((*BOTH, "Linh Le"), VERIFIED)
+
+
+def test_a_marks_second_name_keeps_the_letters_after_it() -> None:
+    for wrap in MARKS:
+        assert credited(page(wrap.format("Mara Quell and Tobin Asher III"))) == (
+            ("Mara Quell", "Tobin Asher III"),
+            VERIFIED,
+        )
 
 
 def test_another_outlet_behind_a_comma_is_no_writer_of_its_own() -> None:

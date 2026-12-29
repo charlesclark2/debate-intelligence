@@ -1,4 +1,5 @@
-"""Where a byline's "By" ends, and where its names do (v1-e09-t87, v1-e09-t91, v1-e09-t92).
+"""Where a byline's "By" ends, and where its names do (v1-e09-t87, v1-e09-t91, v1-e09-t92,
+v1-e09-t94).
 
 Pages print more on a byline than its names: "By Mara Quell Staff Writer", "By Mara Quell Monday". Some set
 each part in an element of its own, and their text then runs them together: "ByMara Quell", "By Mara QuellMay
@@ -33,6 +34,19 @@ There is one rule and one set of lists, whether the page left a space there or n
 * In capitals with no space nothing shows the place but the next words. A whole day, a weekday and "PUBLISHED"
   or "UPDATED" end no surname, so they are read; a role or the site's name is not.
 
+**Before the names** (the PM's rulings of 2026-12-27, `v1-e09-t94`):
+
+* **A known role before a full name comes off**, in a line and in a mark, by the same words that end a name:
+  "Staff Writer Mara Quell", "Mara Quell and Editor Tobin Asher". So does what the role is about, or whose it
+  is, when that is listed: "Hong Kong Correspondent Mara Quell", "Harbor News Reporter Mara Quell".
+* **A place or a subject before a role is nobody** (:func:`names_it_may_give`): "Hong Kong Correspondent",
+  "Mara Quell, Port City Reporters". The list is :mod:`~debate_core.retrieval.person_names`' own.
+* **An office before a name can be read two ways, and credits nobody**: "Editor Dean Quell" may be Dean Quell
+  or an editor called Dean, "District Judge Mara Quell" a judge or a name of four words. "Judge Mara Quell"
+  and "Ambassador Mara Quell" are credited whole, as "Dr. Mara Quell" is, since both readings are one person.
+* **A name ends at its footnote's mark**, also where the next word touches it: "Mara Quell*Affiliation". When
+  a full name touches the mark, "Mara Quell*Tobin Asher", nothing shows which it is.
+
 **A line that can be read more than one way names nobody**, and :meth:`JoinedBy.other_readings` gives the
 ways. Nobody is credited by it, and a different name in the metadata is not verified beside it. When two words
 may have run together (:meth:`JoinedBy.runs_on`), a day on it is not read either. It is one of these:
@@ -50,13 +64,16 @@ may have run together (:meth:`JoinedBy.runs_on`), a day on it is not read either
 **Its limits.** A firm or a place in the shape of "ByMara Quell" that the page names once, with no word the
 third rule knows, is read as a person. So is a name in capitals that runs into an unknown word ("MARA
 QUELLHARBOR"), one that goes on in small letters ("Mara Quellstaff"), and one with an unknown third word that
-looks like a surname ("Mara Quell Expires"). Words that a role is about and that look like a name are read as
-one ("By Harbor Silt Correspondent"), unless they are listed
-(:func:`~debate_core.retrieval.person_names.reads_as_a_person`). A role before the name is not taken off. A
-number after a name counts as a footnote's mark, and a line that ends as a desk's name does ("By Port Marsh
-Newsroom") as a desk's. In a mark a comma ends the names, so a second writer behind one is not read. A right
-name with a capital inside it, whose beginning is on no list ("LouAnn"), is credited only when the page's
-metadata states it.
+looks like a surname ("Mara Quell Expires"). A number after a name counts as a footnote's mark, and a line
+that ends as a desk's name does ("By Port Marsh Newsroom") as a desk's. A right name with a capital inside it,
+whose beginning is on no list ("LouAnn"), is credited only when the page's metadata states it.
+
+**A place that is on no list still goes wrong.** "By Harbor Silt Correspondent" has the shape of "By Mara
+Quell Contributor", so with no name in the metadata it is credited to Harbor Silt, and verified. With another
+name there, that name is kept, unverified (:mod:`~debate_core.application.credited_authors`). Before a role
+for more than one, "By Mara Quell, Harbor Silt Reporters", it is a second writer, verified too. So is a place
+or an outlet behind a comma that is shaped like a name, "Mara Quell, Silt Tides", in a line and in a mark.
+What a footnote's mark runs into ends at the next comma, and an unmarked name after it is taken for a place.
 """
 
 from __future__ import annotations
@@ -296,8 +313,8 @@ class JoinedBy:
         text = text if its_day is None else text[its_day.end() :]
         readings = self.other_readings(text, a_byline=True)
         if readings and not self.runs_on(text, a_byline=True):
-            first = text.partition(",")[0]
-            alone = self.spaced(first, a_byline=True) == first
+            first, _, others = text.partition(",")
+            alone = self.spaced(first, a_byline=True) == first and not _begins_with_a_name(others.lstrip())
             readings = () if alone and not self.other_readings(first, a_byline=True) else readings
         if not readings:
             return ()
@@ -666,7 +683,11 @@ def words_before_a_role(said: str) -> str | None:
 def names_it_may_give(said: str) -> tuple[tuple[str, ...], ...]:
     """The people that `said`, a byline that credits nobody, may name in each way to read it; nothing when it
     shows no sign of one. One empty way for a place or a subject before a role: "Hong Kong Correspondent"."""
-    if (words := words_before_a_role(said)) is not None:
+    rank = _BEGINS_A_ROLE.match(said)
+    words = words_before_a_role(said)
+    if words is None and rank is not None:
+        words = words_before_a_role(said[rank.end() :])
+    if words is not None:
         if _is_a_full_name(words):
             return ()
         return ((),) if names_a_beat(words) else ((words,),)

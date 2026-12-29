@@ -149,8 +149,8 @@ class World:
 
     def coach_sees(self) -> list[str]:
         cuts = StudentCuts(jobs=self.jobs, results=self.results, audit=Audit(), clock=lambda: self.now)
-        coach = {"subject": "the-coach", "role": Role.COACH}
-        pages = [cuts.page(one.account, **coach) for one in cuts.debaters(**coach)]
+        debaters = cuts.debaters(subject="the-coach", role=Role.COACH)
+        pages = [cuts.page(one.account, subject="the-coach", role=Role.COACH) for one in debaters]
         return [cut.job_id for page in pages if page for cut in page.cuts]
 
     def asks_for_a_cut(self) -> CutCreation:

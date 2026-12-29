@@ -416,7 +416,7 @@ def test_the_whole_teams_ninety_days_and_a_debaters_longest_page_keep_the_page_b
     cutting: OpenCutting,
 ) -> None:
     """ADR-0019 (b) 1: under 150 KB with the script and stylesheets. Fifteen debaters is twice the team."""
-    no_caps = CutCaps(*[10**12] * 4)
+    no_caps = CutCaps(10**12, 10**12, 10**12, 10**12)
     sentence, link = "s" * MAX_SENTENCE_CHARACTERS, "https://example.org/" + "a" * 2_000
     for number in range(15 * 90):
         owner, back = number % 15, number // 15

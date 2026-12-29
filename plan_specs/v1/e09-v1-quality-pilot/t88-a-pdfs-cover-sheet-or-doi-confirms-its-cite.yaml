@@ -103,7 +103,7 @@ spec:
         web page and from a PDF, and "Quell, Mara" still reads "Mara Quell", by tests shown
         failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

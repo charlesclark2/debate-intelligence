@@ -57,6 +57,11 @@ spec:
     prod's present state, so v1-e42-t17 comes first and this promotion changes the typed part
     alone, with the typed report. Where the text above asks for an untyped report made with the
     whole-sentence step, that no longer applies. The coach's first cut in prod names a type.
+    (PM note, 2026-12-28, from v1-e09-t50's review.) **`card.select_again` stays on Bedrock.**
+    It takes `card.select`'s route, so if it is ever promoted beside a Claude route, the PM
+    rules on it first. And docs/runbooks/prompt-promotion.md still says that web cutting never
+    follows the command line to another provider. That is no longer so since ADR-0023's
+    amendment, and this task corrects it.
   priority: 2
   constraints:
     packages:

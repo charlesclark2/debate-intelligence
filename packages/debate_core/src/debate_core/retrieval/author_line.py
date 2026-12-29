@@ -1,4 +1,4 @@
-"""The line under an article's title that names its authors (v1-e09-t59, v1-e09-t72).
+"""The line under an article's title that names its authors (v1-e09-t59, v1-e09-t72, v1-e09-t92).
 
 A page's metadata may name whoever runs the site, or nobody. The line a reader sees under the title ("By Mara
 Quell", or "Authors:" with the names on the next line) names who wrote the article. :func:`read_author_line`
@@ -15,8 +15,12 @@ read only where nothing else can be meant (the PM's rulings of 2026-12-26 and 20
   makes the whole line unreadable, and so does a body whose name looks like a person's ("Associated Press",
   "Human Rights Watch": :func:`names_a_body`). A role or an institution after the names is no name ("By Mara
   Quell, Staff Writer"), and ends them; so does a whole day ("By Mara Quell May 4, 2026", `v1-e09-t87`). A
-  footnote's mark after a name comes off. "ByMara Quell" and "By Mara QuellStaff Writer" are read as the line
-  with the space (:mod:`~debate_core.retrieval.joined_by`).
+  footnote's mark after a name comes off. "By Mara Quell Staff Writer", with that space or without it, ends
+  its names in the same way (:mod:`~debate_core.retrieval.joined_by`). After "By", "Mara Dean" and "Mara
+  Judge" are people, though a dean is a role.
+* **A line may begin with its day**: "May 3, 2026 | By Mara Quell". It may only say who posted the article, so
+  any other line that names people comes before it, and one that names somebody else puts that line in doubt.
+  "Updated May 9, 2026 by Mara Quell", with no bar, is not read.
 * **Only the first such line counts.** A later "By ..." may be whoever introduces the article. A line that
   names only the body the metadata names is passed over ("By Harbor Newssource"), and "A guest post by" counts
   only when it names people.
@@ -40,11 +44,17 @@ from typing import Final
 
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_place import AuthorPlaces
-from debate_core.retrieval.joined_by import A_DAY_AFTER_A_NAME
+from debate_core.retrieval.joined_by import A_DAY_AFTER_A_NAME, A_DAY_BEFORE_BY
 from debate_core.retrieval.json_ld import reviewed_authors
 from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.page_title import the_title_line
-from debate_core.retrieval.person_names import name_words, reads_as_a_person, same_person, states_an_office
+from debate_core.retrieval.person_names import (
+    name_words,
+    reads_as_a_person,
+    reads_as_a_writer,
+    same_person,
+    states_an_office,
+)
 
 __all__ = [
     "AuthorLine",
@@ -70,6 +80,8 @@ _BY: Final = re.compile(
     r"\W*(?:(?:words|story|written|report|reporting|text|analysis|opinion)\s+)?by\b\s*[:—–-]?\s*(?P<rest>.*)",
     re.IGNORECASE,
 )
+_BY_AFTER_A_DAY: Final = re.compile(rf"\W*{A_DAY_BEFORE_BY}by\b\s*:?\s*(?P<rest>.*)", re.IGNORECASE)
+"""A byline that begins with its day: "May 3, 2026 | By Mara Quell" (`v1-e09-t92`)."""
 _GUEST_POST_BY: Final = re.compile(
     r"\W*(?:an?\s+)?guest\s+(?:post|essay|column|article|contribution)\s+by\b\s*:?\s*(?P<rest>.*)",
     re.IGNORECASE,
@@ -94,6 +106,7 @@ _BOOK_REVIEW: Final = re.compile(r"\bbook[\s-]+reviews?\b", re.IGNORECASE)
 _AFTER_THE_NAMES: Final = re.compile(rf"\s*[|·•/]\s*|\s+[-–—]\s+|{A_DAY_AFTER_A_NAME}", re.IGNORECASE)
 """What sets the names off from the rest of their line: "By Mara Quell | Harbor News", or a whole day."""
 _BETWEEN_NAMES: Final = re.compile(r"\s*(?:,\s*and\b|,|\band\b|&)\s*", re.IGNORECASE)
+_AND: Final = re.compile(r"\band\b|&", re.IGNORECASE)
 _GOES_ON: Final = re.compile(r"(?:,|\band|&)\s*$", re.IGNORECASE)
 _GOES_ON_WITH: Final = re.compile(r"(?:,|&|and\b)", re.IGNORECASE)
 _LETTERS_AFTER_A_NAME: Final = re.compile(
@@ -116,9 +129,9 @@ class AuthorLine:
     """Why the names may not be all of the article's authors, or not its authors at all; such a line never
     verifies them (`v1-e09-t72`). None when nothing speaks against them."""
     may_name: tuple[tuple[str, ...], ...] = ()
-    """The people of each way to read a line that may be run together, when nothing shows which is meant:
-    "BYRON QUELL" (`v1-e09-t87`), "By Mara QuellHarbor" (`v1-e09-t91`). They are credited by none of
-    them."""
+    """The people of each way to read a line, when nothing shows which is meant: "BYRON QUELL"
+    (`v1-e09-t87`), "By Mara QuellHarbor" (`v1-e09-t91`), "By Mara Quell in Port City" (`v1-e09-t92`). They
+    are credited by none of them."""
 
 
 def read_author_line(
@@ -133,7 +146,7 @@ def read_author_line(
     lines, by which another article's line is known.
 
     A line whose "By" may be joined to a name (:attr:`PageLine.may_say`) is no author line, and one beside
-    it is in doubt. One whose names may run into the next words is read as an author line that names
+    it is in doubt. One whose names may go on into the next words is read as an author line that names
     nobody."""
     start = the_title_line([line.text for line in lines], title)
     if start is None and places is not None:
@@ -144,8 +157,12 @@ def read_author_line(
     under = before_the_text(lines, start)
     found = _first_author_line(lines, start, under, not_people, places)
     for line in under:
-        by = _BY.fullmatch(line.may_say or "")
-        if by is None or line.text in not_people or not (people := people_on(by["rest"], not_people)):
+        by = next(
+            filter(None, (_BY.fullmatch(way) or _BY_AFTER_A_DAY.fullmatch(way) for way in line.may_say)), None
+        )
+        if by is None or line.text in not_people:
+            continue
+        if not (people := people_on(by["rest"], not_people, a_byline=True)):
             continue
         if found is None or not found.names:
             return AuthorLine(line.text, (), may_name=(people, people_on(line.text, not_people)))
@@ -160,8 +177,10 @@ def _first_author_line(
     not_people: _Bodies,
     places: AuthorPlaces | None,
 ) -> AuthorLine | None:
-    """The first line of `under`, the lines after the title at `start`, that names the author."""
+    """The first line of `under`, the lines after the title at `start`, that names the author. One that begins
+    with its day may only say who posted the article, so any other line comes before it."""
     a_bodys: AuthorLine | None = None
+    after_a_day: AuthorLine | None = None
     for offset, line in enumerate(under):
         if line.as_printed in not_people:
             continue
@@ -171,22 +190,47 @@ def _first_author_line(
             continue
         stated, last = found
         first = start + 1 + offset
-        if any(other.may_say is not None for other in (line, *below[:last])):
-            cut = _line_on(line.may_say or line.text, [one.may_say or one.text for one in below], not_people)
-            readings = (cut[0].names if cut is not None else (), stated.names)
-            stated = AuthorLine(stated.text, (), may_name=readings)
+        if any(other.may_say for other in (line, *below[:last])):
+            stated = AuthorLine(stated.text, (), may_name=_each_reading(line, below, stated, not_people))
         elif last == 0 and line.quoted != line.text:
             stated = replace(stated, text=line.quoted)
+        own = range(offset, offset + last + 1)
+        if _BY_AFTER_A_DAY.fullmatch(line.text) is not None:
+            anothers = places is not None and places.opens_anothers_entry(first, first + last, stated.names)
+            if after_a_day is None and not anothers and (stated.names or stated.may_name):
+                after_a_day = replace(stated, doubt=_doubt(stated, under, own, not_people))
+            continue
         if not stated.names and a_bodys is None and _names_only_a_body(line.text, not_people):
             a_bodys = stated
             continue
         if not stated.names:
             return a_bodys or stated
         if places is not None and places.opens_anothers_entry(first, first + last, stated.names):
-            return a_bodys
-        doubt = _doubt(stated, under, range(offset, offset + last + 1), not_people)
+            return a_bodys or after_a_day
+        doubt = _doubt(stated, under, own, not_people)
+        if after_a_day is not None and not _are_all_on(after_a_day.names, stated.names):
+            doubt = doubt or "a line with its day says By"
         return AuthorLine(stated.text, stated.names, "a second line says By" if a_bodys else doubt)
-    return a_bodys
+    return after_a_day or a_bodys
+
+
+def _are_all_on(names: Iterable[str], line: Iterable[str]) -> bool:
+    return all(any(same_person(name, other) for other in line) for name in names)
+
+
+def _each_reading(
+    line: PageLine, below: Sequence[PageLine], stated: AuthorLine, not_people: _Bodies
+) -> tuple[tuple[str, ...], ...]:
+    """Whom an unclear `line` names with the shortest names it may give, with the longest, and as `stated`;
+    nobody when it is a body's own name ("By Harbor Fisheries Council")."""
+    if _names_only_a_body(line.as_printed, not_people):
+        return ()
+    found: list[tuple[str, ...]] = []
+    for way in (0, -1):
+        said = [one.may_say[way] if one.may_say else one.text for one in (line, *below)]
+        if (read := _line_on(said[0], said[1:], not_people)) is not None:
+            found.append(read[0].names)
+    return (*found, stated.names)
 
 
 def before_the_text(lines: Sequence[PageLine], title_line: int) -> Sequence[PageLine]:
@@ -237,7 +281,7 @@ def _names_only_a_body(text: str, not_people: _Bodies) -> bool:
 
 def _line_on(text: str, rest: Sequence[str], not_people: _Bodies) -> tuple[AuthorLine, int] | None:
     """The author line `text` opens, and how many of the lines after it (`rest`) it goes on for."""
-    if (byline := _BY.fullmatch(text)) is not None:
+    if (byline := _BY.fullmatch(text) or _BY_AFTER_A_DAY.fullmatch(text)) is not None:
         return _line(byline, *_listed(byline["rest"], rest, many=False), not_people)
     if (label := _AUTHORS.fullmatch(text)) is not None:
         many = label["many"] is not None
@@ -249,11 +293,30 @@ def _line_on(text: str, rest: Sequence[str], not_people: _Bodies) -> tuple[Autho
 
 
 def _line(opening: re.Match[str], listed: str, last: int, not_people: _Bodies) -> tuple[AuthorLine, int]:
-    names = people_on(listed, not_people)
-    if any(name in not_people for name in names):
-        names = ()
+    names = people_on(listed, not_people, a_byline=True)
     text = f"{opening.string[: opening.start('rest')].strip()} {listed}".strip()
-    return AuthorLine(text, names), last
+    if any(name in not_people for name in names):
+        return AuthorLine(text, ()), last
+    may_name = () if names or listed in not_people else _may_name(listed)
+    return AuthorLine(text, names, may_name=may_name), last
+
+
+def _may_name(listed: str) -> tuple[tuple[str, ...], ...]:
+    """The people on a list that credits nobody though it begins with a full name: before a comma and
+    something unknown ("Mara Quell, Harbor Times"), or with another writer after a role ("Mara Quell, Staff
+    Writer, and Tobin Asher, Editor")."""
+    names = _AFTER_THE_NAMES.split(listed, maxsplit=1)[0].strip()
+    items = _BETWEEN_NAMES.split(names)
+    people = tuple(item for item in items if reads_as_a_writer(item))
+    if not people or people[0] != items[0]:
+        return ()
+    described = False
+    for separator, item in zip(_BETWEEN_NAMES.findall(names), items[1:], strict=True):
+        after_an_and = _AND.search(separator) is not None
+        if (described and item in people) if after_an_and else not (item in people or states_an_office(item)):
+            return (people,)
+        described = described or states_an_office(item)
+    return ()
 
 
 def _doubt(line: AuthorLine, under: Sequence[PageLine], own: range, not_people: _Bodies) -> str | None:
@@ -269,14 +332,17 @@ def _doubt(line: AuthorLine, under: Sequence[PageLine], own: range, not_people: 
     said = [other.text for other in under]
     if any(map(says_another_wrote_it, said)):
         return "the page says somebody else wrote it"
-    beside = line.text
+    after_its_day = _BY_AFTER_A_DAY.fullmatch(line.text)
+    beside = line.text if after_its_day is None else after_its_day["rest"]
     for name in line.names:
         beside = beside.replace(name, "|")
     if another(filter(reads_as_a_person, _CAPITALIZED.findall(beside))):
         return "a further name stands on the line"
     for text in said[own.stop :]:
         again = _BY.fullmatch(text)
-        named = people_on(again["rest"] if again is not None else _WITH.sub("", text), not_people)
+        after_its_day = _BY_AFTER_A_DAY.fullmatch(text)
+        said_by = again or after_its_day
+        named = people_on(said_by["rest"] if said_by is not None else _WITH.sub("", text), not_people)
         if again is not None and (not named or another(named)):
             return "a second line says By"
         if another(named):
@@ -299,22 +365,26 @@ def _listed(stated: str, below: Sequence[str], *, many: bool) -> tuple[str, int]
     return re.sub(r"(?:\s*,)+\s*", ", ", ", ".join(listed)).strip(), len(below) - len(waiting)
 
 
-def people_on(listed: str, not_people: _Bodies | None = None) -> tuple[str, ...]:
+def people_on(listed: str, not_people: _Bodies | None = None, *, a_byline: bool = False) -> tuple[str, ...]:
     """The people a list names; nobody when one of its names is no person's, or when a name stands after a
-    role, where it may be a place. Letters after a name are no name: "Mara Quell, PhD, and Tobin Asher"."""
+    role, where it may be a place. Letters after a name are no name: "Mara Quell, PhD, and Tobin Asher". In
+    `a_byline` "Mara Dean" is a name, first on the list or after an "and"."""
     names = _AFTER_THE_NAMES.split(listed, maxsplit=1)[0].strip()
     items = (
         [natural_order(name.strip()) for name in names.split(";")]
         if ";" in names
         else _BETWEEN_NAMES.split(names)
     )
+    after_an_and = [True, *(_AND.search(one) is not None for one in _BETWEEN_NAMES.findall(names))]
     people: list[str] = []
     described = False
-    for item in (stated.rstrip(_FOOTNOTE_MARKS) for stated in items):
+    for index, item in enumerate(stated.rstrip(_FOOTNOTE_MARKS) for stated in items):
+        may_be_an_office = a_byline and ";" not in names and after_an_and[index] and not described
+        reads_as_one = reads_as_a_writer if may_be_an_office else reads_as_a_person
         if not item or (people and _LETTERS_AFTER_A_NAME.fullmatch(item)):
             continue
         an_outlet = not_people is not None and not_people.hold(item)
-        if reads_as_a_person(item) and not (people and an_outlet):
+        if reads_as_one(item) and not (people and an_outlet):
             if described:
                 return ()
             people.append(item)

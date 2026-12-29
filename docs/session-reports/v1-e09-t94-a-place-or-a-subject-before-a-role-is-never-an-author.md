@@ -157,3 +157,117 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 **A small one:** with another person in the metadata, "By" and a `rel="author"` link that says "Harbor Silt Correspondent" still verifies Harbor Silt, as on dev. The limits in `joined_by.py` say the metadata's name is kept.
 
 **The second part is on prod before the first student's grant** (`v1-e42-t06`). The dev deploy and the dev journey don't wait for it. The choice for point 6, the one list of places and the tests turned around by the rulings are accepted as built.
+
+## Resumed 2026-12-29: an outlet after a writer's name
+
+**Session status:** PARTIAL. The build is done, and it waits for one recording, `case-08`. Nothing was recorded, and no model was called.
+
+An outlet or an agency behind a writer's name is no longer part of the name or a second writer, in a line and in a mark. All three rulings of 2026-12-29 are built, and ruling 2's marking stays in, since it takes the confirmed mark off no stored author. Two stored cites change, both only by losing the agency.
+Of the requests to `cite.choose`, only `case-08`'s changes.
+
+**The phase stays `InProgress`.** ac3's rule now holds on made-up pages, but the check that closes it, the replay of both sets after the recording, is not run.
+
+### What a page gives now
+
+| Line or mark | No name in the metadata | "Mara Quell" there | "Dana Pike" there |
+|---|---|---|---|
+| "Mara Quell, Boston Globe", and the 12 other outlets of ruling 2, with Associated Press, The Boston Globe and New York Post | Mara Quell, verified | The same | In a line Mara Quell, in a mark Dana Pike. Both marked |
+| The same after a bar, a slash or a dash, or with a link of its own | Mara Quell, verified | The same | The same |
+| "Mara Quell, Silt Tides", an outlet on no list | Both, verified. **Still wrong** | Both, marked | As the first row, with both names in a line |
+| "Mara Quell, Tobin Asher" | Both, verified | Both, marked | The same |
+| "Mara Quell and Tobin Asher", or a mark of Tobin Asher's own | Both, verified | Both, verified | Not changed |
+| "By" and a link that says "Harbor Silt Correspondent" | Harbor Silt, verified. **Still wrong** | Mara Quell, marked | Dana Pike, marked |
+
+The third and fourth rows have the same shape, so ruling 2 also marks a real second writer whom only a comma adds. That is its price, and no stored page pays it.
+
+### Every value that changed
+
+| Id | Kind of change |
+|---|---|
+| `01MAGW79456DCVYNRHHV43KC2Z` | authors: the agency came off. Verified before and now, and right |
+| `case-08` | authors: the same. With the model, its quals are empty until the recording, because the changed request has no answer yet |
+
+### Acceptance criteria
+
+"The four files" are the same as in the first part.
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1, ac2, ac4 | PASS | The four files → 1,033 passed |
+| ac3 | **NOT RUN** in one part | The agency comes off in a line and in four kinds of mark, in the same run. Open: the recording of `case-08`, and the replay of both sets after it |
+| ac5 | PASS, with the change the PM allows | 1 of 253 dev sources and 1 of 43 cards changed, both listed above. All 34 requests of the golden cards are the same, and 14 of the second set's 15 |
+| ac6 | PASS | `docs/data/cite-accuracy.md` has the second part in counts and ids |
+
+**Shown failing first.** On the code before this part, 31 of the 569 cases of `test_authors_a_page_prints.py` fail, each at an assertion. 23 of them were committed before the build (`58d1d6d`). The other 8 are for faults found while building.
+
+| Check | Result |
+|---|---|
+| `scripts/affected_tests.py --run --slow`, once, at `3bbddc3` | 284 of 990 test files: 11,262 passed, and in the slow part 101 passed. None failed |
+| ruff check and format, pyright on the whole project, lint-imports, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py`, `docs_index.py --check-descriptions`, `validate_specs.py` | Clean; 0 errors; 24 contracts kept |
+| 18 planted breaks, one at a time | 14 caught at first. Tests were added for the other four, and all 18 are now caught |
+| 2,214 made-up bylines, before this part and now | The same 1,324 right verified authors. No right author or day is lost, and none is newly wrong |
+| The new outlets against the 898 names and other values read from the 296 stored pages | None matches, so nothing was left off the list |
+| Marks of up to 24,000 characters | At most 0.3 seconds |
+| The recording command, given only `pf-024` | It stopped with no call, and named `case-08` as the one card that needs an answer |
+
+Left to the pull request's CI: `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. No file in either was changed.
+
+### Files changed
+
+* `retrieval/person_names.py`: the outlets, in the list `names_a_body` reads. A word that is a surname too, such as Post, Star, Sun or Ledger, is not an ending word; those outlets are listed whole.
+* `retrieval/author_line.py`, `author_place.py`, `citation_harvest.py`, `joined_by.py` and `application/credited_authors.py`: the rules, and the limits in their docstrings.
+* `test_authors_a_page_prints.py`, the spec's dated note, `docs/data/cite-accuracy.md`, this report.
+
+### Tests added and removed
+
+| Tests added | Tests removed | Seconds added |
+|---|---|---|
+| 42 cases, in 10 new functions | 1, whose behavior ruling 2 replaces | Not measured apart. The four files take 8 to 12 s with four workers |
+
+More than 25, because ruling 2 names 13 outlets and each is one row.
+
+### Deviations from the spec
+
+None.
+
+### What is still read wrong
+
+* An outlet on no list, with no name in the metadata (the table's third row).
+* "By Mara Quell and Boston Globe" in a line credits nobody, so a different name in the metadata stays verified. It works like "and Associated Press" does today: an existing test wants a line with a person and a body left alone. A mark credits Mara Quell.
+* An outlet before the name: in a mark "Boston Globe, Mara Quell" credits the outlet or the whole text, verified, when the metadata names nobody. In a line it credits nobody. Before this part it was two verified authors.
+
+### Operator follow-ups
+
+**Only after the PM's go.** It asks the model about `case-08` alone: one call, or two if the answer needs a repair. The two calls of `v1-e09-t87` cost $0.0068. It takes a few minutes, and a good run ends in a line that begins `SUCCESS: 1 call(s)` or `SUCCESS: 2 call(s)` and names
+`case-08`. If the last line begins with `STOP`, send back everything it printed.
+
+```zsh
+if ! cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author; then
+  echo "STOP: the worktree is not there; no call was made"
+elif env | grep -q '^DEBATE_'; then
+  echo "STOP: a DEBATE_ variable is set in this window; open a new one"
+elif ! aws sso login --sso-session debate; then
+  echo "STOP: the AWS sign-in failed; no call was made"
+else
+  uv run --frozen python -m tests.evals.cites.record_changed_cites case-08 --max-cost 0.10 || [ $? -eq 3 ] || echo "STOP: the command broke off; send back everything it printed"
+fi
+```
+
+Then a session replays both sets with no model, commits the recorded answer, and sets the phase to `Succeeded` if the scores hold.
+
+### Follow-up work
+
+* **For the PM to decide: an outlet inside a name in the metadata.** The rulings are about lines and marks. A page whose author tag says "Mara Quell, Boston Globe" or "Mara Quell and Boston Globe" is still cited with that whole text, verified. The second was two verified authors
+  before this part. No stored page has either. I recommend a small task that takes the outlet off there too.
+
+## PM review
+
+<!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
+this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
+
+**Verdict:** PENDING
+<!-- ACCEPTED / CHANGES_REQUESTED -->
+
+**Reviewed by / date:**
+
+**Notes:**

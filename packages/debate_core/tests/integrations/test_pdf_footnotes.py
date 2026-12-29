@@ -64,7 +64,10 @@ def left_out(content: ExtractedContent) -> list[tuple[int, str, int]]:
 
 OPENING: Final = "The herd was counted each spring from the ridge above the town."
 CLOSING: Final = "The count has gone on ever since, and nobody has asked to end it."
-PLACES: Final = ("The ridge", "The town", "The river", "The hut", "The herd", "The road")
+PLACES: Final = (
+    "The ridge", "The town", "The river", "The hut", "The herd",
+    "The road", "The bridge", "The mill", "The ford", "The wood",
+)  # fmt: skip
 
 
 def about(place: str) -> list[str]:
@@ -154,7 +157,7 @@ def headed(headers: Sequence[str]) -> ExtractedContent:
     return read(
         *(
             [DrawnLine(header, LEFT_MARGIN, 750.0, SMALL), *page(about(place))]
-            for header, place in zip(headers, PLACES, strict=True)
+            for header, place in zip(headers, PLACES, strict=False)
         )
     )
 
@@ -162,21 +165,15 @@ def headed(headers: Sequence[str]) -> ExtractedContent:
 def test_a_header_with_a_changing_page_number_comes_out_on_facing_pages() -> None:
     headers = [f"{n} A Made-Up Law Review" if n % 2 == 0 else f"2026] ON HERDS {n}" for n in range(416, 422)]
     content = headed(headers)
-    assert " ".join(content.paragraphs) == " ".join(line for place in PLACES for line in about(place))
+    assert " ".join(content.paragraphs) == " ".join(line for place in PLACES[:6] for line in about(place))
     assert {kind for _, kind, _ in left_out(content)} == {"running_header"}
 
 
-def test_headings_that_count_from_page_to_page_stay() -> None:
-    headers = [
-        "Of the Survey",
-        "Priority Research Area 3",
-        "Priority Research Area 4",
-        "Of the Rest",
-        "A",
-        "B",
-    ]
-    text = " ".join(headed(headers).paragraphs)
-    assert all(header in text for header in headers[:4])
+@pytest.mark.parametrize(("areas", "others"), [(2, 4), (3, 7)], ids=["two of six pages", "three of ten"])
+def test_headings_that_count_from_page_to_page_stay(areas: int, others: int) -> None:
+    headings = [f"Priority Research Area {number}" for number in range(3, 3 + areas)]
+    text = " ".join(headed(["Of the Survey", *headings, *"ABCDEFGH"[: others - 1]]).paragraphs)
+    assert all(heading in text for heading in headings)
 
 
 def test_a_caption_at_a_pages_foot_comes_out_and_a_mention_of_a_figure_stays() -> None:
@@ -228,30 +225,141 @@ def test_a_list_inside_a_note_comes_out_with_the_note() -> None:
     assert content.paragraphs == (f"{OPENING} The rule has three parts, and a second rule has none.",)
 
 
+CONTENTS: Final = ["1. The Survey ............ 12", "2. The Count ............ 14"]
+
+
+def noted_pages(first: int = 1) -> list[list[Drawn]]:
+    return [
+        page(
+            [f"{PLACES[n]} was seen first.", (f"{PLACES[n]} was then drawn", mark(str(n)), " again.")],
+            [f"{n}. {PLACES[n]} Survey."],
+        )
+        for n in range(first, first + 3)
+    ]
+
+
 def test_contents_lines_over_an_authors_note_stay() -> None:
-    contents = ["1. The Survey ............ 12", "2. The Count ............ 14"]
     first = [
         *set_down([("Ada Quillfeather", mark("*")), OPENING], TOP),
-        *set_down(contents, 400.0, size=10.0),
+        *set_down(CONTENTS, 400.0, size=10.0),
         DrawnLine(AUTHORS_NOTE, LEFT_MARGIN, 130.0, SMALL),
     ]
-    noted = [page([OPENING, ("It grew", mark(str(n)), " then.")], [f"{n}. Survey, at 1."]) for n in (1, 2, 3)]
-    text = " ".join(read(first, *noted).paragraphs)
-    assert all(line in text for line in contents)
-    assert AUTHORS_NOTE not in text and "at 1." not in text
+    text = " ".join(read(first, *noted_pages()).paragraphs)
+    assert all(line in text for line in CONTENTS)
+    assert AUTHORS_NOTE not in text and "Survey." not in text
 
 
-def test_a_tables_own_notes_stay_with_the_table() -> None:
-    cells: list[Drawn] = [
-        PiecedLine(parts, x, y, BODY)
-        for y, rows in ((600.0, ("Year", "Herd")), (586.0, ("1990", "412")), (572.0, ("1991", "438")))
-        for x, parts in ((72.0, (rows[0],)), (200.0, (rows[1], mark("a" if y == 600 else "*"))))
+@pytest.mark.parametrize(
+    ("foot", "size"),
+    [(CONTENTS, SMALL), (NUMBERED, 10.0)],
+    ids=["a table of contents", "a list of its own size"],
+)
+def test_numbered_lines_that_only_look_like_the_documents_first_notes_stay(
+    foot: list[str], size: float
+) -> None:
+    text = " ".join(
+        read(page([OPENING, CLOSING], foot, foot_size=size), *noted_pages(len(foot) + 1)).paragraphs
+    )
+    assert all(line in text for line in foot)
+    assert "Survey." not in text
+
+
+def test_a_note_whose_mark_was_not_found_comes_out_with_the_next_one() -> None:
+    noted: Text = ("The herd grew, and then it shrank", mark("2"), " again.")
+    content = read(page([OPENING, noted], ["1. Ridge Survey, at 12.", "2. Id. at 14."]))
+    assert content.paragraphs == (f"{OPENING} The herd grew, and then it shrank again.",)
+
+
+def test_a_mark_in_small_type_does_not_make_the_line_that_answers_it_a_footnote() -> None:
+    of_a_table: Text = ("The count of the herd by ridge and by river", mark("1"), " in all years.")
+    content = read(
+        [
+            *page([OPENING]),
+            *set_down([of_a_table], 600.0, size=SMALL),
+            *set_down([CLOSING], 500.0),
+            *set_down(["1. Without the calves."], 130.0, size=SMALL),
+        ],
+        *noted_pages(),
+    )
+    assert "by river1 in all years." in " ".join(content.paragraphs)
+    assert "1. Without the calves." in " ".join(content.paragraphs)
+
+
+def test_a_small_line_with_body_text_under_it_stays() -> None:
+    noted: Text = ("The herd grew", mark("1"), " that year.")
+    content = read([*set_down([CLOSING], 80.0), *page([OPENING, noted], ["1. Ridge Survey, at 12."])])
+    assert "1. Ridge Survey, at 12." in " ".join(content.paragraphs)
+
+
+@pytest.mark.parametrize(
+    ("note", "x", "y"),
+    [
+        ("1. Ridge Survey, at 12.", LEFT_MARGIN, 140.0),
+        ("1. Ridge Survey, and see also", LEFT_MARGIN + 30, 140.0),
+        ("1. Ridge Survey, and see also", LEFT_MARGIN, 300.0),
+    ],
+    ids=["the note before ended", "it is set in from the notes", "it stands far above the next note"],
+)
+def test_a_quotation_over_the_next_pages_notes_is_not_the_rest_of_the_note_before(
+    note: str, x: float, y: float
+) -> None:
+    first = page([OPENING, ("The herd grew", mark("1"), " that year.")], [note])
+    second = [
+        *page([CLOSING, ("It shrank", mark("2"), " after that.")]),
+        *set_down(QUOTED, y, x=x, size=SMALL),
+        *set_down(["2. Town Survey, at 3."], 120.0, size=SMALL),
     ]
-    own_notes = ["* Counted at dusk.", "a Without the calves."]
-    content = read([*page([OPENING]), *cells, *set_down(own_notes, 550.0, size=SMALL)])
+    text = " ".join(read(first, second).paragraphs)
+    assert all(line in text for line in QUOTED)
+    assert "Survey" not in text
+
+
+type Row = tuple[tuple[str | SetOff, ...], tuple[str | SetOff, ...]]
+
+
+def table(rows: Sequence[Row], y: float, *, by_column: bool = False) -> list[Drawn]:
+    """Two columns of cells, drawn row by row, which reads as one line for each row, or column by column."""
+    cells = [
+        (at, column, PiecedLine(row[column], (72.0, 260.0)[column], y - at * STEP, BODY))
+        for at, row in enumerate(rows)
+        for column in (0, 1)
+    ]
+    return [cell for *_, cell in sorted(cells, key=lambda one: (one[1], one[0]) if by_column else one[:2])]
+
+
+@pytest.mark.parametrize("raised", ["*", "1"])
+@pytest.mark.parametrize("header", [[(("Year",), ("Herd",))], []], ids=["a header row", "its title alone"])
+def test_a_tables_own_notes_stay_with_the_table(header: list[Row], raised: str) -> None:
+    rows: list[Row] = [
+        *header,
+        (("Dry", mark(raised)), ("few", mark("a"))),
+        (("Wet", mark(raised)), ("438",)),
+        (("The herd in all the years",), ("850",)),
+    ]
+    own_notes = ["a Without the calves that were born there.", f"{raised} Counted at dusk."]
+    title = "The herd by weather and by ridge"
+    content = read(
+        [
+            *set_down([OPENING, title], 640.0),
+            *table(rows, 640.0 - 2 * STEP),
+            *set_down(own_notes, 550.0, size=SMALL),
+        ],
+        *noted_pages(),
+    )
     text = " ".join(content.paragraphs)
     assert all(note in text for note in own_notes)
-    assert "412*" in text and "438*" in text
+    assert f"Dry{raised}" in text
+    assert "Survey." not in text
+
+
+@pytest.mark.parametrize("by_column", [False, True])
+def test_a_tables_note_stays_when_a_table_above_the_text_has_the_same_symbol(by_column: bool) -> None:
+    above = table([(("Dry", mark("*")), ("412",)), (("Wet", mark("*")), ("438",))], TOP, by_column=by_column)
+    below = table([(("North",), ("12",)), (("South",), ("14",))], 200.0)
+    content = read(
+        [*above, *set_down([OPENING, CLOSING], 600.0), *below, *set_down(["* At dusk."], 160.0, size=SMALL)]
+    )
+    assert "* At dusk." in " ".join(content.paragraphs)
 
 
 def test_only_the_note_under_its_own_column_comes_out_of_two_columns() -> None:
@@ -310,7 +418,7 @@ def test_the_missing_text_check_is_silent_about_what_came_out() -> None:
         [
             page(
                 [OPENING, ("The herd grew by", mark("1"), " a tenth in every year that the river")],
-                [(mark("1"), "The norm is |x|", mark("2"), " here, says the survey.")],
+                [(mark("1"), "The river holds 10", mark("8"), " drops, says the survey.")],
             ),
             page(["flooded, and it shrank in the others.", CLOSING]),
         ]

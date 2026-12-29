@@ -9,7 +9,7 @@ the body holds as a raised mark. The rules, for a run of small lines at the foot
   marks count up, each stands above the notes, and no larger line stands below them;
 * **notes set as large as the body** need a raised number at their start as well;
 * **notes whose marks were lost,** as a scan loses them, are known by the document's count: each opens with
-  the number after the last note's, on one page after another, and nothing below it breaks the count;
+  the number after the last note's, on one page after another, and no marked note further on has that number;
 * **a note that goes on from the page before** is the small lines above the first note, or the whole run, when
   the note before stopped inside a sentence, and they are set where notes are set;
 * **a caption** opens with its label and number ("Figure 3.").
@@ -56,6 +56,7 @@ _CAPTION: Final = re.compile(
 _WORD: Final = re.compile(r"[^\W\d_]{2,}")
 _SYMBOL_AFTER_A_WORD: Final = re.compile(rf"(?<=[^\W\d_])[{re.escape(_SYMBOLS)}]{{1,3}}(?=[\s,;]|$)")
 """An author's name and its symbol: fonts draw a "*" high already, so nothing need raise it."""
+_PUNCTUATION: Final = re.compile(r"[.,;:](?!\d)")
 _LEADERS: Final = re.compile(r"(?:\.\s?){5}")
 """The dots a table of contents runs to its page number."""
 _ENDS: Final = frozenset(".!?")
@@ -133,7 +134,7 @@ class _Reading:
         for lines, marks in zip(pages, self._marks, strict=True):
             for number in [mark for mark in marks if mark.isdigit()]:
                 marks[number] = [at for at in marks[number] if not self._is_small(lines[at])]
-            _add_symbols_after_words(lines, marks)
+            _add_symbols(lines, marks)
 
     def found(self) -> list[FoundNotes]:
         feet = [list(self._feet(page)) for page in range(len(self._pages))]
@@ -272,12 +273,19 @@ class _Reading:
     # ----------------------------------------------------------------------------------------
 
     def _find_counted_notes(self, feet: Sequence[_Foot]) -> None:
-        """Notes with no mark found: they go on the count of the ones known, or make one of their own."""
+        """Notes with no mark found: they go on the count of the ones known, or make one of their own.
+
+        A number that a marked note has further on was not a note's: a table's own may count from 1 too.
+        """
         counted: list[tuple[_Foot, int, int]] = []
         size = self._notes_size(feet)
-        last = 0
+        last = settled = 0
         for foot in feet:
             if foot.notes_from is not None:
+                first = _opening(self._pages[foot.page][foot.notes_from]) or ""
+                while len(counted) > settled and first.isdigit() and counted[-1][2] >= int(first):
+                    counted.pop()
+                settled = len(counted)
                 last = foot.last_number or last
                 continue
             opened = self._opens_with(foot, last + 1, size)
@@ -432,42 +440,70 @@ def _marks_in(raised: str) -> list[str]:
 
 
 def _raised_marks(lines: Sequence[NotedLine]) -> dict[str, list[int]]:
-    """The marks a page raises in its prose, each with the places of the lines that hold it."""
+    """The numbers a page raises in its prose, each with the places of the lines that hold it."""
     marks: dict[str, list[int]] = {}
     for at, line in enumerate(lines):
         for piece in line.raised:
             if piece.start and piece.may_be_a_note:
-                names = _marks_in(piece.text)
-                is_symbol = bool(names) and names[0][0] in _SYMBOLS
-                if names and (_is_prose(lines, at) or (is_symbol and _is_alone(lines, at))):
+                names = [name for name in _marks_in(piece.text) if name[0] not in _SYMBOLS]
+                if names and _is_prose(lines, at):
                     for name in names:
                         marks.setdefault(name, []).append(at)
     return marks
 
 
-def _add_symbols_after_words(lines: Sequence[NotedLine], marks: dict[str, list[int]]) -> None:
+def _add_symbols(lines: Sequence[NotedLine], marks: dict[str, list[int]]) -> None:
+    """The symbols in a page's prose, and those on a title or a name, which is no prose but has it below."""
     for at, line in enumerate(lines):
-        for symbol in _SYMBOL_AFTER_A_WORD.findall(line.text):
-            if _is_prose(lines, at) or _is_alone(lines, at):
+        raised = [piece.text.strip() for piece in line.raised if piece.start and piece.may_be_a_note]
+        symbols = {mark for mark in raised if _SYMBOL_MARK.fullmatch(mark)}
+        for symbol in symbols | set(_SYMBOL_AFTER_A_WORD.findall(line.text)):
+            if _is_prose(lines, at) or (_is_alone(lines, at) and _has_text_over_its_note(lines, at, symbol)):
                 marks.setdefault(symbol, []).append(at)
 
 
+def _has_text_over_its_note(lines: Sequence[NotedLine], at: int, symbol: str) -> bool:
+    """Whether running text larger than the note is over it. A table's notes come straight under its rows."""
+    note = next((below for below in range(at + 1, len(lines)) if _opening(lines[below]) == symbol), at)
+    return any(
+        lines[between].main_size > lines[note].main_size + _ONE_SIZE
+        and not _is_a_row(lines[between])
+        and _is_prose(lines, between)
+        for between in range(at + 1, note)
+    )
+
+
 def _is_prose(lines: Sequence[NotedLine], at: int) -> bool:
-    """Whether a line is of running text, and no row of a table, whose notes are the table's own."""
+    """Whether a line is of running text, and no row of a table, whose notes are the table's own.
+
+    A line of few words is, when it goes on from running text and has a sentence's punctuation.
+    """
     line = lines[at]
     if len(_WORD.findall(line.text)) >= _PROSE_WORDS:
         return True
     above = lines[at - 1] if at else None
     return (
         above is not None
+        and _PUNCTUATION.search(line.text) is not None
         and len(_WORD.findall(above.text)) >= _PROSE_WORDS
         and abs(above.main_size - line.main_size) <= _ONE_SIZE
         and abs(above.x - line.x) <= 3 * line.main_size
     )
 
 
+def _is_a_row(line: NotedLine) -> bool:
+    """Whether it holds a number that is not raised, and no sentence's punctuation: a table's row does so."""
+    text, at = "", 0
+    for piece in line.raised:
+        text, at = text + line.text[at : piece.start], piece.stop
+    text += line.text[at:]
+    return any(character.isdigit() for character in text) and _PUNCTUATION.search(text) is None
+
+
 def _is_alone(lines: Sequence[NotedLine], at: int) -> bool:
-    """Whether nothing stands beside a line, as the cells of a table's row do."""
+    """Whether a line is no part of a table's row: nothing stands beside it, and it does not read as one."""
+    if _is_a_row(lines[at]):
+        return False
     height = lines[at].main_size / 2
     return not any(abs(other.y - lines[at].y) < height for place, other in enumerate(lines) if place != at)
 

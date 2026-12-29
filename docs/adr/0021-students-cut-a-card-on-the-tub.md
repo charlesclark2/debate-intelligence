@@ -127,6 +127,9 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
    - *A link:* that one article is fetched and cut for the sentence the student gives with it. The
      sentence is required, because the pipeline cuts an article *for* an argument.
    - Both run the same `debate_core` services as `find` and `cut`. The worker adds only their wiring.
+   - *Amended 2026-12-29 (`v1-e42-t33`):* an arXiv paper's cite comes from its abstract page, as `cut`'s does. The job asks for the
+     page once, before minute 8, while fewer than 10 articles and pages have been asked for, and waits 15 seconds at most. A page
+     never takes an article's place, so 10 articles can still be fetched after it. Without the page, the card's cite has its gaps.
 
 **Permissions stay separate:**
 
@@ -366,7 +369,7 @@ and role, and the second the job's id. Neither holds whose cut it was or anythin
 |---|---|---|
 | Amazon Bedrock (Claude) | The sentence, the topic and the article's text | To write queries and choose the passage |
 | The search providers (OpenAlex, Crossref, Federal Register, GovInfo) | The 2 to 4 short queries; the sentence itself if the reading fails | To find articles |
-| The article's publisher | A request for the page, from an AWS address, under the project's user agent | To fetch it |
+| The article's publisher | A request for the page, from an AWS address, under the project's user agent. For an arXiv paper, its abstract page too (`v1-e42-t33`) | To fetch it, and to cite it |
 
 **None of them is sent who asked.** No username, account id, school or team code is in a prompt, a query
 or a request.
@@ -384,7 +387,7 @@ Who asked is not sent there either.
 | Kept | For |
 |---|---|
 | The sentence or link, the card and its `.docx` | **7 days**, then no longer readable; erased by DynamoDB and S3 expiry within days after. Sooner if the student deletes the job |
-| The fetched article | Not kept. It exists in the worker's temporary folder while the job runs, and is deleted at the end |
+| The fetched article, and an arXiv paper's abstract page | Not kept. Each exists in the worker's temporary folder while the job runs, and is deleted at the end |
 | The article's address, its SHA-256 and the retrieval date | With the card |
 | Spend counters per account | 400 days, as dollars and counts |
 | Audit records | 400 days, as ADR-0019 (e) |

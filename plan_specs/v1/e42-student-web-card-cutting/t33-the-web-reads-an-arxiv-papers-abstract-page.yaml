@@ -72,7 +72,7 @@ spec:
         The operator cuts one arXiv paper on dev after the deploy and finds its cite verified
         (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

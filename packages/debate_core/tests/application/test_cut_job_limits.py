@@ -19,7 +19,9 @@ from debate_core.application.card_types import CutRequest, CutResult
 from debate_core.application.cut_jobs.limits import (
     ArticleLimitReached,
     CutTookTooLong,
+    JobFetches,
     WatchedArticles,
+    WatchedCitePages,
     WatchedModel,
 )
 from debate_core.application.cut_jobs.record import CutStage
@@ -31,6 +33,7 @@ from debate_core.application.errors import (
     ProviderRateLimited,
     ProviderUnavailable,
 )
+from debate_core.application.ports.cite_pages import CitePage, CitePageUnavailable
 from debate_core.domain import AccessStatus
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
@@ -285,6 +288,7 @@ class Articles:
         self.watched = WatchedArticles(
             fetching=self,
             cutting=self,
+            fetches=JobFetches(),
             started_at=FAKE_EPOCH,
             clock=self.clock.now,
             report=self._report,
@@ -369,3 +373,52 @@ def test_a_cut_job_cuts_at_most_three_articles_and_fetches_none_after_them() -> 
 
     assert len(articles.asked) == 3
     assert articles.stages == [CutStage.READING_ARTICLE, CutStage.CUTTING] * 3
+
+
+# ------------------------------------------------------------------------------------------------
+# The page that states an article's cite (`v1-e42-t33`)
+# ------------------------------------------------------------------------------------------------
+
+
+class SlowPages:
+    """Cite pages that each take `answer_time`, and what was asked for: with one try, or with several."""
+
+    def __init__(self, answer_time: timedelta) -> None:
+        self._answer_time = answer_time
+        self.tries: list[str] = []
+
+    def saved(self, url: str) -> CitePage | None:
+        return None
+
+    async def fetch(self, url: str, *, once: bool = False) -> CitePage:
+        self.tries.append("one" if once else "several")
+        await asyncio.sleep(self._answer_time.total_seconds())
+        return CitePage(url, "text/html", FAKE_EPOCH, b"a page")
+
+    def keep(self, page: CitePage) -> None:
+        raise AssertionError("nothing is kept here")
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "answer_time", "read", "tries", "took"),
+    [
+        (timedelta(minutes=7, seconds=59), timedelta(seconds=14), True, ["one"], timedelta(seconds=14)),
+        (timedelta(minutes=8), timedelta(seconds=14), False, [], timedelta(0)),
+        (timedelta(minutes=1), timedelta(hours=1), False, ["one"], timedelta(seconds=15)),
+    ],
+    ids=["before-minute-eight", "from-minute-eight", "a-slow-page"],
+)
+def test_a_cut_job_asks_for_a_cite_page_once_before_minute_eight_and_waits_fifteen_seconds(
+    elapsed: timedelta, answer_time: timedelta, read: bool, tries: list[str], took: timedelta
+) -> None:
+    async def ask() -> tuple[bool, list[str], timedelta]:
+        clock, pages = EventLoopClock(FAKE_EPOCH + elapsed), SlowPages(answer_time)
+        watched = WatchedCitePages(pages, fetches=JobFetches(), started_at=FAKE_EPOCH, clock=clock.now)
+        began = clock.now()
+        try:
+            await watched.fetch("https://a.example")
+        except CitePageUnavailable:
+            return False, pages.tries, clock.now() - began
+        return True, pages.tries, clock.now() - began
+
+    assert run_in_virtual_time(ask()) == (read, tries, took)

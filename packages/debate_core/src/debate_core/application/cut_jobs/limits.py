@@ -1,6 +1,6 @@
 """The limits and stages a cut job puts around `find`'s and `cut`'s own services (ADR-0021 (1) 8 and 9).
 
-The pipeline is the CLI's, unchanged. What a web job adds sits on two of its ports, so
+The pipeline is the CLI's, unchanged. What a web job adds sits on three of its ports, so
 :class:`~debate_core.application.batch_cut_service.BatchCutService` knows nothing of it:
 
 * :class:`WatchedArticles` is the port that reads an article. It starts none after minute 8
@@ -11,6 +11,14 @@ The pipeline is the CLI's, unchanged. What a web job adds sits on two of its por
 * :class:`WatchedModel` is the model router. A call starts only with :data:`MINIMUM_CALL_TIME` left
   before minute 14 (:data:`MODEL_DEADLINE`), and is cut off then if it is still running (Q3). It is the
   outermost router, so a repair call follows the same rule as a first one.
+* :class:`WatchedCitePages` reads the page that states an article's cite, an arXiv paper's abstract page
+  (`v1-e42-t33`).
+
+**A cite page takes what the articles leave.** :class:`JobFetches` is the job's one count. A page is asked for
+once, before minute 8, only while fewer than :data:`MAX_ARTICLES_FETCHED` articles and pages have been asked
+for, and is given up after :data:`~debate_core.application.author_sources.LINKED_PAGES_SECONDS`. An article is
+counted against the other articles alone, so no page ever takes an article's place. A page not read leaves the
+cite as the article states it, and the job goes on.
 
 **A failure at Anthropic ends the job** (`v1-e42-t14`). Its article is the last one: nothing tried again a
 moment later would do better, and each try may be billed. :attr:`WatchedModel.ended_by` says what the job
@@ -34,12 +42,14 @@ import asyncio
 import logging
 import re
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
 
 from pydantic import BaseModel
 
 from debate_core.application.article_fetch import FetchReport
+from debate_core.application.author_sources import LINKED_PAGES_SECONDS
 from debate_core.application.batch_cut_service import Cutting, Retrieving
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError
 from debate_core.application.card_types import CutRequest, CutResult
@@ -56,6 +66,7 @@ from debate_core.application.errors import (
     ProviderError,
     ProviderRateLimited,
 )
+from debate_core.application.ports.cite_pages import CitePage, CitePages, CitePageUnavailable
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.settings import ConfigurationError
 from debate_core.domain import AccessStatus
@@ -81,10 +92,12 @@ __all__ = [
     "CutTookTooLong",
     "CuttingTurnedOff",
     "GaveNoText",
+    "JobFetches",
     "ModelEndedTheCut",
     "ReportStage",
     "RequestDeclined",
     "WatchedArticles",
+    "WatchedCitePages",
     "WatchedModel",
 ]
 
@@ -167,6 +180,14 @@ class RequestDeclined(ProviderError):
         super().__init__(ModelProvider.ANTHROPIC_API.value, "the request was declined")
 
 
+@dataclass(slots=True)
+class JobFetches:
+    """What one job has asked publishers for: its articles, and the pages read for their cites."""
+
+    articles: int = 0
+    cite_pages: int = 0
+
+
 class WatchedArticles:
     """`ArticleFetch` and `CardService` as one job may use them: counted, timed and reported."""
 
@@ -175,6 +196,7 @@ class WatchedArticles:
         *,
         fetching: Retrieving,
         cutting: Cutting,
+        fetches: JobFetches,
         started_at: datetime,
         clock: Callable[[], datetime],
         report: ReportStage,
@@ -184,13 +206,13 @@ class WatchedArticles:
     ) -> None:
         self._fetching = fetching
         self._cutting = cutting
+        self._fetches = fetches
         self._started_at = started_at
         self._clock = clock
         self._report = report
         self._gave_no_text = gave_no_text
         self._cutting_is_on = cutting_is_on
         self._model_ended_it = model_ended_it
-        self.fetched = 0
         self.cut = 0
         self.out_of_time = False
         self.turned_off = False
@@ -206,12 +228,12 @@ class WatchedArticles:
         if elapsed >= ARTICLE_DEADLINE:
             self.out_of_time = True
             raise CutTookTooLong
-        if self.fetched >= MAX_ARTICLES_FETCHED or self.cut >= MAX_ARTICLES_CUT:
+        if self._fetches.articles >= MAX_ARTICLES_FETCHED or self.cut >= MAX_ARTICLES_CUT:
             raise ArticleLimitReached
         if self.turned_off or not await self._cutting_is_on():
             self.turned_off = True
             raise CuttingTurnedOff
-        self.fetched += 1
+        self._fetches.articles += 1
         await self._report(CutStage.READING_ARTICLE)
         try:
             async with asyncio.timeout((MODEL_DEADLINE - elapsed).total_seconds()):
@@ -231,6 +253,45 @@ class WatchedArticles:
         self.cut += 1
         await self._report(CutStage.CUTTING)
         return await self._cutting.cut_card(request)
+
+
+class WatchedCitePages:
+    """The pages that state a cite, as one job may ask for them."""
+
+    def __init__(
+        self,
+        delegate: CitePages,
+        *,
+        fetches: JobFetches,
+        started_at: datetime,
+        clock: Callable[[], datetime],
+    ) -> None:
+        self._delegate = delegate
+        self._fetches = fetches
+        self._started_at = started_at
+        self._clock = clock
+
+    def saved(self, url: str) -> CitePage | None:
+        return self._delegate.saved(url)
+
+    async def fetch(self, url: str, *, once: bool = False) -> CitePage:
+        """Ask for `url` once, whatever `once` says, while the job has a fetch and time left for it.
+
+        Raises :class:`CitePageUnavailable` otherwise, as for a page that fails or is slow.
+        """
+        if self._fetches.articles + self._fetches.cite_pages >= MAX_ARTICLES_FETCHED:
+            raise CitePageUnavailable("this cut has no fetch left for it")
+        if self._clock() - self._started_at >= ARTICLE_DEADLINE:
+            raise CitePageUnavailable("this cut has no time left for it")
+        self._fetches.cite_pages += 1
+        try:
+            async with asyncio.timeout(LINKED_PAGES_SECONDS):
+                return await self._delegate.fetch(url, once=True)
+        except TimeoutError:
+            raise CitePageUnavailable("it took too long") from None
+
+    def keep(self, page: CitePage) -> None:
+        self._delegate.keep(page)
 
 
 class WatchedModel:

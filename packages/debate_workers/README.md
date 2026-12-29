@@ -9,6 +9,8 @@ Lambda function that takes one cut job's id, claims the job, runs the CLI's own 
 * `configuration.py`: the names its environment gives it (`v1-e42-t08` sets them).
 * `worker_logging.py`: its log, which holds its own lines and no library's.
 
+An arXiv paper's cite comes from its abstract page, as `cut`'s does (`v1-e42-t33`). The worker reads no other page for a cite.
+
 How a cut runs is `config/cut_worker.toml`, the same in dev and prod.
 
 `Dockerfile` is the image, built and deployed by `scripts/tub_cut_deploy.sh` (`v1-e42-t08`,

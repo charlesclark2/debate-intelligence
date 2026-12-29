@@ -105,7 +105,7 @@ def shares(month: MonthSpending) -> list[float]:
 def test_every_part_is_counted_once_against_its_share() -> None:
     month = service().so_far()
 
-    assert shares(month) == [240.0, 70.0, 10.0, 30.0, 50.0]
+    assert shares(month) == [229.0, 70.0, 10.0, 30.0, 50.0]
     assert [part.read for part in month.web_cuts] == [0.5, 3.5]
     # Bedrock 40 + 20 and web cuts 0.5 + 3.5 are on the AWS bill too, so of its $70 only $6 is new.
     assert month.logged_on_aws_usd == 64.0

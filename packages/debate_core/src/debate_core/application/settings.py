@@ -147,6 +147,7 @@ __all__ = [
     "HOSTING_MONTHLY_SHARE_USD",
     "MONTHLY_MODEL_BUDGET_CEILING_USD",
     "PLATFORM_MONTHLY_LIMIT_USD",
+    "WEB_CUT_OVERRUN_MONTHLY_SHARE_USD",
     "EVIDENCE_BUCKET_SUFFIX",
     "ENVIRONMENT_VARIABLE",
     "ENV_NESTED_DELIMITER",
@@ -275,13 +276,13 @@ or a higher one, through `DEBATE_MODELS__BUDGET_USD_DAILY` on their own machine,
 where it came from.
 """
 
-MONTHLY_MODEL_BUDGET_CEILING_USD: Final[Mapping[str, float]] = MappingProxyType({"dev": 250.0, "prod": 100.0})
+MONTHLY_MODEL_BUDGET_CEILING_USD: Final[Mapping[str, float]] = MappingProxyType({"dev": 239.0, "prod": 100.0})
 """Each environment's part of :data:`PLATFORM_MONTHLY_LIMIT_USD` for models, in USD a calendar month.
 
 The command line and web cuts share it as they share the day (:data:`DAILY_BUDGET_BACKSTOP_USD`): web
-cuts have $10 of it in dev and $30 in prod, and `models.budget_usd_monthly` is the rest, $240 and $70.
+cuts have $10 of it in dev and $30 in prod, and `models.budget_usd_monthly` is the rest, $229 and $70.
 That setting holds a month to it, in America/Chicago (v1-e05-t15), and a day to what it has accrued by
-then (v1-e05-t22). The two together, $350, are what the AWS Budgets model alarm (v1-e05-t16) watches:
+then (v1-e05-t22). The two together, $339, are what the AWS Budgets model alarm (v1-e05-t16) watches:
 what AWS bills, which no one machine's usage log can see. Claude API charges are on no AWS bill.
 """
 
@@ -292,10 +293,14 @@ A plan, not a stop: nothing refuses hosting. `usage --month --aws` shows the mon
 hosting turns out dearer, dev's models get less and the $400 stays.
 """
 
+WEB_CUT_OVERRUN_MONTHLY_SHARE_USD: Final = 11.0
+"""What is kept of :data:`PLATFORM_MONTHLY_LIMIT_USD` for web cuts that pass their bound: at worst
+$7.22 a month in prod and $3.61 in dev (ADR-0021, v1-e05-t28)."""
+
 PLATFORM_MONTHLY_LIMIT_USD: Final = 400.0
 """The coach's limit on everything together, in USD a month (decided 2026-12-25, v1-e05-t27): both
-environments' models, web cuts included, and hosting. `test_settings_environments.py` checks that they
-make exactly this."""
+environments' models, web cuts included, hosting, and what is kept for web cuts that pass their bound.
+`test_settings_environments.py` checks that they make exactly this."""
 
 RESERVED_SETTING_PATTERNS: Final = ("providers.*_api_key", "providers.*_token")
 """Settings names this build keeps for settings a newer build may add (`v1-e41-t01`), as dotted globs.
@@ -1773,7 +1778,7 @@ def _builtin_profiles() -> dict[Environment, dict[str, Any]]:
             "models": {
                 "routing_file": Path("config/model_routing.dev.yaml"),
                 "budget_usd_daily": 28.0,
-                "budget_usd_monthly": 240.0,
+                "budget_usd_monthly": 229.0,
             },
         },
         Environment.PROD: {

@@ -28,7 +28,7 @@ and month it was submitted in, whenever it ends.
 
 **The caps** are here and not in `config/`, because the tub's image carries no `config/`. Beside them, in
 each environment, is what the command line may spend (`v1-e42-t09`): neither can see the other's ledger, so
-the two are fixed parts of one environment's day and month: $30 and $250 in dev, $10 and $100 in prod.
+the two are fixed parts of one environment's day and month: $30 and $239 in dev, $10 and $100 in prod.
 
 Money is whole millionths of a dollar throughout. No message holds a dollar figure or what was typed.
 """
@@ -117,7 +117,7 @@ WEB_CUT_CAPS: Final[Mapping[str, CutCaps]] = MappingProxyType(
     }
 )
 """ADR-0021 (2)'s table. The team's day and month are the web's share of the environment's: $30 and
-$250 in dev, $10 and $100 in prod (`v1-e05-t27`)."""
+$239 in dev, $10 and $100 in prod (`v1-e05-t28`)."""
 
 
 class CutRefusal(StrEnum):

@@ -92,12 +92,24 @@ card on into the words that follow it on the page, and `website_lines` takes out
 in a pasted card, and refuses if what is left is not the page's own unbroken text. The labels and the render are then made again as for
 any card.
 
+**No card leaves out the article's own text** (`v1-e09-t69`). A gap is what the saved page has between two parts of a
+card's label and the card does not hold. `import_golden_card.py record` and `repair` and `label_golden_card.py` print
+every gap by case ID, place, size and kind, never its words. `import_golden_card.py check --snapshots` does the same for
+the whole set. The kind is read from the saved page: a heading, page furniture (a page header or footer, a footnote, a
+caption or credit, an ad, a share line, a related link), punctuation alone, or the author's running text. A gap the
+script cannot place, or one that mixes running text with anything else, is running text.
+
+A gap of running text is refused: the card is not recorded and gets no label. The only way past is the coach's approval
+of that one gap, typed in the terminal when the script asks by case ID. `case.json` keeps the approval in
+`approved_gaps`: the gap's place, its size and the date. When the page, the place or the size changes, the coach is asked
+again.
+
 ## What each case holds
 
 | File | What it is | Written by |
 |---|---|---|
 | `team-card.docx` | The coach's card, scrubbed | `import_golden_card.py import` |
-| `case.json` | Event, season, source type, length, cut, research need, the coach's attestation, and `snapshot`: the digests, URL, fetch date and access status. `selection_origin` only when the selection is not the coach's own cut | `import`, then `import_golden_card.py record` |
+| `case.json` | Event, season, source type, length, cut, research need, the coach's attestation, and `snapshot`: the digests, URL, fetch date and access status. `selection_origin` only when the selection is not the coach's own cut. `approved_gaps` only when the coach approved leaving out some of the article's text: each gap's place, size and date | `import`, then `import_golden_card.py record` |
 | `expected.json` | The card: its segments and its underline and highlight spans as offsets into the snapshot, and the team's tag, cite and research need. Never evidence text | `label_golden_card.py` |
 | `expected.docx` | The card rendered in `team-default` from `expected.json` and the snapshot, with the verifier's verdict | `label_golden_card.py --render-expected` |
 
@@ -143,7 +155,7 @@ CI checks, with no snapshot:
   against `expected.json` and `case.json` in offsets (`tests/golden/test_docx_goldens.py`).
 
 Only the operator's checks read the snapshots. `import_golden_card.py check --snapshots` checks the
-offsets against them, and `label_golden_card.py --render-expected --check` checks every render
+offsets against them and prints every gap, and `label_golden_card.py --render-expected --check` checks every render
 against them, comparing structure, not bytes. `tests/golden/README.md` says what each check catches.
 
 `v1-e04-t06`'s rule that every fixture is synthetic, and `v1-e04-t07`'s prohibition on committing

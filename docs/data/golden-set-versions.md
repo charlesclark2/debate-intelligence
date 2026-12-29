@@ -214,6 +214,10 @@ article's own running text.** Each is something the page puts between or inside 
 The held-out gaps were sorted by a script, and nobody read their text. It used where each block stands on the page, its type size, and the page's own HTML. The footnotes are in
 9 or 10 point type at the foot of a page whose body is 11 or 12. The page headers are the first line of a page. `pf-003`'s headings are short bold lines, each a paragraph of its own.
 
+`import_golden_card.py check --snapshots` prints these gaps from the saved pages, by case, place, size and kind
+(`v1-e09-t69`). It fails on a gap of running text the coach has not approved, and such a card can no longer be recorded
+or labelled.
+
 ### What version 3 still needs
 
 * **The next candidate on held-out:** `v1-e09-t78`, one look. `v1-e09-t63` did not use it.

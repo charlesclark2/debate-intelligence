@@ -36,22 +36,24 @@ source in the order of the lists below. The same value from the same source is l
   credentials are then kept only for the people it names.
 * **OpenGraph** (`opengraph`): `og:title`, `og:site_name` as the publication, `og:url`.
 * **Byline** (`byline`): the first element classed `byline`, `byline-author`, `author`, `authors`,
-  `author-name`, `article-author` or `contributor` that names anyone, else the `rel="author"` links,
-  else the `itemprop="author"` elements. Names are its `itemprop="name"` parts, else its links, else
-  its text with a leading "By" dropped, cut at the first comma, bar, middle dot or dash, and split
-  on "and", "&" and ";". A sign before a name ("+ Quell, M") is dropped, and so is the text of a
-  link beside one ("More by this author"), from any source (`v1-e09-t41`). So "By Dana Whitfield,
-  Science Correspondent" names Dana Whitfield and nothing else. The date is a `<time datetime>`
-  inside a byline of the page's own, or an `itemprop="datePublished"`. **When several classed elements name
-  people beside the title** (`v1-e09-t72`), all of them are read. They count when the page's author line names
-  them all; with no such line they may be a commission's members, and are a guess. **Where a name stands
-  decides whether it counts** (:mod:`~debate_core.retrieval.author_place`, `v1-e09-t71`): one away from the
-  article's title is kept with the source `heuristic`, and one from a menu, a footer, comments or a box about
-  other articles is not read. A page that names nobody in any other way is cited to the people its own "how to
-  cite" line names (:mod:`~debate_core.retrieval.own_citation`, `v1-e09-t71`). **Author credentials** come
-  from an explicit author bio: an element classed `author-bio`, `author-bios`, `bio`, `about-author`,
-  `about-the-author`, `contributor-bio` or `author-description`, whose paragraphs are kept verbatim when they
-  name one of the page's authors in full.
+  `author-name`, `article-author` or `contributor` that names anyone, else the `rel="author"` links, else the
+  `itemprop="author"` elements. Names are its `itemprop="name"` parts, else its links, else its text with a
+  leading "By" dropped, cut at the first bar, middle dot or dash, and split on commas, "and", "&" and ";".
+  Behind a comma only a person's full name counts (`v1-e09-t94`,
+  :func:`~debate_core.retrieval.author_line.people_marked`), so the outlet of "Mara Quell, Associated Press"
+  comes off, and one with a link of its own is nobody beside a person. A sign before a name ("+
+  Quell, M") is dropped, and so is the text of a link beside one ("More by this author"), from any source
+  (`v1-e09-t41`). So "By Dana Whitfield, Science Correspondent" names Dana Whitfield and nothing else. The
+  date is a `<time datetime>` inside a byline of the page's own, or an `itemprop="datePublished"`. **When
+  several classed elements name people beside the title** (`v1-e09-t72`), all of them are read. They count
+  when the page's author line names them all; with no such line they may be a commission's members, and are a
+  guess. **Where a name stands decides whether it counts** (:mod:`~debate_core.retrieval.author_place`,
+  `v1-e09-t71`): one away from the article's title is kept with the source `heuristic`, and one from a menu, a
+  footer, comments or a box about other articles is not read. A page that names nobody in any other way is
+  cited to the people its own "how to cite" line names (:mod:`~debate_core.retrieval.own_citation`,
+  `v1-e09-t71`). **Author credentials** come from an explicit author bio: an element classed `author-bio`,
+  `author-bios`, `bio`, `about-author`, `about-the-author`, `contributor-bio` or `author-description`, whose
+  paragraphs are kept verbatim when they name one of the page's authors in full.
 * **The site's name after the title** (`v1-e09-t72`), "Silt Rises | Harbor News", is the publication of a page
 whose
   metadata names none, by the same rule as an encyclopedia's.
@@ -119,7 +121,14 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.retrieval.account_names import SpelledOut, account_in, bare_body, opening_name
-from debate_core.retrieval.author_line import labels_another, people_on, read_author_line
+from debate_core.retrieval.author_line import (
+    Bodies,
+    labels_another,
+    only_behind_a_comma,
+    people_marked,
+    people_on,
+    read_author_line,
+)
 from debate_core.retrieval.author_names import (
     is_link_text,
     is_one_full_name,
@@ -133,6 +142,7 @@ from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.day_label import PageNames
 from debate_core.retrieval.entry_revision import read_revision
 from debate_core.retrieval.identifiers import detect_identifiers
+from debate_core.retrieval.joined_by import up_to_its_footnote
 from debate_core.retrieval.json_ld import (
     json_ld_nodes,
     json_ld_people,
@@ -256,6 +266,12 @@ class CitationCandidates:
     marked_beside_the_title: tuple[str, ...] = ()
     """The people whom elements classed as a byline name with the title, when the page's author line does not
     show that they are its authors (`v1-e09-t87`)."""
+    marked_alone: tuple[str, ...] = ()
+    """The names that an element marked as an author's beside the title holds with nothing else: no role, no
+    outlet and no other name (`v1-e09-t94`). Any other mark only repeats what its line says."""
+    marked_behind_a_comma: tuple[str, ...] = ()
+    """The names that only a comma adds to such an element, which may be an outlet's
+    (:func:`~debate_core.retrieval.author_line.only_behind_a_comma`)."""
     may_be_marked: tuple[tuple[tuple[str, ...], ...], ...] = ()
     """For each element marked as an author's with the title that may be run together: the people of each way
     to read it, who are no candidates (`v1-e09-t91`)."""
@@ -290,6 +306,8 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         without_accounts=first.without_accounts or more.without_accounts,
         not_people=tuple(dict.fromkeys((*first.not_people, *more.not_people))),
         marked_beside_the_title=first.marked_beside_the_title or more.marked_beside_the_title,
+        marked_alone=first.marked_alone or more.marked_alone,
+        marked_behind_a_comma=first.marked_behind_a_comma or more.marked_behind_a_comma,
         may_be_marked=first.may_be_marked or more.may_be_marked,
         footnotes=first.footnotes or more.footnotes,
     )
@@ -404,6 +422,8 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
         found,
         not_people=page.not_people(found),
         marked_beside_the_title=page.marked_beside_the_title(),
+        marked_alone=page.marked_alone(),
+        marked_behind_a_comma=page.marked_behind_a_comma(),
         may_be_marked=page.may_be_marked(),
     )
     found = page.with_its_revision(found)
@@ -866,12 +886,12 @@ class _Page:
         kinds = (
             (NamedElement(e, self.byline_names(e)) for e in self._elements if e.tokens & _BYLINE_TOKENS),
             (
-                NamedElement(e, _distinct_names([self._name_alone(e.text())]))
+                NamedElement(e, self._names_marked(e.text()))
                 for e in self._elements
                 if e.tag == "a" and "author" in e.get("rel").lower().split()
             ),
             (
-                NamedElement(e, _distinct_names([self._name_alone(_itemprop_name(e))]))
+                NamedElement(e, self._names_marked(_itemprop_name(e)))
                 for e in self._elements
                 if e.get("itemprop") == "author"
             ),
@@ -880,18 +900,49 @@ class _Page:
 
     def byline_names(self, byline: Element) -> tuple[str, ...]:
         """The names an element classed as a byline holds; nobody when they may run into the next words."""
-        parts = [e for e in byline.iter() if e.get("itemprop") == "name"] or [
-            e for e in byline.iter() if e.tag == "a"
-        ]
-        if parts:
-            return _distinct_names(self._name_alone(part.text()) for part in parts)
-        text = _BY.sub("", self._name_alone(byline.text(leaving_out=frozenset({"time"}))))
-        return _distinct_names(_NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0]))
+        if parts := _name_parts(byline):
+            names = _distinct_names(name for part in parts for name in self._names_marked(part.text()))
+            return names[:1] + tuple(name for name in names[1:] if not names_a_body(name))
+        said = byline.text(leaving_out=frozenset({"time"}))
+        text = _BY.sub("", self._name_alone(said))
+        names = _distinct_names(people_marked(text, self._bodies) or _up_to_a_comma(text))
+        return _with_its_footnote(names, _up_to_a_comma(_BY.sub("", said))[0])
+
+    def _names_marked(self, text: str) -> tuple[str, ...]:
+        """The names of `text`, which an element marked as an author's gives as one: the people it lists,
+        else the whole."""
+        alone = _BY.sub("", self._name_alone(text))
+        names = _distinct_names(people_marked(alone, self._bodies) or [alone])
+        return _with_its_footnote(names, _BY.sub("", text))
+
+    @cached_property
+    def _bodies(self) -> Bodies:
+        """The page's site, publication and publisher, and the organizations it types as its author."""
+        read = (self.json_ld(), self.meta_tags(), self.opengraph())
+        organizations = (name for one in read[0].organization_authors for name in one.value)
+        publications = (stated.value for one in read for stated in one.publication)
+        return Bodies([*publications, *self.meta.get("application-name", []), *organizations])
 
     def _name_alone(self, text: str) -> str:
         """`text`, an element marked as an author's, up to the words after its names; nothing when they may go
         on into something unknown (:mod:`~debate_core.retrieval.joined_by`)."""
         return self._column.joined_by.names_alone(text)
+
+    @cached_property
+    def _marked_as(self) -> tuple[tuple[tuple[str, ...], str], ...]:
+        """The names of each element marked as an author's that stands with the title, and its text."""
+        return tuple(
+            (named.names, _BY.sub("", named.element.text(leaving_out=frozenset({"time"}))).strip())
+            for kind in self._may_name_the_author
+            for named in kind
+            if self.places.of(named.element, named.names) is Place.OWN
+        )
+
+    def marked_alone(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(text for names, text in self._marked_as if names == (text,)))
+
+    def marked_behind_a_comma(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(name for _, text in self._marked_as for name in only_behind_a_comma(text)))
 
     def may_be_marked(self) -> tuple[tuple[tuple[str, ...], ...], ...]:
         """For each element marked as an author's that stands with the title and whose names may go on into
@@ -903,10 +954,12 @@ class _Page:
             if not (element.tokens & _BYLINE_TOKENS or by_its_mark or element.get("itemprop") == "author"):
                 continue
             text = element.text(leaving_out=frozenset({"time"}))
-            if not (ways := joined_by.may_be_marked(text)):
-                continue
+            ways = joined_by.may_be_marked(text)
             readings = tuple(people_on(_BY.sub("", said), a_byline=True) for said in ways)
-            if self.places.of(element, readings[0]) is Place.OWN:
+            if not (readings := readings or joined_by.may_name(text)):
+                continue
+            said = ((text,), readings[0]) if ways else ((text,),)
+            if any(self.places.of(element, names) is Place.OWN for names in said):
                 found.append(readings)
         return tuple(found)
 
@@ -1330,6 +1383,24 @@ def _as_name(value: str) -> str | None:
 
 def _distinct_names(values: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(name for value in values if (name := _as_name(value))))
+
+
+def _name_parts(byline: Element) -> list[Element]:
+    """The parts of an element classed as a byline that each hold a name; none when its text holds them."""
+    named = [e for e in byline.iter() if e.get("itemprop") == "name"]
+    return named or [e for e in byline.iter() if e.tag == "a"]
+
+
+def _with_its_footnote(names: tuple[str, ...], said: str) -> tuple[str, ...]:
+    """`names` as the page has them, `said`, when they are one name and what runs into its footnote's mark:
+    "Mara Quell*Affiliation". The cite's name ends at the mark
+    (:mod:`~debate_core.application.credited_authors`)."""
+    said = " ".join(said.split())
+    return (said,) if len(names) == 1 and names[0] != said and up_to_its_footnote(said) == names[0] else names
+
+
+def _up_to_a_comma(text: str) -> list[str]:
+    return _NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0])
 
 
 def _itemprop_name(element: Element) -> str:

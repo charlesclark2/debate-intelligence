@@ -44,7 +44,12 @@ from typing import Final
 from debate_core.retrieval.author_line import people_on
 from debate_core.retrieval.author_place import AuthorPlaces
 from debate_core.retrieval.day_label import LinesBeforeADay, PageNames
-from debate_core.retrieval.joined_by import A_DAYS_LABEL, A_NAMES_END, A_ROLE_AFTER_A_NAME
+from debate_core.retrieval.joined_by import (
+    A_DAYS_LABEL,
+    A_NAMES_END,
+    A_ROLE_AFTER_A_NAME,
+    words_before_a_role,
+)
 from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.page_tree import Element
 from debate_core.retrieval.stated_dates import (
@@ -164,7 +169,10 @@ def _days_beside_the_title(places: AuthorPlaces) -> Iterator[tuple[int, date]]:
 
 
 def _names_its_writers(names: str) -> bool:
-    return bool(people_on(names, a_byline=True)) and _LABELLED.search(names) is None
+    """Whether `names`, which a line gives after "By" beside its day, are its writers, or what a writer's role
+    is about: "Hong Kong Correspondent"."""
+    writers = bool(people_on(names, a_byline=True)) or words_before_a_role(names) is not None
+    return writers and _LABELLED.search(names) is None
 
 
 def _under(places: AuthorPlaces, title: int) -> Sequence[int]:

@@ -54,6 +54,21 @@ spec:
     list is written in the module's limits.
     **No recording is expected.** The session compares the requests to cite.choose of all 43
     cards. If one changes, it stops with the ids for the PM and records nothing.
+    **(PM rulings, 2026-12-29, for the second part; the first is merged.)** An outlet or an agency
+    after a writer's name is never part of that name and never a second writer.
+    (1) The agency comes off a mark: "Mara Quell, Associated Press" in a link, rel="author" or
+    itemprop gives Mara Quell. That changes the cite.choose request of case-08, and **that one
+    change and one recording are allowed.** If another request changes, the session stops with the
+    ids. The operator records only after the PM's go.
+    (2) A newspaper shaped like a name is no second writer: "Mara Quell, Boston Globe". Known
+    outlets, and the words that end a newspaper's name, go where `names_a_body` gets its words;
+    there is no second list. A word that is also a common surname stays off the ending words, and
+    the whole outlet is listed instead. No list holds every outlet. So when the metadata names
+    exactly the first person, and only an entry behind a comma with no "and" adds a second, both
+    are shown and marked as not confirmed. If that takes the verified mark off a right author of a
+    stored source or a card, that rule is left out and the ids are reported.
+    (3) A place on no list, in a link inside its own line, does not verify itself: with another
+    person in the metadata, that name is kept and marked, as in a plain line.
     **When.** After v1-e09-t92 merges, and first in line for a free slot. **It is on prod before
     the first student's grant (v1-e42-t06).** The dev deploy and the dev journey don't wait for
     it. It never runs beside v1-e09-t80, t88, t89 or t90.
@@ -108,7 +123,7 @@ spec:
         docs/data/cite-accuracy.md says what changed, in counts and ids only, and the limits
         written in the changed modules are true.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

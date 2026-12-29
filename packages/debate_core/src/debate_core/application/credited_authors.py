@@ -1,8 +1,8 @@
 """Who a cite credits when its page's own statements disagree, or name nobody (v1-e09-t59, v1-e09-t64,
-v1-e09-t72, v1-e09-t87, v1-e09-t91, v1-e09-t92).
+v1-e09-t72, v1-e09-t87, v1-e09-t91, v1-e09-t92, v1-e09-t94).
 
 Rules on top of the precedence :mod:`~debate_core.application.citation_service` takes each field by, ruled on
-by the PM on 2026-12-26, 2026-12-27 and 2026-12-28. The last one never verifies an author.
+by the PM from 2026-12-26 to 2026-12-29. The last one never verifies an author.
 
 :func:`credit_the_author_line`: **what the page prints under its title says who wrote it.** The page's author
 line (:mod:`debate_core.retrieval.author_line`), or with none the names in links to their writers' own pages
@@ -16,6 +16,17 @@ line (:mod:`debate_core.retrieval.author_line`), or with none the names in links
   line may be cut short. Only somebody the page itself labels its editor is dropped.
 * They name the same people, or a typed organization and the line are one body ("The Associated Press", "By
   Associated Press"): nothing changes. "Editor" in a bio is a role, and drops nobody.
+
+* **The line is two words and a role, and the metadata names a different person: the metadata's name is kept,
+  unverified** (`v1-e09-t94`). "Harbor Silt" in "By Harbor Silt Correspondent" may be a place, and no list
+  holds every one. This takes a right name out of the cite where the line does name its writer, "By Mara Quell
+  Contributor", and the metadata whoever runs the site. When both name one person, nothing changes, and a line
+  with no role right after two words follows the rules above. A link that holds the role too only repeats the
+  line, so it changes nothing. One that holds the two words alone shows that they are a name.
+* **Only a comma adds somebody to whom the metadata names: all are shown, unverified** (`v1-e09-t94`).
+  "Silt Tides" in "Mara Quell, Silt Tides" may be her outlet, and no list holds every one. It needs metadata
+  that names exactly the first of them, no "and", and no link or mark that holds the second name alone
+  (:meth:`PrintedAuthors.may_hold_an_outlet`).
 
 **The line verifies its authors** when nothing on the page speaks against it (:attr:`AuthorLine.doubt`) and
 the metadata names nobody else: nobody, only the site, an organization or an account, or in one of its
@@ -41,6 +52,8 @@ body, the site and an account are nobody.
 City") credits nobody, and neither does an element marked as the author's (`v1-e09-t91`, `v1-e09-t92`). The
 metadata's name beside it stays verified only when it is a name the line may give.
 
+A name ends at its footnote's mark, "Mara J. Quell*Affiliation", wherever the page states it (`v1-e09-t94`).
+
 Crossref's authors, and arXiv's abstract page's, are never set against a line or another place.
 
 :func:`leave_out_the_accounts`: **a site's account is not an author**
@@ -63,7 +76,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from debate_core.domain import Citation, CitationField
@@ -72,6 +85,7 @@ from debate_core.retrieval.author_line import AuthorLine, shares_a_person
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_notes import names_in_full
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested, WithoutAccounts
+from debate_core.retrieval.joined_by import up_to_its_footnote
 from debate_core.retrieval.own_statement import Issuer
 from debate_core.retrieval.page_title import letters
 from debate_core.retrieval.person_names import (
@@ -91,6 +105,7 @@ __all__ = [
     "leave_out_the_accounts",
 ]
 
+_BYLINE: Final = CitationFieldSource.BYLINE
 _HEURISTIC: Final = CitationFieldSource.HEURISTIC
 _A_CROWD: Final = 100
 """How many authors are too many to compare each with every other: a physics paper has thousands."""
@@ -118,6 +133,10 @@ class PrintedAuthors:
     """Whom elements classed as a byline name with the title, when no line shows that they are the authors."""
     not_people: tuple[str, ...] = ()
     """Those of them that are an organization's, the site's or an account's."""
+    marked_alone: tuple[str, ...] = ()
+    """The names that a mark beside the title holds with nothing else (`v1-e09-t94`)."""
+    marked_behind_a_comma: tuple[str, ...] = ()
+    """Those that only a comma adds to a mark, which may be an outlet's."""
     may_be_marked: tuple[tuple[tuple[str, ...], ...], ...] = ()
     """The people of each way to read an unclear mark beside the title (`v1-e09-t91`)."""
 
@@ -131,10 +150,37 @@ class PrintedAuthors:
         editors: tuple[str, ...] = (),
         otherwise: tuple[str, ...] = (),
     ) -> PrintedAuthors:
-        stated = tuple(c for c in candidates.authors if c.source is not CitationFieldSource.HEURISTIC)
-        marked = candidates.marked_beside_the_title
-        unclear = candidates.may_be_marked
-        return cls(line, linked, editors, otherwise, stated, marked, candidates.not_people, unclear)
+        stated = tuple(
+            replace(one, value=tuple(map(up_to_its_footnote, one.value)))
+            for one in candidates.authors
+            if one.source is not CitationFieldSource.HEURISTIC
+        )
+        return cls(
+            line,
+            linked,
+            editors,
+            otherwise,
+            stated,
+            marked=candidates.marked_beside_the_title,
+            not_people=candidates.not_people,
+            marked_alone=candidates.marked_alone,
+            marked_behind_a_comma=candidates.marked_behind_a_comma,
+            may_be_marked=candidates.may_be_marked,
+        )
+
+    def in_the_metadata(self) -> PrintedAuthors:
+        """The same page without what its marks say."""
+        return replace(self, stated=tuple(one for one in self.stated if one.source is not _BYLINE))
+
+    def may_hold_an_outlet(self, names: Sequence[str]) -> bool:
+        """Whether one of `names` may be an outlet: nothing but a comma adds it, no mark holds it alone, and
+        the metadata names exactly the first of them (the PM's ruling of 2026-12-29, `v1-e09-t94`)."""
+        after_a_comma = (*self.marked_behind_a_comma, *(self.line.behind_a_comma if self.line else ()))
+        others = [name for name in names[1:] if name in after_a_comma and name not in self.marked_alone]
+        stated = [people for one in self.in_the_metadata().stated if (people := self.people_in(one.value))]
+        return bool(others and stated) and all(
+            len(people) == 1 and same_person(people[0], names[0]) for people in stated
+        )
 
     def people_in(self, names: Sequence[str]) -> tuple[str, ...]:
         """Those of `names` that may be a writer's, each person once."""
@@ -155,7 +201,7 @@ class PrintedAuthors:
         """Whether `line` is the page's whole answer: nothing speaks against it, and the metadata names nobody
         else, or names the same people in one of its places. Never when one of them names somebody beside a
         person of the line."""
-        if line.doubt is not None:
+        if line.doubt is not None or self.may_hold_an_outlet(line.names):
             return False
         stated = [one.value for one in self.stated]
         people = [[name for name in names if name not in self.not_people] for names in stated]
@@ -170,8 +216,18 @@ class PrintedAuthors:
 
 def credit_the_author_line(citation: Citation, printed: PrintedAuthors) -> Citation:
     """`citation` with its authors set against what the page prints; see the module docstring."""
-    if citation.authors.source is CitationFieldSource.CROSSREF:
+    stated = citation.authors
+    if stated.source is CitationFieldSource.CROSSREF:
         return citation
+    if stated.value is not None and (names := tuple(map(up_to_its_footnote, stated.value))) != stated.value:
+        citation = citation.evolve(
+            authors=CitationField[tuple[str, ...]](
+                value=tuple(dict.fromkeys(names)),
+                source=stated.source,
+                verified=stated.verified,
+                raw=stated.raw,
+            )
+        )
     return _beside_an_unclear_line(_by_the_line(citation, printed), printed)
 
 
@@ -192,6 +248,9 @@ def _by_the_line(citation: Citation, printed: PrintedAuthors) -> Citation:
     ):
         return citation
     left_out = [name for name in stated.value if not _is_one_of(name, line.names)]
+    beside = printed if line.names[0] in printed.marked_alone else printed.in_the_metadata()
+    if line.before_a_role and not beside.verifies(line) and _names_another(citation, beside, line):
+        return citation.evolve(authors=_unverified(stated.value, stated))
     if citation.authors_are_organizations or len(left_out) == len(stated.value):
         return _credited_to(citation, line, printed.verifies(line))
     if not left_out:
@@ -210,6 +269,17 @@ def _by_the_line(citation: Citation, printed: PrintedAuthors) -> Citation:
     if credentials.value is not None and any(names_in_full(name, credentials.value) for name in dropped):
         credentials = CitationField[str]()
     return citation.evolve(authors=_unverified(kept, stated), author_credentials=credentials)
+
+
+def _names_another(citation: Citation, printed: PrintedAuthors, line: AuthorLine) -> bool:
+    """Whether the cite names a person, and no place on the page names anybody of `line`."""
+    named = printed.people_in(citation.authors.value or ())
+    everyone = (*named, *(name for one in printed.stated for name in one.value))
+    return (
+        not citation.authors_are_organizations
+        and any(reads_as_a_writer(natural_order(name)) for name in named)
+        and not any(_is_one_of(name, line.names) for name in everyone)
+    )
 
 
 def _from_every_place(citation: Citation, printed: PrintedAuthors) -> Citation:
@@ -231,10 +301,14 @@ def _from_every_place(citation: Citation, printed: PrintedAuthors) -> Citation:
     credited, everyone = whole
     if all(_all_among(everyone, people) for _, people in places):
         return citation
-    verified = credited.source is not _HEURISTIC and all(
-        reads_as_a_person(natural_order(name))
-        and not any(same_person(name, one) for one in printed.otherwise)
-        for name in everyone
+    verified = (
+        credited.source is not _HEURISTIC
+        and not printed.may_hold_an_outlet(everyone)
+        and all(
+            reads_as_a_person(natural_order(name))
+            and not any(same_person(name, one) for one in printed.otherwise)
+            for name in everyone
+        )
     )
     return citation.evolve(
         authors=CitationField[tuple[str, ...]](

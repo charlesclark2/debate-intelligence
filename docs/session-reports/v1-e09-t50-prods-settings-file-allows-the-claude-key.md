@@ -169,9 +169,17 @@ None now. The coach makes no key until a route is ready.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete. All of the code, the runbook and the changed tests were read against the spec and ADR-0023.
+
+- **The key's handling is the same as dev's.** `prod.env` is still judged by its mode before a byte is read, the caselist token is still refused, and the key is hidden in every printed form. Nothing is routed to Anthropic in prod by this task.
+- **Checked by the PM, joined with dev at e88baaa.** 1,321 tests passed: the settings, routing, reachability, doctor, installation and container tests, with all of the architecture, document and spec tests. A wider run was still going when this was written. The pull request's `ci` covers the rest of what the session's own run missed, and must be green before the merge.
+- **Faults planted by the PM.** The new or changed tests failed for each of these: the key not allowed in the file, the mode check removed, a route off Bedrock in prod's file for landscape classification, for query expansion and for every repair, and `card.mark_again` left off the list.
+- **Ruling on `card.select_again`:** it stays on Bedrock. It is not a prod call today. It takes `card.select`'s route, so promoting it beside a Claude route for `card.select` would move it too, and the new test then fails and names it. That promotion needs a PM ruling first. Don't add it to `MAY_LEAVE_BEDROCK` to make the test pass.
+- **The deviations are accepted,** the corrected texts outside the spec's packages among them.
+- **No key is to be made yet.** The runbook's two conditions come first: a prod route that is ready, and the stable build that reads this file installed. `v1.1.0` refuses a `prod.env` that holds the key.
+- **Left for later:** `prompt-promotion.md` still says that web cutting never follows the command line to another provider. `v1-e42-t13` and `v1-e42-t14` own that sentence.

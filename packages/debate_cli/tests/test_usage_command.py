@@ -618,7 +618,7 @@ def test_usage_month_shows_every_part_against_its_share_and_the_total_against_40
     rows = [" ".join(line.split()) for line in result.stdout.splitlines()]
     # 100 + 20 + 4 web + 15 hosting, and 6 of AWS's 70 for models that the 40 + 20 + 4 logged is short of.
     for row in (
-        "Dev, command line 100.00 240.00",
+        "Dev, command line 100.00 229.00",
         "Bedrock 40.00",
         "Claude API, our estimate 60.00",
         "Prod, command line 20.00 70.00",
@@ -738,9 +738,9 @@ def paying_app() -> typer.Typer:
 @pytest.mark.parametrize(
     ("cost", "percent"),
     [
-        (79.99, None),  # 100 + 79.99 of dev's $240: a cent short of 75%, $180
-        (80.0, 75),
-        (116.0, 90),  # $216
+        (71.74, None),  # 100 + 71.74 of dev's $229: a cent short of 75%, $171.75
+        (71.75, 75),
+        (106.1, 90),  # $206.10
     ],
 )
 @pytest.mark.parametrize("fail", [False, True], ids=["succeeds", "fails"])
@@ -757,7 +757,7 @@ def test_usage_near_the_months_limit_is_a_warning_after_a_paid_call_and_nothing_
         if percent is None
         else [
             f"warning: dev's command line has spent ${100 + cost:.2f} on models this month, past {percent}%"
-            " of its $240.00. `debate-research usage --month` shows the whole platform's."
+            " of its $229.00. `debate-research usage --month` shows the whole platform's."
         ]
     )
     assert warnings == expected

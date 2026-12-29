@@ -117,17 +117,19 @@ uv run --frozen --project <worktree> <command>
 
 ## The Console spend limit
 
-The tool caps its own spend: the BudgetGuard refuses a call once `models.budget_usd_monthly` ($240 in dev,
+The tool caps its own spend: the BudgetGuard refuses a call once `models.budget_usd_monthly` ($229 in dev,
 a calendar month in America/Chicago) or `models.budget_usd_daily` ($28 a day in dev) would be passed
 ([how to raise the day's for one command](../process/branching-and-environments.md#the-v1-cli-channels-dev-pre-releases-and-stable-releases),
 under "Model spend"). Only dev's routes use this provider. On `anthropic_api` the Claude Console's spend limit is the second cap, the one that holds
 even if the tool's own were wrong.
 
-Set the Console's monthly spend limit, for the organization or the key's workspace, to **$240**, to
-match `budget_usd_monthly` in `config/profiles/dev.toml` (`v1-e05-t27`). That leaves out the $10 of dev's
-$250 month that web cuts have. **Once the cut worker has a key of its own (`v1-e42-t14`), the $240 has to be on this key's
+Set the Console's monthly spend limit, for the organization or the key's workspace, to **$229**, to
+match `budget_usd_monthly` in `config/profiles/dev.toml` (`v1-e05-t28`). That leaves out the $10 of dev's
+$239 month that web cuts have. **Once the cut worker has a key of its own (`v1-e42-t14`), the $229 has to be on this key's
 workspace and not only on the organization,** whose limit then covers the web's share too. [The worker's
-runbook](cut-worker.md#dev-the-limits-then-the-key) moves it, in order. The Console refuses calls
+runbook](cut-worker.md#dev-the-limits-then-the-key) moves it, in order. The organization's limit is the
+sum of the workspaces in use: $229 with this one alone, $239 with dev's web cuts, $269 with prod's, and $339 with prod's
+command line, the most it may be. The Console refuses calls
 above its own limit whatever the profile says. If the profile's figure changes, change
 the Console's in the same week. No AWS Budgets alarm sees these charges, the whole account's $400
 budget included, because the Claude API bills the Console account, not AWS. `debate-research usage --month`
@@ -174,7 +176,7 @@ workspace's id in a chat, a report or a file in the repository.
    ```
    On [Spend limits](https://platform.claude.com/spending/spend-limits), under **Workspace limits**: choose `command-line-prod`,
    **Set limit**. *It shows* that figure beside the workspace.
-3. **Only then raise the organization's limit** by the same figure, with **Adjust limit**. It is $350 at most, once dev's
+3. **Only then raise the organization's limit** by the same figure, with **Adjust limit**. It is $339 at most, once dev's
    command line and both environments' web cuts are in it too. If the page refuses, stop and tell the PM.
 4. **Make the key.** On [API keys](https://platform.claude.com/keys/api-keys), **Create key**, with the scope
    `command-line-prod`. Never use dev's key in prod: its calls would count against dev's limit. The Console shows the key once.

@@ -40,7 +40,7 @@ dev is the pre-production validation environment.)
 | **V1 (CLI, v1.0–v1.3)** | Pre-release build `vX.Y.Z-dev.N` published as a GitHub pre-release; installed with `uv tool install` from the pre-release tag; `DEBATE_ENV=dev` uses a separate data dir and dev provider/model config | Stable tagged release `vX.Y.Z` the team installs; `DEBATE_ENV=prod` |
 | **V2+ (AWS)** | Separate AWS account/state (`infrastructure/envs/dev`), dev Cognito pool, dev domain | `infrastructure/envs/prod`, prod Cognito pool, prod domain |
 | Data | Cloud dev (V2+): synthetic/test accounts and scrubbed fixtures only — **never real student data**. V1 dev channel: runs on the tester's own machine against public sources; nothing leaves it | Real users (students may be minors — §14) |
-| Model spend | $250 a month and $30 a day in all: the command line has $240 and $28, web cuts $10 and $2. Replay router where possible | $100 a month and $10 a day in all: the command line has $70 and $7, web cuts $30 and $3 (E19 sets production quotas) |
+| Model spend | $239 a month and $30 a day in all: the command line has $229 and $28, web cuts $10 and $2. Replay router where possible | $100 a month and $10 a day in all: the command line has $70 and $7, web cuts $30 and $3 (E19 sets production quotas) |
 | Deploy | V1: the dev pre-release builds on merge to `dev`; every AWS deploy is the operator's command. V2+ plan (`v2-e12-t07`): automatic on merge to `dev` | V1: nothing deploys on a merge to `main`; the operator plans and applies prod, deploys the site and the search function, and cuts the stable tag ([dev-to-main-promotion.md](../runbooks/dev-to-main-promotion.md)). V2+ plan (`v2-e12-t07`): automatic on merge to `main`, **after** the `production` environment approval |
 
 ## What "validated in dev" means
@@ -399,18 +399,25 @@ does not reach it. Dev and prod never share a data directory (`~/.debate-researc
 or a model-routing file (`config/model_routing.dev.yaml` routes to cheaper models).
 
 **Model spend.** The coach's limit is **$400 a month for everything together**
-(`PLATFORM_MONTHLY_LIMIT_USD`, the coach's decision of 2026-12-25, `v1-e05-t27`): $250 for dev's
-models, $100 for prod's (`MONTHLY_MODEL_BUDGET_CEILING_USD`) and $50 for hosting on AWS
-(`HOSTING_MONTHLY_SHARE_USD`). A day's models may cost $30 in dev and $10 in prod
+(`PLATFORM_MONTHLY_LIMIT_USD`, the coach's decision of 2026-12-25, `v1-e05-t27`): $239 for dev's
+models, $100 for prod's (`MONTHLY_MODEL_BUDGET_CEILING_USD`), $50 for hosting on AWS
+(`HOSTING_MONTHLY_SHARE_USD`) and $11 kept aside (`WEB_CUT_OVERRUN_MONTHLY_SHARE_USD`, the coach's
+decision of 2026-12-28, `v1-e05-t28`). A day's models may cost $30 in dev and $10 in prod
 (`DAILY_BUDGET_BACKSTOP_USD`). The command line and students' web cuts cannot see what the other has
 spent, so each has a fixed share ([ADR-0021](../adr/0021-students-cut-a-card-on-the-tub.md),
 `v1-e42-t09`):
 
 | | The command line, a day / a month | Web cuts, a day / a month | Total |
 |---|---|---|---|
-| Dev | **$28** / **$240** | $2 / $10 | $30 / $250 |
+| Dev | **$28** / **$229** | $2 / $10 | $30 / $239 |
 | Prod | **$7** / **$70** | $3 / $30 | $10 / $100 |
 | Hosting | | | $50 a month |
+| Kept aside | | | $11 a month |
+
+**The $11 belongs to no part.** It is for web cuts that pass their bound, which one call of a cut can do, once.
+At worst the web's month ends $7.22 over its $30 in prod and $3.61 over its $10 in dev, $10.83 together
+([ADR-0021](../adr/0021-students-cut-a-card-on-the-tub.md)). Nothing may plan to spend it, and
+`usage --month` has no row for it, so the shares it shows add up to $389 and the total is against $400.
 
 If hosting turns out dearer than $50, dev's share goes down and the $400 stays.
 
@@ -461,14 +468,14 @@ hosting has no such stop.
 
 | Budget | A month | What it watches | What it cannot see |
 |---|---|---|---|
-| Models | $350 | What AWS bills for model calls, dev and prod | Claude API charges |
+| Models | $339 | What AWS bills for model calls, dev and prod | Claude API charges |
 | Whole account | $400 | Every AWS charge, with no filter. It also counts the account's other projects, so its notices come early | Claude API charges |
 | Dev's hosting, prod's hosting | $25 each | Charges tagged with that environment | Anything untagged, the weekly run's Fargate charge included |
 
 **What no tool of ours sees:**
 
 - **Claude API charges** are not on the AWS bill or in any AWS alarm. Our own log estimates them; the
-  Claude Console holds the real figure. The Console's own limit is $240, dev's command line
+  Claude Console holds the real figure. The Console's own limit is $229, dev's command line
   ([claude-api-provider.md](../runbooks/claude-api-provider.md#the-console-spend-limit)). The cut worker's key has a
   workspace of its own in each environment, limited to the web's share, $10 in dev and $30 in prod, once
   [it is set up](../runbooks/cut-worker.md#the-anthropic-key-v1-e42-t14). `usage --month` shows what web cuts sent there on
@@ -481,8 +488,8 @@ hosting has no such stop.
 
 **A day may spend what the month has accrued** (`v1-e05-t22`, the PM's ruling of 2026-12-03). By day
 d of an N-day month in America/Chicago, the month's spend may reach `budget_usd_monthly x d / N`, so
-days that spend less carry the rest forward: in dev $7.74 on 1 October, $136.00 on 17 September and
-the whole $240 on a month's last day; in prod $2.26, $39.67 and $70. Each profile keeps a fixed
+days that spend less carry the rest forward: in dev $7.39 on 1 October, $129.77 on 17 September and
+the whole $229 on a month's last day; in prod $2.26, $39.67 and $70. Each profile keeps a fixed
 **backstop on the day**, `models.budget_usd_daily`, $28 in dev and $7 in prod, on the machine's local
 day, so a runaway command late in a month cannot spend the carried balance in one day; `--max-cost`
 still caps one run. The budget guard admits a call only while all four hold, with the call's ceiling

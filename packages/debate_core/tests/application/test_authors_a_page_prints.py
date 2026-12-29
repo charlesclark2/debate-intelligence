@@ -775,6 +775,16 @@ def test_who_stands_only_behind_a_comma_is_not_confirmed_beside_metadata_that_na
         assert credited(page(under, head=typed(author={"name": "Mara Quell"}))) == (names, MARKED)
         everybody = "".join(tag("citation_author", name) for name in names)
         assert credited(page(under, head=everybody)) == (names, VERIFIED)
+        assert credited(page(under, head=tag("author", names[-1]))) == (names, VERIFIED)
+
+
+def test_a_comma_is_no_doubt_beside_an_and_or_metadata_that_names_two() -> None:
+    three = (*BOTH, "Linh Le")
+    two_of_them = "".join(tag("citation_author", name) for name in BOTH)
+    for wrap in A_LINE_AND_MARKS:
+        with_an_and = wrap.format("Mara Quell, Tobin Asher, and Linh Le")
+        assert credited(page(with_an_and, head=tag("author", "Mara Quell"))) == (three, VERIFIED)
+        assert credited(page(wrap.format(", ".join(three)), head=two_of_them)) == (three, VERIFIED)
 
 
 @pytest.mark.parametrize(
@@ -808,6 +818,9 @@ def test_a_mark_with_the_role_in_it_does_not_show_that_two_words_are_a_name(unde
 def test_a_mark_that_holds_the_name_alone_shows_that_two_words_before_a_role_are_one() -> None:
     under = '<p>By <a rel="author" href="/m">Mara Quell</a> Contributor</p>'
     assert credited(page(under, head=PIKE)) == (QUELL, VERIFIED)
+    elsewhere = '<footer><a rel="author" href="/m">Mara Quell</a></footer>'
+    with_its_role = '<p>By <a rel="author" href="/m">Mara Quell Contributor</a></p>'
+    assert credited(page(with_its_role, head=PIKE, footer=elsewhere)) == KEPT
 
 
 def test_what_the_cite_quotes_keeps_the_role_before_the_name() -> None:

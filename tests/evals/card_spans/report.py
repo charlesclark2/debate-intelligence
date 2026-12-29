@@ -11,6 +11,10 @@ public repository. The model's own words and offsets go to the local detail fold
 * **Any unsupported text fails the run**: `unsupported_text_rate` is the share of the cards that quote
   evidence whose evidence is not the snapshot's, and above 0 the run exits 1. A refusal scores 0 and is
   counted, and fails nothing.
+* **Selection before markup** (v1-e09-t38): each row and each aggregate also hold
+  `selection_before_markup`, the selection's precision, recall and F1 with a card whose markup was refused
+  scored on its selection, where today's figures give it 0. It is shown only where it differs from today's
+  mean. No rule reads it. A report written before has none, and absent is neither 0 nor a difference.
 * **For information**, when a held-out card's selection is a tool's own cut (`selection_origin`,
   v1-e09-t37): held-out selection F1 without it, under `for_information`. No rule reads it. A run with no
   such card has no such key, as before.
@@ -24,7 +28,7 @@ from statistics import fmean
 from typing import Any, Final
 
 from tests.evals.card_spans.golden_set import RUN_KEY
-from tests.evals.card_spans.metrics import METRICS, CaseCounts, case_scores, f1, ratio
+from tests.evals.card_spans.metrics import METRICS, CaseCounts, case_scores, f1, ratio, selection_scores
 from tests.evals.card_spans.split import DEV, HELD_OUT
 
 from debate_core.application.card_types import EvidenceDoesNotSupportNeed
@@ -33,6 +37,7 @@ from debate_core.application.errors import error_code_of_class
 __all__ = [
     "UNSUPPORTED_NEED",
     "REPORT_FORMAT",
+    "SELECTION_BEFORE_MARKUP",
     "CardResult",
     "RunInfo",
     "aggregate",
@@ -45,7 +50,10 @@ __all__ = [
     "render_markdown",
     "STEM_PROMPT_IDS",
     "report_stem",
+    "reproduces",
+    "scores_selection_before_markup",
     "shortened_in_a_row",
+    "shows_selection_before_markup",
 ]
 
 REPORT_FORMAT: Final = "card-span-eval-report/1"
@@ -66,6 +74,10 @@ DIAGNOSTICS: Final = (
     ("highlight_recall", "Highlight R"),
 )
 
+
+SELECTION_BEFORE_MARKUP: Final = "selection_before_markup"
+"""The key, in a row and in an aggregate, of the selection's scores whatever became of its markup."""
+BEFORE_MARKUP_TITLE: Final = "Selection F1 before markup"
 
 UNSUPPORTED_NEED: Final = error_code_of_class(EvidenceDoesNotSupportNeed)
 """Why a card was not made, in its row's `refused`, when the answer says it does not support the need."""
@@ -103,6 +115,14 @@ class CardResult:
     second_selection: str | None = None
     """What became of the question asked because the passages lay far apart (`SecondSelection`, v1-e09-t73);
     None for a card not asked about."""
+    selection_alone: CaseCounts | None = None
+    """The selection's counts of a card whose markup was refused, which `counts` leaves at 0 (v1-e09-t38);
+    None for any other card, whose `counts` say all there is of its selection."""
+
+    @property
+    def selection_before_markup(self) -> dict[str, float]:
+        """The selection's precision, recall and F1, whatever became of its markup."""
+        return selection_scores(self.counts if self.selection_alone is None else self.selection_alone)
 
 
 @dataclass(frozen=True)
@@ -206,6 +226,7 @@ def _micro(results: Sequence[CardResult]) -> dict[str, float | None]:
 def aggregate(results: Sequence[CardResult]) -> dict[str, Any]:
     """One table cell: `n` distinct cards, refusals, unsupported cards, and every metric, macro and micro."""
     scores = [case_scores(result.counts) for result in results]
+    selections = [result.selection_before_markup for result in results]
     return {
         "n": len(results),
         "refused": sum(1 for result in results if result.refused),
@@ -213,6 +234,10 @@ def aggregate(results: Sequence[CardResult]) -> dict[str, Any]:
         "read_text_cards": sum(1 for result in results if result.counts.read_stretches),
         "read_stretches": sum(result.counts.read_stretches for result in results),
         "macro": {metric: _mean([score[metric] for score in scores]) for metric in METRICS},
+        SELECTION_BEFORE_MARKUP: {
+            name: _mean([selection[name] for selection in selections])
+            for name in ("precision", "recall", "f1")
+        },
         "micro": _micro(results) if results else dict.fromkeys(METRICS),
     }
 
@@ -251,6 +276,7 @@ def _row(result: CardResult) -> dict[str, Any]:
         "need_alignment": result.need_alignment,
         "counts": asdict(result.counts),
         "scores": case_scores(result.counts),
+        SELECTION_BEFORE_MARKUP: result.selection_before_markup,
         "calls": result.calls,
         "repairs": result.repairs,
         "input_tokens": result.input_tokens,
@@ -463,6 +489,41 @@ def measurements(report: Mapping[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in report.items() if key != "run"}
 
 
+def scores_selection_before_markup(report: Mapping[str, Any]) -> bool:
+    """Whether every card's row has its selection scored before its markup: a report made since v1-e09-t38."""
+    return all(SELECTION_BEFORE_MARKUP in row for row in report["cards"])
+
+
+def reproduces(recorded: Mapping[str, Any], replay: Mapping[str, Any]) -> bool:
+    """Whether `replay` measures what `recorded` does, figure for figure.
+
+    A recorded report that holds the selection before markup in no row was made before it was scored, so the
+    replay's is left out. One that holds it in any row is compared on it like on every other figure.
+    """
+    measured = measurements(replay)
+    if not any(SELECTION_BEFORE_MARKUP in row for row in recorded["cards"]):
+        measured = _without_selection_before_markup(measured)
+    return measurements(recorded) == measured
+
+
+def _without_selection_before_markup(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {
+            key: _without_selection_before_markup(held)
+            for key, held in value.items()
+            if key != SELECTION_BEFORE_MARKUP
+        }
+    return [_without_selection_before_markup(held) for held in value] if isinstance(value, list) else value
+
+
+def shows_selection_before_markup(cell: Mapping[str, Any]) -> bool:
+    """Whether an aggregate's second selection mean differs from today's, so that it is worth showing."""
+    return (
+        SELECTION_BEFORE_MARKUP in cell
+        and cell[SELECTION_BEFORE_MARKUP]["f1"] != cell["macro"]["selection_f1"]
+    )
+
+
 # --------------------------------------------------------------------------------------------
 # Markdown
 # --------------------------------------------------------------------------------------------
@@ -478,12 +539,19 @@ def _rate(value: float) -> str:
 
 def _table(rows: Sequence[tuple[str, Mapping[str, Any]]], kind: str, label: str) -> list[str]:
     columns = (*HEADLINE, *DIAGNOSTICS)
+    titles = [title for _, title in columns]
+    before_markup = kind == "macro" and any(shows_selection_before_markup(cell) for _, cell in rows)
+    if before_markup:
+        titles.append(BEFORE_MARKUP_TITLE)
     lines = [
-        f"| {label} | n | Refused | Unsupported | " + " | ".join(title for _, title in columns) + " |",
-        "|---|---|---|---|" + "---|" * len(columns),
+        f"| {label} | n | Refused | Unsupported | " + " | ".join(titles) + " |",
+        "|---|---|---|---|" + "---|" * len(titles),
     ]
     for name, cell in rows:
-        values = " | ".join(_number(cell[kind][metric]) for metric, _ in columns)
+        scores = [cell[kind][metric] for metric, _ in columns]
+        if before_markup:
+            scores.append(cell[SELECTION_BEFORE_MARKUP]["f1"])
+        values = " | ".join(_number(score) for score in scores)
         lines.append(f"| {name} | {cell['n']} | {cell['refused']} | {cell['unsupported']} | {values} |")
     return lines
 
@@ -538,6 +606,17 @@ def _far_apart(run: Mapping[str, Any]) -> list[str]:
     return [
         f"Passages far apart: asked for one passage {checked['asked']}{f' ({each})' if each else ''} "
         f"(rule revision {checked['rule']}).",
+        "",
+    ]
+
+
+def _before_markup(aggregates: Mapping[str, Any]) -> list[str]:
+    """What the second selection mean is, for a report whose tables show it (v1-e09-t38)."""
+    if not any(shows_selection_before_markup(cell["overall"]) for cell in aggregates.values()):
+        return []
+    return [
+        f'"{BEFORE_MARKUP_TITLE}" also scores the selection of a card whose card.markup answer was refused, '
+        "which every other column gives 0. It is for information: no rule reads it.",
         "",
     ]
 
@@ -603,6 +682,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "micro pools the characters (and, for read-text completeness, the stretches, which is its "
         "ruled aggregate).",
         "",
+        *_before_markup(aggregates),
         "## Headline (macro)",
         "",
         *_table([(split, cell["overall"]) for split, cell in aggregates.items()], "macro", "Split"),

@@ -6,22 +6,218 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t95-a-word-broken-at-a-lines-end-is-read-whole.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t95-a-word-broken-at-a-lines-end-is-read-whole.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole` |
-| Session status | PARTIAL: the proposal is ready for the PM's ruling. No code is written <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | COMPLETE <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**I propose joining broken words with the document's own spelling first, and a word list second.** On the 38 stored PDFs this mends 178 of the
-228 broken words that today's rule leaves, and I found no wrong join. It would mend 8 of the 9 broken words in the dev cards.
+**The ruled rule is built, and it makes no wrong join on the 38 stored PDFs.** It mends 175 of the 228 broken words that were open. Joined letters
+such as "fi" are plain letters now. The new layout version is `pdf-layout-4`.
 
-* **Today's 824 open breaks are mostly not broken words.** I read all of them: 228 are broken words, 397 are inside web addresses, 164 are real hyphens,
-  31 read either way, and in 4 the next line belongs to other text.
-* **A word list is worth it.** Without one, the best rule mends 114 of the 228.
-* **Joined letters:** five characters, 550 places. They can become plain letters with nothing else changed.
-* **Cost:** a new layout version, no snapshot remade, no request changed and nothing to record.
+* **Three fewer than the proposal's 178.** Ruling B is why: a note no longer settles a word that starts with a part such as "under" or "ex".
+* **"de-escalate" keeps its hyphen, and "de-cision" is joined.** The second group of first halves costs none of the 178.
+* **Nothing else in the texts changes:** 175 hyphens and 550 joined letters, in 13 PDFs.
+* **Nothing to record.** All 189 requests I replayed to `card.select`, `card.markup` and `cite.choose` are the same, repairs included. No golden snapshot was remade.
+* **Saved cards don't move.** All 204 keep their verdict.
+* **One ruling had nothing to change:** no schema holds a join, so the snapshot's schema is as it was ([ruling D](#saved-snapshots-and-ruling-d)).
 
-The ruling needs answers to [eight questions](#questions-for-the-pm). No product code, test or snapshot was changed, and nothing was asked of a model or a website.
+There are [two small questions](#new-questions-for-the-pm). Neither holds up the merge.
 
-## 1. Today's rule
+## The finished code on the stored PDFs
+
+The same 824 breaks and the same hand labels as the proposal, with the 2020 list.
+
+| | Broken words mended, of 228 | Wrong | Either way, but joined | Left open, of 824 |
+|---|---|---|---|---|
+| The proposal's rule c, 2018 list | 178 | 0 | 0 | 646 |
+| **The finished code, 2020 list** | **175** | **0** | **0** | **649** |
+
+| Decided by | Joins | Its `JoinDecision` |
+|---|---|---|
+| The word list | 162 | `word_list` |
+| A note or another line left out of the text | 8 | `joined_form_in_notes` |
+| Another ending in the document | 5 | `related_form_in_document` |
+
+* **What differs from the 178:** no new join, and three lost: two in `8d9f` and one in `6b10`. I read each. They are broken words that now stay broken.
+* **The other 1,207 breaks are decided exactly as before.**
+* **By PDF:** `6b10` 43, `531f` 34, `8d9f` 22, `6ca3` 20, `bf48` 16, `5b5c` 13, `70e3` 10, `fe23` 10, `052d` 5, `b35e` 2. `ld-007` is `5b5c`: 13 mended. `pf-014` is `7aac`: none.
+
+**Why 53 broken words stay**
+
+| Reason | Words |
+|---|---|
+| The first half is a part, such as "un" or "under" | 15 |
+| Both halves are words | 14 |
+| It starts with a capital | 13 |
+| The list lacks it | 8 |
+| A combining part before a word | 2 |
+| It looks like part of an address | 1 |
+
+**The second test,** on hyphens that articles print inside a line:
+
+| Test | Words | Would lose the hyphen |
+|---|---|---|
+| Every hyphenated word, by the list alone | 4,716 different, in 16,681 places | 4 words, 4 places. The same 4 as in the proposal |
+| Words that an article prints with a hyphen once, if all its other words stood in notes | 5,727 | 28 by notes, 3 by the list. I read them: each is the same word in another spelling |
+
+The rule of `v1-e04-t04`, which stays as it is, would join 99 of those 5,727 when the other spelling is in the text.
+
+## The two groups of first halves
+
+**Parts, never joined by the new evidence (49):** anti, auto, bi, bio, co, counter, cross, cyber, eco, electro, ex, exo, extra, hyper, inter, intra, macro, mega,
+meta, micro, mid, mini, mono, multi, non, over, para, photo, poly, post, pre, pro, proto, pseudo, psycho, quasi, re, self, semi, sub, super, supra, techno, trans,
+tri, ultra, un, under, uni.
+
+**Combining parts, not joined before a listed word (15):** crypto, de, empirico, endo, geo, giga, neo, neuro, ortho, robo, socio, technico, tele, thanato, thermo.
+
+* **What the second group costs of the 178: none.** Two broken words stay open because of it, and the proposal left both open too.
+* **Nine come from the search** of the 4,716 words: crypto, empirico, endo, giga, neuro, ortho, robo, technico and thanato.
+* **"mis" was found too, and I left it out.** It would keep open four broken words that are mended now, and "mis-judge" and "misjudge" are one word.
+
+## Joined letters and the recorded places
+
+* **The table is fixed:** U+FB00 to U+FB04. A property test shows that U+FB05, U+FB06, an ellipsis, a raised and a lowered number, a wide letter and a loose accent stay.
+* **They are made plain first.** So "ef-" before a joined "fi" is judged as "ef-" and "ficient".
+* **The places stay right.** One made-up line has a joined letter, a power, a note's number and a broken word. The join, the power and the note's mark are each where they should be.
+* **The check that names raised numbers a card lacks still reads the file's own text,** so a note's mark is given its place there, not in the longer text.
+* **A cite's title and authors are plain too,** when they are read from a PDF's first page or its properties.
+* **Credentials (ruling G):** with an older text that holds the joined letter, or one that holds the plain letters, the author's note is read once. With a text that lacks it, it is read, and none is lost.
+
+## Saved snapshots and ruling D
+
+* **The validator knows the three new decisions,** and refuses one that says it kept its hyphen.
+* **The snapshot's schema has nothing to learn.** A snapshot records what was left out of a PDF. It doesn't record its joins, and neither does any other published schema. `export_schemas.py --check` finds all 10 up to date.
+  So a join's decision can be read where the text is made, not from a saved snapshot. That was so before this task.
+* **Snapshots saved before still load:** all 253 on dev and the one on prod, with every hash checked.
+* **A build from before this task** loads a new snapshot, reads its text and doesn't call it outdated. I ran that build on a made-up one. It would only extract an article anew under its own rules if it had no saved text.
+
+## Requests, before and after
+
+Each eval was replayed twice, with the code before this task and with the finished code. The model was off and the network refused. I compared the requests' keys, and printed no card's words.
+
+| Replay | Requests | Changed |
+|---|---|---|
+| Prod's card state, 40 golden cards, sample 1 | 40 `card.select`, 40 `card.markup`, 6 repairs | None |
+| Dev's card state, 27 dev cards, sample 4 | 27 `card.select`, 27 `card.markup` | None |
+| The golden cites | 30 `cite.choose`, 4 repairs | None |
+| The second cite set | 13 `cite.choose`, 2 repairs | None |
+
+The ids that change: none. There is no recording block.
+
+## Time and memory on this Mac
+
+| | |
+|---|---|
+| Working out the list's 77,950 words, once in a process | 0.12 to 0.14 s |
+| Memory it keeps, and its peak while loading | 6.0 MB, 13.5 MB |
+| Size in the package | 0.57 MB, the license included |
+| The largest PDF (298 pages), read whole, before | 13.8 and 17.4 s of processor time |
+| The same, after | 14.9 and 13.6 s |
+
+The Mac was busy, so the two readings vary more than the change costs. The layout step alone takes about 0.25 s of it. Peak memory was 125 to 137 MB on both.
+
+## New questions for the PM
+
+1. **Should more combining parts be in the second group, which no stored article happens to print?** Such as "aero", "anglo", "ethno", "nano", "narco" and "petro". I recommend yes. They cost none of
+   the 175, and the list would turn "petro-dollar" into "petrodollar". I left them out because your ruling asked for a search of the articles.
+2. **Should the optional pre-commit hooks skip the three list files?** I recommend yes, in the next small task. The word file is over the hooks' 500 KB limit, and two of the files have blanks at line ends that a hook would strip.
+   CI doesn't run those hooks, none is installed on this Mac, and the pin test catches any change.
+
+## Plan nodes
+
+| Node | Status | Notes |
+|---|---|---|
+| `broken-words-are-read-whole` | Done | Its command: 139 passed in 25 s |
+
+## Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: the proposal gives the counts, each rule's errors and the choice about a list, and the PM has ruled before any code | PASS | [The proposal](#the-proposal-as-ruled-on) at `a8d6958`; the rulings of 2026-12-29 are in the spec. The first code came after |
+| ac2: a broken word is read whole and a real hyphen stays, shown failing first | PASS | `test_pdf_layout.py::test_a_break_the_text_leaves_open_is_joined_only_as_ruled` and the two tests after it. [Red first](#tests-shown-failing-first) |
+| ac3: a break that reads both ways, a name, a number, a range, an address and a formula stay | PASS | The same test has a row for each |
+| ac4: joined letters are plain in the text, the card, the search and the Word file, and nothing else changes, shown failing first | PASS | `test_pdf_extractor.py::test_a_word_with_a_joined_letter_is_found_by_a_search_and_is_plain_in_the_card_and_the_word_file`, and the property test in `test_pdf_layout.py` |
+| ac5: breaks settled, open and wrong, before and after | PASS | [The finished code on the stored PDFs](#the-finished-code-on-the-stored-pdfs): 824 open before, 649 after, 175 settled, 0 wrong |
+| ac6: no golden snapshot remade, and changed requests listed | PASS | None remade. [None of 189 changed](#requests-before-and-after) |
+| Node: `uv run pytest packages/debate_core/tests -k "pdf_layout or hyphen or pdf_extractor"` | PASS | 139 passed in 25 s |
+
+## Checks run
+
+| Check | Result |
+|---|---|
+| `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, once on the final code | **Stopped at its 600-second bound, about 80% of the way.** 641 of 993 test files were chosen, because `extraction.py` reaches the root test setup, and the Mac's load was about 30. It named two failures, [both settled](#the-two-failures) |
+| `ruff check .`, `ruff format --check .`, `lint-imports` | Clean; 24 contracts kept |
+| `pyright`, the whole project | 0 errors |
+| `export_schemas.py --check`, `check_thin_handlers.py` | OK |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev`, `docs_index.py --check-descriptions` | OK |
+| The 37 test files that name the made-up PDFs or the changed modules, by name | 2,262 passed in 22 s |
+| The 37 more that use the shared card and cite worlds, by name | 1,410 passed in 59 s |
+| The `debate_core` wheel, built offline | It holds the word file, the affix file, the README and the pin |
+
+**Left to the pull request's CI:** the last fifth or so of the affected set, apart from the files run by name above, and 595 tests in 62 files of `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. CI must be green before the merge.
+
+### The two failures
+
+* **`test_export_service.py::test_bundle_of_cards_in_the_rendering_profile_writes_todays_bytes` was caused by this task.** It pins a Word file's bytes, and one of its cards is cut from the made-up journal article, where "resur-rection" is now one word.
+  I compared the file before and after. Only the article's text hash, in two places, and one id made from it differ. The printed document is the same byte for byte. I pinned the new bytes.
+* **`test_author_notes.py::test_no_page_stalls_the_reading[10,000 bios]` ran out of time under the load.** By itself it takes 0.73 s of its five, and passes.
+
+**One test fails on a busy Mac, with this task and without it:** `test_author_sources.py::test_a_byline_in_capitals_or_a_crowd_of_authors_does_not_stall_a_cite` has five seconds of clock time. At a load of 25 it ran out both on this
+code and on the code before it. Its processor time is the same on both, about 2 s. Dev has since given it more time (#1296), which this branch doesn't have yet.
+
+## Files changed
+
+* **`debate_core/retrieval/`:** `broken_words.py` (the rule and the two groups), `english_words.py` (the list), `joined_letters.py`, `pdf_layout.py`, `extraction.py`.
+* **`debate_core/retrieval/data/`:** `en_US.dic`, `en_US.aff`, `README_en_US.txt`, unmodified, and `en_US.sha256`. All three match your digests.
+* **`debate_core/integrations/pdf_extractor.py`** and **`debate_core/application/author_sources.py`.**
+* **Tests** in `packages/debate_core/tests`, the made-up PDF builder and one expectation in `tests/fixtures/extraction`, the spec and this report.
+
+## Tests added and removed
+
+| Tests added | Tests removed | Seconds added |
+|---|---|---|
+| 10 tests, 66 cases with their rows | 0 | About 0.2 (the changed files' tests sum to 6.9 s before and 7.0 s after, in one process) |
+
+The rows are over 25 because the rulings name so many words. Each is one line of a table.
+
+**Expectations that changed,** each because of a ruling: "resur-rection" in the made-up journal article is now read whole; two made-up lines used "exam-ple", which the list now joins, and use "krit-ik" instead; the version pin says `pdf-layout-4`; and the exported Word file has [a new pin](#the-two-failures).
+
+### Tests shown failing first
+
+They ran against a skeleton with the new names and no rule: **31 failed.** Five of those had stopped at a mistake in my made-up PDF. With that mended, they failed at their own assertions too: a "fi" still one character in the text, the title, the card and the note.
+The rows for hyphens that must stay passed on the skeleton, as they should. The planted breaks below show that they can fail.
+
+### Planted breaks
+
+20 rules were broken one at a time, and **all 20 are caught.** On the first try five were not: a hyphen printed elsewhere (three ways), a capital in the second half, and a note's place in the file's own text.
+Each has a row or a test of its own now.
+
+## Deviations from the spec
+
+* **No schema file changed,** though ruling D allowed it. [Why](#saved-snapshots-and-ruling-d).
+* **Two files in `tests/fixtures/extraction` changed.** They are outside the spec's package list, and the layout tests read them.
+
+## Decisions and assumptions
+
+* **A list decides only what the page prints.** It is asked about small-letter words. Its names are left out, so it can't make a surname of two halves.
+* **A compound broken inside its last word** ("self-govern-ment") is judged by the two halves beside the break. The first hyphen stays.
+* **"Printed elsewhere" includes the inside of a longer compound,** so "non-de-escalate" would protect "de-escalate".
+* **The measuring scripts and hand labels stay outside the repository,** in `~/.debate-intelligence/t95-line-end-hyphens`, until you accept. They hold words of stored articles.
+
+## Operator follow-ups
+
+* **After you accept:** delete `~/.debate-intelligence/t95-line-end-hyphens`.
+* **For the coach:** `~/.debate-intelligence/cards-with-broken-words-and-joined-letters.md` lists the ten dev cards, readable only by its owner. Five hold nine broken words, and a new cut mends eight. Six hold joined letters.
+
+## Follow-up work
+
+* `v1-e09-t98`: a word broken across two paragraphs.
+* The two questions above, if you agree.
+
+## The proposal, as ruled on
+
+This is the text at `a8d6958`, unchanged but for its headings. Its figures are those of the stand-in rule with the 2018 list. The figures above replace them.
+
+### 1. Today's rule
 
 Over the 38 stored PDFs (2,047 pages), on dev's code:
 
@@ -49,7 +245,7 @@ reproduce. The 824 are in 31 PDFs.
 
 **Today's joins look right.** They are 496 different words. I read the 247 that a dictionary could not clear, and none is wrong.
 
-## 2. The rules, measured on the same breaks
+### 2. The rules, measured on the same breaks
 
 **The sample is all 824 breaks**, so nothing was drawn. I labelled each from its two halves, and read the text around the unclear ones. For the PDFs of the held-out
 cases `ld-007` and `pf-014` I read the halves only.
@@ -73,7 +269,7 @@ cases `ld-007` and `pf-014` I read the halves only.
 * **The order in c.** A hyphen the document prints elsewhere always wins. On these breaks, asking the list first gives the same result.
 * **A check from the other side:** of the 302 hyphens the document itself settles as real and that a list could touch, b2 joins none and b1 joins 22.
 
-### The rule I recommend
+#### The rule I recommend
 
 A break that today's rule leaves open is joined only if all of this holds:
 
@@ -90,7 +286,7 @@ A break that today's rule leaves open is joined only if all of this holds:
 * Nothing is joined when the first half is a part that often takes a hyphen, such as "re", "co", "pre", "un" or "anti".
 * The list never touches a word that starts with a capital.
 
-### What it leaves
+#### What it leaves
 
 | Why a broken word stays broken | Breaks |
 |---|---|
@@ -104,7 +300,7 @@ A break that today's rule leaves open is joined only if all of this holds:
 **Not counted in the 824: 132 paragraphs that end in a hyphen.** The word goes on in the next paragraph, often because a figure or a page's end is in between. The same rule would settle 41
 of them, but joining them also joins two paragraphs. See question 7.
 
-## 3. The word list
+### 3. The word list
 
 | | |
 |---|---|
@@ -121,7 +317,7 @@ of them, but joining them also joins two paragraphs. See question 7.
 * **Adding the British list** mends 4 more by the list alone, and none more in rule c. I would leave it out.
 * **The Mac's own list** (`web2`, from 1934) is a poor choice: with looser limits than b2's it mends 108, where this one mends 181, because it lacks most plurals and verb endings.
 
-## 4. The breaks no rule may touch
+### 4. The breaks no rule may touch
 
 Each made-up line was run through the recommended rule.
 
@@ -142,7 +338,7 @@ Each made-up line was run through the recommended rule.
 
 **The one risk I can name:** if a PDF skips a line and the two loose halves happen to make a listed word, they would be joined. It happens in none of the 4 such places.
 
-## 5. Joined letters
+### 5. Joined letters
 
 | Character | Becomes | Places |
 |---|---|---|
@@ -166,7 +362,7 @@ Each made-up line was run through the recommended rule.
 | Narrowing a saved search | Finds it |
 | The Word file | Keeps the joined character as it is. I did not open one in Word to see how its search or fonts treat it |
 
-## 6. What it costs
+### 6. What it costs
 
 | | |
 |---|---|
@@ -190,7 +386,7 @@ Each made-up line was run through the recommended rule.
 * Only `ld-007` is in today's card set. By the budget guard's rule, asking its `card.select` and `card.markup` again would hold at most about $0.60, and twice that if both answers needed a repair. I worked this out
   from the text's length. The guard itself was not run.
 
-## 7. Cards already saved
+### 7. Cards already saved
 
 * **They don't move.** A card is checked against its own saved text, never against a new reading of the PDF. So its words, its hash and its verdict stay. This follows from the code. Nothing is built, so there was nothing to run.
 * **Ten dev cards would read better if cut again:** five with a broken word, six with joined letters, one of them with both. Their ids end in `Y211KX`, `W7EVWX`, `Z2PT73`, `XS1705`, `FHEM7R`, `8MF12X`,
@@ -199,7 +395,7 @@ Each made-up line was run through the recommended rule.
 
 **One thing the build must handle:** the credentials step compares a PDF's notes with an older saved text, letter by letter. It must treat a joined letter and its plain letters as the same, or a note could be read twice.
 
-## Questions for the PM
+### The eight questions
 
 1. **May a word list settle a break?** I recommend yes, within the limits above. It takes the mended words from 114 to 178, and its limits lost 4 of 4,716 real hyphens in the second test.
 2. **Is it the American Hunspell list?** I recommend yes, if its license allows it. The operator would download one fixed version, and the license is read before the commit.
@@ -209,65 +405,6 @@ Each made-up line was run through the recommended rule.
 6. **Do the five joined letters become plain ones by a fixed table?** I recommend yes, and leaving the two rare ones (U+FB05 and U+FB06), which no stored PDF has.
 7. **Should a word broken across two paragraphs be joined too?** I recommend not here. It moves paragraphs, so it deserves its own small task.
 8. **Should the coach get a list of the ten cards?** I recommend yes, made by the build and kept outside the repository like `v1-e09-t53`'s.
-
-## Plan nodes
-
-| Node | Status | Notes |
-|---|---|---|
-| `broken-words-are-read-whole` | Not started | It waits for the ruling |
-
-## Acceptance criteria
-
-| Criterion | Status | Evidence (command → result) |
-|---|---|---|
-| ac1: the proposal gives the counts, each rule's errors and the choice about a list, and the PM has ruled | NOT RUN | The proposal is above. The PM's ruling is still to come |
-| ac2: a broken word is read whole, and a real hyphen stays, by tests | NOT RUN | No code before the ruling |
-| ac3: names, numbers, ranges, addresses and formulas stay, by tests | NOT RUN | The same. [Made-up lines](#4-the-breaks-no-rule-may-touch) were tried on the stand-in only |
-| ac4: joined letters become plain in the text, the card, the search and the Word file | NOT RUN | The same |
-| ac5: breaks settled, open and wrong, before and after | NOT RUN | The same. The figures above are the stand-in's, and must be taken again on the finished code |
-| ac6: no snapshot remade, and changed requests listed | NOT RUN | None remade and none changed so far. To be shown again on the finished code |
-| Node: `uv run pytest packages/debate_core/tests -k "pdf_layout or hyphen or pdf_extractor"` | NOT RUN | Nothing to test yet |
-
-**The Goal stays `InProgress`.**
-
-## Checks run
-
-| Check | Result |
-|---|---|
-| `scripts/affected_tests.py --run --slow`, once | 50 test files, 1,593 passed in 129 s |
-| `ruff check .`, `ruff format --check .`, `lint-imports` | Clean; 24 contracts kept |
-| `validate_specs.py`, `check_links.py`, `check_command_blocks.py`, `docs_index.py --check-descriptions` | OK |
-| `pyright` | Not run: no Python file changed |
-
-**Left to the pull request's CI:** 4 tests in one file of `tests/smoke`.
-
-## Files changed
-
-This report only.
-
-## Tests added and removed
-
-| Tests added | Tests removed | Seconds added |
-|---|---|---|
-| 0 | 0 | 0 |
-
-## Deviations from the spec
-
-None.
-
-## Decisions and assumptions
-
-* **The measuring scripts are not worth keeping in the repository.** They stand in for code the build will write, and the hand labels hold words of stored articles.
-* **The labels are worth keeping for the build,** which needs them for ac5. Labels and scripts are in `~/.debate-intelligence/t95-line-end-hyphens`, readable only by its owner. Delete the folder when the task closes.
-* **The dev database was copied, and only the copy was opened.** I deleted the copy and the texts read from the PDFs.
-
-## Operator follow-ups
-
-None before the ruling. If the list is approved, its download will be one.
-
-## Follow-up work
-
-* Words broken across two paragraphs, if the PM agrees with question 7.
 
 ## PM review
 

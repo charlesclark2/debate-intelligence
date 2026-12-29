@@ -628,7 +628,7 @@ def test_bundle_refuses_cards_whose_format_profile_is_not_the_bundles_in_either_
     assert bundle_world.renderer.calls == []
 
 
-TODAYS_MATCHING_BUNDLE_SHA256 = "ecf39964e8f39f431bdce69077d60960240d9d9775eef321f9bb58ed24d0f35c"
+TODAYS_MATCHING_BUNDLE_SHA256 = "fcdb3de700a0aea615699e10844b6a4a971751ddb154f907f61875ecfc365ac0"
 """SHA-256 of `export_docx_bundle`'s bytes for three VERIFIED cards and one UNVERIFIED card, span ids
 fixed, every card naming team-default and rendered in it. Measured in v1-e06-t11 on the service as it was
 before the profile check (commit bb6059a), and committed before the check was written. Measured again in

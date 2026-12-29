@@ -411,9 +411,18 @@ Each made-up line was run through the recommended rule.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, complete. Every criterion passes and all the rulings are met.
+
+- **What the PM read:** the new rule, the word list's reader, the joined letters, the changes to the layout and the credentials step, and the report. The three list files match the ruled digests, and the license ships with them.
+- **Tried by the PM on made-up breaks:** "de-escalate", "geo-political", "socio-economic", "pre-empt" and "anti-trust" keep their hyphens; "re-sign" stays with "resign" in a note; "de-cision" and "govern-ment" are joined.
+- **Tests, joined with dev at 79c101b:** 10,913 passed, 2 expected failures: 7,615 of the core's, 2,210 of the worker's, the evals', the docs' and the specs', and 1,088 of the command line's and the API's. 12 faults planted, 11 caught.
+- **The one not caught:** no test fails when a half of one letter is allowed. The code has the limit, as ruled. A row such as "e-mail" goes into the follow-up below.
+- **Not checked by the PM:** the figures on the 38 stored PDFs, the 189 requests and the 204 saved cards. They are the session's own.
+- **Outside the package list:** the two fixture files are accepted, because the layout tests read them. No schema file needed a change.
+
+**Rulings.** 1. Yes: "aero", "anglo", "ethno", "nano", "narco" and "petro" join the second group, in a small follow-up with the row above and a new layout version. It does not hold this merge: a wrong join there drops a hyphen and makes no other word. 2. Yes, in the same follow-up: the optional hooks skip the three list files.

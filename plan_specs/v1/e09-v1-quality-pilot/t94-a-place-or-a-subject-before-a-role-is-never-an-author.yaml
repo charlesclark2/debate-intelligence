@@ -123,7 +123,7 @@ spec:
         docs/data/cite-accuracy.md says what changed, in counts and ids only, and the limits
         written in the changed modules are true.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

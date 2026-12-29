@@ -160,12 +160,12 @@ this report is ACCEPTED. A later review is appended after this one; this one is 
 
 ## Resumed 2026-12-29: an outlet after a writer's name
 
-**Session status:** PARTIAL. The build is done, and it waits for one recording, `case-08`. Nothing was recorded, and no model was called.
+**Session status:** COMPLETE. The operator recorded `case-08` after the PM's go: one call, $0.0029. The session called no model.
 
 An outlet or an agency behind a writer's name is no longer part of the name or a second writer, in a line and in a mark. All three rulings of 2026-12-29 are built, and ruling 2's marking stays in, since it takes the confirmed mark off no stored author. Two stored cites change, both only by losing the agency.
 Of the requests to `cite.choose`, only `case-08`'s changes.
 
-**The phase stays `InProgress`.** ac3's rule now holds on made-up pages, but the check that closes it, the replay of both sets after the recording, is not run.
+**The phase is `Succeeded`.** After the recording, both sets were replayed with no model: the golden cards are at 0.880 and the second set at 0.931, with integrity 0 on both. `case-08`'s author is verified. That closes ac3.
 
 ### What a page gives now
 
@@ -185,7 +185,7 @@ The third and fourth rows have the same shape, so ruling 2 also marks a real sec
 | Id | Kind of change |
 |---|---|
 | `01MAGW79456DCVYNRHHV43KC2Z` | authors: the agency came off. Verified before and now, and right |
-| `case-08` | authors: the same. With the model, its quals are empty until the recording, because the changed request has no answer yet |
+| `case-08` | authors: the same. Its quals come from the newly recorded answer, are not verified, and score as before |
 
 ### Acceptance criteria
 
@@ -194,15 +194,18 @@ The third and fourth rows have the same shape, so ruling 2 also marks a real sec
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1, ac2, ac4 | PASS | The four files → 1,033 passed |
-| ac3 | **NOT RUN** in one part | The agency comes off in a line and in four kinds of mark, in the same run. Open: the recording of `case-08`, and the replay of both sets after it |
+| ac3 | PASS | The agency comes off in a line and in four kinds of mark, in the same run. The recording ended in `SUCCESS: 1 call(s), $0.0029, 1 changed case(s): case-08`, with its author score at 1.000. The replays are in the table below |
 | ac5 | PASS, with the change the PM allows | 1 of 253 dev sources and 1 of 43 cards changed, both listed above. All 34 requests of the golden cards are the same, and 14 of the second set's 15 |
 | ac6 | PASS | `docs/data/cite-accuracy.md` has the second part in counts and ids |
+| Plan node: `pytest packages/debate_core/tests -k "cite or citation or author or byline"` | PASS | In two parts → 1,462 passed; 1,335 passed and 2 expected failures |
 
 **Shown failing first.** On the code before this part, 31 of the 569 cases of `test_authors_a_page_prints.py` fail, each at an assertion. 23 of them were committed before the build (`58d1d6d`). The other 8 are for faults found while building.
 
 | Check | Result |
 |---|---|
 | `scripts/affected_tests.py --run --slow`, once, at `3bbddc3` | 284 of 990 test files: 11,262 passed, and in the slow part 101 passed. None failed |
+| Golden cards replayed after the recording, compared field by field with `cite.choose-1.1.0-a-key-with-both-authors__all.json` | 0.880 on 30 cards, integrity 0. Only the run's name and commit differ |
+| Second set replayed after the recording, compared with the first part's replay | 0.931 on 13 cards, integrity 0. First author right on 13, quals on 11. Every score, source and mark is the same |
 | ruff check and format, pyright on the whole project, lint-imports, `check_links.py`, `check_command_blocks.py`, `check_thin_handlers.py`, `docs_index.py --check-descriptions`, `validate_specs.py` | Clean; 0 errors; 24 contracts kept |
 | 18 planted breaks, one at a time | 14 caught at first. Tests were added for the other four, and all 18 are now caught |
 | 2,214 made-up bylines, before this part and now | The same 1,324 right verified authors. No right author or day is lost, and none is newly wrong |
@@ -232,14 +235,15 @@ None.
 
 ### What is still read wrong
 
+The PM accepted these as limits on 2026-12-29.
+
 * An outlet on no list, with no name in the metadata (the table's third row).
 * "By Mara Quell and Boston Globe" in a line credits nobody, so a different name in the metadata stays verified. It works like "and Associated Press" does today: an existing test wants a line with a person and a body left alone. A mark credits Mara Quell.
 * An outlet before the name: in a mark "Boston Globe, Mara Quell" credits the outlet or the whole text, verified, when the metadata names nobody. In a line it credits nobody. Before this part it was two verified authors.
 
 ### Operator follow-ups
 
-**Only after the PM's go.** It asks the model about `case-08` alone: one call, or two if the answer needs a repair. The two calls of `v1-e09-t87` cost $0.0068. It takes a few minutes, and a good run ends in a line that begins `SUCCESS: 1 call(s)` or `SUCCESS: 2 call(s)` and names
-`case-08`. If the last line begins with `STOP`, send back everything it printed.
+None left. The operator ran the recording on 2026-12-29 with this block:
 
 ```zsh
 if ! cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author; then
@@ -253,12 +257,14 @@ else
 fi
 ```
 
-Then a session replays both sets with no model, commits the recorded answer, and sets the phase to `Succeeded` if the scores hold.
+It ended in `SUCCESS: 1 call(s), $0.0029, 1 changed case(s): case-08`.
+
+**The recorded answer is not committed.** The second set's answers, pages, reports and detail stay in its folder outside the repository. The recording also rewrote the golden cards' committed report. Only its commit and its mode differed ("fill" for "replay"), and no score, so the file was restored.
 
 ### Follow-up work
 
-* **For the PM to decide: an outlet inside a name in the metadata.** The rulings are about lines and marks. A page whose author tag says "Mara Quell, Boston Globe" or "Mara Quell and Boston Globe" is still cited with that whole text, verified. The second was two verified authors
-  before this part. No stored page has either. I recommend a small task that takes the outlet off there too.
+* **An outlet inside a name in the metadata gets its own small P3 task** (the PM's answer of 2026-12-29). The rulings are about lines and marks. A page whose author tag says "Mara Quell, Boston Globe" or "Mara Quell and Boston Globe" is still cited with that whole text, verified. The second was two verified authors
+  before this part. No stored page has either.
 
 ## PM review
 

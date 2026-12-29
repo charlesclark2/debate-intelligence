@@ -751,4 +751,6 @@ outlets are in the one list `_A_BODY` of `retrieval/person_names.py`: the words 
 | Changed by the second part | Kind of change |
 |---|---|
 | `01MAGW79456DCVYNRHHV43KC2Z` | authors: the agency came off, still confirmed |
-| `case-08` | authors: the agency came off, still confirmed. Its request to `cite.choose` changes, and until that is recorded again its quals are empty |
+| `case-08` | authors: the agency came off, still confirmed. Its request to `cite.choose` changed and was recorded again, with one call |
+
+Replayed after that with no model, the golden cards score 0.880 and the second set 0.931, as before, with integrity 0 on both. No other request changed.

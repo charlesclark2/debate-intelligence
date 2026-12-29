@@ -1265,6 +1265,80 @@ def test_the_repair_s_own_model_may_answer_only_when_the_report_shows_a_repair_s
     assert problems(answered_by=sorted([MODEL, SELECT_MODEL])) == []
 
 
+MARKUP_MODEL = "claude-model-markup"
+MARK_AGAIN = ("card.mark_again", "1.0.0")
+
+
+def second_question_problems(
+    class_model: str,
+    own_routes: tuple[str, ...],
+    answered_by: list[str],
+    *,
+    asked: bool,
+    repaired: bool = False,
+) -> list[str]:
+    """What the gate says of a report whose card prompts in `own_routes` have routes of their own, `asked`
+    when `card.mark_again` is pinned and recorded, `repaired` when its answer needed one."""
+    routes = {"card.select": SELECT_ROUTE, "card.markup": SELECT_ROUTE | {"model_id": MARKUP_MODEL}}
+    prod = {prompt_id: routes[prompt_id] for prompt_id in own_routes}
+    if repaired:
+        prod["model.repair"] = REPAIR_ROUTE
+    lock = DIGESTS | {MARK_AGAIN: "4" * 64}
+    report = hybrid_report(
+        prod, answered_by=answered_by, repaired=(MARK_AGAIN[0],) if repaired else (), model=class_model
+    )
+    if asked:
+        prompt_id, version = MARK_AGAIN
+        report["prompts"].append(
+            {"prompt_id": prompt_id, "version": version, "body_sha256": lock[MARK_AGAIN]}
+        )
+    return ce.match_problems(
+        report,
+        pins=PINS | dict([MARK_AGAIN]) if asked else PINS,
+        lock=lock,
+        route=ROUTE | {"model_id": class_model},
+        split_digest=SPLIT_DIGEST,
+        golden_sets=ONE_SET,
+        prompt_routes=prod,
+    )
+
+
+@pytest.mark.parametrize(
+    ("class_model", "own_routes", "asked"),
+    [
+        (MODEL, ("card.select", "card.markup"), False),
+        (MODEL, ("card.select", "card.markup"), True),
+        (SELECT_MODEL, ("card.markup",), True),
+    ],
+    ids=["no-second-question", "second-question-goes-where-markup-goes", "class-on-the-select-model"],
+)
+def test_the_second_question_is_expected_from_card_markup_s_route(
+    class_model: str, own_routes: tuple[str, ...], asked: bool
+) -> None:
+    """v1-e09-t63's three cases. `card.mark_again` may have no route of its own, so the class's model never
+    answers it when `card.markup` has one."""
+    assert second_question_problems(class_model, own_routes, [MARKUP_MODEL, SELECT_MODEL], asked=asked) == []
+
+
+@pytest.mark.parametrize(
+    ("stranger", "repaired"),
+    [(MODEL, False), (OTHER_MODEL, False), (REPAIR_MODEL, True)],
+    ids=["the-class-s-model", "a-model-no-route-names", "the-repair-s-own-model"],
+)
+def test_a_second_question_any_other_model_answered_is_refused(stranger: str, repaired: bool) -> None:
+    """Its repair follows `card.markup`'s route too, so `model.repair`'s own route takes none of it."""
+    [problem] = second_question_problems(
+        MODEL,
+        ("card.select", "card.markup"),
+        sorted([MARKUP_MODEL, SELECT_MODEL, stranger]),
+        asked=True,
+        repaired=repaired,
+    )
+
+    assert problem.startswith("answered_by")
+    assert stranger in problem
+
+
 def test_a_hybrid_recorded_on_another_provider_still_matches() -> None:
     """The PM's ruling Q3 of 2026-12-21: the provider is shown and recorded, never compared."""
     elsewhere = SELECT_ROUTE | {"provider": "claude_platform_aws", "region": "us-east-1"}

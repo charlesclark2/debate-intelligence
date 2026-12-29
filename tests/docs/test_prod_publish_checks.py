@@ -643,11 +643,11 @@ def test_the_parsed_store_is_never_parsed_or_rebuilt_in_the_copy() -> None:
             assert "--reparse" not in line and "--publish " not in line + " ", line
 
 
-def test_every_block_but_the_deletion_refuses_an_override_a_pull_and_a_wednesday() -> None:
+def test_every_block_but_the_two_deletions_refuses_an_override_a_pull_and_a_wednesday() -> None:
     blocks = bash_blocks()
     deletion = [block for block in blocks if "rm -rf" in block]
 
-    assert len(deletion) == 1
+    assert len(deletion) == 2, "the prod-publish copies' and, since v1-e32-t72, the landscape copies'"
     for block in blocks:
         if block in deletion:
             continue
@@ -656,9 +656,16 @@ def test_every_block_but_the_deletion_refuses_an_override_a_pull_and_a_wednesday
         assert '"$(TZ=America/Chicago date +%u)" = 3' in block
 
 
-def test_the_restore_stops_on_a_copy_that_exists_and_the_deletion_names_only_prod_publish_copies() -> None:
+def test_the_restore_stops_on_a_copy_that_exists_and_each_deletion_names_only_its_own_copies() -> None:
     [restore] = [block for block in bash_blocks() if "restore-run-state" in block]
-    [deletion] = [block for block in bash_blocks() if "rm -rf" in block]
+    deletions = [block for block in bash_blocks() if "rm -rf" in block]
+    [publish] = [block for block in deletions if "landscape-to-prod" not in block]
+    [landscape] = [block for block in deletions if "landscape-to-prod" in block]
 
     assert '[[ -e "$COPY" ]]' in restore
-    assert 'case "$COPY" in "$HOME/.debate-research/prod-publish-2"*) rm -rf "$COPY"' in deletion
+    assert 'case "$COPY" in "$HOME/.debate-research/prod-publish-2"*) rm -rf "$COPY"' in publish
+    [found] = [line for line in landscape.splitlines() if "rm -rf" in line]
+    assert found == (
+        'find "$HOME/.debate-research" -maxdepth 1 -type d '
+        r"\( -name 'landscape-to-prod-*' -o -name '.landscape-to-prod-*' \) -exec rm -rf {} +"
+    )

@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final
 
-from debate_core.retrieval.joined_by import A_NAMES_END, JoinedBy
+from debate_core.retrieval.joined_by import JoinedBy
 from debate_core.retrieval.page_title import is_the_title, letters, title_forms
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element
 
@@ -80,8 +80,9 @@ class PageLine:
 
     @property
     def quoted(self) -> str:
-        """The line as a cite quotes it: as the page prints it, where :attr:`text` has a bar it does not."""
-        return self.as_printed if A_NAMES_END in self.text else self.text
+        """The line as a cite quotes it: as the page prints it, unless :attr:`text` only adds a space."""
+        only_spaced = "".join(self.text.split()) == "".join(self.as_printed.split())
+        return self.text if only_spaced else self.as_printed
 
 
 @dataclass(frozen=True, slots=True)

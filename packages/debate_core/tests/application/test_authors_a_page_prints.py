@@ -1,4 +1,4 @@
-"""Who a cite credits from what a page prints under its title (v1-e09-t72, t87, t91, t92; the PM's
+"""Who a cite credits from what a page prints under its title (v1-e09-t72, t87, t91, t92, t94; the PM's
 rulings of 2026-12-28 and 2026-12-29).
 
 Every page is invented. A line that may verify an author is one a reader could mean nothing else by, so most
@@ -165,6 +165,9 @@ def test_a_person_with_one_word_of_such_a_name_is_one(name: str) -> None:
 
 
 PIKE: Final = tag("author", "Dana Pike")
+KEPT: Final = (("Dana Pike",), MARKED)
+"""The metadata's own name, where the line may name nobody (v1-e09-t94)."""
+ROLES: Final = ("Staff Writer", "staff writer", "Reporter", "Contributor", "Senior Fellow", "Dean of")
 
 
 @pytest.mark.parametrize(
@@ -217,7 +220,7 @@ DAY: Final = "May 3, 2026"
 def test_a_byline_that_runs_into_what_is_known_names_its_writer(follows: str, by: str) -> None:
     under = f"<p>{by}Mara Quell{follows}</p>"
     assert credited(page(under)) == (QUELL, VERIFIED)
-    assert credited(page(under, head=PIKE)) == (QUELL, MARKED)
+    assert credited(page(under, head=PIKE)) == (KEPT if follows.startswith(ROLES) else (QUELL, MARKED))
 
 
 @pytest.mark.parametrize(
@@ -334,7 +337,7 @@ FOLLOWS: Final = (
 def test_a_byline_with_known_words_after_the_name_names_its_writer(follows: str) -> None:
     under = f"<p>By Mara Quell {follows}</p>"
     assert credited(page(under)) == (QUELL, VERIFIED)
-    assert credited(page(under, head=PIKE)) == (QUELL, MARKED)
+    assert credited(page(under, head=PIKE)) == (KEPT if follows.startswith(ROLES) else (QUELL, MARKED))
 
 
 @pytest.mark.parametrize("mark", MARKS, ids=["class", "a link in one", "rel", "itemprop"])
@@ -354,7 +357,7 @@ def test_a_day_before_by_leaves_the_line_a_byline(before: str) -> None:
     for after in ("", " Staff Writer"):
         under = f"<p>{before}By Mara Quell{after}</p>"
         assert credited(page(under)) == (QUELL, VERIFIED)
-        assert credited(page(under, head=PIKE)) == (QUELL, MARKED)
+        assert credited(page(under, head=PIKE)) == (KEPT if after else (QUELL, MARKED))
 
 
 def test_any_other_byline_comes_before_one_that_begins_with_its_day() -> None:
@@ -407,7 +410,9 @@ def test_a_day_that_somebody_else_may_have_worked_on_is_no_byline(before: str) -
 def test_every_writer_of_a_line_is_credited_with_no_other_word(said: str, names: tuple[str, ...]) -> None:
     under = f"<p>By {said}</p>"
     assert credited(page(under)) == (names, VERIFIED)
-    assert credited(page(under, head=PIKE)) == (names, MARKED)
+    two_words_and_a_role = said.startswith(tuple(f"{names[0]} {role}" for role in (*ROLES, "STAFF WRITER")))
+    alone = len(names) == 1 and len(names[0].split()) == 2 and two_words_and_a_role
+    assert credited(page(under, head=PIKE)) == (KEPT if alone else (names, MARKED))
 
 
 @pytest.mark.parametrize(
@@ -526,6 +531,202 @@ def test_an_unclear_mark_away_from_the_title_takes_no_mark_off_an_author() -> No
 def test_what_the_cite_quotes_is_what_the_page_prints_after_a_space_too() -> None:
     for line in ("By Mara Quell Staff Writer", f"{DAY} By Mara Quell"):
         assert cite(page(f"<p>{line}</p>")).authors.raw == line
+
+
+# A place or a subject before a role, and a role before the name (v1-e09-t94) ----------------------------
+
+A_BEAT_AND_A_ROLE: Final = (
+    ["Hong Kong Correspondent", "Sri Lanka Correspondent", "Sierra Leone Correspondent"]
+    + ["San Francisco Reporter", "Silicon Valley Editor", "Data Journalism Editor"]
+    + ["Artificial Intelligence Reporter", "Nobel Laureate Economist", "Middle East Correspondent"]
+    + ["Kansas City Reporter", "Orange County Reporter", "Port City Reporter", "HONG KONG CORRESPONDENT"]
+    + [
+        "Senior Harbor Correspondent",
+        "Senior Hong Kong Correspondent",
+        "Health Care Reporter",
+        f"Hong Kong Correspondent {DAY}",
+    ]
+)
+A_LINE_AND_MARKS: Final = ("<p>By {}</p>", *MARKS)
+
+
+@pytest.mark.parametrize("said", A_BEAT_AND_A_ROLE)
+def test_a_place_or_a_subject_before_a_role_is_nobody_and_keeps_the_writer_marked(said: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        assert credited(page(wrap.format(said))) == NOBODY
+        assert credited(page(wrap.format(said), head=PIKE)) == KEPT
+
+
+@pytest.mark.parametrize(
+    ("said", "names"),
+    [
+        pytest.param("Mara Quell, Port City Reporters", QUELL, id="a city"),
+        pytest.param("Mara Quell, Hong Kong Correspondents", QUELL, id="a place"),
+        pytest.param("Mara Quell, Artificial Intelligence Reporters", QUELL, id="a subject"),
+        pytest.param("Mara Quell, Hong Kong Correspondent", QUELL, id="a role for one"),
+        pytest.param("Mara Quell, Tobin Asher, Hong Kong Correspondents", BOTH, id="after two writers"),
+        pytest.param("Mara Quell, Tobin Asher Staff Writers", BOTH, id="a second writer"),
+    ],
+)
+def test_a_place_or_a_subject_after_a_comma_is_no_second_writer(said: str, names: tuple[str, ...]) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        assert credited(page(wrap.format(said))) == (names, VERIFIED)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Ana Santa Cruz",
+        "Mara San Diego",
+        "Paris Quell Reporter",
+        "Mara London Reporter",
+        "Santa Quell Reporter",
+    ]
+    + ["Sierra Quell Reporter", "Mara Kong Correspondent"],
+)
+def test_a_person_whose_name_only_looks_like_a_place_is_credited(said: str) -> None:
+    name = said.removesuffix(" Reporter").removesuffix(" Correspondent")
+    assert credited(page(f"<p>By {said}</p>")) == ((name,), VERIFIED)
+
+
+@pytest.mark.parametrize(
+    "said", ["Harbor Silt Correspondent", "New York Reporter", "Associated Press Writer"]
+)
+def test_two_words_and_a_role_never_take_the_place_of_the_metadatas_name(said: str) -> None:
+    assert credited(page(f"<p>By {said}</p>", head=PIKE)) == KEPT
+
+
+@pytest.mark.parametrize(
+    ("said", "head", "expected"),
+    [
+        pytest.param("Mara Quell Reporter", tag("author", "Mara Quell"), (QUELL, VERIFIED), id="one person"),
+        pytest.param(
+            "Mara Quell Reporter", typed(author={"name": "Dana Pike"}) + tag("author", "Mara Quell"),
+            (QUELL, VERIFIED), id="one of its places names her",
+        ),
+        pytest.param("Mara Quell Reporter", tag("author", SITE), (QUELL, VERIFIED), id="only the site"),
+        pytest.param("Mara Quell Reporter", tag("author", "mquell"), (QUELL, VERIFIED), id="only a login"),
+        pytest.param("Mara Quell, Reporter", PIKE, (QUELL, MARKED), id="a comma shows a name"),
+        pytest.param("Mara Quell", PIKE, (QUELL, MARKED), id="no role"),
+        pytest.param("Mara Dean", PIKE, (("Mara Dean",), MARKED), id="a surname that is a role"),
+        pytest.param("Mara J. Quell Reporter", PIKE, (("Mara J. Quell",), MARKED), id="an initial"),
+        pytest.param(
+            "Mara Quell Reporter and Tobin Asher Contributor", PIKE, (BOTH, MARKED), id="two writers"
+        ),
+    ],
+)  # fmt: skip
+def test_the_metadata_is_kept_only_beside_two_words_and_a_role(
+    said: str, head: str, expected: object
+) -> None:
+    assert credited(page(f"<p>By {said}</p>", head=head)) == expected
+
+
+def test_a_line_in_doubt_still_names_the_writer_that_one_place_of_the_metadata_names() -> None:
+    head = typed(author={"name": "Dana Pike"}) + tag("author", "Mara Quell")
+    under = "<p>By Mara Quell Reporter</p><p>With Tobin Ray</p>"
+    assert credited(page(under, head=head)) == (QUELL, MARKED)
+
+
+@pytest.mark.parametrize(
+    ("said", "names"),
+    [
+        # A role before the name.
+        pytest.param("Staff Writer Mara Quell", QUELL, id="a role"),
+        pytest.param("STAFF WRITER MARA QUELL", ("MARA QUELL",), id="a role, in capitals"),
+        pytest.param("Senior Reporter Mara Lee Quell", ("Mara Lee Quell",), id="a role, three words"),
+        pytest.param("Professor Emerita Mara Quell", QUELL, id="a role with its rank after it"),
+        pytest.param("Editor-in-Chief Mara Quell", QUELL, id="a role with an in"),
+        pytest.param("Reporter Mara Quell, Lecturer", QUELL, id="a role on each side"),
+        pytest.param("Harbor News Reporter Mara Quell", QUELL, id="a role with the site"),
+        pytest.param("Hong Kong Correspondent Mara Quell", QUELL, id="a role with its place"),
+        pytest.param("Staff Writers Mara Quell and Tobin Asher", BOTH, id="a role for two"),
+        pytest.param("Reporter Mara Quell and Editor Tobin Asher", BOTH, id="a role each"),
+        pytest.param(f"Staff Writer Mara Quell {DAY}", QUELL, id="a role, and a day behind"),
+        # A list.
+        pytest.param("Mara Quell, Tobin Asher and Linh Le", (*BOTH, "Linh Le"), id="a list of three"),
+        pytest.param("Mara Quell, Tobin Asher, and Linh Le", (*BOTH, "Linh Le"), id="a comma before and"),
+        pytest.param("Mara Quell, Tobin Asher", BOTH, id="a list of two"),
+        pytest.param("Mara Quell, Tobin Asher, Harbor News", BOTH, id="the site behind"),
+        pytest.param("Mara Quell, PhD, Tobin Asher, MD", BOTH, id="letters after each"),
+        pytest.param("Mara Quell, Staff Writer", QUELL, id="a role behind"),
+        pytest.param(f"Mara Quell and Tobin Asher – {DAY}", BOTH, id="a dash and a day behind"),
+        # Staff is nobody.
+        pytest.param("Mara Quell and Staff", QUELL, id="and Staff"),
+        pytest.param("Mara Quell, Tobin Asher and Harbor News Staff", BOTH, id="and the site's staff"),
+        # A footnote's star.
+        pytest.param("Mara J. Quell*Affiliation", ("Mara J. Quell",), id="a star, a word"),
+        pytest.param("Mara Quell* Affiliation", QUELL, id="a star, a space, a word"),
+        pytest.param("Mara Quell*, Tobin Asher†", BOTH, id="a mark each"),
+        pytest.param("Mara Quell*Affiliation, Tobin Asher†Institute", BOTH, id="a mark and a word each"),
+    ],
+)  # fmt: skip
+def test_only_the_names_of_a_byline_are_credited(said: str, names: tuple[str, ...]) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        assert credited(page(wrap.format(said))) == (names, VERIFIED)
+        assert credited(page(wrap.format(said), head=PIKE))[1] is MARKED
+
+
+@pytest.mark.parametrize(
+    ("said", "name"),
+    [
+        pytest.param("Editor Dean Quell", "Dean Quell", id="a role that is a first name"),
+        pytest.param("District Judge Mara Quell", "Mara Quell", id="a title of two words"),
+        pytest.param("Dean Mara Quell", "Mara Quell", id="an office"),
+        pytest.param("Professor of Law Mara Quell", "Mara Quell", id="a role that goes on"),
+        pytest.param("Mara Quell*Tobin Asher", "Mara Quell", id="a star, another name"),
+    ],
+)
+def test_words_before_a_name_that_read_two_ways_credit_nobody(said: str, name: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        under = wrap.format(said)
+        assert credited(page(under)) == NOBODY
+        assert credited(page(under, head=PIKE)) == KEPT
+        assert credited(page(under, head=tag("author", name))) == ((name,), VERIFIED)
+
+
+@pytest.mark.parametrize("name", ["Judge Mara Quell", "Ambassador Mara Quell"])
+def test_a_title_stays_with_the_full_name_after_it(name: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        assert credited(page(wrap.format(name))) == ((name,), VERIFIED)
+        assert credited(page(wrap.format(name), head=PIKE))[1] is MARKED
+        assert credited(page(wrap.format(name), head=tag("author", "Mara Quell")))[1] is VERIFIED
+
+
+@pytest.mark.parametrize("outlet", ["Port City", "Hong Kong", "Harbor Institute", SITE])
+def test_a_place_or_the_site_behind_a_comma_is_no_writer(outlet: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == (QUELL, VERIFIED)
+
+
+def test_a_list_whose_last_name_is_unclear_credits_nobody() -> None:
+    everybody = "".join(tag("citation_author", name) for name in (*BOTH, "Linh Le"))
+    for wrap in A_LINE_AND_MARKS:
+        under = wrap.format("Mara Quell, Tobin Asher and Linh Le in Port City")
+        assert credited(page(under)) == NOBODY
+        assert credited(page(under, head=PIKE)) == KEPT
+        assert credited(page(under, head=everybody)) == ((*BOTH, "Linh Le"), VERIFIED)
+
+
+def test_a_marks_second_name_keeps_the_letters_after_it() -> None:
+    for wrap in MARKS:
+        assert credited(page(wrap.format("Mara Quell and Tobin Asher III"))) == (
+            ("Mara Quell", "Tobin Asher III"),
+            VERIFIED,
+        )
+
+
+def test_another_outlet_behind_a_comma_is_no_writer_of_its_own() -> None:
+    outlet = "Associated Press"
+    for wrap in A_LINE_AND_MARKS[:2]:
+        assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == (QUELL, VERIFIED)
+    # Where an element gives one name whole, it stays in the name: without it a recorded request changes.
+    for wrap in A_LINE_AND_MARKS[2:]:
+        assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == ((f"Mara Quell, {outlet}",), VERIFIED)
+        assert credited(page(wrap.format(f"Mara Quell, Tobin Asher, {outlet}"))) == (BOTH, VERIFIED)
+
+
+def test_what_the_cite_quotes_keeps_the_role_before_the_name() -> None:
+    assert cite(page("<p>By Staff Writer Mara Quell</p>")).authors.raw == "By Staff Writer Mara Quell"
 
 
 # Names in links under the title -----------------------------------------------------------------------

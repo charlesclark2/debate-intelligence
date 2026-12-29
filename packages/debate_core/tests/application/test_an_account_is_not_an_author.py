@@ -224,7 +224,7 @@ def test_a_full_name_that_stands_anywhere_else_saves_no_login(shown: str) -> Non
 def test_a_byline_that_holds_more_than_the_full_name_saves_no_login_and_is_credited_itself() -> None:
     raw = page(person("mara-quell"), under='<p class="byline">Mara Quell, Dana Pike</p>')
 
-    assert credited(raw) == (("Mara Quell",), True)
+    assert credited(raw) == (("Mara Quell", "Dana Pike"), True)
 
 
 def test_a_title_that_is_the_full_name_saves_no_login() -> None:

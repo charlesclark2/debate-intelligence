@@ -278,6 +278,7 @@ def test_a_byline_in_capitals_or_a_crowd_of_authors_does_not_stall_a_cite(tmp_pa
     with within(5):
         cite(tmp_path, None, article(capitals))
         cite(tmp_path, None, article(authors=crowd))
+        cite(tmp_path, None, article(f'<p class="byline">{"Mara Quell and " * 2000}</p>'))
 
 
 def test_only_the_authors_with_no_credentials_are_named() -> None:

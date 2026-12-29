@@ -1,4 +1,5 @@
-"""Where a byline's "By" ends, and where its names do (v1-e09-t87, v1-e09-t91, v1-e09-t92).
+"""Where a byline's "By" ends, and where its names do (v1-e09-t87, v1-e09-t91, v1-e09-t92,
+v1-e09-t94).
 
 Pages print more on a byline than its names: "By Mara Quell Staff Writer", "By Mara Quell Monday". Some set
 each part in an element of its own, and their text then runs them together: "ByMara Quell", "By Mara QuellMay
@@ -33,6 +34,19 @@ There is one rule and one set of lists, whether the page left a space there or n
 * In capitals with no space nothing shows the place but the next words. A whole day, a weekday and "PUBLISHED"
   or "UPDATED" end no surname, so they are read; a role or the site's name is not.
 
+**Before the names** (the PM's rulings of 2026-12-27, `v1-e09-t94`):
+
+* **A known role before a full name comes off**, in a line and in a mark, by the same words that end a name:
+  "Staff Writer Mara Quell", "Mara Quell and Editor Tobin Asher". So does what the role is about, or whose it
+  is, when that is listed: "Hong Kong Correspondent Mara Quell", "Harbor News Reporter Mara Quell".
+* **A place or a subject before a role is nobody** (:func:`names_it_may_give`): "Hong Kong Correspondent",
+  "Mara Quell, Port City Reporters". The list is :mod:`~debate_core.retrieval.person_names`' own.
+* **An office before a name can be read two ways, and credits nobody**: "Editor Dean Quell" may be Dean Quell
+  or an editor called Dean, "District Judge Mara Quell" a judge or a name of four words. "Judge Mara Quell"
+  and "Ambassador Mara Quell" are credited whole, as "Dr. Mara Quell" is, since both readings are one person.
+* **A name ends at its footnote's mark**, also where the next word touches it: "Mara Quell*Affiliation". When
+  a full name touches the mark, "Mara Quell*Tobin Asher", nothing shows which it is.
+
 **A line that can be read more than one way names nobody**, and :meth:`JoinedBy.other_readings` gives the
 ways. Nobody is credited by it, and a different name in the metadata is not verified beside it. When two words
 may have run together (:meth:`JoinedBy.runs_on`), a day on it is not read either. It is one of these:
@@ -50,13 +64,16 @@ may have run together (:meth:`JoinedBy.runs_on`), a day on it is not read either
 **Its limits.** A firm or a place in the shape of "ByMara Quell" that the page names once, with no word the
 third rule knows, is read as a person. So is a name in capitals that runs into an unknown word ("MARA
 QUELLHARBOR"), one that goes on in small letters ("Mara Quellstaff"), and one with an unknown third word that
-looks like a surname ("Mara Quell Expires"). Words that a role is about and that look like a name are read as
-one ("By Harbor Silt Correspondent"), unless they are listed
-(:func:`~debate_core.retrieval.person_names.reads_as_a_person`). A role before the name is not taken off. A
-number after a name counts as a footnote's mark, and a line that ends as a desk's name does ("By Port Marsh
-Newsroom") as a desk's. In a mark a comma ends the names, so a second writer behind one is not read. A right
-name with a capital inside it, whose beginning is on no list ("LouAnn"), is credited only when the page's
-metadata states it.
+looks like a surname ("Mara Quell Expires"). A number after a name counts as a footnote's mark, and a line
+that ends as a desk's name does ("By Port Marsh Newsroom") as a desk's. A right name with a capital inside it,
+whose beginning is on no list ("LouAnn"), is credited only when the page's metadata states it.
+
+**A place that is on no list still goes wrong.** "By Harbor Silt Correspondent" has the shape of "By Mara
+Quell Contributor", so with no name in the metadata it is credited to Harbor Silt, and verified. With another
+name there, that name is kept, unverified (:mod:`~debate_core.application.credited_authors`). Before a role
+for more than one, "By Mara Quell, Harbor Silt Reporters", it is a second writer, verified too. So is a place
+or an outlet behind a comma that is shaped like a name, "Mara Quell, Silt Tides", in a line and in a mark.
+What a footnote's mark runs into ends at the next comma, and an unmarked name after it is taken for a place.
 """
 
 from __future__ import annotations
@@ -68,6 +85,7 @@ from typing import Final
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.person_names import (
     ROLE,
+    names_a_beat,
     names_a_desk,
     reads_as_a_person,
     reads_as_a_writer,
@@ -82,6 +100,9 @@ __all__ = [
     "A_NAMES_END",
     "A_ROLE_AFTER_A_NAME",
     "JoinedBy",
+    "names_it_may_give",
+    "up_to_its_footnote",
+    "words_before_a_role",
 ]
 
 A_NAMES_END: Final = " | "
@@ -186,6 +207,28 @@ _A_ROLE_IN_CAPITALS: Final = re.compile(_a_role(_BEFORE_A_ROLE), re.IGNORECASE)
 _A_ROLE: Final = re.compile(_a_role(f"(?:{_BEFORE_A_ROLE}|{_LETTERS_BEFORE_A_ROLE})"), re.IGNORECASE)
 """A role by itself, such as "Reporter", or with words that go with one: "Staff Writer", "Dean of Science".
 "Dean" or "Judge" alone may be the rest of a surname."""
+_A_ROLE_WHOLE: Final = (
+    rf"(?:{_A_ROLE_OF_ITS_OWN}{_WORD_ENDS}|(?:{_BEFORE_A_ROLE}[\s-]+){{1,4}}{ROLE}{_WORD_ENDS})"
+    r"(?:\s+emerit(?:us|a|i)\b|[\s-]+in[\s-]+chief\b|[\s-]+at[\s-]+large\b)?"
+)
+_ROLES_BEFORE_A_NAME: Final = re.compile(
+    rf"{_A_ROLE_WHOLE}(?:\s+(?:and|&)\s+{_A_ROLE_WHOLE})*\s*:?\s*", re.IGNORECASE
+)
+"""A role that a name may follow, "Staff Writer Mara Quell". Never one that goes on, "Professor of Law"."""
+_WHOSE_WORDS: Final = re.compile(r"(?:[^\W\d_][\w.'’-]*\s+){1,4}")
+"""What may stand before such a role: what it is about, or whose it is."""
+_BEGINS_A_ROLE: Final = re.compile(rf"{_BEFORE_A_ROLE}\s", re.IGNORECASE)
+"""How a role begins, and no name: "Senior Harbor Correspondent"."""
+_TWO_WORDS: Final = re.compile(r"[^\W\d_][\w.'’-]*\s+[^\W\d_][\w.'’-]*")
+_AN_OFFICE: Final = re.compile(ROLE, re.IGNORECASE)
+_GOES_ON_AFTER_A_ROLE: Final = ("of", "at", "for")
+_AND_BETWEEN: Final = re.compile(r"\s*(?:,\s*)?(?:\band\b|&)\s*", re.IGNORECASE)
+_ANOTHER_WRITER: Final = re.compile(r"\)?\s*(?:,\s*)?(?:\b(?:and|with)\b|&)\s*", re.IGNORECASE)
+_STARS: Final = "*†‡§¶\u00b9\u00b2\u00b3"
+_A_STARRED_NAME: Final = re.compile(
+    rf"(?P<name>[^{_STARS}]*[^\W\d_]\.?)\s*(?P<star>[{_STARS}]+)\s*(?P<note>.*)"
+)
+"""A name with a footnote's mark, and the words that run into the mark: "Mara Quell*Affiliation"."""
 A_ROLE_AFTER_A_NAME: Final = re.compile(rf"\s*\|\s*\(?{_A_ROLE.pattern}\)?\s*\|?", re.IGNORECASE)
 """One that a bar sets off from the names before it, with the bar behind it too."""
 _A_READING_TIME: Final = re.compile(
@@ -245,14 +288,15 @@ class JoinedBy:
         if self._with_spaces_after_by(text, both_ways=True) != spaced:
             return True
         start = self._names_begin(spaced, a_byline=a_byline)
-        return start is not None and any(
-            not _is_after_a_space(spaced, start + place) for place in self._ends(spaced[start:])[1]
-        )
+        if start is None:
+            return False
+        names = self._names_first(spaced[start:])
+        return any(not _is_after_a_space(names, place) for place in self._ends(names)[1])
 
     def names_alone(self, text: str) -> str:
         """`text`, an element marked as an author's, up to the known words after its names; nothing when they
         may go on into something unknown. What follows a comma is no part of a name."""
-        if self.may_be_marked(text):
+        if self.may_be_marked(text) or self.may_name(text):
             return ""
         its_day = _ITS_DAY.match(text)
         text = text if its_day is None else text[its_day.end() :]
@@ -269,15 +313,26 @@ class JoinedBy:
         text = text if its_day is None else text[its_day.end() :]
         readings = self.other_readings(text, a_byline=True)
         if readings and not self.runs_on(text, a_byline=True):
-            first = text.partition(",")[0]
-            alone = self.spaced(first, a_byline=True) == first
+            first, _, others = text.partition(",")
+            alone = self.spaced(first, a_byline=True) == first and not _begins_with_a_name(others.lstrip())
             readings = () if alone and not self.other_readings(first, a_byline=True) else readings
         if not readings:
             return ()
         start = self._names_begin(text, a_byline=True) or 0
-        unknown = self._ends(text[start:])[1]
-        first_alone = (text[: start + unknown[0]].rstrip(),) if unknown else ()
+        names = self._names_first(text[start:])
+        unknown = self._ends(names)[1]
+        first_alone = (names[: unknown[0]].rstrip(),) if unknown else ()
         return (*first_alone, *readings, self.spaced(text, a_byline=True))
+
+    def may_name(self, text: str) -> tuple[tuple[str, ...], ...]:
+        """The people that `text`, an element marked as an author's, may name in each way to read it, when the
+        words before a role or a name leave that open (:func:`names_it_may_give`)."""
+        if len(text) > _LINE_CHARS:
+            return ()
+        its_day = _ITS_DAY.match(text)
+        text = text if its_day is None else text[its_day.end() :]
+        spaced = self._with_spaces_after_by(text, both_ways=False)
+        return names_it_may_give(self._names_first(spaced[self._names_begin(spaced, a_byline=True) or 0 :]))
 
     def go_on(self) -> list[bool]:
         """Whether each of the page's lines goes on with the names of a byline that began above it."""
@@ -301,7 +356,7 @@ class JoinedBy:
         start = self._names_begin(said, a_byline=a_byline)
         if start is None:
             return (said,)
-        names = said[start:]
+        names = self._names_first(said[start:])
         ways = self._each_way(names) if both_ways else (self._ended(names),)
         return tuple(dict.fromkeys(said[:start] + way for way in ways))
 
@@ -358,6 +413,57 @@ class JoinedBy:
             for line in self._lines
             for found in alone.finditer(line)
         )
+
+    # Before the name, and at a footnote's mark ------------------------------------------------------------
+
+    def _names_first(self, rest: str) -> str:
+        """`rest`, which begins with a byline's names, without the role before a name and without the words
+        that run into a footnote's mark after one."""
+        rest = self._without_footnotes(rest)
+        place: int | None = 0
+        while place is not None:
+            name = self._after_a_role(rest, place)
+            if name is not None and _begins_with_a_name(rest[name:]):
+                rest = rest[:place] + rest[name:]
+            following = _AND_BETWEEN.search(rest, max(place, 1), len(_the_names(rest)))
+            place = None if following is None else following.end()
+        return rest
+
+    def _without_footnotes(self, rest: str) -> str:
+        """`rest` with each name ended at its footnote's mark, and without what the mark runs into: "Mara
+        Quell, Tobin Asher" for "Mara Quell*Affiliation, Tobin Asher†Institute". After such words only a name
+        with a mark of its own counts, since any other may be where the first works. Known words stay, and so
+        do words that may be another name."""
+        listed = _the_names(rest)
+        names: list[str] = []
+        noted = False
+        for piece in _BETWEEN_NAMES.split(listed):
+            one = _A_STARRED_NAME.fullmatch(piece)
+            a_name = one is not None and _is_a_full_name(one["name"])
+            if one is None or not a_name or not one["note"]:
+                names += [] if noted and not a_name else [piece]
+                continue
+            if self._is_known(one["note"], 0) or _begins_with_a_name(one["note"]):
+                return rest
+            noted = True
+            names.append(one["name"])
+        return ", ".join(names) + rest[len(listed) :] if noted else rest
+
+    def _after_a_role(self, rest: str, place: int) -> int | None:
+        """Where the words after the role at `place` begin. What the role is about or whose it is may stand
+        before it: "Hong Kong Correspondent Mara Quell", "Harbor News Reporter Mara Quell"."""
+        if (role := _ROLES_BEFORE_A_NAME.match(rest, place)) is not None:
+            return role.end()
+        whose = _WHOSE_WORDS.match(rest, place)
+        for space in re.finditer(r"\s+", whose[0]) if whose is not None else ():
+            words, role = (
+                rest[place : place + space.start()],
+                _ROLES_BEFORE_A_NAME.match(rest, place + space.end()),
+            )
+            the_sites = self._the_site is not None and self._the_site.fullmatch(words) is not None
+            if role is not None and (the_sites or names_a_beat(words)):
+                return role.end()
+        return None
 
     # After the name ---------------------------------------------------------------------------------------
 
@@ -478,6 +584,8 @@ class JoinedBy:
             return _A_FOOTNOTE.match(rest, place) is None
         if _is_in_capitals(rest, place):
             return self._is_known(rest, place)
+        if rest[place - 1] in _STARS:
+            return _begins_with_a_name(rest[place:])
         if not rest[place - 1].isalpha() or not rest[place + 1 : place + 2].isalpha():
             return False
         if not _is_a_beginning(rest[:place]) or any(form.match(rest, place) for form in _NO_SURNAMES_REST):
@@ -549,6 +657,64 @@ class JoinedBy:
         return None
 
 
+def up_to_its_footnote(name: str) -> str:
+    """`name` up to a footnote's mark after a full name: "Mara J. Quell" for "Mara J. Quell*Affiliation"."""
+    one = _A_STARRED_NAME.fullmatch(name)
+    return one["name"] if one is not None and _is_a_full_name(one["name"]) else name
+
+
+def words_before_a_role(said: str) -> str | None:
+    """The two words that `said` begins with when a role follows them and nobody else is named: "Hong Kong"
+    for "Hong Kong Correspondent". They may be a person's name or what the role is about, which no list
+    settles (the PM's ruling, `v1-e09-t94`). None where a comma, a bar or a bracket sets the role off, as
+    after a name, and where the words are the role's own: "Senior Staff Writer"."""
+    said = said.lstrip()
+    words = _TWO_WORDS.match(said)
+    if words is None or _A_ROLE_IN_CAPITALS.match(said) is not None:
+        return None
+    for place in _places(said, words.end() + 1):
+        role = _A_ROLE_IN_CAPITALS if said[:place].isupper() else _A_ROLE
+        if len(said[:place].split()) != 2 or said[place] == "(" or (found := role.match(said, place)) is None:
+            continue
+        another = _ANOTHER_WRITER.match(said, found.end())
+        names_another = another is not None and _begins_with_a_name(said[another.end() :])
+        return None if names_another else said[:place].rstrip()
+    return None
+
+
+def names_it_may_give(said: str) -> tuple[tuple[str, ...], ...]:
+    """The people that `said`, a byline that credits nobody, may name in each way to read it; nothing when it
+    shows no sign of one. One empty way for a place or a subject before a role: "Hong Kong Correspondent"."""
+    rank = _BEGINS_A_ROLE.match(said)
+    words = words_before_a_role(said)
+    if words is None and rank is not None:
+        words = words_before_a_role(said[rank.end() :])
+    if words is not None:
+        if _is_a_full_name(words):
+            return ()
+        return ((),) if names_a_beat(words) else ((words,),)
+    return () if _begins_with_a_name(said) else tuple((name,) for name in _names_after_an_office(said))
+
+
+def _names_after_an_office(said: str) -> tuple[str, ...]:
+    """The names `said` may give after an office, where nothing shows which of its words are the name's: "Mara
+    Quell" for "Judge Mara Quell" or "Professor of Law Mara Quell", "Dean Quell" for "Editor Dean Quell"."""
+    words = _BETWEEN_NAMES.split(_the_names(said), maxsplit=1)[0].split()
+    goes_on = any(word in _GOES_ON_AFTER_A_ROLE for word in words)
+    found: list[str] = []
+    for first in (index + 1 for index, word in enumerate(words) if _is_an_office(word)):
+        name = words[max(first + 2, len(words) - 2) :] if goes_on else words[first:]
+        if len(name) > 1 and _is_a_full_name(
+            " ".join(("Name", *name[1:]) if _is_an_office(name[0]) else name)
+        ):
+            found.append(" ".join(name))
+    return tuple(dict.fromkeys(found))
+
+
+def _is_an_office(word: str) -> bool:
+    return _AN_OFFICE.fullmatch(word.strip(".,")) is not None
+
+
 def _the_names(rest: str) -> str:
     return _AFTER_THE_NAMES.split(rest, maxsplit=1)[0]
 
@@ -585,7 +751,7 @@ def _is_a_full_name(name: str) -> bool:
     """Whether `name`, which a space follows, reads as a writer's full name, and ends in no initial."""
     name = name.strip(f" {_MARKS}")
     last = name.rpartition(" ")[2].strip(".")
-    return len(last) > 1 and reads_as_a_writer(natural_order(name))
+    return len(last) > 1 and _BEGINS_A_ROLE.match(name) is None and reads_as_a_writer(natural_order(name))
 
 
 def _are_names_with_letters(text: str) -> bool:

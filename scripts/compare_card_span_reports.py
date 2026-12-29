@@ -33,6 +33,9 @@ this checkout's for the current one, the frozen files for an earlier one, which 
 extraction miss is not counted there. Given `--fixtures` or `--card-types`, those are read instead, and a
 detail read against another set than its report's is refused.
 
+* **Selection F1 before markup** (v1-e09-t38), one more row of the same table when every report of both arms
+  has it: selection F1 with a card whose markup was refused scored on its selection. Otherwise one line names
+  the reports made before it was scored. No rule reads it.
 * **For information**, when a held-out card's selection is a tool's own cut (`selection_origin`):
   held-out selection F1 without it. No rule reads it.
 
@@ -110,6 +113,11 @@ from tests.evals.card_spans.paired_comparison import (  # noqa: E402
     Pairing,
     compare,
     pair_reports,
+)
+from tests.evals.card_spans.report import (  # noqa: E402
+    BEFORE_MARKUP_TITLE,
+    SELECTION_BEFORE_MARKUP,
+    scores_selection_before_markup,
 )
 from tests.evals.card_spans.split import HELD_OUT  # noqa: E402
 
@@ -409,6 +417,25 @@ def compare_reports(
             "resolved": result.resolved,
             "not_applicable": [list(key) for key in pairing.not_applicable],
         }
+    made_before = sorted(
+        {
+            Path(name).stem
+            for arm in ARMS
+            for name, report in reports[arm].items()
+            if not scores_selection_before_markup(report)
+        }
+    )
+    before_markup = None
+    if not made_before:
+        pairing = pair_reports(
+            reports["baseline"],
+            reports["candidate"],
+            lambda row: row[SELECTION_BEFORE_MARKUP]["f1"],
+            articles=articles,
+            split=split,
+        )
+        result = compare(pairing.cards)
+        before_markup = {**asdict(result), "resolved": result.resolved}
     samples = {arm: _samples(reports[arm], keys, split) for arm in ARMS}
     card_type = {key: type_of_card(key, types) for key in keys}
 
@@ -479,6 +506,8 @@ def compare_reports(
         "baseline_only": [list(key) for key in selection.baseline_only],
         "candidate_only": [list(key) for key in selection.candidate_only],
         "paired": paired,
+        SELECTION_BEFORE_MARKUP: before_markup,
+        "selection_before_markup_missing_from": made_before,
         "without_tool_cuts": _without_tool_cuts(reports, selection, cases),
         "underline_ratio": ratio,
         "by_type": by_type,
@@ -540,12 +569,18 @@ def render(result: dict[str, Any]) -> str:
         "| Metric | Cards | Baseline | Candidate | Difference | 95% interval | Resolved |",
         "|---|---|---|---|---|---|---|",
     ]
-    for name, cell in result["paired"].items():
+    rows = [(TITLES[name], cell) for name, cell in result["paired"].items()]
+    if result[SELECTION_BEFORE_MARKUP] is not None:
+        rows.insert(1, (BEFORE_MARKUP_TITLE, result[SELECTION_BEFORE_MARKUP]))
+    for title, cell in rows:
         lines.append(
-            f"| {TITLES[name]} | {cell['cards']} | {_number(cell['baseline_mean'])} | "
+            f"| {title} | {cell['cards']} | {_number(cell['baseline_mean'])} | "
             f"{_number(cell['candidate_mean'])} | {_signed(cell['difference'])} | {_signed(cell['low'])} to "
             f"{_signed(cell['high'])} | {'yes' if cell['resolved'] else 'no'} |"
         )
+    if result["selection_before_markup_missing_from"]:
+        older = ", ".join(f"`{stem}`" for stem in result["selection_before_markup_missing_from"])
+        lines += ["", f"{BEFORE_MARKUP_TITLE} is not compared: not every report has it. Without it: {older}."]
     figure = result["without_tool_cuts"]
     if figure is not None:
         left_out = _ids(figure["left_out"])

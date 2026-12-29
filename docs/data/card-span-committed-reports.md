@@ -28,6 +28,12 @@ a report's rows that such cards were cut and cuts them again, and a plain replay
 dev reports that replay were replayed under the new rule on 2026-12-27, and all 24 reproduced, 11 of them with
 such a card. The reports with held-out cards were not replayed that day.
 
+**None of the 85 has `selection_before_markup`,** the selection scored apart from its markup (v1-e09-t38,
+2026-12-28). A replay leaves the figure out when the report compared with it has none, so which reports replay did
+not change and none was edited. A report that has it must reproduce it like any other figure. A plain replay writes
+over no report without it. `--as-recorded REPORT --score-again-into FOLDER` writes the replay with the new figure
+into a folder outside the checkout, for a report that reproduces.
+
 ## Reason 1: the markup repairs' schema (13 reports, v1-e09-t23)
 
 * **The schema is in the key.** A `model.repair` call carries the failed answer's whole JSON schema

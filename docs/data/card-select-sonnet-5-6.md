@@ -108,6 +108,35 @@ that. So a luckier baseline would not have helped Sonnet 5.6. This is a check, n
 `pf-001`'s refusal was card.markup's; its selection, scored alone, is 0.742. Counting it would raise the 1.4.0 baseline
 from 0.563 to 0.588 and put Sonnet 5.6 0.038 below it instead of 0.014. The result is the same.
 
+## With a refused card's selection scored (v1-e09-t38)
+
+**Sonnet 5.6 falls further behind on 1.4.0, by about 0.02 to 0.03 more, and still no difference from Sonnet 5.5
+resolves.** Read on 2026-12-28 from the operator's offline replay. A refused card scores 0 for selection even when only
+its markup was refused. "Selection F1 before markup" scores such a card on its selection instead ([how it is measured](card-span-paired-comparison.md#how-it-is-measured)). It is for information: the rule above
+and the PM's ruling read today's selection F1, and neither changes.
+
+| Comparison | Cards | Selection F1, difference (95% interval) | Before markup: baseline → candidate | Before markup: difference (95% interval) |
+|---|---|---|---|---|
+| 1.4.0, held-out, 5.5 → 5.6 at high | 10 | -0.014 (-0.075 to +0.045) | 0.588 → 0.549 | -0.038 (-0.122 to +0.038) |
+| 1.4.0, dev, 5.5 → 5.6 at high | 20 | -0.003 (-0.167 to +0.155) | 0.706 → 0.670 | -0.036 (-0.211 to +0.131) |
+| 1.4.0, all cards, 5.5 → 5.6 at high | 30 | -0.007 (-0.116 to +0.099) | 0.667 → 0.630 | -0.037 (-0.154 to +0.076) |
+| 1.4.0, dev, 5.6 at medium → high | 20 | +0.037 (+0.001 to +0.100) | 0.633 → 0.670 | +0.037 (+0.001 to +0.100), the same: no card refused |
+| 1.2.0, held-out, 5.5 → 5.6 at high | 10 | -0.001 (-0.086 to +0.080) | 0.570 → 0.569 | -0.001 (-0.086 to +0.080), the same: no card refused |
+| 1.2.0, dev, 5.5 → 5.6 at high | 20 | +0.095 (-0.004 to +0.198) | not known → 0.668 | not known: the baseline does not replay |
+| 1.2.0, dev, 5.6 at medium → high | 20 | +0.084 (-0.007 to +0.203) | not known → 0.668 | not known: medium does not replay |
+
+* **Where no card was refused the two means are the same,** so 1.2.0's held-out row comes from the committed reports.
+* **Only the 1.4.0 baseline moves.** It refused `pf-001` (held-out) and `pf-004` in sample 1, and `ld-009` in
+  sample 3. Sample 1 goes from 0.588 to 0.646 over its 30 cards, and sample 3 from 0.624 to 0.657. The held-out
+  figures are the ones v1-e09-t36 worked out by hand from `pf-001`.
+* **1.4.0 at medium against high still resolves,** since neither report refused a card.
+* **Five of v1-e09-t36's eight reports no longer replay,** since their cuts were several passages
+  ([reason 3](card-span-committed-reports.md#reason-3-a-card-cut-as-several-passages-25-reports-v1-e09-t43)). They are
+  card.select 1.2.0's: Sonnet 5.6 at medium on dev, at high on dev and on held-out, and Sonnet 5.5's sample 4 on dev
+  and on held-out. Nothing was changed to make them replay.
+* **The replay** reads the saved answers on the operator's Mac and writes outside the checkout. Its command and result are in
+  [v1-e09-t38's report](../session-reports/v1-e09-t38-a-refused-cards-selection-is-scored.md#operator-follow-ups).
+
 ## Dev (20 cards)
 
 | card.select | Effort | Selection F1 | Underline recall | Refused | Repairs | Cost |

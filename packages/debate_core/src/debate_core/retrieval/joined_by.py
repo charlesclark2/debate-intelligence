@@ -327,6 +327,8 @@ class JoinedBy:
     def may_name(self, text: str) -> tuple[tuple[str, ...], ...]:
         """The people that `text`, an element marked as an author's, may name in each way to read it, when the
         words before a role or a name leave that open (:func:`names_it_may_give`)."""
+        if len(text) > _LINE_CHARS:
+            return ()
         its_day = _ITS_DAY.match(text)
         text = text if its_day is None else text[its_day.end() :]
         spaced = self._with_spaces_after_by(text, both_ways=False)

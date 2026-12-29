@@ -97,7 +97,7 @@ spec:
         On the stored PDFs no note's number became a power, every older card verifies, and
         the coach has the list of cards to cut again, kept outside the repository.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

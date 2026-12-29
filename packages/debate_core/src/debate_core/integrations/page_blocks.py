@@ -60,6 +60,7 @@ from debate_core.integrations.marks import (
 from debate_core.integrations.page_formulas import is_written_formula, mark_number, mark_page
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
 from debate_core.integrations.page_pdf import may_be_only_an_abstract
+from debate_core.integrations.pdf_passage import marks_a_card_lacks
 from debate_core.retrieval.extraction import (
     DocumentKind,
     ExtractionError,
@@ -1135,13 +1136,20 @@ class _Copies:
 class PageTextPassageCheck:
     """The :class:`~debate_core.application.ports.passage_check.PassageChecker` for stored web pages.
 
+    A PDF is not compared, and says so. Its raised numbers and stacked fractions are named all the same
+    (:mod:`~debate_core.integrations.pdf_passage`).
+
     It also says when the page has its article in a PDF and the kept text may be only the abstract
     (:mod:`~debate_core.integrations.page_pdf`), which is about the page and not the passage.
     """
 
     def check(self, raw: bytes, *, content_type: str | None, text: str, start: int, end: int) -> PassageCheck:
         try:
-            if document_kind_of(raw, content_type) is not DocumentKind.HTML:
+            kind = document_kind_of(raw, content_type)
+            if kind is DocumentKind.PDF:
+                lacks = marks_a_card_lacks(raw, text=text, start=start, end=end)
+                return PassageCheck(missing=lacks, uncheckable=Uncheckable.NOT_A_WEB_PAGE)
+            if kind is not DocumentKind.HTML:
                 return PassageCheck(uncheckable=Uncheckable.NOT_A_WEB_PAGE)
             tree = parse_page(decode_page(raw, content_type))
         except UnsupportedContentType:

@@ -166,12 +166,12 @@ def counting_notes(*numbers: int) -> list[Drawn]:
     ("notes", "reads"),
     [
         ((1, 2, 4, 5), "103 grains"),
-        ((1, 2, 3, 4), "103 grains"),
+        ((1, 2, 3, 4), "10^3 grains"),
         ((1, 2, 5, 6), "103 grains"),
         ((9, 2, 31, 7), "103 grains"),
         ((21, 22, 23, 24), "10^3 grains"),
     ],
-    ids=["the one missing", "one of them", "between two", "in no order", "far from them"],
+    ids=["the one missing", "the count is whole without it", "between two", "in no order", "far from them"],
 )
 def test_a_number_that_may_be_one_of_the_pdfs_notes_is_left_alone(notes: tuple[int, ...], reads: str) -> None:
     counted = PiecedLine(("They counted 10", SetOff("3"), " grains."), LEFT_MARGIN, 665.0, SIZE)
@@ -182,11 +182,32 @@ def test_a_number_that_may_be_one_of_the_pdfs_notes_is_left_alone(notes: tuple[i
     assert kinds == ([] if "^" in reads else [TextKind.RAISED_NUMBER])
 
 
+def drawn_when_its_line_is_done(text: str, number: str, after: str, y: float) -> list[Drawn]:
+    """A line in two pieces, and then a number raised after the first of them, as TeX's PDFs may draw it."""
+    ends = LEFT_MARGIN + width_of(text, SIZE)
+    small = DrawnLine(number, ends, y + 4, 6.0)
+    return [line(text, y), DrawnLine(after, ends + width_of(number, 6.0), y, SIZE), small]
+
+
+def test_a_number_drawn_when_its_line_is_done_is_on_the_count_of_notes_and_never_a_power() -> None:
+    counted = PiecedLine(("They counted 10", SetOff("3"), " grains."), LEFT_MARGIN, 672.0, SIZE)
+    notes = [
+        *drawn_when_its_line_is_done("The first town", "1", " was counted.", 700.0),
+        *drawn_when_its_line_is_done("The next town", "2", " was counted.", 686.0),
+    ]
+    assert "103 grains" in text_of(pdf_bytes([[*notes, counted]])), "it goes on the count of the two notes"
+
+    apart = drawn_when_its_line_is_done("The first town", "8", " lost 10", 700.0)
+    body = pdf_bytes([[*apart, line(CLOSING, 660.0)]])
+    assert "lost 108" in text_of(body)
+    assert [kind for kind, _ in named(checked(body, text_of(body)))] == [TextKind.RAISED_NUMBER]
+
+
 def test_only_a_raised_number_inside_the_passage_is_named_with_the_words_before_it() -> None:
     body = page_with("They counted 10", SetOff("8"), " grains.")
     older = f"{OPENING} They counted 108 grains. {CLOSING}"
     assert named(checked(body, older)) == [
-        (TextKind.RAISED_NUMBER, "nine years in the four towns by the river. They counted 10")
+        (TextKind.RAISED_NUMBER, "r nine years in the four towns by the river. They counted 10")
     ]
     assert named(checked(body, older, OPENING)) == named(checked(body, older, CLOSING)) == []
     assert checked(body, older, "They counted 108 grains.").missing != ()

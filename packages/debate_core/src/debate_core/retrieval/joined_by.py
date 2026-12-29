@@ -122,6 +122,8 @@ _BEGINNINGS: Final = frozenset(
     + ("al", "abu", "abd", "ben", "bin", "ibn", "st", "san", "jo")
 )
 """How names with a capital inside them begin. None of them is where a name ends."""
+_WHOLE_SURNAMES_TOO: Final = frozenset(("Le", "La", "Do", "Du", "Lo"))
+"""Those that are a whole surname as often: "Linh Le Metro Reporter", "Ana La Cruz Reporter"."""
 _THE_LAST_PART: Final = re.compile(r"(?:[^\W\d_a-z][a-z]*|[^\W\d_]+)$")
 _WORD_ENDS: Final = r"(?-i:(?![a-zà-ÿ])(?!(?<=[A-Z]{2})[A-Z]))"
 """Where a word ends, or runs into the next: "Reporter", "ReporterMay", and not the start of "EDITORIAL"."""
@@ -179,6 +181,9 @@ _DATE_ALONE: Final = re.compile(r"date\W*$", re.IGNORECASE)
 """The one label that is a surname as well."""
 _FOR_MORE_THAN_ONE: Final = re.compile(r"(?:(?!\bof\b)[^|,;])*s\b", re.IGNORECASE)
 _AND: Final = re.compile(r"\band\b|&", re.IGNORECASE)
+_BEFORE_A_DAY: Final = re.compile(A_DAY_AFTER_A_NAME, re.IGNORECASE)
+_SIGNS: Final = '@"“‘'
+"""What may begin a word besides a letter: "@maraquell"."""
 _IN_BRACKETS: Final = re.compile(r"\s*\([^)]*\)?")
 _GOES_ON_TO_ANOTHER: Final = re.compile(r"(?:^\W*|\b(?:and|with|by)\s+|&\s*)(?=[^\W\d_])", re.IGNORECASE)
 """Where, after a role, another writer may be named: "Staff Writer with Tobin Asher"."""
@@ -236,11 +241,14 @@ class JoinedBy:
         its_day = _ITS_DAY.match(text)
         text = text if its_day is None else text[its_day.end() :]
         spaced = self.spaced(text, a_byline=True)
-        runs_on = spaced.count(A_NAMES_END) > text.count(A_NAMES_END)
-        return spaced.partition(A_NAMES_END)[0] if runs_on else spaced
+        if spaced.count(A_NAMES_END) > text.count(A_NAMES_END):
+            return spaced.partition(A_NAMES_END)[0]
+        return _BEFORE_A_DAY.split(spaced, maxsplit=1)[0]
 
     def may_be_marked(self, text: str) -> tuple[str, ...]:
         """The readings of `text`, an element marked as an author's, when nothing shows which is meant."""
+        if _are_names_with_letters(text):
+            return ()
         its_day = _ITS_DAY.match(text)
         text = text if its_day is None else text[its_day.end() :]
         readings = self.other_readings(text, a_byline=True)
@@ -285,7 +293,7 @@ class JoinedBy:
     def _names_begin(text: str, *, a_byline: bool) -> int | None:
         """Where the names of `text` begin; None when it is no byline."""
         opening = _A_LINE_WITH_NAMES.search(text)
-        if opening is None:
+        if opening is None or (a_byline and _begins_with_a_name(text[: opening.start()])):
             return 0 if a_byline else None
         return opening.end()
 
@@ -473,12 +481,16 @@ class JoinedBy:
             if not _is_after_a_space(rest, end):
                 return not reads_as_a_person(whole)
             return not (
-                _is_a_beginning(rest[:place].rstrip())
+                (
+                    _is_a_beginning(before := rest[:place].rstrip())
+                    and before.split()[-1] not in _WHOLE_SURNAMES_TOO
+                )
                 or _LETTERS_AFTER_A_NAME.fullmatch(rest[place:end].strip())
             )
         if self._may_be_a_surname(rest, place, limit):
             return True
-        if reads_as_a_person(whole) or names_a_desk(whole) or _A_FOOTNOTE.match(rest, place) is not None:
+        a_desk = names_a_desk(whole) and rest.startswith(whole.rpartition(" ")[2], place)
+        if reads_as_a_person(whole) or a_desk or _A_FOOTNOTE.match(rest, place) is not None:
             return False
         return not (_stands_after_a_comma(rest, place) and states_an_office(whole))
 
@@ -560,6 +572,18 @@ def _is_a_full_name(name: str) -> bool:
     return len(last) > 1 and reads_as_a_writer(natural_order(name))
 
 
+def _are_names_with_letters(text: str) -> bool:
+    """Whether `text` holds full names alone, one or more with letters after it: "Mara Quell III"."""
+    lettered = False
+    for name in _BETWEEN_NAMES.split(text.strip()):
+        before, _, last = name.rpartition(" ")
+        with_letters = _LETTERS_AFTER_A_NAME.fullmatch(last) is not None
+        if not (reads_as_a_writer(before) if with_letters else reads_as_a_person(name)):
+            return False
+        lettered = lettered or with_letters
+    return lettered
+
+
 def _begins_with_a_name(text: str) -> bool:
     """Whether the first two words of `text` or more read as a person's full name."""
     item = _BETWEEN_NAMES.split(_the_names(text), maxsplit=1)[0]
@@ -576,7 +600,7 @@ def _places(rest: str, limit: int) -> Iterator[int]:
             if after == "(":
                 yield place
         elif before.isspace():
-            if after.isalnum() and _AND.match(rest, place) is None:
+            if (after.isalnum() or after in _SIGNS) and _AND.match(rest, place) is None:
                 yield place
         elif after.isdigit():
             if before.isalpha() or before in f".{_MARKS}":

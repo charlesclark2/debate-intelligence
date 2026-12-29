@@ -42,7 +42,7 @@ from typing import Final
 from debate_core.retrieval.author_line import people_on
 from debate_core.retrieval.author_place import AuthorPlaces
 from debate_core.retrieval.day_label import LinesBeforeADay, PageNames
-from debate_core.retrieval.joined_by import A_NAMES_END, A_ROLE_AFTER_A_NAME
+from debate_core.retrieval.joined_by import A_DAYS_LABEL, A_NAMES_END, A_ROLE_AFTER_A_NAME
 from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.page_tree import Element
 from debate_core.retrieval.stated_dates import (
@@ -78,6 +78,9 @@ _DATE_LINES: Final = tuple(
         rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{A_TIME}{_SET_OFF}{_NAMES}[\W_]*",
     )
 )
+_THE_DAY_FIRST: Final = _DATE_LINES[-1]
+_LABELLED: Final = re.compile(rf"\b{A_DAYS_LABEL}(?:\s+on)?\W*$", re.IGNORECASE)
+"""A label of a change at the end of what stands after "By": "Mara Quell, Staff Writer Updated"."""
 _A_DAY: Final = re.compile(rf"{_WEEKDAY}{WHOLE_DAY}", re.IGNORECASE)
 _ANOTHER_DAY: Final = re.compile(
     r"\b(?:updated?|modified|revised|corrected|accessed|transcript|events?|since)\b", re.IGNORECASE
@@ -158,6 +161,10 @@ def _days_beside_the_title(places: AuthorPlaces) -> Iterator[tuple[int, date]]:
             yield index, day
 
 
+def _names_its_writers(names: str) -> bool:
+    return bool(people_on(names, a_byline=True)) and _LABELLED.search(names) is None
+
+
 def _under(places: AuthorPlaces, title: int) -> Sequence[int]:
     """The lines under the title, up to the article's text or another article's title."""
     under = range(title + 1, min(len(places.lines), title + 1 + _LINES_BELOW))
@@ -177,11 +184,11 @@ def _day_on(line: PageLine) -> date | None:
     if len(text) > _LINE_CHARS or line.runs_on:
         return None
     text = A_ROLE_AFTER_A_NAME.sub(A_NAMES_END, text, count=1)
-    for form in _DATE_LINES:
-        if (match := form.fullmatch(text)) is None:
+    for form, said in (*((form, text) for form in _DATE_LINES), (_THE_DAY_FIRST, line.as_printed)):
+        if (match := form.fullmatch(said)) is None:
             continue
         names = match.groupdict().get("names")
-        days = days_written_in(text)
-        if len(days) == 1 and (names is None or people_on(names, a_byline=True)):
+        days = days_written_in(said)
+        if len(days) == 1 and (names is None or _names_its_writers(names)):
             return days[0]
     return None

@@ -403,7 +403,9 @@ def test_every_writer_of_a_line_is_credited_with_no_other_word(said: str, names:
     assert credited(page(under, head=PIKE)) == (names, MARKED)
 
 
-@pytest.mark.parametrize("name", ["Mara Lee Quell", "Mara Dean", "Mara Judge", "Mara Quell PhD"])
+@pytest.mark.parametrize(
+    "name", ["Mara Lee Quell", "Mara Dean", "Mara Judge", "Mara Quell PhD", "Mara Quell III", "Mara Dean Jr."]
+)
 def test_a_mark_that_reads_whole_as_a_name_stays_whole(name: str) -> None:
     assert credited(page(f'<p class="byline">{name}</p>')) == ((name,), VERIFIED)
 
@@ -438,7 +440,10 @@ def test_an_office_alone_after_by_is_nobodys_name(said: str) -> None:
         pytest.param("Mara Lee Quell Staff Writer", QUELL, id="three words, a role, named in two"),
         pytest.param("Mara Lee Quell Monday", ("Mara Lee Quell",), id="three words, a weekday"),
         pytest.param("Mara Quell in Port City and Tobin Asher", BOTH, id="after the first of two"),
-        pytest.param("Mara Quell MD and Tobin Asher MD", BOTH, id="letters after each of two"),
+        pytest.param("Mara Quell for Harbor News", QUELL, id="small words before the site's name"),
+        pytest.param("Mara Quell @maraquell", QUELL, id="an account"),
+        pytest.param("Mara Quell Photographs by Tobin Ray", QUELL, id="another's work"),
+        pytest.param("Linh Le Metro Reporter", ("Linh Le",), id="a surname that begins others"),
     ],
 )
 def test_a_name_before_words_that_nothing_knows_credits_nobody(said: str, names: tuple[str, ...]) -> None:

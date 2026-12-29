@@ -15,6 +15,8 @@ from debate_core.domain import (
     Citation,
     CitationField,
     CitationFieldSource,
+    LeftOut,
+    LeftOutKind,
     ProvenanceMode,
     SourceSnapshot,
     SourceType,
@@ -371,3 +373,17 @@ def test_an_article_never_gives_a_date_a_precision_it_does_not_have(
 ) -> None:
     with pytest.raises(ValidationError, match=message):
         make_article(published_at=moment, date_precision=precision)
+
+
+# --------------------------------------------------------------------------------------------
+# SourceSnapshot.left_out: what a PDF's text leaves out (v1-e09-t53)
+# --------------------------------------------------------------------------------------------
+
+
+def test_what_a_pdfs_text_leaves_out_is_stored_and_a_snapshot_without_it_is_stored_as_before() -> None:
+    left_out = (LeftOut(page_number=2, kind=LeftOutKind.FOOTNOTE, characters=212),)
+    snapshot = make_snapshot(left_out=left_out)
+    stored = snapshot.model_dump(mode="json")
+    assert stored["left_out"] == [{"page_number": 2, "kind": "footnote", "characters": 212}]
+    assert SourceSnapshot.model_validate_json(snapshot.model_dump_json()) == snapshot
+    assert "left_out" not in make_snapshot().model_dump(mode="json")

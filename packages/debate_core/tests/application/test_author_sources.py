@@ -14,6 +14,13 @@ from typing import Any, Final
 import pytest
 from tests.fixtures.citation.citation_world import RETRIEVED_AT, CitationWorld
 from tests.fixtures.citation.time_limit import within
+from tests.fixtures.extraction.build_pdf_fixtures import (
+    LEFT_MARGIN,
+    DrawnLine,
+    PiecedLine,
+    SetOff,
+    pdf_bytes,
+)
 
 from debate_core.application import author_sources
 from debate_core.application.author_sources import authors_without_credentials
@@ -92,6 +99,7 @@ def cite(
     may_fetch: bool = True,
     chooser: bool = True,
     provenance: ProvenanceMode = ProvenanceMode.PUBLISHER_RETRIEVED,
+    pdf_text: str | None = None,
 ) -> tuple[CitationResolution, str]:
     """The cite, and the regions the model was shown. A refused answer is repaired with the same one."""
     router = ScriptedModelRouter([answer or {}] * 2)
@@ -113,7 +121,10 @@ def cite(
         content_type = (
             "text/html; charset=utf-8" if provenance is ProvenanceMode.PUBLISHER_RETRIEVED else None
         )
-        loaded = await world.add_snapshot(stored, raw, url, provenance, content_type)
+        if pdf_text is None:
+            loaded = await world.add_snapshot(stored, raw, url, provenance, content_type)
+        else:
+            loaded = await world.add_snapshot(stored, raw, url, provenance, "application/pdf", pdf_text)
         return await service.resolve(stored, loaded, may_fetch=may_fetch)
 
     resolution = asyncio.run(scenario())
@@ -285,3 +296,29 @@ def test_only_the_authors_with_no_credentials_are_named() -> None:
     assert authors_without_credentials(of((*two, "Reed, Ines", "Pike, Doran"), None)) == (*two, "Reed, Ines")
     assert authors_without_credentials(of(("Harbor Institute",), None, organizations=True)) == ()
     assert authors_without_credentials(Citation()) == ()
+
+
+def test_an_authors_note_a_pdfs_text_leaves_out_is_read_and_an_older_text_is_read_as_before(
+    tmp_path: Path,
+) -> None:
+    note = "Ada Quillfeather is a professor of rivers at Northmere College."
+    body = [
+        "The herd was counted each spring from the ridge.",
+        "Nobody has asked to end the count since then.",
+    ]
+    raw = pdf_bytes(
+        [
+            [
+                DrawnLine("On the Counting of Herds", LEFT_MARGIN, 740.0, 16.0),
+                DrawnLine("By Ada Quillfeather", LEFT_MARGIN, 710.0, 11.0),
+                DrawnLine(body[0], LEFT_MARGIN, 680.0, 11.0),
+                PiecedLine((body[1], SetOff("1")), LEFT_MARGIN, 666.0, 11.0),
+                PiecedLine((SetOff("1", up=3.0, size=5.0), note), LEFT_MARGIN, 90.0, 8.0),
+            ]
+        ]
+    )
+    text = "\n\n".join(["On the Counting of Herds", "By Ada Quillfeather", " ".join(body)])
+    _, shown = cite(tmp_path, None, raw, pdf_text=text)
+    assert [line for line in shown.splitlines() if note in line] == [f"[1] about Ada Quillfeather: {note}"]
+    _, shown = cite(tmp_path, None, raw, pdf_text=f"{text}\n\n1{note}")
+    assert shown.count(note) == 1  # as the text's last paragraph

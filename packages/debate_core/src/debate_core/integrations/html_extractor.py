@@ -26,7 +26,9 @@
    library's text was kept.
    Both libraries read the page with its formulas and powers in plain characters (`html-3`, v1-e09-t75):
    "1.05^8", where a browser raises the 8, and none lost
-   (:func:`~debate_core.integrations.page_formulas.write_plainly`).
+   (:func:`~debate_core.integrations.page_formulas.write_plainly`). The marks of the page's notes, the
+   "157" after "by law.", are out of it (`html-5`, v1-e09-t21), by what
+   :mod:`~debate_core.integrations.page_notes` says is one, and each is recorded in `removed_notes`.
 5. **What the library dropped is put back** (`html-2`, v1-e09-t44): boxed stories, sidebars, epigraphs,
    pull quotes, tables, headings, posts and list items that stand among the article's own paragraphs, by
    :func:`~debate_core.integrations.page_blocks.put_back`. The library's paragraphs are neither changed
@@ -35,7 +37,9 @@
 Paragraphs are the leaf blocks of the chosen tree in document order (paragraphs, headings, list
 items, quotations), with the page's `h1`, the title, left out: it is reported as the title hint.
 Inside a paragraph, a line break and every run of whitespace become one space, as a browser renders
-them. Beside a formula and a power, no other character is touched.
+them. A bold heading that a line break sets off from the sentence after it is a paragraph of its own
+(:mod:`~debate_core.integrations.page_headings`). Beside a formula, a power and the mark of a note, no other
+character is touched.
 
 ## Metadata hints
 
@@ -64,8 +68,10 @@ from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.integrations.library_logs import silence
 from debate_core.integrations.page_blocks import put_back
 from debate_core.integrations.page_formulas import write_plainly
+from debate_core.integrations.page_headings import heading_ends, with_heading_ends
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
 from debate_core.integrations.page_pdf import find_pdf, help_characters, without_help
+from debate_core.integrations.page_places import Places
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.extraction import (
@@ -95,7 +101,7 @@ silence("trafilatura", "readability", "htmldate", "courlan")
 
 PRIMARY_NAME: Final = "trafilatura"
 FALLBACK_NAME: Final = "readability-lxml"
-HTML_RULES_VERSION: Final = "html-4"
+HTML_RULES_VERSION: Final = "html-5"
 """Bumped whenever this module changes what text a page produces with the same libraries.
 
 A recently fetched page stored under a lower number is extracted again from its stored bytes, as a new
@@ -168,7 +174,10 @@ class TrafilaturaExtractor:
             raise PaywallMarkerFound(marker)
 
         pdf = find_pdf(tree, fetched.final_url)
-        page = write_plainly(tree if pdf is None else without_help(tree))
+        places = Places(tree)
+        page = write_plainly(tree if pdf is None else without_help(tree), places)
+        if heading_ends(page):
+            page = with_heading_ends(page, places.end_of_a_heading)
         if page is not tree:
             markup = etree.tostring(page, encoding="unicode", method="html")
         paragraphs, extractor_name = _primary_paragraphs(markup, fetched.final_url), PRIMARY_NAME
@@ -177,7 +186,7 @@ class TrafilaturaExtractor:
             fallback = _fallback_paragraphs(markup, fetched.final_url)
             if _length(fallback) > _length(paragraphs):
                 paragraphs, extractor_name = fallback, FALLBACK_NAME
-        paragraphs = put_back(page, paragraphs)
+        paragraphs, removed_notes = places.settle(put_back(page, paragraphs, places))
         if pdf is not None:
             beside = _length(paragraphs) - help_characters(paragraphs)
             pdf = pdf.evolve(characters_beside_it=max(0, beside))
@@ -193,6 +202,7 @@ class TrafilaturaExtractor:
                 fallback_used=fallback_used,
                 boilerplate_ratio=max(0.0, 1 - _length(paragraphs) / visible) if visible else None,
             ),
+            removed_notes=removed_notes,
             article_pdf=pdf,
         )
 

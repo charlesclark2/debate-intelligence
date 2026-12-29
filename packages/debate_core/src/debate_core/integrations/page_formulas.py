@@ -7,6 +7,9 @@ formulas. Two uses, one reading of the page:
 * :func:`mark_page` puts a :class:`~debate_core.integrations.document_marks.Mark` in the place of each, for
   the check of a card's passage.
 
+Both do the same for the marks of the page's notes (:mod:`~debate_core.integrations.page_notes`): a note's
+mark is taken out of the page a library reads (v1-e09-t21).
+
 ## Formulas
 
 A page may hold one formula two or three times: to see, for a screen reader, and as its TeX. All of them
@@ -36,7 +39,7 @@ import re
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import partial
-from typing import Final, cast
+from typing import Final
 
 from lxml import etree
 
@@ -47,7 +50,22 @@ from debate_core.integrations.formula_text import (
     mathml_in_plain_text,
     tex_in_plain_text,
 )
-from debate_core.integrations.page_markup import HtmlElement
+from debate_core.integrations.page_markup import (
+    BLOCKS,
+    NOT_SHOWN,
+    ZERO_WIDTH,
+    HtmlElement,
+    add_before,
+    classes_of,
+    is_raised,
+    parent_of,
+    shown_pieces,
+    shown_text,
+    tag_of,
+    take_out,
+)
+from debate_core.integrations.page_notes import find_notes, is_marked_as_a_note
+from debate_core.integrations.page_places import Places
 from debate_core.integrations.raised_numbers import (
     RAISED_BEFORE,
     SLASH,
@@ -61,18 +79,7 @@ _WRITTEN: Final = "data-written-formula"
 _MARKED: Final = "data-marked-formula"
 _TYPED: Final = "data-typed-formula"
 
-_BLOCKS: Final = frozenset(
-    {
-        "address", "article", "aside", "blockquote", "body", "br", "center", "dd", "details", "dialog", "div",
-        "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6",
-        "header", "hr", "html", "li", "main", "nav", "ol", "p", "section", "table", "tbody", "td", "tfoot",
-        "th", "thead", "tr", "ul",
-    }
-)  # fmt: skip
-_NOT_SHOWN: Final = frozenset(
-    {"head", "script", "style", "noscript", "template", "textarea", "select", "title", "desc", "metadata"}
-)
-_NOT_TEX: Final = _NOT_SHOWN | {"code", "pre", "kbd", "samp", "math", "svg"}
+_NOT_TEX: Final = NOT_SHOWN | {"code", "pre", "kbd", "samp", "math", "svg"}
 _CAN_BE_HOLLOW: Final = frozenset(
     {
         "a", "abbr", "b", "bdi", "bdo", "big", "cite", "code", "del", "dfn", "em", "font", "i", "img", "ins",
@@ -90,19 +97,25 @@ class _Found:
     """Its copies on the page, side by side."""
 
 
-def write_plainly(tree: HtmlElement) -> HtmlElement:
+def write_plainly(tree: HtmlElement, places: Places) -> HtmlElement:
     """A copy of `tree` for a library to read, or `tree` itself when nothing in it changes.
 
     Every formula and power is in plain characters, in its own place, and an element that shows no words is
     gone from the middle of a sentence, which the library would end there (:func:`_drop_hollow_elements`).
+    The mark of a note is gone too, and one of `places`' characters stands where it was.
     """
     page = copy.deepcopy(tree)
     found = _find(page)
+    for one in found:  # first, so that nothing is kept apart from a mark that goes
+        if one.mark.kind is MarkKind.NOTE:
+            take_out(one.elements[0], places.of_notes(one.mark.on_page))
     for one in found:
+        if one.mark.kind is MarkKind.NOTE:
+            continue
         if one.mark.is_formula:
             _write_formula(one)
         elif one.mark.written is not None:
-            _add_before(one.elements[0], one.mark.written[0])
+            add_before(one.elements[0], one.mark.written[0])
             _keep_apart(one.elements[-1], one.mark.written)
     return page if _drop_hollow_elements(page) or found else tree
 
@@ -130,7 +143,14 @@ def _find(tree: HtmlElement) -> list[_Found]:
     _wrap_typed_tex(tree)
     formulas = list(_formulas(tree))
     inside = {element for one in formulas for element in one.elements}
-    return [*formulas, *_raised_numbers(tree, inside)]
+    raised = list(_raised_numbers(tree, inside))
+    return [*formulas, *raised, *_notes(tree, inside)]
+
+
+def _notes(tree: HtmlElement, formulas: set[HtmlElement]) -> Iterator[_Found]:
+    for element in find_notes(tree, formulas):
+        said = shown_text(element)
+        yield _Found(Mark(MarkKind.NOTE, "", (), len(said), also=(said,), on_page=said), (element,))
 
 
 # --------------------------------------------------------------------------------------------
@@ -138,73 +158,12 @@ def _find(tree: HtmlElement) -> list[_Found]:
 # --------------------------------------------------------------------------------------------
 
 
-def _tag(element: HtmlElement) -> str | None:
-    tag = cast(object, element.tag)  # a comment's tag is a function; the stubs say str
-    return tag.rpartition("}")[2].lower() if isinstance(tag, str) else None
-
-
-def _classes(element: HtmlElement) -> set[str]:
-    return set((element.get("class") or "").split())
-
-
-_ZERO_WIDTH: Final = re.compile("[\u200b\u2060\ufeff\u00ad]")
-
-
-def _shown_pieces(element: HtmlElement, *, spoken: bool = False) -> Iterator[str]:
-    """An element's text, piece by piece; `spoken` leaves out what a page hides from a screen reader."""
-    if _tag(element) is None or _tag(element) in _NOT_SHOWN:
-        return
-    if spoken and element.get("aria-hidden") == "true":
-        return
-    yield _ZERO_WIDTH.sub("", element.text or "")
-    for child in element:
-        yield from _shown_pieces(child, spoken=spoken)
-        yield _ZERO_WIDTH.sub("", child.tail or "")
-
-
-def _shown_text(element: HtmlElement) -> str:
-    """An element's words, without the space around them."""
-    return "".join(_shown_pieces(element)).strip()
-
-
-def _says_only(element: HtmlElement, text: str) -> bool:
-    """Whether an element says `text` and nothing more, but for brackets around it."""
-    said = ""
-    for piece in _shown_pieces(element):  # no further than it takes: it may be the whole article
-        said += piece
-        if len(said.strip("[]() \n\t")) > len(text):
-            return False
-    return said.strip("[]() \n\t") == text.strip("[]() \n\t")
-
-
-def _parent(element: HtmlElement) -> HtmlElement:
-    parent = element.getparent()
-    assert parent is not None, "what is inside a sentence is inside an element"
-    return parent
-
-
-def _add_before(element: HtmlElement, text: str) -> None:
-    previous = element.getprevious()
-    if previous is not None:
-        previous.tail = (previous.tail or "") + text
-    else:
-        parent = _parent(element)
-        parent.text = (parent.text or "") + text
-
-
-def _remove(element: HtmlElement, instead: str = "") -> None:
-    """Take an element out and leave the text after it."""
-    _add_before(element, instead + (element.tail or ""))
-    element.tail = None
-    _parent(element).remove(element)
-
-
 def _replace(elements: Sequence[HtmlElement], instead: HtmlElement) -> None:
     elements[0].addprevious(instead)
     instead.tail = elements[-1].tail
     for element in elements:
         element.tail = None
-        _parent(element).remove(element)
+        parent_of(element).remove(element)
 
 
 def _write_formula(one: _Found) -> None:
@@ -216,7 +175,7 @@ def _write_formula(one: _Found) -> None:
     span.text = text
     _replace(one.elements, span)
     if text is None:
-        _remove(span)
+        take_out(span)
     else:
         _keep_apart(span, text)
 
@@ -234,17 +193,17 @@ def _keep_apart(element: HtmlElement, written: str) -> None:
 def _character_after(element: HtmlElement) -> str:
     """The first character shown after an element, in the same block; empty when there is none."""
     while True:
-        text = _ZERO_WIDTH.sub("", element.tail or "")
+        text = ZERO_WIDTH.sub("", element.tail or "")
         if text:
             return text[0]
         following = element.getnext()
         if following is None:
             following = element.getparent()
-            if following is None or _tag(following) in _BLOCKS:
+            if following is None or tag_of(following) in BLOCKS:
                 return ""
-        elif _tag(following) in _BLOCKS:
+        elif tag_of(following) in BLOCKS:
             return ""
-        elif text := next(filter(None, _shown_pieces(following)), ""):
+        elif text := next(filter(None, shown_pieces(following)), ""):
             return text[0]
         element = following
 
@@ -257,14 +216,14 @@ def _drop_hollow_elements(page: HtmlElement) -> bool:
     elements = list(page.iter())
     hollow: set[HtmlElement] = set()
     for element in reversed(elements):  # a child before its parent
-        if _tag(element) == "svg":
-            is_hollow = not _shown_text(element)
+        if tag_of(element) == "svg":
+            is_hollow = not shown_text(element)
         else:
             is_hollow = (
-                _tag(element) in _CAN_BE_HOLLOW
+                tag_of(element) in _CAN_BE_HOLLOW
                 and not (element.text or "").strip()
                 and all(
-                    (child in hollow or _tag(child) is None) and not (child.tail or "").strip()
+                    (child in hollow or tag_of(child) is None) and not (child.tail or "").strip()
                     for child in element
                 )
             )
@@ -272,9 +231,9 @@ def _drop_hollow_elements(page: HtmlElement) -> bool:
             hollow.add(element)
     dropped = False
     for element in reversed(elements):  # the last of two in a row gives the first its text, and then goes it
-        if element in hollow and (element.tail or "").strip() and _parent(element) not in hollow:
+        if element in hollow and (element.tail or "").strip() and parent_of(element) not in hollow:
             has_space = any(str(piece).isspace() for piece in element.itertext())
-            _remove(element, " " if has_space else "")
+            take_out(element, " " if has_space else "")
             dropped = True
     return dropped
 
@@ -313,10 +272,10 @@ def _wrap_typed_tex(tree: HtmlElement) -> None:
     """Put each formula typed into the page's text in an element of its own."""
 
     def visit(element: HtmlElement) -> None:
-        if _tag(element) in _NOT_TEX:
+        if tag_of(element) in _NOT_TEX:
             return
         children = list(element)
-        if _tag(element) is not None:
+        if tag_of(element) is not None:
             if element.text and _TYPED_TEX.search(element.text):
                 text, element.text = element.text, None
                 element.text, wrapped = _wrapped(text)
@@ -349,20 +308,20 @@ def _formulas(element: HtmlElement) -> Iterator[_Found]:
     """The formulas in an element, each found at the outermost element that is one."""
     taken: set[HtmlElement] = set()
     for child in element:
-        if child in taken or _tag(child) is None:
+        if child in taken or tag_of(child) is None:
             continue
         elements = _copies_of_one_formula(child)
         mark = _formula(elements) if elements else None
         if mark is not None:
             taken.update(elements)
             yield _Found(mark, elements)
-        elif _tag(child) not in _NOT_SHOWN:
+        elif tag_of(child) not in NOT_SHOWN:
             yield from _formulas(child)
 
 
 def _copies_of_one_formula(element: HtmlElement) -> tuple[HtmlElement, ...]:
     """The element, with what stands beside it for the same formula; empty for one that is no formula."""
-    tag, classes = _tag(element), _classes(element)
+    tag, classes = tag_of(element), classes_of(element)
     if (
         tag in {"math", "mjx-container"}
         or classes & {"katex", _WIKI}
@@ -388,15 +347,15 @@ def _copies_of_one_formula(element: HtmlElement) -> tuple[HtmlElement, ...]:
 
 def _rank_in_mathjax(element: HtmlElement) -> int | None:
     """MathJax 2 writes a formula as a preview, then its drawing, then its script."""
-    if _MATHJAX_PREVIEW in _classes(element):
+    if _MATHJAX_PREVIEW in classes_of(element):
         return 0
-    if _classes(element) & _MATHJAX:
+    if classes_of(element) & _MATHJAX:
         return 1
-    return 2 if _tag(element) == "script" and _MATH_SCRIPT.match(element.get("type") or "") else None
+    return 2 if tag_of(element) == "script" and _MATH_SCRIPT.match(element.get("type") or "") else None
 
 
 def _is_a_formulas_image(image: HtmlElement) -> bool:
-    if _classes(image) & _IMAGE_CLASSES or _IMAGE_SOURCE.search(image.get("src") or ""):
+    if classes_of(image) & _IMAGE_CLASSES or _IMAGE_SOURCE.search(image.get("src") or ""):
         return True
     alt = image.get("alt") or ""
     return _FORMULA_SIGN.search(alt) is not None and _said(partial(label_in_plain_text, alt)) is not None
@@ -406,9 +365,9 @@ def _is_text_in_a_formulas_role(element: HtmlElement) -> bool:
     """Whether a formula's role is all that makes an element one, and it holds text a page shows and says."""
     return (
         element.get("role") == "math"
-        and _tag(element) not in {"math", "mjx-container", "svg", "img"}
-        and not _classes(element) & {"katex", _WIKI, _MATHJAX_PREVIEW, *_MATHJAX}
-        and any(any(map(str.isalnum, piece)) for piece in _shown_pieces(element, spoken=True))
+        and tag_of(element) not in {"math", "mjx-container", "svg", "img"}
+        and not classes_of(element) & {"katex", _WIKI, _MATHJAX_PREVIEW, *_MATHJAX}
+        and any(any(map(str.isalnum, piece)) for piece in shown_pieces(element, spoken=True))
     )
 
 
@@ -425,7 +384,7 @@ def _formula(copies: Sequence[HtmlElement]) -> Mark | None:
     tex: list[str] = []
     labels: list[str] = []
     for element in (inside for one in copies for inside in one.iter()):
-        tag = _tag(element)
+        tag = tag_of(element)
         if tag is None:
             continue
         script = _MATH_SCRIPT.match(element.get("type") or "") if tag == "script" else None
@@ -472,18 +431,7 @@ def _parsed_mathml(markup: str) -> list[HtmlElement]:
 # Raised numbers
 # --------------------------------------------------------------------------------------------
 
-_RAISED_STYLE: Final = re.compile(r"vertical-align:\s*super", re.IGNORECASE)
 _LOWERED_STYLE: Final = re.compile(r"vertical-align:\s*sub(?!\w)", re.IGNORECASE)
-_A_NOTES_NAME: Final = re.compile(
-    r"foot-?note|end-?note|note-?ref|fn-?ref|ftn|edn|ltx_note|cite|citation|tooltip|popover|"
-    r"(?:^|[\s_-])(?:fn|refs?|references?|notes?)(?:$|[\s_:\d-])",
-    re.IGNORECASE,
-)
-_A_NOTES_ATTRIBUTE: Final = re.compile(
-    r"note|^(?:onclick|title|aria-describedby)$|"
-    r"^data-(?:[a-z]+-)*(?:fn|refs?|refid|reference|cite|citation|tooltip)(?:-|$)"
-)
-"""What a page gives a number that opens or explains a note. No page gives a power one."""
 _FORMULA_BEFORE: Final = "\ufffb"
 _A_RAISED_NUMBER_AND_A_SLASH: Final = re.compile(rf"{RAISED_BEFORE}\s*[{SLASH}]\s*\Z")
 _LONGEST_LINE: Final = 300
@@ -519,20 +467,20 @@ class _Lines:
         self.raised: list[_Raised] = []
 
     def walk(self, element: HtmlElement) -> None:
-        tag = _tag(element)
-        if tag is None or tag in _NOT_SHOWN:
+        tag = tag_of(element)
+        if tag is None or tag in NOT_SHOWN:
             return
         if element in self._formulas:
             self._line += _FORMULA_BEFORE
             return
-        if _is_raised(element, tag):
+        if is_raised(element):
             self._add(element)
             return
-        if _is_lowered(element, tag) and _A_RAISED_NUMBER_AND_A_SLASH.search(_ZERO_WIDTH.sub("", self._line)):
+        if _is_lowered(element, tag) and _A_RAISED_NUMBER_AND_A_SLASH.search(ZERO_WIDTH.sub("", self._line)):
             top = self.raised[-1]
-            if top.text.isdecimal() and _shown_text(element).isdecimal():
+            if top.text.isdecimal() and shown_text(element).isdecimal():
                 top.lowered = element
-        is_block = tag in _BLOCKS
+        is_block = tag in BLOCKS
         if is_block:
             self._line = ""
         self._line += element.text or ""
@@ -543,10 +491,10 @@ class _Lines:
             self._line = ""
 
     def _add(self, element: HtmlElement) -> None:
-        text = _shown_text(element)
+        text = shown_text(element)
         if not text:
             return
-        line = _ZERO_WIDTH.sub("", self._line)
+        line = ZERO_WIDTH.sub("", self._line)
         before = self.raised[-1] if self.raised and line.endswith(RAISED_BEFORE) else None
         if before is not None and before.text in {"-", "+", "\u2212", "\u2013"} and _touch(before, element):
             before.elements.append(element)  # a page may raise a sign and its number one by one
@@ -557,7 +505,7 @@ class _Lines:
                     [element],
                     text,
                     line,
-                    is_marked=_is_marked_as_a_note(element, text),
+                    is_marked=is_marked_as_a_note(element, text),
                     is_in_a_formula=any(above.get("role") == "math" for above in element.iterancestors()),
                 )
             )
@@ -568,35 +516,11 @@ def _touch(before: _Raised, element: HtmlElement) -> bool:
     return before.elements[-1].getnext() is element and not before.elements[-1].tail
 
 
-def _is_raised(element: HtmlElement, tag: str) -> bool:
-    return (
-        tag == "sup"
-        or "superscript" in _classes(element)
-        or _RAISED_STYLE.search(element.get("style") or "") is not None
-    )
-
-
 def _is_lowered(element: HtmlElement, tag: str) -> bool:
     return (
         tag == "sub"
-        or "subscript" in _classes(element)
+        or "subscript" in classes_of(element)
         or _LOWERED_STYLE.search(element.get("style") or "") is not None
-    )
-
-
-def _is_marked_as_a_note(element: HtmlElement, text: str) -> bool:
-    around: list[HtmlElement] = []
-    for above in element.iterancestors():
-        if _tag(above) in _BLOCKS or not _says_only(above, text):
-            break  # a link around the whole sum marks no note
-        around.append(above)
-    return any(
-        _tag(one) in {"a", "button"}
-        or one.get("role") in {"doc-noteref", "doc-footnote", "doc-endnote"}
-        or _A_NOTES_NAME.search(f"{one.get('class') or ''} {one.get('id') or ''}") is not None
-        or any(_A_NOTES_ATTRIBUTE.search(str(name)) for name in one.attrib)
-        for one in (*element.iter(), *around)
-        if _tag(one) is not None
     )
 
 
@@ -614,10 +538,10 @@ def _read(raised: Sequence[_Raised]) -> Iterator[_Found]:
 
 def _the_rest_of_a_mixed_number(top: _Raised, bottom: HtmlElement) -> _Found:
     """The "3/4" of a "5 3/4" a page shows as 5, a raised 3, a slash and a lowered 4, all in one element."""
-    said = f"{top.text}/{_shown_text(bottom)}"
+    said = f"{top.text}/{shown_text(bottom)}"
     raised = top.elements[0]
     _blank_between(raised, bottom)
-    _remove(bottom)
+    take_out(bottom)
     for child in list(raised):
         raised.remove(child)
     raised.text = said
@@ -632,7 +556,7 @@ def _blank_between(first: HtmlElement, last: HtmlElement) -> None:
         element.tail = None
         following = element.getnext()
         if following is None:
-            element = _parent(element)
+            element = parent_of(element)
             continue
         while following is not last and last in following.iterdescendants():
             following.text = None

@@ -16,11 +16,13 @@ __all__ = ["Mark", "MarkKind"]
 class MarkKind(Enum):
     FORMULA = auto()
     RAISED_NUMBER = auto()
+    NOTE = auto()
+    """What leads to a note, "157" or "[7, 9]" (v1-e09-t21). A text may have it or not."""
 
 
 @dataclass(frozen=True, slots=True)
 class Mark:
-    """One formula or raised number of a page."""
+    """One formula or raised number of a page, or the mark of a note."""
 
     kind: MarkKind
     written: str | None = field(repr=False)

@@ -51,6 +51,37 @@ spec:
     **Golden set version 2 keeps its snapshots** while v1-e09-t48 and v1-e09-t49 score on it. The
     golden articles are measured under the new extractor beside the set, and their snapshots are
     re-derived in its next version (v1-e09-t39).
+    (PM amendment 2026-12-28.) **The first part is built alone, and the task closes as partial.** It
+    is "Footnote marks in web articles" and ac4, under ac1's and ac3's rules. It does not touch
+    fast, favor_precision, the 250-character fallback or navigation paragraphs, and does not
+    measure ac2.
+    **What comes out.** A footnote's mark comes out only when the page itself shows it is a link to
+    a note: its text is only a number, a letter, a symbol such as * or a label such as "Footnote
+    105", with or without brackets, and it links to a note on the same page, or the page's markup
+    names it as a note reference. What tells a note from a power is in one place, not two.
+    **What stays.** A raised number with no link and nothing that names it a note, a power, an
+    ordinal, a year or a page number that is a link, a citation in words such as "(Quell 2020)",
+    and any number the author wrote. When it is unclear, it stays, and the unclear ones on the
+    stored pages are counted for the PM.
+    **The words around it** are as a reader would see them: "by law.157 The next" becomes "by law.
+    The next". No other character moves. What came out is recorded by kind, count and place, as
+    v1-e09-t44 and v1-e09-t75 record theirs, and the missing-text check does not report it as lost
+    article text. The page's own list of notes is not touched here.
+    **A heading stands on its own line.** A bold line that ends in a line break and stands before a
+    sentence in the same paragraph is a heading only if the whole line is bold and it is not a
+    sentence. When unclear, it is left and counted.
+    (PM amendment 2026-12-29, from the review of the first part.) **A plain number that is a word
+    of its sentence stays**, whether a link or a class names it a note: "killed 157 people". Plain
+    is not raised, not in brackets and not a label. It comes out only when it touches the word, the
+    full stop, the comma or the closing quotation mark before it, or stands between the end of one
+    sentence and the start of the next.
+    (PM rulings 2026-12-29, for the rest of this task.) **1. Raised numbers with no link** come out
+    only where they rise in order from 1 and the page ends in a numbered list that has a note for
+    each. **2. A link to a note the page does not have:** only a raised or bracketed mark whose
+    address names a note comes out. This may change v1-e09-t75's cases for this shape, and the
+    report lists each one it changes. **3. A note's whole text in the sentence:** the number and
+    the text both stay. No text inside a card is left out, and here the page shows the reader that
+    text. The cards with one stay named on the coach's list.
   priority: 2
   constraints:
     packages:
@@ -61,6 +92,10 @@ spec:
       - tests/evals
       - docs/data
       - docs/adr
+      # PM amendment, 2026-12-28, for the first part only: the missing-text check, and the coach's list.
+      - debate_core.retrieval
+      - scripts/list_cards_missing_text.py
+      - tests/scripts
     forbidden:
       - A live request in a test
       - A stored snapshot changed in place
@@ -99,7 +134,7 @@ spec:
         are out of the text and recorded, a number in the author's own sentence stays, and a
         heading never runs into the next sentence, by tests shown failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

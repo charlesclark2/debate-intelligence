@@ -6,29 +6,172 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t01-a-test-set-of-real-finds` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built as ruled, and stopped before anything is recorded <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-This session stops at a proposal, as the spec asks. No code was written, and nothing was searched, recorded or
-sent to a model. I measured on searches already saved on this Mac, read only, and give counts and ids alone.
+The test set is built as the PM ruled on 2026-12-29, and **nothing has been recorded**. No search, request or
+model call was made. I did not open the coach's sentences. The Goal stays `InProgress`.
 
-**What I propose:**
-- One script reads and searches the 20 sentences as `find` does, without cutting, and saves everything the
-  sources answered. It takes about 10 to 15 minutes and at most $0.25.
-- The coach grades about 430 rows on a local page, about 85 minutes in two rounds. The first round, about an
-  hour, is enough for nDCG@10.
-- The split rule and its order are written below, before the doubtful numbers are known to me.
+**What there is now:**
+- **A recorder** that reads and searches each sentence as `find` does, and stops before any page is opened.
+- **A grading page** that opens from the disk, works by keyboard alone and keeps every key press.
+- **The rest of the chain:** the split, the pool, the grades' import, the score and the private-words check.
+- **A made-up page** for the coach to try first: `~/.debate-intelligence/find-test-set-try-out/grading-page.html`.
 
-**Look at these four first:**
-1. **`find` can't search a PF sentence today.** It needs a topic, and no PF topic exists
-   ([question 2](#questions-for-the-pm)).
-2. **Every one of the five finds saved on this Mac was incomplete.** Semantic Scholar failed 12 of 20 calls and
-   Crossref 11 of 20. I propose asking the failed calls again ([the search](#2-the-search)).
-3. **The set can show a difference of about 0.12 in nDCG@10, not 0.05.** v1-e43-t06's rule of +0.05 would pass
-   a ranking that is no better about 1 time in 6 ([the score](#5-the-score)).
-4. **One extra question per sentence now, the card's type, saves v1-e43-t09 a sitting of its own.** That task's
-   target of 17 of 20 also looks out of reach on PF ([the later tasks](#6-the-later-tasks)).
+**No package's source changed**, so a live search or a find can't behave differently.
+
+**What happens next:**
+1. The operator runs [block 1](#block-1-take-the-sentences-in), and I commit the `split.json` it writes.
+2. The PM reads [block 3](#block-3-record), the only one that costs money. The coach runs it after that.
+3. The coach grades. The baseline comes last.
+
+**For the PM to know:**
+- **The page is not tested in Safari.** This Mac has Playwright's Chromium only. The coach's try of the made-up
+  page is the Safari check: grade three rows, close the window, open it again.
+- **The recording may take 45 minutes, not 15.** A source that failed three times is left alone for a minute
+  before it is asked again, and Crossref and Semantic Scholar failed more than half their calls in the saved finds.
+- **About 440 rows are likely with 20 sentences,** close to the limit of 450, so round two may lose a few rows.
+
+## What the ruling changed
+
+| Ruling | How it is met |
+|---|---|
+| LD and Policy alone, three held out from each, 20 sentences or 15 | One rule gives both of the PM's lists. A test holds each list |
+| The digests and the random value come from the first block | Block 1 writes them. `split.json` can't be written before it, so it is not committed yet |
+| Nothing is searched before the split is committed | The recorder reads `split.json` from the last commit. It refuses a missing or changed one, and any sentence whose digest differs, by number |
+| Failed calls: up to three more tries, spaced, waiting as asked up to a minute | At least 5, 15 and 30 seconds apart. OpenAlex and the feeds are asked again in one call, as the search asked them |
+| Two rounds, never above 450 rows | Cut from rank 20 upwards when the pool is made. The page does the same when a doubtful sentence's other rows open |
+| The question, the four lines and the card types | Word for word, held by a test. The type names are the students' form's own |
+| Recall flatters today's ranking | Printed with every score, and in [the set's page](../data/find-test-set.md) |
+| Added rows | `build-page --add <file>` makes a page of the added rows nobody has graded |
+| The second copy | Made and checked by every import, which says so |
+| **A.** Nothing changes a live search or a find | No file under `packages/*/src` changed. A test pins the calls `find` and `search --auto-cut` make, and holds the recorder to a find's |
+| **B.** The page: no network, keyboard, nothing lost | Tested in Chromium, offline, by key presses alone, with the browser closed in the middle |
+| **C.** No private word printed | Every command ends through one place that prints an unexpected error's type and line, never its message, and turns logs off. The private-words check reads files, commits and commit messages |
+
+**The recorder keeps its searches out of the dev store.** `find` stores each search there. The recorder uses a
+throwaway database in the private folder instead, so running it from this branch can't upgrade the store the
+installed build uses. As with any find, the feeds' and Google News's answers go into the dev folder's own cache.
+
+**The set's size and what it can show, for LD and Policy:**
+
+| | 20 sentences | 15 sentences |
+|---|---|---|
+| Tuning sentences likely to be scored | 11 | 6 |
+| Smallest nDCG@10 difference tuning can show | 0.11 | 0.18 |
+| Rows in round one, estimated | 312 | 227 |
+| Rows in both rounds, estimated | 443 | 317 |
+| The coach's time at 12 seconds a row | 62 min, then 27 more | 45 min, then 18 more |
+
+With 15 sentences the set is weak: v1-e43-t06's rule of +0.10 would be well under what 6 sentences can show.
+**I recommend 20.**
+
+## The operator's blocks
+
+One at a time, in this order. Each is safe to paste again. Only block 3 costs anything.
+
+### Block 1: take the sentences in
+
+It copies the sentences into the private folder, makes the random value once, and writes `split.json` here.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t01-a-test-set-of-real-finds && .venv/bin/python scripts/find_test_set.py take-sentences
+```
+
+- **Time and cost:** seconds, $0.
+- **Last line on success:** `TAKEN IN: tests/evals/find_set/split.json is written and waits for its commit`
+- **A stop leaves** either the old files or the new ones, each whole. Paste it again.
+- **Then** tell this session, which commits `split.json`.
+
+### Block 2: check the sources
+
+It names the sources each topic will ask, and refuses if a key or the CRS catalog is missing. It asks nobody.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t01-a-test-set-of-real-finds && .venv/bin/python scripts/record_find_searches.py --check
+```
+
+- **Time and cost:** seconds, $0.
+- **Last line on success:** `CHECKED: nobody was asked anything`. Before it: seven sources for each topic, and `0 of 20 sentences saved`.
+- **A stop leaves** nothing.
+
+### Block 3: record
+
+**Not to be run before the PM has read it.** It checks as block 2 does, logs in to Bedrock if needed, then
+reads and searches every sentence not saved yet.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t01-a-test-set-of-real-finds && .venv/bin/python scripts/record_find_searches.py --check && { aws sts get-caller-identity --profile debate-dev-bedrock > /dev/null 2>&1 || aws sso login --profile debate-dev-bedrock; } && .venv/bin/python scripts/record_find_searches.py --max-cost 0.25
+```
+
+- **Time:** 15 to 45 minutes. If the sources keep refusing it can pass an hour; Ctrl-C is safe.
+- **Most it can cost:** $0.25 for the whole set, every earlier paste counted. About $0.07 is likely.
+- **Last line on success:** `RECORDED: every sentence is saved`
+- **If the last line is `NOT DONE`,** a sentence got no answer from OpenAlex. Paste the block again.
+- **It refuses:** a Wednesday in Chicago (checked again before each sentence), any `DEBATE_` variable, a split
+  that is not committed or was changed, a sentence that is not the committed one, a missing key, a second copy
+  of itself, a limit above $0.25, and any search once the grading page is built.
+- **A stop leaves** every sentence reported saved, whole. The one under way is searched again next time. Its
+  reading is kept, so it is not paid for twice.
+
+**How the $0.25 holds.** Before a sentence's first call, the run's id is written in the private folder. What
+those runs have cost is then read from the usage log. Each new call gets only what is left of the $0.25, and the
+budget guard refuses a call whose most possible cost is above that.
+
+### Block 4: build the page
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t01-a-test-set-of-real-finds && .venv/bin/python scripts/find_test_set.py build-page && open ~/.debate-intelligence/find-test-set/grading-page.html
+```
+
+- **Time and cost:** seconds, $0.
+- **Last line on success:** it starts with `BUILT:`, and the page opens. The line above it counts the rows.
+- **A stop leaves** no page or a whole one. The same page is built each time, so a sitting is not lost.
+- **For the coach:** use the same browser for every sitting. Press S at the end of each one to save a file.
+
+### Block 5: bring the grades in
+
+It takes the newest `find-grades-` file in Downloads, then makes the second copy in
+`~/Documents/debate/find-test-set/copy/`.
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t01-a-test-set-of-real-finds && .venv/bin/python scripts/find_test_set.py import-grades
+```
+
+- **Time and cost:** seconds, $0.
+- **Last line on success:** `IMPORTED: the grades are kept`. The line above it says the second copy was made.
+- **A stop leaves** the earlier grades whole. Pasted again, the same file adds no second version.
+
+### Block 6: score the tuning part twice, and look for private words
+
+```bash
+cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t01-a-test-set-of-real-finds && .venv/bin/python scripts/find_test_set.py score > ~/.debate-intelligence/find-test-set/score-1.txt && .venv/bin/python scripts/find_test_set.py score > ~/.debate-intelligence/find-test-set/score-2.txt && cmp ~/.debate-intelligence/find-test-set/score-1.txt ~/.debate-intelligence/find-test-set/score-2.txt && cat ~/.debate-intelligence/find-test-set/score-2.txt && .venv/bin/python scripts/find_test_set.py check-private-words
+```
+
+- **Time and cost:** under a minute, $0.
+- **Last line on success:** `CLEAN: 0 private words in the branch`. The figures print only if both runs agree.
+- **A stop leaves** the grades as they were.
+- **After it,** the PM's word is needed once more: `score --write` and `score --held-out --write` make the
+  baseline, and the held-out part is read there for the first time.
+
+**Rehearsed offline.** I ran all six blocks as written, in a scratch home folder with invented sentences and
+made-up sources, with network connections blocked:
+- **Blocks 1 to 5 pasted twice** gave the same result both times, and block 3 no second charge.
+- **Block 3 ran in full** for 20 invented sentences. In the pass over all six blocks it had one left to search.
+- **Each refusal of block 3 that I tried held:** no sentences yet, a split not committed, a missing key, a
+  `DEBATE_` variable, a limit of $0.26, a second copy, and a page already built. Tests cover the Wednesday, a
+  changed sentence and money already spent.
+- **Ctrl-C in the middle** kept the first sentence whole, and the next paste went on from there.
+- **Block 6 stopped at first,** correctly: the invented words are in this branch's test helper. With other
+  invented words it ended `CLEAN: 0 private words in the branch`.
+
+The `aws` and `open` commands were stand-ins, so the Bedrock login is not rehearsed.
+
+## The proposal, as accepted
+
+**This part is kept as the PM accepted it at `306fa82`.** Where it differs from the ruling (PF, two held out from
+each event, the counts of rows), the sections above hold.
 
 ## What I measured on
 
@@ -330,67 +473,92 @@ are free.
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-test-set-of-real-finds`: Find test set | Not started | The proposal is above. The node's tests come after the ruling |
+| `a-test-set-of-real-finds`: Find test set | Built, not finished | Its command passes. The recording, the grading and the baseline are still to come |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal gives how the sentences are shared out, how results are pooled, the grading page, the split and the storage, and the PM rules before any code | NOT RUN | The proposal is written and no code is. The PM's ruling is still to come |
-| ac2: the coach has written and graded the set, and the split was committed before any score was read (coach, operator) | NOT RUN | The sentences are written and approved. The split waits for the doubtful numbers, and the grading for the page |
-| ac3: the replay runs with no network, gives the same figures twice, and its baseline is in docs/data by event, tuning and held-out apart | NOT RUN | After the grading |
-| ac4: no sentence, title, link, snippet or grade tied to an article is in the repository, by test | NOT RUN | The tests are proposed in section 7. This report holds none of them |
-| Node: `uv run pytest tests/evals -k find` | NOT RUN | No test is written before the ruling |
+| ac1: the proposal gives how the sentences are shared out, how results are pooled, the grading page, the split and the storage, and the PM rules before any code | PASS | The proposal was committed at `306fa82` with no code. The PM ruled on 2026-12-29, and the first code commit, `16d8f50`, came after |
+| ac2: the coach has written and graded the set, and the split was committed before any score was read (coach, operator) | NOT RUN | Needs blocks 1 to 5 and the coach's grading. The recorder refuses to search before the split is committed |
+| ac3: the replay runs with no network, gives the same figures twice, and its baseline is in docs/data by event, tuning and held-out apart | NOT RUN | Needs the grades. On invented data the replay gives the same figures twice with no network, by test. [The set's page](../data/find-test-set.md) says there are no scores yet |
+| ac4: no sentence, title, link, snippet or grade tied to an article is in the repository, by test | NOT RUN | The test exists and passes: only the named files may be in the set's folder, and `split.json` may hold only numbers, digests and the like. But the real `split.json` and the baseline aren't here yet, and block 6 has to run on the real words |
+| Node: `uv run pytest tests/evals -k find` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals -k find -q` → `16 passed in 3.35s` |
 
 ## Files changed
 
-- `docs/session-reports/v1-e43-t01-a-test-set-of-real-finds.md`: this report. Nothing else changed.
+- **The set's code,** `tests/evals/find_set/`: the split, the recorder, the pool, the page, the grades, the score,
+  the private folder, the private-words check and the invented set the tests use.
+- **The commands,** `scripts/record_find_searches.py` and `scripts/find_test_set.py`.
+- **Tests:** two files in `tests/evals/find_set/`, and one each in `tests/scripts/`, `packages/debate_cli/tests/`
+  and `packages/debate_api/tests/browser/`.
+- **Documents:** [`docs/data/find-test-set.md`](../data/find-test-set.md) and this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 30 (27 fast, 3 in a browser) | 0 | 16 s for all 30, about 5 s of it the fast ones |
+
+**Why more than 25 tests.** Three things can't be repaired afterwards: a private word in a public repository, money
+spent twice, and an hour of the coach's grades. Most of the tests guard those. One test I had written, for damaged
+private files, was removed as a repeat.
+
+**Shown failing first.** Against a skeleton that refuses nothing, 26 of the 31 fast tests of that moment failed, and
+all 3 browser tests. Of the 5 that passed, 4 were cases of the removed test. The fifth, on which files may be
+committed, plants its own break.
+
+**Planted faults.** 20 faults were put in one at a time, and 18 were caught. The other two were a changed grade not
+kept in the page's list, and card types that are not the form's. I made the tests stricter, and both are now caught.
 
 ## Checks
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 50 test files, `1593 passed in 192.45s`; no slow test among them. Run on the committed proposal; only this report's wording changed after it |
-| `scripts/validate_specs.py` | `OK: 903 files, 43 epics, 836 tasks, 24 releases` |
-| `scripts/check_command_blocks.py --base origin/dev` | OK, this report included |
-| `scripts/check_links.py` | `OK: 5567 relative links and anchors in 993 Markdown files` |
-| `ruff format --check .`, `ruff check .`, `lint-imports` | all pass; `Contracts: 24 kept, 0 broken` |
-| `pyright` | Not run: no Python file changed |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 71 test files, `2411 passed in 145.13s`, then the slow tests, `3 passed in 16.43s`. Run on `52d1c9b`; only this report changed after it |
+| `ruff format --check .`, `ruff check .` | pass |
+| `pyright`, the whole project and then the new files | 0 errors |
+| `lint-imports` | `24 kept, 0 broken` |
+| `scripts/check_thin_handlers.py` | OK, 98 handlers |
+| `scripts/validate_specs.py` | `OK: 904 files, 43 epics, 837 tasks, 24 releases` |
+| `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | OK, this report included |
+| `scripts/docs_index.py --check-descriptions` | OK, all 99 documents |
 
-Left to the pull request's `ci`: whatever the affected run leaves out by design, `tests/smoke` and the command
-line's `bucket_mode` tests.
+**Left to the pull request's `ci`:** one file of 4 tests, among `tests/smoke` and the command line's `bucket_mode`
+tests.
 
 ## Deviations from the spec
 
-None. Two things in the specs don't match what I found, and both are questions above: PF has no topic, and 14
-tuning sentences leave about 10 that can be scored.
+- **This branch's copy of the spec still names PF.** The PM amended it on dev on 2026-12-29 (#1298), after my merge
+  of dev. The code follows the ruling, and the branch gets the new text at its next sync.
+- **Two test files are outside the task's listed packages.** The recorder's test is in `packages/debate_cli/tests`,
+  because it compares the recorder's calls with those of `find`. The page's test is in
+  `packages/debate_api/tests/browser`, the one folder for which CI installs a browser.
+- **`split.json` is not committed yet.** It can only come from block 1, as ruled.
 
 ## Decisions and assumptions
 
-- **Five finds stand for 20 sentences** in every estimate of rows, failures and time.
-- **About 5 sentences are doubtful,** as the spec says. The real numbers come with the ruling.
-- **I read the private store and nothing else private.** It was opened read only, and its size and times are the
-  same as before. I did not open the coach's sentences or a golden card folder. From the November label sheets I
-  read only the files' dates.
-- **The measuring scripts are not committed.** They are in this session's scratch folder.
+- **Only a sentence with an answer from OpenAlex counts as saved.** Any other source may still be missing after its
+  three tries. The recorder says which, and the search is kept.
+- **The recorder stops before cutting,** so no page is opened and no card is made.
+- **The estimates of rows and time still rest on five saved finds,** none of them the coach's sentences.
+- **I did not open the coach's sentences, a held-out card or a golden folder's INDEX.md.** The real private folder
+  doesn't exist yet. The one thing I made outside the repository, apart from scratch files, is the made-up page.
 
 ## Operator follow-ups
 
-None now. The blocks come after the ruling ([section 8](#8-the-operators-blocks-and-the-money)).
+1. Try the made-up page in Safari and in Chrome.
+2. Run [block 1](#block-1-take-the-sentences-in), once the private file holds the sentences the coach has approved.
+3. Wait for this session's commit of `split.json`, then run [block 2](#block-2-check-the-sources).
+4. Run [block 3](#block-3-record) after the PM has read it, and not on a Wednesday.
+5. Then blocks 4 to 6, with the grading between 4 and 5.
+
+**All the sentences should be in the file before the recording.** Until then block 1 can be pasted again with a new
+file, and I commit the new `split.json`. Once one search is saved, block 1 refuses any other sentences.
 
 ## Follow-up work
 
-- **A PF topic for `find` and the web's form** ([question 2](#questions-for-the-pm)): a small task in the
-  taxonomy, before v1-e43-t02's run.
-- **Semantic Scholar and Crossref fail more than half their calls in a find.** That is a fault in the live
-  search and outside this task. The PM decides whether it gets one of its own.
-- **v1-e43-t06's rule and v1-e43-t09's target,** as in questions 8 and 9.
+None new. The two failing sources have their own task on dev now, v1-e43-t12, and v1-e43-t06's bar is +0.10 there.
 
 ## PM review
 

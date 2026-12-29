@@ -204,6 +204,14 @@ def test_small_text_far_under_the_last_note_or_a_caption_stays(over: list[Text],
     assert "Ridge Survey" not in text and "Figure 3" not in text
 
 
+def test_a_note_far_under_the_one_before_comes_out_and_a_numbered_line_no_mark_names_stays() -> None:
+    noted: Text = ("The herd grew", mark("1"), " that year, and then it fell", mark("2"), " again.")
+    notes = [*set_down(["1. Ridge Survey."], 300.0, size=SMALL), *set_down(["2. Id."], 200.0, size=SMALL)]
+    boxed = set_down(["3. The box says the state killed 40 people."], 90.0, size=SMALL)
+    text = " ".join(read([*page([OPENING, noted]), *notes, *boxed]).paragraphs)
+    assert text.endswith("and then it fell again. 3. The box says the state killed 40 people.")
+
+
 NUMBERED: Final = ["1. Count the herd at dawn.", "2. Count it again at dusk.", "3. Write both down."]
 QUOTED: Final = [
     "We went up in the dark, and we counted what we",
@@ -459,18 +467,34 @@ def seven_noted_pages(feet: dict[int, list[str]]) -> list[list[Drawn]]:
     ]
 
 
+MORE: Final = ["1. The town must be told.", "2. The mill must close.", "3. The ford must open."]
+
+
 @pytest.mark.parametrize(
-    "last", [[], [notes_at_the_end("Endnotes", 7)]], ids=["cut off", "with its endnotes"]
+    ("pages", "feet", "last"),
+    [
+        (7, {1: DEMANDS}, []),
+        (2, {1: DEMANDS}, []),
+        (7, {1: DEMANDS, 3: MORE}, [notes_at_the_end("Endnotes", 7)]),
+    ],
+    ids=["cut off before its endnotes", "half of its pages", "with its endnotes"],
 )
 def test_an_authors_lists_stay_when_most_pages_that_raise_a_number_have_no_note(
-    last: list[list[Drawn]],
+    pages: int, feet: dict[int, list[str]], last: list[list[Drawn]]
 ) -> None:
-    more = ["1. The town must be told.", "2. The mill must close.", "3. The ford must open."]
-    content = read(*seven_noted_pages({1: DEMANDS, 3: more}), *last)
+    content = read(*seven_noted_pages(feet)[:pages], *last)
     text = " ".join(content.paragraphs)
-    assert all(line in text for line in [*DEMANDS, *more])
-    assert all(f"was then drawn{n} again." in text for n in range(1, 8))
+    assert all(line in text for foot in feet.values() for line in foot)
+    assert all(f"was then drawn{n} again." in text for n in range(1, pages + 1))
     assert {kind for _, kind, _ in left_out(content)} == {"may_be_a_footnote"}
+
+
+def test_an_authors_list_as_large_as_the_body_stays_and_is_named_too() -> None:
+    noted: Text = ("The herd grew", mark("1"), " that year.")
+    raised = set_down([(mark("1"), "The state must ban the drones at once.")], 130.0)
+    content = read([*page([OPENING, noted]), *raised], notes_at_the_end("Endnotes", 1))
+    assert "1The state must ban the drones at once." in " ".join(content.paragraphs)
+    assert left_out(content)[0] == (1, "may_be_a_footnote", 39)
 
 
 def test_footnotes_come_out_of_a_paper_that_has_a_numbered_reference_list_too() -> None:

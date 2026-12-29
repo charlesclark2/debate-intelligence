@@ -21,7 +21,7 @@ no numbered line is a footnote, and no raised number comes out, when **the numbe
 * fewer than two pages have notes that start with a number the page itself raises, and a list on a later page
   opens with the same numbers. Footnotes are on page after page; an author's list answers a page by chance.
 
-Notes also end at a clear gap: small text far below them that opens no note is something else.
+Notes also end at a clear gap: small text far below them that opens no note of the page is something else.
 
 Every other small line there stays, and is named as one that may be a footnote. A block quotation is often set
 in the notes' own size, and a table has notes of its own, so size and place are never enough alone.
@@ -229,19 +229,20 @@ class _Reading:
 
     def _set_notes(self, foot: _Foot, first: int) -> None:
         """The foot's notes open at `first`, and run to its end or to what is no part of them."""
-        lines = self._pages[foot.page]
         foot.notes_from = first
         foot.notes_to = next(
-            (at for at in range(first + 1, foot.stop) if self._ends_the_notes(lines, first, at)), foot.stop
+            (at for at in range(first + 1, foot.stop) if self._ends_the_notes(foot.page, first, at)),
+            foot.stop,
         )
         foot.last_number = _last_number(self._notes_of(foot))
 
-    def _ends_the_notes(self, lines: Sequence[NotedLine], first: int, at: int) -> bool:
+    def _ends_the_notes(self, page: int, first: int, at: int) -> bool:
         """Whether the line at `at` is far under the notes, or numbered when no numbered note stands there."""
-        mark = _opening(lines[at])
-        if mark is None:
-            return _is_far_under(lines[at], lines[at - 1])
-        return self._numbers_stand_elsewhere and mark.isdigit() and _at_one_edge(lines[at], lines[first])
+        lines = self._pages[page]
+        if _is_far_under(lines[at], lines[at - 1]) and _opening(lines[at]) not in self._marks[page]:
+            return True
+        is_numbered = _number(lines[at]) is not None and _at_one_edge(lines[at], lines[first])
+        return self._numbers_stand_elsewhere and is_numbered
 
     def _is_lowest(self, page: int, start: int, stop: int) -> bool:
         """Whether no line as large as the body stands below, wherever the page draws it."""
@@ -337,7 +338,7 @@ class _Reading:
         if 2 * len(answered) <= raising:
             return raising > 0
         return pages_with_notes < _FEWEST_PAGES_WITH_NOTES and self._lists_after(
-            min(answered), min(answered.values()), feet
+            min(answered), min(answered.values())
         )
 
     def _numbers_opened(self, page: int, feet: Sequence[_Foot]) -> list[int]:
@@ -357,13 +358,12 @@ class _Reading:
         large = self._as_large_as_the_body(page)
         return opened or [number for at in large if (number := _number(lines[at])) is not None]
 
-    def _lists_after(self, page: int, number: int, feet: Sequence[Sequence[_Foot]]) -> bool:
-        """Whether a list that counts from 1 to `number` stands after `page`, and not in a known note."""
+    def _lists_after(self, page: int, number: int) -> bool:
+        """Whether a list that counts from 1 to `number` stands after `page`."""
         reached = 0
         for later in range(page + 1, len(self._pages)):
-            notes = {at for foot in feet[later] for at in range(foot.notes_from or 0, foot.notes_to)}
-            for at, line in enumerate(self._pages[later]):
-                if at not in notes and str(reached + 1) in (_opening(line), _listed(line)):
+            for line in self._pages[later]:
+                if str(reached + 1) in (_opening(line), _listed(line)):
                     reached += 1
                     if reached == number:
                         return True
@@ -619,15 +619,8 @@ def _is_far_under(line: NotedLine, above: NotedLine) -> bool:
 
 
 def _until_a_gap(lines: Sequence[NotedLine], start: int, stop: int) -> int:
-    """The end of the lines from `start` that no clear gap parts, unless the next opens a note."""
-    return next(
-        (
-            at
-            for at in range(start + 1, stop)
-            if _is_far_under(lines[at], lines[at - 1]) and _opening(lines[at]) is None
-        ),
-        stop,
-    )
+    """The end of the lines from `start` that no clear gap parts."""
+    return next((at for at in range(start + 1, stop) if _is_far_under(lines[at], lines[at - 1])), stop)
 
 
 def _raised_opening(line: NotedLine) -> str | None:

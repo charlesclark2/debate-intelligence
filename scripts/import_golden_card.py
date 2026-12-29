@@ -145,6 +145,11 @@ and the case's `expected.json` offsets must reproduce the team card's evidence f
 digest, a case with no offsets and offsets that do not reproduce the card each fail the check, by
 case ID and reason, never by text.
 
+It also prints every gap of every case: what the saved page has between two parts of the label and the
+card does not hold, by case ID, place, size and kind (`v1-e09-t69`; `scripts/golden_gaps.py` says how each
+kind is told). A gap of the author's running text with no approval in `case.json` fails the check. The
+check asks nobody.
+
 ## `record`: each case's source snapshot, copied out of the store
 
     uv run python scripts/import_golden_card.py record --fetches ~/golden-card-fetches \\
@@ -170,6 +175,14 @@ snapshot folder must be outside the repository and every worktree. It prints cou
 never a page's text, title or host: the reports by access status, then by the case's source type
 and access status (every source type listed, so a kind with no surviving case shows), then each
 case dropped or not recorded. A dropped case's ID is retired (`INDEX.md`'s last line).
+
+This is where a card first meets its saved page, so each gap it leaves there is printed. **A gap of the
+author's running text is refused**: with `--execute` the coach is asked in the terminal, by case ID, about
+each such gap on its own, and a case with one that is not approved is not recorded. Only `yes` approves,
+no terminal approves nothing, and no option skips the question. `case.json` records an approval as the
+gap's place, its size and the date (`approved_gaps`), never its text. It counts for that gap only: when
+the page, the place or the size changes, the coach is asked again. A dry run asks nobody and says which
+gaps are not approved.
 
 ## `retire`: take cases out of the corpus
 
@@ -206,8 +219,11 @@ look of a `template` case, under the event's next unused number. It says where i
 from (`selection_origin`), and is refused without the coach's confirmation or with what looks like
 a cutter's mark in its cite.
 
+Each gap a repaired card leaves on its page is printed, and one of running text is asked about as `record`
+asks; one that is not approved refuses the whole file.
+
 If one entry does not apply exactly, nothing is written (exit 1). It prints case IDs, kinds of
-change and reasons, never text. Label and render the cases afterwards with `label_golden_card.py`.
+change, gaps and reasons, never text. Label and render the cases afterwards with `label_golden_card.py`.
 
 ## `review`: the coach's sign-off sheet
 

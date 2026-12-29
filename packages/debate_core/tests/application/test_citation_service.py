@@ -51,7 +51,7 @@ from debate_core.domain import (
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.evidence.edits import EditCite, EditKind
 from debate_core.evidence.verification_types import ReasonCode
-from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
+from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested, harvest_page
 
 pytestmark = pytest.mark.anyio
 
@@ -589,6 +589,26 @@ def test_with_no_author_the_short_cite_names_the_publication_then_the_title() ->
     assert format_cite(with_publication, provenance_mode=PUBLISHER).short_cite == "Example Weekly 09"
     assert format_cite(with_title, provenance_mode=PUBLISHER).short_cite == "The story 09"
     assert format_cite(with_nothing, provenance_mode=PUBLISHER).short_cite == "[no author] 09"
+
+
+@pytest.mark.parametrize(
+    ("typed", "name", "printed"),
+    [
+        ("Organization", "Department of Harbors, Tides and Silt", "Department of Harbors, Tides and Silt"),
+        ("Person", "Quell, Mara", "Mara Quell"),
+    ],
+)
+def test_the_full_cite_turns_a_persons_name_round_and_no_organizations(
+    typed: str, name: str, printed: str
+) -> None:
+    """A comma in an organization's name is part of it, on a web page as on a PDF (v1-e09-t88)."""
+    author = f'{{"@type": "Article", "headline": "Silt", "author": {{"@type": "{typed}", "name": "{name}"}}}}'
+    page = f'<html><head><script type="application/ld+json">{author}</script></head><body></body></html>'
+    found = harvest_page(page.encode(), content_type="text/html", retrieved_url="https://harbor.example/silt")
+    citation = resolve_citation(found, None, provenance_mode=PUBLISHER, accessed_at=RETRIEVED_AT)
+
+    assert citation.authors.value == (name,)
+    assert f"[{printed}; " in format_cite(citation, provenance_mode=PUBLISHER).full_cite
 
 
 def test_with_no_date_the_short_cite_says_no_date() -> None:

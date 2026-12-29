@@ -139,8 +139,10 @@ from debate_core.retrieval.author_names import (
 from debate_core.retrieval.author_place import AuthorPlaces, NamedElement, Place
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.content_sniffing import sniff_content_type
+from debate_core.retrieval.cover_sheet import CoverSheet
 from debate_core.retrieval.day_label import PageNames
 from debate_core.retrieval.entry_revision import read_revision
+from debate_core.retrieval.first_page_doi import PageDoi
 from debate_core.retrieval.identifiers import detect_identifiers
 from debate_core.retrieval.joined_by import up_to_its_footnote
 from debate_core.retrieval.json_ld import (
@@ -278,6 +280,13 @@ class CitationCandidates:
     footnotes: tuple[str, ...] = ()
     """What a PDF's first pages say at their feet (`v1-e09-t53`). No candidate: a text an author's credentials
     may be in, which the article's own text leaves out."""
+    unprinted_days: tuple[datetime, ...] = ()
+    """The days a PDF's address gives when its first page does not state their year, or gives a date of its
+    own (`v1-e09-t88`). As with `unprinted_months`, which holds such months, none is the cite's date."""
+    cover: CoverSheet | None = None
+    """The cover sheet a PDF opens with (`v1-e09-t88`): what it states is set against Crossref's answer."""
+    page_doi: PageDoi | None = None
+    """The one DOI a PDF's first page states, looked up only when nothing else gives one (`v1-e09-t88`)."""
 
 
 def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> CitationCandidates:
@@ -310,6 +319,9 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         marked_behind_a_comma=first.marked_behind_a_comma or more.marked_behind_a_comma,
         may_be_marked=first.may_be_marked or more.may_be_marked,
         footnotes=first.footnotes or more.footnotes,
+        unprinted_days=tuple(dict.fromkeys((*first.unprinted_days, *more.unprinted_days))),
+        cover=first.cover or more.cover,
+        page_doi=first.page_doi or more.page_doi,
     )
 
 

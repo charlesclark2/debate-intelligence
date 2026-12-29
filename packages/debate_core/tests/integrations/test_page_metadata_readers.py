@@ -3,8 +3,9 @@
 * :class:`HtmlDateReader` asks htmldate for the page's original publication date, on the page already
   parsed, so nothing can be fetched: its fast search only, and no date after the day the page was
   retrieved. The date is a heuristic day whose `raw` names htmldate and its version.
-* :class:`PdfMetadataReader` reads the document information's `/Title` and `/Author`, the dates the
-  first page states (a day, or a month and year), and the month of `/CreationDate`, all heuristics.
+* :class:`PdfMetadataReader` reads the document information's `/Title` and `/Author` and the dates the
+  first page states (a day, or a month and year), all heuristics. What a cover sheet or a DOI on that page
+  verifies is `test_pdf_cites_from_the_first_page.py`'s.
 * :class:`PageMetadata` sends a page to the reader for its kind, a PDF by its bytes whatever its
   content type says, and answers nothing for any other kind.
 
@@ -135,7 +136,7 @@ def read_pdf(raw: bytes) -> CitationCandidates:
     )
 
 
-def test_a_pdfs_title_author_and_months_are_heuristic_candidates() -> None:
+def test_a_pdfs_title_author_and_month_are_heuristic_candidates() -> None:
     raw = brief_pdf(
         ("Policy Brief | February 2022", "Defending the Harbor", "Rafael Ortiz, Harbor Program"),
         info={
@@ -147,10 +148,9 @@ def test_a_pdfs_title_author_and_months_are_heuristic_candidates() -> None:
     found = read_pdf(raw)
     assert found.title == (Harvested("Defending the Harbor", HEURISTIC, "/Title Defending the Harbor"),)
     assert found.authors == (Harvested(("Rafael Ortiz",), HEURISTIC, "/Author Rafael Ortiz"),)
-    # The first page's month comes first; the file's creation month after it.
+    # The month the file was made in is not among them, so `cite.choose` is never offered it (v1-e09-t88).
     assert found.published_months == (
         Harvested(datetime(2022, 2, 1, tzinfo=UTC), HEURISTIC, "first page: February 2022"),
-        Harvested(datetime(2022, 3, 1, tzinfo=UTC), HEURISTIC, "/CreationDate D:20220304110735-05'00'"),
     )
     assert found.published_at == ()
 
@@ -189,10 +189,7 @@ def test_a_reports_title_and_authors_are_read_from_its_cover_above_the_files_pro
         info={"/Title": "Microsoft Word - draft7.docx"},
     )
     found = read_pdf(raw)
-    assert [(c.value, c.source) for c in found.title] == [
-        ("Defending the Harbor", HEURISTIC),
-        ("Microsoft Word - draft7.docx", HEURISTIC),
-    ]
+    assert [(c.value, c.source) for c in found.title] == [("Defending the Harbor", HEURISTIC)]
     assert [(c.value, c.source) for c in found.authors] == [
         (("Mara Quell", "Tobin Asher", "Ines Reed"), HEURISTIC)
     ]
@@ -212,6 +209,8 @@ def test_a_files_author_the_first_page_does_not_name_is_not_an_author() -> None:
         pytest.param("Quell, Mara", ("Quell, Mara",), id="one name, the surname first"),
         pytest.param("Mara Quell, Harbor Institute", ("Mara Quell, Harbor Institute",), id="an institution"),
         pytest.param("Mara Quell and Pat Typist", ("Mara Quell",), id="one the first page does not name"),
+        pytest.param("Mara Quell/HARBOR", ("Mara Quell",), id="an institution after a slash"),
+        pytest.param("Mara Quell/Tobin Asher", ("Mara Quell", "Tobin Asher"), id="a person after a slash"),
     ],
 )
 def test_two_people_in_a_files_author_are_two_authors(author: str, expected: tuple[str, ...]) -> None:
@@ -237,6 +236,12 @@ def test_two_people_in_a_files_author_are_two_authors(author: str, expected: tup
             ["Defending the Harbor"],
             id="large type stands in for a missing /Title",
         ),
+        pytest.param(
+            (("Defending the Harbor", 24), ("Silt is rising.", 11)),
+            {"/Title": "Harbor_final 2.indd"},
+            ["Defending the Harbor"],
+            id="large type stands in for a file's name",
+        ),
         pytest.param((("Defending the Harbor", 12), ("Silt is rising.", 11)), None, [], id="type too small"),
         pytest.param((("Harbor", 24), ("Silt is rising.", 11)), None, [], id="one word"),
     ],
@@ -255,14 +260,6 @@ def test_a_first_page_date_someone_accessed_a_source_is_no_date() -> None:
 def test_only_the_first_page_is_read_for_dates() -> None:
     found = read_pdf(brief_pdf(("Defending the Harbor",), later_page=("Revised March 2023",)))
     assert found == CitationCandidates()
-
-
-def test_a_creation_date_alone_is_a_month_and_never_a_day() -> None:
-    found = read_pdf(brief_pdf(("Defending the Harbor",), info={"/CreationDate": "D:20220304110735Z"}))
-    assert [(candidate.value, candidate.raw) for candidate in found.published_months] == [
-        (datetime(2022, 3, 1, tzinfo=UTC), "/CreationDate D:20220304110735Z")
-    ]
-    assert found.published_at == ()
 
 
 @pytest.mark.parametrize("raw", [b"%PDF-1.4 cut short", b"", b"<html>not a pdf</html>"])

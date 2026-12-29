@@ -754,3 +754,28 @@ outlets are in the one list `_A_BODY` of `retrieval/person_names.py`: the words 
 | `case-08` | authors: the agency came off, still confirmed. Its request to `cite.choose` changed and was recorded again, with one call |
 
 Replayed after that with no model, the golden cards score 0.880 and the second set 0.931, as before, with integrity 0 on both. No other request changed.
+
+## A PDF's cover sheet, the DOI on its first page, and its dates (`v1-e09-t88`)
+
+**A PDF's cite can now be confirmed from its own first page.** The rules are the PM's of 2026-12-28, and each is described where it lives: `retrieval/cover_sheet.py`, `retrieval/first_page_doi.py`,
+`retrieval/first_page_dates.py`, `retrieval/file_properties.py` and `application/cover_and_deposit.py`.
+
+* **A repository's cover sheet** confirms a field only when its recommended reference and another of its lines agree on it. What one line alone states is shown, not confirmed.
+* **The one DOI on page 1** confirms the cite through Crossref when the registered title is the page's title and an author's surname is on the page. One in a footnote or a reference list does not count, and there is never a second lookup.
+* **When the cover and Crossref disagree** on a field, it is shown and not confirmed.
+* **The day a file was made is never used.** An address's month or day is used only when page 1 states its year and gives no date of its own.
+* **A file's name is never a title,** and an institution after a slash is no part of an author.
+* **An organization's name keeps its comma** in the full cite, on a web page too.
+
+| The 38 PDFs stored in dev, with no model and no request | Before | After |
+|---|---|---|
+| All four fields confirmed | 3 | 6 |
+| Confirmed fields, of 152 | 15 | 35 |
+| Date taken from the day the file was made | 18 | 0 |
+| No date | 1 | 13 |
+
+No confirmed value was lost. Four of the PDFs have one DOI on page 1, and no answer for any of them is saved, so what Crossref adds to them is not measured.
+
+**Of the 43 cards, one changes: `ld-009`,** in its unconfirmed date. A meeting's days, which the first page also names, are no longer offered to `cite.choose`, and the day after its "Date:" label is. Its answer was recorded again, with one call.
+
+Replayed after that with no model, the golden cards score 0.880 and the second set 0.931, as before, with integrity 0 on both.

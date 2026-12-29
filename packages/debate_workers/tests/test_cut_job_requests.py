@@ -148,6 +148,7 @@ def seams_over(network: RecordedNetwork, looked_up: list[str], address: Any = PU
 
 
 LINKS_ITS_AUTHORS_PAGE: Final = "https://www.harbor-tides.example/work/silt"
+THE_AUTHORS_PAGE: Final = "https://www.harbor-tides.example/people/mara-quell"
 """A made-up page that links its author's own page, on its own site: what the command line may also read."""
 LINKS_ITS_AUTHOR: Final = (
     "<!DOCTYPE html><html><head><title>Silt Rises in the Harbor</title>"
@@ -180,11 +181,15 @@ def test_a_cut_job_from_a_link_makes_every_request_through_the_address_check(
 ) -> None:
     """And no other request: only an arXiv paper has a second page (`v1-e42-t33`)."""
     robots = str(httpx.URL(link).copy_with(raw_path=b"/robots.txt"))
-    made_up = Interaction("GET", robots, 404, (), b"", None)
-    page = Interaction("GET", link, 200, (("content-type", "text/html"),), LINKS_ITS_AUTHOR, None)
     network.answers |= {one.url: one for one in arxiv_pages()}
     if link == LINKS_ITS_AUTHORS_PAGE:
-        network.answers |= {robots: made_up, link: page}
+        html = (("content-type", "text/html"),)
+        made_up = (
+            Interaction("GET", robots, 404, (), b"", None),
+            Interaction("GET", link, 200, html, LINKS_ITS_AUTHOR, None),
+            Interaction("GET", THE_AUTHORS_PAGE, 200, html, b"<p>Mara Quell counts silt.</p>", None),
+        )
+        network.answers |= {one.url: one for one in made_up}
     cut_world.queue(link=link)
     looked_up: list[str] = []
     worker = cut_world.worker(**seams_over(network, looked_up))

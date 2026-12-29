@@ -1023,5 +1023,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page
+    - id: t34
+      kind: Task
+      name: 'A cut from a sentence goes on to the next article when one is too long for its limit'
+      description: >-
+        A web cut from a sentence tries the next article after one whose call would not fit what
+        is left of the cut's limit, and no longer ends there.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t34-a-sentences-cut-tries-the-next-article-after-one-too-long.yaml
+        goalRef: v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long
+      dependsOn:
+      - t25
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long
 status:
   phase: Pending

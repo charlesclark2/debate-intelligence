@@ -31,6 +31,7 @@ import shutil
 import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -52,10 +53,13 @@ DEV_ORIGIN = "https://tub.dev.wfbdebate.com"
 THE_FORMS_FILES = (
     "config/argument_taxonomy.yaml",
     "config/cut_worker.toml",
+    "config/landscape/topics.yaml",
     "config/model_routing.prod.yaml",
     "prompts",
 )
-"""What the Cut a card form follows: the topics, the worker's settings, the route they name, the prompts."""
+"""What the Cut a card form follows: the topics, the worker's settings, the topics' dates, the route the
+settings name, and the prompts."""
+CHOSEN_AT = datetime(2026, 12, 29, 18, 0, tzinfo=UTC)
 
 # The utilities the script and the stubs use besides the stubbed tools, linked into the sandbox PATH.
 ORDINARY_UTILITIES = (
@@ -306,7 +310,7 @@ def world(tmp_path: Path) -> Iterator[World]:
     shutil.copy2(DOCKERFILE, root / "packages" / "debate_api" / "Dockerfile")
     for name in THE_FORMS_FILES:
         source, copy = REPO_ROOT / name, root / name
-        copy.parent.mkdir(exist_ok=True)
+        copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(source, copy) if source.is_dir() else shutil.copy2(source, copy)
     (root / ".tmp").mkdir()
 
@@ -438,20 +442,24 @@ def test_the_build_context_is_the_staged_lock_export_and_wheels(world: World) ->
 def test_the_image_holds_what_the_cut_form_follows_and_no_stray_file(world: World) -> None:
     (world.root / "prompts" / "notes.txt").write_text("a draft", encoding="utf-8")
     (world.root / "config" / "profiles.toml").write_text("not the form's", encoding="utf-8")
+    (world.root / "config" / "landscape" / "notes.yaml").write_text("not the form's", encoding="utf-8")
     world.untracked = ("prompts/notes.txt",)
 
     run = world.deploy("dev", "--dry-run")
 
     assert run.returncode == 0, run.output
-    assert CutChoiceFiles(world.shipped)() == CutChoiceFiles(REPO_ROOT)()
+    shipped_choices, choices_here = (
+        CutChoiceFiles(files, clock=lambda: CHOSEN_AT)() for files in (world.shipped, REPO_ROOT)
+    )
+    assert shipped_choices == choices_here
     shipped = {
         path.relative_to(world.shipped).as_posix() for path in world.shipped.rglob("*") if path.is_file()
     }
     prompts = {path.relative_to(REPO_ROOT).as_posix() for path in (REPO_ROOT / "prompts").rglob("*")}
-    assert shipped == {*THE_FORMS_FILES[:3], *(path for path in prompts if (REPO_ROOT / path).is_file())}
+    assert shipped == {*THE_FORMS_FILES[:-1], *(path for path in prompts if (REPO_ROOT / path).is_file())}
 
 
-@pytest.mark.parametrize("missing", ["prompts", *THE_FORMS_FILES[:3]])
+@pytest.mark.parametrize("missing", ["prompts", *THE_FORMS_FILES[:-1]])
 def test_a_deploy_without_the_files_the_cut_form_follows_is_refused(world: World, missing: str) -> None:
     left_out = world.root / missing
     shutil.rmtree(left_out) if left_out.is_dir() else left_out.unlink()

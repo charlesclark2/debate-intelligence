@@ -254,7 +254,7 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
     names, caps = configuration.cut_jobs, WEB_CUT_CAPS.get(configuration.environment)
     if names is None or caps is None:
         return None
-    region, choices = configuration.region, CutChoiceFiles(configuration.cut_files)
+    region, choices = configuration.region, CutChoiceFiles(configuration.cut_files, clock=_now)
     jobs = DynamoDbCutJobStore(build_dynamodb_client(region=region), table=names.table)
     results = S3CutResultStore(build_result_bucket_client(region=region), bucket=names.result_bucket)
     service = CutJobService(

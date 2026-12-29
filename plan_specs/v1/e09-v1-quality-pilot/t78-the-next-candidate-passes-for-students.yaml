@@ -88,6 +88,8 @@ spec:
       - docs/data
       - docs/runbooks
     forbidden:
+      - "An INDEX.md of the golden sets printed or opened by a session: it lists held-out tags beside dev ones"
+      - "What v1-e09-t69's session saw used by a session that writes a cutting prompt"
       - "Code or a recording before the PM's ruling on the proposal"
       - "The pass rule or the candidate changed after a recording of it"
       - "v1-e09-t63's state recorded or read again as a new candidate"

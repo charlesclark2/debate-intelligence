@@ -60,6 +60,8 @@ spec:
       - docs/data
       - config
     forbidden:
+      - "An INDEX.md of the golden sets printed or opened by a session: it lists held-out tags beside dev ones"
+      - "What v1-e09-t69's session saw used by a session that writes a cutting prompt"
       - "Any work before the coach and the PM reopen the newer model"
       - "A prompt, code or a recording before the PM's ruling on the proposal"
       - "Two changes in one arm before each has been read alone"

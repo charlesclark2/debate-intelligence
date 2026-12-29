@@ -4,7 +4,7 @@ Each table changes one thing about a page that prints "May 4, 2026" under its ti
 verifies the day. In the others one of the rule's conditions fails, by itself, and the day must not verify:
 the cite then shows a marked date, or the one it had without it. Every page is invented, and was retrieved on
 October 26, 2026. The rule is the PM's ruling of 2026-12-28, and that on a label before the day v1-e09-t87's
-and v1-e09-t91's.
+and v1-e09-t91's. A byline's following words are v1-e09-t92's.
 """
 
 from __future__ import annotations
@@ -69,6 +69,22 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
                 f"By Mara McQuell{DAY}",
             )
         ),
+        # Words after its name, after a space (v1-e09-t92)
+        *(
+            pytest.param(page(line(said)), id=said)
+            for said in (
+                f"By Mara Quell Published {DAY}",
+                f"By Mara Quell Staff Writer {DAY}",
+                f"By Mara Quell (Staff Writer) | {DAY}",
+                f"By Mara Quell and Tobin Asher Staff Writers Published {DAY}",
+                f"By Mara Dean | {DAY}",
+                f"By Mara Lee Quell {DAY}",
+                f"By Mara Lee Quell Published {DAY}",
+                f"{DAY} By Mara Quell Staff Writer",
+                f"{DAY} By Mara Quell and Tobin Asher Professor of Ports",
+                f"{DAY} | By Mara Quell",
+            )
+        ),
         pytest.param(page(over=line(DAY)), id="above the title"),
         pytest.param(page(over=line(DAY) + line("Harbors")), id="two lines above"),
         pytest.param(page(box(DAY, "Updated May 9, 2026")), id="an update under it"),
@@ -91,6 +107,9 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
                 "Date of publication",
                 "By Mara Quell",
                 "By Mara QuellStaff Writer",
+                "By Mara Quell Staff Writer",
+                "By Mara Quell Metro Reporter",
+                "By Harbor Fisheries Council",
             )
             + ("By Harbor News Staff", "News", "Opinion / Analysis", "Harbor News")
             + ("5 min read", "Photo credit: Tobin Asher", "Share", "Volume 9, Issue 3", TITLE)
@@ -180,6 +199,16 @@ def test_an_address_that_says_the_same_leaves_it_verified(path: str) -> None:
             for label in ("Updated", "Last updated:", "Modified", "Expires", "Staff WriterUpdated")
         ),
         pytest.param(page(line(f"BY MARA QUELLUPDATED {DAY}")), id="Updated, in capitals"),
+        # After her name and a space (v1-e09-t92)
+        *(
+            pytest.param(page(line(f"By Mara Quell {label} {DAY}")), id=f"{label}, after her name")
+            for label in ("Updated", "Modified", "Staff Writer Updated", "Harbor News Updated")
+        ),
+        pytest.param(page(line(f"By Mara Quell, Staff Writer Updated {DAY}")), id="after a comma and a role"),
+        pytest.param(page(line(f"By Mara Lee Quell Updated {DAY}")), id="Updated, after three words"),
+        pytest.param(page(line(f"Updated {DAY} | By Mara Quell")), id="Updated, before By"),
+        pytest.param(page(line(f"By Mara Quell Staff Writer Expires {DAY}")), id="a label after her role"),
+        pytest.param(page(line(f"By Mara Quell Professor of Ports {DAY}")), id="after a role that goes on"),
         pytest.param(page(line(f"By Dana DeUpdated {DAY}")), id="Updated, after a name's beginning"),
         # Another day
         pytest.param(page(box(DAY, "May 9, 2026")), id="two days printed"),

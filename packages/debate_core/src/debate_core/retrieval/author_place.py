@@ -138,7 +138,7 @@ class AuthorPlaces:
             labelled_box = labelled_box or holder.tag == "aside" or bool(others)
             if link is None and holder.tag == "a":
                 link = holder
-        if link is not None and not _is_only(link.text(spaced_blocks=True), names):
+        if link is not None and not _is_only(self._up_to_known_words(link), names):
             return Place.OTHERS
         if labelled_box:
             if not self._is_labelled(element):
@@ -157,6 +157,12 @@ class AuthorPlaces:
             if under and self._shares_a_box(element, names):
                 return Place.OTHERS
         return Place.OWN if self._stand_under_the_title(names) else Place.ELSEWHERE
+
+    def _up_to_known_words(self, link: Element) -> str:
+        """What `link` says, without the known words after the names it begins with: "Mara Quell Published May
+        3, 2026" (:mod:`~debate_core.retrieval.joined_by`)."""
+        said = link.text(spaced_blocks=True)
+        return self._column.joined_by.names_alone(said) or said
 
     def is_in_the_article(self, element: Element) -> bool:
         """Whether `element` stands in the article's own column, and in no menu that stands there too."""
@@ -352,7 +358,7 @@ class AuthorPlaces:
             and not is_link_text(text)
             and words >= 2
             and text not in self._everyone
-            and not (any(name in text for name in names) and _is_only(text, names))
+            and not (any(name in text for name in names) and _is_only(self._up_to_known_words(link), names))
             and (words >= A_TITLES_WORDS or self._is_a_heading(link))
         )
 

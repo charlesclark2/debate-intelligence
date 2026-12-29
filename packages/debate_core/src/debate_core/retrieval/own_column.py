@@ -61,16 +61,18 @@ class PageLine:
     """One line or paragraph of the page's own column (`v1-e09-t59`)."""
 
     text: str
-    """What it says, with the space that a page left out after "By" or after a byline's names, where a bar
-    stands too: "By Mara Quell | Staff Writer" (:mod:`~debate_core.retrieval.joined_by`)."""
+    """What it says, with the space that a page left out after "By", and a bar between a byline's names and
+    what follows them: "By Mara Quell | Staff Writer" (:mod:`~debate_core.retrieval.joined_by`)."""
     leads_elsewhere: bool = False
     """Whether it is another article's title: a link that is a heading, or of four words or more, and that
     names no journal's issue."""
     joined: str | None = None
-    """The line exactly as the page has it, when such a space was put in (`v1-e09-t87`)."""
-    may_say: str | None = None
+    """The line exactly as the page has it, when such a space or bar was put in (`v1-e09-t87`)."""
+    may_say: tuple[str, ...] = ()
     """What the line may say as well, when nothing shows which it says: "BY MARA QUELL" for "BYMARA QUELL",
-    or "By Mara Quell | Harbor" for "By Mara QuellHarbor" (`v1-e09-t91`)."""
+    or "By Mara Quell | Harbor" for "By Mara QuellHarbor" (`v1-e09-t91`). The shortest names come first."""
+    runs_on: bool = False
+    """Whether that is because two of its words may have run together, so that it may hide a label too."""
 
     @property
     def as_printed(self) -> str:
@@ -167,10 +169,11 @@ def read_own_column(root: Element) -> OwnColumn:
 
 def _with_words_apart(line: PageLine, joined_by: JoinedBy, goes_on: bool) -> PageLine:
     spaced = joined_by.spaced(line.text, a_byline=goes_on)
-    may_say = joined_by.other_reading(line.text, a_byline=goes_on)
-    if spaced == line.text and may_say is None:
+    may_say = joined_by.other_readings(line.text, a_byline=goes_on)
+    if spaced == line.text and not may_say:
         return line
-    return replace(line, text=spaced, joined=line.text, may_say=may_say)
+    runs_on = bool(may_say) and joined_by.runs_on(line.text, a_byline=goes_on)
+    return replace(line, text=spaced, joined=line.text, may_say=may_say, runs_on=runs_on)
 
 
 def _site_names(root: Element) -> list[str]:

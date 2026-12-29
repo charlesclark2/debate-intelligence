@@ -17,6 +17,7 @@ from tests.evals.card_spans.markup_vote import (
     by_characters,
     by_sentences,
     judge,
+    marked_by,
     of_single_answers,
     of_the_vote,
     print_count,
@@ -49,6 +50,7 @@ def test_a_sentence_is_underlined_when_enough_of_the_three_answers_mark_it() -> 
     assert voted(one) == sentences(0, 1)
     assert voted(one, least=1) == sentences(0, 1, 2)
     assert voted(one, least=3) == sentences(0)
+    assert marked_by([one, one]) == {1: 2, 2: 2, 3: 2}
 
 
 def test_a_marked_phrase_votes_for_its_sentence_which_is_underlined_whole_up_to_the_cut_s_edge() -> None:

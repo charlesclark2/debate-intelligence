@@ -126,6 +126,16 @@ def voted(card: CardAnswers, least: int = VOTES_ASKED) -> Characters:
     )
 
 
+def marked_by(cards: Sequence[CardAnswers]) -> Counter[int]:
+    """How many of the cards' sentences exactly one, two and three of their answers mark."""
+    return Counter(
+        votes
+        for card in cards
+        for sentence in card.sentences
+        if (votes := sum(not sentence.isdisjoint(answer.underline) for answer in card.answers))
+    )
+
+
 def _scores(both: int, tool: int, coach: int) -> Scores:
     precision, recall = ratio(both, tool), ratio(both, coach)
     return Scores(precision, recall, f1(precision, recall))
@@ -167,7 +177,7 @@ def judge(cards: Sequence[CardAnswers], scorer: Scorer = by_characters) -> tuple
 
     def change(of: Sequence[CardAnswers], name: str) -> float:
         vote, single = (_mean([one(card, scorer) for card in of]) for one in (of_the_vote, of_single_answers))
-        return round(getattr(vote, name) - getattr(single, name), 3)
+        return round(getattr(vote, name) - getattr(single, name), 3) + 0.0  # never -0.000
 
     ld_cards = [card for card in cards if card.event == "LD"]
     if not ld_cards or len(cards) < 2:
@@ -333,6 +343,8 @@ def print_count(cards: Sequence[CardAnswers]) -> int:
     print("\nCounted in sentences, which judges nothing:")
     _conditions(counted, by_sentences)
     _figures(counted, by_sentences)
+    marked = marked_by(counted)
+    print(f"\nSentences marked by one answer: {marked[1]}; by two: {marked[2]}; by all three: {marked[3]}")
     three = fmean(card.markup_usd for card in counted)
     print(f"\nThree card.markup calls cost ${three:.4f} a card, one ${three / len(SAMPLES):.4f}")
     return 0

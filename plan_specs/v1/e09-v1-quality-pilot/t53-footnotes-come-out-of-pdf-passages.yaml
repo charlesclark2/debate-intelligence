@@ -127,7 +127,7 @@ spec:
         check stays silent about it, and cards from older snapshots verify, by tests; the
         coach has the list of cards already cut that hold such text.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

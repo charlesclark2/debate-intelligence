@@ -172,6 +172,7 @@ def test_an_address_that_says_the_same_leaves_it_verified(path: str) -> None:
             for label in ("Updated", "Last updated:", "Modified", "Expires", "Staff WriterUpdated")
         ),
         pytest.param(page(line(f"BY MARA QUELLUPDATED {DAY}")), id="Updated, in capitals"),
+        pytest.param(page(line(f"By Dana DeUpdated {DAY}")), id="Updated, after a name's beginning"),
         # Another day
         pytest.param(page(box(DAY, "May 9, 2026")), id="two days printed"),
         pytest.param(page(line(DAY), head=tag("dc.date.modified", "2026-05-04")), id="its last change"),

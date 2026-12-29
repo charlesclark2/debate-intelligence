@@ -23,7 +23,8 @@ space alone would not say where the name ends.
 
 * **A name's own beginning ends no name** (:data:`_BEGINNINGS`): "McQuell", "DeQuell" and "LaPike" are whole,
   and so is "McDean", though a dean is a role. That rule, and not the capital, tells "McQuell" from
-  "QuellHarbor". "Dana DeMay 3, 2026" can be read both ways, since "DeMay 3" is no name.
+  "QuellHarbor". "Dana DeMay 3, 2026" and "Dana DePublished" can be read both ways, since
+  no surname ends so.
 * In capitals nothing shows the place but the next words. A whole day, a weekday and "PUBLISHED" or "UPDATED"
   end no surname, so they are read; a role or the site's name is not.
 
@@ -139,12 +140,14 @@ _A_READING_TIME: Final = re.compile(
     rf"(?:reading\s+time\W*)?\d+[\s-]*min(?:ute)?s?{_WORD_ENDS}", re.IGNORECASE
 )
 _A_FOOTNOTE: Final = re.compile(r"\d{1,2}\s*(?:,|;|&|and\b|$)", re.IGNORECASE)
-_KNOWN: Final = (
+_A_DAYS_WORDS: Final = re.compile(rf"(?:{_A_WEEKDAY}|{A_DAYS_LABEL}){_WORD_ENDS}", re.IGNORECASE)
+_KNOWN: Final = (_A_DAY, _A_DAYS_WORDS, _A_ROLE, _A_READING_TIME)
+_NO_SURNAMES_REST: Final = (
     _A_DAY,
-    re.compile(rf"(?:{_A_WEEKDAY}|{A_DAYS_LABEL}){_WORD_ENDS}", re.IGNORECASE),
-    _A_ROLE,
-    _A_READING_TIME,
+    _A_DAYS_WORDS,
+    re.compile(rf"{_A_ROLE_OF_ITS_OWN}{_WORD_ENDS}", re.IGNORECASE),
 )
+"""What no surname ends with, so that "Dana DePublished" may be Dana De's line."""
 _AFTER_CAPITALS: Final = re.compile(
     rf"(?:(?:{_A_WEEKDAY},?\s+)?{WHOLE_DAY}|{_A_WEEKDAY}\b|"
     r"(?:published|posted|updated|modified|revised)\b)",
@@ -264,7 +267,8 @@ class JoinedBy:
         if not both_ways or unknown is None:
             return text
         following = _BETWEEN_NAMES.search(rest, unknown, end or len(_the_names(rest)))
-        if following is not None and _A_DAY.match(rest, unknown) is None:
+        a_day = _A_DAY.match(rest, unknown) or _A_DAYS_WORDS.match(rest, unknown)
+        if following is not None and a_day is None:
             return rest[:unknown] + text[following.start() :]
         return rest[:unknown] + A_NAMES_END + rest[unknown:]
 
@@ -310,7 +314,7 @@ class JoinedBy:
             return self._is_known(rest, place)
         if not rest[place - 1].isalpha() or not rest[place + 1 : place + 2].isalpha():
             return False
-        if not _is_a_beginning(rest[:place]):
+        if not _is_a_beginning(rest[:place]) or any(form.match(rest, place) for form in _NO_SURNAMES_REST):
             return True
         following = _BETWEEN_NAMES.search(rest, place, limit)
         whole = name + rest[place : limit if following is None else following.start()]

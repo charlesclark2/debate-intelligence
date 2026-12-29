@@ -1,10 +1,10 @@
 """The cut worker's log: its own lines and no library's (`v1-e42-t02`, the PM's ruling Q12).
 
 No log line may hold a student's sentence, their link, an article's title or a word of a card. The worker's
-own lines hold a job id, a stage, a code or an exception's type. The libraries under it make no such
-promise: the fetcher names hosts, httpx writes whole URLs, and a validation error quotes what it refused.
-So one handler writes :data:`OWN_LOGGERS` and drops everything else, and drops the traceback a line may
-carry, because a traceback ends with the exception's message.
+own lines hold a job id, a stage, a code, a token count or an exception's type. The libraries under it make
+no such promise: the fetcher names hosts, httpx writes whole URLs, and a validation error quotes what it
+refused. So one handler writes :data:`OWN_LOGGERS` and drops everything else, and drops the traceback a line
+may carry, because a traceback ends with the exception's message.
 """
 
 from __future__ import annotations
@@ -14,8 +14,13 @@ from typing import Final, TextIO
 
 __all__ = ["OWN_LOGGERS", "configure_worker_logging"]
 
-OWN_LOGGERS: Final = ("debate_workers", "debate_core.application.cut_jobs")
-"""The loggers, with everything under them, whose lines are written."""
+OWN_LOGGERS: Final = (
+    "debate_workers",
+    "debate_core.application.cut_jobs",
+    "debate_core.application.budget",
+)
+"""The loggers, with everything under them, whose lines are written. The budget guard's one line names a
+prompt, a model and two token counts (`v1-e42-t25`)."""
 
 
 class _WorkerLogHandler(logging.StreamHandler[TextIO]):

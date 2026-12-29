@@ -39,12 +39,17 @@ reads it.
 * **Parallel calls** each hold their ceiling in their run until they finish, so a burst of calls
   started together, through one of the run's routers or several, cannot all pass a check that each
   would pass alone.
+* **A measured bound can be passed** (:class:`InputBound`, `v1-e42-t25`). An answer that used more input
+  tokens than it is one warning in the log, :data:`PAST_ITS_BOUND_MESSAGE`. The ledger holds what the call
+  really cost, so once a run has spent its limit no later call of it is made: of calls made one at a time,
+  only one can take a run past its limit.
 
 Without any limit the guard checks nothing and asks nothing; the composition root does not build it.
 """
 
 from __future__ import annotations
 
+import logging
 import threading
 import uuid
 from collections.abc import Callable, Generator, Sequence
@@ -56,7 +61,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
-from debate_core.application.errors import DomainError
+from debate_core.application.errors import DomainError, InvalidModelOutput
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.providers import Clock
 from debate_core.domain.model_contracts import (
@@ -64,12 +69,14 @@ from debate_core.domain.model_contracts import (
     ModelParams,
     ModelPrompt,
     ModelResponse,
+    ModelUsage,
     RerankResponse,
     TaskClass,
 )
 
 __all__ = [
     "BUDGET_MONTH_ZONE",
+    "PAST_ITS_BOUND_MESSAGE",
     "BudgetExceededError",
     "BudgetGuard",
     "BudgetLimits",
@@ -77,6 +84,7 @@ __all__ = [
     "CalendarMonth",
     "CallCeiling",
     "CallPricer",
+    "InputBound",
     "RunSpend",
     "Spend",
     "SpendLedger",
@@ -86,6 +94,13 @@ __all__ = [
     "local_day",
     "month_to_date_allowance",
 ]
+
+_logger = logging.getLogger(__name__)
+
+PAST_ITS_BOUND_MESSAGE: Final = (
+    "a model call used more input tokens than its bound: %s on %s, bound %d, used %d"
+)
+"""The call, its model, the bound and the real count. No part of the request is in it."""
 
 
 def local_day(moment: datetime, zone: tzinfo | None = None) -> date:
@@ -188,6 +203,16 @@ def month_to_date_allowance(monthly_usd: float, day: date) -> float:
 
 
 @dataclass(frozen=True, slots=True)
+class InputBound:
+    """The most input tokens a call was measured to use, wording and all (`v1-e42-t25`). It can be passed."""
+
+    call: str
+    """The call, by ids and versions alone: `card.select@1.1.0`, `model.repair@1.0.0 of card.select@1.1.0`."""
+    tokens: int
+    """The bound, which the call's ceiling is worked out from."""
+
+
+@dataclass(frozen=True, slots=True)
 class CallCeiling:
     """The most one call can cost, before it is made, and the model it goes to."""
 
@@ -197,6 +222,9 @@ class CallCeiling:
     """The ceiling in USD; `None` when the call cannot be priced."""
     unpriced_reason: str | None = None
     """Why `usd` is `None`, in words for the person who has to fix it."""
+    input_bound: InputBound | None = None
+    """What a measured call's input was counted at. `None` for every other call, whose ceiling leaves out the
+    prompt's wording, so a real count above it says nothing."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -447,8 +475,15 @@ class BudgetGuard:
     ) -> ModelResponse[OutputT]:
         if not self.limits.enforced:
             return await self._delegate.generate_structured(task_class, prompt, schema, params)
-        with self._admitted(self._pricer.structured_ceiling(task_class, prompt, params)):
-            return await self._delegate.generate_structured(task_class, prompt, schema, params)
+        ceiling = self._pricer.structured_ceiling(task_class, prompt, params)
+        with self._admitted(ceiling):
+            try:
+                response = await self._delegate.generate_structured(task_class, prompt, schema, params)
+            except InvalidModelOutput as invalid:
+                _warn_when_past(ceiling, invalid.usage)
+                raise
+            _warn_when_past(ceiling, response.usage)
+            return response
 
     async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
         if not self.limits.enforced:
@@ -498,3 +533,11 @@ class BudgetGuard:
                     month_spent_usd=None if monthly_usd is None else spend.month_usd + held_usd,
                     backstop_usd=self.limits.per_day_usd,
                 )
+
+
+def _warn_when_past(ceiling: CallCeiling, usage: ModelUsage | None) -> None:
+    """One warning when an answer, usable or not, used more input tokens than its call's measured bound."""
+    bound = ceiling.input_bound
+    if bound is None or usage is None or usage.input_tokens is None or usage.input_tokens <= bound.tokens:
+        return
+    _logger.warning(PAST_ITS_BOUND_MESSAGE, bound.call, ceiling.model_id, bound.tokens, usage.input_tokens)

@@ -1397,8 +1397,9 @@ results go in [the record](../data/web-cutting-dev-journey.md).
 - It is not a Wednesday, and Chicago's midnight is at least two hours away. A new day would start a new limit.
 - Nobody else is cutting in dev.
 
-**What it costs.** Three cuts cost about $0.21 to $0.30. **The whole journey can't cost more than $1.50** in model
-calls. A cut starts only while its whole $0.75 still fits in the account's $1.50 a day, and a joined card that is given
+**What it costs.** Three cuts cost about $0.21 to $0.30. **The whole journey is held to $1.50** in model calls, which one call
+could pass only by using more than its [measured
+bound](../adr/0021-students-cut-a-card-on-the-tub.md#2-spending-reserved-before-the-job-held-again-before-each-call). A cut starts only while its whole $0.75 still fits in the account's $1.50 a day, and a joined card that is given
 back leaves its dollars spent. No limit is changed for the run. A second run on another day, or with another made-up
 account, has an allowance of its own.
 

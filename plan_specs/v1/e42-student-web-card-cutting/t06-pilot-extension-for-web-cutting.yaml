@@ -106,6 +106,9 @@ spec:
     (PM ruling, 2026-12-28.) **v1-e09-t87 comes before the first grant.** It closes the faults
     left after v1-e09-t72 that can give a debater a wrong author or date marked as confirmed.
     The dev deploy and the dev journey don't wait for it.
+    (PM ruling, 2026-12-28.) **v1-e09-t94 comes before the first grant too.** It keeps a place
+    or a subject in a byline, such as "Hong Kong Correspondent", from reaching a debater as a
+    confirmed author. The dev deploy and the dev journey don't wait for it either.
   priority: 2
   constraints:
     packages:
@@ -185,6 +188,10 @@ spec:
     # PM ruling, 2026-12-28: on the web no model reads the cite, so a wrong value that code verifies reaches a student.
     - kind: TaskRef
       name: v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
+      relation: dependsOn
+    # PM ruling, 2026-12-28: a place in a byline never reaches a student as a confirmed author.
+    - kind: TaskRef
+      name: v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author
       relation: dependsOn
   acceptanceCriteria:
     - id: ac1

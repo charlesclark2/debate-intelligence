@@ -1,0 +1,118 @@
+# TASK v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long - A cut from a sentence goes on to the next article when one is too long for its limit
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A cut from a sentence goes on to the next article when one is too long for its limit"
+spec:
+  # Filed by the PM, 2026-12-29 UTC, from the PM review of v1-e42-t25.
+  description: >-
+    **Why.** A cut from a sentence reads several articles in order. When the budget guard
+    refuses a call for one of them, the whole cut ends at its spending limit, although the next
+    article may be shorter and fit. `BatchCutService` does this on purpose, for the command
+    line's --max-cost. With v1-e42-t25's measured bound it should be rare. It was found in that
+    task's review.
+    **What is built, for the web's cuts alone.** When the job's own $0.75 has no room for an
+    article's call, that article is passed over and the next one is tried. The cut ends at its
+    limit only when no article is left, or when what is left of the $0.75 is too little for any
+    article: the session gives the figure for the smallest useful call and stops there. A call
+    already spent stays spent. **The command line's --max-cost keeps its rule,** and so does a
+    stop for any other reason: the team's month, a call that can't be priced, the time or
+    cutting turned off.
+    **The record** gives the passed-over article a status of its own by a code, never a link or
+    a title, so v1-e42-t05's count of articles with no text isn't raised by it. An older tub can
+    read the new record, by test.
+    **The words don't change.** A cut that still ends at its limit says what v1-e42-t25 gave it,
+    and gives the day's count back by the same rule.
+    **Two lines of the journey's script** (scripts/web_cut_dev_journey.py) are a little out of
+    date since v1-e42-t25, and this task corrects them. One says that the cuts together can cost
+    at most $1.50, which one call can now pass, once. The other lists the cuts that are given
+    back, and leaves out one stopped at its spending limit.
+    **When.** After v1-e42-t25. No student's access waits for it. It never runs beside
+    v1-e42-t21 or v1-e42-t33, which change the same worker.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - scripts/web_cut_dev_journey.py
+      - tests/scripts
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "A cap raised, or a second reservation for one cut"
+      - "A change to how --max-cost ends a command"
+      - "A link, a title or a word of an article in the record or a log"
+      - "A live model call by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up articles, a sentence's cut passes over one that doesn't fit and gives a card
+        from the next, by a test shown failing first.
+    - id: ac2
+      description: >-
+        The cut never spends past what v1-e42-t25 allows, and it ends at its limit when nothing
+        that is left can fit, by tests.
+    - id: ac3
+      description: >-
+        The command line's --max-cost, the team's month, an unpriced call, the time limit and
+        cutting turned off each still end the run as today, by their tests unchanged.
+    - id: ac4
+      description: >-
+        The passed-over article is in the record as a code alone. An older tub reads that
+        record, by test.
+    - id: ac5
+      description: >-
+        The two lines of the journey's script are true, by its tests.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A web cut from a sentence tries the next article after one whose call would not fit what is
+    left of the cut's limit, and no longer ends there.
+  goalRef:
+    name: v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long
+  graph:
+    nodes:
+      - id: the-next-article-is-tried
+        kind: Task
+        name: The next article after one too long
+        description: >-
+          A web cut from a sentence tries the next article after one whose call would not fit
+          what is left of the cut's limit, and no longer ends there.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The next article after one too long checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_workers/tests, -k, cut or batch or budget]
+status:
+  phase: Pending

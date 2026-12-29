@@ -1,0 +1,149 @@
+# TASK v1-e05-t28-dev-gives-up-11-dollars-so-the-month-stays-within-400 - Dev's models get $239 a month, so that web cuts' worst case stays inside the $400
+# Epic: E05 Model Router & Structured LLM Contracts | Release: v1.2 (Argument landscape & file building) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e05-t28-dev-gives-up-11-dollars-so-the-month-stays-within-400
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+  annotations:
+    debate/title: "Dev's models get $239 a month, so that web cuts' worst case stays inside the $400"
+spec:
+  # Filed by the PM, 2026-12-29 UTC, from the coach's decision of 2026-12-28.
+  description: >-
+    **Why.** Dev's $250, prod's $100 and hosting's $50 are all of the coach's $400. Since
+    v1-e42-t25 a web cut's call is held to a measured size that it can pass, once. In the worst
+    case the web's month ends $7.22 over in prod and $3.61 over in dev, $10.83 together. No
+    saved call comes near it, but nothing in the plan covers it. **The coach decided on
+    2026-12-28 to lower dev's share by $11.** No proposal is needed.
+    **The new split.** Dev's models get $239 a month, prod's $100, hosting $50, and $11 is kept
+    aside. The web's shares stay at $10 in dev and $30 in prod, so dev's command line goes from
+    $240 to $229 and prod's keeps $70. **The day's limits stay:** $28 and $2 in dev, $7 and $3
+    in prod. So do a cut's $0.75, an account's limits, the month-to-date rule and --max-cost.
+    **The $11 has a name.** It is a constant beside the other three in settings, with one line
+    on what it is for. The test that adds the shares to exactly $400 adds it too, over the
+    committed and the built-in profiles. `usage --month` still shows each part against its share
+    and the total against $400. It gets no new row. Its help or the process document says that
+    $11 belongs to no part.
+    **Every place that states the old figures as today's changes together.** Known on
+    2026-12-28: both profiles' comments and dev's value; the comment in
+    config/model_routing.dev.yaml; the constants, their texts and the built-in dev profile in
+    settings; the docstrings in cut_jobs/spending.py;
+    docs/process/branching-and-environments.md, with its accrual example; the Claude API, cut
+    worker and AWS baseline runbooks; docs/guides/evidence-search-accounts.md; the model budget
+    module, its test and README; infrastructure/README.md; the comment in
+    infrastructure/bootstrap/organization/budgets.tf; and the tests that pin the figures,
+    tests/smoke among them. ADR-0021 and ADR-0023 each get a dated line and keep their old text.
+    The session searches for the rest and lists what it found. Specs, session reports and dated
+    records stay as they are.
+    **The AWS alarm.** Dev has no model budget of its own. The one alarm,
+    debate-shared-bedrock-monthly, covers dev and prod together, so it goes from $350 to $339,
+    with notices at $254.25, $305.10 and $339 of actual spend and at $339 of forecast spend. The
+    runbook's plan check expects exactly this: one budget updated in place, and nothing added or
+    destroyed. The account's $400 budget and the two hosting budgets don't change.
+    **The Claude Console.** The limit on dev's command line workspace goes from $240 to $229.
+    The organization's limit is the sum of the workspaces in use, so it goes down by $11 too,
+    and its top figure later is $339, not $350. The runbooks' steps for dev's and prod's web
+    keys, and for prod's command line key, get the new figures.
+    **The operator's steps, after the merge and never on a Wednesday.** The Terraform plan,
+    which the PM reads, and the apply on the same day; the read-back; the two limits in the
+    Console; and the next dev build on the coach's Mac, because an installed build keeps the
+    profile it was built with. Until that build is installed, the Mac holds dev to $240.
+    **When.** After v1-e42-t25 is on dev. That task is in a later release, so it is no formal
+    prerequisite here, and the start command checks it. **No student's access waits for this,**
+    and no deploy does. It can run beside any task that leaves these files alone.
+  priority: 2
+  constraints:
+    packages:
+      - config
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - infrastructure/modules/model_spend_budget
+      - infrastructure/bootstrap/organization
+      - infrastructure/README.md
+      - tests/infrastructure
+      - tests/docs
+      - tests/smoke
+      - docs/process
+      - docs/runbooks
+      - docs/guides
+      - docs/adr
+      - .env.example
+    forbidden:
+      - "Shares that add up to more than $400"
+      - "A change to a day's limit, to prod's share, to the web's caps or to a cut's $0.75"
+      - "A Terraform plan or apply, a Cost Explorer read or a live model call by a session"
+      - "An account id, an email address or a billed amount written into the repository"
+      - "An old ADR, spec or session report rewritten instead of a dated line"
+  context:
+    - kind: TaskRef
+      name: v1-e05-t27-the-platform-spends-at-most-400-dollars-a-month
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Dev is held to $239 a month and its command line to $229, committed and built in alike.
+        The four shares with the $11 make exactly $400. Both by a test shown failing first.
+    - id: ac2
+      description: >-
+        The $11 is at least the worst case that ADR-0021 gives for both environments' months
+        together, and the report shows the sum.
+    - id: ac3
+      description: >-
+        The day's limits, prod's figures, the web's caps, a cut's $0.75, the month-to-date rule
+        and --max-cost are unchanged: their tests change only where they state dev's month.
+    - id: ac4
+      description: >-
+        No document, comment, help text or alarm still states $250, $240 or $350 as today's
+        figure, and the report lists every place that changed.
+    - id: ac5
+      description: >-
+        Terraform tests hold the $339 budget and its four notices, and the runbook's plan check
+        accepts this one change and refuses any other, by test or by a dry run on a made-up
+        plan.
+    - id: ac6
+      description: >-
+        The PM has read the plan before the apply, the read-back shows the budget, and the coach
+        has set the Console's two limits. The report holds no billed amount (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e05-t28-dev-gives-up-11-dollars-so-the-month-stays-within-400-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.2
+    debate/epic: v1-e05-model-router
+spec:
+  description: >-
+    Dev's models go from $250 to $239 a month, its command line from $240 to $229, and the $11
+    is kept for web cuts that pass their bound.
+  goalRef:
+    name: v1-e05-t28-dev-gives-up-11-dollars-so-the-month-stays-within-400
+  graph:
+    nodes:
+      - id: dev-gives-up-11-dollars
+        kind: Task
+        name: Dev's $239 month
+        description: >-
+          Dev's models go from $250 to $239 a month, its command line from $240 to $229, and the
+          $11 is kept for web cuts that pass their bound.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Dev's $239 month checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests/application/test_settings_environments.py, packages/debate_core/tests/application/test_month_spending.py]
+status:
+  phase: Pending

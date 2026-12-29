@@ -1,0 +1,144 @@
+# TASK v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author - A byline that names only a place or a subject and a role credits nobody, and hides no real writer
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A byline that names only a place or a subject and a role credits nobody, and hides no real writer"
+spec:
+  # Filed by the PM, 2026-12-29 UTC, from the PM review of v1-e09-t92. Each fault was made to happen on invented pages.
+  description: >-
+    **Why.** On the web no model reads the cite, so a wrong author that code verifies reaches
+    the debater as confirmed. A byline with no person in it, only a two-word place or subject
+    and a role, credits those words as a person. "By Hong Kong Correspondent" gives an author
+    called Hong Kong. The PM review of v1-e09-t92 found it on made-up pages. No stored page has
+    the shape, and news sites do print it. **There is no proposal stage:** the PM's rulings are
+    below.
+    **1. The place is verified.** With no name in the page's metadata, each of these is verified
+    as the author: "By Hong Kong Correspondent", "By Sri Lanka Correspondent", "By Sierra Leone
+    Correspondent", "By San Francisco Reporter", "By Silicon Valley Editor", "By Data Journalism
+    Editor", "By Artificial Intelligence Reporter" and "By Nobel Laureate Economist".
+    **2. The place takes the writer's name away.** When the metadata names the real writer,
+    those words replace that name, unverified. Before v1-e09-t92 the writer stayed verified.
+    **3. The place becomes a second writer.** "By Mara Quell, Port City Reporters" verifies Port
+    City beside Mara Quell.
+    **The ruling on places and subjects.** `person_names.py` has a list of whole phrases that a
+    reporter covers, `_A_BEAT`. **That list grows, and there is no second one.** It takes the
+    two-word countries, the large cities and states of two words, and the common subjects of
+    news. A phrase whose last word is City or County is a place as well. Such a phrase is never
+    a person before a role, after "By" or after a comma. The names on either side are still
+    read: "By Mara Quell Contributor" and "By Mara Quell, Tobin Asher Staff Writers" read as
+    they do now. **A phrase that is also a person's name on a stored source or a card stays off
+    the list,** and the report names the kind and the id.
+    **The ruling on metadata.** No list holds every place. So when the line is two words and a
+    role and the metadata names a different person, **the metadata's name is kept and marked as
+    not confirmed.** The line's words don't replace it. When both name the same person, nothing
+    changes.
+    **4. Four older faults, from v1-e09-t92's report.** In an element marked as the author's,
+    "Staff Writer Mara Quell" is verified whole. "By Staff Writer Mara Quell" credits nobody and
+    leaves a different name verified: a known role before a full name is taken off, in a line
+    and in a mark. A mark with "Mara Quell, Tobin Asher and Linh Le" credits the first alone:
+    each full name in it is credited, and an outlet or a role behind the comma is not. "Mara
+    Quell and Staff" credits "Staff" as a person. A footnote's star that runs into the next
+    word, "Mara J. Quell*Affiliation", is verified whole: the name ends at the star.
+    **When something can be read two ways,** nobody is credited by it and no different name
+    verifies beside it, as v1-e09-t91 and t92 do. What stays wrong for a place that is on no
+    list is written in the module's limits.
+    **No recording is expected.** The session compares the requests to cite.choose of all 43
+    cards. If one changes, it stops with the ids for the PM and records nothing.
+    **When.** After v1-e09-t92 merges, and first in line for a free slot. **It is on prod before
+    the first student's grant (v1-e42-t06).** The dev deploy and the dev journey don't wait for
+    it. It never runs beside v1-e09-t80, t88, t89 or t90.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A new prompt version, or a change to a released one"
+      - "A second list of places, subjects or roles"
+      - "A change to format_cite, a renderer, the cut's record or a page of the site"
+      - "A recording of any card"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A live model call or a live request by a session or a test (the operator records)"
+      - "A field verified from a file's properties, an address or a model's answer alone"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up pages, each byline of part 1 credits nobody, and a real writer in the
+        metadata is kept and marked, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A place or a subject behind a comma is no second writer, and two writers before a role
+        are both still credited, by tests.
+    - id: ac3
+      description: >-
+        Each of the four older faults is closed, in a line and in a marked element where both
+        can happen, by tests shown failing first.
+    - id: ac4
+      description: >-
+        A person whose name only looks like a place, or whose surname is a role, is still
+        credited, by tests.
+    - id: ac5
+      description: >-
+        Every value that changes on the stored dev sources and the 43 cards is listed by id. No
+        field is newly verified and wrong, no right verified value is lost, and no request to
+        cite.choose changes.
+    - id: ac6
+      description: >-
+        docs/data/cite-accuracy.md says what changed, in counts and ids only, and the limits
+        written in the changed modules are true.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A place or a subject before a role is never credited as a person, and the older byline
+    faults that v1-e09-t92 listed are closed.
+  goalRef:
+    name: v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author
+  graph:
+    nodes:
+      - id: a-place-is-never-an-author
+        kind: Task
+        name: A place or a subject before a role
+        description: >-
+          A place or a subject before a role is never credited as a person, and the older byline
+          faults that v1-e09-t92 listed are closed.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: A place or a subject before a role checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, cite or citation or author or byline]
+status:
+  phase: Pending

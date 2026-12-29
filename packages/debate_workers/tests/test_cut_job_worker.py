@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from dataclasses import replace
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
@@ -22,14 +23,25 @@ from tests.fixtures.http.cassettes import transport_with_page
 from tests.fixtures.pdf_pages.journal_pages import DECLARES_A_PDF, HELP, PDF_ADDRESS, VIEWER, article_page
 
 from debate_core.application import card_selection
-from debate_core.application.cut_jobs.record import UNKNOWN_COST, CutFailure, CutJob, CutState
+from debate_core.application.card_selection import CARD_SELECT_TYPED_VERSION
+from debate_core.application.cut_jobs.record import UNKNOWN_COST, CutCost, CutFailure, CutJob, CutState
 from debate_core.application.cut_jobs.runner import WEB_CUT_OWNER_ID
+from debate_core.application.cut_jobs.spending import (
+    RESERVED_MICROUSD,
+    WEB_CUT_CAPS,
+    CutCaps,
+    CutRefusal,
+    job_day,
+)
 from debate_core.application.errors import ProviderUnavailable
+from debate_core.application.structured_output import REPAIR_PROMPT_ID, REPAIR_PROMPT_VERSION
 from debate_core.domain import Card, VerificationStatus
 from debate_core.evidence.card_types import CardType
 from debate_core.evidence.docx_manifest_part import embedded_manifest_bytes
 from debate_core.evidence.manifest import CardManifest
+from debate_core.integrations.models.measured_input import MEASURED_REPAIR, MEASURED_TOKENS_PER_BYTE
 from debate_core.retrieval.passage_check import PassageCounts
+from debate_core.testing.contracts.cut_job_store import ACCOUNT, OTHER_ACCOUNT, a_cut_job
 from debate_workers.worker_logging import configure_worker_logging
 
 from .cut_worker_world import (
@@ -307,6 +319,99 @@ def test_a_cut_job_stops_at_its_spending_limit(cut_world: CutWorkerWorld) -> Non
     assert job.failure is CutFailure.LIMIT_REACHED
     assert prompts(cut_world) == ["card.select"]
     assert cut_world.stored_files() == []
+
+
+# A call that uses more than its bound (`v1-e42-t25`). The page is short, so each card call may go out while
+# less than about $0.48 is spent. A call of 100 tokens out costs $0.0015 beside its input.
+
+
+def test_a_cut_jobs_call_past_its_bound_is_its_last_and_its_whole_cost_is_in_every_tally(
+    cut_world: CutWorkerWorld,
+) -> None:
+    """500,000 tokens in are $1.50, twice the cut's limit. No later cut starts where no $0.75 is left."""
+    cut_world.bedrock.input_tokens = 500_000
+    cost = 1_501_500
+    cut_world.queue(link=NEWS_PAGE)
+
+    job = cut_world.run()
+
+    assert (job.failure, job.cost) == (CutFailure.LIMIT_REACHED, CutCost(cost))
+    assert prompts(cut_world) == ["card.select"]
+    day = job_day(cut_world.now)
+    team, _ = cut_world.jobs.team_day(day)
+    for tally in (team, cut_world.jobs.account_day(ACCOUNT, day)):
+        assert (tally.committed_microusd, tally.held_microusd, tally.at_full_price) == (cost, 0, 0)
+
+    def asked(owner: str, caps: CutCaps) -> CutRefusal | None:
+        another = replace(a_cut_job("e" * 32, owner=owner), created_at=cut_world.now)
+        return cut_world.jobs.create(another, caps=caps).refusal
+
+    assert asked(ACCOUNT, WEB_CUT_CAPS["prod"]) is CutRefusal.ACCOUNT_DAY
+    assert asked(OTHER_ACCOUNT, WEB_CUT_CAPS["dev"]) is CutRefusal.TEAM_DAY
+    # The month is read by what still fits in it.
+    roomy = replace(WEB_CUT_CAPS["prod"], team_month_microusd=cost + RESERVED_MICROUSD)
+    short = replace(roomy, team_month_microusd=cost + RESERVED_MICROUSD - 1)
+    assert asked(OTHER_ACCOUNT, short) is CutRefusal.TEAM_MONTH
+    assert asked(OTHER_ACCOUNT, roomy) is None
+
+
+@pytest.mark.parametrize(
+    ("input_tokens", "asked", "failure", "cost"),
+    [
+        (150_000, CARD_CALLS, None, 903_000),
+        (170_000, CARD_CALLS[:1], CutFailure.LIMIT_REACHED, 511_500),
+    ],
+    ids=["the-next-call-fits", "the-next-call-does-not"],
+)
+def test_a_cut_jobs_next_call_is_held_to_what_a_call_past_its_bound_really_spent(
+    cut_world: CutWorkerWorld, input_tokens: int, asked: list[str], failure: CutFailure | None, cost: int
+) -> None:
+    """The first call is far past its bound and the job still under $0.75. By the bounds alone both would
+    ask again. The last call a card needs may take the job over, and then it is DONE."""
+    cut_world.bedrock.input_tokens = input_tokens
+    cut_world.queue(link=NEWS_PAGE)
+
+    job = cut_world.run()
+
+    assert (prompts(cut_world), job.failure, job.cost) == (asked, failure, CutCost(cost))
+
+
+def test_every_card_call_a_cut_job_makes_has_a_measured_bound(cut_world: CutWorkerWorld) -> None:
+    cut_world.queue()
+    cut_world.run()
+
+    asked = {(call.prompt, call.model) for call in cut_world.bedrock.calls if call.prompt[:11] in CARD_CALLS}
+    assert {prompt[:11] for prompt, _ in asked} == set(CARD_CALLS)
+    if CARD_SELECT_TYPED_VERSION is not None:
+        asked |= {(f"card.select@{CARD_SELECT_TYPED_VERSION}", model) for _, model in asked}
+    unlisted = {f"{prompt} on {model}" for prompt, model in asked - set(MEASURED_TOKENS_PER_BYTE)}
+    unlisted |= {f"{REPAIR_PROMPT_ID}@{REPAIR_PROMPT_VERSION}"} - {MEASURED_REPAIR}
+    assert not unlisted, (
+        f"The web's cuts now ask {', '.join(sorted(unlisted))}, whose input tokens nobody has measured. The "
+        "budget guard counts one token a byte for it and refuses very long articles again. Measure the saved "
+        "calls first, as the report of v1-e42-t25 did: the real input tokens against the guard's bytes, for "
+        "the call and its repair. Take the figure to the PM, then list it in measured_input.py."
+    )
+
+
+def test_a_cut_jobs_log_says_when_a_call_used_more_than_its_bound(
+    cut_world: CutWorkerWorld, own_root_logger: logging.Logger
+) -> None:
+    """The reading of the sentence is past one token a byte in every cut, and says nothing."""
+    stream = StringIO()
+    configure_worker_logging(stream)
+    cut_world.bedrock.input_tokens = 20_000
+    cut_world.queue()
+
+    job = cut_world.run()
+
+    assert job.state is CutState.DONE
+    said = [line for line in stream.getvalue().splitlines() if line.startswith("WARNING")]
+    assert [re.sub(r"bound \d+", "bound N", line) for line in said] == [
+        "WARNING debate_core.application.budget: a model call used more input tokens than its bound: "
+        f"{called} on anthropic.claude-sonnet-4-6, bound N, used 20000"
+        for called in ("card.select@1.1.0", "card.markup@2.0.0")
+    ]
 
 
 def test_a_cut_job_whose_call_may_have_been_billed_has_an_unknown_cost(cut_world: CutWorkerWorld) -> None:

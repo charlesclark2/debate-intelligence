@@ -303,6 +303,17 @@ def test_a_running_jobs_cut_page_shows_its_progress_and_where_the_script_asks_ag
     assert "/delete" not in page, "a running cut cannot be removed"
 
 
+def test_a_cut_page_says_what_to_do_when_a_cut_reached_its_own_spending_limit(cutting: OpenCutting) -> None:
+    """The coach's words of 2026-12-27, exactly (`v1-e42-t25`)."""
+    job_id = cutting.submitted(cutting.student("debater.one"))
+    cutting.end(job_id, failure=CutFailure.LIMIT_REACHED)
+
+    assert (
+        "This cut reached its spending limit before a card was finished. That usually means the article is "
+        "very long. Try a shorter article. If you gave a link, you can also show it to your coach."
+    ) in words(markup(cutting, f"/cut/{job_id}"))
+
+
 @pytest.mark.parametrize(
     "failure", [CutFailure.NO_ARTICLE_FOUND, CutFailure.MODEL_DECLINED, CutFailure.CITE_NOT_CONFIRMED]
 )

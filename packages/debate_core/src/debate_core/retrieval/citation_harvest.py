@@ -133,7 +133,6 @@ from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.day_label import PageNames
 from debate_core.retrieval.entry_revision import read_revision
 from debate_core.retrieval.identifiers import detect_identifiers
-from debate_core.retrieval.joined_by import A_NAMES_END
 from debate_core.retrieval.json_ld import (
     json_ld_nodes,
     json_ld_people,
@@ -886,18 +885,13 @@ class _Page:
         return _distinct_names(_NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0]))
 
     def _name_alone(self, text: str) -> str:
-        """`text`, an element marked as an author's, up to the words its names run into; nothing when they may
-        run into something unknown (:mod:`~debate_core.retrieval.joined_by`)."""
-        joined_by = self._column.joined_by
-        if joined_by.up_to_the_unknown(text) is not None:
-            return ""
-        spaced = joined_by.spaced(text, a_byline=True)
-        runs_on = spaced.count(A_NAMES_END) > text.count(A_NAMES_END)
-        return spaced.partition(A_NAMES_END)[0] if runs_on else spaced
+        """`text`, an element marked as an author's, up to the words after its names; nothing when they may go
+        on into something unknown (:mod:`~debate_core.retrieval.joined_by`)."""
+        return self._column.joined_by.names_alone(text)
 
     def may_be_marked(self) -> tuple[tuple[tuple[str, ...], ...], ...]:
-        """For each element marked as an author's that stands with the title and whose names may run into the
-        next words: the people of each way to read it (`v1-e09-t91`)."""
+        """For each element marked as an author's that stands with the title and whose names may go on into
+        the next words: the people of each way to read it (`v1-e09-t91`)."""
         joined_by = self._column.joined_by
         found: list[tuple[tuple[str, ...], ...]] = []
         for element in self._elements:
@@ -905,9 +899,9 @@ class _Page:
             if not (element.tokens & _BYLINE_TOKENS or by_its_mark or element.get("itemprop") == "author"):
                 continue
             text = element.text(leaving_out=frozenset({"time"}))
-            if (cut := joined_by.up_to_the_unknown(text)) is None:
+            if not (ways := joined_by.may_be_marked(text)):
                 continue
-            readings = tuple(people_on(_BY.sub("", said)) for said in (cut, text))
+            readings = tuple(people_on(_BY.sub("", said), a_byline=True) for said in ways)
             if self.places.of(element, readings[0]) is Place.OWN:
                 found.append(readings)
         return tuple(found)

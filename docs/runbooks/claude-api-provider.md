@@ -1,4 +1,4 @@
-<!-- docs-index: Calling Claude without Bedrock: the Claude API key in ~/.debate-research/dev.env, its Console spend limit, doctor --claude, the first call on each Claude route, and Claude Platform on AWS's workspace and profile -->
+<!-- docs-index: Calling Claude without Bedrock: the Claude API key in ~/.debate-research/dev.env, its Console spend limit, prod's own key and when to make it, doctor --claude, the first call on each Claude route, and Claude Platform on AWS's workspace and profile -->
 # Runbook: calling Claude on the Claude API or Claude Platform on AWS
 
 How a route reaches Claude without Bedrock. A route in a routing file may name one of two providers
@@ -21,7 +21,7 @@ paste a key, a workspace id or an account id anywhere, and none of them goes int
 
 | Provider | What it needs | State |
 |---|---|---|
-| `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in `~/.debate-research/dev.env` (since v1-e05-t25), a checkout's `.env` or the environment | Working. The key (created in the Default Workspace) lives in `~/.debate-research/dev.env` since v1-e05-t25, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
+| `anthropic_api` | `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` in `~/.debate-research/dev.env` (since v1-e05-t25), a checkout's `.env` or the environment. Prod's own goes in `~/.debate-research/prod.env` ([when a route is ready](#prods-key-only-when-a-route-is-ready-to-use-it)) | Working in dev; prod has no route on it and no key. The key (created in the Default Workspace) lives in `~/.debate-research/dev.env` since v1-e05-t25, with a Console spend limit; the doctor accepts it, and the first call was accepted and priced on both candidate routes on 2026-12-11. The routes in `config/candidate_routing.claude-5-5.yaml` use this provider. |
 | `claude_platform_aws` | The Marketplace subscription, a workspace id, and an IAM grant to the profile | The subscription is refused at the account level ("registration incomplete or revoked" in CloudTrail; the same calls worked on 2026-10-27), and again on the coach's last try, 2026-12-26. It is not in use and nothing waits for it: the cut worker gets a Claude API key of its own (`v1-e42-t14`). The IAM grant and the budget alarm's Marketplace filter (`v1-e05-t24`) are `Blocked`. |
 
 Dev's class routes (`config/model_routing.dev.yaml`) stay on Bedrock's 4.x models. Dev's card.select
@@ -89,16 +89,16 @@ it used.
 ### Rules the code enforces
 
 * The key is read from, highest first: the environment, the `.env` of the checkout you run in (or,
-  outside a checkout, of the folder you run in), then `~/.debate-research/dev.env`. A key exported
+  outside a checkout, of the folder you run in), then the environment's own per-user file,
+  `~/.debate-research/dev.env` or `~/.debate-research/prod.env`. A key exported
   in the shell wins over both files, and a `.env`'s key wins over the per-user file's.
-* Only dev's per-user file holds it. `~/.debate-research/prod.env` refuses it by name, naming the
-  file and line: prod's routes (`config/model_routing.prod.yaml`) are all on Bedrock, so a prod run
-  has no use for the key. The `test` environment reads no per-user file. Prod may use a key of its own for
-  the coach's card cuts once a candidate passes the promotion gate, and not before
-  ([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md)).
+* Each environment reads its own file and never the other's, with the same checks: refused unread when anyone else has a
+  permission on it, and hidden wherever settings are shown. Prod's may hold a key since `v1-e09-t50`; a build older than
+  that refuses it by name. Prod's routes (`config/model_routing.prod.yaml`) are all on Bedrock today, so no key belongs there
+  [until a route is ready](#prods-key-only-when-a-route-is-ready-to-use-it). The `test` environment reads no per-user file.
 * Everywhere settings are shown (`config show`, `doctor`, error messages and logs) the key is
   hidden. `config show` and `doctor --claude` name only its source: `env:DEBATE_PROVIDERS__ANTHROPIC_API_KEY`,
-  `dotenv:<path>` or `user-env:~/.debate-research/dev.env`. The key goes out only in the request's
+  `dotenv:<path>` or `user-env:~/.debate-research/<env>.env`. The key goes out only in the request's
   `Authorization` header.
 * With a route on `anthropic_api` and no key set, the command stops before any call and names the
   variable.
@@ -133,6 +133,123 @@ the Console's in the same week. No AWS Budgets alarm sees these charges, the who
 budget included, because the Claude API bills the Console account, not AWS. `debate-research usage --month`
 shows our own estimate of them; the Console holds the real figure.
 
+## Prod's key, only when a route is ready to use it
+
+**Do not make this key yet.** Prod's settings file may hold a Claude API key since `v1-e09-t50`, and that is all that task
+changed. It does not move prod: every route in `config/model_routing.prod.yaml` is on Bedrock, so prod calls nothing new with or
+without a key. Whether prod moves is decided by a promotion of its own (`v1-e42-t13`), after a candidate passes the gate
+([ADR-0023](../adr/0023-which-provider-runs-the-card-prompts-in-prod.md)). Until then a key would sit unused.
+
+**Two things come first, both true on the day:**
+
+1. **The promotion that gives a card prompt a Claude route in prod is on `main`.**
+2. **The stable build that carries it is installed.** An older build, `v1.1.0` among them, refuses a `prod.env` that holds this
+   key, and then every prod command on your Mac stops until the line is taken out.
+
+This shows both. It reads the installed build's own routing file and calls nothing:
+
+**Operator command** (expected runtime seconds)
+Where: a new terminal, your home folder
+```zsh
+cd ~ && COLUMNS=220 debate-research-stable doctor --routing-file | grep 'Prompt route'
+```
+Go on only if a row says `card.select: anthropic_api` or `card.markup: anthropic_api`. **If it prints nothing, stop: no route is
+ready.** A cut made in prod between the install and the key is safe: it stops before any call and names the missing key.
+
+### In the Claude Console
+
+The same screens as [the cut worker's key](cut-worker.md#dev-the-limits-then-the-key), in this order. Never write the key or a
+workspace's id in a chat, a report or a file in the repository.
+
+1. **Make the workspace.** On [Workspaces](https://platform.claude.com/settings/workspaces), create `command-line-prod`. Dev's
+   command line and the web's cuts each have another: every key counts against its own limit, and turning one off leaves the
+   others on.
+2. **Set its limit to prod's monthly budget, $70.** That is `models.budget_usd_monthly` in `config/profiles/prod.toml` (read
+   2026-12-28). Read it again on the day, from the installed build, and use what it says:
+
+   **Operator command** (expected runtime seconds)
+   Where: the same terminal
+   ```zsh
+   cd ~ && COLUMNS=220 debate-research-stable config show | grep 'models.budget_usd_monthly'
+   ```
+   On [Spend limits](https://platform.claude.com/spending/spend-limits), under **Workspace limits**: choose `command-line-prod`,
+   **Set limit**. *It shows* that figure beside the workspace.
+3. **Only then raise the organization's limit** by the same figure, with **Adjust limit**. It is $350 at most, once dev's
+   command line and both environments' web cuts are in it too. If the page refuses, stop and tell the PM.
+4. **Make the key.** On [API keys](https://platform.claude.com/keys/api-keys), **Create key**, with the scope
+   `command-line-prod`. Never use dev's key in prod: its calls would count against dev's limit. The Console shows the key once.
+   Copy it, and leave the window open until the next section's block says `1 key line(s)`.
+
+### Put it in `prod.env`
+
+Paste this first. It prints nothing. The function takes the key without showing it, so the key is never on a command line or in
+your shell history. It writes one line to `~/.debate-research/prod.env`, which it creates private (mode 600) or makes private
+first. It refuses dev's key, a second key line, anything that is not a Claude Console key, and a shell with a `DEBATE_`
+variable set, which would win over the file.
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```zsh
+store_prod_claude_key() {
+  local name=DEBATE_PROVIDERS__ANTHROPIC_API_KEY folder="$HOME/.debate-research" key
+  local file="$folder/prod.env"
+  if env | grep -q '^DEBATE_'; then echo "STOP: a DEBATE_ variable is set in this shell. Open a new terminal and paste the function again."; return 1; fi
+  if grep -qE "^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*=" "$file" 2> /dev/null; then echo "STOP: prod.env already sets the key. Nothing was written."; return 1; fi
+  printf 'Paste the key for prod, then press Return. Nothing is shown: '
+  read -rs key < /dev/tty
+  echo
+  case "$key" in
+    *[[:space:]]*) echo "STOP: that has a space in it. Nothing was written."; return 1 ;;
+    sk-ant-?*) ;;
+    *) echo "STOP: a Claude Console key starts with sk-ant-, and that does not. Nothing was written."; return 1 ;;
+  esac
+  if printf '%s\n' "$key" | grep -qFf - "$folder/dev.env" 2> /dev/null; then echo "STOP: that is dev's key. Prod has one of its own. Nothing was written."; return 1; fi
+  mkdir -p "$folder"
+  (umask 077 && touch "$file") && chmod 600 "$file" || return 1
+  if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >> "$file"; fi
+  printf '%s=%s\n' "$name" "$key" >> "$file"
+  echo "prod.env now holds $(grep -c "^${name}=" "$file") key line(s), mode $(stat -f %Sp "$file")"
+}
+```
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```zsh
+store_prod_claude_key
+```
+Success looks like `prod.env now holds 1 key line(s), mode -rw-------`. Then clear the clipboard, and close the Console's window:
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```zsh
+pbcopy < /dev/null
+```
+
+### Check it
+
+One `GET /v1/models`, which is not billed. It generates nothing and prints no key.
+
+**Operator command** (expected runtime seconds)
+Where: the same terminal
+```zsh
+cd ~ && COLUMNS=220 debate-research-stable doctor --claude | grep 'Claude anthropic_api'
+```
+Success looks like `providers.anthropic_api_key from user-env:~/.debate-research/prod.env: the key is accepted (GET /v1/models)`.
+Any other answer is in [the doctor check's table](#the-doctor-check). A source that is not `prod.env` means a `.env` or an
+exported variable won.
+
+**What holds the spend.** The tool's own `models.budget_usd_monthly` and `models.budget_usd_daily`, $70 and $7 in prod, refuse a
+call first. The workspace's limit is the second stop. No AWS alarm sees these charges. If prod's monthly figure changes, change
+the workspace's in the same week.
+
+**What may use it.** Only `card.select`, `card.markup`, `card.mark_again` and their repairs. Landscape classification sends
+disclosed text, so it and every other prod call stay on Bedrock:
+`packages/debate_core/tests/integrations/models/test_prod_routes_hold.py` fails, naming the call, on a prod routing file that says
+otherwise.
+
+**To turn it off at once,** disable the key on **API keys** in the Console. Prod's cuts on that route then fail with a plain
+message, and dev and the web are not touched.
+
 ## Prices
 
 A call is priced from `config/model_pricing.yaml`, the file beside the routing file. While a budget
@@ -163,7 +280,7 @@ providers.anthropic_api_key from user-env:~/.debate-research/dev.env: the key is
 
 | Row says | Meaning | What to do |
 |---|---|---|
-| `not set, so no anthropic_api route can be called` | No key in the environment, a `.env` or `~/.debate-research/dev.env` | Step 2 of [The API key](#the-api-key-anthropic_api) |
+| `not set, so no anthropic_api route can be called` | No key in the environment, a `.env` or the environment's per-user file | In dev, step 2 of [The API key](#the-api-key-anthropic_api). In prod this is right until [a route is ready](#prods-key-only-when-a-route-is-ready-to-use-it) |
 | `set; ...` with a 401 or 403 | The key is wrong, revoked, or from another organization | Create a new key in the Console and replace the line |
 | `set; ... HTTP 400 (invalid_request_error: This API key is not scoped to a workspace, ...` | The key belongs to no workspace | Create a key inside the workspace (step 1 of [The API key](#the-api-key-anthropic_api)), replace the line, and delete the old key in the Console |
 | `set; no route names claude_platform_aws, ...` | The workspace id is set, but no route gives a region to check it in | Nothing, until a routing file names the provider |
@@ -255,7 +372,8 @@ Since v1-e09-t14 the checks read prompt routes too:
 
 One still does not: the Bedrock first call (`debate_core.integrations.bedrock.first_call`) asks the class
 routes' Bedrock models only (v1-e41-t34). Prod's routing file has no prompt route, and
-`test_prod_routes_hold.py` fails on one the manifest does not record.
+`test_prod_routes_hold.py` fails on one the manifest does not record, and on one that sends any call but the card
+prompts' off Bedrock (v1-e09-t50).
 
 A run whose routing file has a prompt route on `anthropic_api` needs the key, as a class route on it
 does. Until a dev build with v1-e05-t25 is installed, the coach runs the installed dev build from

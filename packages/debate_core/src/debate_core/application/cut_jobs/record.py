@@ -210,7 +210,10 @@ _MESSAGES: Final = {
         "article or when it was published, could not be confirmed, so no card is shown. Try another article. "
         "If you gave a link, you can also show it to your coach."
     ),
-    CutFailure.LIMIT_REACHED: "This cut reached its spending limit before a card was finished.",
+    CutFailure.LIMIT_REACHED: (
+        "This cut reached its spending limit before a card was finished. That usually means the article is "
+        "very long. Try a shorter article. If you gave a link, you can also show it to your coach."
+    ),
     CutFailure.TOOK_TOO_LONG: "The cut took too long, so it was stopped. Try again.",
     CutFailure.RESULT_MISSING: "The card is no longer available. Cut it again.",
 }

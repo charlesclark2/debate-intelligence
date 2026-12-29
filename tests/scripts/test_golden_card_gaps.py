@@ -10,7 +10,7 @@ import io
 import json
 import re
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -175,10 +175,8 @@ BODY = [
 ]
 
 
-def _pdf(
-    foot: list[tuple[str, float]], top: list[tuple[str, float]], *, headers: bool, times: int
-) -> tuple[bytes, str]:
-    """Two pages, three lines of the article's 12 point type on each, `times` over, and the snapshot's text.
+def _pdf(foot: list[tuple[str, float]], top: list[tuple[str, float]], *, headers: bool) -> tuple[bytes, str]:
+    """Two pages, three lines of the article's 12 point type on each, and the snapshot's text of them.
 
     `foot` stands under the first page's lines and `top` over the second's, each a line and its size.
     """
@@ -190,20 +188,14 @@ def _pdf(
     second = [*(DrawnLine(text, 72, 760 - 14 * n, size) for n, (text, size) in enumerate(top)), *lines[1]]
     if headers:
         first.insert(0, DrawnLine(f"The {HIDDEN} Review 11", 72, 760, 9))
-    text = "\n".join(line.text for line in [*first, *second] * times)
-    # A copy stands lower than the one before, or its first lines would be read as a repeated header.
-    pages = [
-        [replace(line, y=line.y - 30 * copy) for line in page]
-        for copy in range(times)
-        for page in (first, second)
-    ]
-    return pdf_bytes(pages), text
+    text = "\n".join(line.text for line in [*first, *second])
+    return pdf_bytes([first, second]), text
 
 
 def _of_pdf(
-    foot: list[tuple[str, float]], top: list[tuple[str, float]], *, headers: bool = False, times: int = 1
+    foot: list[tuple[str, float]], top: list[tuple[str, float]], *, headers: bool = False
 ) -> gaps.Gap:
-    raw, text = _pdf(foot, top, headers=headers, times=times)
+    raw, text = _pdf(foot, top, headers=headers)
     left_out = text.index(BODY[2]) + len(BODY[2])
     segments = [[text.index(BODY[0]), left_out], [text.index(BODY[3]), text.index(BODY[5]) + len(BODY[5])]]
     (gap,) = gaps.find_gaps(gaps.SavedPage(raw, "application/pdf", text), segments)
@@ -225,10 +217,22 @@ def test_a_footnote_and_the_next_pages_header_are_page_furniture() -> None:
     assert _of_pdf([], [(HEADER[0], 12.0)], headers=True).kinds == (FURNITURE,)
 
 
-def test_a_line_in_larger_type_is_a_heading_only_where_the_pdf_holds_the_passage_once() -> None:
-    top = [(f"What {HIDDEN} did next", 16.0)]
-    assert _of_pdf([], top).kinds == (HEADING,)
-    assert _of_pdf([], top, times=2).kinds == (RUNNING,)
+def test_a_line_in_larger_type_is_a_heading() -> None:
+    assert _of_pdf([], [(f"What {HIDDEN} did next", 16.0)]).kinds == (HEADING,)
+
+
+@pytest.mark.parametrize(("times", "kind"), [(1, HEADING), (2, RUNNING)])
+def test_a_passage_a_pdf_holds_twice_has_no_one_place(times: int, kind: gaps.GapKind) -> None:
+    passage = [*((text, 12.0) for text in BODY[:3]), (f"What {HIDDEN} did next", 16.0)]
+    passage += [(text, 12.0) for text in BODY[3:]]
+    page = [DrawnLine(text, 72, 740 - 16 * n, size) for n, (text, size) in enumerate(passage * times)]
+    text = "\n".join(line.text for line in page)
+    left_out, end = text.index(BODY[2]) + len(BODY[2]), text.index(BODY[5]) + len(BODY[5])
+    segments = [[0, left_out], [text.index(BODY[3]), end]]
+
+    (gap,) = gaps.find_gaps(gaps.SavedPage(pdf_bytes([page]), "application/pdf", text), segments)
+
+    assert gap.kinds == (kind,)
 
 
 @pytest.mark.parametrize(

@@ -112,6 +112,9 @@ This applies to release v1.9, in dev and prod. No part of it changes the search 
    the student takes the cut off their list. **A coach also reads every student's jobs, for 90 days,** through reads and
    pages of their own that can change nothing. A coach's own cuts are not in that list. The list goes a day at a time: the
    team's tally names that day's accounts, and the owner index then gives each one's jobs, so nothing scans the table.
+   *Amended 2026-12-29 (`v1-e42-t28`):* the list is now by debater, and no longer a day at a time. The tallies of the last 90
+   days name the accounts, the owner index gives each one's jobs, and still nothing scans the table. The coach opens a
+   debater, then that debater's cuts, then a cut. A debater with no cut still kept is not listed.
 8. **Deadlines.** The worker starts no new article after 8 minutes and no model call it could not
    finish before 14, and then ends the job as `FAILED` with "took too long". *(PM ruling, 2026-12-22:)* a
    call still running at minute 14 is cut off, and none starts with under 120 seconds left, a repair
@@ -376,6 +379,10 @@ cut is asked for, so that a coach can see whose cut it is. It stays out of the a
 usage report. The audit log gains `student-cuts-listed` and `student-cut-viewed`: a coach opened the list, or one cut.
 Each is written before the page is sent, and if it can't be written the page isn't sent. Each holds the coach's subject
 and role, and the second the job's id. Neither holds whose cut it was or anything of what it says.
+
+*Amended 2026-12-29 (`v1-e42-t28`).* A third record, `one-students-cuts-listed`, says that a coach opened one debater's cuts. It
+holds the coach's subject and role and that debater's opaque subject, never a username, and names no cut. It is written
+before the page is sent, as the other two are. `student-cuts-listed` now stands for the list of debaters.
 
 ### (5) Data: what is sent, what is kept, for how long
 

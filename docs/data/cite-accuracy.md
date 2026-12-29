@@ -678,3 +678,23 @@ prints two. The report is `tests/evals/baselines/cites/cite.choose-1.1.0-whom-a-
 
 **`pf-024`'s answer key names both authors its page prints, by the coach's ruling of 2026-12-28.** Its author goes from 0.667 to 1, no other card's score moves, and
 the golden cards stand at **0.880**. Compare later reports with `tests/evals/baselines/cites/cite.choose-1.1.0-a-key-with-both-authors__all.json`: older ones were scored on the older key.
+
+**A value the page puts in doubt is no longer confirmed in two more shapes.** The rules are the PM's of 2026-12-28.
+
+* **A byline that runs into the next words** is read as the line with a space, when what follows is a whole day, a weekday, a label of a day, a role, a reading
+  time or the site's name. When what follows is unknown it credits nobody, and a different name in the metadata is not verified. `retrieval/joined_by.py` is the rule.
+* **A line right before a day counts as a name only when the page shows that it is its writer's.** Its look is no longer enough. `retrieval/day_label.py` is the rule.
+
+**No stored cite changes: 0 of 253 dev sources and 0 of the 43 cards, and no request to `cite.choose`.** So nothing was recorded, and every score is as in the report above:
+the golden cards at 0.880 and the second set at 0.931, with integrity 0 on both.
+
+| Pages with the shape, of 251 | Dev sources | Cards |
+|---|---|---|
+| A "By" line in the article's own column whose name runs into the next words | 0 | 0 |
+| An element marked as the author's whose text runs on | 4 | 0 |
+| Such a line with neither a "By" nor a mark | 2 | 0 |
+| A line before the day that looked like a name and that nothing else explains | 7 | 2 (`pf-010`, `policy-002`) |
+
+No verified value of theirs rested on the shape. The authors of the first four come from a tag. Of the nine dates, seven come from typed data, and the other two stand under a picture's credit.
+Nine dev pages' dates rest on the printed day alone. On two of them a name or a byline stands before the day, and the page shows whose it is: `01MAGYDG4Q5QRH9F89MK21R8J1`, whose metadata
+names the same person, and `01MAGZE3N73CANB9FWBJ04GX28`, whose byline names the writers and whose day says "Published". Both dates stay verified.

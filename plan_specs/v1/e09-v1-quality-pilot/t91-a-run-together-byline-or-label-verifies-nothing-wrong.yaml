@@ -27,6 +27,9 @@ spec:
     author is read as "Mara QuellPublished", and is verified when the metadata names nobody. (c)
     In "By Mara QuellUpdated May 9, 2026" the day of the update is verified as the day of
     publication, because the word "Updated" is not seen.
+    **(PM amendment, 2026-12-29 UTC, from the PM review of v1-e09-t87.)** Fault (b) came in with
+    v1-e09-t87: before it, the same line credited nobody. That corrects the committed verdict on
+    that task, which says that everything it left over is as it was before or better.
     **The ruling on part 1.** The space is put back only where what follows the name is known: a
     whole day in any form the cite reads, a weekday, a label of a day, a role, a reading time,
     or the site's own name. The line is then read as the same line with the space, by every rule
@@ -45,14 +48,20 @@ spec:
     when a role stands under it. The look of the words is no longer enough. Any other such line
     holds the day back, and the cite shows the day unverified, as v1-e09-t72 does. **No longer
     list of words is the answer.**
-    (PM amendment, 2026-12-28.) **3. The answer key for pf-024.** The coach ruled on 2026-12-28 that
-    pf-024's entry in tests/evals/cites/cite_gold.json names both authors its page prints. Only that
-    entry's authors and note change. The second name is copied from the byline of the saved page, in
-    the byline's order, and stands nowhere else in the repository. The golden set keeps its version,
-    whose digest covers no cite. A report names the key it was scored on, so the saved answers are
-    replayed, with no other change in the code, into a new committed report, and later scores are
-    compared with that one. pf-024's author scores 1 in it, and no other card's score moves. This is
-    the first commit of the task, and no older report is edited.
+    **3. One answer key names both authors (PM amendment, 2026-12-29 UTC).** pf-024's page
+    prints two authors and `tests/evals/cites/cite_gold.json` names one, so a right cite scores
+    0.667 for its author. The coach ruled on 2026-12-28 that the key names both. The second name
+    is copied from the byline of the page saved on the operator's Mac, in the byline's order,
+    and never from the pipeline's cite. **Only that entry's authors and its note change:** the
+    note says that the page's byline names both and that the coach ruled so.
+    **What the set's rules ask for.** The golden set's digest does not cover a cite, so this
+    makes no version 4, and the card's own files and the team's cite in them stay as they are. A
+    cite report does name the key it was scored on, and `--compare` refuses two reports with
+    different keys. So the session changes the key first, before any other change, and replays
+    the saved answers with today's code into a new committed report. That shows the key's effect
+    by itself, and the rest of the task is compared with it. No older report is edited.
+    `record_changed_cites.py` then names the new report as the last one. The replay is free and
+    calls no model.
     **What this may cost.** In v1-e09-t87's count, a name, a byline or a role stands before the
     day in 59 places, and on 2 of those pages the date rests on the printed day alone. The
     session checks those 2 first. If a right date would lose its mark, it brings the PM the ids
@@ -84,7 +93,7 @@ spec:
       - "A capital letter inside a word as the only sign that a name ends"
       - "A change to format_cite, a renderer, the cut's record or a page of the site"
       - "A recording of any card"
-      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A page, person, link or card of the coach's named in the repository, but for pf-024's second author in its answer key: tests use made-up pages and PDFs"
       - "A live model call or a live request by a session or a test (the operator records)"
       - "A field verified from a file's properties, an address or a model's answer alone"
   context:
@@ -121,8 +130,13 @@ spec:
       description: >-
         docs/data/cite-accuracy.md says what changed, in counts and ids only, and the limits
         written in the changed modules are true.
+    - id: ac7
+      description: >-
+        pf-024's key names the two authors its page prints, and nothing else in the key changes.
+        A replay of the saved answers with the code as it was, committed as a new report, moves
+        pf-024's author score to 1 and no other card's score.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

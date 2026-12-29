@@ -7,6 +7,9 @@ fractions alone (`v1-e09-t77`). This reads one local store, runs the check `deba
 cut` runs (`debate_core.integrations.page_blocks`) over every card in it, and writes the ones that lack
 text, those lacking the most first, then the ones that could not be checked. To fix a card, cut it again.
 
+It also extracts each web page anew, from the stored bytes, and lists the cards that a new cut would set right
+though they lack nothing: a footnote's number in a sentence, or a heading run into one (`v1-e09-t21`).
+
 It asks no site and no model, and changes nothing in the store: the database is opened read-only, and
 each snapshot is loaded by the platform's own reader, which checks its hashes. The list holds the team's
 tags, so it is written outside every git working tree, readable by its owner only, and the script prints
@@ -21,6 +24,7 @@ import os
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
@@ -31,9 +35,13 @@ from golden_snapshots import StoreError, read_only_store, snapshot_reader
 from debate_core.application.errors import NotFound, SnapshotIntegrityError
 from debate_core.application.snapshot_service import SnapshotService
 from debate_core.domain import Card, ProvenanceMode
+from debate_core.integrations.html_extractor import TrafilaturaExtractor
 from debate_core.integrations.local import SqliteArticleRepository, SqliteDatabase
 from debate_core.integrations.page_blocks import PageTextPassageCheck
+from debate_core.retrieval.extraction import DocumentKind, ExtractedContent, ExtractionError, document_kind_of
+from debate_core.retrieval.fetch_types import FetchResult
 from debate_core.retrieval.passage_check import PassageCheck, Uncheckable
+from debate_core.retrieval.passage_in_newer_text import ReadsBetter, reads_better
 
 DEFAULT_OUTPUT: Final = Path("~/.debate-intelligence/cards-missing-text.md")
 REFUSED: Final = 2
@@ -46,6 +54,8 @@ class CheckedCard:
     card: Card
     link: str
     check: PassageCheck
+    better: ReadsBetter = ReadsBetter()
+    """What a new cut would set right in the text it has."""
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -74,11 +84,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         (one for one in checked if one.check.missing), key=lambda one: -one.check.counted().characters
     )
     unchecked = [one for one in checked if one.check.uncheckable is not None and not one.check.missing]
-    _write_privately(output, _listed(lacking, unchecked))
+    better = [
+        one for one in checked if one.better and not one.check.missing and one.check.uncheckable is None
+    ]
+    _write_privately(output, _listed(lacking, better, unchecked))
     whole = len(checked) - len(lacking) - len(unchecked)
     print(
         f"{len(checked)} cards: {len(lacking)} lack text or may show it wrongly, "
         f"{len(unchecked)} could not be checked, {whole} {'lacks' if whole == 1 else 'lack'} nothing"
+    )
+    to_set_right = sum(1 for one in checked if one.better)
+    print(
+        f"a footnote's mark or a heading run into a sentence: {_count(to_set_right, 'card')}, "
+        f"{len(better)} of them {'lacks' if len(better) == 1 else 'lack'} nothing"
     )
     print(f"list: {output}")
     return 0
@@ -109,10 +127,34 @@ async def _checked(card: Card, articles: SqliteArticleRepository, snapshots: Sna
         start=card.evidence_start_offset,
         end=card.evidence_end_offset,
     )
-    return CheckedCard(card, link, check)
+    newer = _extracted_anew(loaded.raw_bytes, snapshot.content_type, link)
+    if newer is None:
+        return CheckedCard(card, link, check)
+    passage = (card.evidence_start_offset, card.evidence_end_offset)
+    return CheckedCard(card, link, check, reads_better(loaded.normalized.text, *passage, newer))
 
 
-def _listed(lacking: Sequence[CheckedCard], unchecked: Sequence[CheckedCard]) -> str:
+def _extracted_anew(raw: bytes, content_type: str | None, link: str) -> ExtractedContent | None:
+    """A stored web page's text as it would be read today; None for a PDF, or a page that cannot be read."""
+    page = FetchResult(
+        requested_url=link,
+        final_url=link,
+        elapsed_ms=0.0,
+        fetched_at=datetime.now(UTC),
+        body=raw,
+        content_type=content_type,
+    )
+    try:
+        if document_kind_of(raw, content_type) is not DocumentKind.HTML:
+            return None
+        return TrafilaturaExtractor().extract(page)
+    except ExtractionError:
+        return None
+
+
+def _listed(
+    lacking: Sequence[CheckedCard], better: Sequence[CheckedCard], unchecked: Sequence[CheckedCard]
+) -> str:
     lines = [
         "# Cards that leave out part of their article",
         "",
@@ -133,12 +175,38 @@ def _listed(lacking: Sequence[CheckedCard], unchecked: Sequence[CheckedCard]) ->
             lines.append(f"* Left out or may be wrong: {kinds}")
         if one.check.uncheckable is not None:
             lines.append(f"* The rest could not be checked: {one.check.uncheckable.in_words}")
+        if one.better:
+            lines.append(_set_right(one.better))
         lines += _where(one)
+    lines += [
+        "",
+        "# Cards that read better when cut again",
+        "",
+        "These lack no text. Each has a footnote's number in a sentence, or a heading run into one.",
+    ]
+    for one in better:
+        lines += ["", f"## {one.card.tag}", "", _set_right(one.better), *_where(one)]
     lines += ["", "# Cards that could not be checked", "", "Nothing is known against these, or for them."]
     for one in unchecked:
         assert one.check.uncheckable is not None
-        lines += ["", f"## {one.card.tag}", "", f"* {one.check.uncheckable.in_words}", *_where(one)]
+        lines += ["", f"## {one.card.tag}", "", f"* {one.check.uncheckable.in_words}"]
+        if one.better:
+            lines.append(_set_right(one.better))
+        lines += _where(one)
     return "\n".join(lines) + "\n"
+
+
+def _set_right(better: ReadsBetter) -> str:
+    said: list[str] = []
+    if better.notes_marks:
+        said.append(f"{_count(better.notes_marks, 'mark')} of a footnote")
+    if better.headings:
+        said.append(f"{_count(better.headings, 'heading')} run into a sentence")
+    return f"* A new cut takes out or sets right: {', '.join(said)}"
+
+
+def _count(number: int, what: str) -> str:
+    return f"{number} {what}{'' if number == 1 else 's'}"
 
 
 def _where(one: CheckedCard) -> list[str]:

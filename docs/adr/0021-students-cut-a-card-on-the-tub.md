@@ -195,6 +195,32 @@ America/Chicago's, as the budget's are.
 finish under $0.75 and 26 under $0.50. At $0.75 the first call can take about 168 KB of article. A longer
 one is refused as too long.
 
+*Amended 2026-12-28 (`v1-e42-t25`, the PM's ruling of that day).* **The guard's input bound is measured for four calls:**
+`card.select` 1.1.0, `card.markup` 2.0.0 and one repair of each, on Sonnet 4.6. It is 6,000 tokens for the prompt's wording, plus 0.35
+tokens a byte for a selection or 0.65 for a markup, where the text is ordinary English. All other text, and every other
+prompt, version and model, keeps one token a byte. The first call can now take about 463 KB from a link and 417 KB from a sentence, and
+a selection with its repair about 243 KB and 217 KB. The $0.75 and the 16,384 tokens of answer are unchanged. On 1,068 saved calls the
+real count was at most 67% of the bound.
+
+**A measured bound can be passed,** which one token a byte plus the wording could not. Then the worker's log has one warning, the job's whole
+known cost is counted in all three tallies, and no later call of that job goes out once it has spent $0.75. So one call can
+take a job over, once, and the job may still end with its card. No new cut starts where a limit has no room for $0.75. The worst case
+needs 463,000 bytes that all pass as English, every byte a token, and all 16,384 tokens of answer. **No saved call comes
+near it:** at the densest text ever saved, nothing goes over.
+
+| Limit | The most it could be passed by | Why |
+|---|---|---|
+| One cut's $0.75 | $0.90 | One call |
+| An account's day | $0.90, once | One cut runs at a time |
+| The team's day | $3.61 in prod, $1.81 in dev | One for each cut that holds its $0.75 when the day fills: four in prod, two in dev |
+| The team's month | $7.22 in prod, $3.61 in dev, once in the month | The excess is counted, so it can't repeat. A cut counts on the day it was asked for, so around midnight two days' cuts can be open at once |
+
+The $400 a month for the whole platform is dev's $250, prod's $100 and hosting's $50, with nothing spare. So it holds while any of
+them has that much unspent.
+
+**The one gap** is a cut of unknown cost. It keeps $0.75, so an excess in it is not counted, and the log can't show it because no token count
+came back. AWS's own budget alerts are what would show it.
+
 **The caps:**
 
 | | Dev | Prod, for the five pilot testers |
@@ -248,6 +274,12 @@ dollars stay in the account's day and in the team's day and month, and a cut of 
 student's $1.50 is then what stops them, after 8 such cuts at $0.10 each or 11 at $0.07. The coach's own joined cut
 counts, and so does a cut whose record does not say. The six requests an hour do not come back. `tub cutting usage`
 leaves these cuts out of its count and keeps their dollars.
+
+*Amended 2026-12-28 (`v1-e42-t25`, the coach's decision of 2026-12-27 and the PM's ruling of 2026-12-28).* **A cut that ends at its
+own $0.75 with no card** doesn't count toward the day either, for every account, the coach's included, because nobody can know how long an
+article is. Only the count comes back, once: the dollars stay, and a cut of unknown cost keeps its whole $0.75. One that was stopped
+there but gives a card counts. The month's money running out, and a cut that took too long, keep their own rules. With both
+rules on, the account's $1.50 still stops it after as many cuts as under one rule.
 
 **Where the counts live.** The job table holds one tally an account a day, one for the team a day and one for
 the team a month, under keys of their own. A tally counts what ended jobs cost and the whole $0.75 of every

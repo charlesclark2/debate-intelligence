@@ -42,8 +42,9 @@ spec:
     `pf-014`'s repair and an article of about 204,000 characters both fit the $0.75. `pf-014` is
     a held-out card: its counts are used, and its text, labels and scores are not opened.
     **(3) The day's cut comes back, as the coach decided on 2026-12-27.** A cut that ends at its
-    own spending limit doesn't count as one of the student's cuts for the day, because the
-    student can't know how long an article is. It is a second case of the rule v1-e42-t22 adds
+    own spending limit doesn't count as one of its account's cuts for the day, because nobody
+    can know how long an article is. (PM amendment, 2026-12-28: this is every account's cut, the
+    coach's included. It said a student's.) It is a second case of the rule v1-e42-t22 adds
     in `settlement_of`, in the one write that ends the job. Only the count comes back. The money
     stays spent, and a cut whose cost is unknown still holds its whole $0.75. The report repeats
     v1-e42-t22's sum of the worst case with both rules on.
@@ -103,10 +104,14 @@ spec:
       description: >-
         No saved card call's real input is above its new bound, and text that was not measured,
         and every other prompt, keep today's bound to the cent, by test.
+    # PM amendment, 2026-12-28: a measured bound can be passed, so this says what the limits still
+    # promise. It said that such a call can't take an account or the team past its limit.
     - id: ac4
       description: >-
-        The $0.75, the answer allowance and the account's and team's limits are unchanged, and a
-        call that goes past its bound can't take an account or the team past its limit, by test.
+        The $0.75, the answer allowance and the account's and team's limits are unchanged. A call
+        that goes past its bound can take its job over $0.75 once: no later call of that job goes
+        out, its whole known cost is counted in all three tallies, and no new cut starts once a
+        limit has no room for $0.75, by test.
     - id: ac5
       description: >-
         A cut that ends at its spending limit gives back the day's count once and no money, also

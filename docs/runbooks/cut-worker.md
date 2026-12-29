@@ -849,8 +849,8 @@ ninety_days_apply() (
 ### Dev: the plan, after the new tub
 
 **First, see that the new tub is live.** It was deployed from a commit that holds this task ([step 2 of the
-order](#the-order-of-the-deploys)). Sign in to `https://tub.dev.wfbdebate.com/cut` as the coach. Above the form it says that your
-coach can see everything you cut here. If it doesn't, stop: the old tub is still live, and it still deletes.
+order](#the-order-of-the-deploys)). Sign in to `https://tub.dev.wfbdebate.com/` as the coach and open **Coach**. It has the link **What debaters
+cut**. If it doesn't, stop: the old tub is still live, and it still deletes.
 
 **The Anthropic key's apply in dev is done,** on 2026-12-28 ([the record](#what-to-record)), so this plan holds the 90 days'
 two changes and no more. If the block shows the key's three changes too, stop and tell the PM.

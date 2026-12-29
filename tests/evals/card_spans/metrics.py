@@ -18,6 +18,9 @@ The definitions are the PM's ruling of 2026-12-02 (items 1 and 4):
   for its research need, which is the coach's own tag, so `direct` is expected of every case.
 * **Refused.** A case whose selection or markup was refused after its repair scores 0 on every metric
   and is counted as refused.
+* **Selection before markup** (v1-e09-t38), beside the metrics and not one of them: the same selection
+  precision, recall and F1, with a card whose markup was refused scored on the selection it was cut from.
+  Every other card's are its own metrics, so a card with no selection still scores 0.
 
 :func:`evidence_problems` is the unsupported-text check: the card's evidence must be, code point for
 code point, the snapshot's characters at the model's offsets (not the matching form), every span must
@@ -56,6 +59,7 @@ __all__ = [
     "ratio",
     "read_stretches",
     "scored_characters",
+    "selection_scores",
 ]
 
 Range = tuple[int, int]
@@ -200,6 +204,12 @@ def count_case(text: str, coach: CoachMarks, model: ModelMarks | None) -> CaseCo
         read_stretches_covered=sum(1 for stretch in stretches if is_covered(text, stretch, underline)),
         need_alignment_direct=model.need_alignment == "direct",
     )
+
+
+def selection_scores(counts: CaseCounts) -> dict[str, float]:
+    """The selection's precision, recall and F1 alone, by the names `selection_before_markup` holds."""
+    scores = case_scores(counts)
+    return {name: scores[f"selection_{name}"] or 0.0 for name in ("precision", "recall", "f1")}
 
 
 def case_scores(counts: CaseCounts) -> dict[str, float | None]:

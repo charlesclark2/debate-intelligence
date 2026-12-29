@@ -203,6 +203,15 @@ no such option has neither. A recording with `--reuse` may ask the model that qu
 of a cut it changed, and nothing else. One the budget or the provider refused stops the run.
 `python -m tests.evals.card_spans.far_passages_rule` judges the trial.
 
+**The selection of a card whose markup was refused** (v1-e09-t38). A refused card scores 0 on every metric,
+its selection too, though `card.markup` was the one refused. So each row and each mean also have
+`selection_before_markup`: the same precision, recall and F1, with such a card scored on the selection it was
+cut from. A card `card.select` was refused on, or whose answer does not support its need, scores 0 there too.
+The last line and the tables show it only where it differs, no rule reads it, and a `--cuts-only` run has
+none. A report made before has none either: it still reproduces, and no plain replay writes over it.
+`--as-recorded REPORT --score-again-into FOLDER` writes that replay, with the new figures, into a folder
+outside every checkout, once it has reproduced the report.
+
 The local detail folder (`<detail>/<report stem>/`; `<report stem>__replayed/` for a record's
 replay) holds `detail.json`, the model's offsets, tags and rationales per card, and `lowest-f1/`, the
 five cards with the lowest selection F1 rendered as DOCX beside the case's `expected.docx`: how the
@@ -263,6 +272,7 @@ from tests.evals.card_spans.golden_set import (  # noqa: E402
 )
 from tests.evals.card_spans.report import (  # noqa: E402
     NO_CARD_TYPES,
+    SELECTION_BEFORE_MARKUP,
     RunInfo,
     build_report,
     cuts_unsupported_needs,
@@ -272,6 +282,9 @@ from tests.evals.card_spans.report import (  # noqa: E402
     measurements,
     render_markdown,
     report_stem,
+    reproduces,
+    scores_selection_before_markup,
+    shows_selection_before_markup,
 )
 from tests.evals.card_spans.reused_answers import ReusingRouter  # noqa: E402
 from tests.evals.card_spans.runner import (  # noqa: E402
@@ -532,6 +545,15 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         help=(
             "with --as-recorded, for a report cut with another markup snap and merge than this "
             f"checkout's: write this checkout's replay of it beside it, as <report>{REPLAYED_SUFFIX}.json"
+        ),
+    )
+    parser.add_argument(
+        "--score-again-into",
+        type=Path,
+        metavar="FOLDER",
+        help=(
+            "with --as-recorded, for a report that reproduces: write this checkout's replay, with every "
+            "figure it scores, into FOLDER, outside every checkout; the committed report stands"
         ),
     )
     return parser.parse_args(argv)
@@ -830,6 +852,8 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
             "--write-replayed needs --as-recorded REPORT: it writes this checkout's replay of a recorded "
             "report beside it"
         )
+    if arguments.score_again_into is not None and arguments.as_recorded is None:
+        raise SetupError("--score-again-into needs --as-recorded REPORT, the report it scores again")
     if arguments.as_recorded is None:
         arguments.route = arguments.route or DEFAULT_ROUTE
         arguments.split = arguments.split or splits.DEFAULT_SPLIT
@@ -921,6 +945,12 @@ def _resolve_as_recorded(arguments: argparse.Namespace) -> RecordedReplay | None
         )
     if arguments.write_replayed and reproduces_from_this_checkout(recorded):
         raise SetupError(f"{report} reproduces from this checkout; it needs no replayed report")
+    if arguments.score_again_into is not None:
+        arguments.score_again_into = outside_checkout(arguments.score_again_into, "scored-again report")
+        if not reproduces_from_this_checkout(recorded):
+            raise SetupError(
+                f"{report} is checked only as a record: --score-again-into is for one that reproduces"
+            )
     return recorded
 
 
@@ -1639,7 +1669,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
                 )
                 return 2
             print(f"{stem}: the recording in {recorded} was cut with {cut_with}: not compared")
-        elif measurements(recording_report) != measurements(report):
+        elif not reproduces(recording_report, report):
             print(f"{stem}: this replay does not reproduce the recording in {recorded}; no report written")
             return 2
         else:
@@ -1656,7 +1686,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         if arguments.write_replayed:
             pass
         elif replayed.is_file():
-            if measurements(json.loads(replayed.read_text(encoding="utf-8"))) != measurements(report):
+            if not reproduces(json.loads(replayed.read_text(encoding="utf-8")), report):
                 print(
                     f"{stem}: this replay does not reproduce its replayed report {replayed}; nothing written"
                 )
@@ -1666,7 +1696,7 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
             print(f"{stem}: no replayed report beside it ({replayed.name}); write one with --write-replayed")
     elif as_recorded is not None:
         committed = json.loads(arguments.as_recorded.read_text(encoding="utf-8"))
-        if measurements(committed) != measurements(report):
+        if not reproduces(committed, report):
             print(f"{stem}: this replay does not reproduce {arguments.as_recorded}; nothing written")
             return 2
         print(f"{stem}: this replay reproduces {arguments.as_recorded}")
@@ -1695,6 +1725,12 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
                 "makes none: replay it with --as-recorded; no report written"
             )
             return 2
+        if not scores_selection_before_markup(standing):
+            print(
+                f"{stem}: {existing} was made before a refused card's selection was scored by itself: "
+                "replay it with --as-recorded; no report written"
+            )
+            return 2
 
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if recording:
@@ -1708,6 +1744,10 @@ def _run(arguments: argparse.Namespace, card_seam: CardSeam | None) -> int:
         replayed.write_text(text, encoding="utf-8")
         replayed.with_suffix(".md").write_text(render_markdown(report), encoding="utf-8")
         print(f"{stem}: wrote the replayed report {replayed}")
+    elif arguments.score_again_into is not None:
+        arguments.score_again_into.mkdir(parents=True, exist_ok=True)
+        (arguments.score_again_into / arguments.as_recorded.name).write_text(text, encoding="utf-8")
+        print(f"{stem}: scored again into {arguments.score_again_into / arguments.as_recorded.name}")
     not_rendered = _write_detail(detail_root / replayed_stem(stem) if replay_of else detail, runs, report)
 
     totals = report["totals"]
@@ -1894,6 +1934,7 @@ def _figures_line(stem: str, report: Mapping[str, Any], split: str) -> str:
 
     What an operator pastes back from a recording, so that a choice between recordings (two effort
     levels, say) is made on figures without anyone opening the local detail. Counts and scores only.
+    The second selection mean ends the line when it is not the first (v1-e09-t38).
     """
     totals = report["totals"]
     overall = report["aggregates"][split]["overall"]
@@ -1903,11 +1944,16 @@ def _figures_line(stem: str, report: Mapping[str, Any], split: str) -> str:
         value = macro.get(name)
         return "n/a" if value is None else f"{value:.3f}"
 
+    before_markup = (
+        f"; selection F1 before markup {overall[SELECTION_BEFORE_MARKUP]['f1']:.3f}"
+        if shows_selection_before_markup(overall)
+        else ""
+    )
     return (
         f"{stem}: cost ${totals['cost_usd']:.4f} ({totals['input_tokens']} input, "
         f"{totals['output_tokens']} output tokens); {split} macro over {overall['n']} cards: selection F1 "
         f"{figure('selection_f1')}, underline recall {figure('underline_recall')}, read-text completeness "
-        f"{figure('read_text_completeness')}; {overall['refused']} refused"
+        f"{figure('read_text_completeness')}; {overall['refused']} refused{before_markup}"
     )
 
 

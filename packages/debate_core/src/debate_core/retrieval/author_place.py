@@ -174,6 +174,12 @@ class AuthorPlaces:
         """The links that open on line `line` of the column, in page order."""
         return tuple(self._links.get(line, ()))
 
+    def names_marked_on(self, line: int) -> tuple[tuple[str, ...], ...]:
+        """The names of each element marked as an author's that opens on line `line` of the column."""
+        return tuple(
+            names for one, names in self._names.items() if names and self._column.opens_on.get(one) == line
+        )
+
     def opens_anothers_entry(self, first: int, last: int, names: tuple[str, ...]) -> bool:
         """Whether the author line on lines `first` to `last`, which names `names`, is another article's: the
         next line is that article's title, or the line shares a box with a link to it (`v1-e09-t72`)."""

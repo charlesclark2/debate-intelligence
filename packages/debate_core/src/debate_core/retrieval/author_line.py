@@ -15,8 +15,8 @@ read only where nothing else can be meant (the PM's rulings of 2026-12-26 and 20
   makes the whole line unreadable, and so does a body whose name looks like a person's ("Associated Press",
   "Human Rights Watch": :func:`names_a_body`). A role or an institution after the names is no name ("By Mara
   Quell, Staff Writer"), and ends them; so does a whole day ("By Mara Quell May 4, 2026", `v1-e09-t87`). A
-  footnote's mark after a name comes off. "ByMara Quell" is read as the line with the space
-  (:mod:`~debate_core.retrieval.joined_by`).
+  footnote's mark after a name comes off. "ByMara Quell" and "By Mara QuellStaff Writer" are read as the line
+  with the space (:mod:`~debate_core.retrieval.joined_by`).
 * **Only the first such line counts.** A later "By ..." may be whoever introduces the article. A line that
   names only the body the metadata names is passed over ("By Harbor Newssource"), and "A guest post by" counts
   only when it names people.
@@ -116,8 +116,9 @@ class AuthorLine:
     """Why the names may not be all of the article's authors, or not its authors at all; such a line never
     verifies them (`v1-e09-t72`). None when nothing speaks against them."""
     may_name: tuple[tuple[str, ...], ...] = ()
-    """The people of each way to read a line whose "By" may be joined to a name, when nothing shows which is
-    meant (`v1-e09-t87`): "BYRON QUELL". They are credited by none of them."""
+    """The people of each way to read a line that may be run together, when nothing shows which is meant:
+    "BYRON QUELL" (`v1-e09-t87`), "By Mara QuellHarbor" (`v1-e09-t91`). They are credited by none of
+    them."""
 
 
 def read_author_line(
@@ -132,7 +133,8 @@ def read_author_line(
     lines, by which another article's line is known.
 
     A line whose "By" may be joined to a name (:attr:`PageLine.may_say`) is no author line, and one beside
-    it is in doubt."""
+    it is in doubt. One whose names may run into the next words is read as an author line that names
+    nobody."""
     start = the_title_line([line.text for line in lines], title)
     if start is None and places is not None:
         start = places.title_line
@@ -163,12 +165,18 @@ def _first_author_line(
     for offset, line in enumerate(under):
         if line.as_printed in not_people:
             continue
-        rest = [other.text for other in lines[start + 2 + offset : start + 1 + _LINES_READ]]
-        found = _line_on(line.text, rest, not_people)
+        below = lines[start + 2 + offset : start + 1 + _LINES_READ]
+        found = _line_on(line.text, [other.text for other in below], not_people)
         if found is None:
             continue
         stated, last = found
         first = start + 1 + offset
+        if any(other.may_say is not None for other in (line, *below[:last])):
+            cut = _line_on(line.may_say or line.text, [one.may_say or one.text for one in below], not_people)
+            readings = (cut[0].names if cut is not None else (), stated.names)
+            stated = AuthorLine(stated.text, (), may_name=readings)
+        elif last == 0 and line.quoted != line.text:
+            stated = replace(stated, text=line.quoted)
         if not stated.names and a_bodys is None and _names_only_a_body(line.text, not_people):
             a_bodys = stated
             continue

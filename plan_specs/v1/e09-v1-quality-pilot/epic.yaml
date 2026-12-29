@@ -2026,5 +2026,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong
+    - id: t92
+      kind: Task
+      name: 'A byline with a role, a day or the site''s name after the name is read as its writer, and never as a longer name'
+      description: >-
+        A byline whose name is followed, after an ordinary space, by a role, a day, a reading
+        time or the site's name is read as that writer.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t92-words-after-the-name-in-a-byline-are-never-part-of-it.yaml
+        goalRef: v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it
+      dependsOn:
+      - t91
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it
 status:
   phase: Pending

@@ -1,0 +1,144 @@
+# TASK v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it - A byline with a role, a day or the site's name after the name is read as its writer, and never as a longer name
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A byline with a role, a day or the site's name after the name is read as its writer, and never as a longer name"
+spec:
+  # Filed by the PM, 2026-12-29 UTC, from the PM review of v1-e09-t91. Each fault is on dev and was made to happen on invented pages.
+  description: >-
+    **Why.** On the web no model reads the cite, so a wrong value that code verifies reaches the
+    debater as confirmed. v1-e09-t91 reads a byline that lost the space after its name. Its PM
+    review found that the same words after an ordinary space still go wrong. That is not new:
+    dev did it before that task too. How many stored pages have such a line is not known, and
+    the session counts them. **There is no proposal stage:** the PM's rulings are below.
+    **1. The writer is not read.** In each of these nobody is credited, so a different name in
+    the page's metadata stays verified: "By Mara Quell Staff Writer", "By Mara Quell 5 min
+    read", "By Mara Quell Published May 3, 2026", "By Mara Quell Updated May 9, 2026", "By Mara
+    Quell Monday", "By Mara Quell Contributor", the site's name after the writer's, "By Mara
+    Quell (Staff Writer)", "May 3, 2026 By Mara Quell" and "May 3, 2026 | By Mara Quell".
+    **2. The name has other words on it.** When an element is marked as the author's and the
+    metadata names nobody, "Mara Quell Staff Writer", "Mara Quell Contributor", "Mara Quell
+    Monday" and "Mara Quell Harbor News", where Harbor News is the site, are each verified whole
+    as the author.
+    **3. A co-author is lost.** "By Mara Quell and Tobin Asher Staff Writers" credits Mara Quell
+    alone, and verifies it.
+    **The ruling.** What may follow a name is known already: the lists in `joined_by.py` hold
+    the days, the labels of a day, the roles, the reading times and the site's name. **They are
+    used again, and there is no second copy of them.** A name ends where one of them begins
+    after a space, for the author and for the date, in a line and in an element marked as the
+    author's. Every writer of the line is credited, and none with a following word on it. A day
+    after "Updated" is still not the day of publication.
+    **When what follows is not known,** the line credits nobody, and a different name in the
+    metadata is not verified beside it. **A line that reads whole as a person's name is still
+    one,** as it is today: "By Mara Lee Quell" has a third word, and that word is part of the
+    name.
+    **A surname that is also a role stays whole.** "Mara Dean" is a person, and so is "Mara
+    Judge". A word is taken off only when a full name stands before it.
+    **One missing test.** A mark that is unclear and stands away from the title takes no mark
+    off a right author. The code does that today (`Place.OWN` in `may_be_marked`,
+    `citation_harvest.py`), but no test fails when the check is removed. This task adds the
+    test.
+    **No recording is expected.** The session compares the requests to cite.choose of all 43
+    cards. If one changes, it stops with the ids for the PM and records nothing.
+    **When.** After v1-e09-t91 merges, and first in line for a free slot. **It is not a
+    condition of v1-e42-t06, and the dev deploy doesn't wait for it.** It never runs beside
+    v1-e09-t80, t88, t89 or t90.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A new prompt version, or a change to a released one"
+      - "A second copy of the lists of what may follow a name"
+      - "A change to format_cite, a renderer, the cut's record or a page of the site"
+      - "A recording of any card"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A live model call or a live request by a session or a test (the operator records)"
+      - "A field verified from a file's properties, an address or a model's answer alone"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up pages, a byline with each of the shapes of part 1 is read as its writer, and
+        a different name in the metadata is then not verified, by tests shown failing first.
+    - id: ac2
+      description: >-
+        In an element marked as the author's, no name is credited with a role, a weekday, a
+        label of a day, a reading time or the site's name on it, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A line that names two writers before a role credits both, by a test shown failing first.
+    - id: ac4
+      description: >-
+        A line that reads whole as a person's name stays whole, with three words and with a
+        surname that is also a role. A line whose following words are not known credits nobody
+        and lets no different name verify. Both by tests.
+    - id: ac5
+      description: >-
+        A test fails when an unclear mark away from the title is let take the mark off an
+        author.
+    - id: ac6
+      description: >-
+        The stored pages with each shape are counted before the change. On the 43 cards and the
+        stored dev sources no field is newly verified and wrong, no right verified value is
+        lost, and no request to cite.choose changes (counts and ids only).
+    - id: ac7
+      description: >-
+        docs/data/cite-accuracy.md says what changed, in counts and ids only, and the limits
+        written in the changed modules are true.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A byline whose name is followed, after an ordinary space, by a role, a day, a reading time
+    or the site's name is read as that writer.
+  goalRef:
+    name: v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it
+  graph:
+    nodes:
+      - id: words-after-a-name-are-not-part-of-it
+        kind: Task
+        name: Words after a byline's name
+        description: >-
+          A byline whose name is followed, after an ordinary space, by a role, a day, a reading
+          time or the site's name is read as that writer.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Words after a byline's name checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, cite or citation or author or date]
+status:
+  phase: Pending

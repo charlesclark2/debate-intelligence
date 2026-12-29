@@ -20,6 +20,9 @@ An answer that says its evidence does not support the need makes no card (v1-e09
 as refused, with that reason and no score. `cuts_unsupported_needs` cuts one from it anyway, as every run
 before that rule did, so an older report still reproduces.
 
+A card whose markup was refused scores 0, and its selection, the one the card was cut from, is counted by
+itself as well (v1-e09-t38).
+
 The router is given whole: replay over the local cassette folder, or the recording router the entry
 script builds. Every call it answers is counted, with its tokens, and priced from
 `config/model_pricing.yaml` when the model has a price.
@@ -524,6 +527,13 @@ async def _cut(
             refused=bool(refused),
         )
     )
+    # Evidence with no marks scored: the selection was cut, and only its markup was refused (v1-e09-t38). A
+    # refused selection cuts no evidence, and one that does not support the need makes no card.
+    selection_alone = (
+        count_case(text.text, case.coach, ModelMarks(answer.passages, (), (), ""))
+        if marks is None and card is not None and card.evidence_text
+        else None
+    )
     result = CardResult(
         case_ids=group.case_ids,
         event=case.event,
@@ -545,6 +555,7 @@ async def _cut(
             for kept in (selector.selected, selector.marked)
         ),
         second_selection=None if second_selection is None else second_selection.value,
+        selection_alone=selection_alone,
         **_every_word(selector.marked),
     )
     return CardRun(

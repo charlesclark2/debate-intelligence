@@ -34,6 +34,13 @@ model underlines, over the coach's share on the same card), a breakdown by card 
 model's own `argument_role` guess scored against the type, and extraction miss (how much of the
 coach's card text, read from its `team-card.docx`, the snapshot does not hold at all).
 
+**Selection F1 before markup** (v1-e09-t38) is one more row, below selection F1. A card whose card.markup answer
+was refused scores 0 on every metric, its selection too. This row scores that card on the selection it was cut from.
+A card whose card.select answer was refused, or did not support its need, still scores 0, and every other card scores
+the same in both rows. The row is there only when every report compared has the figure. A report made before
+2026-12-28 has none, and one line then names the reports without it. No rule and no gate reads it: which of the two a
+card.select rule reads is the PM's to say in each task.
+
 The card types (`tests/evals/card_spans/card_types.json`) are the coach's, confirmed on 2026-12-14:
 26 of the session's proposals as they stood, and five changed (`ld-006` and `pf-035` to
 internal-link, `pf-010` and `pf-022` to answers, `pf-014` to uniqueness). The coach kept `policy-015`

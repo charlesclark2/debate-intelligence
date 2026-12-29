@@ -239,7 +239,9 @@ class JoinedBy:
         text = text if its_day is None else text[its_day.end() :]
         readings = self.other_readings(text, a_byline=True)
         if readings and not self.runs_on(text, a_byline=True):
-            readings = readings if self.other_readings(text.partition(",")[0], a_byline=True) else ()
+            first = text.partition(",")[0]
+            alone = self.spaced(first, a_byline=True) == first
+            readings = () if alone and not self.other_readings(first, a_byline=True) else readings
         return (*readings, self.spaced(text, a_byline=True)) if readings else ()
 
     def go_on(self) -> list[bool]:
@@ -349,7 +351,10 @@ class JoinedBy:
             return tuple(dict.fromkeys(self._cut_at(rest, places, end) for places in (first, last)))
         if end is not None and (another := self._another_after(rest, end)) is not None:
             both = rest[:end].rstrip(" (") + " and " + rest[another:]
-            return tuple(dict.fromkeys((self._ended(both), said)))
+            known = self._known_words(rest, end)
+            theirs = known is not None and not rest[known.end() : another].strip()
+            last = (self._ended(rest[another:]),) if theirs else ()
+            return tuple(dict.fromkeys((self._ended(both), *last, said)))
         return (said,)
 
     @staticmethod

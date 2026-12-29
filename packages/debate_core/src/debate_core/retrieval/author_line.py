@@ -317,7 +317,8 @@ def _doubt(line: AuthorLine, under: Sequence[PageLine], own: range, not_people: 
     said = [other.text for other in under]
     if any(map(says_another_wrote_it, said)):
         return "the page says somebody else wrote it"
-    beside = line.text
+    after_its_day = _BY_AFTER_A_DAY.fullmatch(line.text)
+    beside = line.text if after_its_day is None else after_its_day["rest"]
     for name in line.names:
         beside = beside.replace(name, "|")
     if another(filter(reads_as_a_person, _CAPITALIZED.findall(beside))):

@@ -358,7 +358,7 @@ class AuthorPlaces:
             and not is_link_text(text)
             and words >= 2
             and text not in self._everyone
-            and not (any(name in text for name in names) and _is_only(text, names))
+            and not (any(name in text for name in names) and _is_only(self._up_to_known_words(link), names))
             and (words >= A_TITLES_WORDS or self._is_a_heading(link))
         )
 

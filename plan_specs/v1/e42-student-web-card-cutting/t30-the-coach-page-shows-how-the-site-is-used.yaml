@@ -126,7 +126,7 @@ spec:
         The coach has seen the page and the debaters' sentence, made from made-up counts, before
         the merge (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

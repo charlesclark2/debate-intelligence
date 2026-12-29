@@ -283,9 +283,16 @@ Success looks like `Installed debate-research <version> from <tag> at <path>.` a
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, partial. `ac1` to `ac5` pass, and `ac6` is the operator's: the plan, the apply with its read-back, and the Console's limits. The Goal stays `InProgress` until then.
+
+- **The split is right.** $239 + $100 + $50 + $11 is $400, and the $11 covers the worst case of $10.83. Where an ADR still names the old figures, a dated line beside them gives the new ones.
+- **Checked by the PM, joined with dev at b54fe13.** 1,541 tests passed: the settings, spending, usage and config tests, the two changed smoke files, and all the document, spec, architecture and infrastructure tests. The PM did not run the rest of the suite. The pull request's `ci` covers it and must be green before the merge.
+- **Seven faults planted by the PM.** Six were caught by these tests: dev's old ceiling, too little kept aside, the old profile limit, and a plan check that lets through another change, another address or another field. The seventh, the module's limit put back to $350, is not seen by pytest. The module's own Terraform test asserts $339 and runs in `ci`; the PM has no Terraform and read that test without running it.
+- **The question: yes.** `v1-e42-t14`'s spec gets $229 and $339 in the next PM batch.
+- **The follow-up is accepted.** The cost allocation tags section's Wednesday check moves to Chicago time in a later batch.
+- **After the merge:** the PM reads the plan before the apply. Both happen on one day, never a Wednesday.

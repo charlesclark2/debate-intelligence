@@ -76,7 +76,9 @@ points 2 and 4 stand as written.
 5. **Each environment's web cuts get their own workspace,** with a monthly spend limit equal to the web's share: $30 in prod
    and $10 in dev. That is inside prod's $100 and dev's $250, so the $400 a month does not change. Since
    keys are used, the Claude Console's own limit, $240 for dev's command line alone, has to rise as each part moves, to $350 at
-   most with prod's command line and the web. That is the models' share of the $400.
+   most with prod's command line and the web. That is the models' share of the $400. *Amended 2026-12-28 (`v1-e05-t28`, the
+   coach's decision of that day): dev has $239 a month, so its command line's limit in the Console is $229 and the
+   organization's is $339 at most. The web's $30 and $10 stay.*
 6. **Our own caps come first and do not change:** $0.75 a cut, five cuts and $1.50 a student a day, and $3 a day and $30 a
    month for the team in prod. They are held before a call is made, at list prices, whoever the provider is. Anthropic's limit
    can lag by about two hours and bills what runs over, so it is the second stop.

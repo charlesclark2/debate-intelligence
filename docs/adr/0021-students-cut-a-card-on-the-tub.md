@@ -221,6 +221,9 @@ near it:** at the densest text ever saved, nothing goes over.
 The $400 a month for the whole platform is dev's $250, prod's $100 and hosting's $50, with nothing spare. So it holds while any of
 them has that much unspent.
 
+*Amended 2026-12-28 (`v1-e05-t28`, the coach's decision of that day).* Dev gives up $11, so the $400 is dev's $239, prod's $100,
+hosting's $50 and $11 kept for exactly this: the two months' worst case, $7.22 + $3.61 = $10.83.
+
 **The one gap** is a cut of unknown cost. It keeps $0.75, so an excess in it is not counted, and the log can't show it because no token count
 came back. AWS's own budget alerts are what would show it.
 
@@ -250,6 +253,8 @@ about $1, enough for one job, and the $3 day already limits a runaway.
 *Amended 2026-12-26 (`v1-e05-t27`, the coach's decision of 2026-12-25).* The whole platform has $400 a month.
 Dev's figure is now $250 a month and $30 a day, so its command line has $240 and $28. The web's slices, the
 caps above and all of prod's figures stay as they are.
+
+*Amended 2026-12-28 (`v1-e05-t28`).* Dev's month is $239 and its command line's $229. The days and everything else here stay.
 
 **What a student sees:**
 

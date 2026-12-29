@@ -367,7 +367,7 @@ No command here reads a cut. You see students' cuts on the site, where each open
 Your AWS sign-in could still show one, because a delete written by hand could return the cut it was aimed at.
 
 Web cuts have their own caps, which come out of the same $10 a day and $100 a month in prod as your own work
-there, and out of dev's $30 and $250 in dev
+there, and out of dev's $30 and $239 in dev
 ([model spend](../process/branching-and-environments.md#the-v1-cli-channels-dev-pre-releases-and-stable-releases)).
 
 ### Seeing what debaters cut

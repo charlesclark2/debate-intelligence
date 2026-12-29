@@ -581,7 +581,8 @@ two, and why: a card cut from a PDF or from pasted text always has one. Captions
 and a pull quote that repeats the article are never counted. The same row counts the formulas and raised
 numbers on the page that the card leaves out or may show wrongly (`v1-e09-t75`), and gives the words before the
 first one. `104` for 10 to the 4th power is one, and so is a formula the card has only as code, because it
-cannot be written on one line. The row changes neither the card's status nor the .docx. `--json` carries
+cannot be written on one line. A card cut from a PDF is looked at for its raised numbers and for fractions
+stacked over a line, and for nothing else (`v1-e09-t77`): its `Not checked` row names them too. The row changes neither the card's status nor the .docx. `--json` carries
 `passage_check`, with kinds and counts and none of the text, and has no such key when nothing is missing.
 
 **The commands that cut several cards show the same warnings** (`v1-e09-t57`): `search --auto-cut`,

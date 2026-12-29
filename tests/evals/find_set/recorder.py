@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import tempfile
 from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -132,6 +133,8 @@ class Recorder:
             raise Stop(f"the whole set may cost at most ${MOST_USD:.2f}")
         if self.folder.read_bytes("pool.json") is not None:
             raise Stop("the grading page is built, so nothing is searched again")
+        for left_by_a_kill in self.folder.path.glob(".store-*"):
+            shutil.rmtree(left_by_a_kill)
         self.check_sources(sentences)
         waiting = [one for one in sentences if self.folder.read_bytes(search_name(one.number)) is None]
         left: list[int] = []

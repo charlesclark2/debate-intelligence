@@ -93,16 +93,16 @@ def test_a_sitting_with_the_keyboard_alone_that_is_closed_in_the_middle(
         assert one.text("h2") == title and one.page.locator('[aria-pressed="true"]').inner_text().startswith(
             "3"
         )
-        one.press("1", "2")
-        assert one.text("#done").endswith("2 of 16 rows graded")
+        one.press("1", "2", "0", "0", "0")
+        assert "Your grades for this sentence" in one.text()
+        one.press("ArrowDown", "3")
         assert not one.errors
 
     with browser_of(playwright, tmp_path / "profile") as context:
         again = Sitting(context, page_file)
-        assert again.text("#done").endswith("2 of 16 rows graded"), "closing the window lost nothing"
-        again.press("0", "0", "0")
+        assert again.text("#done").endswith("5 of 16 rows graded"), "closing the window lost nothing"
         assert "Your grades for this sentence" in again.text()
-        again.press("ArrowDown", "3", "Enter")
+        again.press("Enter")
         assert "Sentence 2 of 3" in again.text()
         again.press("7", "0", "0", "0", "0", "0", "Enter")
         again.press("1", "0", "0")

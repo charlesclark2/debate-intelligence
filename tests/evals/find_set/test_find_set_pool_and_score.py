@@ -87,6 +87,9 @@ def test_the_page_holds_no_rank_source_or_link_and_a_later_sitting_only_what_nob
     assert {name for one in json.loads(given)["sentences"] for row in one["one"] for name in row} == {
         "id", "title", "outlet", "date", "snippet",
     }  # fmt: skip
+    assert [name for _, name in json.loads(given)["types"]] == [
+        "Uniqueness", "Link", "Internal link", "Impact", "Answers", "Kritik", "None of these",
+    ]  # fmt: skip
     assert "zqlink" not in page
     assert QUESTION == "From what you see here, would you open this to cut a card for this sentence?"
     assert GRADES == {

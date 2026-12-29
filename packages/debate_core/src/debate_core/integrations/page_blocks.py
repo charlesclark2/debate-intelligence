@@ -44,12 +44,13 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
 from enum import Enum, auto
+from itertools import pairwise
 from typing import Final, cast
 
-from debate_core.integrations.document_marks import Mark
+from debate_core.integrations.document_marks import Mark, MarkKind
 from debate_core.integrations.marks import (
     A_MARK,
     LONGEST_OPENING,
@@ -1158,16 +1159,20 @@ class PageTextPassageCheck:
         if not on_page or len(on_page) < _LEAST_LINED_UP * len(passage):
             return PassageCheck(uncheckable=Uncheckable.PAGE_DOES_NOT_MATCH)
         signs = _missing_signs(reading, text, passage)
-        return PassageCheck(missing=tuple(_missing(reading, range(min(on_page), max(on_page) + 1), signs)))
+        seen = range(min(on_page), max(on_page) + 1)
+        return PassageCheck(missing=tuple(_missing(reading, seen, signs, _BetweenMarks(reading, text))))
 
 
 def _missing(
-    reading: PageReading, passage: range, signs: Mapping[int, Sequence[MissingText]]
+    reading: PageReading,
+    passage: range,
+    signs: Mapping[int, Sequence[MissingText]],
+    between_marks: _BetweenMarks,
 ) -> Iterator[MissingText]:
     copies = _Copies(reading)
     for index, run in enumerate(reading.runs):
         if index in reading.kept:
-            for words in _unmatched_stretches(reading, run, passage):
+            for words in _unmatched_stretches(reading, run, passage, between_marks.kept_in(run)):
                 yield MissingText(TextKind.WORDS, len(words), words[:LONGEST_OPENING])
             yield from signs.get(index, ())
         elif run.is_formula:
@@ -1205,10 +1210,50 @@ def _missing_signs(reading: PageReading, text: str, passage: range) -> dict[int,
     return missing
 
 
-def _unmatched_stretches(reading: PageReading, run: Run, passage: range) -> Iterator[str]:
+class _BetweenMarks:
+    """Finds the few words between two notes' marks, which the kept text has and no alignment lines up.
+
+    A word that a mark touches is not compared, so on a line with many marks what is left between two of them
+    may be a word or two: too few to be matched by themselves in a long gap (`align_words`).
+    """
+
+    def __init__(self, reading: PageReading, text: str) -> None:
+        self._reading = reading
+        self._kept = words_of(text)
+        self._lined_up = sorted(reading.matched)
+
+    def kept_in(self, run: Run) -> set[int]:
+        """Those of `run`'s unmatched words that stand in their place in the kept text."""
+        words = _positions(run)
+        marks = {words.start + one.words_before for one in run.marks if one.mark.kind is MarkKind.NOTE}
+        found: set[int] = set()
+        looked_to = 0
+        for start, stop in pairwise(sorted({words.start, *marks, words.stop})) if marks else ():
+            if any(at in self._reading.matched for at in range(start, stop)):
+                continue
+            at = self._place_of(self._reading.words[start:stop], self._gap_around(start), looked_to)
+            if at is not None:
+                found.update(range(start, stop))
+                looked_to = at + stop - start
+        return found
+
+    def _gap_around(self, word: int) -> range:
+        at = bisect.bisect_left(self._lined_up, word)
+        before = self._reading.matched[self._lined_up[at - 1]] + 1 if at else 0
+        is_last = at == len(self._lined_up)
+        return range(before, len(self._kept) if is_last else self._reading.matched[self._lined_up[at]])
+
+    def _place_of(self, words: list[str], gap: range, looked_to: int) -> int | None:
+        starts = range(max(gap.start, looked_to), gap.stop - len(words) + 1)
+        return next((at for at in starts if self._kept[at : at + len(words)] == words), None)
+
+
+def _unmatched_stretches(
+    reading: PageReading, run: Run, passage: range, between_marks: Set[int]
+) -> Iterator[str]:
     stretch: list[str] = []
     for at in _positions(run):
-        if at in passage and at not in reading.matched:
+        if at in passage and at not in reading.matched and at not in between_marks:
             stretch.append(reading.words[at])
         elif stretch:
             yield " ".join(stretch)

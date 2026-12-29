@@ -280,6 +280,23 @@ def test_the_check_of_an_extract_names_no_notes_mark_whether_it_is_in_the_text_o
     assert named(on_page, older) == []
 
 
+MANY_MARKS: Final = (
+    "The wards grew oats{}, rye and fruit{}, hay and straw{}, corn and beans{}, peas and oil{}, "
+    "and sold it all in town."
+)
+
+
+def test_the_check_of_an_extract_finds_the_few_words_between_two_notes_marks() -> None:
+    names = ("fn3", "fn4", "ref-7", "ref-9", "fn157")
+    numbers = [name[-1] for name in names]
+    links = [f'<sup><a href="#{name}">{name[-1]}</a></sup>' for name in names]
+    on_page = MANY_MARKS.format(*links)
+    assert named(on_page, MANY_MARKS.format(*numbers)) == []
+    assert named(on_page, MANY_MARKS.format("", "", "", "", "")) == []
+    lost = MANY_MARKS.replace("hay and ", "").format(*numbers)
+    assert named(on_page, lost) == [(TextKind.WORDS, "hay and")]
+
+
 def test_the_check_of_an_extract_still_names_a_word_lost_beside_a_notes_mark() -> None:
     on_page, _ = TAKEN_OUT["in the middle of a sentence"]
     assert named(on_page, "The older held for nine years.") == [(TextKind.WORDS, "levee")]

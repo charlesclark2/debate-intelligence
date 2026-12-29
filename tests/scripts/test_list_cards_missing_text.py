@@ -1,8 +1,9 @@
 """`scripts/list_cards_missing_text.py` over a made-up store (v1-e09-t44).
 
-Seven cards: one goes past a boxed story, one past a heading, one has a power joined to its number, one
-from a PDF does too, one lacks nothing, one was cut from pasted text, and one is on a page whose bytes are
-gone. Every page and tag is invented; the characters are counted by hand from the pages below
+Eight cards: one goes past a boxed story, one past a heading, one has a power joined to its number, one from
+a PDF does too, one lacks nothing, one was cut from pasted text, and one is on a page whose bytes are gone.
+One more lacks nothing, and still has a footnote's number and a heading run into a sentence (v1-e09-t21).
+Every page and tag is invented; the characters are counted by hand from the pages below
 (working agreement 6).
 """
 
@@ -38,6 +39,13 @@ STORY = "Nobody on Mill Lane was hurt that night, but eleven families never move
 BOX = f"<aside><p>{STORY}</p></aside>"
 HEADING = "<h2>Who pays for the work</h2>"
 
+NUMBERED = "The first act was set aside by law."
+RUN_IN = "The state paid for most of the work in the first of the two years."
+NOTED = (
+    f'<p>{NUMBERED}<sup><a href="#fn7">7</a></sup> It was never used.</p>'
+    f"<p><strong>Who pays first</strong><br>{RUN_IN}</p>"
+)
+
 PDF = pdf_bytes(
     [
         [
@@ -53,6 +61,7 @@ CARDS = {
     "Floods displace families": ("https://site.example/box", BOX),
     "The cost doubles": ("https://site.example/power", "<p>It costs 1.05<sup>8</sup> times more.</p>"),
     "The grains add up": ("https://site.example/report.pdf", ""),
+    "The act was set aside": ("https://site.example/noted", NOTED),
     "Rebuilding starts in March": ("https://site.example/whole", ""),
     "The state reviews every plan": (None, ""),
     "The study was long": ("https://site.example/gone", "<p>Its bytes are lost.</p>"),
@@ -84,12 +93,17 @@ def store(tmp_path: Path) -> Path:
             )
             await articles.save(article)
             is_pdf = url is not None and url.endswith(".pdf")
+            kept = {
+                "The cost doubles": ["It costs 1.058 times more."],
+                "The act was set aside": [f"{NUMBERED}7 It was never used.", f"Who pays first {RUN_IN}"],
+            }
             text = (
                 f"{FIRST} It took 108 bags. {LAST}"
                 if is_pdf
-                else "\n\n".join((FIRST, *(["It costs 1.058 times more."] if "<sup>" in block else []), LAST))
+                else "\n\n".join((FIRST, *kept.get(tag, []), LAST))
             )
-            page = f"<html><body><main><p>{FIRST}</p>{block}<p>{LAST}</p></main></body></html>"
+            notes = '<ol><li id="fn7">The act of 1911.</li></ol>' if block == NOTED else ""
+            page = f"<html><body><main><p>{FIRST}</p>{block}<p>{LAST}</p></main>{notes}</body></html>"
             snapshot = await snapshots.create(
                 article_id=article.article_id,
                 raw_bytes=PDF if is_pdf else (page if url else text).encode(),
@@ -139,6 +153,7 @@ def test_the_list_has_each_card_that_lacks_text_largest_first_and_the_ones_not_c
         "Levees fail",
         "The cost doubles",
         "The grains add up",
+        "The act was set aside",
         "The state reviews every plan",
         "The study was long",
     ]
@@ -149,12 +164,16 @@ def test_the_list_has_each_card_that_lacks_text_largest_first_and_the_ones_not_c
     assert text.count("Left out or may be wrong: a raised number (1)") == 2
     # A PDF's card is listed once, by its number, and says that no one could compare the rest.
     assert text.count("The rest could not be checked: it was cut from a PDF") == 1
+    assert text.count("A new cut takes out or sets right: 1 mark of a footnote, 1 heading run into") == 1
     # The list says what is missing, and leaves the page's words on the page.
     assert STORY not in text
     assert listed.stat().st_mode & 0o077 == 0
     printed = capsys.readouterr()
     assert (
-        "7 cards: 4 lack text or may show it wrongly, 2 could not be checked, 1 lacks nothing" in printed.out
+        "8 cards: 4 lack text or may show it wrongly, 2 could not be checked, 2 lack nothing" in printed.out
+    )
+    assert (
+        "a footnote's mark or a heading run into a sentence: 1 card, 1 of them lacks nothing" in printed.out
     )
     assert [tag for tag in CARDS if tag in printed.out + printed.err] == []
     assert "site.example" not in printed.out + printed.err

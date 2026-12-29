@@ -410,6 +410,10 @@ def test_a_mark_that_reads_whole_as_a_name_stays_whole(name: str) -> None:
     assert credited(page(f'<p class="byline">{name}</p>')) == ((name,), VERIFIED)
 
 
+def test_a_mark_with_a_role_for_a_surname_counts_against_another_name() -> None:
+    assert credited(page('<p class="byline">Mara Dean</p>', head=PIKE))[1] == MARKED
+
+
 @pytest.mark.parametrize("said", ["Associate Dean", "Chief Judge", "District Judge", "Guest Judge"])
 def test_an_office_alone_after_by_is_nobodys_name(said: str) -> None:
     assert credited(page(f"<p>By {said}</p>")) == NOBODY

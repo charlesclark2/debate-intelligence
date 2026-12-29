@@ -1,11 +1,13 @@
-"""A byline that has lost a space, after "By" or after the name (v1-e09-t87, v1-e09-t91).
+"""Where a byline's "By" ends, and where its names do (v1-e09-t87, v1-e09-t91, v1-e09-t92).
 
-Some pages set "By", the name, and what follows it in elements of their own, and their text then runs them
-together: "ByMara Quell", "By Mara QuellMay 3, 2026". Such a line is read as the same line with the space, by
-every rule that reads lines. A capital inside a word proves nothing by itself, so :class:`JoinedBy` puts a
-space in only as follows (the PM's rulings of 2026-12-28).
+Pages print more on a byline than its names: "By Mara Quell Staff Writer", "By Mara Quell Monday". Some set
+each part in an element of its own, and their text then runs them together: "ByMara Quell", "By Mara QuellMay
+3, 2026". :class:`JoinedBy` reads each such line as one with the space, and with a bar where the names end,
+"By Mara Quell | Staff Writer", as sites print it themselves. Every rule that reads lines goes by that one,
+and so does an element marked as the author's (the PM's rulings of 2026-12-27 and 2026-12-28).
 
-**After "By",** when all of these hold. Many words and names begin with the same letters.
+**After "By",** a missing space is put in when all of these hold. Many words and names begin with the same
+letters.
 
 1. **The capital shows where "By" ends.** The next letter is a capital, and "By" is not itself in capitals
    with it. "Bylaws", "Byron", "Bypass" and "ByteDance" go on in small letters, and are words of their own.
@@ -16,31 +18,45 @@ space in only as follows (the PM's rulings of 2026-12-28).
 4. **The page does not use the joined word as a word**: in its site's name, in its running text, or before
    another word than here ("in the ByWard").
 
-**After the name,** when what stands before the place is a person's full name and what stands after it is
-known: a whole day, a weekday, a label of a day ("Published", "Updated"), a role, a reading time, or the
-site's own name. The space comes with a bar, "By Mara Quell | Staff Writer", as sites print it themselves: a
-space alone would not say where the name ends.
+**The names end** where a person's full name stands before the place and something known after it: a whole
+day, a weekday, a label of a day ("Published", "Updated"), a role, a reading time, or the site's own name.
+There is one rule and one set of lists, whether the page left a space there or not.
 
-* **A name's own beginning ends no name** (:data:`_BEGINNINGS`): "McQuell", "DeQuell" and "LaPike" are whole,
-  and so is "McDean", though a dean is a role. That rule, and not the capital, tells "McQuell" from
-  "QuellHarbor". "Dana DeMay 3, 2026" and "Dana DePublished" can be read both ways, since
-  no surname ends so.
-* In capitals nothing shows the place but the next words. A whole day, a weekday and "PUBLISHED" or "UPDATED"
-  end no surname, so they are read; a role or the site's name is not.
+* **After a space, a third word is the name's own unless it is known.** Monday is on a list and Quell is on
+  none, so "Mara Quell Monday" ends after Quell, and "Mara Lee Quell" is whole. "Mara Dean" and "Mara Judge"
+  are whole too: no full name stands before the role.
+* **Roles between writers are left out**: "Mara Quell Staff Writer and Tobin Asher Contributor" names both.
+* **Without a space, a name's own beginning ends no name** (:data:`_BEGINNINGS`): "McQuell", "DeQuell" and
+  "LaPike" are whole, and so is "McDean", though a dean is a role. That rule, and not the capital, tells
+  "McQuell" from "QuellHarbor". "Dana DeMay 3, 2026" and "Dana DePublished" can be read both ways, since no
+  surname ends so.
+* In capitals with no space nothing shows the place but the next words. A whole day, a weekday and "PUBLISHED"
+  or "UPDATED" end no surname, so they are read; a role or the site's name is not.
 
-**A line that can be read both ways names nobody**, and :meth:`JoinedBy.other_reading` gives the line it may
-be. Nobody is credited by it, a day on it is not read, and a different name in the metadata is not verified
-beside it. It is one of these:
+**A line that can be read more than one way names nobody**, and :meth:`JoinedBy.other_readings` gives the
+ways. Nobody is credited by it, and a different name in the metadata is not verified beside it. When two words
+may have run together (:meth:`JoinedBy.runs_on`), a day on it is not read either. It is one of these:
 
 * "By" in capitals, "BYMARA QUELL", which may be a person called Byron as well, or a "By" that is stopped
   because of what else the page says.
 * A full name with a capital or a digit inside its last word and then something unknown: "Mara QuellHarbor",
   "Mara Quell5/3/2026". One or two digits before a comma, "and" or the line's end are a footnote's mark.
+* A full name and then something unknown, in what reads whole as no name: "Mara Quell in Port City", "Mara
+  Quell Harbor Institute", "Mara Quell (Harbor Times)", "Mara Quell @maraquell".
+* A third word before known ones: "Mara Lee Quell Staff Writer" and "Mara Quell Metro Reporter" are shaped
+  alike. So is one that is a surname and on a list: "Mara Lee Dean", or a site's name of one word.
+* A role and then another name with no "and" between: "Staff Writer with Tobin Asher".
 
 **Its limits.** A firm or a place in the shape of "ByMara Quell" that the page names once, with no word the
 third rule knows, is read as a person. So is a name in capitals that runs into an unknown word ("MARA
-QUELLHARBOR"), or that goes on in small letters ("Mara Quellstaff"). A right name with a capital inside it,
-whose beginning is on no list ("LouAnn"), is credited only when the page's metadata states it.
+QUELLHARBOR"), one that goes on in small letters ("Mara Quellstaff"), and one with an unknown third word that
+looks like a surname ("Mara Quell Expires"). Words that a role is about and that look like a name are read as
+one ("By Harbor Silt Correspondent"), unless they are listed
+(:func:`~debate_core.retrieval.person_names.reads_as_a_person`). A role before the name is not taken off. A
+number after a name counts as a footnote's mark, and a line that ends as a desk's name does ("By Port Marsh
+Newsroom") as a desk's. In a mark a comma ends the names, so a second writer behind one is not read. A right
+name with a capital inside it, whose beginning is on no list ("LouAnn"), is credited only when the page's
+metadata states it.
 """
 
 from __future__ import annotations

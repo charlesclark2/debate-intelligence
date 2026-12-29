@@ -7,8 +7,10 @@ that it may verify a date by itself, when all of these hold:
 1. It stands in the page's own column, at most two lines above the title or ten below it, before the
    article's text, and belongs to no other article's entry.
 2. Its line holds one whole day, the month in words or as year-month-day. Besides it there may be a weekday,
-   a time, a reading time, a label such as "Published", or "By" and the authors. A line that may be run
-   together ("By Mara QuellExpires May 9, 2026", :mod:`~debate_core.retrieval.joined_by`) states none.
+   a time, a reading time, a label such as "Published", or "By" and the authors, with a role or the site's
+   name after them ("By Mara Quell Staff Writer May 4, 2026", `v1-e09-t92`). A line that may be run together ("By
+   Mara QuellExpires May 9, 2026", :mod:`~debate_core.retrieval.joined_by`) states none, and neither does one
+   with a label of a change before its day.
 3. Neither its line nor the one before says that the day is another one (:data:`_ANOTHER_DAY`), or the day
    of a hearing or a talk (:data:`_ANOTHER_EVENT`), and the page is not typed as an event.
 4. No other such day is printed there.

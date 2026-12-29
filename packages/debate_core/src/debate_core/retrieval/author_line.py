@@ -1,4 +1,4 @@
-"""The line under an article's title that names its authors (v1-e09-t59, v1-e09-t72).
+"""The line under an article's title that names its authors (v1-e09-t59, v1-e09-t72, v1-e09-t92).
 
 A page's metadata may name whoever runs the site, or nobody. The line a reader sees under the title ("By Mara
 Quell", or "Authors:" with the names on the next line) names who wrote the article. :func:`read_author_line`
@@ -15,8 +15,12 @@ read only where nothing else can be meant (the PM's rulings of 2026-12-26 and 20
   makes the whole line unreadable, and so does a body whose name looks like a person's ("Associated Press",
   "Human Rights Watch": :func:`names_a_body`). A role or an institution after the names is no name ("By Mara
   Quell, Staff Writer"), and ends them; so does a whole day ("By Mara Quell May 4, 2026", `v1-e09-t87`). A
-  footnote's mark after a name comes off. "ByMara Quell" and "By Mara QuellStaff Writer" are read as the line
-  with the space (:mod:`~debate_core.retrieval.joined_by`).
+  footnote's mark after a name comes off. "By Mara Quell Staff Writer", with that space or without it, ends
+  its names in the same way (:mod:`~debate_core.retrieval.joined_by`). After "By", "Mara Dean" and "Mara
+  Judge" are people, though a dean is a role.
+* **A line may begin with its day**: "May 3, 2026 | By Mara Quell". It may only say who posted the article, so
+  any other line that names people comes before it, and one that names somebody else puts that line in doubt.
+  "Updated May 9, 2026 by Mara Quell", with no bar, is not read.
 * **Only the first such line counts.** A later "By ..." may be whoever introduces the article. A line that
   names only the body the metadata names is passed over ("By Harbor Newssource"), and "A guest post by" counts
   only when it names people.

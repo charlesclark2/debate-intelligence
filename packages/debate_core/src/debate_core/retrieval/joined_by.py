@@ -70,9 +70,15 @@ whose beginning is on no list ("LouAnn"), is credited only when the page's metad
 
 **A place that is on no list still goes wrong.** "By Harbor Silt Correspondent" has the shape of "By Mara
 Quell Contributor", so with no name in the metadata it is credited to Harbor Silt, and verified. With another
-name there, that name is kept, unverified (:mod:`~debate_core.application.credited_authors`). Before a role
-for more than one, "By Mara Quell, Harbor Silt Reporters", it is a second writer, verified too. So is a place
-or an outlet behind a comma that is shaped like a name, "Mara Quell, Silt Tides", in a line and in a mark.
+name there, that name is kept, unverified, also when a link holds the place and the role
+(:mod:`~debate_core.application.credited_authors`). Before a role for more than one, "By Mara Quell, Harbor
+Silt Reporters", it is a second writer, verified too.
+
+**So does an outlet that is on no list** and is shaped like a name, "Mara Quell, Silt Tides", in a line and in
+a mark: it is a second writer, verified unless the metadata names Mara Quell alone. Then both are unverified.
+A listed one comes off, "Mara Quell, Boston Globe" (:func:`names_a_body`), but after an "and" in a line it
+leaves the line with nobody. One that stands before the name, "Boston Globe, Mara Quell", stays in a mark.
+
 What a footnote's mark runs into ends at the next comma, and an unmarked name after it is taken for a place.
 """
 
@@ -86,6 +92,7 @@ from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.person_names import (
     ROLE,
     names_a_beat,
+    names_a_body,
     names_a_desk,
     reads_as_a_person,
     reads_as_a_writer,
@@ -616,7 +623,8 @@ class JoinedBy:
         a_desk = names_a_desk(whole) and rest.startswith(whole.rpartition(" ")[2], place)
         if reads_as_a_person(whole) or a_desk or _A_FOOTNOTE.match(rest, place) is not None:
             return False
-        return not (_stands_after_a_comma(rest, place) and states_an_office(whole))
+        describes = states_an_office(whole) or names_a_body(whole)
+        return not (describes and _stands_after_a_comma(rest, place))
 
     def _an_unknown_bracket(self, rest: str) -> re.Match[str] | None:
         """The bracket right after the names that `rest` begins with, when nothing in it is known."""

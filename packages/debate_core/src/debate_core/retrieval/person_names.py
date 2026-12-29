@@ -122,11 +122,34 @@ _A_BODY: Final = re.compile(
     r"chatham house|sciences po|(?:georgia|texas|virginia) tech|(?:ohio|penn|michigan) state|"
     # News agencies, and services that carry others' stories.
     r"xinhua|anadolu|kyodo|yonhap|interfax|novosti|news{1,2}ource|getty images|"
-    r"lake (?:superior|michigan|huron|erie|ontario))\b",
+    r"lake (?:superior|michigan|huron|erie|ontario)|"
+    # Newspapers, by the word their names end with: "Boston Globe", "Kyiv Independent". Never one that is a
+    # common surname, "Post", "Star", "Sun", "Ledger", "Daily": those outlets are listed whole below.
+    r"(?:globe|herald|tribune|independent|gazette|chronicle|examiner|[ei]nquirer|observer|sentinel|telegraph|"
+    r"telegram|dispatch|bulletin|guardian|monitor|republic|statesman|advertiser|spectator|intelligencer|"
+    r"picayune|newspapers?|today|monthly|digest|insider)$|"
+    # Newspapers, magazines and news sites, whole.
+    r"(?:new york|denver|palm beach|jerusalem|jakarta|bangkok|kyiv|national|financial|huffington|houston|"
+    r"cincinnati|yorkshire|morning|evening) post|"
+    r"(?:toronto|kansas city|indianapolis|arizona daily|anchorage daily|lincoln journal|morning|daily) star|"
+    r"(?:baltimore|las vegas|vancouver|toronto|calgary|edmonton) sun|sun[- ]times|star[- ]ledger|"
+    r"(?:china|people['’]?s|science|michigan|stanford|investor['’]?s business) daily|"
+    r"daily (?:beast|mail|express|mirror|wire|caller|kos|dot|maverick|sabah|signal|californian|"
+    r"pennsylvanian)|(?:entertainment|publishers|la) weekly|weekly standard|evening standard|"
+    r"(?:orange county|des moines|new haven) register|(?:san jose|pottstown) mercury|akron beacon|"
+    r"plain dealer|virginian[- ]pilot|(?:baton rouge|stamford) advocate|ottawa citizen|louisville courier|"
+    r"harvard crimson|village voice|(?:utility|healthcare|higher ed|education|k-12) dive|education week|"
+    r"business ?week|bloomberg (?:law|opinion|businessweek|government|view)|fox business|"
+    r"rolling stone|vanity fair|mother jones|ars technica|breaking defense|just security|inside higher ed|"
+    r"american prospect|new yorker|popular (?:science|mechanics)|scientific american|new scientist|"
+    r"national geographic|sports illustrated|teen vogue|good housekeeping|harper['’]?s bazaar|"
+    r"men['’]?s health|nikkei asia|roll call|real ?clear ?politics|talking points|literary hub|live science|"
+    r"tech ?crunch|le (?:monde|figaro)|el (?:pa[ií]s|mundo)|la (?:repubblica|stampa|naci[oó]n)|"
+    r"der (?:spiegel|standard)|die (?:zeit|welt))\b",
     re.IGNORECASE,
 )
-"""News agencies and bodies whose names are shaped like a person's (the PM's reviews of 2026-12-26 and
-2026-12-28). A whole name wherever one of its words is also a surname, as in "Jared Cross" and "Tobin Jones";
+"""News agencies, outlets and bodies whose names are shaped like a person's (the PM's reviews of 2026-12-26 to
+2026-12-29). A whole name wherever one of its words is also a surname, as in "Jared Cross" and "Tobin Jones";
 no word alone here is a first name or surname of an author of the 43 cards or of the dev sources."""
 _A_BEAT: Final[dict[str, tuple[str, ...]]] = {
     "countries and territories": (

@@ -41,7 +41,7 @@ from debate_core.retrieval.own_column import (
     read_own_column,
 )
 from debate_core.retrieval.page_tree import HEADINGS, Element
-from debate_core.retrieval.person_names import states_an_office
+from debate_core.retrieval.person_names import names_a_body, states_an_office
 
 __all__ = ["AuthorPlaces", "NamedElement", "Place"]
 
@@ -63,6 +63,7 @@ _ABOUT_A_NAME: Final = re.compile(r"\b(?:by|and|written|words|dr|prof|professor|
 _WORDS_BESIDE_A_NAME: Final = 2
 _SET_OFF_BEFORE: Final = re.compile(r"\W*(?:(?:written )?by|and|&)\b\W*", re.IGNORECASE)
 _SET_OFF_AFTER: Final = re.compile(r"[\s,;&]+(?:and)?\W*$", re.IGNORECASE)
+_BEFORE_AN_OUTLET: Final = re.compile(r"\s*[,|·•/]\s*|\s+[-–—]\s+")
 _BRACKETED: Final = re.compile(r"\[[^\]]*\]")
 
 
@@ -162,9 +163,11 @@ class AuthorPlaces:
 
     def _up_to_known_words(self, link: Element) -> str:
         """What `link` says, without the known words after the names it begins with: "Mara Quell Published May
-        3, 2026" (:mod:`~debate_core.retrieval.joined_by`)."""
+        3, 2026" (:mod:`~debate_core.retrieval.joined_by`), "Mara Quell, The Boston Globe"."""
         said = link.text(spaced_blocks=True)
-        return _AND_THE_STAFF.sub("", self._column.joined_by.names_alone(said) or said)
+        said = _AND_THE_STAFF.sub("", self._column.joined_by.names_alone(said) or said)
+        *names, last = _BEFORE_AN_OUTLET.split(said)
+        return " ".join(names) if len(last.split()) <= A_TITLES_WORDS and names_a_body(last) else said
 
     def is_in_the_article(self, element: Element) -> bool:
         """Whether `element` stands in the article's own column, and in no menu that stands there too."""

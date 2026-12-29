@@ -732,7 +732,7 @@ PM's of 2026-12-27. The places and subjects are one list, `_A_BEAT` in `retrieva
 * **In an element marked as the author's, only names are credited.** A role before the name comes off, every full name of a list counts, "Staff" beside a person is nobody, and a name ends at its footnote's star.
 * **A line that may hold a title or a first name** (an editor called Dean) credits nobody. "Judge" and "Ambassador" stay with the full name after them.
 
-**No stored cite changes, of 253 dev sources and 43 cards**, in value, source, mark or quoted text, and no request to `cite.choose` changes, so nothing was recorded. Every score is as above: the golden cards at
+**The first part changed no stored cite, of 253 dev sources and 43 cards**, in value, source, mark or quoted text, and no request to `cite.choose` changes, so nothing was recorded. Every score is as above: the golden cards at
 0.880 and the second set at 0.931, with integrity 0 on both. No phrase of the list is a name on any of the 296 stored pages.
 
 | Pages with two words and a role, of 251, counted before the change | Dev sources | Cards | A person's name | With a different name in the metadata |
@@ -741,5 +741,14 @@ PM's of 2026-12-27. The places and subjects are one list, `_A_BEAT` in `retrieva
 | Such a line with a comma before the role | 1 (`01M7V467TNE55X2336N67A104A`) | 1 (`policy-002`) | 2 | 2. The comma shows a name, so today's rule stays |
 | An element marked as the author's, the role right after the two words | 4 | 0 | 3 | 2, one of them a login |
 
-**One fault stays, because closing it would change a recorded request.** Where an element gives one name whole and holds an agency behind a comma, the agency stays in the confirmed name: `case-08` and
-`01MAGW79456DCVYNRHHV43KC2Z`. The author is right in both.
+**An outlet or an agency behind a writer's name is no part of the name and no second writer** (the second part, by the PM's rulings of 2026-12-29). This holds in a line and in an element marked as the author's. The
+outlets are in the one list `_A_BODY` of `retrieval/person_names.py`: the words a newspaper's name ends with, and whole names where that word is a surname too.
+
+* **An outlet on no list** is still a second confirmed writer when it is shaped like a name and the metadata names nobody. When the metadata names exactly the first person, and only a comma adds the second, both are marked as
+  not confirmed. This takes the confirmed mark off no author of the 253 dev sources and the 43 cards.
+* **A place on no list and a role, in a link,** no longer replaces a different name in the metadata.
+
+| Changed by the second part | Kind of change |
+|---|---|
+| `01MAGW79456DCVYNRHHV43KC2Z` | authors: the agency came off, still confirmed |
+| `case-08` | authors: the agency came off, still confirmed. Its request to `cite.choose` changes, and until that is recorded again its quals are empty |

@@ -735,6 +735,27 @@ def test_an_outlet_behind_a_name_is_no_part_of_it_and_no_second_writer(outlet: s
         assert credited(page(wrap.format(f"Mara Quell, Tobin Asher, {outlet}"))) == (BOTH, VERIFIED)
 
 
+@pytest.mark.parametrize("set_off", [" | ", " / ", " - ", " – "])
+def test_an_outlet_set_off_from_a_name_is_no_part_of_it(set_off: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        for outlet in ("Boston Globe", "The Associated Press", SITE):
+            assert credited(page(wrap.format(f"Mara Quell{set_off}{outlet}"))) == (QUELL, VERIFIED)
+
+
+@pytest.mark.parametrize("wrap", ["<p>By {}</p>", '<p class="byline">By {}</p>'])
+def test_an_outlet_with_a_link_of_its_own_is_no_second_writer(wrap: str) -> None:
+    under = wrap.format('<a href="/m">Mara Quell</a>, <a href="/b">Boston Globe</a>')
+    assert credited(page(under)) == (QUELL, VERIFIED)
+    assert credited(page(under, head=tag("author", "Mara Quell"))) == (QUELL, VERIFIED)
+
+
+def test_an_outlet_behind_an_and_is_no_second_writer() -> None:
+    for wrap in A_LINE_AND_MARKS:
+        under = wrap.format("Mara Quell and Boston Globe")
+        assert credited(page(under)) == (NOBODY if wrap == A_LINE_AND_MARKS[0] else (QUELL, VERIFIED))
+        assert credited(page(under, head=tag("author", "Mara Quell"))) == (QUELL, VERIFIED)
+
+
 @pytest.mark.parametrize(
     "name", ["Mara Post", "Mara Sun", "Tobin Star", "Mara Ledger", "Linh Daily", "Mara Stone", "Herald Quell"]
 )

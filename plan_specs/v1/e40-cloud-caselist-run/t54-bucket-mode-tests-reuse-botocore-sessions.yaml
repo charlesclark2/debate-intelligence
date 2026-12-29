@@ -42,7 +42,7 @@ spec:
         The bucket_mode directory's wall time under -n auto falls, measured before and after
         on the same machine, with the same tests passing.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

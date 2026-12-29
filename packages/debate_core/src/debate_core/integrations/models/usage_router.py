@@ -19,7 +19,6 @@ Replay and the fake router make no call, so nothing here wraps them.
 
 from __future__ import annotations
 
-import json
 import time
 from collections.abc import Callable, Sequence
 from typing import Final
@@ -40,6 +39,7 @@ from debate_core.domain.model_contracts import (
     RerankResponse,
     TaskClass,
 )
+from debate_core.integrations.models.measured_input import compact_bytes, measured_input_bound
 from debate_core.integrations.models.routing_policy import RoutingPolicy, routed_prompt_id
 from debate_core.integrations.models.usage import ModelPricing, UsageLog, UsageRecord, search_units
 
@@ -181,11 +181,20 @@ class RoutePricing:
     A call's route is its prompt's own when the routing file gives it one (v1-e09-t12), and a repair's is
     the route of the call it repairs (v1-e09-t16), as the router sends it.
 
-    The ceiling of a generative call is its route's `max_tokens` at the output price, plus its
-    prompt variables at the input price, counting one token per UTF-8 byte of their JSON, which no
-    tokenizer exceeds. It leaves out the prompt template's own wording, the system prompt and the
-    schema's tool definition, which the router adds and this does not see. An embedding's ceiling
-    counts its texts the same way, which bounds them fully. A rerank's is its search units.
+    The ceiling of a generative call is its route's `max_tokens` at the output price, plus a bound on
+    its input at the input price. There are two such bounds:
+
+    * **Measured, for `card.select` 1.1.0, `card.markup` 2.0.0 and their repairs on Sonnet 4.6**
+      (:func:`~debate_core.integrations.models.measured_input.measured_input_bound`, `v1-e42-t25`). It
+      covers the whole request: the variables, and 6,000 tokens for the prompt's wording, the system
+      prompt and the schema's tool definition. It comes from saved calls, so a call can pass it, and can
+      then cost more than its ceiling. The guard warns when one does and counts what it really cost.
+    * **One token per UTF-8 byte of the variables' JSON, for every other call.** No tokenizer exceeds
+      that for the variables. But it leaves out the wording, the system prompt and the schema, which the
+      router adds and this does not see, so a short request's real count is above it.
+
+    An embedding's ceiling counts one token a byte of its texts, which bounds them fully. A rerank's is its
+    search units.
     """
 
     def __init__(self, policy: RoutingPolicy, pricing: ModelPricing) -> None:
@@ -212,11 +221,11 @@ class RoutePricing:
                     f"its {task_class.value} route sets no max_tokens, so its output has no ceiling"
                 ),
             )
-        variables = json.dumps(prompt.variables, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        input_bound = len(variables.encode("utf-8"))
+        measured = measured_input_bound(prompt, model_id)
+        input_tokens = compact_bytes(prompt.variables) if measured is None else measured.tokens
         input_rate, output_rate = rates
-        usd = (input_bound * input_rate + route.max_tokens * output_rate) / 1000
-        return CallCeiling(model_id=model_id, usd=usd)
+        usd = (input_tokens * input_rate + route.max_tokens * output_rate) / 1000
+        return CallCeiling(model_id=model_id, usd=usd, input_bound=measured)
 
     def embedding_ceiling(self, texts: Sequence[str]) -> CallCeiling:
         model_id = self._policy.resolve(TaskClass.EMBEDDINGS).model_id

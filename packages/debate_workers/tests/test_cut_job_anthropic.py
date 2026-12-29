@@ -257,7 +257,7 @@ def test_a_cut_job_sends_anthropic_nothing_past_its_spending_limit(
     assert len(cut_world.anthropic.requests) == 1
     assert cut_world.pages.requested == ONE_ARTICLE
     spent = tally(cut_world)
-    assert (spent.cuts, spent.committed_microusd) == (1, READING_COST + 602_000)
+    assert (spent.cuts, spent.committed_microusd) == (0, READING_COST + 602_000)
     assert spent.anthropic_microusd == 602_000
 
 

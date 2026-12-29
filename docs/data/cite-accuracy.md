@@ -721,3 +721,25 @@ the golden cards at 0.880 and the second set at 0.931, with integrity 0 on both.
 | An element marked as the author's, with a role after the name | 2 | 0 | 1, a login |
 | The same with a reading time | 2 | 2 (`case-03`, `policy-011`) | 0 |
 | The same with something unknown, or other words in brackets | 8 | 0 | 3, each a longer or other spelling |
+
+## A place or a subject before a role (`v1-e09-t94`)
+
+**A byline that names only a place or a subject and a role credits nobody.** Before, the two words were confirmed as the author, and they took the place of the writer in the metadata. The rules are the
+PM's of 2026-12-27. The places and subjects are one list, `_A_BEAT` in `retrieval/person_names.py`, and what still goes wrong for a place that is not on it is in the limits of `retrieval/joined_by.py`.
+
+* **Two words and a role never replace a name in the metadata**, whether the words are listed or not. That name is kept, not confirmed. When both name one person, nothing changes.
+* **A place or a subject behind a comma is no second writer.** Two writers before one role are both credited.
+* **In an element marked as the author's, only names are credited.** A role before the name comes off, every full name of a list counts, "Staff" beside a person is nobody, and a name ends at its footnote's star.
+* **A line that may hold a title or a first name** (an editor called Dean) credits nobody. "Judge" and "Ambassador" stay with the full name after them.
+
+**No stored cite changes, of 253 dev sources and 43 cards**, in value, source, mark or quoted text, and no request to `cite.choose` changes, so nothing was recorded. Every score is as above: the golden cards at
+0.880 and the second set at 0.931, with integrity 0 on both. No phrase of the list is a name on any of the 296 stored pages.
+
+| Pages with two words and a role, of 251, counted before the change | Dev sources | Cards | A person's name | With a different name in the metadata |
+|---|---|---|---|---|
+| A "By" line under the title, the role right after the two words | 0 | 0 | 0 | 0 |
+| Such a line with a comma before the role | 1 (`01M7V467TNE55X2336N67A104A`) | 1 (`policy-002`) | 2 | 2. The comma shows a name, so today's rule stays |
+| An element marked as the author's, the role right after the two words | 4 | 0 | 3 | 2, one of them a login |
+
+**One fault stays, because closing it would change a recorded request.** Where an element gives one name whole and holds an agency behind a comma, the agency stays in the confirmed name: `case-08` and
+`01MAGW79456DCVYNRHHV43KC2Z`. The author is right in both.

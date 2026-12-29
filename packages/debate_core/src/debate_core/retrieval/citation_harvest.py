@@ -926,7 +926,8 @@ class _Page:
             readings = tuple(people_on(_BY.sub("", said), a_byline=True) for said in ways)
             if not (readings := readings or joined_by.may_name(text)):
                 continue
-            if self.places.of(element, readings[0] if ways else (text,)) is Place.OWN:
+            said = ((text,), readings[0]) if ways else ((text,),)
+            if any(self.places.of(element, names) is Place.OWN for names in said):
                 found.append(readings)
         return tuple(found)
 

@@ -698,3 +698,26 @@ the golden cards at 0.880 and the second set at 0.931, with integrity 0 on both.
 No verified value of theirs rested on the shape. The authors of the first four come from a tag. Of the nine dates, seven come from typed data, and the other two stand under a picture's credit.
 Nine dev pages' dates rest on the printed day alone. On two of them a name or a byline stands before the day, and the page shows whose it is: `01MAGYDG4Q5QRH9F89MK21R8J1`, whose metadata
 names the same person, and `01MAGZE3N73CANB9FWBJ04GX28`, whose byline names the writers and whose day says "Published". Both dates stay verified.
+
+## Words after the name in a byline (`v1-e09-t92`)
+
+**A byline's names now end where known words begin, whether the page left a space there or not.** Known words are a whole day, a weekday, a label of a day, a role, a reading
+time and the site's name. Before, a line such as a name, a space and a role credited nobody, so a different name in the metadata stayed confirmed; and an element marked as the author's
+was confirmed with the role on the name. The rules are the PM's of 2026-12-27. `retrieval/joined_by.py` is the rule.
+
+* **Every writer on the line is credited**, also with a role between two of them, and a line may begin with its day.
+* **When what follows is unknown, the line credits nobody**, and a different name in the metadata is not verified. The same holds when a third word may be the name's or the role's.
+* **A day after "Updated" is still not the day of publication**, also behind a comma and a role, where it was confirmed before.
+
+**One stored cite changes, of 253 dev sources and 43 cards, and it was checked by hand.** `01MA7G8E4TVRXM5YH9MNSK4N09` had no author, because its metadata holds only a login. It now shows one of the two writers its
+page marks, not verified. Nothing is newly verified, no right verified value is lost, and no request to `cite.choose` changes, so nothing was recorded. Every score is as above:
+the golden cards at 0.880 and the second set at 0.931, with integrity 0 on both.
+
+| Pages with the shape, of 251, counted before the change | Dev sources | Cards | With a different name in the metadata |
+|---|---|---|---|
+| A "By" line under the title with a role, a weekday, a label, a reading time or the site's name after a space | 0 | 0 | 0 |
+| Such a line that begins with its day | 3 | 1 (`pf-021`) | 1 |
+| Such a line with something unknown after the name | 3 | 0 | 2 |
+| An element marked as the author's, with a role after the name | 2 | 0 | 1, a login |
+| The same with a reading time | 2 | 2 (`case-03`, `policy-011`) | 0 |
+| The same with something unknown, or other words in brackets | 8 | 0 | 3, each a longer or other spelling |

@@ -66,12 +66,18 @@ spacing is one line step) and the issuing line (after a gap).
 Two one-line pages, `letters_moved_apart_pdf` and `letters_moved_together_pdf`, each with a word a PDF
 library can read as two. Real reports are set both ways, and pypdf 6.21.2 read "econ omy" in each. Both also
 hold a true word gap drawn as a move, with no space character, so a reader that joins every piece fails too.
+
+## Raised numbers and stacked fractions (`v1-e09-t77`)
+
+`PiecedLine` draws one line in pieces, some of them raised or lowered, by moving the pen or by the font's own
+rise (`Ts`). Each piece starts exactly where the one before it ends, by Helvetica's widths, unless it asks for
+a gap: a PDF library reads a gap as a space. `Bar` is a drawn line, as between the two parts of a fraction.
 """
 
 from __future__ import annotations
 
 import zlib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -113,6 +119,62 @@ class MovedText:
     x: float
     y: float
     size: float
+
+
+@dataclass(frozen=True)
+class SetOff:
+    """A piece of a line that stands above it, or below it when `up` is negative. In points."""
+
+    text: str
+    up: float = 4.0
+    size: float = 6.0
+    gap: float = 0.0
+    """How far from the piece before it."""
+
+
+@dataclass(frozen=True)
+class PiecedLine:
+    """One line drawn piece by piece."""
+
+    parts: tuple[str | SetOff, ...]
+    x: float
+    y: float
+    size: float
+    by_rise: bool = False
+    """Whether the font's own rise sets a piece off, and not a move of the pen."""
+    turned: bool = False
+    """Whether the line runs up the page."""
+
+
+@dataclass(frozen=True)
+class Bar:
+    """A thin line drawn from (`x`, `y`) to the right."""
+
+    x: float
+    y: float
+    width: float
+
+
+type Drawn = DrawnLine | MovedText | PiecedLine | Bar
+
+_HELVETICA: Final = dict(
+    zip(
+        map(chr, range(32, 127)),
+        (
+            278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, *[556] * 10,
+            278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556,
+            833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+            333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333,
+            500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+        ),
+        strict=True,
+    )
+)  # fmt: skip
+"""How wide Helvetica's printable ASCII is, in thousandths of the type size (Adobe's font metrics)."""
+
+
+def width_of(text: str, size: float) -> float:
+    return sum(_HELVETICA[character] for character in text) * size / 1000
 
 
 # The page layout: (kind, text) in drawing order. `gap` lines are set apart by extra space; `indent`
@@ -330,14 +392,37 @@ def _show(line: DrawnLine | MovedText) -> bytes:
     return b"[" + b" ".join(parts) + b"] TJ"
 
 
-def _content_stream(lines: Sequence[DrawnLine | MovedText]) -> bytes:
-    operations = [
-        b"BT /F1 %s Tf %s %s Td " % (_number(line.size), _number(line.x), _number(line.y))
-        + _show(line)
-        + b" ET"
-        for line in lines
-    ]
-    return b"\n".join(operations) + b"\n"
+def _drawn(line: Drawn) -> bytes:
+    if isinstance(line, Bar):
+        ends = _number(line.x + line.width)
+        return b"%s %s m %s %s l S" % (_number(line.x), _number(line.y), ends, _number(line.y))
+    if isinstance(line, PiecedLine):
+        pieces = b"BT " + b" ".join(_pieces(line)) + b" ET"
+        return b"q 0 1 -1 0 %d 0 cm %s Q" % (PAGE_WIDTH, pieces) if line.turned else pieces
+    placed = b"BT /F1 %s Tf %s %s Td " % (_number(line.size), _number(line.x), _number(line.y))
+    return placed + _show(line) + b" ET"
+
+
+def _pieces(line: PiecedLine) -> Iterator[bytes]:
+    """Each piece's type size, its place, and its text. A `Td` moves from where the last one led."""
+    yield b"/F1 %s Tf %s %s Td" % (_number(line.size), _number(line.x), _number(line.y))
+    moved_to, pen, up, size = line.x, line.x, 0.0, line.size
+    for part in line.parts:
+        piece = part if isinstance(part, SetOff) else SetOff(part, up=0.0, size=line.size)
+        if piece.size != size:
+            yield b"/F1 %s Tf" % _number(piece.size)
+        pen += piece.gap
+        if line.by_rise and piece.up != up:
+            yield b"%s Ts" % _number(piece.up)
+        if (not line.by_rise and piece.up != up) or piece.gap:
+            yield b"%s %s Td" % (_number(pen - moved_to), _number(0.0 if line.by_rise else piece.up - up))
+            moved_to = pen
+        yield _pdf_string(piece.text) + b" Tj"
+        pen, up, size = pen + width_of(piece.text, piece.size), piece.up, piece.size
+
+
+def _content_stream(lines: Sequence[Drawn]) -> bytes:
+    return b"\n".join(map(_drawn, lines)) + b"\n"
 
 
 def _number(value: float) -> bytes:
@@ -345,7 +430,7 @@ def _number(value: float) -> bytes:
 
 
 def pdf_bytes(
-    pages: Sequence[Sequence[DrawnLine | MovedText]],
+    pages: Sequence[Sequence[Drawn]],
     *,
     encrypted: bool = False,
     compressed: bool = False,

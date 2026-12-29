@@ -78,7 +78,7 @@ from debate_core.integrations import html_extractor as html_extractor
 from debate_core.integrations.models.fake_router import FakeModelRouter
 from debate_core.integrations.models.promotion_manifest import PromotionManifest
 from debate_core.integrations.page_blocks import PageTextPassageCheck
-from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind
+from debate_core.retrieval.passage_check import MissingText, PassageCheck, TextKind, Uncheckable
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 
 from .model_mode_hints import FAKE_HINT, LIVE_MODE_HINT, RECORD_HINT
@@ -534,6 +534,28 @@ def test_text_that_is_the_articles_is_said_to_be_left_out_with_how_much_of_each_
         "may show wrongly, such as 104 for 10 to the 4th power. The first comes after “count, each of the "
         "oldest walls would cost”. Do not read this card in a round"
     ) in shown(cut_news(out))
+
+
+def test_a_card_from_a_pdf_says_it_could_not_be_compared_and_names_a_raised_number_too(
+    seams: Seams, out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    check = PassageCheck(
+        missing=(MissingText(TextKind.RAISED_NUMBER, 1, "By the state's own count, the towns have lost 10"),),
+        uncheckable=Uncheckable.NOT_A_WEB_PAGE,
+    )
+    monkeypatch.setattr(PageTextPassageCheck, "check", lambda *_, **__: check)
+
+    assert (
+        "This card could not be compared with its article: it was cut from a PDF or from pasted text, not "
+        "from a web page. It may leave out part of the article between its first and last words. The page "
+        "has 1 raised number inside this passage that the card leaves out or may show wrongly, such as 104 "
+        "for 10 to the 4th power. The first comes after “state's own count, the towns have lost 10”. Do not "
+        "read this card in a round until you have checked it against the article."
+    ) in shown(cut_news(out))
+    assert envelope(cut_news(out, json_output=True))["data"]["passage_check"] == {
+        "missing": [{"kind": "RAISED_NUMBER", "pieces": 1, "characters": 1}],
+        "uncheckable": "NOT_A_WEB_PAGE",
+    }
 
 
 def test_a_card_from_a_short_text_beside_a_pdf_says_it_may_be_only_an_abstract_and_never_in_the_docx(

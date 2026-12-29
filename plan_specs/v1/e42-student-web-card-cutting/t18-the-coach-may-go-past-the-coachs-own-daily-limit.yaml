@@ -115,7 +115,7 @@ spec:
         After dev's tub is deployed, the coach makes one cut past the daily limit there, and
         `tub cutting usage` shows it (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

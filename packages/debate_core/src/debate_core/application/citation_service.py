@@ -22,6 +22,15 @@ optional and dev-only: a model's choice among the harvested values (below, `v1-e
    and the cite is resolved from the page: a Crossref outage never fails a cite. The outcome is on the
    :class:`CitationResolution` (:class:`CrossrefOutcome`).
 
+   **The one DOI on a PDF's first page** (`v1-e09-t88`) is looked up when nothing else gives one, and it may
+   be a cited work's. Crossref's answer is used only when its title is the page's title and the surname of one
+   of its authors is on the page (:mod:`~debate_core.retrieval.first_page_doi`); otherwise none of it is. No
+   source is ever looked up twice.
+
+   **A PDF's cover sheet** (`v1-e09-t88`) verifies each field that its reference and another of its lines
+   agree on (:mod:`~debate_core.retrieval.cover_sheet`), with the source `byline`. A field on which the cover
+   and Crossref disagree is not verified (:mod:`debate_core.application.cover_and_deposit`).
+
 3. **An arXiv paper's abstract page** (`v1-e09-t41`). arXiv's HTML and PDF copies, and ar5iv's, state no
    author or date a rule can trust, so for a link that opens a paper there the authors, title, publication
    and date are the abstract page's (:mod:`debate_core.retrieval.arxiv_abstract`) in place of the page's
@@ -149,7 +158,8 @@ recorded at that precision (`v1-e06-t13`).
 "et al." from three on, `v1-e09-t59`; an organization's name whole; with no author the publication, then the
 title; "ND" with no date), and the full cite line:
 authors with their credentials in parentheses (first name first, whichever way the source writes them,
-and past ten the first with "et al.", `v1-e09-t41`), the title in quotes, the publication, the date at
+and past ten the first with "et al.", `v1-e09-t41`; an organization's as its source writes it, a comma in it
+too, `v1-e09-t88`), the title in quotes, the publication, the date at
 the precision its source states it (`September 14, 2026`, `September 2026` or `2026`, `v1-e06-t13`;
 the short cite's "YY" is the year at any precision), the URL, the accessed date, and where the text
 came from when the platform did not retrieve it. A web cut names the parts nobody could confirm, and each
@@ -179,6 +189,7 @@ from debate_core.application.cite_choice import (
     cite_offer,
 )
 from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK, added_by_hand_note, without_gaps
+from debate_core.application.cover_and_deposit import without_what_they_dispute
 from debate_core.application.credited_authors import (
     ISSUER_NOTE,
     PrintedAuthors,
@@ -274,6 +285,10 @@ class CrossrefOutcome(StrEnum):
     NOT_REGISTERED = "not_registered"
     """Crossref holds no record for the DOI; the page's metadata stands."""
 
+    ANOTHER_WORK = "another_work"
+    """The DOI a PDF's first page states is registered for a work whose title or authors are not the page's
+    (`v1-e09-t88`), so nothing of the answer was used."""
+
     FAILED = "failed"
     """The lookup failed (timeout, transport, error answer); the page's metadata stands."""
 
@@ -356,6 +371,8 @@ def resolve_citation(
     days = (*deposit.published_at, *candidates.published_at)
     if candidates.period is not None:
         days = tuple(day for day in days if day.source is not _HEURISTIC)
+    of_a_folder = set(candidates.unprinted_days)
+    days = tuple(day for day in days if day.source is not _HEURISTIC or day.value not in of_a_folder)
     published_at, precision = _chosen(days, verifies), DatePrecision.DAY
     if not published_at and (partial := _deposit_partial_date(work)) is not None:
         published_at, precision = _chosen((partial[0],), verifies), partial[1]
@@ -373,7 +390,7 @@ def resolve_citation(
     title = _chosen((*deposit.title, *candidates.title), verifies)
     if title and publication:
         title["value"] = without_the_sites_name(title["value"], publication["value"])
-    return Citation.model_validate(
+    citation = Citation.model_validate(
         {
             "authors": _chosen(people or organizations, verifies),
             "authors_are_organizations": not people and bool(organizations),
@@ -393,6 +410,9 @@ def resolve_citation(
             },
         }
     )
+    if work is None or candidates.cover is None:
+        return citation
+    return without_what_they_dispute(citation, candidates.cover)
 
 
 _SITE_SEPARATOR: Final = re.compile(r"\s*[|·•]\s*|\s+[-–—]\s+")
@@ -655,7 +675,15 @@ class CitationService:
                 named = Harvested(article.title, _HEURISTIC, article.title)
                 candidates = replace(candidates, title=(*candidates.title, named))
         doi = next(iter((*candidates.dois, *dois)), None)
+        # A paper on arXiv is cited from its abstract page, never from the DOI of its journal's version.
+        page_doi = candidates.page_doi if doi is None and paper is None else None
+        if page_doi is not None:
+            doi = page_doi.doi
         work, outcome = await self._look_up(doi)
+        if page_doi is not None and work is not None:
+            surnames = [author.family for author in work.authors if author.family is not None]
+            if not page_doi.is_of(work.title, surnames):
+                work, outcome = None, CrossrefOutcome.ANOTHER_WORK
         citation = resolve_citation(candidates, work, provenance_mode=mode, accessed_at=snapshot.retrieved_at)
         choice = ChoiceOutcome(citation=citation)
         author_note: str | None = None
@@ -919,6 +947,9 @@ def _cited_from(abstract: CitationCandidates, page: CitationCandidates) -> Citat
         published_at=abstract.published_at,
         published_months=(),
         unprinted_months=(),
+        unprinted_days=(),
+        cover=None,
+        page_doi=None,
         revision=None,
         period=None,
         printed_day=None,
@@ -964,9 +995,8 @@ def format_cite(
     elif "authors" in none_given:
         parts.append(NO_AUTHOR_GIVEN)
     elif names:
-        # A typed organization's name is kept as it was typed, a comma in it too.
-        typed_whole = "authors" in answered and citation.authors_are_organizations
-        listed = _in_a_row(names) if typed_whole else _listed(names)
+        # An organization's comma is part of its name; a person's sets the surname before the first name.
+        listed = _in_a_row(names) if citation.authors_are_organizations else _listed(names)
         parts.append(listed + (f" ({credentials})" if credentials else ""))
     elif credentials:
         parts.append(f"({credentials})")

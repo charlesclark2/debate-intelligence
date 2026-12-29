@@ -40,38 +40,41 @@ note on the first pages is a footnote too: :class:`PdfMetadataReader` still give
 
 ## Metadata hints
 
-The document information dictionary's `/Title` and `/Author`, as written there, unverified. A PDF
-states no publication date or canonical URL that the platform could rely on, so those stay empty.
+The document information dictionary's `/Title` and `/Author`, as written there, unverified. A `/Title` that is
+a file's name is no title (`v1-e09-t88`). A PDF states no publication date or canonical URL that the platform
+could rely on, so those stay empty.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from io import BytesIO
-from typing import Final
+from typing import Final, TypedDict
 
 import pypdf
 from pypdf import PdfReader, apply_configuration
 from pypdf.errors import FileNotDecryptedError, LimitReachedError
 
-from debate_core.domain.enums import CitationFieldSource
+from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.integrations.library_logs import silence
 from debate_core.integrations.pdf_lines import page_lines
 from debate_core.integrations.pdf_raised_numbers import DocumentMark, read_raised_numbers
 from debate_core.integrations.pdf_runs import DrawnBar, TextRun, page_runs, split_runs
 from debate_core.integrations.pdf_stacked_formulas import stacked_formula_marks
 from debate_core.retrieval.author_names import person_key
-from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
+from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested, harvest_url
 from debate_core.retrieval.content_sniffing import sniff_content_type
+from debate_core.retrieval.cover_sheet import CoverSheet, read_cover_sheet
 from debate_core.retrieval.extraction import (
     DocumentKind,
     DocumentTooLarge,
     EncryptedDocument,
     ExtractedContent,
     ExtractionQuality,
+    RemovalReason,
     TooManyPages,
     UnreadableDocument,
     UnsupportedContentType,
@@ -79,9 +82,12 @@ from debate_core.retrieval.extraction import (
     document_kind,
 )
 from debate_core.retrieval.fetch_types import FetchResult
+from debate_core.retrieval.file_properties import authors_field, is_a_file_name
+from debate_core.retrieval.first_page_dates import dates_on_the_lines, states_the_year
+from debate_core.retrieval.first_page_doi import PageDoi, own_lines, read_page_doi
 from debate_core.retrieval.pdf_layout import PdfPageText, PositionedLine, lay_out_pages
 from debate_core.retrieval.person_names import people_in_one_string
-from debate_core.retrieval.report_cover import ReportCover, read_cover
+from debate_core.retrieval.report_cover import read_cover
 
 __all__ = [
     "DEFAULT_MAX_BYTES",
@@ -291,12 +297,6 @@ def _line_starts(text: str) -> list[int]:
     return starts
 
 
-def _page_lines(page: pypdf.PageObject) -> tuple[PositionedLine, ...]:
-    """The page's lines in drawing order, with no power written."""
-    runs = page_runs(page)
-    return page_lines(runs, runs)
-
-
 def _metadata_hints(reader: PdfReader) -> UnverifiedMetadataHints:
     try:
         info = reader.metadata
@@ -306,30 +306,36 @@ def _metadata_hints(reader: PdfReader) -> UnverifiedMetadataHints:
         # A hint is optional; a damaged information dictionary costs the hint, not the text.
         return UnverifiedMetadataHints()
     return UnverifiedMetadataHints(
-        title=(title.strip() or None) if title else None,
+        title=(title.strip() or None) if title and not is_a_file_name(title) else None,
         authors=(author.strip(),) if author and author.strip() else (),
     )
 
 
 class PdfMetadataReader:
-    """A PDF's cite candidates, each a heuristic (v1-e09-t20): the
+    """A PDF's cite candidates (v1-e09-t20): the
     :class:`~debate_core.application.ports.page_metadata.PageMetadataReader` for PDFs.
 
+    * **What a repository's cover sheet states** (:mod:`~debate_core.retrieval.cover_sheet`, `v1-e09-t88`). A
+      field that its reference and another of its lines agree on has the source `byline`, so it can verify.
+      Everything else here is a heuristic, and never does.
     * The title and authors the first page shows (:func:`~debate_core.retrieval.report_cover.read_cover`,
       `v1-e09-t41`), above the file's properties.
     * `/Title` and `/Author` from the document information, as written there (`raw` names the key). A
       file's properties can name its typist rather than its author, so `/Author` is a candidate only
       when the first page states its surname (the PM's ruling P7, `v1-e09-t41`). Two people in it, with "and"
-      or a comma between them, are two authors (`v1-e09-t72`), each by that rule.
-    * The dates the first page states, in reading order: "February 3, 2022" a day, "February 2022" a
-      month, in capitals too. A date someone "accessed" or "retrieved" a source is not one. Later pages
-      are not read: a revision or a reference names other dates.
-    * The month of `/CreationDate`, after the first page's: a file is made in the month it is issued,
-      or later, so it is never given a day.
+      or a comma between them, are two authors (`v1-e09-t72`), each by that rule. A file's name is no title,
+      and an institution after a slash is no part of a name (`v1-e09-t88`).
+    * The dates the first page states as its own (:mod:`~debate_core.retrieval.first_page_dates`,
+      `v1-e09-t88`), in reading order. Later pages are not read: a revision or a reference names other dates.
+      **The day a file was made is never one**, not even as a candidate.
+    * Which dates of the PDF's address are not to be its cite's: one whose year the first page does not
+      state, and every one when the page gives a date of its own (`v1-e09-t88`).
+    * The one DOI the first page states of itself (:mod:`~debate_core.retrieval.first_page_doi`,
+      `v1-e09-t88`), for the cite service to look up.
     * The footnotes of the first pages, and what may be one there: an author's note says who the author is,
       and the article's text no longer holds it (`v1-e09-t53`).
 
-    No date after the retrieval day, or before 1900, is a candidate. The same size and decompression
+    No date after the retrieval day is a candidate. The same size and decompression
     limits as :class:`PdfExtractor` apply; a file pypdf cannot read gives no candidate and no error.
     """
 
@@ -351,46 +357,48 @@ class PdfMetadataReader:
                 if reader.is_encrypted:
                     return CitationCandidates()
                 info = reader.metadata
-                first_page = reader.pages[0].extract_text() if len(reader.pages) else ""
-                title = info.title if info is not None else None
-                cover = (
-                    read_cover(_page_lines(reader.pages[0]), file_states_title=bool(title and title.strip()))
-                    if len(reader.pages)
-                    else ReportCover()
-                )
-                notes = _first_notes(reader)
-                author = info.author if info is not None else None
-                created = info.get("/CreationDate") if info is not None else None
-                created_at = info.creation_date if info is not None and created else None
+                title = _one_line(info.title if info is not None else None)
+                author = _one_line(info.author if info is not None else None)
+                first = _FirstPage.read(reader)
         except Exception:
             # pypdf raises its own errors and plain ones on a malformed file; a candidate is optional.
             return CitationCandidates()
-        latest = retrieved_at.date()
-        days, months = _first_page_dates(first_page, latest)
-        if created_at is not None and created_at.year >= _EARLIEST_YEAR and created_at.date() <= latest:
-            month = datetime(created_at.year, created_at.month, 1, tzinfo=UTC)
-            months.append(Harvested(month, _HEURISTIC, f"/CreationDate {created}"))
-        title_text = " ".join(str(title).split()) if title else ""
-        author_text = " ".join(str(author).split()) if author else ""
+        sheet = read_cover_sheet(first.lines)
+        doi = first.doi
+        if doi is not None and sheet is not None:
+            doi = doi.with_the_covers_title(sheet.title)
+        found = self._shown(first, "" if is_a_file_name(title) else title, author)
+        if sheet is not None:
+            found = _with_the_cover(found, sheet)
+        return replace(
+            found,
+            **first.dates(retrieved_url, retrieved_at.date()),
+            footnotes=first.notes,
+            cover=sheet,
+            page_doi=doi,
+        )
+
+    def _shown(self, first: _FirstPage, title: str, author: str) -> CitationCandidates:
+        """The title and the authors that the page's looks and the file's properties give."""
+        cover = read_cover(first.lines, file_states_title=bool(title))
         titles = [Harvested(cover.title, _HEURISTIC, f"first page: {cover.title}")] if cover.title else []
-        if title_text and title_text != cover.title:
-            titles.append(Harvested(title_text, _HEURISTIC, f"/Title {title_text}"))
+        if title and title != cover.title:
+            titles.append(Harvested(title, _HEURISTIC, f"/Title {title}"))
         authors = (
             [Harvested(cover.authors, _HEURISTIC, f"first page: By {', '.join(cover.authors)}")]
             if cover.authors
             else []
         )
-        people = people_in_one_string(author_text, at_commas=True) if author_text else ()
-        named = tuple(name for name in people if _states_surname(first_page, name))
+        people = people_in_one_string(authors_field(author), at_commas=True) if author else ()
+        page = "\n".join(line.text for line in first.lines)
+        named = tuple(name for name in people if _states_surname(page, name))
         if named and named != cover.authors:
-            authors.append(Harvested(named, _HEURISTIC, f"/Author {author_text}"))
-        return CitationCandidates(
-            title=tuple(titles),
-            authors=tuple(authors),
-            published_at=_distinct(days),
-            published_months=_distinct(months),
-            footnotes=notes,
-        )
+            authors.append(Harvested(named, _HEURISTIC, f"/Author {author}"))
+        return CitationCandidates(title=tuple(titles), authors=tuple(authors))
+
+
+def _one_line(text: str | None) -> str:
+    return " ".join(str(text).split()) if text else ""
 
 
 _PAGES_WITH_AN_AUTHORS_NOTE: Final = 3
@@ -399,36 +407,110 @@ _PAGES_THAT_SHOW_THE_BODY: Final = 12
 """How many pages are read to know the body's type and the notes' count."""
 
 
-def _first_notes(reader: PdfReader) -> tuple[str, ...]:
+class _UrlAndPageDates(TypedDict):
+    published_at: tuple[Harvested[datetime], ...]
+    published_months: tuple[Harvested[datetime], ...]
+    unprinted_days: tuple[datetime, ...]
+    unprinted_months: tuple[datetime, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _FirstPage:
+    """A PDF's first page."""
+
+    lines: tuple[PositionedLine, ...] = ()
+    own: tuple[PositionedLine, ...] = ()
+    """Its lines without its footnotes and its reference list."""
+    doi: PageDoi | None = None
+    notes: tuple[str, ...] = ()
     """What the feet of the first pages say in footnotes, or in lines that may be some."""
-    drawn: list[_DrawnPage] = []
-    for page in reader.pages[:_PAGES_THAT_SHOW_THE_BODY]:
-        own = page_runs(page)
-        drawn.append(_DrawnPage(own, *split_runs(page, own)))
-    texts = read_raised_numbers([page.split for page in drawn]).texts
-    layout = lay_out_pages(
-        [
+
+    @classmethod
+    def read(cls, reader: PdfReader) -> _FirstPage:
+        drawn: list[_DrawnPage] = []
+        for page in reader.pages[:_PAGES_THAT_SHOW_THE_BODY]:
+            own = page_runs(page)
+            drawn.append(_DrawnPage(own, *split_runs(page, own)))
+        if not drawn:
+            return cls()
+        texts = read_raised_numbers([page.split for page in drawn]).texts
+        pages = [
             PdfPageText(number + 1, page_lines(page.own, page.split, texts[number]))
             for number, page in enumerate(drawn)
         ]
+        layout = lay_out_pages(pages)
+        removed = zip(layout.removed_places, layout.removed_lines, strict=True)
+        footnotes = frozenset(
+            index for (page, index), line in removed if page == 1 and line.reason is RemovalReason.FOOTNOTE
+        )
+        unclear = frozenset(index for page, index in layout.unclear_places if page == 1)
+        lines = pages[0].lines
+        return cls(
+            lines,
+            tuple(own_lines(lines, footnotes).values()),
+            read_page_doi(lines, footnotes, unclear),
+            tuple(text for page, text in layout.note_texts if page <= _PAGES_WITH_AN_AUTHORS_NOTE),
+        )
+
+    def dates(self, address: str, latest: date) -> _UrlAndPageDates:
+        """The dates the page states, none after `latest`, and those of its `address` that no cite takes."""
+        stated = [one for one in dates_on_the_lines(line.text for line in self.own) if one.first <= latest]
+        by_kind: dict[bool, list[Harvested[datetime]]] = {True: [], False: []}
+        for one in stated:
+            by_kind[one.is_a_day].append(
+                Harvested(_midnight(one.first), _HEURISTIC, f"first page: {one.text}")
+            )
+        of_the_address = harvest_url(address)
+        own = [line.text for line in self.own]
+
+        def unprinted(found: Sequence[Harvested[datetime]], of_the_page: bool) -> tuple[datetime, ...]:
+            same = [one.value for one in by_kind[of_the_page]]
+            return tuple(
+                one.value
+                for one in found
+                if one.value not in same and (stated or not states_the_year(own, one.value.year))
+            )
+
+        return {
+            "published_at": _distinct(by_kind[True]),
+            "published_months": _distinct(by_kind[False]),
+            "unprinted_days": unprinted(of_the_address.published_at, True),
+            "unprinted_months": unprinted(of_the_address.published_months, False),
+        }
+
+
+def _with_the_cover(found: CitationCandidates, sheet: CoverSheet) -> CitationCandidates:
+    """`found` after what the PDF's cover sheet states, which can verify where two of its lines agree."""
+
+    def stated[T](name: str, value: T | None, raw: str) -> tuple[Harvested[T], ...]:
+        if not value:
+            return ()
+        source = CitationFieldSource.BYLINE if name in sheet.agreed else _HEURISTIC
+        return (Harvested(value, source, f"cover sheet: {raw}"),)
+
+    year = stated("year", datetime(sheet.year, 1, 1, tzinfo=UTC) if sheet.year else None, str(sheet.year))
+    an_organizations = sheet.organization is not None
+    return replace(
+        found,
+        title=(*stated("title", sheet.title, sheet.title or ""), *found.title),
+        # What else names an author would hide the organization that the cover credits.
+        authors=()
+        if an_organizations
+        else (*stated("authors", sheet.people, ", ".join(sheet.people)), *found.authors),
+        organization_authors=stated("authors", (sheet.organization,), sheet.organization)
+        if sheet.organization is not None
+        else (),
+        publication=stated("publication", sheet.publication, sheet.publication or ""),
+        period=year[0] if year else None,
+        period_precision=DatePrecision.YEAR,
     )
-    return tuple(text for page, text in layout.note_texts if page <= _PAGES_WITH_AN_AUTHORS_NOTE)
 
 
 _HEURISTIC: Final = CitationFieldSource.HEURISTIC
-_EARLIEST_YEAR: Final = 1900
-_MONTH_NAMES: Final = (
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-)  # fmt: skip
-_STATED_DATE: Final = re.compile(
-    rf"\b({'|'.join((*_MONTH_NAMES, *map(str.upper, _MONTH_NAMES)))})\s+(?:(\d{{1,2}}),?\s+)?(\d{{4}})\b"
-)
-"""A month written out, an optional day, and a year: "February 3, 2022", "February 2022" or "MARCH 2026"."""
-_WHEN_READ: Final = re.compile(
-    r"\b(?:accessed|retrieved|last visited|last viewed)(?: on)?:?\s*$", re.IGNORECASE
-)
-"""What stands before the day someone read a source, which is no date of the report's (`v1-e09-t41`)."""
+
+
+def _midnight(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
 def _states_surname(page: str, author: str) -> bool:
@@ -438,29 +520,7 @@ def _states_surname(page: str, author: str) -> bool:
     return surname in words
 
 
-def _first_page_dates(text: str, latest: date) -> tuple[list[Harvested[datetime]], list[Harvested[datetime]]]:
-    """The days and the months the first page states, in reading order, none after `latest`."""
-    days: list[Harvested[datetime]] = []
-    months: list[Harvested[datetime]] = []
-    for match in _STATED_DATE.finditer(text):
-        if _WHEN_READ.search(text, max(0, match.start() - 20), match.start()):
-            continue
-        year, month = int(match[3]), _MONTH_NAMES.index(match[1].capitalize()) + 1
-        raw = f"first page: {' '.join(match[0].split())}"
-        if match[2] is None:
-            if year >= _EARLIEST_YEAR and date(year, month, 1) <= latest:
-                months.append(Harvested(datetime(year, month, 1, tzinfo=UTC), _HEURISTIC, raw))
-            continue
-        try:
-            day = date(year, month, int(match[2]))
-        except ValueError:
-            continue
-        if year >= _EARLIEST_YEAR and day <= latest:
-            days.append(Harvested(datetime(year, month, day.day, tzinfo=UTC), _HEURISTIC, raw))
-    return days, months
-
-
-def _distinct(candidates: list[Harvested[datetime]]) -> tuple[Harvested[datetime], ...]:
+def _distinct(candidates: Sequence[Harvested[datetime]]) -> tuple[Harvested[datetime], ...]:
     """`candidates` in order, each date once: the first statement of it is the one kept."""
     seen: set[datetime] = set()
     kept: list[Harvested[datetime]] = []

@@ -53,7 +53,7 @@ from debate_core.retrieval.person_names import (
 from debate_core.retrieval.stated_dates import WHOLE_DAY
 from debate_core.retrieval.writers_page import links_to_its_writer
 
-__all__ = ["LinesBeforeADay", "PageNames"]
+__all__ = ["LinesBeforeADay", "PageNames", "labels_a_publication"]
 
 _PARTICLE_CHARS: Final = 3
 _DAY_ONCE_MORE: Final = re.compile(rf"\W*{WHOLE_DAY}", re.IGNORECASE)
@@ -120,6 +120,11 @@ _AFTER_THE_NAMES: Final = re.compile(
 _DONE_BY_A_WRITER: Final = frozenset({"written", "posted", "published", "reported", "authored"})
 
 
+def labels_a_publication(text: str) -> bool:
+    """Whether `text` is a label of a publication's day, and nothing else: "Published", "Date:"."""
+    return _OF_PUBLICATION.fullmatch(text) is not None
+
+
 @dataclass(frozen=True, slots=True)
 class PageNames:
     """What a page states of itself that may also stand before its day."""
@@ -154,7 +159,7 @@ class LinesBeforeADay:
         if first is None or first == self._places.title_line:
             return False
         line = self._lines[first]
-        if _OF_PUBLICATION.fullmatch(line) is not None:
+        if labels_a_publication(line):
             return False
         if _REPRINTED.search(line) is not None and not self._is_a_sentence(line):
             return True

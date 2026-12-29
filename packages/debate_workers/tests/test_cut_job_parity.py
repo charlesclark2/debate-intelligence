@@ -26,6 +26,7 @@ from debate_core.evidence.docx_manifest_part import embedded_manifest_bytes
 from debate_core.integrations import bedrock
 
 from .arxiv_paper import ABSTRACT, PDF_LINK, ROBOTS, arxiv_transport
+from .cover_sheet_paper import PAPER_LINK, cover_sheet_transport
 from .cut_worker_world import (
     API_DATA_GOV_KEY,
     JOB_ID,
@@ -118,12 +119,11 @@ def test_a_cut_job_cuts_the_card_find_cuts(
     assert comparable(workers_card) == comparable(cli_card)
 
 
-def test_a_cut_job_cites_an_arxiv_pdf_as_the_cut_command_cites_it(
-    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`v1-e42-t33`: both read the paper's abstract page, and every field of the two cites is the same."""
-    cut_world.pages = arxiv_transport()
-    cut_world.queue(link=PDF_LINK)
+def cut_both_ways(
+    cut_world: CutWorkerWorld, link: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Any, dict[str, Any], dict[str, Any], list[str]]:
+    """The worker's job, its card and the `cut` command's for the same `link`, and the worker's requests."""
+    cut_world.queue(link=link)
     job = cut_world.run()
     workers_requests = list(cut_world.pages.requested)
     manifest = cut_world.results.read_manifest(JOB_ID)
@@ -132,22 +132,35 @@ def test_a_cut_job_cites_an_arxiv_pdf_as_the_cut_command_cites_it(
 
     give_the_cli_the_workers_outside(cut_world, monkeypatch, tmp_path / "data")
     out = tmp_path / "card.docx"
-    result = CliRunner().invoke(create_app(), ["cut", PDF_LINK, "--need", SENTENCE, "--output", str(out)])
+    result = CliRunner().invoke(create_app(), ["cut", link, "--need", SENTENCE, "--output", str(out)])
 
     assert result.exit_code == 0, result.output
     (workers_card,) = json.loads(manifest)["cards"]
     embedded = embedded_manifest_bytes(out.read_bytes())
     assert embedded is not None
     (cli_card,) = json.loads(embedded)["cards"]
+    return job, workers_card, cli_card, workers_requests
+
+
+def the_same_cite(workers_card: dict[str, Any], cli_card: dict[str, Any]) -> dict[str, tuple[Any, bool]]:
+    """What the two cards' cite says and whether it is verified, once every field is seen to be the same."""
     workers_cite, cli_cite = workers_card["citation"], cli_card["citation"]
     # When each run fetched the PDF. No other field may differ, `published_at` among them.
     assert workers_cite.pop("accessed_at") and cli_cite.pop("accessed_at")
     assert workers_cite == cli_cite
-    stated = {
+    return {
         name: (workers_cite[name]["value"], workers_cite[name]["verified"])
         for name in ("authors", "title", "publication", "published_at")
     }
-    assert stated == {
+
+
+def test_a_cut_job_cites_an_arxiv_pdf_as_the_cut_command_cites_it(
+    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e42-t33`: both read the paper's abstract page, and every field of the two cites is the same."""
+    cut_world.pages = arxiv_transport()
+    job, workers_card, cli_card, workers_requests = cut_both_ways(cut_world, PDF_LINK, tmp_path, monkeypatch)
+    assert the_same_cite(workers_card, cli_card) == {
         "authors": (["Mara Quell", "Tobin Asher"], True),
         "title": ("Counting Tides with Small Models", True),
         "publication": ("arXiv:2403.98765v2", True),
@@ -155,3 +168,18 @@ def test_a_cut_job_cites_an_arxiv_pdf_as_the_cut_command_cites_it(
     }
     assert (workers_card["verification_status"], job.cite_gaps) == ("VERIFIED", ())
     assert workers_requests == cut_world.pages.requested == [ROBOTS, PDF_LINK, ABSTRACT]
+
+
+def test_a_cut_job_cites_a_pdf_with_a_cover_sheet_as_the_cut_command_cites_it(
+    cut_world: CutWorkerWorld, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e09-t88`: both take the cite from the cover, and neither the upload's folder nor the file's day."""
+    cut_world.pages = cover_sheet_transport()
+    job, workers_card, cli_card, _ = cut_both_ways(cut_world, PAPER_LINK, tmp_path, monkeypatch)
+    assert the_same_cite(workers_card, cli_card) == {
+        "authors": (["Mara Quell", "Tobin Asher"], True),
+        "title": ("Counting Tides with Small Models", True),
+        "publication": ("Harbor Journal of Tides", True),
+        "published_at": ("2018-01-01T00:00:00Z", True),
+    }
+    assert (workers_card["verification_status"], job.cite_gaps) == ("VERIFIED", ())

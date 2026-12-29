@@ -1,0 +1,150 @@
+# TASK v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong - A byline run together with the next words, or a label that looks like a name, never leaves a wrong value verified
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A byline run together with the next words, or a label that looks like a name, never leaves a wrong value verified"
+spec:
+  # Filed by the PM, 2026-12-29 UTC, from the PM review of v1-e09-t87. Each fault was made to happen on invented pages.
+  description: >-
+    **Why.** On the web no model reads the cite, so a wrong value that code verifies reaches the
+    debater as confirmed. v1-e09-t87 closed four such faults, and its PM review found two more
+    of the same kind. How many stored pages have either shape is not known, and the session
+    counts them. **There is no proposal stage:** the PM's rulings are below.
+    **1. The name runs into the next words.** Some pages print "By Mara QuellMay 3, 2026" or "By
+    Mara QuellStaff Writer", with no space after the last name. It is v1-e09-t87's part 1 at the
+    other end of the name. Three things go wrong. (a) The line is not read, so a different name
+    in the page's metadata stays verified. (b) In "By Mara QuellPublished May 3, 2026" the
+    author is read as "Mara QuellPublished", and is verified when the metadata names nobody. (c)
+    In "By Mara QuellUpdated May 9, 2026" the day of the update is verified as the day of
+    publication, because the word "Updated" is not seen.
+    **The ruling on part 1.** The space is put back only where what follows the name is known: a
+    whole day in any form the cite reads, a weekday, a label of a day, a role, a reading time,
+    or the site's own name. The line is then read as the same line with the space, by every rule
+    that reads lines, for the author and for the date. **A capital inside a word proves nothing
+    by itself:** "McQuell", "MacAsher", "DeQuell" and "LaPike" stay whole. When a line may be
+    run together and what follows is not known, it credits nobody, and a different name in the
+    metadata is not verified beside it. A name the line may give stays verified. The rule joins
+    v1-e09-t87's own (`joined_by.py`), so that a line may lack the space at both ends, and there
+    is no second copy of it.
+    **2. A label of two capitalized words.** "Town Hall", "Oral Argument" or "Permit Lapses"
+    right before a day reads as a person's name when no list holds its words and the page writes
+    them nowhere else. The day is then verified as the day of publication.
+    **The ruling on part 2.** A line before the day counts as a name only when the page itself
+    shows that it is its writer's. It does when the metadata or a byline names the same person,
+    when the line links to a writer's own page, when its element is marked as the author's, or
+    when a role stands under it. The look of the words is no longer enough. Any other such line
+    holds the day back, and the cite shows the day unverified, as v1-e09-t72 does. **No longer
+    list of words is the answer.**
+    **What this may cost.** In v1-e09-t87's count, a name, a byline or a role stands before the
+    day in 59 places, and on 2 of those pages the date rests on the printed day alone. The
+    session checks those 2 first. If a right date would lose its mark, it brings the PM the ids
+    and what the page shows, and does not loosen the rule by itself.
+    **What stays.** A line such as "Town Hall" under a byline also takes the mark off a right
+    author, because it may be a second writer. That is the safe side, and it does not change
+    here.
+    **No recording is expected.** The session compares the requests to cite.choose of all 43
+    cards. If one changes, it stops with the ids for the PM and records nothing.
+    **When.** After v1-e09-t87 merges. **It is not a condition of v1-e42-t06, and the dev deploy
+    doesn't wait for it.** It is first in line for a free slot before the first debaters start.
+    It changes no page of the site, no cite format and no job record. It never runs beside
+    v1-e09-t80, t88, t89 or t90.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A new prompt version, or a change to a released one"
+      - "A longer list of labels as the only thing that stops a day from being verified"
+      - "A capital letter inside a word as the only sign that a name ends"
+      - "A change to format_cite, a renderer, the cut's record or a page of the site"
+      - "A recording of any card"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A live model call or a live request by a session or a test (the operator records)"
+      - "A field verified from a file's properties, an address or a model's answer alone"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up pages, a byline that runs into a day, a weekday, a label of a day, a role, a
+        reading time or the site's name is read as that writer, with a space after By and
+        without one, and a different name in the metadata is then not verified, by tests shown
+        failing first.
+    - id: ac2
+      description: >-
+        No name is credited with a following word on it, a name with a capital inside it stays
+        whole, and a line that may be run together with something unknown credits nobody and
+        lets no different name verify, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A day after a run-together "Updated" is not verified, and one after a run-together
+        "Published" is, by tests shown failing first.
+    - id: ac4
+      description: >-
+        On made-up pages, a day under a two-word label in capitals that no list holds is shown
+        and not verified. A day under a name that the page shows as its writer's, in each of the
+        ways above, still verifies, by tests shown failing first.
+    - id: ac5
+      description: >-
+        On the 43 cards and the stored dev sources no field is newly verified and wrong, no
+        right verified value is lost, and no request to cite.choose changes (counts and ids
+        only).
+    - id: ac6
+      description: >-
+        docs/data/cite-accuracy.md says what changed, in counts and ids only, and the limits
+        written in the changed modules are true.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Two shapes that v1-e09-t87 left open can still show a wrong author or date as confirmed on
+    the web, and both are closed.
+  goalRef:
+    name: v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong
+  graph:
+    nodes:
+      - id: a-run-together-line-verifies-nothing-wrong
+        kind: Task
+        name: Run-together bylines and labels
+        description: >-
+          Two shapes that v1-e09-t87 left open can still show a wrong author or date as
+          confirmed on the web, and both are closed.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Run-together bylines and labels checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, cite or citation or author or date]
+status:
+  phase: Pending

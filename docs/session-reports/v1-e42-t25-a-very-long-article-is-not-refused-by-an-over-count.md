@@ -6,23 +6,28 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t25-a-very-long-article-is-not-refused-by-an-over-count.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t25-a-very-long-article-is-not-refused-by-an-over-count.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count` |
-| Session status | PARTIAL: stage 1, the proposal, is done. Stage 2 waits for the PM's ruling |
+| Session status | COMPLETE: both stages are done, on the PM's ruling of 2026-12-28 |
 
 ## Summary
 
-**Stage 1 is done and stops here for the PM's ruling. No product code has changed.**
+**A very long article is no longer refused for money it would not cost.** The guard now counts measured tokens for the four calls a web
+cut makes about an article, as the PM ruled on 2026-12-28.
 
-- **The figure.** For the four calls the cut worker makes about an article, count 6,000 tokens for the prompt's wording and the
-  schema, plus 0.35 tokens a byte for `card.select` and its repair, or 0.65 for `card.markup` and its repair. Every saved
-  call's real count is at most 67% of that.
-- **What it fixes.** `pf-014`'s repair needs $0.608 where it needed $0.863. The repair on the article of about 204,000
-  characters needs $0.715 where it needed $1.12. All 40 golden cards fit.
-- **How often a card is lost for this.** Of the 43 real articles, 42 fit from a sentence and 43 from a link, repair included. Today it is
-  36 and 39.
-- **What it costs.** This bound can be passed, so `ac4` can't hold as it is written. No saved text comes near passing $0.75. Question 5
-  asks for the ruling.
+- **The two articles fit.** `pf-014`'s repair needs $0.608 of its $0.75, where it needed $0.863. The repair on the article of about
+  204,000 characters needs $0.715, where it needed $1.12.
+- **The saved calls hold.** The finished code read all 1,068 saved calls of the four kinds. The highest is 67% of its bound, and none is
+  above it.
+- **The day's cut comes back** when a cut ends at its own $0.75 with no card, for every account. The dollars stay.
+- **The page has the approved words,** exactly.
+- **One warning in the worker's log** says when a call used more than its bound.
 
-The nine questions are [at the end of the proposal](#questions-for-the-pm).
+**Two of the PM's sums come out differently in the code,** so the ADR has the corrected figures ([the worst case](#the-worst-case-checked-against-the-code)):
+
+- **The team's month** could end $7.22 over in prod and $3.61 over in dev, twice the ruling's figures, because two days' cuts can be open
+  around midnight.
+- **The $400 a month** has nothing spare: it is $250, $100 and $50. It holds only while one of them has that much unspent.
+
+No saved call comes near either.
 
 ## Stage 1: the proposal
 
@@ -301,13 +306,70 @@ the evals. A bound for the web alone would be a second rule to keep true.
 9. **Stopped at the limit, but with a card.** Does a cut that gives a card with a gap in its cite still count? *Recommended: yes, it counts,*
    because the person has a card. A line in `spending.py` says such a stop counts as it would with no card, so stage 2 would correct it.
 
+## Stage 2: the PM's ruling of 2026-12-28
+
+The proposal above stands as it was at `5b82171`. The PM accepted it with these answers and changes:
+
+| Question | Ruling |
+|---|---|
+| 1. The figure | Yes: 6,000 tokens, plus 0.35 a byte for `card.select` 1.1.0 and its repair, 0.65 for `card.markup` 2.0.0 and its repair, on Sonnet 4.6 |
+| 2. Which text | Yes: piece by piece, and one token a byte for whatever fails the test |
+| 3. Which calls | Only those four, matched by prompt, version and model exactly. A test fails when the web worker moves to one that isn't listed, and says to measure the saved calls first |
+| 4. Longer than measured | Yes |
+| 5. `ac4` | Yes, in the PM's words, now in the spec. A call past its bound is **not** always its job's last: the next may go out while the job is under $0.75 |
+| 6. A warning | Yes: one line in the log alone, and one line in the runbook |
+| 7. The command line and the evals | Yes, the bound applies there |
+| 8. The coach's own cut | Yes, for every account, as one condition |
+| 9. Stopped at the limit, but with a card | It counts |
+
+### The worst case, checked against the code
+
+A script asked the store's own rules how many cuts can be open at once, and gave each the dearest end. That end needs 463,000 bytes that all
+pass as English, every byte a token, and all 16,384 tokens of answer. **No saved call comes near it.** At the densest text ever saved,
+nothing goes over.
+
+| Limit | The PM's figure | The code's |
+|---|---|---|
+| One cut's $0.75 | about $0.90 over | $0.90. Agreed |
+| An account's day | the same, once | Agreed |
+| The team's day | about $3.60 in prod, $1.80 in dev | $3.61 and $1.81. Agreed, but only three cuts run at once. The fourth waits with its $0.75 held |
+| The team's month | the same, once: $33.60 and $11.80 | **$7.22 and $3.61 over, once: $37.22 and $13.61.** A cut counts on the day it was asked for, so four of one day and four of the next can be open around midnight. Prod needs eight accounts for that |
+| The $400 | holds | **Only while a share has room.** `config/profiles/prod.toml` splits it as $250, $100 and $50, which is all of it |
+
+**The one gap** is as the PM says. A cut of unknown cost keeps $0.75, so an excess in it is not counted. The log can't show it, because
+no token count came back. AWS's own budget alerts are what would show it.
+
+### `v1-e42-t22`'s worst case with both rules on
+
+One account whose every cut gives its count back, in prod, with $1.50 a day:
+
+| Each cut costs | Joined cards only | At the limit only | Both in turn |
+|---|---|---|---|
+| $0.07 | 11 cuts | 11 | 11 |
+| $0.10 | 8 | 8 | 8 |
+| $0.75, or unknown | 2 | 2 | 2 |
+
+The second rule adds no cut, because the dollars are what stop the account under either. A cut refused at its first call from a sentence costs
+only the reading, about $0.003. For those the six requests an hour are the limit.
+
+### The guide, for the coach to approve
+
+No sentence in a guide became untrue. One in the [accounts guide](../guides/evidence-search-accounts.md#web-cutting-the-switch-the-spend-and-who-may-cut),
+under "What it cost", no longer says everything `tub cutting usage` leaves out:
+
+- **Now:** "A student's card that joins two distant parts of its article can't be copied or downloaded, so it is left out of the count of
+  cuts. Its dollars stay in."
+- **Proposed:** "Two kinds of cut are left out of the count of cuts, and their dollars stay in: a student's card that joins two distant parts of
+  its article, which can't be copied or downloaded, and any cut, yours included, that reached its own $0.75 before a card was
+  finished."
+
 ## Plan nodes
 
 <!-- One row per Plan graph node, in the order they were completed. -->
 
 | Node | Status | Notes |
 |---|---|---|
-| `measured-input-bound` | Not started | It waits for the ruling on the figure |
+| `measured-input-bound` | Done | Built as ruled, tests first |
 
 ## Acceptance criteria
 
@@ -315,18 +377,49 @@ the evals. A bound for the web alone would be a second rule to keep true.
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the PM has ruled on the figure, its margin and which text keeps one token a byte | NOT RUN | The proposal is above. The ruling is the PM's |
-| ac2: `pf-014`'s repair and a 204,000-character article fit $0.75, by test | NOT RUN | Stage 2. The sums say $0.608 and $0.715 |
-| ac3: no saved card call is above its new bound, and everything else keeps today's | NOT RUN | Stage 2. On the saved calls the highest is 67% of the bound |
-| ac4: the limits are unchanged, and a call past its bound can't pass an account's or the team's | NOT RUN | It can't hold as written: question 5 |
-| ac5: the day's count comes back once, and the page has the approved words | NOT RUN | Stage 2 |
-| Node: `pytest … -k "cut or pricing"` | NOT RUN | No code has changed |
+| ac1: the PM has ruled on the figure, its margin and which text keeps one token a byte | PASS | The ruling of 2026-12-28, above |
+| ac2: `pf-014`'s repair and a 204,000-character article fit $0.75, by test | PASS | `test_a_very_long_articles_card_call_fits_a_web_cuts_limit`, 4 cases on made-up text of the same bytes, over prod's committed routes and prices, which the web runs in dev and prod. Before the change the guard refused three and the fourth needed $0.712, not $0.469 |
+| ac3: no saved card call is above its new bound, and everything else keeps today's | PASS | The finished code over the 4,851 saved calls: 1,068 have a measured bound, and none is above it. Highest shares: 0.648 and 0.613 for the selection and its repair, 0.668 and 0.583 for the markup and its. By test, 11 other prompts, versions and models and 10 kinds of text keep one token a byte |
+| ac4, as amended: the limits are unchanged, and a call past its bound takes its job over once | PASS | `test_a_cut_jobs_call_past_its_bound_is_its_last_and_its_whole_cost_is_in_every_tally` and `test_a_cut_jobs_next_call_is_held_to_what_a_call_past_its_bound_really_spent`, through the whole worker with a stand-in model |
+| ac5: the day's count comes back once, and the page has the approved words | PASS | 8 cases in the store contract, each on the in-memory store and on DynamoDB's (moto), and `test_a_cut_page_says_what_to_do_when_a_cut_reached_its_own_spending_limit` |
+| Node: `pytest packages/debate_core/tests packages/debate_workers/tests -k "cut or pricing"` | PASS | 1,501 tests collected, and 1,501 passed. Run whole it was stopped at 115 seconds on a loaded Mac with no failure, so the same tests ran in four parts: 589, 737, 125 and 50 |
+
+**Shown failing first.** With only an empty table and an unused field added, 36 of the new cases failed, each at an assertion or at the guard's
+refusal. The rest passed, because they say what must not change: other prompts keep their price, and the guard's rule for a job that has
+spent its limit is as it was.
+
+**Shown able to fail.** 20 breaks were planted one at a time in scratch copies. 18 were caught. Two showed that the tests asked nothing
+of the text test's accents rule or its spaces rule alone. Each got a sample of its own, and both are now caught. The others include:
+the wording dropped, the version or model ignored, the coach left out, two cuts given back, a count given back with a card, the worker
+dropping the log line, and spend counted by the bound and not by what was really used.
+
+### Closing checks
+
+| Check | Result |
+|---|---|
+| Affected set, once: `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **Not finished.** It was stopped at 600 seconds at 93% of 15,841 tests, with no failure, on a Mac loaded by other sessions. `budget.py` is reached from the root `conftest.py`, so 440 files are selected. The rest is left to the pull request's CI |
+| Nearest files by name, after that | 1,341 passed: all of `integrations/models`, `test_budget.py`, `test_structured_output.py`, both cut pages, the cut page and dev journey in Chromium, and `tub cutting` |
+| Left to CI | 62 files, 595 tests: `tests/smoke` and the CLI's `bucket_mode`. No file there changed |
+| `pyright`, the whole project | 0 errors |
+| `ruff format --check .` and `ruff check .` | Clean |
+| `lint-imports` | 24 kept, 0 broken |
+| `check_thin_handlers.py` | OK, 97 handlers |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
 
 ## Files changed
 
 <!-- Group by package or directory; one line on why each group changed. -->
 
-This report only.
+- **`debate_core/integrations/models/measured_input.py`** (new): the rates, the 6,000 tokens and the text test. `usage_router.py` asks it, and
+  `RoutePricing`'s docstring says what each bound covers.
+- **`debate_core/application/budget.py`**: a ceiling carries its measured bound, and the guard warns when an answer used more.
+- **`debate_core/application/cut_jobs/`**: the one condition in `settlement_of`, the line question 9 named, and the approved words.
+- **`debate_workers/worker_logging.py`**: the guard's logger is written too. Without that the worker drops the warning.
+- **ADR-0021, the cut worker's runbook and this task's spec**: the bound with its worst case, the day's cut, what to do about the warning, and
+  the two dated amendments.
+- **Two runbook sentences** (the trial cut, and the dev journey's cost) said that a cut or a journey can never cost more than its limit. They now
+  say how it could.
+- **Tests**, below.
 
 ## Tests added and removed
 
@@ -335,17 +428,31 @@ why. Evidence text, removals, access control and spending limits keep their thor
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 68 | 0 | about 13, one at a time, with another run going |
+
+There are more than 25 because this is a spending limit: 38 cases are the bound (each measured call, each kind of text, each call that must
+not change), 16 are the 8 endings on both stores, and 8 repeat the worst case. Three older tests that pinned the replaced rule were changed, not
+removed: a cut at its limit counted in the store contract, in the runner's test of stops, and in the test of Anthropic's limit.
 
 ## Deviations from the spec
 
 - **One token a byte did not cover the prompt's wording on short requests.** The spec says it was high enough. See part 2.
-- **`ac4` can't hold with any bound that can be passed.** See part 4 and question 5.
-- **The spec leaves out `card.mark_again`,** which the web worker has asked since `v1-e09-t68`. See question 3.
+- **`ac4` is amended,** with a dated note, to the PM's words. So is part (3), to every account's cut.
+- **The spec leaves out `card.mark_again`,** which the web worker has asked since `v1-e09-t68`. By the ruling it keeps one token a byte.
+- **The warning is for the four measured calls alone.** The ruling says "an answer's real input tokens are above the call's bound". Every other
+  call's bound leaves out the prompt's wording, so the reading of a student's sentence passes it in every cut. A warning there would
+  tell the operator to act on ordinary cuts.
+- **Two of the PM's sums are corrected** in the ADR: the team's month and the $400. See
+  [the worst case](#the-worst-case-checked-against-the-code).
 
 ## Decisions and assumptions
 
-- **The measuring scripts are not committed.** They ran once, read-only, on saved calls outside the repository. The tables hold what they found.
+- **The measuring scripts are not committed.** They ran read-only on saved calls outside the repository, and printed counts only.
+- **For a repair, the warning also names the call it repairs,** such as `model.repair@1.0.0 of card.select@1.1.0`. Otherwise the PM couldn't tell
+  which call to put back. Both names come from the code's own list.
+- **An answer that could not be used is measured too,** because it was billed.
+- **On the command line the warning goes to stderr,** as the structured-output guard's do. `--json` prints on stdout, and nothing there
+  reads a log.
 
 <!-- Choices the spec left open, with the reasoning. -->
 
@@ -354,7 +461,9 @@ why. Evidence text, removals, access control and spending limits keep their thor
 <!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
 command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
 
-None.
+None to finish this task. **The change reaches students only with a new worker image and a new tub,** by the runbook's usual order. The worker
+holds the bound, the day's count and the warning. The tub holds the words. In either order nothing breaks: until both are deployed, one of
+the two is simply as it was.
 
 ## Follow-up work
 
@@ -362,8 +471,10 @@ None.
 The PM decides whether they become spec changes or new tasks. -->
 
 - **A sentence's cut ends at the first article the guard refuses,** and doesn't try the next one, which may be shorter
-  (`BatchCutService`, as designed for `--max-cost`). With the proposed bound this should be rare.
-- **An article whose words run together** is hard to cut as well as dear to send. Reading its spaces back is the extractor's work.
+  (`BatchCutService`, as designed for `--max-cost`). With the new bound this should be rare.
+- **An article whose words run together** is hard to cut as well as dear to send. Reading its spaces back is the extractor's work. It is the one
+  real article of the 43 that still doesn't fit from a sentence.
+- **The accounts guide's sentence** on what the count leaves out, once the coach approves the words above.
 
 ## PM review
 

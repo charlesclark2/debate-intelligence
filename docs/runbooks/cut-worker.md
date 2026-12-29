@@ -1303,7 +1303,8 @@ when a cut could still be deleted.
 First, [the order of the deploys](#the-order-of-the-deploys), steps 1 to 4: cutting off, the tub, the worker, and the check, which
 prints its two `OK:` lines and what the worker selects with.
 
-**It costs about $0.10,** ADR-0021's planning figure, and can never cost more than the $0.75 it reserves.
+**It costs about $0.10,** ADR-0021's planning figure. Its limit is the $0.75 it reserves, which one call could pass only by using more
+than its [measured bound](../adr/0021-students-cut-a-card-on-the-tub.md#2-spending-reserved-before-the-job-held-again-before-each-call).
 
 **1. Turn cutting on, in dev.**
 

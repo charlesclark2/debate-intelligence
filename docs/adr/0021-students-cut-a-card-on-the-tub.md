@@ -70,6 +70,9 @@ is held at:
 |---|---|---|---|---|
 | Held before the call | $0.31 | $0.37 | $0.55 | $0.85 |
 
+*2026-12-28 (`v1-e42-t25`).* These are at one token a byte. The web's four card calls now have a measured bound, in
+[(2)](#2-spending-reserved-before-the-job-held-again-before-each-call), which holds less.
+
 So a job's limit must be several times its usual cost, or ordinary articles are refused.
 
 ## Decision

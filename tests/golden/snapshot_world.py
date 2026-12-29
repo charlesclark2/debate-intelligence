@@ -77,6 +77,11 @@ LINKS = {
 }
 
 
+def coach_approves_gaps(case_id: str, gap: golden.Gap) -> bool:
+    """The coach answering yes about every gap: the invented card leaves words of its page out."""
+    return True
+
+
 def run[ResultT](coroutine: Coroutine[Any, Any, ResultT]) -> ResultT:
     return asyncio.run(coroutine)
 
@@ -190,7 +195,9 @@ class World:
                 "--fixtures",
                 str(self.fixtures),
                 *extra,
-            ]
+            ],
+            today=IMPORTED_ON,
+            approve=coach_approves_gaps,
         )
 
     def check(self) -> int:

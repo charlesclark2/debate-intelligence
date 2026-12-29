@@ -220,13 +220,16 @@ def _counts(check: PassageCheck) -> dict[str, JsonValue]:
 
 
 def _passage_note(check: PassageCheck) -> CardNote:
-    """What the card leaves out, or that nobody could tell, in words a coach reads."""
+    """What the card leaves out, or that nobody could tell, in words a coach reads.
+
+    A card from a PDF is told both: its raised numbers and stacked fractions are found all the same.
+    """
     if check.uncheckable is not None:
-        return CardNote(
-            "Not checked",
+        not_compared = (
             f"This card could not be compared with its article: {check.uncheckable.in_words}. It may leave "
-            f"out part of the article between its first and last words. {_NOT_IN_A_ROUND}",
+            "out part of the article between its first and last words."
         )
+        return CardNote("Not checked", " ".join([not_compared, *_of_formulas(check), _NOT_IN_A_ROUND]))
     said = [*_of_text_left_out(check), *_of_formulas(check), _NOT_IN_A_ROUND]
     return CardNote("Left out", " ".join(said))
 

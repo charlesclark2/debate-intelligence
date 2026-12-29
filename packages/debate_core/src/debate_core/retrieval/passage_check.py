@@ -92,7 +92,8 @@ class Uncheckable(StrEnum):
     """Why a passage could not be compared with its page. Values are stable, as above."""
 
     NOT_A_WEB_PAGE = "NOT_A_WEB_PAGE"
-    """A PDF, or text a user pasted: there is no markup to read."""
+    """A PDF, or text a user pasted: there is no markup to read. A PDF's raised numbers and stacked fractions
+    are found all the same, and are the only things missing beside this (v1-e09-t77)."""
     PAGE_MISSING = "PAGE_MISSING"
     PAGE_UNREADABLE = "PAGE_UNREADABLE"
     PAGE_DOES_NOT_MATCH = "PAGE_DOES_NOT_MATCH"

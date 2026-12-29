@@ -9,7 +9,7 @@ repository: the PM's ruling of 2026-11-14, Q2 B):
     uv run scripts/label_golden_card.py --snapshots ~/.debate-intelligence/golden-snapshots --render-expected
     uv run scripts/label_golden_card.py --render-expected --check
 
-It prints counts and case IDs, never text.
+It prints counts, places and case IDs, never text.
 
 ## Labelling: `expected.json`, offsets only
 
@@ -21,10 +21,14 @@ read back and checked (`golden_snapshots.load_recorded_snapshot`) and the team c
 * **segments.** The card's body is normalized and split at its omission markers, and each stretch
   is found in the snapshot's text, in order, in the comparison form `golden_snapshots` defines
   (below). A stretch the snapshot does not hold whole is split at the longest run of whole words
-  it does hold, at least :data:`MINIMUM_UNMARKED_WORDS` words, and the rest is looked for after
+  it does hold, at least `golden_gaps.MINIMUM_UNMARKED_WORDS` words, and the rest is looked for after
   it: a cut the cutter made without a marker. Each found stretch is a segment, `[start, end)` of
   the snapshot's text. A stretch that cannot be found leaves the case unlabelled, with the
   stretch's number and how many of its compared characters were found;
+* **gaps** (`v1-e09-t69`). What the page has between two segments and the card does not hold is a gap. Each
+  is printed with its place, its size and what it is (`scripts/golden_gaps.py`). A gap of the author's
+  running text leaves the case unlabelled unless the coach approves that one gap in the terminal;
+  `case.json` then records its place, its size and the date;
 * **spans.** Each underline (Verbatim's underline and its `Emphasis`, which is underlined) and each
   highlight of the card is carried through the normalizer's offset map onto the characters of the
   snapshot the alignment matched, one span per segment it touches, trimmed of whitespace, merged
@@ -97,9 +101,8 @@ import hashlib
 import json
 import sys
 from collections.abc import Coroutine, Sequence
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from enum import StrEnum
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Final
 
@@ -109,6 +112,19 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import golden_snapshots as snapshots  # noqa: E402
 import import_golden_card as golden  # noqa: E402
+from golden_gaps import (  # noqa: E402
+    MINIMUM_UNMARKED_WORDS,
+    Alignment,
+    ApproveGap,
+    LabelProblem,
+    LabelRefused,
+    SavedPage,
+    align_stretches,
+    find_gaps,
+    keep_approvals,
+    settle_gaps,
+    terminal_gap_approval,
+)
 from tests.golden.docx_structure import describe, differences, extract  # noqa: E402
 
 from debate_core.application.evidence_verifier import EvidenceVerifier  # noqa: E402
@@ -157,10 +173,6 @@ EXPECTED_RENDER_NAME: Final = golden.EXPECTED_RENDER_NAME
 RENDER_PROFILE: Final = "team-default"
 FORMAT_PROFILES_DIR: Final = REPO_ROOT / "config" / "format_profiles"
 
-#: The fewest whole words a stretch split at a cut the cutter did not mark may have. Shorter runs of
-#: words recur in any long page, so a match that short says nothing about where the card's text is.
-MINIMUM_UNMARKED_WORDS: Final = 4
-
 #: How the card's runs are read as span styles: Verbatim's `Emphasis` is underlined text the
 #: debater leans on, so it is underlining; nothing else (bold, shrunk text, cite styling) is a span.
 _SPAN_STYLE_OF: Final = {
@@ -176,25 +188,6 @@ def _run[ResultT](coroutine: Coroutine[Any, Any, ResultT]) -> ResultT:
     return asyncio.run(coroutine)
 
 
-class LabelProblem(StrEnum):
-    NO_SNAPSHOT_RECORD = "no snapshot record in case.json"
-    SNAPSHOT = "the snapshot copy does not verify"
-    TEAM_CARD_UNREADABLE = "the team card does not read as one card"
-    NOT_FOUND = "a stretch of the card is not in the snapshot"
-    BREAK_REFUSED = "a break between the card and the snapshot is too long, or holds a word"
-    NOTHING_OMITTED = "an omission marker leaves nothing of the snapshot out"
-    MARKUP_REFUSED = "the platform refuses the card's segments or spans"
-
-
-class LabelRefused(Exception):
-    """One case could not be labelled; `detail` holds counts and positions only, never text."""
-
-    def __init__(self, problem: LabelProblem, detail: str = "", *, also: LabelRefused | None = None) -> None:
-        super().__init__(f"{problem.value}{f' ({detail})' if detail else ''}{f'; {also}' if also else ''}")
-        self.problem = problem
-        self.detail = detail
-
-
 @dataclass(frozen=True)
 class CaseLabel:
     """What labelling found for one case, as counts. Safe to print."""
@@ -206,6 +199,7 @@ class CaseLabel:
     highlights: int
     highlight_characters_cut_back: int
     breaks: tuple[snapshots.TextBreak, ...] = ()
+    gap_lines: tuple[str, ...] = ()
 
     def summary(self) -> str:
         breaks = "".join(f"\n  break {n}: {one.summary()}" for n, one in enumerate(self.breaks, start=1))
@@ -215,137 +209,6 @@ class CaseLabel:
             f"{self.highlight_characters_cut_back} highlighted characters outside the underlining"
             f"{f', {len(self.breaks)} breaks' if self.breaks else ''}{breaks}"
         )
-
-
-# --------------------------------------------------------------------------------------------
-# Aligning the card to the snapshot
-# --------------------------------------------------------------------------------------------
-
-
-@dataclass
-class _Alignment:
-    segments: list[tuple[int, int]] = field(default_factory=list)
-    to_snapshot: dict[int, int] = field(default_factory=dict)
-    unmarked_cuts: int = 0
-    breaks: list[snapshots.TextBreak] = field(default_factory=list)
-
-
-def _align_through_breaks(snapshot_text: str, stretches: Sequence[snapshots.ComparisonView]) -> _Alignment:
-    """Each stretch as one passage, straight through its breaks; refused when one is not allowed.
-
-    In the kritik set only, and there only for a card :func:`_align` refuses or would split at a cut the
-    cutter did not mark, so no card that matches exactly as one passage is ever labelled through a break.
-    """
-    page = snapshots.comparison_view(snapshot_text)
-    alignment = _Alignment()
-    cursor = 0
-    for number, stretch in enumerate(stretches, start=1):
-        try:
-            found = snapshots.align_through_breaks(page, stretch, cursor)
-        except snapshots.BreakRefused as refused:
-            raise LabelRefused(
-                LabelProblem.NOT_FOUND, f"stretch {number} of {len(stretches)}, {refused}"
-            ) from refused
-        over = [one for one in found.breaks if not one.accepted]
-        if over:
-            each = "; ".join(
-                f"{one.summary()}{', which holds letters' if one.holds_letters else ''}" for one in over
-            )
-            raise LabelRefused(
-                LabelProblem.BREAK_REFUSED,
-                f"stretch {number} of {len(stretches)}, {len(over)} of {len(found.breaks)} breaks: {each}",
-            )
-        for index, place in enumerate(found.to_page):
-            if place is not None:
-                alignment.to_snapshot[stretch.positions[index]] = page.positions[place]
-        assert found.to_page[0] is not None
-        start, end = page.positions[found.to_page[0]], page.positions[found.page_end - 1] + 1
-        if alignment.segments and start <= alignment.segments[-1][1]:
-            raise LabelRefused(LabelProblem.NOTHING_OMITTED, f"after stretch {number - 1}")
-        alignment.segments.append((start, end))
-        alignment.breaks += found.breaks
-        cursor = found.page_end
-    return alignment
-
-
-def _align(snapshot_text: str, stretches: Sequence[snapshots.ComparisonView]) -> _Alignment:
-    """Find each stretch of the card in the snapshot, in order, both in comparison form.
-
-    A stretch the snapshot does not hold whole is matched by its longest prefix of at least
-    :data:`MINIMUM_UNMARKED_WORDS` words, and the rest is looked for after it: a cut the cutter did
-    not mark. Whitespace is not compared, so a word count is the only measure of how much matched.
-    """
-    page = snapshots.comparison_view(snapshot_text)
-    alignment = _Alignment()
-    cursor = 0
-    for number, stretch in enumerate(stretches, start=1):
-        done = 0
-        after_unmarked_cut = False
-        while done < len(stretch.text):
-            remaining = stretch.text[done:]
-            ends = [end - done for end in stretch.word_ends if end > done]
-            # Both sides of a cut the cutter did not mark need the minimum: a short tail found
-            # anywhere after the head is no evidence of where the rest of the card is. (A tail that
-            # short has no usable prefix either, so it is refused below.)
-            too_short = after_unmarked_cut and len(ends) < MINIMUM_UNMARKED_WORDS
-            found = -1 if too_short else page.text.find(remaining, cursor)
-            if found >= 0:
-                taken = len(remaining)
-            else:
-                usable = ends[MINIMUM_UNMARKED_WORDS - 1 : -1]
-                low, high, best = 0, len(usable) - 1, -1
-                while low <= high:
-                    middle = (low + high) // 2
-                    if page.text.find(remaining[: usable[middle]], cursor) >= 0:
-                        best, low = middle, middle + 1
-                    else:
-                        high = middle - 1
-                if best < 0:
-                    raise LabelRefused(
-                        LabelProblem.NOT_FOUND,
-                        f"stretch {number} of {len(stretches)}, "
-                        f"{done} of {len(stretch.text)} characters found",
-                    )
-                taken = usable[best]
-                found = page.text.find(remaining[:taken], cursor)
-                alignment.unmarked_cuts += 1
-                after_unmarked_cut = True
-            for index in range(taken):
-                alignment.to_snapshot[stretch.positions[done + index]] = page.positions[found + index]
-            start, end = page.positions[found], page.positions[found + taken - 1] + 1
-            if alignment.segments and start <= alignment.segments[-1][1]:
-                # A marker with nothing of the snapshot between its two sides (inside a word): the
-                # extractor would join the two into one segment, which no longer reads as the card.
-                raise LabelRefused(LabelProblem.NOTHING_OMITTED, f"after stretch {number - 1}")
-            alignment.segments.append((start, end))
-            cursor = found + taken
-            done += taken
-    return alignment
-
-
-def _alignment(
-    snapshot_text: str, stretches: Sequence[snapshots.ComparisonView], *, kritik: bool
-) -> _Alignment:
-    """The exact alignment, or, in the kritik set only, the one through small breaks where it is refused.
-
-    Outside the kritik set this is :func:`_align`, with no second attempt. In it, a stretch is never split
-    at a cut the cutter did not mark (the PM's ruling Q3 A, 2026-12-24), so one that would be goes through
-    its breaks too, or is refused.
-    """
-    if not kritik:
-        return _align(snapshot_text, stretches)
-    try:
-        exact = _align(snapshot_text, stretches)
-    except LabelRefused as refused:
-        if refused.problem is not LabelProblem.NOT_FOUND:
-            raise
-        try:
-            return _align_through_breaks(snapshot_text, stretches)
-        except LabelRefused as through:
-            raise LabelRefused(refused.problem, refused.detail, also=through) from refused
-    if exact.unmarked_cuts:
-        return _align_through_breaks(snapshot_text, stretches)
-    return exact
 
 
 # --------------------------------------------------------------------------------------------
@@ -372,7 +235,7 @@ def _merge(ranges: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def _spans(
-    card: ParsedCard, normalized: NormalizedText, alignment: _Alignment, snapshot_text: str
+    card: ParsedCard, normalized: NormalizedText, alignment: Alignment, snapshot_text: str
 ) -> tuple[dict[SpanStyle, list[tuple[int, int]]], int]:
     by_style: dict[SpanStyle, list[tuple[int, int]]] = {style: [] for style in SpanStyle}
     for span in card.formatting_spans:
@@ -484,9 +347,13 @@ def _verified_text(case_id: str, record: snapshots.SnapshotRecord, snapshot_fold
 
 
 def label_case(
-    case_dir: Path, snapshot_folder: Path, parser: DebateDocxParser
-) -> tuple[dict[str, Any], CaseLabel]:
-    """`expected.json` for one case, and its counts; raise :class:`LabelRefused`."""
+    case_dir: Path, snapshot_folder: Path, parser: DebateDocxParser, approve: ApproveGap, today: date
+) -> tuple[dict[str, Any], CaseLabel, dict[str, Any] | None]:
+    """`expected.json` for one case, its counts, and `case.json` where an approval of a gap changed it.
+
+    `approve` is asked about each gap of running text the coach has not approved. Raises
+    :class:`LabelRefused`.
+    """
     case = json.loads((case_dir / golden.CASE_NAME).read_text(encoding="utf-8"))
     case_id = case["case_id"]
     record = _record_of(case)
@@ -497,7 +364,14 @@ def label_case(
     markers = parser.profile.cite.wiki_ellipsis_markers
     normalized = normalize(card.evidence_text, NORMALIZER_VERSION)
     stretches = snapshots.team_stretches(normalized.text, markers)
-    alignment = _alignment(text.text, stretches, kritik=snapshots.is_kritik_set(case_dir.parent))
+    alignment = align_stretches(text.text, stretches, kritik=snapshots.is_kritik_set(case_dir.parent))
+    page = SavedPage(
+        (snapshot_folder / case_id / snapshots.RAW_NAME).read_bytes(), record.content_type, text.text
+    )
+    settled = settle_gaps(case, find_gaps(page, alignment.segments), approve, today)
+    if settled.refused:
+        raise LabelRefused(LabelProblem.RUNNING_TEXT_LEFT_OUT, gap_lines=settled.lines)
+    approvals_changed = keep_approvals(case, settled.approvals)
     spans, cut_back = _spans(card, normalized, alignment, text.text)
     markup_spans = [
         EvidenceMarkupSpan(start, end, style) for style in SpanStyle for start, end in spans[style]
@@ -520,7 +394,7 @@ def label_case(
     }
     if alignment.breaks:
         expected["breaks"] = [one.to_json() for one in alignment.breaks]
-    return expected, CaseLabel(
+    counts = CaseLabel(
         case_id=case_id,
         segments=len(segments),
         unmarked_cuts=alignment.unmarked_cuts,
@@ -528,7 +402,9 @@ def label_case(
         highlights=len(spans[SpanStyle.HIGHLIGHT]),
         highlight_characters_cut_back=cut_back,
         breaks=tuple(alignment.breaks),
+        gap_lines=settled.lines,
     )
+    return expected, counts, case if approvals_changed else None
 
 
 # --------------------------------------------------------------------------------------------
@@ -622,16 +498,22 @@ def _cases(fixtures_dir: Path) -> list[Path]:
     return sorted(path.parent for path in fixtures_dir.glob(f"*/{golden.CASE_NAME}"))
 
 
-def _label_all(fixtures_dir: Path, snapshot_folder: Path) -> int:
+def _label_all(fixtures_dir: Path, snapshot_folder: Path, approve: ApproveGap, today: date) -> int:
     parser = DebateDocxParser()
     labelled = refused = 0
     for case_dir in _cases(fixtures_dir):
         try:
-            expected, counts = label_case(case_dir, snapshot_folder, parser)
+            expected, counts, case = label_case(case_dir, snapshot_folder, parser, approve, today)
         except LabelRefused as refusal:
             refused += 1
+            for line in refusal.gap_lines:
+                print(line)
             print(f"{case_dir.name}: NOT LABELLED: {refusal}")
             continue
+        for line in counts.gap_lines:
+            print(line)
+        if case is not None:
+            golden.write_case(case_dir, case)
         (case_dir / golden.EXPECTED_NAME).write_text(
             json.dumps(expected, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
@@ -673,7 +555,9 @@ def _render_all(fixtures_dir: Path, snapshot_folder: Path, *, check: bool) -> in
     return 0 if rendered and not differ and not failed else 1
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None, *, today: date | None = None, approve: ApproveGap | None = None
+) -> int:
     parser = argparse.ArgumentParser(
         prog="label_golden_card.py", description=(__doc__ or "").split("\n\n")[0]
     )
@@ -692,7 +576,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--check goes with --render-expected")
     if arguments.render_expected:
         return _render_all(arguments.fixtures, folder, check=arguments.check)
-    return _label_all(arguments.fixtures, folder)
+    return _label_all(
+        arguments.fixtures,
+        folder,
+        approve or terminal_gap_approval(sys.stdin, sys.stdout),
+        today or date.today(),
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

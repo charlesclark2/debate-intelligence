@@ -518,7 +518,8 @@ def test_check_is_clean_when_every_digest_holds_and_the_offsets_reproduce_the_ca
     assert world.check() == 0
 
     out = capsys.readouterr().out
-    assert "snapshots verified: 1 of 1\nevidence reproduced: 1 of 1\nclean" in out
+    assert "snapshots verified: 1 of 1\nevidence reproduced: 1 of 1\ngap: policy-002: 26 characters" in out
+    assert out.endswith("approved by the coach on 2026-11-14\nclean\n")
     assert SENTINEL not in out
 
 

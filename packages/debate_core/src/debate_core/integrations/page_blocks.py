@@ -49,10 +49,18 @@ from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 from typing import Final, cast
 
-from debate_core.integrations.formula_text import in_one_form
-from debate_core.integrations.page_formulas import Mark, is_written_formula, mark_number, mark_page
+from debate_core.integrations.document_marks import Mark
+from debate_core.integrations.marks import (
+    A_MARK,
+    LONGEST_OPENING,
+    MarkSearch,
+    PlacedMark,
+    words_and_marks,
+)
+from debate_core.integrations.page_formulas import is_written_formula, mark_number, mark_page
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
 from debate_core.integrations.page_pdf import may_be_only_an_abstract
+from debate_core.integrations.pdf_passage import marks_a_card_lacks
 from debate_core.retrieval.extraction import (
     DocumentKind,
     ExtractionError,
@@ -66,7 +74,6 @@ from debate_core.retrieval.passage_check import (
     TextKind,
     Uncheckable,
     align_words,
-    word_places,
     words_of,
 )
 
@@ -104,7 +111,6 @@ _MOST_PLACES: Final = 500
 """How many places in the kept text one run is looked for in."""
 _LEAST_LINED_UP: Final = 0.9
 """The share of a passage's words its page must show, in order, before their comparison means anything."""
-_LONGEST_OPENING: Final = 60
 _FURTHEST_TEXT: Final = 12
 """How many captions and advertisements may stand between a heading and the text under it."""
 _LONGEST_CELL: Final = 600
@@ -268,17 +274,6 @@ class Standing(Enum):
     NOT_ARTICLE = auto()
 
 
-@dataclass(frozen=True, slots=True)
-class PlacedMark:
-    """A formula or a raised number, and where it stands in its run."""
-
-    mark: Mark
-    words_before: int
-    beside: tuple[str, str]
-    """The letters and digits it touches. They are not among the run's words: a text may run them into it."""
-    text_before: str
-
-
 @dataclass(slots=True, eq=False)
 class Run:
     """The text between two block boundaries of a page."""
@@ -400,7 +395,7 @@ class _Reader:
     def _flush(self, row: HtmlElement | None = None) -> None:
         text = " ".join("".join(self._pieces).split())
         if (text or self._placed) and self._owner is not None:
-            words, marks = _words_and_marks("".join(self._compared), self._placed)
+            words, marks = words_and_marks("".join(self._compared), self._placed)
             beside = "".join(self._beside_formulas)
             self.runs.append(
                 Run(
@@ -479,7 +474,7 @@ class _Reader:
         self._owner = self._owner if self._owner is not None else owner
         self._placed.append(mark)
         self._pieces.append(mark.shown)
-        self._compared.append(_A_MARK)
+        self._compared.append(A_MARK)
         self._has_formula = self._has_formula or mark.is_formula
 
     def _in_data_table(self, row: HtmlElement) -> bool:
@@ -489,35 +484,6 @@ class _Reader:
         if table not in self._data_tables:
             self._data_tables[table] = _is_data_table(table)
         return self._data_tables[table]
-
-
-_A_MARK: Final = "\uffff"
-"""Stands for a mark in the compared text. No page's text has it: it is no character."""
-_TOUCHES: Final = re.compile(r"[\w.,]*")
-
-
-def _words_and_marks(compared: str, marks: Sequence[Mark]) -> tuple[list[str], list[PlacedMark]]:
-    """A run's words, and its marks among them, each with the letters and digits it touches."""
-    first, *rest = compared.split(_A_MARK)
-    if not rest:
-        return words_of(first), []
-    words: list[str] = []
-    placed: list[PlacedMark] = []
-    piece, said = first, ""
-    for mark, following in zip(marks, rest, strict=True):
-        touching_end = _TOUCHES.match(piece[::-1])
-        assert touching_end is not None, "it matches nothing at least"
-        before = touching_end.group()[::-1]
-        words += words_of(piece[: len(piece) - len(before)])
-        said += piece
-        after = _TOUCHES.match(following)
-        assert after is not None, "it matches nothing at least"
-        placed.append(PlacedMark(mark, len(words), (before, after.group()), said))
-        said += mark.shown
-        # What stands between two marks touches both, and is no word of the run.
-        piece = following[len(after.group()) :]
-        said += after.group()
-    return words + words_of(piece), placed
 
 
 def _runs_of(tree: HtmlElement, article_length: int, marks: Sequence[Mark]) -> list[Run]:
@@ -1170,13 +1136,20 @@ class _Copies:
 class PageTextPassageCheck:
     """The :class:`~debate_core.application.ports.passage_check.PassageChecker` for stored web pages.
 
+    A PDF is not compared, and says so. Its raised numbers and stacked fractions are named all the same
+    (:mod:`~debate_core.integrations.pdf_passage`).
+
     It also says when the page has its article in a PDF and the kept text may be only the abstract
     (:mod:`~debate_core.integrations.page_pdf`), which is about the page and not the passage.
     """
 
     def check(self, raw: bytes, *, content_type: str | None, text: str, start: int, end: int) -> PassageCheck:
         try:
-            if document_kind_of(raw, content_type) is not DocumentKind.HTML:
+            kind = document_kind_of(raw, content_type)
+            if kind is DocumentKind.PDF:
+                lacks = marks_a_card_lacks(raw, text=text, start=start, end=end)
+                return PassageCheck(missing=lacks, uncheckable=Uncheckable.NOT_A_WEB_PAGE)
+            if kind is not DocumentKind.HTML:
                 return PassageCheck(uncheckable=Uncheckable.NOT_A_WEB_PAGE)
             tree = parse_page(decode_page(raw, content_type))
         except UnsupportedContentType:
@@ -1206,7 +1179,7 @@ def _missing(
     for index, run in enumerate(reading.runs):
         if index in reading.kept:
             for words in _unmatched_stretches(reading, run, passage):
-                yield MissingText(TextKind.WORDS, len(words), words[:_LONGEST_OPENING])
+                yield MissingText(TextKind.WORDS, len(words), words[:LONGEST_OPENING])
             yield from signs.get(index, ())
         elif run.is_formula:
             if index in signs and not copies.is_said(index):
@@ -1219,18 +1192,16 @@ def _missing(
             and not copies.is_said(index)
         ):
             copies.say(index)
-            yield MissingText(reading.judged[index].kind, len(run.text), run.text[:_LONGEST_OPENING])
+            yield MissingText(reading.judged[index].kind, len(run.text), run.text[:LONGEST_OPENING])
 
 
 def _missing_signs(reading: PageReading, text: str, passage: range) -> dict[int, list[MissingText]]:
     """The formulas and raised numbers the passage lacks or changes, by the run each is in.
 
-    One is there when the kept text between the words around it holds it, in some form. A run the text
-    lacks is named whole, so only one that is nothing but a formula has its marks looked for here.
+    A run the text lacks is named whole, so only one that is nothing but a formula has its marks looked for
+    here.
     """
-    places = word_places(text)
-    on_page = sorted(reading.matched)
-    looked_to: dict[tuple[int, int], int] = {}
+    search = MarkSearch(reading.matched, text, passage)
     missing: dict[int, list[MissingText]] = {}
     text_before = ""
     for index, run in enumerate(reading.runs):
@@ -1238,47 +1209,11 @@ def _missing_signs(reading: PageReading, text: str, passage: range) -> dict[int,
         if index in reading.kept or (
             run.is_formula and judged is not None and judged.standing is not Standing.NOT_ARTICLE
         ):
-            for placed in run.marks:
-                at = bisect.bisect_left(on_page, run.first_word + placed.words_before)
-                before = reading.matched[on_page[at - 1]] if at else -1
-                following = reading.matched[on_page[at]] if at < len(on_page) else len(places)
-                if not _is_inside(passage, before, following):
-                    continue
-                between = (
-                    places[before][1] if before >= 0 else 0,
-                    places[following][0] if following < len(places) else len(text),
-                )
-                found_to = _found_to(placed, in_one_form(text[slice(*between)]), looked_to.get(between, 0))
-                if found_to is not None:
-                    looked_to[between] = found_to
-                    continue
-                kind = TextKind.FORMULA if placed.mark.is_formula else TextKind.RAISED_NUMBER
-                said = " ".join(f"{text_before} {placed.text_before}".split())
-                missing.setdefault(index, []).append(
-                    MissingText(kind, placed.mark.characters, said[-_LONGEST_OPENING:])
-                )
-        text_before = f"{text_before} {run.text}"[-_LONGEST_OPENING:]
+            found = search.missing(run.marks, first_word=run.first_word, text_before=text_before)
+            if found:
+                missing[index] = found
+        text_before = f"{text_before} {run.text}"[-LONGEST_OPENING:]
     return missing
-
-
-def _is_inside(passage: range, before: int, following: int) -> bool:
-    """Whether what stands between two kept words is in a passage: both are, or a word between them is."""
-    return (before in passage and following in passage) or (
-        max(before + 1, passage.start) < min(following, passage.stop)
-    )
-
-
-def _found_to(placed: PlacedMark, kept: str, start: int) -> int | None:
-    """Where a mark ends in the kept text beside it, all in one form; None when it is not there."""
-    if placed.mark.written is None:
-        return None
-    before, after = placed.beside
-    for form in (placed.mark.written, *placed.mark.tex, *placed.mark.also):
-        looked_for = in_one_form(before + form + after)
-        at = kept.find(looked_for, start)
-        if at >= 0:
-            return at + len(looked_for)
-    return None
 
 
 def _unmatched_stretches(reading: PageReading, run: Run, passage: range) -> Iterator[str]:

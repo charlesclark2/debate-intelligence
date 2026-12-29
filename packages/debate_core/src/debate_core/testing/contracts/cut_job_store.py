@@ -207,6 +207,12 @@ class CutJobStoreContract:
             replace(DONE, passage=PassageCounts()),
             replace(DONE, passage=PassageCounts((MissingCount(TextKind.BOX, 3, 2_467),))),
             replace(DONE, passage=PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE)),
+            replace(
+                DONE,
+                passage=PassageCounts(
+                    (MissingCount(TextKind.RAISED_NUMBER, 2, 3),), uncheckable=Uncheckable.NOT_A_WEB_PAGE
+                ),
+            ),
             replace(DONE, passage=PassageCounts(may_be_only_an_abstract=True)),
             replace(
                 DONE,
@@ -233,6 +239,7 @@ class CutJobStoreContract:
             "done-nothing-missing",
             "done-text-missing",
             "done-not-checkable",
+            "done-not-checkable-with-a-raised-number",
             "done-from-a-short-text",
             "done-from-a-short-text-and-not-checkable",
             "done-every-word-underlined",

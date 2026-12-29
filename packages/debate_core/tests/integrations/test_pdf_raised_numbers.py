@@ -323,18 +323,18 @@ def test_a_pdf_whose_text_is_not_the_snapshots_or_that_cannot_be_read_names_noth
 
 def test_only_an_older_version_of_the_layout_rules_is_outdated() -> None:
     extractor = PdfExtractor()
-    assert extractor.version.startswith("pdf-layout-3+pypdf-")
+    assert extractor.version.startswith("pdf-layout-4+pypdf-")
     said = {
         version: extractor.is_outdated(version)
         for version in (
             "pypdf/pdf-layout-1+pypdf-7.4.2",
             f"pypdf/{extractor.version}",
-            "pypdf/pdf-layout-2+pypdf-6.21.2",
+            "pypdf/pdf-layout-3+pypdf-6.21.2",
             "trafilatura/html-1+trafilatura-2.0.0",
             "user-supplied-text-1",
         )
     }
     assert [version for version, outdated in said.items() if outdated] == [
         "pypdf/pdf-layout-1+pypdf-7.4.2",
-        "pypdf/pdf-layout-2+pypdf-6.21.2",
+        "pypdf/pdf-layout-3+pypdf-6.21.2",
     ]

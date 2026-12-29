@@ -639,3 +639,37 @@ counts say what they do here and not how often they are right elsewhere. Four li
 `cite.choose` stays at 1.1.0. No request changed for the 43 cards, so nothing was recorded again. Replayed, the golden cards score **0.877, against 0.856**. All of the
 gain is in the publication, 0.733 to 0.833. The second set stays at 0.931, and integrity is 0 on both. The report is
 `tests/evals/baselines/cites/cite.choose-1.1.0-what-a-page-prints__all.json`.
+
+## Whom a page names, and a day under a label (`v1-e09-t87`)
+
+**A cite no longer confirms an author or a day that the page itself puts in doubt.** On the web no model reads the cite, so a wrong value
+that code confirms reaches the debater as confirmed. The rules, ruled on by the PM on 2026-12-28:
+
+* **"By" with no space before the name is read as a byline**, unless the word may be one of its own. `retrieval/joined_by.py` is the rule.
+* **When two places on a page name different numbers of authors, the longer list wins only when it holds everyone the other names.** With no such
+  list, nobody is verified. `application/credited_authors.py` is the rule.
+* **A day under a short line that may be a label, such as "Comments due", is shown and not verified,** unless the label is one of publication.
+  `retrieval/day_label.py` is the rule.
+* **A link to book reviews counts only in the article's own column.**
+
+Five stored sources change, two of them golden cards, and each was checked by hand. No right verified value is lost.
+
+| Id | Before | After |
+|---|---|---|
+| `pf-024` | One wrong author, verified | The two the page prints, not verified |
+| `pf-027` | One author of two, verified | Both, verified |
+| `01M8ATMZXPVK3P098W96ZMDFXK` | The right author, not verified | Verified |
+| `01MADZ4P5ND2J2QHRPDNR31YNQ` | The right author, not verified | Verified |
+| `01MA6JFGPM3HMDSCQ6Z0K8QXQS` | Two people as one name, verified | Two names, verified |
+
+| Every required field verified, before the model step | Before | After |
+|---|---|---|
+| Stored dev web pages | 158 of 213 | 157 |
+| Golden cards, web pages | 22 of 27 | 21 |
+
+The one lost in each row is `pf-024`, whose confirmed author was wrong.
+
+**`cite.choose` stays at 1.1.0. Two requests changed, `pf-024`'s and `pf-027`'s, and were recorded again on 2026-12-28 for $0.0068.** Every score is as it was:
+the golden cards at **0.877** and the second set at 0.931, with integrity 0 on both. With the model's answer these two cites already named the
+right people, so the gain is on the web, where no model is asked. `pf-024`'s author stays at 0.667, because its gold names one author and its page
+prints two. The report is `tests/evals/baselines/cites/cite.choose-1.1.0-whom-a-page-names__all.json`.

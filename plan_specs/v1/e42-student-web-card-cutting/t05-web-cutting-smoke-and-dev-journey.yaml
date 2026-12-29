@@ -61,6 +61,14 @@ spec:
     such a card can't be copied or downloaded, fills in the missing part, and then checks the
     cite and its note on the page, in the copied text and in the Word file, and the coach's note
     of it.
+    (PM amendment, 2026-12-28, from the PM review of v1-e42-t27.) **The follow-up session also
+    puts two sentences on the pages,** so that they are in the same dev deploy. The coach
+    approved both on 2026-12-28. (1) In the student's list, a cut whose every missing part was
+    answered with "the article names no author" or "gives no date", and nothing typed in, says
+    "Card ready". It says today that the student added part of the cite. (2) Under a cite field
+    whose value is too long or has a character the site can't take: "That is too long, or has a
+    character this site can't use. Type it again." It says today to reload the page. No other
+    word and no rule on what is refused changes.
   priority: 2
   constraints:
     packages:
@@ -74,6 +82,7 @@ spec:
       - packages/debate_core/tests
       - debate_workers
       - packages/debate_workers/tests
+      - debate_api
       - packages/debate_api/tests
     forbidden:
       - "A stored TOTP seed"

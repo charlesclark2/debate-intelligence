@@ -14,7 +14,9 @@ read only where nothing else can be meant (the PM's rulings of 2026-12-26 and 20
 * **Every name on it is a person's full name.** One that is not ("Staff", a date, a link's text, the site)
   makes the whole line unreadable, and so does a body whose name looks like a person's ("Associated Press",
   "Human Rights Watch": :func:`names_a_body`). A role or an institution after the names is no name ("By Mara
-  Quell, Staff Writer"), and ends them. A footnote's mark after a name comes off.
+  Quell, Staff Writer"), and ends them; so does a whole day ("By Mara Quell May 4, 2026", `v1-e09-t87`). A
+  footnote's mark after a name comes off. "ByMara Quell" is read as the line with the space
+  (:mod:`~debate_core.retrieval.joined_by`).
 * **Only the first such line counts.** A later "By ..." may be whoever introduces the article. A line that
   names only the body the metadata names is passed over ("By Harbor Newssource"), and "A guest post by" counts
   only when it names people.
@@ -33,11 +35,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_place import AuthorPlaces
+from debate_core.retrieval.joined_by import A_DAY_AFTER_A_NAME
 from debate_core.retrieval.json_ld import reviewed_authors
 from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.page_title import the_title_line
@@ -88,8 +91,8 @@ _ANOTHER_WROTE_IT: Final = re.compile(
     re.IGNORECASE,
 )
 _BOOK_REVIEW: Final = re.compile(r"\bbook[\s-]+reviews?\b", re.IGNORECASE)
-_AFTER_THE_NAMES: Final = re.compile(r"\s*[|·•/]\s*|\s+[-–—]\s+")
-"""What sets the names off from the rest of their line: "By Mara Quell | September 14, 2026"."""
+_AFTER_THE_NAMES: Final = re.compile(rf"\s*[|·•/]\s*|\s+[-–—]\s+|{A_DAY_AFTER_A_NAME}", re.IGNORECASE)
+"""What sets the names off from the rest of their line: "By Mara Quell | Harbor News", or a whole day."""
 _BETWEEN_NAMES: Final = re.compile(r"\s*(?:,\s*and\b|,|\band\b|&)\s*", re.IGNORECASE)
 _GOES_ON: Final = re.compile(r"(?:,|\band|&)\s*$", re.IGNORECASE)
 _GOES_ON_WITH: Final = re.compile(r"(?:,|&|and\b)", re.IGNORECASE)
@@ -112,6 +115,9 @@ class AuthorLine:
     doubt: str | None = None
     """Why the names may not be all of the article's authors, or not its authors at all; such a line never
     verifies them (`v1-e09-t72`). None when nothing speaks against them."""
+    may_name: tuple[tuple[str, ...], ...] = ()
+    """The people of each way to read a line whose "By" may be joined to a name, when nothing shows which is
+    meant (`v1-e09-t87`): "BYRON QUELL". They are credited by none of them."""
 
 
 def read_author_line(
@@ -123,7 +129,10 @@ def read_author_line(
 ) -> AuthorLine | None:
     """The first author line under `title` in a page's own `lines`; None when there is none. `bodies` are
     the site's and any organization's names, which are nobody's. `places` are the places of the same page's
-    lines, by which another article's line is known."""
+    lines, by which another article's line is known.
+
+    A line whose "By" may be joined to a name (:attr:`PageLine.may_say`) is no author line, and one beside
+    it is in doubt."""
     start = the_title_line([line.text for line in lines], title)
     if start is None and places is not None:
         start = places.title_line
@@ -131,8 +140,29 @@ def read_author_line(
         return None
     not_people = _Bodies(bodies)
     under = before_the_text(lines, start)
+    found = _first_author_line(lines, start, under, not_people, places)
+    for line in under:
+        by = _BY.fullmatch(line.may_say or "")
+        if by is None or line.text in not_people or not (people := people_on(by["rest"], not_people)):
+            continue
+        if found is None or not found.names:
+            return AuthorLine(line.text, (), may_name=(people, people_on(line.text, not_people)))
+        return replace(found, doubt=found.doubt or "a second line may say By")
+    return found
+
+
+def _first_author_line(
+    lines: Sequence[PageLine],
+    start: int,
+    under: Sequence[PageLine],
+    not_people: _Bodies,
+    places: AuthorPlaces | None,
+) -> AuthorLine | None:
+    """The first line of `under`, the lines after the title at `start`, that names the author."""
     a_bodys: AuthorLine | None = None
     for offset, line in enumerate(under):
+        if line.as_printed in not_people:
+            continue
         rest = [other.text for other in lines[start + 2 + offset : start + 1 + _LINES_READ]]
         found = _line_on(line.text, rest, not_people)
         if found is None:
@@ -163,8 +193,9 @@ def before_the_text(lines: Sequence[PageLine], title_line: int) -> Sequence[Page
 
 
 def is_a_book_review(headings_and_links: Iterable[str], json_ld: Iterable[str], names: Sequence[str]) -> bool:
-    """Whether a page is a review of a book, whose author stands under the title as its own would: a heading
-    or a link says "book review", or its typed data gives a review of a work by one of `names`."""
+    """Whether a page is a review of a book, whose author stands under the title as its own would: one of the
+    `headings_and_links` of the article's own column says "book review", or its typed data gives a review of a
+    work by one of `names`."""
     if any(_BOOK_REVIEW.search(text) for text in headings_and_links):
         return True
     return any(same_person(author, name) for author in reviewed_authors(json_ld) for name in names)

@@ -100,6 +100,7 @@ from debate_core.evidence.word_edges import snap_markup, snap_selection
 
 __all__ = [
     "CARD_MARKUP_VERSION",
+    "CARD_MARK_AGAIN_VERSION",
     "CARD_SELECT_TYPED_VERSION",
     "CARD_SELECT_VERSION",
     "CARD_TYPE_FROM_VERSION",
@@ -138,6 +139,11 @@ CARD_SELECT_TYPED_VERSION: Final[str | None] = None
 CARD_MARKUP_VERSION: Final = "2.0.0"
 """The version of `card.markup` a selector runs unless it is built with another: the promoted one
 (`config/promoted.yaml`, v1-e09-t55)."""
+
+CARD_MARK_AGAIN_VERSION: Final = "1.0.0"
+"""The version of `card.mark_again` that `cut` and the cut worker ask once about a card with every word
+underlined: the promoted one (`config/promoted.yaml`, v1-e09-t68). The composition roots read it: a selector
+asks only what it is built with."""
 
 SELECTION_SNAP_FROM_VERSION: Final = "1.1.0"
 """The first `card.select` version whose passages are widened to whole words (v1-e09-t09).

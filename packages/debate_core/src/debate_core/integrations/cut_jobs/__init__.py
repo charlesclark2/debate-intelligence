@@ -43,10 +43,12 @@ from botocore.exceptions import (
     UnauthorizedSSOTokenError,
 )
 
+from debate_core.application.cite_answers import CiteAnswers, GapAnswer, StatedDate
 from debate_core.application.cite_gaps import GAP_MARKS
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     QUEUED_LIMIT,
+    UNKNOWN_COST,
     CutCost,
     CutFailure,
     CutJob,
@@ -485,6 +487,40 @@ class DynamoDbCutJobStore:
                 if _code(refused) != "ConditionalCheckFailedException":
                     raise
 
+    # What finishing a card's cite does -----------------------------------------------------------------
+
+    def keep_cite_answers(
+        self, job_id: str, *, account: str, answers: CiteAnswers, asked_after: datetime
+    ) -> bool:
+        """One attribute, set whole, so that of two saves at once one stands and never half of each. The
+        condition is the owner's and the gaps', so a record that is gone is never written again."""
+        finished = _end_attributes(CutJobEnd(answers.at, UNKNOWN_COST, cite_gaps=answers.parts))
+        with self._translated("UpdateItem"):
+            try:
+                self._client.update_item(
+                    TableName=self._table,
+                    Key=_key(job_id),
+                    UpdateExpression="SET cite_answers = :answers",
+                    ConditionExpression=(
+                        "#owner = :account AND #state = :state AND failure_code = :failure "
+                        "AND cite_gaps = :gaps AND created_at > :after AND attribute_not_exists(removed_at)"
+                    ),
+                    ExpressionAttributeNames={"#owner": "owner", "#state": "state"},
+                    ExpressionAttributeValues={
+                        ":answers": _answers_attribute(answers),
+                        ":account": {"S": account},
+                        ":state": finished["state"],
+                        ":failure": finished["failure_code"],
+                        ":gaps": finished["cite_gaps"],
+                        ":after": _moment(asked_after),
+                    },
+                )
+            except ClientError as refused:
+                if _code(refused) != "ConditionalCheckFailedException":
+                    raise
+                return False
+        return True
+
     # What removing an account does --------------------------------------------------------------------
 
     def jobs_of(
@@ -834,6 +870,64 @@ def _cite_gaps_of(item: _Item) -> tuple[str, ...]:
     return tuple(name for name in GAP_MARKS if name in named) if named <= GAP_MARKS.keys() else ()
 
 
+def _answers_attribute(answers: CiteAnswers) -> dict[str, Any]:
+    """What a person answered for each gap, by part, and when. A part they say the article lacks has
+    `none`."""
+    given: dict[str, Any] = {}
+    for answer in answers.given:
+        match answer.value:
+            case None:
+                kept: dict[str, Any] = {"none": {"BOOL": True}}
+            case StatedDate(year=year, month=month, day=day):
+                stated = {"year": year, "month": month, "day": day}
+                kept = {name: {"N": str(number)} for name, number in stated.items() if number is not None}
+            case str(text):
+                kept = {"text": {"S": text}}
+            case names:
+                kept = {
+                    "names": {"L": [{"S": name} for name in names]},
+                    "organization": {"BOOL": answer.is_organization},
+                }
+        given[answer.part] = {"M": kept}
+    return {"M": {"at": _moment(answers.at), "given": {"M": given}}}
+
+
+def _answers_of(item: _Item, cite_gaps: tuple[str, ...]) -> CiteAnswers | None:
+    """None on a record with none, which is any from before v1-e42-t27.
+
+    None too when they are not ones this build reads, or not for exactly the record's gaps: the card then
+    waits for them, and the page opens."""
+    if "cite_answers" not in item:
+        return None
+    try:
+        kept = item["cite_answers"]["M"]
+        given = kept["given"]["M"]
+        answers = CiteAnswers(
+            tuple(_answer_of(part, given[part]["M"]) for part in GAP_MARKS if part in given),
+            _moment_of(kept["at"]),
+        )
+        readable = answers.parts == cite_gaps and len(given) == len(cite_gaps)
+    except (KeyError, ValueError, TypeError):
+        # The error could quote what was typed, so only the fact is logged.
+        readable, answers = False, None
+    if not readable:
+        logger.warning("a cut job's record has answers for its cite that this build does not read")
+        return None
+    return answers
+
+
+def _answer_of(part: str, kept: Mapping[str, Mapping[str, Any]]) -> GapAnswer:
+    if "none" in kept:
+        return GapAnswer(part, None)
+    if "year" in kept:
+        month, day = (int(kept[name]["N"]) if name in kept else None for name in ("month", "day"))
+        return GapAnswer(part, StatedDate(int(kept["year"]["N"]), month, day))
+    if "names" in kept:
+        names = tuple(str(one["S"]) for one in kept["names"]["L"])
+        return GapAnswer(part, names, is_organization=bool(kept["organization"]["BOOL"]))
+    return GapAnswer(part, str(kept["text"]["S"]))
+
+
 def _job_of(item: _Item) -> CutJob:
     def text(name: str) -> str | None:
         return str(item[name]["S"]) if name in item else None
@@ -879,6 +973,7 @@ def _job_of(item: _Item) -> CutJob:
         # One older than v1-e42-t23 has no username, and no student could take it off a list.
         username=text("username"),
         removed_at=moment("removed_at"),
+        cite_answers=_answers_of(item, cite_gaps),
     )
 
 

@@ -71,7 +71,7 @@ A prompt has to be released and locked before it is recorded, and every locked p
 production does not send yet has no pin to give, so it is named in `evaluation_only` (v1-e09-t46):
 
 ```yaml
-evaluation_only: [card.extend, card.trim]
+evaluation_only: [card.extend, card.trim, card.select_again]
 ```
 
 * **A name on the list needs no pin,** in any of its versions. A locked prompt that is neither pinned nor listed still fails
@@ -82,7 +82,7 @@ evaluation_only: [card.extend, card.trim]
 * **The `prompt-promotion` check does not read the list.** Adding a name moves nothing in production, so the check compares
   nothing and names nothing. A copy of the file on `main` without the key is read as before.
 * **Adding a name needs the PM's ruling,** and a test holds the committed list. Promoting the prompt is a pin, and the same
-  pull request takes its name off the list.
+  pull request takes its name off the list. `v1-e09-t68` did that for `card.mark_again`.
 
 ## Making the candidate's report
 
@@ -93,13 +93,18 @@ because the harness refuses one that does (v1-e09-t08). Then the operator replay
 report is the one committed. `scripts/run_card_span_eval.py --help` documents the options, including
 the route, the cassettes root and the prompt versions.
 
+**A report for the check is made with `--mark-again-version 1.0.0`,** in the recording and in the replay. Since
+`v1-e09-t68` prod asks `card.mark_again` once about a card that comes back with every word underlined, and the check
+refuses a report that does not record it, a typed one included. The harness asks it only when told to, although its
+`card.select` and `card.markup` versions default to the pins.
+
 **The harness reads `config/model_routing.dev.yaml` unless told otherwise.** Since v1-e09-t12, dev
 gives `card.select` a route of its own: Sonnet 5.5 on the first-party Claude API, at effort high since
 v1-e09-t16 (dev cuts with card.select 1.2.0 on it, `config/profiles/dev.toml`). Since v1-e09-t45, dev gives
 `card.markup` one too: Sonnet 5.6 at effort medium. The harness takes the
 card prompt versions from its own options, not from dev's profile: with none given it uses the versions
 `config/promoted.yaml` pins (card.select 1.1.0). So the commands below record and replay card.select
-1.1.0 and card.markup 2.0.0 on those routes; add `--select-version 1.2.0 --markup-version 2.2.0 --whole-sentences` to measure dev as it cuts, and replay the
+1.1.0 and card.markup 2.0.0 on those routes; add `--select-version 1.2.0 --markup-version 2.2.0 --whole-sentences --mark-again-version 1.0.0` to measure dev as it cuts, and replay the
 committed 1.1.0 hybrid (effort medium) with `--as-recorded` and its report. A recording needs the Claude
 key, which dev reads from `~/.debate-research/dev.env` since v1-e05-t25, or from the `.env` of the checkout
 it starts in ([claude-api-provider.md](claude-api-provider.md#a-prompt-on-a-route-of-its-own-prompt_routes)).
@@ -115,13 +120,13 @@ never runs on a Wednesday, the weekly cloud run's day, is a write to a bucket, a
 deploy, a change to the cloud run, a promotion or a tag. The recording, which calls the model:
 
 ```bash
-uv run scripts/run_card_span_eval.py --split all --model-mode record --max-cost 5
+uv run scripts/run_card_span_eval.py --split all --mark-again-version 1.0.0 --model-mode record --max-cost 5
 ```
 
 The replay, which makes no calls and writes the report:
 
 ```bash
-uv run scripts/run_card_span_eval.py --split all
+uv run scripts/run_card_span_eval.py --split all --mark-again-version 1.0.0
 ```
 
 **A candidate recorded split by split needs no new recording.** v1-e09-t09 recorded card prompts
@@ -316,6 +321,10 @@ provider, key or policy, and they reach the command line and web cutting togethe
    next deploy in dev or prod.
 4. **A card.select that cuts one passage and passes on Sonnet 4.6** is looked for (`v1-e09-t56`). The cut worker, and so
    students' web cutting, waits for it (`v1-e42-t11`).
+5. **card.mark_again 1.0.0 is pinned beside them** (`v1-e09-t68`, 2026-12-28), the second question about a card that comes
+   back with every word underlined. It passed the gate on one sample, and the pass is narrow: 3 of 40 cards were asked
+   about, and held-out underline recall fell 1.3 of the 2 points it may, all of it on `policy-022`. It reaches `main` in
+   the next promotion, then the coach's prod command line at the next stable build and the cut worker at its next deploy.
 
 **Read the underlining density beside any result with card.markup 2.0.0.** On the 30 golden cards it underlined 0.58 of a
 cut on average in `v1-e09-t49`, where the coach underlined 0.32 of the same cuts and calls about half of a card usual. More
@@ -348,13 +357,13 @@ gives each golden card its type. The recording calls the model. Nobody has recor
 about $2.40. Prod's state, on 1.1.0, cost about $2.37 for version 3's 40 cards.
 
 ```zsh
-uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 2.0.0 --model-mode record --max-cost 4 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 2.0.0 --mark-again-version 1.0.0 --model-mode record --max-cost 4 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
 ```
 
 The replay makes no calls, and writes the report to commit:
 
 ```zsh
-uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 2.0.0 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
+uv run scripts/run_card_span_eval.py --split all --routing-file config/model_routing.prod.yaml --select-version 1.4.0 --markup-version 2.0.0 --mark-again-version 1.0.0 --cassettes ~/.debate-intelligence/typed-select-1.4.0/cassettes
 ```
 
 **Then one pull request into `dev`** with three things: the two keys below, `CARD_SELECT_TYPED_VERSION` in
@@ -415,7 +424,7 @@ changes none of them passes, and the summary says which version the baseline is 
 **Version 3's recording** (`v1-e09-t39`, 2026-12-26). Three samples of card.select 1.1.0 and card.markup 2.0.0 on Sonnet
 4.6, for **$2.10**. Only the changed and added cards were asked, and the other 27 hold their saved version 2 answers. **The
 baseline is sample 1,** which the PM fixed before any score was seen. It is not recorded again, and no other sample takes
-its place. Its figures are in
+its place. Since `v1-e09-t68` the report named holds the same answers and three second answers. Its figures are in
 [golden-set-versions.md](../data/golden-set-versions.md#prods-state-cardselect-110-and-cardmarkup-200-on-sonnet-46).
 
 **Version 2's recording** (`v1-e09-t48`, 2026-12-25). It cost **$1.78**: all 30 cards, one sample, card.select
@@ -428,7 +437,7 @@ ones the tool now asks.
 
 1. **The operator records what `main` runs,** on `main`'s pins and prod's routing file, into a new cassettes root,
    on any day. The commands below are version 2's, for card.markup 1.1.0; put in the versions `main`'s
-   `config/promoted.yaml` pins, and a new cassettes root. Use a checkout that has v1-e09-t43. It joins a selection's passages into one, which
+   `config/promoted.yaml` pins, `card.mark_again`'s by `--mark-again-version` included, and a new cassettes root. Use a checkout that has v1-e09-t43. It joins a selection's passages into one, which
    changes what `card.markup` is asked, so a baseline recorded without it would not replay.
 
 ```zsh

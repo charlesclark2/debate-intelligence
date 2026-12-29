@@ -10,11 +10,12 @@ A state-changing route is a POST that `app.js` sends with `fetch`, and it answer
 `location` to go to next, or, through the app's error handlers, a `message` to show.
 
 The search pages' handlers are in :mod:`debate_api.search_pages`; every one is a `GET`. Download
-(`v1-e39-t08`) is :mod:`debate_api.download`'s, a POST like the rest, answered with the file or JSON.
-The landscape pages' handlers are in :mod:`debate_api.landscape_pages`, every one a `GET` for any
-session. Web cutting's are in :mod:`debate_api.cutting` and :mod:`debate_api.cut_pages` (`v1-e42-t04`),
-open only on a function that was given its settings, and only to an account given cutting. The coach's pages
-of students' cuts are :mod:`debate_api.coach_cut_pages`'s (`v1-e42-t23`), every one a `GET`.
+(`v1-e39-t08`) is :mod:`debate_api.download`'s, a POST like the rest, answered with the file or JSON. The
+landscape pages' handlers are in :mod:`debate_api.landscape_pages`, every one a `GET` for any session. Web
+cutting's are in :mod:`debate_api.cutting`, :mod:`debate_api.cut_pages` (`v1-e42-t04`) and
+:mod:`debate_api.cite_form` (`v1-e42-t27`), open only on a function that was given its settings, and only to
+an account given cutting. The coach's pages of students' cuts are :mod:`debate_api.coach_cut_pages`'s
+(`v1-e42-t23`), every one a `GET`.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from debate_api.access import Access, RouteAccess
+from debate_api.cite_form import fill_in_cite
 from debate_api.coach_cut_pages import student_cut_page, student_cuts_page
 from debate_api.cookies import ALL_COOKIES, ENROLMENT_COOKIE, SESSION_COOKIE, SIGN_IN_COOKIE
 from debate_api.cut_pages import cut_card_copy, cut_card_file, cut_form, cut_job_page
@@ -82,6 +84,7 @@ ROUTE_ACCESS: Final = {
     "/cut/{job_id}/status": Access.CUTTING,
     "/cut/{job_id}/copy": Access.CUTTING,
     "/cut/{job_id}/card.docx": Access.CUTTING,
+    "/cut/{job_id}/cite": Access.CUTTING,
     "/cut/{job_id}/delete": Access.CUTTING,
 }
 """Every route's path and the access it needs. A route added without an entry here needs a session."""
@@ -156,6 +159,7 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route("/cut/{job_id}/status", cut_status, methods=["GET"], include_in_schema=False)
     app.add_api_route("/cut/{job_id}/copy", cut_card_copy, methods=["GET"], include_in_schema=False)
     app.add_api_route("/cut/{job_id}/card.docx", cut_card_file, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/cut/{job_id}/cite", fill_in_cite, methods=["POST"], include_in_schema=False)
     app.add_api_route("/cut/{job_id}/delete", remove_cut, methods=["POST"], include_in_schema=False)
     for path, access in ROUTE_ACCESS.items():
         routes.register(path, access)

@@ -123,6 +123,7 @@ class Refused:
     status: AccessStatus = AccessStatus.PAYWALLED
     fetch_error: str | None = None
     in_pdf: bool = False
+    http: int | None = None
 
 
 class FailingFor:
@@ -324,8 +325,10 @@ class Stage:
         if isinstance(page, Refused):
             return FetchReport.model_construct(
                 access_status=page.status,
-                reason="refused",
-                evidence=AccessEvidence(fetch_error=page.fetch_error, article_in_pdf=page.in_pdf),
+                reason=f"{url} refused",
+                evidence=AccessEvidence(
+                    status_code=page.http, fetch_error=page.fetch_error, article_in_pdf=page.in_pdf
+                ),
                 fetched=True,
                 snapshot=None,
             )
@@ -868,9 +871,11 @@ ONE_WORD_BARE: Final = underlined_to(paragraphs_of(VERIFYING)[1].rindex(" "))
 
 
 class SlowMarkup(ScriptedModelRouter):
-    """Answers in order, and each `card.markup` answer arrives 12 and a half minutes into the job."""
+    """Answers in order, and each `slow` answer, `card.markup`'s by default, arrives 12 and a half minutes
+    into the job."""
 
     stage: Stage
+    slow: str = "card.markup"
 
     async def generate_structured[OutputT: BaseModel](
         self,
@@ -880,21 +885,30 @@ class SlowMarkup(ScriptedModelRouter):
         params: ModelParams | None = None,
     ) -> ModelResponse[OutputT]:
         response = await super().generate_structured(task_class, prompt, schema, params)
-        if prompt.prompt_id == "card.markup":
+        if prompt.prompt_id == self.slow:
             self.stage.now += timedelta(minutes=12, seconds=30)
         return response
 
 
-async def test_a_cut_job_with_no_time_to_ask_again_still_delivers_the_card_it_has() -> None:
-    """v1-e09-t58, the PM's ruling of 2026-12-26: a question about a finished card never costs the card."""
-    router = SlowMarkup([EVERY_PAGE_SELECTION, EVERY_WORD, EVERY_WORD])
+@pytest.mark.parametrize(
+    ("slow", "second", "asked"),
+    [("card.markup", EVERY_WORD, []), ("card.mark_again", underlined_to(10_000), ["card.mark_again"])],
+    ids=["the-second-question", "its-repair"],
+)
+async def test_a_cut_job_with_no_time_to_ask_again_still_delivers_the_card_it_has(
+    slow: str, second: dict[str, object], asked: list[str]
+) -> None:
+    """v1-e09-t58, the PM's ruling of 2026-12-26: a question about a finished card never costs the card.
+    The second question underlines past the card's end, so it needs the repair there is no time for."""
+    router = SlowMarkup([EVERY_PAGE_SELECTION, EVERY_WORD, second, ONE_WORD_BARE])
+    router.slow = slow
     stage = Stage(asked_again=router)
     router.stage = stage
 
     job = await stage.run()
 
-    assert [call.prompt.prompt_id for call in router.calls] == ["card.select", "card.markup"]
-    assert (job.state, job.failure) == (CutState.DONE, None)
+    assert [call.prompt.prompt_id for call in router.calls] == ["card.select", "card.markup", *asked]
+    assert (job.state, job.failure, job.every_word_underlined) == (CutState.DONE, None, True)
     (card,) = CardManifest.model_validate_json(stage.results.manifests[JOB_ID]).cards
     assert card.verification_status is VerificationStatus.VERIFIED
     assert [(span.start_offset, span.end_offset, span.style) for span in card.spans] == [
@@ -1150,6 +1164,34 @@ async def test_no_cut_job_log_line_or_audit_record_holds_the_sentence_the_link_t
         "another query",
     ):
         assert words not in said
+
+
+async def test_a_cut_job_logs_the_status_of_each_article_that_gave_no_text_and_of_no_other(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The whole of each line: its job, the access status and the HTTP status, and nothing of the page. The
+    dev journey's record counts these words (`scripts/web_cut_dev_journey.py`)."""
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+    stage = Stage(
+        {
+            "refused": Refused(AccessStatus.BLOCKED, http=403),
+            "wall": Refused(AccessStatus.PAYWALLED, http=200),
+            "gone": Refused(AccessStatus.NOT_FOUND, http=404),
+            "rules": Refused(AccessStatus.ROBOTS_DISALLOWED, "robots_disallowed"),
+            "news": VERIFYING,
+            "never-asked": Refused(),
+        }
+    )
+
+    assert (await stage.run()).state is CutState.DONE
+
+    said = [line.getMessage() for line in caplog.records if "no text" in line.getMessage()]
+    assert said == [
+        f"cut job {JOB_ID}: an article gave no text to cut: BLOCKED, HTTP 403",
+        f"cut job {JOB_ID}: an article gave no text to cut: PAYWALLED, HTTP 200",
+        f"cut job {JOB_ID}: an article gave no text to cut: NOT_FOUND, HTTP 404",
+        f"cut job {JOB_ID}: an article gave no text to cut: ROBOTS_DISALLOWED, HTTP none",
+    ]
 
 
 def _with_topic(topic: str) -> CutJob:

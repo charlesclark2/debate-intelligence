@@ -7,18 +7,18 @@ It is checked offline by `scripts/run_card_span_eval.py --as-recorded`. The pin
 `COMMITTED_REPORTS_REPRODUCE` (`tests/evals/card_spans/test_card_span_runner.py`) holds the same
 answer. Measured on 2026-12-17 (v1-e09-t23, then v1-e09-t25), on 2026-12-22 for
 v1-e09-t36's eight, on 2026-12-23 for v1-e09-t18's six, on 2026-12-24 for v1-e09-t26's nine and for the
-other 37 again (v1-e09-t43), and on 2026-12-25 for v1-e09-t48's one, v1-e09-t49's two, v1-e09-t55's one and v1-e09-t45's nine, and on 2026-12-26 for v1-e09-t62's one, v1-e09-t58's six, v1-e09-t39's six and v1-e09-t63's three. All 47 before v1-e09-t63's were replayed again that day. v1-e09-t54's six were replayed on 2026-12-27. **56 of the 81 reports reproduce; 25 are records**, for one or more of three reasons.
+other 37 again (v1-e09-t43), and on 2026-12-25 for v1-e09-t48's one, v1-e09-t49's two, v1-e09-t55's one and v1-e09-t45's nine, and on 2026-12-26 for v1-e09-t62's one, v1-e09-t58's six, v1-e09-t39's six and v1-e09-t63's three. All 47 before v1-e09-t63's were replayed again that day. v1-e09-t54's six and v1-e09-t73's three were replayed on 2026-12-27, and v1-e09-t68's one on 2026-12-28. **60 of the 85 reports reproduce; 25 are records**, for one or more of three reasons.
 
-**The fifteen with `__golden-3` in their name were scored on version 3 of the golden set, the 35 with `__golden-2` on version 2, and the other 31 on version 1.** The set
+**The 19 with `__golden-3` in their name were scored on version 3 of the golden set, the 35 with `__golden-2` on version 2, and the other 31 on version 1.** The set
 has been at version 3 since v1-e09-t39 (2026-12-26, [golden-set-versions.md](golden-set-versions.md)). `--as-recorded` reads the version a report was
 scored on, so 6 of those 31 replay against version 1's frozen files. All 6 were replayed that way on 2026-12-24 and
 reproduced. The 35 replay against version 2's frozen files. No report is compared with one on another version. No report was edited.
 `tests/evals/card_spans/test_golden_versions.py` fails if a committed report names a set or a split that is
 not listed.
 
-**All but 22 were made before long explanations were shortened** (v1-e09-t62). Such an answer was repaired then and is kept
+**All but 26 were made before long explanations were shortened** (v1-e09-t62). Such an answer was repaired then and is kept
 now. Each of these 59 reports names no rule (`run.long_explanations`), so `--as-recorded` repairs those answers as its run
-did, and 34 of them still reproduce. The 22 made under the rule are v1-e09-t62's one, v1-e09-t58's six, v1-e09-t39's six, v1-e09-t63's three and v1-e09-t54's six. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
+did, and 34 of them still reproduce. The 26 made under the rule are v1-e09-t62's one, v1-e09-t58's six, v1-e09-t39's six, v1-e09-t63's three, v1-e09-t54's six, v1-e09-t73's three and v1-e09-t68's one. A plain replay under the rule writes a report beside them, `<name>__explanations-shortened`,
 when it kept any, and never writes over one of them.
 
 **Every one was made before an answer that does not support its need stopped making a card** (v1-e09-t70, 2026-12-27).
@@ -104,7 +104,7 @@ cut as several passages.
 | `card.select-1.1.1+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (the same pair on all 30 cards, v1-e09-t49) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2` (card.markup 2.0.0 on prod's own cuts, `config/promoted.yaml`'s until v1-e09-t62, v1-e09-t55) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-2__explanations-shortened` (the same pair with long explanations shortened, `config/promoted.yaml`'s until v1-e09-t67, v1-e09-t62) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
-| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1` (`config/promoted.yaml`'s since v1-e09-t67: prod's state on version 3, v1-e09-t39) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1` (`config/promoted.yaml`'s until v1-e09-t68, from v1-e09-t67: prod's state on version 3, v1-e09-t39) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-2` (prod's state on version 3, v1-e09-t39) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-3` (prod's state on version 3, v1-e09-t39) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 | `…anthropic.claude-sonnet-4-6__dev` (snap-and-merge record) | card.select, card.markup before t13 | 1 | 9 | record (reasons 1, 2, 3) |
@@ -177,6 +177,10 @@ cut as several passages.
 | `card.select-1.4.0+card.markup-2.3.0+card.mark_again-1.0.0__claude-sonnet-5-5@high+claude-sonnet-5-5__dev__golden-3__whole-sentences__sample-4` (card.markup 2.3.0 on Sonnet 5.5, which did not pass its rule, v1-e09-t54) | none | 0 | 0 | reproduces |
 | `card.select-1.4.0+card.markup-2.3.0+card.mark_again-1.0.0__claude-sonnet-5-5@high+claude-sonnet-5-5__dev__golden-3__whole-sentences__sample-5` (card.markup 2.3.0 on Sonnet 5.5, which did not pass its rule, v1-e09-t54) | card.markup 2.0.0 | 0 | 0 | reproduces |
 | `card.select-1.4.0+card.markup-2.3.0+card.mark_again-1.0.0__claude-sonnet-5-5@high+claude-sonnet-5-5__dev__golden-3__whole-sentences__sample-6` (card.markup 2.3.0 on Sonnet 5.5, which did not pass its rule, v1-e09-t54) | none | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.select_again-1.0.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-3__explanations-shortened__sample-1` (prod's dev cards, `pf-033` asked about for one passage, v1-e09-t73) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.select_again-1.0.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-3__explanations-shortened__sample-2` (prod's dev cards, `pf-033` asked about for one passage, v1-e09-t73) | card.select | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.select_again-1.0.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__dev__golden-3__explanations-shortened__sample-3` (prod's dev cards, `pf-033` asked about for one passage, v1-e09-t73) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
+| `card.select-1.1.0+card.markup-2.0.0+card.mark_again-1.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1` (`config/promoted.yaml`'s since v1-e09-t68: prod's state on version 3 with the second question on, asked about `ld-013`, `policy-015` and `policy-022`) | card.select, card.markup 2.0.0 | 0 | 0 | reproduces |
 
 ## What a record still serves
 

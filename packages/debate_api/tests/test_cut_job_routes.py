@@ -361,6 +361,7 @@ def test_every_cut_job_route_says_so(world: Any) -> None:
         "/cut/{job_id}/status",
         "/cut/{job_id}/copy",
         "/cut/{job_id}/card.docx",
+        "/cut/{job_id}/cite",
         "/cut/{job_id}/delete",
     }
     assert {path for path, access in ROUTE_ACCESS.items() if access is Access.CUTTING} == under_cut

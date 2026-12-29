@@ -7,7 +7,8 @@
 // token in X-CSRF-Token. A plain form post, sent with this script off, is refused at the origin.
 //
 // Every <form method="post"> on a page is sent this way. The app answers with JSON: a `location`
-// to go to next, or a `message` to show in the form's [data-tub-message] element.
+// to go to next, or a `message` to show in the form's [data-tub-message] element, unless the page's own
+// script shows it and cancels the form's "tub-refused" event.
 //
 // Copy card (v1-e39-t06). A card page's [data-tub-copy] button names the card's copy path on the
 // pilot. On the click, the script fetches that path and writes text/html and text/plain to the
@@ -73,7 +74,10 @@
       window.location.assign(answer.location);
       return;
     }
-    say(form, typeof answer.message === "string" ? answer.message : "That did not work. Reload the page and try again.");
+    const refused = new CustomEvent("tub-refused", { bubbles: true, cancelable: true, detail: answer });
+    if (form.dispatchEvent(refused)) {
+      say(form, typeof answer.message === "string" ? answer.message : "That did not work. Reload the page and try again.");
+    }
   }
 
   const isOwnPath = (path) => typeof path === "string" && path.startsWith("/") && !path.startsWith("//");

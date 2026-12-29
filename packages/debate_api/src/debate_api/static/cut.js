@@ -47,6 +47,38 @@
     }
   });
 
+  // The form for a cite's missing parts (v1-e42-t27). A refusal has a sentence for each part it is about. Each
+  // one goes to that part's own place, which its fields name in aria-describedby, and the first of those fields
+  // is focused, so the sentence is read out with it. Nothing typed is touched.
+  document.addEventListener("tub-refused", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-tub-cite-form")) {
+      return;
+    }
+    const problems = event.detail && typeof event.detail.problems === "object" ? event.detail.problems : null;
+    let first = null;
+    for (const place of form.querySelectorAll("[data-tub-cite-problem]")) {
+      const said = problems ? problems[place.getAttribute("data-tub-cite-problem")] : null;
+      place.textContent = typeof said === "string" ? said : "";
+      for (const field of form.querySelectorAll(`[aria-describedby~="${place.id}"]`)) {
+        if (place.textContent) {
+          field.setAttribute("aria-invalid", "true");
+          first = first || field;
+        } else {
+          field.removeAttribute("aria-invalid");
+        }
+      }
+    }
+    if (first) {
+      const message = form.querySelector("[data-tub-message]");
+      if (message) {
+        message.textContent = "";
+      }
+      first.focus();
+      event.preventDefault();
+    }
+  });
+
   // On the way down, so a "no" is heard before app.js would send the form.
   document.addEventListener(
     "submit",

@@ -12,6 +12,7 @@ from dataclasses import replace
 from datetime import date, datetime
 
 from debate_core.application.budget import CalendarMonth
+from debate_core.application.cite_answers import CiteAnswers
 from debate_core.application.cut_jobs.record import CutJob, CutJobEnd, CutStage, CutState
 from debate_core.application.cut_jobs.spending import (
     LONGEST_JOB,
@@ -166,6 +167,22 @@ class InMemoryCutJobStore(_MayFail):
     def take_off_the_list(self, job_id: str, *, at: datetime) -> None:
         self._called("take_off_the_list")
         self._changed(job_id, lambda job: job.removed_at is None, lambda job: replace(job, removed_at=at))
+
+    def keep_cite_answers(
+        self, job_id: str, *, account: str, answers: CiteAnswers, asked_after: datetime
+    ) -> bool:
+        self._called("keep_cite_answers")
+        return self._changed(
+            job_id,
+            lambda job: (
+                job.owner == account
+                and job.state is CutState.DONE
+                and job.cite_gaps == answers.parts
+                and job.removed_at is None
+                and job.created_at > asked_after
+            ),
+            lambda job: replace(job, cite_answers=answers),
+        )
 
     def delete_job(self, job_id: str) -> None:
         self._called("delete_job")

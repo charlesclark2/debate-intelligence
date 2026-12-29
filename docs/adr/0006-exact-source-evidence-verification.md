@@ -45,6 +45,12 @@ out before anything is stored, and is never shown. The manifest still says UNVER
 check, or a link that can't be confirmed, is still not given. The command line does not change. The details are in
 [ADR-0021 (6)](0021-students-cut-a-card-on-the-tub.md#6-the-card-no-added-line-in-the-copy-its-origin-on-the-page).
 
+*Amended 2026-12-28 (`v1-e42-t27`, the coach's decision).* **Such a card can't be copied or downloaded until its student has
+typed in each missing part, or said that the article gives no author or no date.** What they typed then stands in the
+mark's place, and the full cite ends by saying which parts were "added by hand, not confirmed". It is text in the cite and
+nothing more: no cite field and no manifest holds it, nothing verifies it, and nothing calls it verified or confirmed. The
+manifest still says UNVERIFIED and still has nothing for that part.
+
 Model output contracts (`CardSelection`, `MarkupSpan`, etc.) allow only offsets and
 metadata for evidence content; there is no free-text `evidence_text` field on any
 model-facing schema. Cards may carry model-authored tags and rationales, clearly labeled

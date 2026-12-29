@@ -603,7 +603,7 @@ def read_page(raw: bytes, *, content_type: str | None, url: str) -> SourcePage |
         tuple(dict.fromkeys(people)),
         tuple(links),
         _address(url, full_text),
-        own_lines=frozenset(line.text for line in facts.own_lines),
+        own_lines=frozenset(line.as_printed for line in facts.own_lines),
     )
 
 

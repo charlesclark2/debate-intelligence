@@ -104,6 +104,7 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/cut/{job_id}/status", "/cut/0123456789abcdef0123456789abcdef/status"),
     RouteRequest("GET", "/cut/{job_id}/copy", "/cut/0123456789abcdef0123456789abcdef/copy"),
     RouteRequest("GET", "/cut/{job_id}/card.docx", "/cut/0123456789abcdef0123456789abcdef/card.docx"),
+    RouteRequest("POST", "/cut/{job_id}/cite", "/cut/0123456789abcdef0123456789abcdef/cite", {"title": "A"}),
     RouteRequest("POST", "/cut/{job_id}/delete", "/cut/0123456789abcdef0123456789abcdef/delete", {}),
 ]
 
@@ -280,7 +281,12 @@ class OpenToSomeone:
         subject = world.login.accounts[self.username].subject
         job = a_cut_job("0123456789abcdef0123456789abcdef", owner=subject, created_at=world.clock())
         self.cutting.jobs.jobs[job.job_id] = job
-        self.cutting.end(job.job_id, card=build_card(verification_status=VerificationStatus.VERIFIED))
+        card = build_card(verification_status=VerificationStatus.VERIFIED)
+        if route.path == "/cut/{job_id}/cite":
+            card = card.evolve(verification_status=VerificationStatus.UNVERIFIED)
+            self.cutting.end(job.job_id, card=card, cite_gaps=("title",))
+        else:
+            self.cutting.end(job.job_id, card=card)
         self.cutting.jobs.calls.clear()
         asked = replace(route, data=FORM) if route.path == "/cut" and route.method == "POST" else route
         return send(world, asked, csrf_token)

@@ -15,28 +15,27 @@
 # compares it with the report main's copy of this file names, under main's
 # config/eval_thresholds.yaml. docs/runbooks/prompt-promotion.md says how to make a report.
 #
-# The report named below is the first of three samples of what is pinned here, card.select 1.1.0 with
-# card.markup 2.0.0, on all 41 cases of version 3 of the golden set (v1-e09-t39, 2026-12-26). The PM fixed
-# sample 1 in v1-e09-t67's spec before any score was seen. 13 of its 40 cards were recorded that day, and the
-# other 27 hold the answers saved on version 2. It was compared with no other report, because the gate never
-# compares two versions of the golden set. Until v1-e09-t67 the report named here was v1-e09-t62's, the same
-# pins on version 2.
+# The report named below measures what is pinned here, card.select 1.1.0 with card.markup 2.0.0 and
+# card.mark_again 1.0.0, on all 41 cases of version 3 of the golden set (v1-e09-t68, 2026-12-28). Its first
+# answers are the saved ones of the report named here before it, sample 1 of v1-e09-t39's three, which the PM
+# fixed in v1-e09-t67's spec before any score was seen. Three of its 40 cards came back with every word
+# underlined and were asked about again, and all three second answers were kept. It is one sample, and it
+# passed the gate against that report: held-out underline recall fell 1.3 points of the 2 it may.
 #
 # evaluation_only names each prompt that is released only so that an evaluation can record it. No production
 # call sends it and no class pins it. card.extend is v1-e09-t46's second look at a cut, and card.trim is
-# v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25. card.mark_again is
-# v1-e09-t58's second question about a card with every word underlined, listed by the PM's ruling of
-# 2026-12-26; dev's `cut` asks it too, since another ruling of that day (config/profiles/dev.toml).
+# v1-e09-t56's trim of a joined one, each listed by the PM's ruling of 2026-12-25.
 # card.select_again is v1-e09-t73's second question about passages that lie far apart, listed by the PM's
 # ruling of 2026-12-27.
-# Promoting one is a pin, and takes its name off this list.
+# Promoting one is a pin, and takes its name off this list, as v1-e09-t68 did for card.mark_again, the second
+# question about a card with every word underlined.
 #
 # Classes without a golden evaluation are pinned here and gated by name only: the check names each
 # change in its summary and passes it.
 
 format: 1
 
-evaluation_only: [card.extend, card.trim, card.mark_again, card.select_again]
+evaluation_only: [card.extend, card.trim, card.select_again]
 
 task_classes:
   complex_reasoning:
@@ -45,11 +44,12 @@ task_classes:
     prompts:
       card.select: 1.1.0
       card.markup: 2.0.0
+      card.mark_again: 1.0.0
       model.repair: 1.0.0
     golden_evaluation:
       harness: card_spans
-      prompts: [card.select, card.markup]
-      report: tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-2.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1.json
+      prompts: [card.select, card.markup, card.mark_again]
+      report: tests/evals/baselines/card_spans/card.select-1.1.0+card.markup-2.0.0+card.mark_again-1.0.0__anthropic.claude-sonnet-4-6__golden-3__explanations-shortened__sample-1.json
 
   high_volume:
     model_id: anthropic.claude-haiku-4-5-20251001-v1:0

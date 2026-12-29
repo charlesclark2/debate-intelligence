@@ -1474,10 +1474,10 @@ class ModelSettings(SettingsGroup):
         default=None,
         description=(
             "The card.mark_again version `cut` asks, once, about a card whose accepted card.markup answer "
-            "underlines every word, in dev only (v1-e09-t58, the PM's ruling of 2026-12-26). Unset, no card "
-            "is asked about again. Set, whole sentences are also left off a card they would fill, and `cut` "
-            "says when a card is delivered with every word underlined. It must name a registered "
-            "card.mark_again version. Prod refuses it."
+            "underlines every word, in dev only (v1-e09-t58, the PM's ruling of 2026-12-26); unset is the "
+            "version config/promoted.yaml pins with "
+            "debate_core.application.card_selection.CARD_MARK_AGAIN_VERSION, which prod always asks "
+            "(v1-e09-t68). It must name a registered card.mark_again version. Prod refuses it."
         ),
     )
 
@@ -2204,14 +2204,14 @@ def _refuse_whole_sentences_in_prod(settings: Settings, sources: Mapping[str, st
 
 
 def _refuse_a_card_mark_again_version_in_prod(settings: Settings, sources: Mapping[str, str]) -> None:
-    """Refuse `models.card_mark_again_version` in prod (`v1-e09-t58`): prod asks about a card's underlining
-    once, and a second question is dev's trial until the PM rules on prod."""
+    """Refuse `models.card_mark_again_version` in prod (`v1-e09-t58`): prod asks the second question
+    at the version config/promoted.yaml pins (`v1-e09-t68`), and another is dev's trial of a candidate."""
     if settings.environment is Environment.PROD and settings.models.card_mark_again_version is not None:
         raise _refused_setting(
             "models.card_mark_again_version",
             sources,
-            "prod asks card.markup, at the version config/promoted.yaml pins, and asks nothing more of it",
-            "The second question is dev's trial of card.mark_again; prod moves only when a promotion pins it",
+            "prod asks again with the card.mark_again version config/promoted.yaml pins and no other",
+            "A version of its own is dev's trial of a candidate; prod moves only when a promotion pins it",
         )
 
 

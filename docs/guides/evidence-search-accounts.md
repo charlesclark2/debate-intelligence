@@ -141,20 +141,24 @@ from the files teams disclosed and are not checked by the search, as their pages
 can see it for 90 days, even if you take it off your list. Other students can't see it. Use it for debate work only.
 
 **When the cite is not finished.** Sometimes the site can check every word of a card but can't confirm its author, title,
-publication or date. You still get the card. Your list says *Card ready, cite not finished*, and the cite has a mark where
-the part goes:
+publication or date. You still get the card, and your list says *Card ready, cite not finished*. You can't copy or download
+it until you finish the cite on its page:
 
-| Mark | What to type in its place |
-|---|---|
-| `[ADD AUTHOR]` | Who wrote the article |
-| `[ADD TITLE]` | The article's title |
-| `[ADD PUBLICATION]` | The newspaper, journal or site that published it |
-| `[ADD DATE]` | The date it was published |
-| `[ADD YEAR]` | The year of that date, in the short cite |
+1. Open the article from the card's page and find each missing part there. Don't guess.
+2. Under **Finish the cite**, type in what you found. There is a field for each missing part. Put a semicolon between two
+   authors. For an organization, tick *This is an organization, not a person*. For a date, the year is enough if the article
+   gives no more.
+3. If the article doesn't give an author or a date, tick *The article names no author* or *The article gives no date*. If you
+   aren't sure, ask your coach.
+4. Choose **Save the cite**. **Copy card** and **Download .docx** then appear.
 
-Open the article from the card's page, find the part there, and type it in everywhere its mark is, in the copy or the Word
-file. The author's mark is in the short cite and in the full one. Don't guess. If you can't find it, ask your coach. The
-marks are in what you copy and in the Word file too, so do this before you use the card. Check the rest of the cite as well.
+The cite ends with a note that names the parts you typed, such as "author and date added by hand, not confirmed". Leave the
+note in. The site can't tell whether what you typed is right, so check the whole cite before you use the card. To fix a
+mistake, open **Change what you added** on the card's page. If you copied or downloaded the card before, do it again. Your
+coach can see what you type there for 90 days.
+
+A card that joins two parts of the article that are far apart can't be copied or downloaded at all, so its page doesn't ask
+you to finish the cite. Cut it again and ask for one claim.
 
 ## For the coach
 
@@ -368,14 +372,16 @@ regularly. To stop one student, run `tub users cutting <username> off`. It takes
 already running finishes. To stop everyone at once, run `tub cutting off`. Don't run `remove` until you have saved what
 you need, because it erases the student's cuts from your page too.
 
-**A gap in a cite.** When the site could not confirm a card's author, title, publication or date, the student gets the card
-with a mark in that place ([what the marks mean](#cutting-a-card)). The list and the cut's page say *Cite gap* and name the
-parts, and you see the same marked cite as the student. **The site can't show whether the student filled it in,** because
-they do that in their own copy. Look at the card in their file before a round. The site never shows you or the student the
-value it could not confirm. When a card also joins two distant parts of its article, the student can't copy or download it,
-and its page does not tell them to fill in the cite.
+**A gap in a cite.** When the site could not confirm a card's author, title, publication or date, the student must type in
+each missing part, or say that the article gives no author or no date, before they can copy or download the card ([what the
+student does](#cutting-a-card)). The list and the cut's page say *Cite gap*, name the parts, and say whether the student has
+added them and on what day. The cut's page shows what they typed, with *Added by the student, not confirmed* under it. **The
+site can't tell whether what they typed is right,** so check it against the article. You can't change it there. The site never
+shows you or the student the value it could not confirm. When a card also joins two distant parts of its article, the student
+can't copy or download it, and is not asked to finish its cite.
 
-**Your own cuts.** The site shows them only to you, for 7 days. They are not on *What debaters cut*.
+**Your own cuts.** The site shows them only to you, for 7 days. They are not on *What debaters cut*. A gap in the cite of one
+works as a student's does: finish the cite, and then you can copy or download the card.
 
 ## When something goes wrong
 

@@ -565,6 +565,7 @@ class ArticleService:
             provenance_mode=ProvenanceMode.PUBLISHER_RETRIEVED,
             access_status=AccessStatus.ACCESSIBLE,
             content_type=fetched.content_type,
+            left_out=content.left_out,
         )
         return created, False
 

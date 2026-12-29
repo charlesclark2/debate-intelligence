@@ -12,6 +12,7 @@ against exactly the text it was cut from (architecture proposal §8).
 from __future__ import annotations
 
 import re
+from enum import StrEnum
 from typing import Self
 
 from pydantic import Field, field_validator, model_validator
@@ -169,6 +170,26 @@ class Article(DomainEntity):
         return self
 
 
+class LeftOutKind(StrEnum):
+    """What some of a PDF's lines are. Values are stable: a snapshot's record holds them."""
+
+    RUNNING_HEADER = "running_header"
+    RUNNING_FOOTER = "running_footer"
+    PAGE_NUMBER = "page_number"
+    FOOTNOTE = "footnote"
+    CAPTION = "caption"
+    MAY_BE_A_FOOTNOTE = "may_be_a_footnote"
+    """These lines are in the text: their page does not settle what they are."""
+
+
+class LeftOut(DomainModel):
+    """How much of one kind one page of a PDF had, and never its words (v1-e09-t53)."""
+
+    page_number: int = Field(ge=1, description="The page's place in the file, from 1.")
+    kind: LeftOutKind = Field(description="What the lines are.")
+    characters: int = Field(ge=1, description="Their length, as the page has them.")
+
+
 class SourceSnapshot(DomainEntity):
     """An immutable record of one retrieval of one source.
 
@@ -228,6 +249,15 @@ class SourceSnapshot(DomainEntity):
             "Cite fields the user stated when they supplied this text (`v1-e06-t12`): the title, authors, "
             "publication and date, never verified. Only a USER_SUPPLIED snapshot has them. Left out of the "
             "stored record when there are none, so a snapshot stated nothing for is stored as before."
+        ),
+    )
+    left_out: tuple[LeftOut, ...] = Field(
+        default=(),
+        exclude_if=lambda value: not value,
+        description=(
+            "What a PDF's text leaves out, by page, kind and length: running lines, page numbers, "
+            "footnotes and captions, and beside them the lines that stay and may be a footnote "
+            "(`v1-e09-t53`). Never a word of them. Left out of the stored record when there is nothing."
         ),
     )
 

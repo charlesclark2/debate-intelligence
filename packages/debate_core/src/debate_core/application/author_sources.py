@@ -5,7 +5,8 @@
 
 1. **The source itself.** The lines under its title, and each passage about one author
    (:func:`~debate_core.retrieval.author_notes.author_notes`), for the authors its metadata names and the
-   ones it shows its reader. Most missing credentials are here, in an author bio.
+   ones it shows its reader. Most missing credentials are here, in an author bio. A PDF's first footnotes are
+   read with it when the snapshot leaves them out (`v1-e09-t53`): an author's note is one of them.
 2. **One page it links to, only when no passage above states an author's role** and no metadata states a
    credential. That page is the author's, when the source links the author's own name to it on its own
    site; or the paper's full text, when the source is a paper's abstract page. Nothing else is ever read:
@@ -100,7 +101,11 @@ class AuthorSources:
         text = source.normalized
         paragraphs = [" ".join(text.text[p.start : p.end].split()) for p in text.paragraphs]
         html = read_page(source.raw_bytes, content_type=source.snapshot.content_type, url=url)
-        page = html if html is not None else SourcePage(tuple(filter(None, paragraphs)))
+        page = (
+            html
+            if html is not None
+            else SourcePage((*filter(None, paragraphs), *_not_in(text.text, candidates.footnotes)))
+        )
         cited = () if citation.authors_are_organizations else citation.authors.value or ()
         harvested = [name for candidate in candidates.authors for name in candidate.value]
         title = citation.title.value
@@ -175,6 +180,16 @@ class AuthorSources:
             return None
         self._cite_pages.keep(fetched)
         return read
+
+
+def _not_in(text: str, footnotes: Sequence[str]) -> list[str]:
+    """The footnotes `text` does not hold, by their letters and digits: an older snapshot has them all."""
+    held = _letters(text)
+    return [note for note in footnotes if _letters(note) not in held]
+
+
+def _letters(text: str) -> str:
+    return "".join(character for character in text if character.isalnum())
 
 
 def _left_out(reason: str) -> None:

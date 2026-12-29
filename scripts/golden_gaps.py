@@ -63,7 +63,7 @@ from debate_core.integrations.pdf_extractor import (
 )
 from debate_core.retrieval.extraction import DocumentKind, document_kind_of
 from debate_core.retrieval.passage_check import word_places, words_of
-from debate_core.retrieval.pdf_layout import EDGE_ZONE_LINES, PdfPageText, PositionedLine, lay_out_pages
+from debate_core.retrieval.pdf_layout import EDGE_ZONE_LINES, PdfPageText, PositionedLine, repeated_lines
 
 __all__ = [
     "MINIMUM_UNMARKED_WORDS",
@@ -525,7 +525,7 @@ class _Pdf:
             PdfPageText(number, _page_lines(one))
             for number, one in enumerate(PdfReader(BytesIO(page.raw), strict=False).pages, start=1)
         ]
-        removed = {(line.page_number, line.text) for line in lay_out_pages(pages).removed_lines}
+        removed = {(line.page_number, line.text) for line in repeated_lines(pages)}
         #: The lines the snapshot's text was made from: the extractor leaves the others out.
         self._pages: list[list[PositionedLine]] = [
             [

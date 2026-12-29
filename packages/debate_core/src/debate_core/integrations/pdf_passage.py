@@ -7,6 +7,7 @@ a card cut under the older rules is told of them too. :mod:`~debate_core.integra
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Final
 
 from debate_core.integrations.marks import A_MARK, LONGEST_OPENING, MarkSearch, words_and_marks
@@ -19,6 +20,7 @@ __all__ = ["marks_a_card_lacks"]
 _LEAST_LINED_UP: Final = 0.5
 """The share of a passage's words the PDF must show, in order, before a place in it can be told. A line's end
 breaks a word in the PDF that the card has whole, so it is less than a web page's."""
+_WORDS_BESIDE: Final = 4
 
 
 def marks_a_card_lacks(raw: bytes, *, text: str, start: int, end: int) -> tuple[MissingText, ...]:
@@ -42,10 +44,22 @@ def marks_a_card_lacks(raw: bytes, *, text: str, start: int, end: int) -> tuple[
     missing: list[MissingText] = []
     first_word, text_before = 0, ""
     for page, (words, marks) in zip(pages, read, strict=True):
-        missing += search.missing(marks, first_word=first_word, text_before=text_before)
+        held = [
+            placed
+            for one, placed in zip(page.marks, marks, strict=True)
+            if not any(one.start in line for line in page.left_out)
+            or _is_held(aligned.matched, first_word + placed.words_before)
+        ]
+        missing += search.missing(held, first_word=first_word, text_before=text_before)
         first_word += len(words)
         text_before = f"{text_before} {page.text}"[-LONGEST_OPENING:]
     return tuple(missing)
+
+
+def _is_held(matched: Mapping[int, int], word: int) -> bool:
+    """Whether the card's text has the words around a mark that stands in a footnote or a running line."""
+    beside = range(word - _WORDS_BESIDE, word + _WORDS_BESIDE)
+    return sum(at in matched for at in beside) > _WORDS_BESIDE
 
 
 def _with_marks(page: MarkedPage) -> str:

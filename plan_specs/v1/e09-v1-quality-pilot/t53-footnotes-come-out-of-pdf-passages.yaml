@@ -71,6 +71,44 @@ spec:
     v1-e09-t75's, and powers and formulas in a PDF are v1-e09-t77's** (corrected 2026-12-27).
     A footnote's own small number in a sentence stays here. This task and v1-e09-t77 both make a
     new PDF extractor version, so their code is not written at the same time.
+    (PM amendment, 2026-12-28.) **The proposal is ruled on in advance.** The study comes first and
+    is written in the report. If every condition below is met, the build follows. If one is not,
+    the study is committed and the session stops there with its question.
+    **The rules.** (1) Out: a footnote's text at the foot of a page, its continuation on the next
+    page, and a running header, footer or page number the extractor misses. An author's note at
+    the foot of page 1 comes out of the passage the same way (the coach's ruling, 2026-12-28), and
+    the step that finds an author's credentials must still be able to read it. A caption at a
+    page's foot comes out only when the page shows it is one. (2) In: everything else. Endnotes at
+    the end of the paper stay where they are (the PM's ruling, 2026-12-28). (3) A footnote is
+    known by at least two signs of the page itself: its place below the body's last line, a smaller
+    size than the body, and a number or symbol that starts it and that the body on that page holds
+    as a raised mark. One sign alone is unclear. (4) The small number in a sentence comes out only
+    with its note: it is raised, and a footnote with the same number was found on that page.
+    Otherwise it stays. Powers are v1-e09-t77's, and its tests pass unedited. (5) Unclear lines
+    stay, and the snapshot says that they may be a footnote. (6) A sentence that a footnote or a
+    page break broke is one sentence again. (7) Not built here: lost spaces between words, words
+    broken by a hyphen, and joined letters. They are counted on the stored PDFs, and the report
+    says which deserves a task of its own.
+    **The conditions.** (a) On every PDF stored on this Mac, read by hand where the text changes,
+    no word of the body comes out: the count is 0. (b) The dev cards that hold a footnote or a
+    running line inside their passage are counted again on today's code, and the rules make that
+    count smaller. (c) Pages of two columns, tables and reference lists lose nothing. (d) The
+    golden PDFs are measured beside the set. No golden snapshot, label or version changes, and the
+    report says by case id and count alone what a new set version would change. (e) No rule rests
+    on one publisher's words.
+    (PM amendment, 2026-12-29.) **Rule 3 has a gap: an author's own numbered list.** A paper with
+    endnotes raises 1, 2, 3 in its prose. When one of its pages ends with the author's own numbered
+    list in smaller type, that list has every sign of rule 3, and it came out with nothing said. So:
+    when the document shows that its numbered notes stand somewhere else, no numbered line at a
+    page's foot is a footnote, and no raised number comes out. Two signs are tried, both from the
+    page alone: (a) the document has a numbered list away from the pages' feet that answers its
+    marks, opening with the same numbers in order; (b) most pages that raise a number have no note
+    with that number at their own foot. The one that costs the fewest real footnotes on the stored
+    PDFs is used, or both, or a simpler rule that does all of this. Symbol notes, such as an
+    author's note on page 1, are not touched. A document with footnotes and a separate reference
+    list keeps losing its footnotes. When the signs disagree, the lines stay and are recorded as
+    ones that may be a footnote. Small text that stands well below the last note, after a clear
+    gap, is looked at too: it stays if a rule for it leaves no real note behind on the stored PDFs.
   priority: 2
   constraints:
     packages:
@@ -127,7 +165,7 @@ spec:
         check stays silent about it, and cards from older snapshots verify, by tests; the
         coach has the list of cards already cut that hold such text.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

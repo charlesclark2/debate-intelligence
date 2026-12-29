@@ -23,7 +23,7 @@ from debate_core.integrations.document_marks import Mark, MarkKind
 from debate_core.integrations.pdf_runs import TextRun
 from debate_core.integrations.raised_numbers import RAISED_BEFORE, After, RaisedReading, is_a_unit
 
-__all__ = ["DocumentMark", "raised_number_marks"]
+__all__ = ["DocumentMark", "RaisedNumbers", "RaisedText", "read_raised_numbers"]
 
 _LEAST_RAISED: Final = 0.12
 _MOST_RAISED: Final = 0.85
@@ -48,6 +48,7 @@ _TEN_ALONE: Final = re.compile(
 )
 """Ten, and not the end of a name, a range or a fraction: "G10", "5-10" and "7/10"."""
 _A_DECIMAL_ALONE: Final = re.compile("(?:^|[\\s(\\[\u00d7*\u00b7\u22c5~\u2248<>\u2264\u2265=])\\d*\\.\\d+\\Z")
+_BEFORE_A_NOTE: Final = frozenset({After.WORDS, After.NOTHING, After.NOT_RAISED, After.BRACKET})
 _COUNTS_UP: Final = 0.8
 """The share of a document's notes that must follow the one before, before its count says anything."""
 _NEAR_THE_COUNT: Final = 5
@@ -84,9 +85,27 @@ class _Raised:
     has_a_lowered_number: bool = False
 
 
-def raised_number_marks(pages: Sequence[Sequence[TextRun]]) -> list[DocumentMark]:
-    """A mark for each raised number of the document that is a power or may be one, in reading order."""
-    return list(_PdfReading(pages).marks())
+@dataclass(frozen=True, slots=True)
+class RaisedText:
+    """Anything raised above its line, by its page's characters."""
+
+    start: int
+    text: str
+    may_be_a_note: bool
+    """False for a power, and after what a formula raises: 10, a sum, a symbol, a letter, a sign, a number."""
+
+
+@dataclass(frozen=True, slots=True)
+class RaisedNumbers:
+    marks: tuple[DocumentMark, ...]
+    """One for each raised number of the document that is a power or may be one, in reading order."""
+    texts: tuple[tuple[RaisedText, ...], ...]
+    """Everything raised, by page, in reading order (v1-e09-t53)."""
+
+
+def read_raised_numbers(pages: Sequence[Sequence[TextRun]]) -> RaisedNumbers:
+    reading = _PdfReading(pages)
+    return RaisedNumbers(tuple(reading.marks()), tuple(reading.texts()))
 
 
 class _PdfReading:
@@ -117,6 +136,14 @@ class _PdfReading:
                 start = one.start - self._page_starts[one.page]
                 mark = Mark(MarkKind.RAISED_NUMBER, written, (), len(one.text), on_page=one.text)
                 yield DocumentMark(one.page, start, start + len(one.text), mark)
+
+    def texts(self) -> list[tuple[RaisedText, ...]]:
+        found: list[list[RaisedText]] = [[] for _ in self._pages]
+        for at, one in enumerate(self._raised):
+            may_be_a_note = self._rules.after[at] in _BEFORE_A_NOTE and self._is_a_power(at, one) is not True
+            start = one.start - self._page_starts[one.page]
+            found[one.page].append(RaisedText(start, one.text, may_be_a_note))
+        return [tuple(on_page) for on_page in found]
 
     # ----------------------------------------------------------------------------------------
     # Finding them

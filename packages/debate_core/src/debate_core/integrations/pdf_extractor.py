@@ -3,8 +3,8 @@
 :class:`PdfExtractor` implements the
 :class:`~debate_core.application.ports.providers.ContentExtractor` port for PDFs. pypdf reads each
 page's lines with where they start and their type size; :mod:`debate_core.retrieval.pdf_layout`
-removes running headers, footers and page numbers, joins lines at hyphens and builds paragraphs, and
-records every removal and join on the result.
+removes running headers, footers, page numbers, footnotes and captions, joins lines at hyphens and builds
+paragraphs, and records every removal and join on the result.
 
 ## What it refuses, before reading a word
 
@@ -27,9 +27,16 @@ no text layer and produces no paragraphs.
 
 A raised number is only a small run of text to pypdf, so 10 to the 8th read "108". One that is a power, by the
 rules of :mod:`~debate_core.integrations.pdf_raised_numbers`, is written "10^8", with a space after it if a
-letter or digit would touch it. Nothing else in the text differs from what `pdf-layout-1` gave. A number that
-nobody can tell from a note, and a fraction stacked over a bar, are left as they are, and
-:func:`read_marked_pages` gives them to the check of a card's passage, which names them.
+letter or digit would touch it. A number that nobody can tell from a note, and a fraction stacked over a bar,
+are left as they are, and :func:`read_marked_pages` gives them to the check of a card's passage, which names
+them.
+
+## Footnotes (`v1-e09-t53`)
+
+A footnote comes out with the raised number that points at it, by the rules of
+:mod:`~debate_core.retrieval.pdf_footnotes`, and so does a running line whose page number changes. `left_out`
+says how much of each kind came out of each page, and where a line stayed that may be a footnote. An author's
+note on the first pages is a footnote too: :class:`PdfMetadataReader` still gives it to the credentials step.
 
 ## Metadata hints
 
@@ -52,10 +59,10 @@ from pypdf.errors import FileNotDecryptedError, LimitReachedError
 
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.library_logs import silence
-from debate_core.integrations.pdf_raised_numbers import DocumentMark, raised_number_marks
+from debate_core.integrations.pdf_lines import page_lines
+from debate_core.integrations.pdf_raised_numbers import DocumentMark, read_raised_numbers
 from debate_core.integrations.pdf_runs import DrawnBar, TextRun, page_runs, split_runs
 from debate_core.integrations.pdf_stacked_formulas import stacked_formula_marks
-from debate_core.integrations.raised_numbers import needs_a_space_after
 from debate_core.retrieval.author_names import person_key
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
@@ -90,9 +97,10 @@ __all__ = [
 silence("pypdf")
 
 EXTRACTOR_NAME: Final = "pypdf"
-LAYOUT_RULES_VERSION: Final = "pdf-layout-2"
+LAYOUT_RULES_VERSION: Final = "pdf-layout-3"
 """Bumped whenever a rule here or in `debate_core.retrieval.pdf_layout` changes what text a PDF produces.
-2 writes a power with "^" (v1-e09-t77)."""
+2 writes a power with "^" (v1-e09-t77). 3 leaves out footnotes, captions and more running lines
+(v1-e09-t53)."""
 _RULES_IN_A_VERSION: Final = re.compile(r"(?:^|/)pdf-layout-(\d+)\b")
 
 DEFAULT_MAX_BYTES: Final = 50 * 1024 * 1024
@@ -148,13 +156,15 @@ class PdfExtractor:
         limits = dict.fromkeys(_DECODE_LIMITS, self._max_stream_bytes)
         with apply_configuration(**limits):
             drawn, hints = self._read(fetched.body)
-        powers = _powers_by_page(raised_number_marks([page.split for page in drawn]))
+        numbers = read_raised_numbers([page.split for page in drawn])
+        powers = _powers_by_page(numbers.marks)
         layout = lay_out_pages(
             [
                 PdfPageText(
-                    page_number=number, lines=_lines(_with_powers(page.own, powers.get(number - 1, ())))
+                    page_number=number + 1,
+                    lines=page_lines(page.own, page.split, numbers.texts[number], powers.get(number, ())),
                 )
-                for number, page in enumerate(drawn, start=1)
+                for number, page in enumerate(drawn)
             ]
         )
         total = layout.kept_characters + layout.removed_characters
@@ -171,25 +181,46 @@ class PdfExtractor:
             ),
             line_joins=layout.line_joins,
             removed_lines=layout.removed_lines,
+            left_out=layout.left_out,
         )
 
     def marked_pages(self, body: bytes) -> list[MarkedPage]:
         """Each page's text as drawn, with its raised numbers and its stacked fractions marked."""
         with apply_configuration(**dict.fromkeys(_DECODE_LIMITS, self._max_stream_bytes)):
             drawn, _ = self._read(body)
+        found = read_raised_numbers([page.split for page in drawn])
+        layout = lay_out_pages(
+            [
+                PdfPageText(number + 1, page_lines(page.own, page.split, found.texts[number]))
+                for number, page in enumerate(drawn)
+            ]
+        )
         raised: dict[int, list[DocumentMark]] = {}
-        for mark in raised_number_marks([page.split for page in drawn]):
+        for mark in found.marks:
             raised.setdefault(mark.page, []).append(mark)
         pages: list[MarkedPage] = []
         for number, page in enumerate(drawn):
+            text = "".join(run.text for run in page.split)
+            starts = _line_starts(text)
+            of_notes = {
+                starts[one.line_index] + one.start
+                for one in layout.note_marks
+                if one.page_number == number + 1
+            }
             formulas = stacked_formula_marks(number, page.split, page.bars)
             inside = [range(mark.start, mark.stop) for mark in formulas]
             numbers = [
-                mark for mark in raised.get(number, ()) if not any(mark.start in part for part in inside)
+                mark
+                for mark in raised.get(number, ())
+                if mark.start not in of_notes and not any(mark.start in part for part in inside)
             ]
-            text = "".join(run.text for run in page.split)
+            left_out = tuple(
+                range(starts[index], starts[index + 1])
+                for page_number, index in layout.removed_places
+                if page_number == number + 1
+            )
             marks = sorted((*formulas, *numbers), key=lambda mark: mark.start)
-            pages.append(MarkedPage(text, tuple(marks)))
+            pages.append(MarkedPage(text, tuple(marks), left_out))
         return pages
 
     def _read(self, body: bytes) -> tuple[list[_DrawnPage], UnverifiedMetadataHints]:
@@ -226,6 +257,8 @@ class MarkedPage:
 
     text: str
     marks: tuple[DocumentMark, ...]
+    left_out: tuple[range, ...] = ()
+    """The characters of the lines a snapshot made today leaves out."""
 
 
 def read_marked_pages(body: bytes) -> list[MarkedPage]:
@@ -250,49 +283,18 @@ def _powers_by_page(marks: Sequence[DocumentMark]) -> dict[int, list[DocumentMar
     return powers
 
 
-def _with_powers(runs: Sequence[TextRun], powers: Sequence[DocumentMark]) -> list[tuple[TextRun, str]]:
-    """Each run with its text, a "^" before each power in it and a space after one that something touches."""
-    page_text = "".join(run.text for run in runs)
-    put_in: list[tuple[int, str]] = []
-    for power in powers:
-        put_in.append((power.start, "^"))
-        if needs_a_space_after(power.mark.written or "", page_text[power.stop : power.stop + 1]):
-            put_in.append((power.stop, " "))
-    written: list[tuple[TextRun, str]] = []
-    start = 0
-    for run in runs:
-        text = run.text
-        for at, sign in reversed(put_in):
-            if start <= at < start + len(run.text):
-                text = text[: at - start] + sign + text[at - start :]
-        written.append((run, text))
-        start += len(run.text)
-    return written
+def _line_starts(text: str) -> list[int]:
+    """Where each line of a page's text starts, and where one after the last would."""
+    starts = [0]
+    for line in text.split("\n"):
+        starts.append(starts[-1] + len(line) + 1)
+    return starts
 
 
 def _page_lines(page: pypdf.PageObject) -> tuple[PositionedLine, ...]:
     """The page's lines in drawing order, with no power written."""
-    return _lines([(run, run.text) for run in page_runs(page)])
-
-
-def _lines(runs: Sequence[tuple[TextRun, str]]) -> tuple[PositionedLine, ...]:
-    """The lines `runs` make, in drawing order, each placed where its first visible text starts."""
-    lines: list[PositionedLine] = []
-    parts: list[str] = []
-    first: TextRun | None = None
-    for run, text in [*runs, (None, "\n")]:
-        for number, piece in enumerate(text.split("\n")):
-            if number:
-                if first is not None:
-                    lines.append(
-                        PositionedLine(text="".join(parts), x=first.x, y=first.y, font_size=first.size)
-                    )
-                parts.clear()
-                first = None
-            if first is None and piece.strip():
-                first = run
-            parts.append(piece)
-    return tuple(lines)
+    runs = page_runs(page)
+    return page_lines(runs, runs)
 
 
 def _metadata_hints(reader: PdfReader) -> UnverifiedMetadataHints:
@@ -324,6 +326,8 @@ class PdfMetadataReader:
       are not read: a revision or a reference names other dates.
     * The month of `/CreationDate`, after the first page's: a file is made in the month it is issued,
       or later, so it is never given a day.
+    * The footnotes of the first pages, and what may be one there: an author's note says who the author is,
+      and the article's text no longer holds it (`v1-e09-t53`).
 
     No date after the retrieval day, or before 1900, is a candidate. The same size and decompression
     limits as :class:`PdfExtractor` apply; a file pypdf cannot read gives no candidate and no error.
@@ -354,6 +358,7 @@ class PdfMetadataReader:
                     if len(reader.pages)
                     else ReportCover()
                 )
+                notes = _first_notes(reader)
                 author = info.author if info is not None else None
                 created = info.get("/CreationDate") if info is not None else None
                 created_at = info.creation_date if info is not None and created else None
@@ -384,7 +389,30 @@ class PdfMetadataReader:
             authors=tuple(authors),
             published_at=_distinct(days),
             published_months=_distinct(months),
+            footnotes=notes,
         )
+
+
+_PAGES_WITH_AN_AUTHORS_NOTE: Final = 3
+"""A cover, or an archive's, may stand before the page with the authors' names."""
+_PAGES_THAT_SHOW_THE_BODY: Final = 12
+"""How many pages are read to know the body's type and the notes' count."""
+
+
+def _first_notes(reader: PdfReader) -> tuple[str, ...]:
+    """What the feet of the first pages say in footnotes, or in lines that may be some."""
+    drawn: list[_DrawnPage] = []
+    for page in reader.pages[:_PAGES_THAT_SHOW_THE_BODY]:
+        own = page_runs(page)
+        drawn.append(_DrawnPage(own, *split_runs(page, own)))
+    texts = read_raised_numbers([page.split for page in drawn]).texts
+    layout = lay_out_pages(
+        [
+            PdfPageText(number + 1, page_lines(page.own, page.split, texts[number]))
+            for number, page in enumerate(drawn)
+        ]
+    )
+    return tuple(text for page, text in layout.note_texts if page <= _PAGES_WITH_AN_AUTHORS_NOTE)
 
 
 _HEURISTIC: Final = CitationFieldSource.HEURISTIC

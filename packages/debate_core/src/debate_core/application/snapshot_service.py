@@ -50,7 +50,7 @@ from debate_core.application.errors import (
 )
 from debate_core.application.ports.persistence import SnapshotStore
 from debate_core.application.ports.providers import Clock, IdGenerator
-from debate_core.domain import AccessStatus, Citation, ProvenanceMode, SourceSnapshot
+from debate_core.domain import AccessStatus, Citation, LeftOut, ProvenanceMode, SourceSnapshot
 from debate_core.evidence.hashing import sha256_bytes, sha256_text
 from debate_core.evidence.normalization import (
     NORMALIZER_VERSION,
@@ -112,6 +112,7 @@ class SnapshotService:
         owner_id: str | None = None,
         organization_id: str | None = None,
         stated_citation: Citation | None = None,
+        left_out: tuple[LeftOut, ...] = (),
     ) -> SourceSnapshot:
         """Normalize, hash and store one retrieval, and return its snapshot record.
 
@@ -119,6 +120,7 @@ class SnapshotService:
         `extracted_text` is the extractor's output for them, which is normalized under the current
         normalizer version. `retrieved_at` must be timezone-aware and is recorded in UTC.
         `stated_citation` is the cite fields a user stated for text they supplied (`v1-e06-t12`).
+        `left_out` is the extractor's record of what `extracted_text` leaves out (`v1-e09-t53`).
         `canonical_url` is the canonical URL of the article, as the article records it, and
         `retrieved_url` the URL that answered the fetch, after redirects; None when nothing was
         fetched (`v1-e04-t10`).
@@ -165,6 +167,7 @@ class SnapshotService:
             content_type=content_type,
             byte_size=len(raw_bytes),
             stated_citation=stated_citation,
+            left_out=left_out,
             created_at=now,
             updated_at=now,
         )

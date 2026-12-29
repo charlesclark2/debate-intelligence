@@ -51,6 +51,8 @@ from debate_core.domain import (
     Citation,
     CitationField,
     CitationFieldSource,
+    LeftOut,
+    LeftOutKind,
     ProvenanceMode,
 )
 from debate_core.integrations import html_extractor, pdf_extractor
@@ -144,6 +146,8 @@ class ScriptedExtractor:
         self.extracted: list[str] = []
         self.newer_rules_add: str | None = None
         """A paragraph a newer version of the rules finds on every page; None before there is one."""
+        self.left_out: tuple[LeftOut, ...] = ()
+        """What the newer rules leave out of every page."""
         self.article_pdf: ArticlePdf | None = None
         """The PDF every page has of its article."""
 
@@ -170,6 +174,7 @@ class ScriptedExtractor:
                 quality=ExtractionQuality(
                     character_count=sum(map(len, paragraphs)), paragraph_count=len(paragraphs)
                 ),
+                left_out=self.left_out,
             )
         content = content.evolve(article_pdf=self.article_pdf)
         hints = self.hints.get(fetched.final_url)
@@ -641,12 +646,15 @@ def test_a_recent_page_is_extracted_again_from_its_stored_bytes_when_the_rules_a
     first = run(world.service.retrieve(ARTICLE_URL)).snapshot
     assert first is not None
     world.extractor.newer_rules_add = BOXED
+    world.extractor.left_out = (LeftOut(page_number=1, kind=LeftOutKind.FOOTNOTE, characters=41),)
     world.clock.advance(timedelta(hours=1))
 
     again = run(world.service.retrieve(ARTICLE_URL))
 
     assert world.fetcher.requested_urls == [ARTICLE_URL]
     assert (again.fetched, again.snapshot_reused) == (False, False)
+    assert again.snapshot is not None and again.snapshot.left_out == world.extractor.left_out
+    assert first.left_out == ()
     assert again.snapshot is not None
     assert again.snapshot.snapshot_id != first.snapshot_id
     assert again.snapshot.extractor_version == "fake-extractor/fake-2.0.0"

@@ -9,7 +9,7 @@ The layer holds data and invariants only. Persistence and provider access live b
 Nothing here imports an I/O library, an AWS SDK, a web framework or an HTTP client.
 """
 
-from debate_core.domain.article import Article, ArticleIdentifiers, SourceSnapshot
+from debate_core.domain.article import Article, ArticleIdentifiers, LeftOut, LeftOutKind, SourceSnapshot
 from debate_core.domain.base import (
     CROCKFORD_BASE32_ALPHABET,
     SHA256_HEX_PATTERN,
@@ -93,6 +93,8 @@ from debate_core.domain.style_profile import (
 
 __all__ = [
     "EmbeddingResponse",
+    "LeftOut",
+    "LeftOutKind",
     "ModelParams",
     "ModelPrompt",
     "ModelProvider",

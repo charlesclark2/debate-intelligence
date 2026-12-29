@@ -1282,5 +1282,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e40-t57-the-weekly-run-writes-the-position-summaries
+    - id: t58
+      kind: Task
+      name: 'The S3 clients of one command share one botocore loader, and so do the other moto tests'
+      description: >-
+        A command that builds several S3 clients reads AWS's service files once, and the moto
+        tests outside bucket_mode do too.
+      inputs:
+        specRef: plan_specs/v1/e40-cloud-caselist-run/t58-one-botocore-loader-for-commands-and-moto-tests.yaml
+        goalRef: v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests
+      dependsOn:
+      - t54
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests
 status:
   phase: Pending

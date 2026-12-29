@@ -111,7 +111,7 @@ spec:
       name: 'A test set of real finds says how well a sentence finds its articles'
       description: >-
         About 20 of the coach's sentences, with their search results saved and graded, give
-        today's search its first score on all three events.
+        today's search its first score on LD and Policy.
       inputs:
         specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t01-a-test-set-of-real-finds.yaml
         goalRef: v1-e43-t01-a-test-set-of-real-finds
@@ -337,5 +337,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e43-t11-the-sentence-is-read-into-its-parts
+    - id: t12
+      kind: Task
+      name: 'Why Semantic Scholar and Crossref fail over half their calls in a find is found and stopped'
+      description: >-
+        The proposal says from saved errors why two free sources fail in finds, and what is
+        built then stops it inside the time a search has.
+      inputs:
+        specRef: plan_specs/v1/e43-finds-measured-from-sentence-to-card/t12-two-sources-fail-over-half-their-calls-in-a-find.yaml
+        goalRef: v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find
+      dependsOn:
+      - ext-v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find
 status:
   phase: Pending

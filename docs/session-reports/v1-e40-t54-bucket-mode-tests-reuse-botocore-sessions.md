@@ -213,9 +213,18 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, complete. ac1 holds.
+
+* **What I read:** the whole change. Only the reading of botocore's shipped files is shared. Sessions, clients, credentials, profiles, endpoints and hooks stay each world's own. No test's objects, listings or assertions changed, and no product code did.
+* **What I measured:** on a Linux machine with four workers, once each way. Joined with dev at 7974c4e, all 361 tests passed in 186 seconds of wall time and 616 of CPU. Dev at f7016e6 without the change took 292 and 1,033 for its 359. That is 36% less wall time and 40% less CPU, a smaller gain than on the Mac but a clear one, so the saving in CI may come out below the report's estimate.
+* **Faults planted:** three, and all were caught: sessions that change the shared search path, nothing shared, and one session shared by profile.
+* **"Page less" was rightly left out:** version listings cost too little to matter. The rest of the suite is left to the pull request's CI, which must be green before the merge.
+
+**Answer.** (a): leave moto's reload alone. Three seconds are not worth a patch of a private name.
+
+**Follow-ups.** The loader for real commands, and for the other moto tests, may be filed as one P3 task. Working agreement 10's note on this folder is reworded in a PM batch.

@@ -151,9 +151,23 @@ Three shapes still leave a different metadata name verified, as they did before 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete.
+
+* **What I checked:** I read the changed rules against the rulings, and ran the tests of `debate_core`, the command line, the evals, the specs and the docs on this branch joined with today's dev: 24,908 passed and 4 failed. Three of the four fail in my container on dev too. The fourth, a control-C test of `v1-e32-t72`'s copy command, failed once under load and then passed three times alone; this task doesn't touch it. I also ran 45 bylines on made-up pages, on dev and on this branch. The authors of 11 changed, and none of those is now verified and wrong.
+* **Planted faults:** nine, and the tests caught eight. The ninth, an unclear mark that counts wherever it stands on the page, only takes a mark off a right author. The follow-up adds its test.
+* **The red tests with no commit of their own:** accepted, because the report says so. The same shapes go wrong on dev in my own run.
+* **What the rules cost:** accepted. "Mary LouAnn Quell" and a role under the day are left unconfirmed, which is the safe side.
+
+**The three bylines it leaves open**
+
+1. **They are not new.** All three act on dev as they do here.
+2. **A different name stays confirmed only when two things meet:** the page's data names somebody else, and the byline has one of these shapes. In `v1-e09-t72`'s and `v1-e09-t87`'s reports the data named another person on two stored dev pages and on `pf-024`, of about 250 pages, and all three are shown unconfirmed today. Nobody has counted the pages with these shapes, so I can only estimate: fewer than one page in a few hundred.
+3. **A second fault in the same shape, found in this review:** when an element is marked as the author's and the data names nobody, "By Mara Quell Staff Writer" is confirmed as "Mara Quell Staff Writer". "Contributor", a weekday and the site's name act the same. The person is right, but the name has other words on it. Dev does this too.
+4. **Ruling:** a follow-up task closes these, first in line for a free slot. It counts the stored pages with each shape first. The first debaters and the dev deploy don't wait for it.
+
+**Before the merge:** CI must be green. It runs the 12 slow tests that the time limit cut off, and `tests/smoke`.

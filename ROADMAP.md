@@ -65,11 +65,11 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 116 | 95 | 434 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 95 | 69 | 469 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 98 | 70 | 487 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 103 | 67 | 212 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 34 | 12 | 196 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 35 | 12 | 202 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 11 | 0 | 66 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
@@ -681,8 +681,11 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A byline run together with the next words, or a label that looks like a name, never leaves a wrong value verified](plan_specs/v1/e09-v1-quality-pilot/t91-a-run-together-byline-or-label-verifies-nothing-wrong.yaml) `v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong` | Succeeded | 1 | 6.0 |
 | [A byline with a role, a day or the site's name after the name is read as its writer, and never as a longer name](plan_specs/v1/e09-v1-quality-pilot/t92-words-after-the-name-in-a-byline-are-never-part-of-it.yaml) `v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it` | Succeeded | 1 | 6.0 |
 | [An article whose words run together is read with its spaces, or is refused with a reason](plan_specs/v1/e09-v1-quality-pilot/t93-an-article-whose-words-run-together-is-read-with-its-spaces.yaml) `v1-e09-t93-an-article-whose-words-run-together-is-read-with-its-spaces` | Pending | 1 | 6.0 |
-| [A byline that names only a place or a subject and a role credits nobody, and hides no real writer](plan_specs/v1/e09-v1-quality-pilot/t94-a-place-or-a-subject-before-a-role-is-never-an-author.yaml) `v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author` | InProgress | 1 | 6.0 |
+| [A byline that names only a place or a subject and a role credits nobody, and hides no real writer](plan_specs/v1/e09-v1-quality-pilot/t94-a-place-or-a-subject-before-a-role-is-never-an-author.yaml) `v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author` | Succeeded | 1 | 6.0 |
 | [A word that a PDF breaks at the end of a line is read whole](plan_specs/v1/e09-v1-quality-pilot/t95-a-word-broken-at-a-lines-end-is-read-whole.yaml) `v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole` | Pending | 1 | 6.0 |
+| [A cut says when numbered notes came off only one page of its PDF](plan_specs/v1/e09-v1-quality-pilot/t96-a-cut-says-when-notes-came-off-only-one-page.yaml) `v1-e09-t96-a-cut-says-when-notes-came-off-only-one-page` | Pending | 1 | 6.0 |
+| [An outlet comes off a writer's name in a page's metadata](plan_specs/v1/e09-v1-quality-pilot/t97-an-outlet-comes-off-a-name-in-the-metadata.yaml) `v1-e09-t97-an-outlet-comes-off-a-name-in-the-metadata` | Pending | 1 | 6.0 |
+| [A word that a PDF breaks across two paragraphs is read whole](plan_specs/v1/e09-v1-quality-pilot/t98-a-word-broken-across-two-paragraphs-is-read-whole.yaml) `v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole` | Pending | 1 | 6.0 |
 
 
 ### v1.6 — Public team website
@@ -936,7 +939,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [A student's card says when every word of it is underlined](plan_specs/v1/e42-student-web-card-cutting/t15-a-students-card-says-when-every-word-is-underlined.yaml) `v1-e42-t15-a-students-card-says-when-every-word-is-underlined` | Succeeded | 2 | 3.0 |
 | [The cut worker signs in to Anthropic from AWS with a short-lived token, so no key is stored](plan_specs/v1/e42-student-web-card-cutting/t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key.yaml) `v1-e42-t16-the-cut-worker-signs-in-to-anthropic-with-no-stored-key` | Pending | 1 | 6.0 |
 | [Cuts with a card type and cuts without one can each have their own models and settings in prod](plan_specs/v1/e42-student-web-card-cutting/t17-typed-and-untyped-cuts-hold-their-routes-apart.yaml) `v1-e42-t17-typed-and-untyped-cuts-hold-their-routes-apart` | Blocked | 1 | 6.0 |
-| [The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money](plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml) `v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit` | Pending | 2 | 6.0 |
+| [The coach can choose to go past the coach's own daily and hourly cutting limits, and never past the site's money](plan_specs/v1/e42-student-web-card-cutting/t18-the-coach-may-go-past-the-coachs-own-daily-limit.yaml) `v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit` | InProgress | 2 | 6.0 |
 | [When a passage held up and only its cite could not be confirmed, the web says so](plan_specs/v1/e42-student-web-card-cutting/t19-the-web-says-when-only-the-cite-could-not-be-confirmed.yaml) `v1-e42-t19-the-web-says-when-only-the-cite-could-not-be-confirmed` | InProgress | 2 | 6.0 |
 | [Ten cuts asked for at once are tried with no paid call, and the limits are weighed](plan_specs/v1/e42-student-web-card-cutting/t20-ten-cuts-at-once-are-tried-with-no-paid-call.yaml) `v1-e42-t20-ten-cuts-at-once-are-tried-with-no-paid-call` | Pending | 2 | 6.0 |
 | [A student can ask for a card's passage or underlining to be tried again, after a second model has reviewed the card](plan_specs/v1/e42-student-web-card-cutting/t21-a-student-can-ask-for-a-cards-passage-or-underlining-again.yaml) `v1-e42-t21-a-student-can-ask-for-a-cards-passage-or-underlining-again` | Pending | 3 | 6.0 |
@@ -953,6 +956,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [A debater is asked now and then how well the site works for them](plan_specs/v1/e42-student-web-card-cutting/t32-a-debater-is-asked-to-review-the-site.yaml) `v1-e42-t32-a-debater-is-asked-to-review-the-site` | Pending | 1 | 6.0 |
 | [The web reads an arXiv paper's abstract page, as the command line does](plan_specs/v1/e42-student-web-card-cutting/t33-the-web-reads-an-arxiv-papers-abstract-page.yaml) `v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page` | InProgress | 2 | 6.0 |
 | [A cut from a sentence goes on to the next article when one is too long for its limit](plan_specs/v1/e42-student-web-card-cutting/t34-a-sentences-cut-tries-the-next-article-after-one-too-long.yaml) `v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long` | Pending | 1 | 6.0 |
+| [The coach reads messages written for the coach, not for a student](plan_specs/v1/e42-student-web-card-cutting/t35-the-coach-reads-messages-written-for-the-coach.yaml) `v1-e42-t35-the-coach-reads-messages-written-for-the-coach` | Pending | 1 | 6.0 |
 
 
 ### v1.10 — Finds measured from sentence to card

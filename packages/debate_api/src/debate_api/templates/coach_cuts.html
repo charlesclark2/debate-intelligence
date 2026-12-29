@@ -4,19 +4,15 @@
 <link rel="stylesheet" href="{{ cut_css }}">{% endblock %}
 {% block main %}
 <nav class="back-link" aria-label="Back"><a href="/coach">Back to Coach</a></nav>
-<h1>What debaters cut</h1>
-<p>Every debater's cuts from the last 90 days, newest first. The site records each time a coach opens this list or a cut.</p>
-{% if cuts %}<ul class="result-list">
-{% for cut, state, asked, cite_gap in cuts %}<li class="result">
-<p><a href="/coach/cuts/{{ cut.job_id }}">{{ cut.sentence }}</a></p>
-<p class="help">{{ cut.student or "Username not recorded" }}. Asked for {{ asked }}. {{ state }}.</p>
-{% if cut.link %}<p class="help cut-link">Link given: {{ cut.link }}</p>
-{% endif %}{% if cut.is_joined %}<p class="cut-mark">Joined card: the student can't copy or download it.</p>
-{% endif %}{% for said in cite_gap %}<p class="cut-mark">{{ said }}</p>
-{% endfor %}{% if cut.is_removed %}<p class="cut-mark">Removed from the student's list.</p>
-{% endif %}</li>
-{% endfor %}</ul>
-{% else %}<p>No cuts to show.</p>
-{% endif %}{% if older %}<p><a href="/coach/cuts?before={{ older.isoformat() }}">Older cuts</a></p>
+<h1 id="what-debaters-cut">What debaters cut</h1>
+{% if debaters %}<p>Every debater with a cut from the last 90 days. A debater who has never cut a card isn't listed. The site records each time a coach opens this page, a debater's cuts or a single cut.</p>
+<table class="debaters" aria-labelledby="what-debaters-cut">
+<thead><tr><th scope="col">Debater</th><th scope="col">Cuts in the last 30 days</th><th scope="col">Counted toward the daily limit</th><th scope="col">Cost in the last 30 days</th><th scope="col">Last cut</th></tr></thead>
+<tbody>
+{% for debater, cost, last_cut in debaters %}<tr><th scope="row"><a href="/coach/debaters/{{ debater.account }}">{{ debater.username or "Username not recorded" }}</a></th><td>{{ debater.cuts }}</td><td>{{ debater.counted }}</td><td>{{ cost }}</td><td>{{ last_cut }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<p>Two kinds of cut don't count toward the daily limit, but their cost does: a card that joins two distant parts of an article, and a cut that its $0.75 limit stopped before a card was finished. A cut that failed before it cost anything doesn't count either. A cut that is still running, or whose cost isn't known, counts as $0.75. Cuts a debater removed from their own list are included.</p>
+{% else %}<p>No debater has cut a card in the last 90 days.</p>
 {% endif %}
 {% endblock %}

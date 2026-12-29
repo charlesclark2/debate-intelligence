@@ -28,6 +28,11 @@ mark and no form. The list says how the cite stands, and "you added part of the 
 was typed in (`v1-e42-t05`, the coach's words of the same day). The value the site could not confirm is on no
 page, and no page says there was one.
 
+Once a limit of the coach's own is reached (`v1-e42-t18`), the coach's form stays where the environment
+allows one more cut: it says which limit, what the day's cuts came to, and has a box to tick for that one
+cut. The box is in the form before that too, hidden and disabled, so that a refusal can show it with nothing
+typed lost (`cut.js`). A student's page has none of it, and no dollar figure.
+
 Both pages say that the coach can see the cut, the form above itself every time (`v1-e42-t23`, the coach's
 words of 2026-12-27). To a coach they say instead that the site shows these cuts only to them (`v1-e42-t26`),
 by the session's role. What the coach sees of a student's is :mod:`debate_api.coach_cut_pages`'s.
@@ -70,6 +75,7 @@ from debate_core.application.cut_jobs.page_words import (
     kept_back_words,
     long_card_words,
     missing_text_words,
+    own_limits_words,
     progress_words,
     short_text_words,
     what_removing_leaves,
@@ -134,7 +140,7 @@ def cut_form(request: Request) -> HTMLResponse:
     cutting = open_cutting(request)
     try:
         choices = cutting.choices()
-        desk = cutting.jobs.desk(subject=session.subject)
+        desk = cutting.jobs.desk(subject=session.subject, role=session.role)
     except StoreError:
         return _unreachable(request, _UNREACHABLE)
     return pilot_state(request).renderer.render(
@@ -144,6 +150,8 @@ def cut_form(request: Request) -> HTMLResponse:
         closed=_why_closed(desk, pilot_state(request).services.clock()),
         running=f"/cut/{desk.running.job_id}" if desk.running else None,
         cuts_left=desk.cuts_left,
+        may_go_past=desk.own_limits is not None,
+        past_limit=own_limits_words(desk.own_limits) if desk.own_limits and desk.own_limits.reached else None,
         token=secrets.token_urlsafe(24),
         topics=choices.topics,
         card_types=[
@@ -253,7 +261,7 @@ def _why_closed(desk: CutDesk, now: datetime) -> str | None:
         return refusal_message(CutRefusal.TURNED_OFF, now)
     if desk.running is not None:
         return "You have a cut running. Wait for it to finish before you start another."
-    if desk.cuts_left == 0:
+    if desk.cuts_left == 0 and desk.own_limits is None:
         return refusal_message(CutRefusal.ACCOUNT_DAY, now)
     return None
 

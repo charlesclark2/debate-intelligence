@@ -63,7 +63,18 @@ textarea { width: 100%; }
 
 .cut-link { overflow-wrap: anywhere; }
 
+/* The debaters (v1-e42-t28). The table fits a phone: its headings wrap, and a long username breaks. */
+.debaters { width: 100%; margin: 0.75rem 0 1.25rem; border-spacing: 0; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+
+.debaters th, .debaters td { padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+
+.debaters thead th { background: var(--tint); color: var(--navy); font-size: 0.8125rem; vertical-align: bottom; }
+
+.debaters tbody th { min-width: 6.5rem; overflow-wrap: anywhere; }
+
 @media (min-width: 48rem) {
+  .debaters th, .debaters td { padding: 0.5rem 0.75rem; }
+
   .cut-types { grid-template-columns: 1fr 1fr; }
 
   .cut-types > .help { grid-column: 1 / -1; }

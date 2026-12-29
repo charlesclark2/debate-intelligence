@@ -821,14 +821,20 @@ class CoachsWindow:
         return self._window.page
 
     def _line_of(self, cut: StudentCut) -> Locator:
-        """The cut's line in What debaters cut, with that page loaded again."""
+        """The cut's line on its debater's page, reached again from What debaters cut (`v1-e42-t28`)."""
         page = self.page
         page.bring_to_front()
         page.goto(f"{self._origin}/coach/cuts")
-        return page.locator("main li.result").filter(has=page.locator(f'a[href="{cut.coachs_path}"]'))
+        line = page.locator("main li.result").filter(has=page.locator(f'a[href="{cut.coachs_path}"]'))
+        links = page.locator('main a[href^="/coach/debaters/"]')
+        for debater in links.evaluate_all("(all) => all.map((one) => one.getAttribute('href'))"):
+            page.goto(f"{self._origin}{debater}")
+            if line.count():
+                break
+        return line
 
     def marks_of(self, cut: StudentCut) -> list[str]:
-        """What the list says of `cut` that calls for a coach's eye."""
+        """What its debater's page says of `cut` that calls for a coach's eye."""
         return [_one_line(said) for said in self._line_of(cut).locator(".cut-mark").all_text_contents()]
 
     def open(self, cut: StudentCut) -> bool:

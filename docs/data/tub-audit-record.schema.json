@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Student search pilot audit record",
-  "description": "One event in debate-<env>-tub-audit (ADR-0019 (e) 3; data-use policy E39 gate item 4). The format version, the time, the action, the actor's role and pool subject, and the account it changed, the cards it reached, a count, or the kind of landscape page shown with its bundle's caselist and snapshot (v1-e39-t17), or a cut job's id, input kind, outcome and cost (v1-e42-t02), or, for a coach who opened students' cuts, the opened job's id (v1-e42-t23). Nothing else: additionalProperties is false, so a query, URL, token, name, team code, school, sentence, link, evidence text or IP address has no field to go in. Held to debate_core.application.tub.audit by packages/debate_api/tests/test_audit_record_schema.py.",
+  "description": "One event in debate-<env>-tub-audit (ADR-0019 (e) 3; data-use policy E39 gate item 4). The format version, the time, the action, the actor's role and pool subject, and the account it changed, the cards it reached, a count, or the kind of landscape page shown with its bundle's caselist and snapshot (v1-e39-t17), or a cut job's id, input kind, outcome and cost (v1-e42-t02), or, for a coach who opened students' cuts, the opened job's id (v1-e42-t23) or the opaque id of the one student whose cuts were listed (v1-e42-t28). Nothing else: additionalProperties is false, so a query, URL, token, name, team code, school, sentence, link, evidence text or IP address has no field to go in. Held to debate_core.application.tub.audit by packages/debate_api/tests/test_audit_record_schema.py.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -47,7 +47,8 @@
         "cut-copied",
         "cut-downloaded",
         "student-cuts-listed",
-        "student-cut-viewed"
+        "student-cut-viewed",
+        "one-students-cuts-listed"
       ]
     },
     "actor_role": {
@@ -64,7 +65,7 @@
     "account_subject": {
       "type": "string",
       "pattern": "^[0-9A-Za-z-]{1,128}$",
-      "description": "The account an account change changed."
+      "description": "The account an account change changed, or the student whose cuts a coach listed."
     },
     "count": {
       "type": "integer",
@@ -128,9 +129,30 @@
     "cut_cost_unknown": {
       "const": true,
       "description": "The finished cut's cost could not be known. Never written with a cost."
+    },
+    "cut_past_limit": {
+      "const": true,
+      "description": "A coach chose this cut past their own daily or hourly limit. Absent from any other request."
     }
   },
   "allOf": [
+    {
+      "if": {
+        "required": [
+          "cut_past_limit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "action": {
+            "const": "cut-requested"
+          },
+          "actor_role": {
+            "const": "coach"
+          }
+        }
+      }
+    },
     {
       "if": {
         "properties": {
@@ -438,7 +460,8 @@
           "action": {
             "enum": [
               "student-cuts-listed",
-              "student-cut-viewed"
+              "student-cut-viewed",
+              "one-students-cuts-listed"
             ]
           }
         }
@@ -463,13 +486,27 @@
               "required": [
                 "cards"
               ]
-            },
-            {
-              "required": [
-                "account_subject"
-              ]
             }
           ]
+        },
+        "if": {
+          "properties": {
+            "action": {
+              "const": "one-students-cuts-listed"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "account_subject"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "account_subject"
+            ]
+          }
         }
       }
     },

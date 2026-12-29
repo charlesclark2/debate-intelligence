@@ -82,6 +82,10 @@ spec:
     report lists each one it changes. **3. A note's whole text in the sentence:** the number and
     the text both stay. No text inside a card is left out, and here the page shows the reader that
     text. The cards with one stay named on the coach's list.
+    (PM ruling 2026-12-29, from the review of the first part.) **The list script names those
+    cards itself.** `scripts/list_cards_missing_text.py` finds each dev card that has a note's
+    whole text inside a sentence and lists it under a heading of its own. In the first part, two
+    were added by hand, so writing the list again leaves them out.
   priority: 2
   constraints:
     packages:

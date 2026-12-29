@@ -97,6 +97,7 @@ ACTIONS: Final = (
     "cut-downloaded",
     "student-cuts-listed",
     "student-cut-viewed",
+    "one-students-cuts-listed",
 )
 FIELDS: Final = {
     "format_version",
@@ -115,6 +116,7 @@ FIELDS: Final = {
     "cut_outcome",
     "cut_cost_microusd",
     "cut_cost_unknown",
+    "cut_past_limit",
 }
 
 # What the event around a record held, every one of which a record must never hold.
@@ -385,7 +387,9 @@ def cut_job_records(sink: Sink) -> None:
     assert copied is not None and copied.text == CARD_TEXT
     assert service.document(job_id, subject=SUBJECT, role=Role.STUDENT) == CARD_TEXT.encode()
     students = StudentCuts(jobs=jobs, results=results, audit=sink, clock=lambda: NOW)
-    assert len(students.page(subject=COACH_SUBJECT, role=Role.COACH).cuts) == 2
+    (debater,) = students.debaters(subject=COACH_SUBJECT, role=Role.COACH)
+    page = students.page(debater.account, subject=COACH_SUBJECT, role=Role.COACH)
+    assert debater.username == USERNAME and page is not None and len(page.cuts) == 2
     opened = students.cut(job_id, subject=COACH_SUBJECT, role=Role.COACH)
     assert opened is not None and (opened.student, opened.sentence) == (USERNAME, CARD_TEXT)
 
@@ -407,6 +411,11 @@ OPENED: Final[dict[str, Any]] = {
     "actor_role": Role.COACH,
     "cut_job": "0" * 32,
 }
+LISTED: Final[dict[str, Any]] = {
+    "action": AuditAction.ONE_STUDENTS_CUTS_LISTED,
+    "actor_role": Role.COACH,
+    "account_subject": SUBJECT,
+}
 
 
 def test_audit_every_action_has_a_record() -> None:
@@ -426,7 +435,7 @@ def test_audit_every_actions_record_meets_the_schema_and_holds_no_forbidden_valu
 
 
 def test_audit_the_access_records_carry_exactly_their_fields() -> None:
-    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-11:]}
+    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-12:]}
 
     common = {"format_version", "time", "action", "actor_role", "actor_subject"}
     assert shapes == {
@@ -442,9 +451,23 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
         ),
         "student-cuts-listed": common,
         "student-cut-viewed": common | {"cut_job"},
+        "one-students-cuts-listed": common | {"account_subject"},
     }
     assert json.loads(EVERY_ACTION["landscape-viewed"].to_json())["page"] == "school"
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)
+
+
+def test_audit_a_coachs_cut_job_past_the_limit_says_so_and_any_other_says_nothing() -> None:
+    """`v1-e42-t18`: so a record from before it reads as within the limit."""
+    past = AuditRecord(
+        time=NOW, actor_role=Role.COACH, actor_subject=COACH_SUBJECT, **{**CUT, "cut_past_limit": True}
+    )
+
+    written = json.loads(past.to_json())
+
+    audit_record_validator().validate(written)
+    assert written["cut_past_limit"] is True
+    assert "cut_past_limit" not in json.loads(EVERY_ACTION["cut-requested"].to_json())
 
 
 def test_audit_a_cut_job_of_unknown_cost_says_so_and_gives_no_number() -> None:
@@ -506,6 +529,7 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         pytest.param("cut-requested", {"cut_input": URL}, id="a cut's input given whole"),
         pytest.param("cut-requested", {"cut_outcome": "DONE"}, id="a cut finished before it started"),
         pytest.param("cut-requested", {"cut_cost_unknown": True}, id="a cut costed before it started"),
+        pytest.param("cut-requested", {"cut_past_limit": True}, id="a student's cut past the limit"),
         pytest.param("cut-requested", {"cards": [CARDS[0]]}, id="a cut naming a card of the store"),
         pytest.param("cut-finished", {"cut_outcome": f"No card for {CARD_TEXT}"}, id="an outcome in words"),
         pytest.param("cut-finished", {"cut_cost_unknown": True}, id="a cost both known and unknown"),
@@ -516,6 +540,12 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         pytest.param("student-cuts-listed", {"cut_job": "0" * 32}, id="a list of cuts naming one"),
         pytest.param("student-cuts-listed", {"count": 3}, id="a list of cuts with a count"),
         pytest.param("student-cuts-listed", {"actor_role": "student"}, id="a student listing cuts"),
+        pytest.param("student-cuts-listed", {"account_subject": SUBJECT}, id="a list naming one student"),
+        pytest.param(
+            "one-students-cuts-listed", {"account_subject": USERNAME}, id="one student's list by username"
+        ),
+        pytest.param("one-students-cuts-listed", {"cut_job": "0" * 32}, id="one student's list naming a cut"),
+        pytest.param("one-students-cuts-listed", {"actor_role": "student"}, id="a student listing another's"),
         pytest.param("student-cut-viewed", {"actor_role": "student"}, id="a student opening one"),
         pytest.param("student-cut-viewed", {"account_subject": SUBJECT}, id="a view naming the student"),
         pytest.param("student-cut-viewed", {"cut_input": "link"}, id="a view saying what was asked"),
@@ -578,6 +608,10 @@ def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[st
         pytest.param({**CUT, "cut_outcome": "DONE"}, id="a cut finished before it started"),
         pytest.param({**CUT, "cut_cost_unknown": True}, id="a cut costed before it started"),
         pytest.param({**CUT, "count": 1}, id="a cut with a count"),
+        pytest.param({**CUT, "cut_past_limit": True}, id="a student's cut past the limit"),
+        pytest.param(
+            {**FINISHED, "actor_role": Role.COACH, "cut_past_limit": True}, id="a finished cut past the limit"
+        ),
         pytest.param({**FINISHED, "cut_outcome": None}, id="a finished cut with no outcome"),
         pytest.param({**FINISHED, "cut_outcome": CARD_TEXT}, id="an outcome in words"),
         pytest.param({**FINISHED, "cut_cost_microusd": None}, id="an unknown cost not said to be"),
@@ -593,6 +627,10 @@ def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[st
         pytest.param({**OPENED, "cut_input": "link"}, id="a cut opened and what was asked"),
         pytest.param({**OPENED, "account_subject": SUBJECT}, id="a cut opened and whose it is"),
         pytest.param({**OPENED, "action": AuditAction.STUDENT_CUTS_LISTED}, id="a list naming a cut"),
+        pytest.param({**LISTED, "account_subject": None}, id="one student's list naming nobody"),
+        pytest.param({**LISTED, "account_subject": USERNAME}, id="one student's list by username"),
+        pytest.param({**LISTED, "cut_job": "0" * 32}, id="one student's list naming a cut"),
+        pytest.param({**LISTED, "action": AuditAction.STUDENT_CUTS_LISTED}, id="a list naming one student"),
     ],
 )
 def test_audit_record_refuses_to_be_built_out_of_shape(fields: dict[str, Any]) -> None:

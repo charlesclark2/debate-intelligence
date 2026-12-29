@@ -149,7 +149,9 @@ class World:
 
     def coach_sees(self) -> list[str]:
         cuts = StudentCuts(jobs=self.jobs, results=self.results, audit=Audit(), clock=lambda: self.now)
-        return [cut.job_id for cut in cuts.page(subject="the-coach", role=Role.COACH).cuts]
+        debaters = cuts.debaters(subject="the-coach", role=Role.COACH)
+        pages = [cuts.page(one.account, subject="the-coach", role=Role.COACH) for one in debaters]
+        return [cut.job_id for page in pages if page for cut in page.cuts]
 
     def asks_for_a_cut(self) -> CutCreation:
         return self.jobs.create(a_cut_job("d" * 32, created_at=self.now), caps=ROOMY_CAPS)
@@ -169,7 +171,7 @@ def test_removing_an_account_deletes_its_cuts_first_and_keeps_the_spend_and_ever
     """Also one its student took off their list, and from the coach's pages too (`v1-e42-t23`)."""
     world.jobs.take_off_the_list(SECOND, at=world.now)
     world.now += timedelta(days=60)
-    assert world.coach_sees() == [OTHERS, SECOND, FIRST]
+    assert world.coach_sees() == [SECOND, FIRST, OTHERS]
 
     world.remove()
 

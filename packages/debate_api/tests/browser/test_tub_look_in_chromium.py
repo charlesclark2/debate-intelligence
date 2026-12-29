@@ -22,8 +22,10 @@ from playwright.sync_api import Browser, Page, Playwright, expect, sync_playwrig
 from debate_api.cookies import ENROLMENT_COOKIE
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.model_company import ModelCompany
+from debate_core.application.ports.cut_jobs import CutCreation
 from debate_core.evidence.card_types import CardType
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
+from debate_core.testing.contracts.cut_job_store import ROOMY_CAPS, a_cut_job
 
 from ..test_cut_job_routes import TOPICS, OpenCutting
 from ..test_cut_page import card_of, finished
@@ -261,9 +263,20 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         cutting.jobs.jobs[job_id] = replace(
             cutting.jobs.jobs[job_id], link=long_link, removed_at=world.clock()
         )
+        named = a_cut_job("e" * 32, owner="subject-9", username="w" * 60, created_at=world.clock())
+        assert cutting.jobs.create(named, caps=ROOMY_CAPS) == CutCreation()
         look("/coach/cuts")
-        assert page.locator(".cut-mark").count() == 2
-        look(f"/coach/cuts/{job_id}")
+        assert page.locator(".debaters tbody tr").count() == 2
+        # From the landing page down to the cut and back up, by keyboard alone (v1-e42-t28).
+        look("/coach")
+        theirs = f"/coach/debaters/{cutting.jobs.jobs[job_id].owner}"
+        for path in ("/coach/cuts", theirs, f"/coach/cuts/{job_id}", theirs, "/coach/cuts", "/coach"):
+            pilot.tab_to(f'main a[href="{path}"]')
+            page.keyboard.press("Enter")
+            page.wait_for_url(pilot.origin + path)
+            pilot.check_page()
+            if path == theirs:
+                assert page.locator(".cut-mark").count() == 2
 
         pilot.context.clear_cookies()
         look("/signed-out")

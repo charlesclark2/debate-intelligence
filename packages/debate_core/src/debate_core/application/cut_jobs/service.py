@@ -8,6 +8,13 @@ month (:mod:`~debate_core.application.cut_jobs.spending`). Then the `cut-request
 the worker, with the job's id alone. A cut that cannot be audited is not started, as a card that cannot
 be is not sent.
 
+**One more cut past the coach's own limits** (`v1-e42-t18`, the coach's request of 2026-12-26). Where the
+environment's caps allow it, the coach may choose it for one submission: past the hour's submissions, the
+account's cuts a day and its dollars a day, and past nothing else. `role` is the signed-in session's. The same
+choice from anyone else, or anywhere else, is refused before anything is read or counted, as a form with a
+field no page sends is. The job, its `cut-requested` record and the tallies say so, and only when a limit was
+in fact reached.
+
 **Reading and removing** (`v1-e42-t04`, `v1-e42-t23`). :meth:`CutJobService.view`,
 :meth:`~CutJobService.document`, :meth:`~CutJobService.remove` and each line of :meth:`~CutJobService.desk` go
 through one check of whose job it is and whether it is still theirs to open. Someone else's job, one older
@@ -69,7 +76,16 @@ from debate_core.application.cut_jobs.record import (
     standing_for_its_student,
 )
 from debate_core.application.cut_jobs.result import card_of
-from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, job_day, refusal_message
+from debate_core.application.cut_jobs.spending import (
+    SUBMISSIONS_AN_HOUR,
+    CutCaps,
+    CutRefusal,
+    OwnLimit,
+    OwnLimits,
+    Tally,
+    job_day,
+    refusal_message,
+)
 from debate_core.application.errors import DomainError, StoreError, StoreUnavailable
 from debate_core.application.ports.cut_jobs import (
     CutWorkerNotStarted,
@@ -103,6 +119,9 @@ logger = logging.getLogger(__name__)
 
 _MAX_TOPIC_CHARACTERS = 80
 
+_OWN_LIMITS = frozenset({CutRefusal.TOO_MANY_THIS_HOUR, CutRefusal.ACCOUNT_DAY})
+"""The refusals that are of the account's own limits."""
+
 
 class CutNotStarted(DomainError):
     """A cut that was asked for and could not be started; no model call was made."""
@@ -114,10 +133,18 @@ class CutNotStarted(DomainError):
 class CutRefused(DomainError):
     """A well-formed request no job was made from: a cap, a limit or the coach's switch."""
 
-    def __init__(self, refusal: CutRefusal, now: datetime) -> None:
+    def __init__(
+        self,
+        refusal: CutRefusal,
+        now: datetime,
+        role: Role = Role.STUDENT,
+        own_limits: OwnLimits | None = None,
+    ) -> None:
         self.refusal = refusal
-        self.message = refusal_message(refusal, now)
-        """What the student is told."""
+        self.message = refusal_message(refusal, now, role)
+        """What the account is told."""
+        self.own_limits = own_limits
+        """Of a limit the account may choose to go past, how it stands (`v1-e42-t18`); None for any other."""
         super().__init__(f"no cut was started: {refusal.value}")
 
 
@@ -153,6 +180,8 @@ class CutRequest:
     topic_id: str = field(repr=False)
     link: str | None = field(default=None, repr=False)
     card_type: str | None = field(default=None, repr=False)
+    past_limit: bool = False
+    """The choice to go past the account's own limits with this one cut (`v1-e42-t18`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +240,8 @@ class CutDesk:
     cuts_left: int
     recent: tuple[DeskCut, ...]
     """The student's own jobs of the last seven days that they have not removed, newest first."""
+    own_limits: OwnLimits | None = None
+    """How the account stands against its own limits, where it may go past them; None where it may not."""
 
     @property
     def running(self) -> DeskCut | None:
@@ -248,6 +279,8 @@ class CutJobService:
         Raises, before anything is reserved, :class:`InvalidCutRequest` or :class:`CutRefused`, and
         :class:`CutNotStarted` when the job was made and certainly not started.
         """
+        if request.past_limit and not self._caps.may_go_past(role):
+            raise InvalidCutRequest(RELOAD_THE_PAGE)
         job_id = job_id_for(subject, request.submission_token)
         now = self._clock()
         written = self._jobs.read(job_id)
@@ -263,8 +296,9 @@ class CutJobService:
         topic = _checked_topic(request.topic_id)
         choices = self._choices()
         card_type = _card_type(request.card_type, choices.card_types)
-        if not self._jobs.count_submission(subject, now):
-            raise CutRefused(CutRefusal.TOO_MANY_THIS_HOUR, now)
+        within_the_hour = self._jobs.count_submission(subject, now, past_limit=request.past_limit)
+        if not within_the_hour and not request.past_limit:
+            raise self._refused(CutRefusal.TOO_MANY_THIS_HOUR, subject, role, now)
         job = CutJob(
             job_id=job_id,
             owner=subject,
@@ -277,6 +311,9 @@ class CutJobService:
             sent_to=choices.sent_to,
             username=username,
         )
+        if request.past_limit:
+            today = self._jobs.account_day(subject, job_day(now))
+            job = replace(job, past_limit=not within_the_hour or bool(self._caps.day_limits_reached(today)))
         if self._reserved(job):
             self._start(job)
         return job_id
@@ -299,9 +336,10 @@ class CutJobService:
             return replace(view, state=CutState.FAILED, failure=CutFailure.RESULT_MISSING, kept_back=None)
         return replace(view, card=card)
 
-    def desk(self, *, subject: str) -> CutDesk:
+    def desk(self, *, subject: str, role: Role = Role.STUDENT) -> CutDesk:
         """What `subject` can do now, and the jobs that are still on their list. Opens no result."""
         now = self._clock()
+        today = self._jobs.account_day(subject, job_day(now))
         jobs = [
             self._owned(job_id, subject)
             for job_id in self._jobs.jobs_of(subject, since=now - STUDENT_LIFETIME)
@@ -320,8 +358,9 @@ class CutJobService:
         ]
         return CutDesk(
             is_on=self._jobs.is_on(),
-            cuts_left=self._caps.cuts_left(self._jobs.account_day(subject, job_day(now))),
+            cuts_left=self._caps.cuts_left(today),
             recent=tuple(sorted(recent, key=lambda cut: cut.created_at, reverse=True)),
+            own_limits=self._own_limits(subject, role, now, today),
         )
 
     def copy(self, job_id: str, *, subject: str, role: Role) -> FinishedCard | None:
@@ -417,8 +456,24 @@ class CutJobService:
             made = self._jobs.create(job, caps=self._caps, instead_of=made.running_job)
         if made.refusal is not None:
             logger.info("a cut was refused: %s", made.refusal.value)
-            raise CutRefused(made.refusal, job.created_at)
+            raise self._refused(made.refusal, job.owner, job.owner_role, job.created_at)
         return not made.already_there
+
+    def _refused(self, refusal: CutRefusal, subject: str, role: Role, now: datetime) -> CutRefused:
+        """`refusal`, with how the account stands when it is of a limit the account may go past."""
+        own = None
+        if refusal in _OWN_LIMITS and self._caps.may_go_past(role):
+            own = self._own_limits(subject, role, now, self._jobs.account_day(subject, job_day(now)))
+        return CutRefused(refusal, now, role, own)
+
+    def _own_limits(self, subject: str, role: Role, now: datetime, today: Tally) -> OwnLimits | None:
+        """How the account stands against its own limits; None for one that may not go past them."""
+        if not self._caps.may_go_past(role):
+            return None
+        reached = self._caps.day_limits_reached(today)
+        if self._jobs.submissions_in_hour(subject, now) >= SUBMISSIONS_AN_HOUR:
+            reached += (OwnLimit.REQUESTS_AN_HOUR,)
+        return OwnLimits(reached, today, self._caps)
 
     def _is_over(self, job_id: str, now: datetime) -> bool:
         """Whether a job nobody ended is over all the same: its worker never came, or died."""
@@ -440,6 +495,7 @@ class CutJobService:
             actor_subject=job.owner,
             cut_job=job.job_id,
             cut_input=job.input.value,
+            cut_past_limit=job.past_limit,
         )
         try:
             self._audit.record(requested)
@@ -454,6 +510,7 @@ class CutJobService:
                 action=AuditAction.CUT_FINISHED,
                 cut_outcome=CutFailure.COULD_NOT_START.value,
                 cut_cost_microusd=0,
+                cut_past_limit=False,
             )
             self._end_unstarted(job, problem, cost=NO_COST if self._recorded(unstarted) else UNKNOWN_COST)
         except StoreError as problem:

@@ -79,14 +79,18 @@ class InMemoryCutJobStore(_MayFail):
         accounts = frozenset(who for who, when in self.tallies if when == day and who is not None)
         return self.tallies.get((None, day), Tally()), accounts
 
-    def count_submission(self, account: str, now: datetime) -> bool:
+    def submissions_in_hour(self, account: str, now: datetime) -> int:
+        self._called("submissions_in_hour")
+        return self.submissions.get((account, submission_hour(now)), 0)
+
+    def count_submission(self, account: str, now: datetime, *, past_limit: bool = False) -> bool:
         self._called("count_submission")
         with self._lock:
             hour = (account, submission_hour(now))
-            if self.submissions.get(hour, 0) >= SUBMISSIONS_AN_HOUR:
-                return False
-            self.submissions[hour] = self.submissions.get(hour, 0) + 1
-            return True
+            within = self.submissions.get(hour, 0) < SUBMISSIONS_AN_HOUR
+            if within or past_limit:
+                self.submissions[hour] = self.submissions.get(hour, 0) + 1
+            return within
 
     def create(self, job: CutJob, *, caps: CutCaps, instead_of: str | None = None) -> CutCreation:
         self._called("create")
@@ -99,7 +103,7 @@ class InMemoryCutJobStore(_MayFail):
             if job.created_at < until and (running is None or running != instead_of):
                 return CutCreation(CutRefusal.ALREADY_RUNNING, running_job=running)
             account, day, month = (self.tallies.get(key, Tally()) for key in _tallies_of(job))
-            if account.cuts >= caps.account_day_cuts or not account.has_room(caps.account_day_microusd):
+            if not job.past_limit and caps.day_limits_reached(account):
                 return CutCreation(CutRefusal.ACCOUNT_DAY)
             for tally, limit, used in (
                 (day, caps.team_day_microusd, CutRefusal.TEAM_DAY),
@@ -111,7 +115,7 @@ class InMemoryCutJobStore(_MayFail):
                     )
             until = job.created_at + LONGEST_JOB
             for key, tally in zip(_tallies_of(job), (account, day, month), strict=True):
-                self.tallies[key] = tally.reserved(until, job.sent_to)
+                self.tallies[key] = tally.reserved(until, job.sent_to, past_limit=job.past_limit)
             self.places[job.owner] = (job.job_id, until)
             self.jobs[job.job_id] = job
             return CutCreation()

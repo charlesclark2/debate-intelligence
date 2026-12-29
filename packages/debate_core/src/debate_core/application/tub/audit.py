@@ -40,7 +40,9 @@ account no longer had a second factor it may sign in with (PM ruling, 2026-10-20
 ## Cuts (`v1-e42-t02`, the PM's ruling of 2026-12-22, Q12)
 
 * `cut-requested`: written by the tub when a student asks for a card, before the worker is started. A
-  cut whose record cannot be written is not started.
+  cut whose record cannot be written is not started. A coach's record says `cut_past_limit` when they chose
+  the cut past their own daily or hourly limit (`v1-e42-t18`). Any other says nothing of it, and so does one
+  from before that.
 * `cut-finished`: written by the cut worker when its job ends, with `DONE` or the failure's code, and the
   cost in millionths of a dollar or `cut_cost_unknown`.
 * `cut-copied` and `cut-downloaded` (`v1-e42-t04`, the PM's ruling of 2026-12-26): written by the tub before a
@@ -57,12 +59,14 @@ No record has a field the sentence, the link, a title or a word of the card coul
 
 ## The coach's view of students' cuts (`v1-e42-t23`, the coach's decision of 2026-12-27)
 
-* `student-cuts-listed`: a coach opened a page of the list of students' cuts. It holds the coach's subject and
-  nothing of the list.
+* `student-cuts-listed`: a coach opened the list of what students cut: since `v1-e42-t28` the list of the
+  students, and before it a page of all their cuts. It holds the coach's subject and nothing of the list.
+* `one-students-cuts-listed` (`v1-e42-t28`): a coach opened a page of one student's cuts. It names that
+  student's account by its opaque id, and no cut.
 * `student-cut-viewed`: a coach opened one student's cut. It names the job by its id, and not whose it is.
 
-Both are written before the page goes out, and one that cannot be written stops the page. Neither can be
-built for anyone but a coach.
+Each is written before the page goes out, and one that cannot be written stops the page. None can be built for
+anyone but a coach.
 
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.
@@ -83,6 +87,7 @@ from debate_core.domain.file_recipe import RECIPE_STORE_PATTERN
 from debate_core.domain.landscape_pages import LandscapePage
 
 __all__ = [
+    "ACCOUNT_SUBJECT_PATTERN",
     "AUDIT_FORMAT_VERSION",
     "CARD_REFERENCE_PATTERN",
     "CUT_JOB_ID_PATTERN",
@@ -107,6 +112,9 @@ CUT_JOB_ID_PATTERN: Final = "^[0-9a-f]{32}$"
 
 CUT_OUTCOME_PATTERN: Final = "^[A-Z][A-Z_]{1,39}$"
 """How a cut ended: `DONE` for a card, also one with a gap in its cite, or the failure's code."""
+
+ACCOUNT_SUBJECT_PATTERN: Final = "^[0-9A-Za-z-]{1,128}$"
+"""A pool subject: the opaque id Cognito gives an account."""
 
 MAX_DOWNLOAD_CARDS: Final = 30
 """The most cards one download holds (ADR-0019 (d), the download cart)."""
@@ -153,6 +161,7 @@ class AuditAction(StrEnum):
     CUT_DOWNLOADED = "cut-downloaded"
     STUDENT_CUTS_LISTED = "student-cuts-listed"
     STUDENT_CUT_VIEWED = "student-cut-viewed"
+    ONE_STUDENTS_CUTS_LISTED = "one-students-cuts-listed"
 
 
 _ONE_CARD: Final = frozenset({AuditAction.CARD_VIEWED, AuditAction.CARD_COPIED})
@@ -164,9 +173,16 @@ _CUTS: Final = frozenset(
         AuditAction.CUT_DOWNLOADED,
     }
 )
-_COACHS_VIEWS: Final = frozenset({AuditAction.STUDENT_CUTS_LISTED, AuditAction.STUDENT_CUT_VIEWED})
+_COACHS_VIEWS: Final = frozenset(
+    {
+        AuditAction.STUDENT_CUTS_LISTED,
+        AuditAction.ONE_STUDENTS_CUTS_LISTED,
+        AuditAction.STUDENT_CUT_VIEWED,
+    }
+)
 _JOB_ID: Final = re.compile(CUT_JOB_ID_PATTERN)
 _OUTCOME: Final = re.compile(CUT_OUTCOME_PATTERN)
+_SUBJECT: Final = re.compile(ACCOUNT_SUBJECT_PATTERN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,7 +195,8 @@ class AuditRecord:
     actor_subject: str | None = None
     """The pool subject of whoever acted, or `None` for the coach's command line."""
     account_subject: str | None = None
-    """The pool subject of the account the action changed, when it changed one."""
+    """The pool subject of the account the action changed, when it changed one, or of the student whose cuts a
+    coach listed."""
     count: int | None = None
     """How many: accounts in a listing, or results on a search's first page."""
     cards: tuple[str, ...] = ()
@@ -200,6 +217,8 @@ class AuditRecord:
     """What a finished cut cost, in millionths of a dollar. Absent when :attr:`cut_cost_unknown`."""
     cut_cost_unknown: bool = False
     """Whether a finished cut's cost could not be known: said outright, so it is never read as 0."""
+    cut_past_limit: bool = False
+    """Whether a coach chose the cut past their own daily or hourly limit (`v1-e42-t18`)."""
 
     def __post_init__(self) -> None:
         if self.count is not None and self.count < 0:
@@ -219,6 +238,10 @@ class AuditRecord:
         self._check_cut_fields()
 
     def _check_cut_fields(self) -> None:
+        if self.cut_past_limit and (
+            self.action is not AuditAction.CUT_REQUESTED or self.actor_role is not Role.COACH
+        ):
+            raise ValueError("only a coach's request for a cut goes past a limit")
         finished = (self.cut_outcome, self.cut_cost_microusd)
         if self.action in _COACHS_VIEWS:
             self._check_coachs_view()
@@ -247,11 +270,16 @@ class AuditRecord:
     def _check_coachs_view(self) -> None:
         if self.actor_role is not Role.COACH or self.actor_subject is None:
             raise ValueError(f"a {self.action.value} record names the coach who opened it")
-        others = (self.count, self.account_subject, self.cut_input, self.cut_outcome, self.cut_cost_microusd)
-        if others != (None,) * 5 or self.cut_cost_unknown:
+        others = (self.count, self.cut_input, self.cut_outcome, self.cut_cost_microusd)
+        if others != (None,) * 4 or self.cut_cost_unknown:
             raise ValueError(f"a {self.action.value} record holds nothing of what was opened")
         if (self.cut_job is not None) is not (self.action is AuditAction.STUDENT_CUT_VIEWED):
             raise ValueError("a view of one cut names it, and a list names none")
+        one_students = self.action is AuditAction.ONE_STUDENTS_CUTS_LISTED
+        if (self.account_subject is not None) is not one_students:
+            raise ValueError("a list of one student's cuts names their account, and no other view does")
+        if self.account_subject is not None and _SUBJECT.fullmatch(self.account_subject) is None:
+            raise ValueError("an account is named by its opaque id")
         if self.cut_job is not None and _JOB_ID.fullmatch(self.cut_job) is None:
             raise ValueError("a cut is named by its job id")
 
@@ -297,4 +325,6 @@ class AuditRecord:
                 fields[name] = value
         if self.cut_cost_unknown:
             fields["cut_cost_unknown"] = True
+        if self.cut_past_limit:
+            fields["cut_past_limit"] = True
         return json.dumps(fields, sort_keys=True, separators=(",", ":"))

@@ -86,16 +86,20 @@ class CutSpendReader(Protocol):
 class CutJobStore(CutSwitch, Protocol):
     """The job table. Each write names the state it expects, so two writers cannot both win."""
 
-    def count_submission(self, account: str, now: datetime) -> bool:
-        """Count one more submission in this clock hour; False when the account has had all of them."""
+    def count_submission(self, account: str, now: datetime, *, past_limit: bool = False) -> bool:
+        """Count one more submission in this clock hour; False when the account has had all of them.
+
+        One that is refused is not counted, unless it is to go `past_limit`: then it is counted all the same.
+        """
         ...
 
     def create(self, job: CutJob, *, caps: CutCaps, instead_of: str | None = None) -> CutCreation:
         """Write a new job with its reservation, in one step, or write nothing and say why.
 
         It is refused while the switch is off, while another job holds the account's place, and when a
-        whole reservation would pass a cap. `instead_of` names a job that is known to be over and may be
-        put out of that place.
+        whole reservation would pass a cap. For a job that is `past_limit`, the account's own two caps are
+        not asked and its tally still goes up; the team's are asked as always. `instead_of` names a job that
+        is known to be over and may be put out of that place.
         """
         ...
 
@@ -174,6 +178,10 @@ class StudentCutJobs(CutJobStore, Protocol):
         """One account's day; an empty tally when it asked for nothing."""
         ...
 
+    def submissions_in_hour(self, account: str, now: datetime) -> int:
+        """How many submissions of the account this clock hour has counted."""
+        ...
+
     def jobs_of(self, account: str, *, since: datetime) -> Sequence[str]:
         """The ids of the jobs the account asked for at `since` or later, oldest first."""
         ...
@@ -207,10 +215,15 @@ class StudentCutResults(CutResultStore, Protocol):
 
 
 class CoachCutJobs(Protocol):
-    """The job table as the coach's pages read it (`v1-e42-t23`): by day, then by account. It only reads."""
+    """The job table as the coach's pages read it (`v1-e42-t23`, `v1-e42-t28`): by day, then by account. It
+    only reads."""
 
     def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
         """The team's day, and the accounts that asked for a cut on it."""
+        ...
+
+    def account_day(self, account: str, day: date) -> Tally:
+        """One account's day; an empty tally when it asked for nothing."""
         ...
 
     def jobs_of(self, account: str, *, since: datetime, before: datetime) -> Sequence[str]:

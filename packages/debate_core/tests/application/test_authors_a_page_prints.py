@@ -326,7 +326,7 @@ MARKS: Final = (
 FOLLOWS: Final = (
     ["Staff Writer", "staff writer", "(Staff Writer)", "Contributor", "Dean of Science", "5 min read"]
     + [f"Published {DAY}", "Updated May 9, 2026", "Modified May 9, 2026", "Posted", "Monday", SITE]
-    + [f"Staff Writer {DAY}", f"{SITE} Staff"]
+    + [f"Staff Writer {DAY}", f"{SITE} Staff", "Sunday, May 3, 2026"]
 )
 
 
@@ -355,6 +355,12 @@ def test_a_day_before_by_leaves_the_line_a_byline(before: str) -> None:
         under = f"<p>{before}By Mara Quell{after}</p>"
         assert credited(page(under)) == (QUELL, VERIFIED)
         assert credited(page(under, head=PIKE)) == (QUELL, MARKED)
+
+
+def test_any_other_byline_comes_before_one_that_begins_with_its_day() -> None:
+    under = f"<p>{DAY} | By Dana Pike</p><p>By Mara Quell</p>"
+    assert credited(page(under)) == (QUELL, MARKED)
+    assert credited(page(under.replace("Dana Pike", "Mara Quell"))) == (QUELL, VERIFIED)
 
 
 def test_a_mark_with_a_day_before_by_names_its_writer() -> None:
@@ -395,6 +401,7 @@ def test_a_day_that_somebody_else_may_have_worked_on_is_no_byline(before: str) -
         pytest.param("Mara Dean", ("Mara Dean",), id="Dean"),
         pytest.param("Mara Judge", ("Mara Judge",), id="Judge"),
         pytest.param("Mara Quell, District Judge", QUELL, id="an office after a comma"),
+        pytest.param("Mara Quell, Port City Reporter", QUELL, id="a role with its place after a comma"),
     ],
 )
 def test_every_writer_of_a_line_is_credited_with_no_other_word(said: str, names: tuple[str, ...]) -> None:
@@ -414,7 +421,13 @@ def test_a_mark_with_a_role_for_a_surname_counts_against_another_name() -> None:
     assert credited(page('<p class="byline">Mara Dean</p>', head=PIKE))[1] == MARKED
 
 
-@pytest.mark.parametrize("said", ["Associate Dean", "Chief Judge", "District Judge", "Guest Judge"])
+def test_a_word_comes_off_only_after_a_full_name() -> None:
+    assert credited(page('<p class="byline">Mara Contributor</p>')) == (("Mara Contributor",), VERIFIED)
+
+
+@pytest.mark.parametrize(
+    "said", ["Associate Dean", "Chief Judge", "District Judge", "Guest Judge", "Middle East Correspondent"]
+)
 def test_an_office_alone_after_by_is_nobodys_name(said: str) -> None:
     assert credited(page(f"<p>By {said}</p>")) == NOBODY
 

@@ -81,6 +81,7 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
                 f"By Mara Lee Quell {DAY}",
                 f"By Mara Lee Quell Published {DAY}",
                 f"{DAY} By Mara Quell Staff Writer",
+                f"{DAY} By Mara Quell and Tobin Asher Professor of Ports",
                 f"{DAY} | By Mara Quell",
             )
         ),
@@ -203,6 +204,7 @@ def test_an_address_that_says_the_same_leaves_it_verified(path: str) -> None:
             pytest.param(page(line(f"By Mara Quell {label} {DAY}")), id=f"{label}, after her name")
             for label in ("Updated", "Modified", "Staff Writer Updated", "Harbor News Updated")
         ),
+        pytest.param(page(line(f"By Mara Quell, Staff Writer Updated {DAY}")), id="after a comma and a role"),
         pytest.param(page(line(f"By Mara Lee Quell Updated {DAY}")), id="Updated, after three words"),
         pytest.param(page(line(f"Updated {DAY} | By Mara Quell")), id="Updated, before By"),
         pytest.param(page(line(f"By Mara Quell Staff Writer Expires {DAY}")), id="a label after her role"),

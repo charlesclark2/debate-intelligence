@@ -158,6 +158,7 @@ def test_the_coach_goes_from_the_landing_page_to_a_debater_to_a_cut_and_back_up(
     for path, back in up.items():
         (link,) = re.findall(r'aria-label="Back"><a href="([^"]+)">([^<]+)</a></nav>', main_of(cutting, path))
         assert (link[0], html.unescape(link[1])) == back
+        assert '<a href="/coach" aria-current="page">Coach</a>' in cutting.world.browser.get(path).text
 
     landing = main_of(cutting, "/coach")
     assert landing.count("<h2") == landing.count("<section") == 1, "no place for a section still to come"
@@ -196,14 +197,14 @@ def test_the_debaters_are_listed_with_their_cuts_count_dollars_and_last_day(cutt
     ]
     above, below = page.split("<table", 1)[0], page.split("</table>", 1)[1]
     assert words(above).endswith(
-        "Every debater with a cut from the last 90 days. A debater who has never cut a card isn't listed. The "
-        "site records each time a coach opens this page, a debater's cuts or a single cut."
+        "Every debater with a cut from the last 90 days. A debater who has never cut a card isn't listed. "
+        "The site records each time a coach opens this page, a debater's cuts or a single cut."
     )
     assert words(below) == (
-        "Two kinds of cut don't count toward the daily limit, but their cost does: a card that joins two distant "
-        "parts of an article, and a cut that its $0.75 limit stopped before a card was finished. A cut that "
-        "failed before it cost anything doesn't count either. A cut that is still running, or whose cost isn't "
-        "known, counts as $0.75. Cuts a debater removed from their own list are included."
+        "Two kinds of cut don't count toward the daily limit, but their cost does: a card that joins two "
+        "distant parts of an article, and a cut that its $0.75 limit stopped before a card was finished. "
+        "A cut that failed before it cost anything doesn't count either. A cut that is still running, or "
+        "whose cost isn't known, counts as $0.75. Cuts a debater removed from their own list are included."
     )
     assert "<h1>Username not recorded</h1>" in main_of(cutting, f"{DEBATERS}/subject-9")
 

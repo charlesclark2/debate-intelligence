@@ -16,11 +16,11 @@ keeps, None where that job is from before it was kept. Its role is that job's to
 role, and no command changes it.
 
 **What a page reads.** Nothing lists the table. The list of debaters reads the team's tally of each of the 90
-days, which names that day's accounts. For each account it then makes one query of the owner index, or two when
-it has no cut in the last 30 days, and reads one job and a tally for each of those 30 days it cut on. It reads
-no other job, however many there are. One debater's page makes one query and reads the jobs it shows and one
-more: whole days, newest first, until it has :data:`CUTS_ON_A_PAGE`, and it names the day an older page starts
-from. Neither opens a card: one cut's own page does.
+days, which names that day's accounts. For each account it then makes one query of the owner index, or two
+when it has no cut in the last 30 days, and reads one job and a tally for each of those 30 days it cut on. It
+reads no other job, however many there are. One debater's page makes one query and reads the jobs it shows and
+one more: whole days, newest first, until it has :data:`CUTS_ON_A_PAGE`, and it names the day an older page
+starts from. Neither opens a card: one cut's own page does.
 
 **Recorded first.** The list of debaters, each page of one debater's cuts and each cut is written to the audit
 log with the coach's account before it is given: one debater's page with that account's opaque id, and a cut

@@ -1,4 +1,5 @@
-"""Who a cite credits from what a page prints under its title (v1-e09-t72; the PM's ruling of 2026-12-28).
+"""Who a cite credits from what a page prints under its title (v1-e09-t72, t87; the PM's rulings of
+2026-12-28).
 
 Every page is invented. A line that may verify an author is one a reader could mean nothing else by, so most
 of these pages must not: the names are then used and marked, or not used at all. A line that takes the place
@@ -8,6 +9,7 @@ of an account or of a typed organization is tested where those are (`test_an_acc
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Final
 
 import pytest
@@ -20,6 +22,7 @@ QUELL: Final = ("Mara Quell",)
 BOTH: Final = ("Mara Quell", "Tobin Asher")
 BY: Final = "<p>By Mara Quell</p>"
 OTHER_ARTICLE: Final = link("Tides Fall Again in the Lower Bay", "/2026/tides")
+BOOK_REVIEWS: Final = link("Book Reviews", "/books")
 VERIFIED, MARKED = True, False
 NOBODY: Final = (None, False)
 
@@ -53,6 +56,24 @@ def credited(raw: bytes) -> tuple[tuple[str, ...] | None, bool]:
         pytest.param(page(BY + "<p>Translated by Tobin Asher</p>"), id="a translator"),
         pytest.param(page(BY + "<p>Photos by Tobin Asher</p>"), id="a photographer"),
         pytest.param(page(BY + "<p>5 min read</p>" + box(OTHER_ARTICLE)), id="another article further down"),
+        # "By" in an element of its own, with no space after it.
+        pytest.param(page("<p><span>By</span>Mara Quell</p>"), id="By with no space"),
+        pytest.param(page("<p>ByMara Quell | May 3, 2026</p>"), id="By with no space, a date after a bar"),
+        pytest.param(page("<p>ByMara Quell May 3, 2026</p>"), id="By with no space, a date"),
+        pytest.param(page('<p class="byline">ByMara Quell</p>'), id="By with no space, classed as a byline"),
+        pytest.param(page("<p>By Mara Quell May 3, 2026</p>"), id="a date with nothing before it"),
+        # The site's book reviews, outside the article's own column.
+        *(
+            pytest.param(page(BY, footer=f"<{tag}>{BOOK_REVIEWS}</{closing}>"), id=f"book reviews in {tag}")
+            for tag, closing in (
+                ("nav", "nav"),
+                ("footer", "footer"),
+                ("aside", "aside"),
+                ("div class='related'", "div"),
+            )
+        ),
+        pytest.param(page(BY, over=f"<div role='menu'>{BOOK_REVIEWS}</div>"), id="in a menu over the title"),
+        pytest.param(page(BY, after="<nav><h2>Book Review</h2></nav>"), id="a menu's heading"),
     ],
 )
 def test_the_author_line_verifies_its_author(raw: bytes) -> None:
@@ -75,6 +96,7 @@ REVIEWED_BOOK: Final = (
             id="a surname one of its places shares",
         ),
         pytest.param(page(BY, head=tag("author", "SSD")), id="letters that nothing explains"),
+        pytest.param(page("<p>ByMara Quell</p>", head=tag("author", "Dana Pike")), id="By with no space"),
         # A further name stands with it.
         pytest.param(page("<p>By Mara Quell | Tobin Asher</p>"), id="a second name after a bar"),
         pytest.param(page("<p>By Mara Quell · Tobin Asher</p>"), id="a second name after a dot"),
@@ -84,6 +106,8 @@ REVIEWED_BOOK: Final = (
             page("<p>By Mara Quell | May 3, 2026 | Tobin Asher</p>"), id="a second name after a date"
         ),
         pytest.param(page(BY + "<p>By Tobin Asher</p>"), id="a second line with By"),
+        pytest.param(page(BY + "<p>ByTobin Asher</p>"), id="a second line, By with no space"),
+        pytest.param(page(BY + "<p>Reviewed byTobin Asher</p>"), id="Reviewed by with no space"),
         pytest.param(page(BY + "<p>4 min</p><p>By Staff</p>"), id="a second line with By that names nobody"),
         pytest.param(page(BY + "<p>Tobin Asher</p>"), id="a second name alone on the next line"),
         pytest.param(page(BY + "<p>May 3, 2026</p><p>Tobin Asher</p>"), id="a second name under the date"),
@@ -138,6 +162,39 @@ def test_a_firm_a_university_or_an_agency_is_nobody(name: str) -> None:
 )
 def test_a_person_with_one_word_of_such_a_name_is_one(name: str) -> None:
     assert reads_as_a_person(name)
+
+
+PIKE: Final = tag("author", "Dana Pike")
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["Bylaws Quell", "Byron Quell", "Bypass Road", "Bye Quell", "ByteDance", "ByteDance Labs", "ByHeart"]
+    + ["ByDesign Studio", "ByWinter Silt"],
+)
+def test_a_word_that_begins_with_by_is_no_byline(said: str) -> None:
+    under = f"<p>{said}</p>"
+    assert credited(page(under)) == NOBODY
+    assert credited(page(under, head=PIKE))[0] == ("Dana Pike",)
+
+
+@pytest.mark.parametrize("said", ["Bylaws Quell", "Byron Quell", "ByteDance Labs"])
+def test_a_word_that_begins_with_by_holds_back_no_other_author(said: str) -> None:
+    assert credited(page(f"<p>{said}</p>", head=PIKE)) == (("Dana Pike",), VERIFIED)
+
+
+@pytest.mark.parametrize(
+    ("said", "text"),
+    [
+        pytest.param("BYMARA QUELL", TEXT, id="all in capitals"),
+        pytest.param("ByMara Quell", TEXT + " ByMara is a pier.", id="a word of the page's own"),
+    ],
+)
+def test_a_line_that_may_say_by_credits_nobody_and_no_other_name_verifies(said: str, text: str) -> None:
+    under = f"<p>{said}</p>"
+    assert credited(page(under, text=text)) == NOBODY
+    assert credited(page(under, text=text, head=PIKE)) == (("Dana Pike",), MARKED)
+    assert credited(page(under, text=text, head=tag("author", "Mara Quell"))) == (QUELL, VERIFIED)
 
 
 # Names in links under the title -----------------------------------------------------------------------
@@ -293,6 +350,65 @@ def test_the_longer_list_of_authors_wins_only_when_it_is_whole(
     raw: bytes, expected: tuple[tuple[str, ...], bool]
 ) -> None:
     assert credited(raw) == expected
+
+
+def in_two_places(first: Sequence[str], second: Sequence[str]) -> str:
+    return typed(author=[{"@type": "Person", "name": name} for name in first]) + "".join(
+        tag("citation_author", name) for name in second
+    )
+
+
+@pytest.mark.parametrize("swapped", [False, True], ids=["in this order", "the other way around"])
+@pytest.mark.parametrize(
+    ("first", "second", "under", "expected"),
+    [
+        pytest.param(QUELL, BOTH, "", (BOTH, VERIFIED), id="one names both"),
+        pytest.param(["M. Quell"], BOTH, "", (BOTH, VERIFIED), id="a name spelled two ways"),
+        pytest.param(["Quell, Mara"], BOTH, "", (BOTH, VERIFIED), id="a surname first"),
+        pytest.param(QUELL, ["Mara Quell", "Mara Quell"], "", (QUELL, VERIFIED), id="one repeats her"),
+        pytest.param(["mquell"], BOTH, "", (BOTH, VERIFIED), id="her login"),
+        pytest.param(QUELL, BOTH, BY, (BOTH, MARKED), id="and her byline names her alone"),
+        pytest.param(QUELL, [*BOTH, "Harbor Desk"], "", (BOTH, VERIFIED), id="a desk beside them"),
+        pytest.param(QUELL, ["Mara Quell", "TJ"], "", (("Mara Quell", "TJ"), MARKED), id="no person's name"),
+        *(
+            pytest.param(QUELL, BOTH, f"<p>{said} Tobin Asher</p>", (BOTH, MARKED), id=said)
+            for said in ("Edited by", "Medically reviewed by", "Translated by", "Photos by")
+        ),
+    ],
+)
+def test_the_longer_of_two_statements_wins_in_either_order(
+    first: Sequence[str], second: Sequence[str], under: str, expected: object, swapped: bool
+) -> None:
+    head = in_two_places(second, first) if swapped else in_two_places(first, second)
+    assert credited(page(under, head=head)) == expected
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        pytest.param(QUELL, ["Dana Pike"], id="one each"),
+        pytest.param(QUELL, ["Dana Pike", "Tobin Asher"], id="one and two others"),
+        pytest.param(BOTH, ["Mara Quell", "Dana Pike"], id="one person in both"),
+        pytest.param(QUELL, ["Lena Quell", "Tobin Asher"], id="a surname in both"),
+    ],
+)
+def test_nothing_verifies_when_neither_statement_holds_the_other(
+    first: Sequence[str], second: Sequence[str]
+) -> None:
+    for head in (in_two_places(first, second), in_two_places(second, first)):
+        assert credited(page(head=head))[1] is MARKED
+
+
+def test_a_crowd_of_authors_is_compared_by_spelling() -> None:
+    crowd = [f"Ana{a}{b} Zed{a}{b}" for a in "abcdefghijkl" for b in "abcdefghijkl"]
+    head = in_two_places(QUELL, [*crowd, "Quell, Mara"])
+    assert credited(page(head=head)) == ((*crowd, "Quell, Mara"), VERIFIED)
+    assert credited(page(head=in_two_places(QUELL, crowd)))[1] is MARKED
+
+
+def test_two_marks_beside_the_title_keep_the_one_the_metadata_names_from_verifying() -> None:
+    marks = "".join(f'<p class="author">{name}</p>' for name in BOTH)
+    assert credited(page(marks, head=typed(author={"name": "Mara Quell"}))) == (BOTH, MARKED)
 
 
 # Values that were verified and wrong -------------------------------------------------------------------

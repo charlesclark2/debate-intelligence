@@ -3,7 +3,7 @@
 Each table changes one thing about a page that prints "May 4, 2026" under its title. The first is what
 verifies the day. In the others one of the rule's conditions fails, by itself, and the day must not verify:
 the cite then shows a marked date, or the one it had without it. Every page is invented, and was retrieved on
-October 26, 2026. The rule is the PM's ruling of 2026-12-28.
+October 26, 2026. The rule is the PM's ruling of 2026-12-28, and that on a label before the day v1-e09-t87's.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Final
 
 import pytest
-from tests.fixtures.citation.printed_page import URL, box, cite, link, page, tag, typed
+from tests.fixtures.citation.printed_page import TITLE, URL, box, cite, link, page, tag, typed
 
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.integrations.page_metadata import PageMetadata
@@ -65,6 +65,42 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
         pytest.param(page(line(DAY), head=tag("dc.date", "04/05/2026")), id="that form, the day first"),
         pytest.param(page(line(DAY), head=tag("citation_date", "2026/05")), id="its month for machines"),
         pytest.param(page(line(DAY), head=tag("dc.date.modified", "2026-05-09")), id="changed later"),
+        # What stands on the line before it is no label
+        *(
+            pytest.param(page(box(before, DAY)), id=before)
+            for before in ("Published", "Posted on:", "Date of publication", "Mara Quell", "By Mara Quell")
+            + ("By Harbor News Staff", "News", "Opinion / Analysis", "Harbor News")
+            + ("5 min read", "Photo credit: Tobin Asher", "Share", "Volume 9, Issue 3", TITLE)
+        ),
+        pytest.param(
+            page(box("Mara Quell, Low Water Weekly", DAY), head=tag("author", "Mara Quell")), id="an outlet"
+        ),
+        pytest.param(
+            page(box("Essay by Mara Quell", DAY), head=tag("author", "Mara Quell")), id="Essay by its author"
+        ),
+        pytest.param(page(box("Mara Quell", "Port Correspondent", DAY)), id="the author's role"),
+        pytest.param(page(box("Due Quell", DAY), head=tag("author", "Due Quell")), id="an odd stated name"),
+        pytest.param(
+            page(box("Port Policy", DAY), head=tag("article:section", "Port Policy")), id="a tagged section"
+        ),
+        pytest.param(
+            page(box("Port Policy", DAY), head=typed(articleSection=["Port Policy"])), id="a typed section"
+        ),
+        pytest.param(
+            page(box("Port Policy", DAY), footer=f"<nav>{link('Port Policy', '/x')}</nav>"), id="a menu's"
+        ),
+        pytest.param(page(box(link("Port Policy", "/port-policy/"), DAY)), id="a link to its own folder"),
+        pytest.param(
+            page(
+                box("How the port lost its boats", DAY),
+                head=tag("description", "How the port lost its boats."),
+            ),
+            id="its description",
+        ),
+        pytest.param(page(box("Permit lapses", "|", "Published", DAY)), id="a label further up"),
+        pytest.param(page(box("Permit lapses", f"Published {DAY}")), id="a label, and Published on its line"),
+        pytest.param(page(box("Permit lapses", f"By Mara Quell | {DAY}")), id="a label over its byline"),
+        pytest.param(page(line(DAY) + box("Permit lapses", DAY)), id="under the title too"),
     ],
 )
 def test_a_day_printed_beside_the_title_verifies(raw: bytes) -> None:
@@ -122,6 +158,59 @@ def test_an_address_that_says_the_same_leaves_it_verified(path: str) -> None:
 )
 def test_a_day_that_may_not_be_its_publication_is_not_read(raw: bytes) -> None:
     assert dated(raw) == (None, MARKED)
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Comments due",
+        "Deadline",
+        "Effective date",
+        "When",
+        "Expires",
+        "Reprinted from Low Water",
+        "Doors Open",
+    ]
+    + ["Reprinted from the Harbor Review, where a longer form of it first ran in the spring of"]
+    + ["Permit lapses", "Hatch count", "Permit Lapses in Port", "By", "By Mail", "Approved by Mara Quell"]
+    + ["Mara Quell, due", "The dredgers must send the port every form that it asks for no later than:"],
+)
+def test_a_day_under_a_label_that_is_not_publication_is_shown_and_marked(label: str) -> None:
+    """ "Permit lapses" and "Hatch count" are on no list."""
+    for raw in (
+        page(box(label, DAY)),
+        page(over=box(label, DAY)),
+        page(box(f"{label}", "|", DAY)),
+    ):
+        assert dated(raw) == (PRINTED, MARKED)
+
+
+@pytest.mark.parametrize(
+    "label", ["Comments due", "Deadline", "Effective date", "When", "Expires", "Permit lapses"]
+)
+def test_a_label_on_the_days_own_line_leaves_it_unread(label: str) -> None:
+    for said in (f"{label} {DAY}", f"{label}: {DAY}", f"{label} | {DAY}"):
+        assert dated(page(line(said))) == (None, MARKED)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param(
+            page(box("Deadlines", DAY), footer=f"<nav>{link('Deadlines', '/deadlines')}</nav>"), id="a menu's"
+        ),
+        pytest.param(page(box("Port Policy", DAY)), id="a section that nothing shows to be one"),
+        pytest.param(page(box("Reprinted from Low Water", f"Published {DAY}")), id="the first print's day"),
+    ],
+)
+def test_a_line_that_may_be_a_label_holds_the_day_back(raw: bytes) -> None:
+    assert dated(raw) == (PRINTED, MARKED)
+
+
+def test_a_day_held_back_does_not_take_the_place_of_the_day_the_page_states() -> None:
+    held = box("Comments due", DAY)
+    assert dated(page(held, head=tag("dc.date", PRINTED))) == (PRINTED, VERIFIED)
+    assert dated(page(held, head=tag("dc.date", OTHER_DAY))) == (OTHER_DAY, MARKED)
 
 
 def test_the_day_it_was_fetched_verifies_under_the_title() -> None:

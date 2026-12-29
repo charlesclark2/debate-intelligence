@@ -18,11 +18,29 @@ line (:mod:`debate_core.retrieval.author_line`), or with none the names in links
   Associated Press"): nothing changes. "Editor" in a bio is a role, and drops nobody.
 
 **The line verifies its authors** when nothing on the page speaks against it (:attr:`AuthorLine.doubt`) and
-the metadata names nobody else: nobody, only the site, an organization or an account, or in one of its places
-the same people (:meth:`PrintedAuthors.verifies`). A surname alone is never the same person. A longer list
-verifies only when the page labels none of its names an editor, a reviewer, a translator or a photographer.
+the metadata names nobody else: nobody, only the site, an organization or an account, or in one of its
+places the same people and in no place them and somebody more (:meth:`PrintedAuthors.verifies`). A surname
+alone is never the same person. A longer list verifies only when the page labels none of its names an
+editor, a reviewer, a translator or a photographer.
 
-Crossref's authors, and arXiv's abstract page's, are never set against a line.
+**A page may state its authors in several places** (`v1-e09-t87`): its structured data, each of its tags,
+and its byline. Before the line is read, and unless a line that verifies settles it, they are set against
+each other (:func:`_from_every_place`):
+
+* One list holds everybody the others name, and somebody more: that list is the cite's, whichever place it
+  stands in. It is verified only when each name on it reads as a person's and the page labels none an
+  editor, a reviewer, a translator or a photographer.
+* No list holds all the others: nothing is verified.
+* Two people marked beside the title, whom no line names as the authors, are never verified, and neither is
+  one of them alone.
+
+A person spelled two ways, or named twice, is one, and so is a writer's own handle beside the name. A desk, a
+body, the site and an account are nobody.
+
+**A line whose "By" may be joined to a name** ("BYMARA QUELL") credits nobody. The metadata's name beside it
+stays verified only when it is a name the line may give.
+
+Crossref's authors, and arXiv's abstract page's, are never set against a line or another place.
 
 :func:`leave_out_the_accounts`: **a site's account is not an author**
 (:mod:`debate_core.retrieval.account_names`). It comes after the author line, so whoever stands beside an
@@ -49,10 +67,12 @@ from typing import Final
 from debate_core.domain import Citation, CitationField
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.retrieval.author_line import AuthorLine, shares_a_person
+from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_notes import names_in_full
-from debate_core.retrieval.citation_harvest import CitationCandidates, WithoutAccounts
+from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested, WithoutAccounts
 from debate_core.retrieval.own_statement import Issuer
-from debate_core.retrieval.person_names import same_person
+from debate_core.retrieval.page_title import letters
+from debate_core.retrieval.person_names import name_words, names_nobody, reads_as_a_person, same_person
 
 __all__ = [
     "ISSUER_NOTE",
@@ -63,6 +83,11 @@ __all__ = [
     "leave_out_the_accounts",
 ]
 
+_HEURISTIC: Final = CitationFieldSource.HEURISTIC
+_A_CROWD: Final = 100
+"""How many authors are too many to compare each with every other: a physics paper has thousands."""
+_SURNAME_CHARS: Final = 4
+"""How long a surname is before a handle that ends in it says whose it is."""
 ISSUER_NOTE: Final = (
     "The page names no writer. The cite names the organization that published it: check that it is theirs."
 )
@@ -79,8 +104,10 @@ class PrintedAuthors:
     editors: tuple[str, ...] = ()
     otherwise: tuple[str, ...] = ()
     """Whom the page labels its editor, reviewer, translator or photographer."""
-    stated: tuple[tuple[str, ...], ...] = ()
+    stated: tuple[Harvested[tuple[str, ...]], ...] = ()
     """The names each place in the page's metadata and marks gives."""
+    marked: tuple[str, ...] = ()
+    """Whom elements classed as a byline name with the title, when no line shows that they are the authors."""
     not_people: tuple[str, ...] = ()
     """Those of them that are an organization's, the site's or an account's."""
 
@@ -94,29 +121,50 @@ class PrintedAuthors:
         editors: tuple[str, ...] = (),
         otherwise: tuple[str, ...] = (),
     ) -> PrintedAuthors:
-        stated = tuple(c.value for c in candidates.authors if c.source is not CitationFieldSource.HEURISTIC)
-        return cls(line, linked, editors, otherwise, stated, candidates.not_people)
+        stated = tuple(c for c in candidates.authors if c.source is not CitationFieldSource.HEURISTIC)
+        marked = candidates.marked_beside_the_title
+        return cls(line, linked, editors, otherwise, stated, marked, candidates.not_people)
+
+    def people_in(self, names: Sequence[str]) -> tuple[str, ...]:
+        """Those of `names` that may be a writer's, each person once."""
+        people: list[str] = []
+        everyone = [name for name in names if name not in self.not_people and not names_nobody(name)]
+        if len(everyone) > _A_CROWD:
+            return tuple({_as_spelled(name): name for name in reversed(everyone)}.values())[::-1]
+        for name in everyone:
+            if not any(_is_the_same_writer(name, other) for other in people):
+                people.append(name)
+        return tuple(people)
 
     def verifies(self, line: AuthorLine) -> bool:
         """Whether `line` is the page's whole answer: nothing speaks against it, and the metadata names nobody
-        else, or names the same people in one of its places."""
+        else, or names the same people in one of its places. Never when one of them names somebody beside a
+        person of the line."""
         if line.doubt is not None:
             return False
-        people = [[name for name in names if name not in self.not_people] for names in self.stated]
-        return all(_are_among(names, line.names) for names in people) or any(
+        stated = [one.value for one in self.stated]
+        people = [[name for name in names if name not in self.not_people] for names in stated]
+        if all(_are_among(names, line.names) for names in people):
+            return True
+        others = [self.people_in(names) for names in stated]
+        others = [names for names in others if not _are_among(names, line.names)]
+        return any(
             _are_among(names, line.names) and _are_among(line.names, names) for names in people
-        )
+        ) and not any(same_person(name, other) for names in others for name in names for other in line.names)
 
 
 def credit_the_author_line(citation: Citation, printed: PrintedAuthors) -> Citation:
     """`citation` with its authors set against what the page prints; see the module docstring."""
-    stated, line = citation.authors, printed.line
-    if stated.source is CitationFieldSource.CROSSREF:
+    line = printed.line
+    if citation.authors.source is CitationFieldSource.CROSSREF:
         return citation
+    if line is None or not line.names or not printed.verifies(line):
+        citation = _from_every_place(citation, printed)
+    stated = citation.authors
     if line is None or not line.names:
         linked = printed.linked
         if linked is None or not (stated.value is None or _holds_everyone(linked, citation)):
-            return citation
+            return _beside_an_unclear_line(citation, line)
         line = linked
     if stated.value is None:
         return _credited_to(citation, line, printed.verifies(line))
@@ -145,6 +193,48 @@ def credit_the_author_line(citation: Citation, printed: PrintedAuthors) -> Citat
     return citation.evolve(authors=_unverified(kept, stated), author_credentials=credentials)
 
 
+def _from_every_place(citation: Citation, printed: PrintedAuthors) -> Citation:
+    """`citation` by the one list that holds everybody the places of its page name as an author; see the
+    module docstring."""
+    stated = citation.authors
+    mine = printed.people_in(stated.value or ())
+    if not stated.verified or not mine or citation.authors_are_organizations:
+        return citation
+    places = [
+        (stated, mine),
+        *((one, people) for one in printed.stated if (people := printed.people_in(one.value))),
+    ]
+    if printed.marked:
+        places.append((Harvested(printed.marked, _HEURISTIC, ", ".join(printed.marked)), printed.marked))
+    whole = next((one for one in places if all(_all_among(people, one[1]) for _, people in places)), None)
+    if whole is None:
+        return citation.evolve(authors=_unverified(stated.value or (), stated))
+    credited, everyone = whole
+    if all(_all_among(everyone, people) for _, people in places):
+        return citation
+    verified = credited.source is not _HEURISTIC and all(
+        reads_as_a_person(natural_order(name))
+        and not any(same_person(name, one) for one in printed.otherwise)
+        for name in everyone
+    )
+    return citation.evolve(
+        authors=CitationField[tuple[str, ...]](
+            value=everyone, source=credited.source, verified=verified, raw=credited.raw
+        )
+    )
+
+
+def _beside_an_unclear_line(citation: Citation, line: AuthorLine | None) -> Citation:
+    """`citation`, whose authors are not verified beside a line that may name somebody else."""
+    stated = citation.authors
+    if line is None or not line.may_name or not stated.verified or stated.value is None:
+        return citation
+    from_a_tag = stated.source is not CitationFieldSource.BYLINE
+    if from_a_tag and any(_are_among(stated.value, people) for people in line.may_name):
+        return citation
+    return citation.evolve(authors=_unverified(stated.value, stated))
+
+
 def _credited_to(
     citation: Citation, line: AuthorLine, verified: bool, *, keep_credentials: bool = False
 ) -> Citation:
@@ -168,6 +258,30 @@ def _holds_everyone(line: AuthorLine, citation: Citation) -> bool:
     """Whether `line` names everybody the cite does, each the same person, and somebody more."""
     named = citation.authors.value or ()
     return len(line.names) > len(named) and _are_among(named, line.names)
+
+
+def _all_among(names: Sequence[str], people: Sequence[str]) -> bool:
+    """Whether each of `names` is one of `people`. In a crowd, only by the same spelling."""
+    if max(len(names), len(people)) > _A_CROWD:
+        return {_as_spelled(name) for name in names} <= {_as_spelled(name) for name in people}
+    return all(any(_is_the_same_writer(name, other) for other in people) for name in names)
+
+
+def _as_spelled(name: str) -> str:
+    return letters(natural_order(name))
+
+
+def _is_the_same_writer(first: str, second: str) -> bool:
+    """:func:`same_person`, or one is the other's handle: "LenaQuell" or "lquell" beside "Lena Quell"."""
+    return same_person(first, second) or _is_a_handle_of(first, second) or _is_a_handle_of(second, first)
+
+
+def _is_a_handle_of(handle: str, name: str) -> bool:
+    words = name_words(name)
+    if len(handle.split()) != 1 or len(words) < 2:
+        return False
+    said, first, last = letters(handle), letters(words[0]), letters(words[-1])
+    return len(said) > len(last) >= _SURNAME_CHARS and said.endswith(last) and said[0] == first[:1]
 
 
 def _are_among(names: Sequence[str], people: Sequence[str]) -> bool:

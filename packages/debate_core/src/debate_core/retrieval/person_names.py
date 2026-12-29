@@ -25,6 +25,7 @@ __all__ = [
     "name_words",
     "names_a_body",
     "names_an_institution",
+    "names_nobody",
     "people_in_one_string",
     "reads_as_a_person",
     "same_person",
@@ -145,6 +146,13 @@ def _holds_nobody(text: str) -> bool:
 def names_a_body(text: str) -> bool:
     """Whether `text` holds the name, or a telling word, of a body whose name looks like a person's."""
     return _A_BODY.search(text) is not None
+
+
+def names_nobody(text: str) -> bool:
+    """Whether `text` is a desk's, a role's or a body's name, and reads as no person: "Harbor News Desk"."""
+    return (_holds_nobody(text) or states_an_office(text) or names_a_body(text)) and not reads_as_a_person(
+        text
+    )
 
 
 def reads_as_a_person(name: str) -> bool:

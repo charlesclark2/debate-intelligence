@@ -19,11 +19,15 @@ that it may verify a date by itself, when all of these hold:
 7. Above the title it is not the day the page was fetched, which some mastheads print; and nowhere is it a
    later one.
 
-When 5 alone fails, the day comes back with :attr:`PrintedDay.disagrees`, and nothing may be verified. When
-another fails there is no printed day. The last needs the day of the fetch, so
-:meth:`PrintedDay.may_be_its_publication` says it. What the cite then shows is
-:mod:`debate_core.application.printed_dates`'s to decide, and so is one condition more: no paper's copy on
-arXiv, whose HTML prints the day it was built.
+8. No line right before it is a label, unless the label is one of publication
+   (:mod:`~debate_core.retrieval.day_label`, `v1-e09-t87`). A label on the day's own line that the second
+   condition does not name leaves no printed day at all.
+
+When 5 fails, the day comes back with :attr:`PrintedDay.disagrees`, and when 8 does with
+:attr:`PrintedDay.held`: nothing may be verified by it. When another fails there is no printed day. The
+seventh needs the day of the fetch, so :meth:`PrintedDay.may_be_its_publication` says it. What the cite then
+shows is :mod:`debate_core.application.printed_dates`'s to decide, and so is one condition more: no paper's
+copy on arXiv, whose HTML prints the day it was built.
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ from typing import Final
 
 from debate_core.retrieval.author_line import people_on
 from debate_core.retrieval.author_place import AuthorPlaces
+from debate_core.retrieval.day_label import LinesBeforeADay, PageNames
 from debate_core.retrieval.page_tree import Element
 from debate_core.retrieval.stated_dates import WHOLE_DAY, agrees_with, days_written_in, parse_stated_date
 
@@ -68,6 +73,7 @@ _DATE_LINES: Final = tuple(
         rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{_TIME}{_SET_OFF}{_NAMES}[\W_]*",
     )
 )
+_A_DAY: Final = re.compile(rf"{_WEEKDAY}{WHOLE_DAY}", re.IGNORECASE)
 _ANOTHER_DAY: Final = re.compile(
     r"\b(?:updated?|modified|revised|corrected|accessed|transcript|events?|since)\b", re.IGNORECASE
 )
@@ -94,6 +100,9 @@ class PrintedDay:
     above_the_title: bool = False
     disagrees: bool = False
     """Whether something the page states for machines is another day, month or year."""
+    held: bool = False
+    """Whether it stands under a label that is none of its publication ("Comments due"), wherever it
+    stands."""
 
     def may_be_its_publication(self, fetched: date) -> bool:
         """Whether a page fetched on `fetched` may have been published on this day."""
@@ -101,10 +110,10 @@ class PrintedDay:
 
 
 def read_printed_day(
-    places: AuthorPlaces, times: Iterable[Element], stated: DatesForMachines
+    places: AuthorPlaces, times: Iterable[Element], stated: DatesForMachines, names: PageNames
 ) -> PrintedDay | None:
     """The day printed beside the title of the page `places` are of; None when the module's conditions leave
-    none. `times` are the page's `<time>` elements."""
+    none. `times` are the page's `<time>` elements, and `names` what else it states of itself."""
     if stated.is_an_event:
         return None
     found = list(_days_beside_the_title(places))
@@ -121,7 +130,14 @@ def read_printed_day(
         return None
     on_the_line = [time.get("datetime") for time in times if places.line_of(time) in {i for i, _ in found}]
     disagrees = any(agrees_with(one, day) is False for one in (*stated.published, *on_the_line))
-    return PrintedDay(day, lines[first].text, first < title, disagrees)
+    before = LinesBeforeADay(places, names)
+    held = all(before.hold_back(index, _said_before_the_day(lines[index].text)) for index, _ in found)
+    return PrintedDay(day, lines[first].text, first < title, disagrees, held)
+
+
+def _said_before_the_day(text: str) -> str:
+    match = _A_DAY.search(text)
+    return text if match is None else text[: match.start()].strip(" |·•,–—-")
 
 
 def _days_beside_the_title(places: AuthorPlaces) -> Iterator[tuple[int, date]]:

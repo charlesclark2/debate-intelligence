@@ -41,6 +41,9 @@ spec:
     The coach is told what each screen should show. The Console never goes above $350, with
     prod's command line in it too, and with the $50 for AWS that is the $400 a month
     (v1-e05-t27).
+    (PM note, 2026-12-29.) **v1-e05-t28 changed two of these figures.** The dev command line's
+    $240 is now $229, and the Console never goes above $339. With the $50 for AWS and the $11
+    kept aside for web cuts that pass their bound, that is the $400 a month.
     **Limits.** The $0.75 a cut is held before each call at the provider's list prices, by the
     budget guard's worst case, and the reservations of v1-e42-t03 are unchanged. Each
     environment has its own workspace with a monthly limit of $30 in prod and $10 in dev, set by

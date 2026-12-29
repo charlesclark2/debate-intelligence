@@ -27,18 +27,21 @@ spec:
     and this task doesn't ask for the AWS permission to.
     **What is counted** (PM ruling, 2026-12-28). Each debater's row has the last 30 days, in
     Chicago's days: how many cuts they asked for, all of them, because the dollars cover them
-    all; how many counted toward the daily limit, which differs because a joined card gives its
-    count back; the dollars; and the day of the last cut. A cut the debater took off their own
-    list counts and shows. A cut that is running, or whose cost isn't known, counts at $0.75,
-    and the page says so. The dollars and the limit's count come from the tallies `tub cutting
-    usage` reads, so the two agree. The page's totals and the lists it leads to agree too.
+    all; how many counted toward the daily limit; the dollars; and the day of the last cut. The
+    first two differ because three kinds of cut give their count back: a joined card, a cut
+    stopped at its own $0.75 limit before a card was finished, and one that failed at no cost. A
+    cut the debater took off their own list counts and shows. A cut that is running, or whose
+    cost isn't known, counts at $0.75, and the page says so. The dollars and the limit's count
+    come from the tallies `tub cutting usage` reads, so the two agree. The page's totals and the
+    lists it leads to agree too.
     **Recorded.** Opening the list of debaters, one debater's list or a cut is audited before
     anything is given, and nothing is given when the record can't be written. The record of one
     debater's list names the account by its opaque id. No username is in an address, an audit
     record or a log.
-    **The words** are drafted by the PM and wait for the coach's approval. They come to the
-    session with its start prompt. The data-use policy already covers what is shown. The session
-    checks that and says so, and the guide changes with the code.
+    **The words** were approved by the coach on 2026-12-29, the note about those three kinds
+    among them. They come to the session with its start prompt. The data-use policy already
+    covers what is shown. The session checks that and says so, and the guide changes with the
+    code.
     **When.** After v1-e42-t26 and v1-e42-t27. No student's access waits for it. Not beside
     v1-e42-t24, which adds its Stop button to the same pages, or v1-e42-t18, v1-e42-t21,
     v1-e42-t25 or v1-e42-t27. No proposal is needed.

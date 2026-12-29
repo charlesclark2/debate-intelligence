@@ -36,6 +36,7 @@ from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.fetch_types import FetchResult
 
 __all__ = [
+    "DROPPING_DECISIONS",
     "ArticlePdf",
     "ContentTypeDispatcher",
     "DocumentKind",
@@ -265,11 +266,29 @@ class JoinDecision(StrEnum):
     JOINED_FORM_IN_DOCUMENT = "joined_form_in_document"
     """Elsewhere mid-line the document spells the word without the hyphen, never with: dropped."""
 
+    JOINED_FORM_IN_NOTES = "joined_form_in_notes"
+    """Only a line left out of the text, as a note or a running line, spells the word without it: dropped."""
+
+    WORD_LIST = "word_list"
+    """The document has neither spelling, and the American English word list has the joined one: dropped."""
+
+    RELATED_FORM_IN_DOCUMENT = "related_form_in_document"
+    """The document spells the word without the hyphen with another ending, or outside a compound: dropped."""
+
     UNDETERMINED = "undetermined"
-    """Neither spelling, or both, appear elsewhere: kept, so no printed character is lost."""
+    """Nothing tells, or the document has both spellings: kept, so no printed character is lost."""
 
 
-_DROPPING_DECISIONS: Final = frozenset({JoinDecision.SOFT_HYPHEN, JoinDecision.JOINED_FORM_IN_DOCUMENT})
+DROPPING_DECISIONS: Final = frozenset(
+    {
+        JoinDecision.SOFT_HYPHEN,
+        JoinDecision.JOINED_FORM_IN_DOCUMENT,
+        JoinDecision.JOINED_FORM_IN_NOTES,
+        JoinDecision.WORD_LIST,
+        JoinDecision.RELATED_FORM_IN_DOCUMENT,
+    }
+)
+"""The decisions that take the line-end character out."""
 
 
 class LineJoin(DomainModel):
@@ -289,12 +308,14 @@ class LineJoin(DomainModel):
         default=0, ge=0, description="Mid-line occurrences elsewhere of the word with the hyphen."
     )
     joined_form_count: int = Field(
-        default=0, ge=0, description="Mid-line occurrences elsewhere of the word without it."
+        default=0,
+        ge=0,
+        description="Mid-line occurrences elsewhere of the word without it, where the decision says.",
     )
 
     @model_validator(mode="after")
     def _check_decision_matches_outcome(self) -> Self:
-        if self.hyphen_kept == (self.decision in _DROPPING_DECISIONS):
+        if self.hyphen_kept == (self.decision in DROPPING_DECISIONS):
             raise ValueError(f"a {self.decision.value} join cannot have hyphen_kept={self.hyphen_kept}")
         if (self.decision is JoinDecision.SOFT_HYPHEN) != (self.character == "\u00ad"):
             raise ValueError("a join is soft_hyphen exactly when its character is U+00AD")

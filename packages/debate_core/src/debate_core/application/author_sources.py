@@ -46,6 +46,7 @@ from debate_core.retrieval.author_notes import (
 )
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, CiteRegion, RegionKind
+from debate_core.retrieval.joined_letters import plain_letters
 from debate_core.retrieval.person_names import same_person
 from debate_core.retrieval.writers_page import on_the_same_site
 
@@ -183,13 +184,14 @@ class AuthorSources:
 
 
 def _not_in(text: str, footnotes: Sequence[str]) -> list[str]:
-    """The footnotes `text` does not hold, by their letters and digits: an older snapshot has them all."""
+    """The footnotes `text` does not hold, by their letters and digits: an older snapshot has them all, and
+    may have a joined letter where a footnote read today has its plain ones (v1-e09-t95)."""
     held = _letters(text)
     return [note for note in footnotes if _letters(note) not in held]
 
 
 def _letters(text: str) -> str:
-    return "".join(character for character in text if character.isalnum())
+    return "".join(character for character in plain_letters(text) if character.isalnum())
 
 
 def _left_out(reason: str) -> None:

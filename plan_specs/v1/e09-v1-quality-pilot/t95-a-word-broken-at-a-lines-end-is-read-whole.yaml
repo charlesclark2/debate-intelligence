@@ -15,6 +15,31 @@ metadata:
     debate/title: "A word that a PDF breaks at the end of a line is read whole"
 spec:
   # Filed by the PM, 2026-12-29, from the PM reviews of v1-e09-t21 and v1-e09-t53.
+  #
+  # AMENDED 2026-12-29: the PM accepted the proposal (a8d6958, in the session report) with these rulings.
+  #  1. A word list may settle a break, within the proposal's limits and ruling A.
+  #  2. The list is the American Hunspell list, release hunspell-en_US-2020.12.07 of SCOWL. Its .dic, .aff
+  #     and README (its license) are committed unmodified in debate_core/retrieval/data/, with a pin file
+  #     and a pin test. The code works out the words with their endings. No package is added.
+  #  3. The list never joins a word that starts with a capital.
+  #  4. A word whose halves are both words stays broken.
+  #  5. Another ending of the word in the same document counts, within the same limits.
+  #  6. The five joined letters U+FB00 to U+FB04 become plain by a fixed table. U+FB05 and U+FB06 stay.
+  #  7. A word broken across two paragraphs is v1-e09-t98's.
+  #  8. The coach gets a list of the ten dev cards that would read better, outside the repository.
+  #  A. Two groups of first halves. Parts such as "re", "co", "pre", "un" and "anti" are never joined.
+  #     Combining parts that the list doesn't hold as words, at least "de", "geo", "socio", "neo",
+  #     "thermo" and "tele", are not joined when the second half is a listed word: "de-cision" is joined
+  #     and "de-escalate" stays.
+  #  B. All new evidence (notes, the list, other endings) obeys the limit on parts. What the rule of
+  #     v1-e04-t04 joins from the body text stays as it is.
+  #  C. A hyphen that the document prints elsewhere always wins.
+  #  D. A JoinDecision for each kind of evidence, known to the validator and to the snapshot's schema. A
+  #     snapshot saved before this task still loads.
+  #  E. Joined letters are made plain before a join is decided, and the recorded places stay right.
+  #  F. The layout version is the next free number on dev.
+  #  G. The credentials step treats a joined letter and its plain letters as the same.
+  #  More than 0 wrong joins, or fewer than 150 broken words mended: the session stops and tells the PM.
   description: >-
     **Why.** A PDF often breaks a word at the end of a line and prints a hyphen there. The
     reader joins the two halves only when the same document spells the word elsewhere. When it
@@ -91,7 +116,7 @@ spec:
         No golden snapshot is remade without the PM's word, and the requests that changed are
         listed by id.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

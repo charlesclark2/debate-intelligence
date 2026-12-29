@@ -20,15 +20,24 @@ at y = 760 and footers at y = 52 and 40 in 8 pt.
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 from typing import Final
 
+import pytest
 from hypothesis import event, given, settings
 from hypothesis import strategies as st
 from tests.fixtures.extraction.build_pdf_fixtures import journal_article_pages
 from tests.fixtures.extraction.expected_output import join_mismatches, load_expected, removed_line_rows
 
 from debate_core.retrieval.extraction import JoinDecision, LineJoin, PageEdge, RemovalReason
-from debate_core.retrieval.pdf_layout import PdfPageText, PdfTextLayout, PositionedLine, lay_out_pages
+from debate_core.retrieval.pdf_footnotes import RaisedPiece
+from debate_core.retrieval.pdf_layout import (
+    NoteMark,
+    PdfPageText,
+    PdfTextLayout,
+    PositionedLine,
+    lay_out_pages,
+)
 
 LEFT: Final = 72.0
 INDENT: Final = 90.0
@@ -300,14 +309,14 @@ def test_other_line_end_hyphenations_are_not_evidence_for_either_spelling() -> N
     compound = one_paragraph("the de-", "extinction plan, a de-", "extinction law")
     assert compound.paragraphs == ("the de-extinction plan, a de-extinction law",)
     assert [join.decision for join in compound.line_joins] == [JoinDecision.UNDETERMINED] * 2
-    broken = one_paragraph("an exam-", "ple and another exam-", "ple")
-    assert broken.paragraphs == ("an exam-ple and another exam-ple",)
+    broken = one_paragraph("a krit-", "ik and another krit-", "ik")
+    assert broken.paragraphs == ("a krit-ik and another krit-ik",)
     assert [(join.hyphenated_form_count, join.joined_form_count) for join in broken.line_joins] == [
         (0, 0)
     ] * 2
-    # The fragment `example`, cut off before another break, is not a mid-line spelling of `exam-ple`.
-    fragment = one_paragraph("an exam-", "ple of an example-", "like case")
-    assert fragment.paragraphs == ("an exam-ple of an example-like case",)
+    # The fragment `kritik`, cut off before another break, is not a mid-line spelling of `krit-ik`.
+    fragment = one_paragraph("a krit-", "ik of a kritik-", "like case")
+    assert fragment.paragraphs == ("a krit-ik of a kritik-like case",)
     assert [join.decision for join in fragment.line_joins] == [JoinDecision.UNDETERMINED] * 2
 
 
@@ -345,6 +354,114 @@ def test_a_hyphen_or_dash_not_between_two_letters_is_kept() -> None:
             character,
             True,
         )
+
+
+KEPT: Final = JoinDecision.UNDETERMINED
+LISTED: Final = JoinDecision.WORD_LIST
+NO_WORD: Final = JoinDecision.NOT_A_WORD_BREAK
+
+
+@pytest.mark.parametrize(
+    ("above", "below", "read", "decision"),
+    [
+        # A word that the list has whole, whose halves are not both words.
+        ("the govern-", "ment met", "the government met", LISTED),
+        ("they demon-", "strate it", "they demonstrate it", LISTED),
+        ("one de-", "cision", "one decision", LISTED),
+        ("the town coun-", "cil's plan", "the town council's plan", LISTED),
+        ("a self-govern-", "ment plan", "a self-government plan", LISTED),
+        # A part that often takes a hyphen: with it and without it are two words, or two spellings.
+        ("they will re-", "sign it", "they will re-sign it", KEPT),
+        ("the co-", "op shop", "the co-op shop", KEPT),
+        ("it may re-", "cover", "it may re-cover", KEPT),
+        ("they stay un-", "ionized", "they stay un-ionized", KEPT),
+        ("a pre-", "emptive strike", "a pre-emptive strike", KEPT),
+        ("to pre-", "empt them", "to pre-empt them", KEPT),
+        ("a counter-", "plan", "a counter-plan", KEPT),
+        # A combining part that is no word itself, before a word.
+        ("they de-", "escalate", "they de-escalate", KEPT),
+        ("a de-", "escalation", "a de-escalation", KEPT),
+        ("a geo-", "political risk", "a geo-political risk", KEPT),
+        ("a socio-", "economic gap", "a socio-economic gap", KEPT),
+        ("a crypto-", "currency", "a crypto-currency", KEPT),
+        # Both halves are words.
+        ("a long-", "term plan", "a long-term plan", KEPT),
+        ("the in-", "formation", "the in-formation", KEPT),
+        # Names, and words the list lacks.
+        ("by Anna Smith-", "Jones", "by Anna Smith-Jones", KEPT),
+        ("by Nadia al-", "Low", "by Nadia al-Low", KEPT),
+        ("by Mr. Tai-", "lor of York", "by Mr. Tai-lor of York", KEPT),
+        ("met in Decem-", "ber", "met in Decem-ber", KEPT),
+        ("the zorble-", "fication", "the zorble-fication", KEPT),
+        # Addresses, a number, a range and a formula.
+        ("at https://example.org/a-govern-", "ment/plan", "at https://example.org/a-govern-ment/plan", KEPT),
+        ("see www.example.org/govern-", "ment now", "see www.example.org/govern-ment now", KEPT),
+        ("a COVID-", "19 case", "a COVID-19 case", NO_WORD),
+        ("pages 50-", "58 say", "pages 50-58 say", NO_WORD),
+        ("the sum x-", "y is small", "the sum x-y is small", KEPT),
+        # A joined letter is plain before the word is judged.
+        ("an ef-", "\ufb01cient plan", "an efficient plan", LISTED),
+        ("an e\ufb00-", "ort", "an effort", LISTED),
+    ],
+)  # fmt: skip
+def test_a_break_the_text_leaves_open_is_joined_only_as_ruled(
+    above: str, below: str, read: str, decision: JoinDecision
+) -> None:
+    """The PM's rulings of 2026-12-29 (v1-e09-t95). No line is a real one."""
+    layout = one_paragraph(above, below)
+    assert (layout.paragraphs, only_join(layout).decision) == ((read,), decision)
+
+
+RUNNING: Final = "Kritik of the regovernmental zorbles. They resign, and decolonize."
+
+
+@pytest.mark.parametrize(
+    ("above", "below", "read", "decision"),
+    [
+        ("this krit-", "ik says", "this kritik says", JoinDecision.JOINED_FORM_IN_NOTES),
+        ("two krit-", "iks say", "two kritiks say", JoinDecision.RELATED_FORM_IN_DOCUMENT),
+        ("they will re-", "sign it", "they will re-sign it", KEPT),
+        ("they re-", "signed it", "they re-signed it", KEPT),
+        ("they de-", "colonize", "they de-colonize", KEPT),
+    ],
+)
+def test_a_line_that_is_left_out_is_evidence_within_the_limit_on_parts(
+    above: str, below: str, read: str, decision: JoinDecision
+) -> None:
+    """A note that says "resign" never turns a broken "re-sign" in the text into "resign"."""
+    layout = lay_out_pages([page(1, above, below, header=RUNNING), page(2, *body(2), header=RUNNING)])
+    assert [line.text for line in layout.removed_lines] == [RUNNING] * 2
+    assert (layout.paragraphs[0].split(" Body")[0], only_join(layout).decision) == (read, decision)
+
+
+def test_a_hyphen_printed_elsewhere_wins_over_the_list_whatever_the_ending() -> None:
+    for elsewhere in ("a demon-strated case", "they demon-strate", "a non-demon-strate case"):
+        layout = one_paragraph("they demon-", f"strated it beside {elsewhere}")
+        assert layout.paragraphs == (f"they demon-strated it beside {elsewhere}",)
+        assert only_join(layout).decision in {KEPT, JoinDecision.HYPHENATED_FORM_IN_DOCUMENT}
+
+
+def test_a_notes_mark_is_placed_in_the_line_as_drawn_joined_letters_and_all() -> None:
+    drawn = "The \ufb01eld held no \ufb01sh1 in the spring of the year."
+    at = drawn.index("1")
+    noted = replace(line(drawn, 716.0, size=11.0), raised=(RaisedPiece(at, at + 1, "1"),))
+    layout = lay_out_pages(
+        [
+            PdfPageText(
+                1,
+                (
+                    line("The herd was counted each spring from the ridge above the town.", 730.0, size=11.0),
+                    noted,
+                    line(
+                        "The count has gone on ever since, and nobody has asked to end it.", 702.0, size=11.0
+                    ),
+                    line("1. Ridge Survey, Annual Count, at 12.", 130.0, size=8.0),
+                ),
+            )
+        ]
+    )
+    assert "The field held no fish in the spring" in layout.paragraphs[0]
+    assert layout.note_marks == (NoteMark(page_number=1, line_index=1, start=at),)
 
 
 def test_a_dash_after_a_space_is_an_ordinary_line_break() -> None:
@@ -487,9 +604,10 @@ def test_the_journal_article_counts_reported_to_the_pm() -> None:
         JoinDecision.SOFT_HYPHEN: 1,
         JoinDecision.HYPHENATED_FORM_IN_DOCUMENT: 4,
         JoinDecision.NOT_A_WORD_BREAK: 1,
-        JoinDecision.UNDETERMINED: 3,
+        JoinDecision.WORD_LIST: 1,
+        JoinDecision.UNDETERMINED: 2,
     }
-    assert Counter(join.hyphen_kept for join in layout.line_joins) == {True: 8, False: 5}
+    assert Counter(join.hyphen_kept for join in layout.line_joins) == {True: 7, False: 6}
     assert Counter(item.page_number for item in layout.removed_lines) == {1: 2, 2: 3, 3: 3}
 
 
@@ -497,7 +615,10 @@ def test_the_journal_article_counts_reported_to_the_pm() -> None:
 # No character is invented or lost, except the recorded ones
 # --------------------------------------------------------------------------------------------
 
-_TEXT = st.text(alphabet="abcDE -\u00ad\u20130123.", min_size=1, max_size=24)
+_PLAIN: Final = {"\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl"}
+_OTHERS: Final = "\ufb05\ufb06\u2026\u00b2\u2082\uff21e\u0301"
+"""What Unicode's own folding would change as well, and this must not."""
+_TEXT = st.text(alphabet=f"abcDE -\u00ad\u20130123.{''.join(_PLAIN)}{_OTHERS}", min_size=1, max_size=24)
 
 
 @st.composite
@@ -522,11 +643,20 @@ def visible(text: str) -> Counter[str]:
     return Counter(character for character in text if not character.isspace())
 
 
+def in_plain_letters(text: str) -> str:
+    return "".join(_PLAIN.get(character, character) for character in text)
+
+
 @settings(max_examples=300, deadline=None)
 @given(documents())
-def test_every_character_is_in_the_text_a_removed_line_or_a_dropped_join(pages: list[PdfPageText]) -> None:
+def test_every_character_is_in_the_text_a_removed_line_or_a_dropped_join_and_only_joined_letters_change(
+    pages: list[PdfPageText],
+) -> None:
     layout = lay_out_pages(pages)
-    printed = sum((visible(item.text) for page_text in pages for item in page_text.lines), Counter[str]())
+    printed = sum(
+        (visible(in_plain_letters(item.text)) for page_text in pages for item in page_text.lines),
+        Counter[str](),
+    )
     accounted = sum((visible(paragraph) for paragraph in layout.paragraphs), Counter[str]())
     accounted += sum((visible(item.text) for item in layout.removed_lines), Counter[str]())
     accounted += Counter(join.character for join in layout.line_joins if not join.hyphen_kept)

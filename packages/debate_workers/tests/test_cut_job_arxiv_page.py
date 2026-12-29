@@ -5,6 +5,7 @@ through the address check is in `test_cut_job_requests.py`.
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import json
 import logging
@@ -13,8 +14,11 @@ from io import StringIO
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
+from tests.fixtures.http.cassettes import Cassette, ReplayTransport
 
+from debate_core.application.cut_jobs import limits
 from debate_core.application.cut_jobs.record import CutState
 from debate_core.application.ports.cite_pages import CitePage
 from debate_core.integrations.cite_pages import FileCitePages
@@ -76,6 +80,31 @@ def test_a_cut_job_whose_abstract_page_cannot_be_read_gives_the_card_it_gave_bef
     assert "could not be read" not in manifest.decode()
     assert cut_world.pages.requested == asked
     assert "arxiv.org" in looked_up, "the page's own host went through the address check"
+
+
+def test_a_cut_job_whose_abstract_page_is_slow_ends_without_it(
+    cut_world: CutWorkerWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class NeverAnswersForThePage(ReplayTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            answer = await super().handle_async_request(request)
+            if str(request.url) == ABSTRACT:
+                await asyncio.sleep(20)
+            return answer
+
+    monkeypatch.setattr(limits, "LINKED_PAGES_SECONDS", 0.05)
+    cut_world.pages = NeverAnswersForThePage(
+        [Cassette("arxiv", "preprint", PDF_LINK, "invented", arxiv_pages())]
+    )
+    cut_world.queue(link=PDF_LINK)
+
+    job = cut_world.run()
+
+    assert (job.state, job.cite_gaps) == (
+        CutState.DONE,
+        ("authors", "title", "publication", "published_at"),
+    )
+    assert cut_world.pages.requested == [ROBOTS, PDF_LINK, ABSTRACT]
 
 
 def test_an_abstract_page_is_kept_in_the_jobs_folder_alone_and_named_in_no_log(

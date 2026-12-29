@@ -99,7 +99,7 @@ spec:
         are out of the text and recorded, a number in the author's own sentence stays, and a
         heading never runs into the next sentence, by tests shown failing first.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

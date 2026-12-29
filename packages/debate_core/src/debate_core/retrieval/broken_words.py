@@ -46,8 +46,8 @@ PARTS: Final = frozenset(
 
 COMBINING_PARTS: Final = frozenset(
     {
-        "crypto", "de", "empirico", "endo", "geo", "giga", "neo", "neuro", "ortho", "robo", "socio", "technico",
-        "tele", "thanato", "thermo",
+        "crypto", "de", "empirico", "endo", "geo", "giga", "neo", "neuro", "ortho", "robo", "socio",
+        "technico", "tele", "thanato", "thermo",
     }
 )  # fmt: skip
 """First halves that are no words by themselves, and take a hyphen before a word: "de-escalate". Before

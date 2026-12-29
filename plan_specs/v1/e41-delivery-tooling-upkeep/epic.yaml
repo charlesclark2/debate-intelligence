@@ -1162,5 +1162,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e41-t45-pdfs-are-read-without-split-words
+    - id: t46
+      kind: Task
+      name: 'Test runs in two worktrees don''t slow each other past the time limit'
+      description: >-
+        What slows a session's affected run while another session works is measured, and the
+        smallest change that stops it is made.
+      inputs:
+        specRef: plan_specs/v1/e41-delivery-tooling-upkeep/t46-test-runs-in-two-worktrees-dont-slow-each-other.yaml
+        goalRef: v1-e41-t46-test-runs-in-two-worktrees-dont-slow-each-other
+      dependsOn:
+      - t39
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e41-t46-test-runs-in-two-worktrees-dont-slow-each-other reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e41-t46-test-runs-in-two-worktrees-dont-slow-each-other
 status:
   phase: Pending

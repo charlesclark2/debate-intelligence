@@ -1,0 +1,127 @@
+# TASK v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole - A word that a PDF breaks at the end of a line is read whole
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A word that a PDF breaks at the end of a line is read whole"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM reviews of v1-e09-t21 and v1-e09-t53.
+  description: >-
+    **Why.** A PDF often breaks a word at the end of a line and prints a hyphen there. The
+    reader joins the two halves only when the same document spells the word elsewhere. When it
+    can't tell, it keeps the hyphen, so a card says "govern-ment" and a debater reads that
+    aloud. v1-e09-t53 counted 824 such places in 17 of the 38 stored dev PDFs, at least 189 of
+    them plainly broken words. 5 of the 35 dev cards cut from PDFs have one.
+    **Joined letters go with it.** Some PDFs store "fi" or "ffl" as one character. A search
+    doesn't find the word, and Word may show it oddly. They are in 8 of the PDFs, at 550 places,
+    and in 6 of the cards.
+    **It starts with a proposal, and stops there for the PM.** The proposal gives, over the
+    stored dev PDFs and the dev cards: how many of the breaks each possible rule settles; how
+    many it gets wrong, read by hand on a stated sample; and what stays as it is. It says
+    **whether a word list may settle a break.** If one may, it only chooses between the two
+    readings of what is printed, with the hyphen or without it. It never adds, changes or
+    removes a letter. The proposal names the list, its license, its size and what it costs the
+    cut worker's image and memory. It also gives the best rule with no list.
+    **What never happens.** A real hyphen is never lost without a sign: "re-sign" and "resign"
+    are different words, so a break that can be read both ways keeps its hyphen, as today. A
+    name, a number, a range, an address and a formula are not joined by a list. No model
+    decides.
+    **Joined letters** become the plain letters they stand for, and nothing else about the text
+    is normalized. A raised number, a sign in a formula and an accent stay as they are.
+    **Saved cards don't move.** This makes another version of the PDF layout. A golden snapshot
+    is remade only by its own rules and on the PM's word. The proposal says which cards'
+    requests would change, and what recording them would cost.
+    **When.** After v1-e09-t53 merges. No student's access waits for it. It never runs beside
+    v1-e09-t53, t88 or t93, which change the same reader. Words that lost their spaces are
+    v1-e09-t93's.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - scripts
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A letter added, changed or removed, other than the plain letters a joined one stands for"
+      - "A break settled by a model"
+      - "Code written before the PM has ruled on the proposal"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A held-out card opened, or INDEX.md of a golden card folder printed"
+      - "A live model call or a live request by a session or a test (the operator records)"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t53-footnotes-come-out-of-pdf-passages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the counts, the errors of each rule on a stated sample and the choice
+        about a word list, and the PM has ruled before any code is written.
+    - id: ac2
+      description: >-
+        On made-up PDFs, a word broken at a line's end is read whole by the ruled rule, and a
+        word whose hyphen belongs to it keeps it, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A break that can be read both ways, a name, a number, a range, an address and a formula
+        are left as they are today, by tests.
+    - id: ac4
+      description: >-
+        Joined letters become plain letters in the text, the card, the search and the Word file,
+        and no other character changes, by tests shown failing first.
+    - id: ac5
+      description: >-
+        Over the stored dev PDFs, the report gives the breaks settled, those still open and any
+        settled wrongly, in counts and ids only, before and after.
+    - id: ac6
+      description: >-
+        No golden snapshot is remade without the PM's word, and the requests that changed are
+        listed by id.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Words that a PDF breaks with a hyphen at a line's end are read whole, and joined letters
+    become plain letters.
+  goalRef:
+    name: v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole
+  graph:
+    nodes:
+      - id: broken-words-are-read-whole
+        kind: Task
+        name: Broken words are read whole
+        description: >-
+          Words that a PDF breaks with a hyphen at a line's end are read whole, and joined
+          letters become plain letters.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Broken words are read whole checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, pdf_layout or hyphen or pdf_extractor]
+status:
+  phase: Pending

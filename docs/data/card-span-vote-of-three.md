@@ -1,4 +1,4 @@
-<!-- docs-index: Underlining a sentence only when two of three saved card.markup answers mark it, on the 16 dev cards with one cut, where the PM's rule fails (v1-e09-t81) -->
+<!-- docs-index: Underlining a sentence only when two of three saved card.markup answers mark it, on the 16 dev cards with one cut, read against the PM's rule (v1-e09-t81) -->
 # Card span evaluation: a vote of three underlining answers
 
 **The vote does not pass, so asking the model several times is ruled out.** Underlining a sentence only when at least two

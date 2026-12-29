@@ -215,9 +215,17 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, partial. Step 1 is done and ac2 holds. Steps 2 and 3 stay open.
+
+* **The rule** was committed before the counting code, and the code before its first run. It was applied as written, and the second reading, by sentences, judges nothing.
+* **The figures.** From the three committed reports, with my own few lines and none of the new code, I got the same figures for the single answers: over the 16 cards, the 5 LD cards and all 27. The vote's own figures need the saved answers on the coach's Mac, so I did not run them again; I read the code that makes them.
+* **Tests:** joined with dev at 9160a2d, 1,829 tests passed and none failed. I planted four faults of my own in the count and the tests caught all four. The rest is left to the pull request's CI, which must be green before the merge.
+
+**The question: A.** The rule was fixed for all cards, so its answer holds for the longer ones too. No recording is made for B. Step 2, one recording at high effort, still waits for `v1-e09-t84`.
+
+**For the merge:** the coach marks cards a second time in January and should not see this count before then. So the pull request is opened with a neutral text, and the first line of the new page in `docs/data`, which the documents' index repeats, no longer states the outcome. The operator's block makes that one change.

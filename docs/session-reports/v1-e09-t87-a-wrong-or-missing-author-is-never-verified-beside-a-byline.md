@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline` |
-| Session status | PARTIAL: built and checked; the operator's recording of two answers is left |
+| Session status | COMPLETE |
 
 ## Summary
 
@@ -14,7 +14,8 @@ All four faults were reproduced on made-up pages first, and each is closed. On t
 right verified value is lost and no field is newly verified and wrong. The two authors of part 4 are verified. Of the 43
 requests to `cite.choose`, only those of `pf-024` and `pf-027` change.
 
-**What is left:** the operator records those two answers (ac6). The goal stays InProgress until then.
+The operator recorded those two answers on 2026-12-28 for $0.0068. The cite eval scores as before, 0.877 on the golden cards and 0.931 on the second
+set, with every integrity count at 0.
 
 **For the PM to look at first:** how a label is told from a section's name, and its limits, in the next section.
 
@@ -82,22 +83,29 @@ Compared by `CitationService` with no model, on 253 stored dev sources and the 4
 | `01MADZ4P5ND2J2QHRPDNR31YNQ` | The same author, now verified | Right (part 4) |
 | `01MA6JFGPM3HMDSCQ6Z0K8QXQS` | Two people written as one name become two names, still verified | Right. It is a dev source and no card. Its request would change too, and it has no recorded answer |
 
+**The two cards after the recording,** each checked against its page:
+
+| Id | Authors before | Authors now | Author score |
+|---|---|---|---|
+| `pf-024` | Two, from the model's answer, not verified | Two, from the byline, not verified | 0.667, as before: its gold names one and the page prints two |
+| `pf-027` | Two, from the model's answer, not verified | Two, from the page's tag, verified | 1, as before |
+
 ## Plan nodes
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-verified-author-is-the-pages-own` | Built | Its test command is under Checks. The recording is left |
+| `a-verified-author-is-the-pages-own` | Done | Its test command is under Checks |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1 | PASS | `test_authors_a_page_prints.py`: "By with no space" in four shapes, nine words that only begin so, a different name in the metadata, and two unclear lines |
-| ac2 | PASS | The same file: 11 pairs of lists, each in both orders, four pairs where neither holds the other, two marks beside the title, and a crowd |
+| ac2 | PASS | The same file: 13 pairs of lists, each in both orders, four pairs where neither holds the other, two marks beside the title, and a crowd |
 | ac3 | PASS | `test_dates_a_page_prints.py`: 16 labels, each in three places, and six on the day's own line. 28 lines that are no label still verify |
 | ac4 | PASS | A review link in a nav, a footer, an aside, a related box and a menu by its role holds back nobody. The case with the link in the column stays marked |
-| ac5 | PASS | The table above. A free replay of the 43 cards: 41 have their recorded answer, and `pf-024` and `pf-027` lack one |
-| ac6 | NOT RUN | It needs the operator's recording, below |
+| ac5 | PASS | The table above. A free replay of the 43 cards before the recording: 41 had their recorded answer, and `pf-024` and `pf-027` lacked one |
+| ac6 | PASS | The recording ended in `SUCCESS: 2 call(s), $0.0068`. Replayed by this session with no model, all 43 cards have an answer and the golden report is the recorded one, card for card. Integrity is 0 on both sets |
 | Node: verified authors and dates checks pass | PASS | 3,049 passed and 2 expected failures, 28 s |
 
 **Shown failing first.** On the source before this task, 60 of the 328 cases of the two files fail, each at its own assertion. The other new
@@ -110,6 +118,8 @@ cases are values that have to stay.
 * `packages/debate_core/src/debate_core/application`: `credited_authors.py` and `printed_dates.py`; the docstring of `citation_service.py`.
 * `packages/debate_core/tests/application`: the tables of `test_authors_a_page_prints.py` and `test_dates_a_page_prints.py`.
 * `tests/evals/cites`: `record_changed_cites.py` and its test.
+* `tests/evals/baselines/cites/cite.choose-1.1.0-whom-a-page-names__all.json`: the golden cards' new score report.
+* `docs/data/cite-accuracy.md`, this task's spec and this report.
 
 ## Tests added and removed
 
@@ -126,7 +136,7 @@ other case caught.
   fixed after it: "First published" on its own line held the day back, and a day printed twice in a row under a label verified. After the fix
   I ran the 24 test files that reach the cite's rules and `tests/evals/cites`: 1,494 passed. The comparison of the stored pages came out the same.
 * **Left to the pull request's CI:** 14 test files with 193 tests, `tests/smoke` and the CLI's `bucket_mode`. I changed no file in either. dev has
-  moved by one task since this branch started, and nothing was run on the two together.
+  moved by two tasks since this branch started, and nothing was run on the two together. They merge without a conflict.
 * **The plan node's command:** `pytest packages/debate_core/tests packages/debate_cli/tests -k "cite or citation or author or date"`: 3,049 passed and 2 expected
   failures, 28 s.
 * **ruff, pyright over the whole project, lint-imports (24 contracts), `validate_specs.py`, `check_links.py`, `check_command_blocks.py` and
@@ -162,7 +172,7 @@ other case caught.
 
 ## Operator follow-ups
 
-One recording, about a minute and about two cents, with a cap of $0.10. In a new terminal window on the Mac:
+None left. The recording ran on 2026-12-28 with this block:
 
 ```zsh
 if ! cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline; then
@@ -176,15 +186,12 @@ else
 fi
 ```
 
-It worked when the last line starts with `SUCCESS: 2 call(s)`. The number can go up to 4 if the model has to repair an answer. Any failure ends in a
-line that starts with `STOP:`.
+It ended in `SUCCESS: 2 call(s), $0.0068, 2 changed case(s): pf-024, pf-027`.
 
 ## Follow-up work
 
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
+* **`pf-024`'s gold names one author, and its page prints two.** The cite now gives both, so its author can't score above 0.667. Whether the gold takes
+  the second is the coach's to say.
 
 ## PM review
 

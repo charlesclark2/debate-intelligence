@@ -45,7 +45,7 @@ PROMPT_VERSION: Final = "1.1.0"
 CALLS_A_CARD: Final = 2
 """The question, and one repair of its answer."""
 _ROUNDING: Final = 1e-6
-LAST_REPORT: Final = harness.DEFAULT_REPORTS / "cite.choose-1.1.0-what-a-page-prints__all.json"
+LAST_REPORT: Final = harness.DEFAULT_REPORTS / "cite.choose-1.1.0-whom-a-page-names__all.json"
 STOPPED: Final = 3
 """The exit code after a STOP line, which tells a stop from a crash that said nothing."""
 MODEL_COMMAND: Final = (sys.executable, str(REPO_ROOT / "scripts" / "run_cite_eval.py"))

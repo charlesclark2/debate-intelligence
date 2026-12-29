@@ -168,10 +168,11 @@ def test_the_coach_goes_from_the_landing_page_to_a_debater_to_a_cut_and_back_up(
 
 
 def test_the_debaters_are_listed_with_their_cuts_count_dollars_and_last_day(cutting: OpenCutting) -> None:
-    """The words and the note are the coach's of 2026-12-29, exactly."""
+    """The words and the note are the coach's of 2026-12-29, exactly. The newest cuts are from 10 PM on
+    December 12 in Chicago, which is December 13 in UTC."""
     old = cut_by(cutting, "debater.two")
     cutting.end(old, card=verified(), cost=CutCost(104_000))
-    cutting.world.clock.advance(timedelta(days=40))
+    cutting.world.clock.advance(timedelta(days=40, hours=13))
     joined = cut_by(cutting, "debater.one")
     cutting.end(joined, card=verified(), cost=CutCost(91_000), joins_distant_parts=True)
     remove(cutting, joined)
@@ -182,7 +183,6 @@ def test_the_debaters_are_listed_with_their_cuts_count_dollars_and_last_day(cutt
 
     page = main_of(cutting, LIST)
 
-    today, then = (f"{at:%b} {at.day}" for at in (cutting.world.clock(), cutting.jobs.jobs[old].created_at))
     assert rows(page) == [
         [
             "Debater",
@@ -191,9 +191,9 @@ def test_the_debaters_are_listed_with_their_cuts_count_dollars_and_last_day(cutt
             "Cost in the last 30 days",
             "Last cut",
         ],
-        ["debater.one", "2", "1", "$0.85", today],
-        ["debater.two", "0", "0", "$0.00", then],
-        ["Username not recorded", "1", "1", "$0.75", today],
+        ["debater.one", "2", "1", "$0.85", "Dec 12"],
+        ["debater.two", "0", "0", "$0.00", "Nov 2"],
+        ["Username not recorded", "1", "1", "$0.75", "Dec 12"],
     ]
     above, below = page.split("<table", 1)[0], page.split("</table>", 1)[1]
     assert words(above).endswith(

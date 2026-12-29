@@ -269,9 +269,18 @@ None before the merge. After it, once the coach has the new build: cut `CQX225` 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete.
+
+* **What I checked:** I read the whole change and ran 16,095 tests on this branch joined with today's dev. All passed but one, which fails in my container on dev too. I planted faults in the code, and the tests caught each one.
+* **PDFs from outside the project:** I read 106 public sample PDFs with dev's reader and with this one. None newly failed. One changed, and only by its `^` signs; I read a dozen of them, and all are powers. No other character differs.
+* **Reading time:** a cut from a PDF now reads the file for its text and again for the check of its numbers, and each reading takes about twice what one took. So the reading in one cut is about four times what it was, not two. That fits the cut worker: a job may start an article up to minute 8 and call a model up to minute 14, of 15. The largest stored PDF would add well under a minute. A usual one adds a few seconds.
+* **A stored PDF renews itself.** The new version number makes the next cut read the stored file again. So a PDF stored with split words (`v1-e41-t45`) no longer keeps them for up to seven days after the worker's deploy.
+
+**Ruling on the question:** the web's page keeps the kind and the count, without the words. A cut job's record holds no word of an article, and `v1-e09-t75` was accepted in that form. ac3 is changed to say so in the commit that holds this review, and the Goal is set to `Succeeded` there. ac3's second row above therefore passes.
+
+**Left to the pull request's CI:** `tests/smoke` and `bucket_mode`. It must be green before the merge.

@@ -50,6 +50,9 @@ spec:
     **v1-e41-t45 moves the PDF library to pypdf 7.4.2** (2026-12-27), and it changes where
     spaces fall. The proposal checks the cause above again on that version before it relies on
     it.
+    (PM amendment, 2026-12-28, from this task's question.) **The web's page gives the kind and
+    the count, not the words before them.** A cut job's record keeps no word of an article
+    (v1-e09-t44), and v1-e09-t75 was accepted in this form. `cut` gives the words. ac3 says so.
   priority: 2
   constraints:
     packages:
@@ -90,14 +93,14 @@ spec:
     - id: ac3
       description: >-
         An unclear raised number and a formula that cannot be written are named with the
-        words before them, in `cut` and on the web's page, also for a card from an older
-        snapshot, by tests shown failing first.
+        words before them in `cut`, and by kind and count on the web's page, also for a card
+        from an older snapshot, by tests shown failing first.
     - id: ac4
       description: >-
         On the stored PDFs no note's number became a power, every older card verifies, and
         the coach has the list of cards to cut again, kept outside the repository.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

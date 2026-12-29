@@ -229,6 +229,7 @@ def test_a_byline_that_runs_into_what_is_known_names_its_writer(follows: str, by
         pytest.param("<p>BY MARA QUELLMAY 3, 2026</p>", ("MARA QUELL",), id="in capitals"),
         pytest.param("<p>BY MARA QUELLUPDATED MAY 9, 2026</p>", ("MARA QUELL",), id="in capitals, Updated"),
         pytest.param("<p>By MARA QUELLStaff Writer</p>", ("MARA QUELL",), id="the name in capitals"),
+        pytest.param("<p>By Mara QuellReading time: 5 min</p>", QUELL, id="a reading time in words"),
         pytest.param(f"<p>By</p><p>Mara QuellPublished {DAY}</p>", QUELL, id="By on the line above"),
         pytest.param(f"<p>Authors: Mara Quell and Tobin Asher{DAY}</p>", BOTH, id="Authors"),
         pytest.param('<p class="byline">Mara QuellStaff Writer</p>', QUELL, id="a mark with no By"),
@@ -282,6 +283,11 @@ def test_a_name_that_may_run_into_something_unknown_credits_nobody(
 def test_a_name_with_a_capital_inside_that_the_page_states_itself_stays_verified(name: str) -> None:
     raw = page(f"<p>By {name}</p>", head=tag("author", name) if name.endswith("Quell") else "", site=name)
     assert credited(raw) == (((name,), VERIFIED) if name.endswith("Quell") else NOBODY)
+
+
+def test_a_byline_of_the_sites_own_name_leaves_the_metadatas_author_verified() -> None:
+    raw = page("<p>By Harbor SatNews</p>", head=PIKE, site="Harbor SatNews")
+    assert credited(raw) == (("Dana Pike",), VERIFIED)
 
 
 def test_a_line_that_may_run_on_holds_back_the_name_that_takes_an_accounts_place() -> None:

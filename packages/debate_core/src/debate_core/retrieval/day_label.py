@@ -27,7 +27,8 @@ Only a line that says "reprinted" holds back even that one: the day is the first
 
 **Its limits.** A section, or a writer's name, that nothing on the page shows as one holds the day back, and
 the cite shows it marked. A label of two capitalized words that no list holds still reads as a name when the
-line under it is a role ("Town Hall" over "City Manager"), or when the page marks it as its author's.
+line under it is a role ("Town Hall" over "City Manager"), or when the page marks it as its author's. One
+that links to an address ending in its own words ("/events/town-hall") still reads as a section.
 """
 
 from __future__ import annotations

@@ -107,7 +107,15 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
         pytest.param(page(box("Mara Quell", DAY), head=tag("author", "Mara Quell")), id="a name in a tag"),
         pytest.param(page(box("Mara Quell", DAY, "By Mara Quell")), id="a name a byline gives"),
         pytest.param(page(box(link("Mara Quell", "/authors/mara-quell"), DAY)), id="a link to her own page"),
+        pytest.param(
+            page(box(link("Mara Quell", "/authors/m-quell"), DAY), text="Quell saw the silt. " * 10),
+            id="a link to her own page, when the text names her too",
+        ),
         pytest.param(page(f'<p class="author">Mara Quell</p>{line(DAY)}'), id="a mark"),
+        pytest.param(
+            page(box('<i class="byline">Tobin Asher</i>', '<i itemprop="author">Mara Quell</i>', DAY)),
+            id="a mark under another's",
+        ),
         pytest.param(page(box('<a rel="author" href="/x">Mara Quell</a>', DAY)), id="rel=author"),
         pytest.param(page(box('<span itemprop="author">Mara Quell</span>', DAY)), id="itemprop=author"),
         pytest.param(
@@ -249,6 +257,10 @@ def test_a_label_on_the_days_own_line_leaves_it_unread(label: str) -> None:
         pytest.param(page(box("Town Hall", DAY), head=tag("author", "Mara Quell")), id="another's name"),
         pytest.param(page(box("Town Hall", "Harbor Institute", DAY)), id="an institution under a label"),
         pytest.param(page(box(link("Town Hall", "/events/7"), DAY)), id="a link to no writer's page"),
+        pytest.param(
+            page(box("Town Hall", "City Manager", DAY), text="The town met in its hall. " * 10),
+            id="words the page writes small, over a role",
+        ),
     ],
 )
 def test_a_line_that_may_be_a_label_holds_the_day_back(raw: bytes) -> None:

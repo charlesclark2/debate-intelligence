@@ -185,6 +185,25 @@ def test_a_caption_at_a_pages_foot_comes_out_and_a_mention_of_a_figure_stays() -
     assert mention in " ".join(read(page([OPENING, CLOSING], [mention])).paragraphs)
 
 
+BOXED: Final = "The box says the state killed 40 people."
+
+
+@pytest.mark.parametrize(
+    ("over", "size"),
+    [(["1. Ridge Survey, at 12."], SMALL), ([(mark("1"), "Ridge Survey, at 12.")], BODY)]
+    + [(["Figure 3. The count of the herd by year."], SMALL)],
+    ids=["a note", "a note as large as the body", "a caption"],
+)
+def test_small_text_far_under_the_last_note_or_a_caption_stays(over: list[Text], size: float) -> None:
+    noted: Text = ("The herd grew", mark("1"), " that year.")
+    content = read(
+        [*page([OPENING, noted]), *set_down(over, 200.0, size=size), *set_down([BOXED], 90.0, size=size)]
+    )
+    text = " ".join(content.paragraphs)
+    assert BOXED in text
+    assert "Ridge Survey" not in text and "Figure 3" not in text
+
+
 NUMBERED: Final = ["1. Count the herd at dawn.", "2. Count it again at dusk.", "3. Write both down."]
 QUOTED: Final = [
     "We went up in the dark, and we counted what we",
@@ -396,6 +415,97 @@ def test_endnotes_stay_where_they_are() -> None:
     last = [DrawnLine("Endnotes", LEFT_MARGIN, TOP, BODY), *set_down(endnotes, TOP - 20, size=SMALL)]
     text = " ".join(read(page([OPENING, noted]), last).paragraphs)
     assert text == f"{OPENING} The herd grew1 that year. Endnotes {' '.join(endnotes)}"
+
+
+DEMANDS: Final = [
+    "1. The state must ban the drones at once.",
+    "2. The state must pay the towns back.",
+    "3. The state must count the dead.",
+]
+
+
+def notes_at_the_end(title: str, count: int) -> list[Drawn]:
+    notes = [f"{n}. Survey of {PLACES[n]}, at {n}." for n in range(1, count + 1)]
+    return [DrawnLine(title, LEFT_MARGIN, TOP, BODY), *set_down(notes, TOP - 20, size=SMALL)]
+
+
+@pytest.mark.parametrize("size", [SMALL, 10.0])
+def test_an_authors_list_at_a_pages_foot_stays_when_the_notes_stand_at_the_end(size: float) -> None:
+    noted: Text = ("The herd grew", mark("1"), " that year, and then it fell", mark("2"), " again.")
+    content = read(page([OPENING, noted], DEMANDS, foot_size=size), notes_at_the_end("Endnotes", 2))
+    text = " ".join(content.paragraphs)
+    assert text.startswith(
+        " ".join([OPENING, "The herd grew1 that year, and then it fell2 again.", *DEMANDS, "Endnotes 1."])
+    )
+    assert left_out(content)[0] == (1, "may_be_a_footnote", sum(map(len, DEMANDS)))
+    assert {kind for _, kind, _ in left_out(content)} == {"may_be_a_footnote"}
+
+
+@pytest.mark.parametrize(
+    "endnotes", [["[1] Survey, at 12.", "[2] Id. at 14."], ["1", "Survey, at 12.", "2", "Id. at 14."]]
+)
+def test_an_authors_list_stays_however_the_endnotes_print_their_numbers(endnotes: list[str]) -> None:
+    noted: Text = ("The herd grew", mark("1"), " that year, and then it fell", mark("2"), " again.")
+    last = [DrawnLine("Endnotes", LEFT_MARGIN, TOP, BODY), *set_down(endnotes, TOP - 20, size=SMALL)]
+    text = " ".join(read(page([OPENING, noted], DEMANDS), last).paragraphs)
+    assert " ".join(["and then it fell2 again.", *DEMANDS]) in text
+
+
+def seven_noted_pages(feet: dict[int, list[str]]) -> list[list[Drawn]]:
+    return [
+        page([f"{PLACES[n]} was seen first.", (f"{PLACES[n]} was then drawn", mark(str(n)), " again.")], foot)
+        for n in range(1, 8)
+        for foot in [feet.get(n, [])]
+    ]
+
+
+@pytest.mark.parametrize(
+    "last", [[], [notes_at_the_end("Endnotes", 7)]], ids=["cut off", "with its endnotes"]
+)
+def test_an_authors_lists_stay_when_most_pages_that_raise_a_number_have_no_note(
+    last: list[list[Drawn]],
+) -> None:
+    more = ["1. The town must be told.", "2. The mill must close.", "3. The ford must open."]
+    content = read(*seven_noted_pages({1: DEMANDS, 3: more}), *last)
+    text = " ".join(content.paragraphs)
+    assert all(line in text for line in [*DEMANDS, *more])
+    assert all(f"was then drawn{n} again." in text for n in range(1, 8))
+    assert {kind for _, kind, _ in left_out(content)} == {"may_be_a_footnote"}
+
+
+def test_footnotes_come_out_of_a_paper_that_has_a_numbered_reference_list_too() -> None:
+    content = read(*noted_pages(), notes_at_the_end("References", 5))
+    text = " ".join(content.paragraphs)
+    assert "Survey." not in text
+    assert "was then drawn again." in text
+    assert "References 1. Survey of The town, at 1." in text
+
+
+def test_endnotes_on_the_page_the_text_ends_on_do_not_hide_an_authors_list() -> None:
+    noted: Text = ("The herd grew", mark("1"), " that year.")
+    closing: Text = ("The count has gone on ever since", mark("2"), " in the town.")
+    endnotes = ["1. Survey of the ridge, at 12.", "2. Survey of the town, at 14."]
+    text = " ".join(read(page([OPENING, noted], DEMANDS), page([closing], endnotes)).paragraphs)
+    assert text == " ".join(
+        [OPENING, "The herd grew1 that year.", *DEMANDS]
+        + ["The count has gone on ever since2 in the town.", *endnotes]
+    )
+
+
+def test_a_pdf_that_raises_numbers_in_small_type_alone_is_read() -> None:
+    small: Text = ("The count of the herd by ridge and by river", mark("1"), " in all years.")
+    raised: Text = (mark("*"), "Ada Quillfeather is a professor.")
+    first = [*page([OPENING, ("The herd grew", mark("*"), " then.")]), *set_down([small], 300.0, size=SMALL)]
+    text = " ".join(read([*first, *set_down([CLOSING, raised], 200.0)], *noted_pages()).paragraphs)
+    assert "by river1 in all years." in text
+
+
+def test_an_authors_note_comes_out_of_a_paper_with_endnotes_and_the_list_under_it_stays() -> None:
+    first = page([("Ada Quillfeather", mark("*")), OPENING, ("The herd grew", mark("1"), " then.")])
+    foot = set_down([AUTHORS_NOTE, *DEMANDS], 130.0, size=SMALL)
+    text = " ".join(read([*first, *foot], notes_at_the_end("Endnotes", 1)).paragraphs)
+    assert AUTHORS_NOTE not in text and "Ada Quillfeather The herd" in text
+    assert " ".join(["The herd grew1 then.", *DEMANDS]) in text
 
 
 def test_notes_whose_marks_a_scan_lost_are_known_by_their_count() -> None:

@@ -14,6 +14,15 @@ the body holds as a raised mark. The rules, for a run of small lines at the foot
   the note before stopped inside a sentence, and they are set where notes are set;
 * **a caption** opens with its label and number ("Figure 3.").
 
+A paper with endnotes raises numbers too, and a list of its author's own at a page's foot may answer them. So
+no numbered line is a footnote, and no raised number comes out, when **the numbered notes stand elsewhere**:
+
+* at least half of the pages that raise a number have no note of that number at their own foot; or
+* fewer than two pages have notes that start with a number the page itself raises, and a list on a later page
+  opens with the same numbers. Footnotes are on page after page; an author's list answers a page by chance.
+
+Notes also end at a clear gap: small text far below them that opens no note is something else.
+
 Every other small line there stays, and is named as one that may be a footnote. A block quotation is often set
 in the notes' own size, and a table has notes of its own, so size and place are never enough alone.
 """
@@ -37,7 +46,10 @@ _ONE_EDGE: Final = 0.75
 """How far apart, in type sizes, two lines may start and still be set at one edge."""
 _WIDEST_STEP: Final = 1.6
 """How far under a note's line its next one is at most, in the notes' own line steps."""
+_A_GAP: Final = 3.5
+"""How far under a note's line, in its type sizes, a line is no part of it: about three lines."""
 _PROSE_WORDS: Final = 4
+_FEWEST_PAGES_WITH_NOTES: Final = 2
 _FEWEST_PAGES_COUNTED: Final = 3
 
 _SYMBOLS: Final = "*\u2020\u2021\u00a7\u00b6"
@@ -48,6 +60,8 @@ _A_LIST: Final = re.compile(r"\d{1,4}(?:\s?[,;\u2013-]\s?\d{1,4})*,?")
 _OPENING: Final = re.compile(
     rf"([1-9]\d{{0,3}}|[{re.escape(_SYMBOLS)}]{{1,3}})(?!\d|,\d|\.\d)[.)]?\s*(?=[^\s.,;:)\]])"
 )
+_LISTED: Final = re.compile(r"[\[(]?([1-9]\d{0,3})[\])]?\.?(?=\s|$)")
+"""How else a list at a document's end may number its lines: "[1] Survey", or "1" on a line of its own."""
 _CAPTION: Final = re.compile(
     r"(?:fig(?:ure|\.)?|table|chart|map|box|exhibit|graph|plate|photo|image|illustration)\s*"
     r"(?:\d+|[A-Z]|[IVX]+)(?:[.-]\d+)?\s*(?:[.:\u2013\u2014|]\s*\S|$)",
@@ -118,6 +132,8 @@ class _Foot:
     stop: int
     notes_from: int | None = None
     """The place its first known note opens at."""
+    notes_to: int = 0
+    """The place after its last known note."""
     last_number: int | None = None
 
 
@@ -130,17 +146,28 @@ class _Reading:
     def __init__(self, pages: Sequence[Sequence[NotedLine]]) -> None:
         self._pages = pages
         self._marks = [_raised_marks(lines) for lines in pages]
+        self._numbers_stand_elsewhere = False
+        self._disputed: dict[int, list[int]] = {}
         self._body = self._body_size()
         for lines, marks in zip(pages, self._marks, strict=True):
             for number in [mark for mark in marks if mark.isdigit()]:
                 marks[number] = [at for at in marks[number] if not self._is_small(lines[at])]
+                if not marks[number]:
+                    del marks[number]
             _add_symbols(lines, marks)
 
     def found(self) -> list[FoundNotes]:
-        feet = [list(self._feet(page)) for page in range(len(self._pages))]
-        self._find_all_marked([foot for page_feet in feet for foot in page_feet])
-        self._add_feet_under_small_text(feet)
-        self._find_counted_notes([foot for page_feet in feet for foot in page_feet])
+        feet = self._find_all_marked()
+        if self._do_numbers_stand_elsewhere(feet):
+            self._numbers_stand_elsewhere = True
+            self._disputed = {page: self._as_large_as_the_body(page) for page in range(len(self._pages))}
+            for marks in self._marks:
+                for number in [mark for mark in marks if mark.isdigit()]:
+                    del marks[number]
+            feet = self._find_all_marked()
+        else:
+            self._add_feet_under_small_text(feet)
+            self._find_counted_notes([foot for page_feet in feet for foot in page_feet])
         return [self._on_page(page, feet) for page in range(len(self._pages))]
 
     def _body_size(self) -> float:
@@ -193,8 +220,28 @@ class _Reading:
         sizes: Counter[float] = Counter()
         for foot in feet:
             if foot.notes_from is not None:
-                sizes.update(line.main_size for line in self._pages[foot.page][foot.notes_from : foot.stop])
+                sizes.update(line.main_size for line in self._notes_of(foot))
         return max(sizes, key=lambda size: (sizes[size], size), default=None)
+
+    def _notes_of(self, foot: _Foot) -> Sequence[NotedLine]:
+        """The lines of its known notes."""
+        return [] if foot.notes_from is None else self._pages[foot.page][foot.notes_from : foot.notes_to]
+
+    def _set_notes(self, foot: _Foot, first: int) -> None:
+        """The foot's notes open at `first`, and run to its end or to what is no part of them."""
+        lines = self._pages[foot.page]
+        foot.notes_from = first
+        foot.notes_to = next(
+            (at for at in range(first + 1, foot.stop) if self._ends_the_notes(lines, first, at)), foot.stop
+        )
+        foot.last_number = _last_number(self._notes_of(foot))
+
+    def _ends_the_notes(self, lines: Sequence[NotedLine], first: int, at: int) -> bool:
+        """Whether the line at `at` is far under the notes, or numbered when no numbered note stands there."""
+        mark = _opening(lines[at])
+        if mark is None:
+            return _is_far_under(lines[at], lines[at - 1])
+        return self._numbers_stand_elsewhere and mark.isdigit() and _at_one_edge(lines[at], lines[first])
 
     def _is_lowest(self, page: int, start: int, stop: int) -> bool:
         """Whether no line as large as the body stands below, wherever the page draws it."""
@@ -211,11 +258,14 @@ class _Reading:
     # Notes the page marks
     # ----------------------------------------------------------------------------------------
 
-    def _find_all_marked(self, feet: Sequence[_Foot]) -> None:
+    def _find_all_marked(self) -> list[list[_Foot]]:
+        """The feet of each page, with the notes the pages mark."""
+        feet = [list(self._feet(page)) for page in range(len(self._pages))]
         last: int | None = None
-        for foot in feet:
+        for foot in [foot for page_feet in feet for foot in page_feet]:
             self._find_marked_notes(foot, last)
             last = foot.last_number or last
+        return feet
 
     def _find_marked_notes(self, foot: _Foot, last: int | None) -> None:
         """Where the foot's first note opens. `last` is the number of the last note before this foot."""
@@ -234,8 +284,7 @@ class _Reading:
             first = self._first_of_the_numbered(foot, numbered)
             symbols = [at for at, mark in openings if not mark.isdigit() and at < first]
             first = min([first, *symbols])
-        foot.notes_from = self._from_the_first_of_the_count(foot, first, last)
-        foot.last_number = _last_number(lines[foot.notes_from : foot.stop])
+        self._set_notes(foot, self._from_the_first_of_the_count(foot, first, last))
 
     def _first_of_the_numbered(self, foot: _Foot, numbered: Sequence[tuple[int, int]]) -> int:
         """The line that opens the lowest number.
@@ -269,6 +318,58 @@ class _Reading:
         return first
 
     # ----------------------------------------------------------------------------------------
+    # Whether the numbered notes stand at the pages' feet
+    # ----------------------------------------------------------------------------------------
+
+    def _do_numbers_stand_elsewhere(self, feet: Sequence[Sequence[_Foot]]) -> bool:
+        """Whether the document's numbered notes are not at its pages' feet: see the top of this module."""
+        raising = pages_with_notes = 0
+        answered: dict[int, int] = {}
+        for page, marks in enumerate(self._marks):
+            raised = {int(mark) for mark in marks if mark.isdigit()}
+            if not raised:
+                continue
+            raising += 1
+            opened = self._numbers_opened(page, feet[page])
+            if own := raised.intersection(opened):
+                answered[page] = min(own)
+                pages_with_notes += opened[0] in raised
+        if 2 * len(answered) <= raising:
+            return raising > 0
+        return pages_with_notes < _FEWEST_PAGES_WITH_NOTES and self._lists_after(
+            min(answered), min(answered.values()), feet
+        )
+
+    def _numbers_opened(self, page: int, feet: Sequence[_Foot]) -> list[int]:
+        """The numbers that open the notes at a page's foot, from the first of the list they are in."""
+        lines = self._pages[page]
+        opened: list[int] = []
+        for foot in feet:
+            if foot.notes_from is None:
+                continue
+            numbered = [at for at in range(foot.notes_from, foot.notes_to) if _number(lines[at]) is not None]
+            for at in range(numbered[0] - 1, foot.start - 1, -1) if numbered else ():
+                if _number(lines[at]) == (_number(lines[numbered[0]]) or 0) - 1 and _at_one_edge(
+                    lines[at], lines[numbered[0]]
+                ):
+                    numbered.insert(0, at)
+            opened += [number for at in numbered if (number := _number(lines[at])) is not None]
+        large = self._as_large_as_the_body(page)
+        return opened or [number for at in large if (number := _number(lines[at])) is not None]
+
+    def _lists_after(self, page: int, number: int, feet: Sequence[Sequence[_Foot]]) -> bool:
+        """Whether a list that counts from 1 to `number` stands after `page`, and not in a known note."""
+        reached = 0
+        for later in range(page + 1, len(self._pages)):
+            notes = {at for foot in feet[later] for at in range(foot.notes_from or 0, foot.notes_to)}
+            for at, line in enumerate(self._pages[later]):
+                if at not in notes and str(reached + 1) in (_opening(line), _listed(line)):
+                    reached += 1
+                    if reached == number:
+                        return True
+        return False
+
+    # ----------------------------------------------------------------------------------------
     # Notes the document counts
     # ----------------------------------------------------------------------------------------
 
@@ -296,8 +397,8 @@ class _Reading:
         pages = {foot.page for foot in feet if foot.notes_from is not None}
         pages |= {foot.page for foot, _, _ in counted}
         if len(pages) >= _FEWEST_PAGES_COUNTED:
-            for foot, opened, number in counted:
-                foot.notes_from, foot.last_number = opened, number
+            for foot, opened, _ in counted:
+                self._set_notes(foot, opened)
 
     def _opens_with(self, foot: _Foot, number: int, size: float | None) -> int | None:
         """The line that opens note `number`, when it is in the notes' `size` and only notes stand below."""
@@ -326,28 +427,29 @@ class _Reading:
             before = feet[page - 1][-1] if page and feet[page - 1] else None
             goes_on_from = self._goes_on(foot, notes_from, before)
             for at in range(foot.start, foot.stop):
-                if at >= min(notes_from, goes_on_from):
+                if goes_on_from <= at < notes_from or notes_from <= at < foot.notes_to:
                     left_out[at] = NoteKind.FOOTNOTE
                 else:
                     unclear.add(at)
+            caption = range(foot.start, _until_a_gap(lines, foot.start, foot.stop))
             if (
                 notes_from == foot.stop
                 and foot.start in unclear
-                and _is_a_caption(lines[foot.start : foot.stop])
+                and _is_a_caption(lines[caption.start : caption.stop])
             ):
-                left_out |= dict.fromkeys(range(foot.start, foot.stop), NoteKind.CAPTION)
-                unclear -= set(range(foot.start, foot.stop))
+                left_out |= dict.fromkeys(caption, NoteKind.CAPTION)
+                unclear -= set(caption)
         if not left_out:
             large = self._as_large_as_the_body(page)
             left_out |= dict.fromkeys(large, NoteKind.FOOTNOTE)
+        unclear |= set(self._disputed.get(page, ())) - set(left_out)
         return FoundNotes(left_out, frozenset(unclear), self._marks_of_notes(page, left_out))
 
     def _goes_on(self, foot: _Foot, notes_from: int, before: _Foot | None) -> int:
         """Where the rest of the page before's last note starts here; `foot.stop` when there is none."""
         if before is None or before.notes_from is None or before.page != foot.page - 1:
             return foot.stop
-        lines, earlier = self._pages[foot.page], self._pages[before.page]
-        notes = earlier[before.notes_from : before.stop]
+        lines, notes = self._pages[foot.page], self._notes_of(before)
         if notes_from == foot.start or _ends_a_sentence(notes[-1].text):
             return foot.stop
         rest = lines[foot.start : notes_from]
@@ -380,7 +482,7 @@ class _Reading:
                 owed = {int(one) for one, places in marks.items() if one.isdigit() and min(places) < at}
                 is_whole = not counts or all(one in counts for one in owed if one >= counts[0])
                 if rises and stand_above and is_whole and self._is_lowest(page, at, stop):
-                    return list(range(at, stop))
+                    return list(range(at, _until_a_gap(lines, at, stop)))
         return []
 
     def _marks_of_notes(self, page: int, left_out: dict[int, NoteKind]) -> dict[int, tuple[RaisedPiece, ...]]:
@@ -512,6 +614,22 @@ def _at_one_edge(line: NotedLine, other: NotedLine) -> bool:
     return abs(line.x - other.x) <= _ONE_EDGE * max(line.main_size, other.main_size)
 
 
+def _is_far_under(line: NotedLine, above: NotedLine) -> bool:
+    return above.y - line.y > _A_GAP * above.main_size
+
+
+def _until_a_gap(lines: Sequence[NotedLine], start: int, stop: int) -> int:
+    """The end of the lines from `start` that no clear gap parts, unless the next opens a note."""
+    return next(
+        (
+            at
+            for at in range(start + 1, stop)
+            if _is_far_under(lines[at], lines[at - 1]) and _opening(lines[at]) is None
+        ),
+        stop,
+    )
+
+
 def _raised_opening(line: NotedLine) -> str | None:
     if line.raised and line.raised[0].start == 0 and len(names := _marks_in(line.raised[0].text)) == 1:
         return names[0]
@@ -525,6 +643,17 @@ def _opening(line: NotedLine) -> str | None:
         return raised
     opening = _OPENING.match(line.text)
     return opening[1] if opening is not None else None
+
+
+def _number(line: NotedLine) -> int | None:
+    """The number a line opens with, raised or not."""
+    mark = _opening(line)
+    return int(mark) if mark is not None and mark.isdigit() else None
+
+
+def _listed(line: NotedLine) -> str | None:
+    listed = _LISTED.match(line.text)
+    return listed[1] if listed is not None else None
 
 
 def _last_number(lines: Sequence[NotedLine]) -> int | None:

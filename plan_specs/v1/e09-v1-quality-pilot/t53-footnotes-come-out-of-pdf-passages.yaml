@@ -96,6 +96,19 @@ spec:
     golden PDFs are measured beside the set. No golden snapshot, label or version changes, and the
     report says by case id and count alone what a new set version would change. (e) No rule rests
     on one publisher's words.
+    (PM amendment, 2026-12-29.) **Rule 3 has a gap: an author's own numbered list.** A paper with
+    endnotes raises 1, 2, 3 in its prose. When one of its pages ends with the author's own numbered
+    list in smaller type, that list has every sign of rule 3, and it came out with nothing said. So:
+    when the document shows that its numbered notes stand somewhere else, no numbered line at a
+    page's foot is a footnote, and no raised number comes out. Two signs are tried, both from the
+    page alone: (a) the document has a numbered list away from the pages' feet that answers its
+    marks, opening with the same numbers in order; (b) most pages that raise a number have no note
+    with that number at their own foot. The one that costs the fewest real footnotes on the stored
+    PDFs is used, or both, or a simpler rule that does all of this. Symbol notes, such as an
+    author's note on page 1, are not touched. A document with footnotes and a separate reference
+    list keeps losing its footnotes. When the signs disagree, the lines stay and are recorded as
+    ones that may be a footnote. Small text that stands well below the last note, after a clear
+    gap, is looked at too: it stays if a rule for it leaves no real note behind on the stored PDFs.
   priority: 2
   constraints:
     packages:
@@ -152,7 +165,7 @@ spec:
         check stays silent about it, and cards from older snapshots verify, by tests; the
         coach has the list of cards already cut that hold such text.
 status:
-  phase: Succeeded
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -115,7 +115,7 @@ spec:
         The two answers are recorded once by the operator, and the cite eval passes on them with
         every integrity count at 0.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final
 
+from debate_core.retrieval.joined_by import JoinedBy
 from debate_core.retrieval.page_title import is_the_title, letters, title_forms
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element
 
@@ -32,6 +33,7 @@ _ELSEWHERE: Final = re.compile(
     r"newsletter|teasers?|comments?|(?:read|up)-next|more-(?:from|stories|on|in))(?=$|[-_])"
 )
 """A class or id that says an element is about other articles."""
+_A_SITES_NAME: Final = frozenset({"og:site_name", "application-name"})
 A_TITLES_WORDS: Final = 4
 _AN_ISSUE: Final = re.compile(r"\b(?:vol(?:ume)?|issue|no|number)\b\.?\s*\d", re.IGNORECASE)
 """A journal links the issue an article is in, beside its title: "March 2026, Volume 9, Issue 3"."""
@@ -59,9 +61,19 @@ class PageLine:
     """One line or paragraph of the page's own column (`v1-e09-t59`)."""
 
     text: str
+    """What it says, with the space that a page left out after "By"
+    (:mod:`~debate_core.retrieval.joined_by`)."""
     leads_elsewhere: bool = False
     """Whether it is another article's title: a link that is a heading, or of four words or more, and that
     names no journal's issue."""
+    joined: str | None = None
+    """The line exactly as the page has it, when that space was put in (`v1-e09-t87`)."""
+    may_say: str | None = None
+    """What the line may say as well, "BY MARA QUELL" for "BYMARA QUELL", when nothing shows which it says."""
+
+    @property
+    def as_printed(self) -> str:
+        return self.joined or self.text
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +84,7 @@ class OwnColumn:
     opens_on: dict[int, int] = field(repr=False)
     """The line each element of the column opens on, by the element's `id()`."""
     root: Element = field(repr=False)
+    joined_by: JoinedBy = field(repr=False)
 
     def title_line(self, titles: Sequence[str]) -> int | None:
         """The line of the article's own title, one of the `titles` the page states: its first heading that
@@ -138,7 +151,24 @@ def read_own_column(root: Element) -> OwnColumn:
         opens_on[id(node)] = len(lines)
         waiting.extend((child, in_a_link, False) for child in reversed(node.children))
     end_the_line()
-    return OwnColumn(tuple(lines), opens_on, root)
+    joined_by = JoinedBy([line.text for line in lines], _site_names(root))
+    return OwnColumn(tuple(_with_by_apart(line, joined_by) for line in lines), opens_on, root, joined_by)
+
+
+def _with_by_apart(line: PageLine, joined_by: JoinedBy) -> PageLine:
+    spaced, may_say = joined_by.spaced(line.text), joined_by.other_reading(line.text)
+    if spaced == line.text and may_say is None:
+        return line
+    return replace(line, text=spaced, joined=line.text, may_say=may_say)
+
+
+def _site_names(root: Element) -> list[str]:
+    return [
+        element.get("content")
+        for element in root.iter()
+        if element.tag == "meta"
+        and _A_SITES_NAME & {element.get("name").lower(), element.get("property").lower()}
+    ]
 
 
 def about_others(element: Element) -> tuple[str, ...]:

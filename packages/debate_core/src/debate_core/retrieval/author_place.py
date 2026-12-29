@@ -34,6 +34,7 @@ from debate_core.retrieval.author_names import is_link_text
 from debate_core.retrieval.own_column import (
     A_TITLES_WORDS,
     BESIDE_THE_ARTICLE,
+    OwnColumn,
     PageLine,
     about_others,
     may_open_an_article,
@@ -82,10 +83,17 @@ class NamedElement:
 
 class AuthorPlaces:
     """The places of one page's names. `titles` are the titles the page states of itself; `named` is every
-    element of it that may name an author, by which a menu's repeated entries are known."""
+    element of it that may name an author, by which a menu's repeated entries are known. `column` is its own
+    column, when that was read before."""
 
-    def __init__(self, root: Element, titles: Sequence[str], named: Sequence[NamedElement]) -> None:
-        self._column = read_own_column(root)
+    def __init__(
+        self,
+        root: Element,
+        titles: Sequence[str],
+        named: Sequence[NamedElement],
+        column: OwnColumn | None = None,
+    ) -> None:
+        self._column = read_own_column(root) if column is None else column
         self._title = self._column.title_line(titles)
         self._parents = {
             id(child): element
@@ -122,7 +130,7 @@ class AuthorPlaces:
         labelled_box = False
         link: Element | None = None
         for holder in self._holders(element):
-            if holder.tag in BESIDE_THE_ARTICLE - {"aside"} or holder.get("role").lower() in _MENU_ROLES:
+            if _is_a_menu(holder):
                 return Place.OTHERS
             others = about_others(holder)
             if any(word != "sidebar" for word in others):
@@ -150,6 +158,14 @@ class AuthorPlaces:
                 return Place.OTHERS
         return Place.OWN if self._stand_under_the_title(names) else Place.ELSEWHERE
 
+    def is_in_the_article(self, element: Element) -> bool:
+        """Whether `element` stands in the article's own column, and in no menu that stands there too."""
+        return id(element) in self._column.opens_on and not self.is_in_a_menu(element)
+
+    def is_in_a_menu(self, element: Element) -> bool:
+        """Whether `element` stands in the page's head, a menu or a footer."""
+        return any(map(_is_a_menu, self._holders(element)))
+
     def line_of(self, element: Element) -> int | None:
         """The line of the column that `element` opens on; None for one outside the column."""
         return self._column.opens_on.get(id(element))
@@ -164,7 +180,7 @@ class AuthorPlaces:
         follows = last + 1
         if follows not in (self._title, len(self.lines)) and self._opens_an_article(follows, names):
             return True
-        said = self.lines[first].text
+        said = self.lines[first].as_printed
         holder = self._smallest_around(first, said)
         return holder is not None and self._shares_a_box(holder, names, said)
 
@@ -338,6 +354,11 @@ class AuthorPlaces:
         return any(inner.tag in HEADINGS for inner in link.iter()) or any(
             holder.tag in HEADINGS for holder in self._holders(link)
         )
+
+
+def _is_a_menu(element: Element) -> bool:
+    """Whether `element` is the page's head, a menu or a footer, by its tag or by its role."""
+    return element.tag in BESIDE_THE_ARTICLE - {"aside"} or element.get("role").lower() in _MENU_ROLES
 
 
 def _is_only(text: str, names: tuple[str, ...], *, spare: int = _WORDS_BESIDE_A_NAME) -> bool:

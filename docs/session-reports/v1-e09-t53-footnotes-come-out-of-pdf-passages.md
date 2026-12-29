@@ -319,9 +319,17 @@ never shows its notes, such as one cut short.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, complete. The gap found in the first review is closed.
+
+* **The pages that lost their lists:** I drew them again on this commit. The author's list stays at size 8 and at size 10, in the seven-mark paper, in a right column, and when two pages each hold such a list. Each is recorded as "may be a footnote". Papers with footnotes on several pages still lose them, also with a numbered reference list at the end.
+* **Tests:** joined with dev at 343e6be, 9,845 related tests passed. One failed, `test_a_stored_blob_is_read_only`, which fails in my container on plain dev too. I planted eight faults in the new rules and the tests caught all eight. The rest is left to the pull request's CI, which must be green before the merge.
+* **Not repeated by me:** the line-by-line comparison on the 38 stored PDFs and the 49 `cite.choose` replays. I rely on the session's figures for both.
+
+**Ruling on the question:** leave the rule as built. The open shape needs a paper that raises numbers on one page only, does not show its notes, and has a small numbered list answering those numbers at that same page's foot. None of the 38 stored PDFs is known to have it, while closing it would leave footnotes in every short paper whose notes are all on one page. But the loss is silent: `left_out` records it as a footnote in the snapshot, and nothing shows that to the person cutting. An author's words must not go missing unsaid, so a small follow-up should say so when numbered notes came out of only one page of a document and that page is in the card. It does not hold this merge.
+
+**Also accepted:** the two `NoteKind` names, as a later tidy-up, and the two time-limit tests that failed once on a busy Mac and passed when run again.

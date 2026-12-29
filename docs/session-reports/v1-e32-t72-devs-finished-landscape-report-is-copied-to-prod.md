@@ -343,9 +343,27 @@ of each caselist.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, partial, at `66f34ef`. ac1 to ac5 pass. ac6 is the operator's, after the merge and a dev release that holds it.
+
+**What was checked.**
+
+- I read both steps, the shared rule for a report's disclosures, the runbook's section and the tests. I found no way for a removal that either environment has recorded, or a scan hit nobody accepted, to reach prod, beyond the gaps this report names.
+- Joined with dev at `df9ab42`, which merges without a conflict: 3,275 related tests passed. Three failed, all from my own machine: two fail there without this task as well, and the Control-C test failed because my background run ignored that signal. It passes in every normal run. Ruff and pyright are clean.
+- I planted 14 faults. The tests caught 12. The two they missed are gaps in the tests, not in the code: taking the newest school view's time in place of the oldest, and not entering prod's write guard before the upload. Neither needs a change now, because these commands are deleted when the weekly run moves to prod.
+
+**A stopped upload.** For a week prod does not have yet, debaters keep seeing the older report, because the site lists a week only once `report.md` is there and that file goes last. A removal in prod finds a half-sent week's school views too. If a week already on the site is sent again and stops partway, its new school pages can stand beside its old report until both steps are run again. Both versions passed the checks, so that is acceptable.
+
+**Answers to the five questions.**
+
+1. Yes. The coach approved the sentence on 2026-12-28. It stays out of this pull request, because another task is changing the policy now. The next PM batch adds it, and it must be merged before the copy is first run.
+2. Yes, every week behind the report. By the record of the hand publish of 2026-12-22 (`v1-e40-t16`), prod holds the weeks to 2026-12-15. So a report of 2026-12-29 needs the weeks of 2026-12-22 and 2026-12-29 published first. If one is missing, the copy stops and gives its date.
+3. Yes, kind and size are enough.
+4. Yes, two hours.
+5. Leave the gap. It is written down.
+
+**The added stops and the two test files outside the task's packages** are accepted. The hand publish's own steps 1 to 8 are unchanged.

@@ -32,6 +32,7 @@ from botocore.exceptions import (
 )
 from moto import mock_aws
 
+from debate_core.application.budget import CalendarMonth
 from debate_core.application.cite_answers import CiteAnswers, GapAnswer, StatedDate
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.model_company import ModelCompany
@@ -60,11 +61,13 @@ from debate_core.evidence.card_types import CardType
 from debate_core.integrations import cut_jobs
 from debate_core.integrations.cut_jobs import (
     DynamoDbCutJobStore,
+    DynamoDbTeamMonths,
     LambdaCutWorkerStarter,
     S3CutResultStore,
     build_dynamodb_client,
     build_lambda_client,
     build_result_bucket_client,
+    build_team_months_client,
 )
 from debate_core.testing.contracts.cut_job_store import (
     ACCOUNT,
@@ -645,6 +648,75 @@ def test_a_cut_job_from_before_the_coachs_view_has_no_username_and_was_not_remov
     assert dynamodb_store.read(JOB_ID) == replace(job, username=None)
 
 
+def _run_a_cut_job(store: DynamoDbCutJobStore, table: Any) -> list[Any]:
+    """A job from its submission to a card its owner can save, and all the table then holds."""
+    job = reserve(store, a_cut_job())
+    store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+    assert store.finish(job, claim_id="first", end=replace(DONE, joins_distant_parts=False))
+    return sorted(table.scan()["Items"], key=lambda item: (item["pk"], item["sk"]))
+
+
+def test_the_count_of_cards_is_one_item_more_with_no_name_and_no_expiry_beside_an_older_cut_job_worker(
+    dynamodb_store: DynamoDbCutJobStore, table: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`v1-e42-t29`, the two orders of its deploys. A worker from before it ends a job without the count, so
+    this tub's page has the spending and no card. This worker writes nothing else that such a tub's table did
+    not hold, and a tub from before it asks for no item by the count's key."""
+    with monkeypatch.context() as older:
+        older.setattr(CutJobEnd, "gives_a_card_to", lambda end, role: False)
+        without = _run_a_cut_job(dynamodb_store, table)
+    assert dynamodb_store.cards_counted() is None
+    assert dynamodb_store.team_month(CalendarMonth(2026, 12)).committed_microusd == 5
+    for item in without:
+        table.delete_item(Key={"pk": item["pk"], "sk": item["sk"]})
+
+    counted_by: list[str] = []
+    client = cast(Any, build_dynamodb_client(region=REGION))
+    client.meta.events.register(
+        "before-parameter-build.dynamodb.*",
+        lambda params, model, **_: counted_by.append(model.name) if "'CARDS'" in str(params) else None,
+    )
+    count, *others = _run_a_cut_job(DynamoDbCutJobStore(client, table=TABLE), table)
+
+    assert count == {"pk": "CARDS", "sk": "TEAM", "cards": 1, "counted_since": "2026-12-22"}
+    assert others == without
+    assert counted_by == ["TransactWriteItems"], "with the job's end or not at all"
+
+
+def test_another_environments_table_is_asked_once_for_the_teams_month_of_cut_jobs_and_for_nothing_else() -> (
+    None
+):
+    """What prod's page asks of dev (`v1-e42-t29`). The same partition holds the team's days, which name
+    accounts, and no policy can keep them apart, so this is what does."""
+    asked: list[tuple[str, dict[str, Any]]] = []
+
+    class Records:
+        def __getattr__(self, name: str) -> Any:
+            def ask(**request: Any) -> Any:
+                asked.append((name, request))
+                return {"Item": {"committed": {"N": "1200000"}}}
+
+            return ask
+
+    months = DynamoDbTeamMonths(cast(Any, Records()), table="debate-dev-tub-cut")
+
+    assert months.team_month(CalendarMonth(2026, 12)).committed_microusd == 1_200_000
+
+    [(name, request)] = asked
+    assert (name, request["TableName"]) == ("get_item", "debate-dev-tub-cut")
+    assert request["Key"] == {"pk": {"S": "SPEND#TEAM"}, "sk": {"S": "MONTH#2026-12"}}
+    assert [name for name in dir(months) if not name.startswith("_")] == ["team_month"]
+
+
+def test_a_page_waits_two_seconds_at_the_most_for_another_environments_cut_jobs(
+    fake_aws_credentials: None,
+) -> None:
+    config = cast(Any, build_team_months_client(region=REGION)).meta.config
+
+    assert (config.connect_timeout, config.read_timeout) == (1, 1)
+    assert config.retries["total_max_attempts"] == 1
+
+
 def test_a_cut_result_is_kept_as_two_files_under_its_job(moto_account: None) -> None:
     client = build_result_bucket_client(region=REGION)
     cast(Any, client).create_bucket(Bucket=BUCKET)
@@ -884,6 +956,8 @@ def test_what_aws_refuses_a_cut_job_is_a_store_error(failure: Exception, expecte
         lambda: jobs.count_submission("an-account", CREATED_AT, past_limit=True),
         lambda: jobs.submissions_in_hour("an-account", CREATED_AT),
         lambda: jobs.team_day(DAY),
+        lambda: jobs.team_month(CalendarMonth(2026, 12)),
+        jobs.cards_counted,
         lambda: jobs.turn(on=True, at=CREATED_AT),
         lambda: jobs.jobs_of(ACCOUNT),
         lambda: jobs.take_off_the_list(JOB_ID, at=DONE.at),
@@ -923,6 +997,7 @@ def test_a_configured_endpoint_does_not_take_a_cut_jobs_calls(
     monkeypatch.setenv("AWS_ENDPOINT_URL", "https://elsewhere.example")
     for client in (
         build_dynamodb_client(region=REGION),
+        build_team_months_client(region=REGION),
         build_result_bucket_client(region=REGION),
         build_lambda_client(region=REGION),
     ):

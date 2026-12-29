@@ -43,6 +43,7 @@ from botocore.exceptions import (
     UnauthorizedSSOTokenError,
 )
 
+from debate_core.application.budget import CalendarMonth
 from debate_core.application.cite_answers import CiteAnswers, GapAnswer, StatedDate
 from debate_core.application.cite_gaps import GAP_MARKS
 from debate_core.application.cut_jobs.model_company import ModelCompany
@@ -79,7 +80,7 @@ from debate_core.application.errors import (
     StoreProfileNotConfigured,
     StoreUnavailable,
 )
-from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
+from debate_core.application.ports.cut_jobs import CardsCounted, CutCreation, CutWorkerNotStarted
 from debate_core.application.tub.identity import Role
 from debate_core.evidence.card_types import CardType
 from debate_core.integrations.secrets_manager import quiet_wire_log
@@ -90,6 +91,7 @@ __all__ = [
     "RESULT_PREFIX",
     "DynamoDbClient",
     "DynamoDbCutJobStore",
+    "DynamoDbTeamMonths",
     "LambdaClient",
     "LambdaCutWorkerStarter",
     "ResultBucketClient",
@@ -97,6 +99,7 @@ __all__ = [
     "build_dynamodb_client",
     "build_lambda_client",
     "build_result_bucket_client",
+    "build_team_months_client",
 ]
 
 logger = logging.getLogger(__name__)
@@ -178,6 +181,17 @@ def build_dynamodb_client(*, region: str, profile: str | None = None) -> DynamoD
     return cast(DynamoDbClient, _client("dynamodb", region, profile=profile))
 
 
+def build_team_months_client(*, region: str) -> DynamoDbClient:
+    """A client for one read of another environment's table, which a page is waiting for: one second to
+    connect, one to answer, and no second try (`v1-e42-t29`)."""
+    return cast(
+        DynamoDbClient,
+        _client(
+            "dynamodb", region, connect_timeout=1, read_timeout=1, retries={"total_max_attempts": 1}
+        ),
+    )
+
+
 def build_result_bucket_client(*, region: str, profile: str | None = None) -> ResultBucketClient:
     """An S3 client signed with the function's role, or on the coach's Mac with `profile`."""
     return cast(ResultBucketClient, _client("s3", region, profile=profile))
@@ -220,6 +234,7 @@ class DynamoDbCutJobStore:
     | `RATE#<account>` | `HOUR#<hour>` | its submissions in one clock hour |
     | `SPEND#ACCOUNT#<account>` | `DAY#<day>` | its day's tally |
     | `SPEND#TEAM` | `DAY#<day>`, `MONTH#<month>` | the team's; a day also names its accounts |
+    | `CARDS` | `TEAM` | how many cards their owners can save, and since which day; it never expires |
     """
 
     def __init__(
@@ -258,6 +273,18 @@ class DynamoDbCutJobStore:
     def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
         item = self._item(_team_day_key(day)) or {}
         return _tally_of(item), frozenset(item.get("accounts", {}).get("SS", ()))
+
+    def team_month(self, month: CalendarMonth) -> Tally:
+        return _tally_of(self._item(_team_month_key(month)) or {})
+
+    def cards_counted(self) -> CardsCounted | None:
+        item = self._item(_CARDS)
+        if item is None:
+            return None
+        try:
+            return CardsCounted(int(item["cards"]["N"]), date.fromisoformat(item["counted_since"]["S"]))
+        except (KeyError, ValueError):
+            raise StoreUnavailable("GetItem", self._table, "a count this build cannot read") from None
 
     def submissions_in_hour(self, account: str, now: datetime) -> int:
         item = self._item(_hour_key(account, submission_hour(now))) or {}
@@ -329,7 +356,7 @@ class DynamoDbCutJobStore:
             },
             {
                 "Update": self._reserved(
-                    _team_month_key(job.created_at), job, limit_microusd=caps.team_month_microusd
+                    _team_month_key(job_month(job.created_at)), job, limit_microusd=caps.team_month_microusd
                 )
             },
         ]
@@ -639,15 +666,28 @@ class DynamoDbCutJobStore:
             for key in (
                 _account_day_key(job.owner, job_day(job.created_at)),
                 _team_day_key(job_day(job.created_at)),
-                _team_month_key(job.created_at),
+                _team_month_key(job_month(job.created_at)),
             )
         ]
+        writes = [{"Update": ended}, *settled]
+        if end.gives_a_card_to(job.owner_role):
+            writes.append({"Update": self._one_more_card(job_day(end.at))})
         with self._translated("TransactWriteItems"):
-            refused = self._transacted([{"Update": ended}, *settled, {"Update": place_given_up}])
+            refused = self._transacted([*writes, {"Update": place_given_up}])
             if refused and 0 not in refused:
                 # Another job holds the account's place by now, so there is nothing to give up.
-                refused = self._transacted([{"Update": ended}, *settled])
+                refused = self._transacted(writes)
         return not refused
+
+    def _one_more_card(self, day: date) -> dict[str, Any]:
+        """The site's count of cards with one more on it (`v1-e42-t29`). The first writes the day it starts,
+        and nothing here or elsewhere takes one off, or gives the item an expiry."""
+        return {
+            "TableName": self._table,
+            "Key": _CARDS,
+            "UpdateExpression": "SET counted_since = if_not_exists(counted_since, :day) ADD cards :one",
+            "ExpressionAttributeValues": {":day": {"S": day.isoformat()}, ":one": {"N": "1"}},
+        }
 
     @staticmethod
     def _settled(key: Mapping[str, Any], settlement: Settlement) -> dict[str, Any]:
@@ -718,6 +758,9 @@ def _composed(partition: str, sort: str) -> dict[str, Any]:
 
 _SWITCH: Final = _composed("SWITCH", "CUTTING")
 
+_CARDS: Final = _composed("CARDS", "TEAM")
+"""In a partition of its own, and not beside the team's totals, which prod's tub may read in dev."""
+
 
 def _key(job_id: str) -> dict[str, Any]:
     return _composed(f"{_JOB_PARTITION}{job_id}", "JOB")
@@ -740,8 +783,8 @@ def _team_day_key(day: date) -> dict[str, Any]:
     return _composed("SPEND#TEAM", f"DAY#{day.isoformat()}")
 
 
-def _team_month_key(created_at: datetime) -> dict[str, Any]:
-    return _composed("SPEND#TEAM", f"MONTH#{job_month(created_at).isoformat()}")
+def _team_month_key(month: CalendarMonth) -> dict[str, Any]:
+    return _composed("SPEND#TEAM", f"MONTH#{month.isoformat()}")
 
 
 def _expiry(at: datetime) -> dict[str, str]:
@@ -999,6 +1042,17 @@ def _job_of(item: _Item) -> CutJob:
         cite_answers=_answers_of(item, cite_gaps),
         past_limit="past_limit" in item and bool(item["past_limit"]["BOOL"]),
     )
+
+
+class DynamoDbTeamMonths:
+    """:class:`~debate_core.application.ports.cut_jobs.TeamMonthReader` on another environment's table
+    (`v1-e42-t29`). It can ask for a month of the team's and for no other item."""
+
+    def __init__(self, client: DynamoDbClient, *, table: str) -> None:
+        self._table = DynamoDbCutJobStore(client, table=table)
+
+    def team_month(self, month: CalendarMonth) -> Tally:
+        return self._table.team_month(month)
 
 
 # ------------------------------------------------------------------------------------------------

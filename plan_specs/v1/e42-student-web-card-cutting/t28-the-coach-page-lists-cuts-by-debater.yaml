@@ -102,7 +102,7 @@ spec:
         The coach has approved the words and seen the pages, made from made-up cuts, before the
         merge (operator).
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

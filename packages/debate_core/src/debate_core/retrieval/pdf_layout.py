@@ -180,6 +180,8 @@ class PdfTextLayout:
     """The raised marks that came out with their notes."""
     removed_places: tuple[tuple[int, int], ...] = ()
     """Each removed line's page number and its place among all of its page's lines, as `removed_lines`."""
+    unclear_places: tuple[tuple[int, int], ...] = ()
+    """Each line that stays and may be a footnote, by its page's number and its place there (v1-e09-t88)."""
     note_texts: tuple[tuple[int, str], ...] = ()
     """The paragraphs of the footnotes, and of the lines that may be some, each with its page's number."""
 
@@ -261,6 +263,7 @@ def lay_out_pages(pages: Sequence[PdfPageText]) -> PdfTextLayout:
         left_out=_counted(removed_lines, unclear),
         note_marks=tuple(note_marks),
         removed_places=tuple(sorted(removals)),
+        unclear_places=tuple((line.page_number, line.index) for line in unclear),
         note_texts=note_texts,
     )
 

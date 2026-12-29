@@ -1,5 +1,5 @@
-"""The coach's pages of every student's web cuts: who is let in, what they say, and that each opening is
-recorded before the page is sent (`v1-e42-t23`).
+"""The coach's pages of students' web cuts, from Coach down to one cut: who is let in, what they say, and
+that each opening is recorded before the page is sent (`v1-e42-t23`, `v1-e42-t28`).
 
 Every student, sentence and article is made up. Which cuts are read, and how, is
 `packages/debate_core/tests/application/test_student_cuts.py`'s.
@@ -8,7 +8,9 @@ Every student, sentence and article is made up. Which cuts are read, and how, is
 from __future__ import annotations
 
 import html
+import logging
 import re
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any, Final
 
@@ -16,7 +18,14 @@ import pytest
 from fastapi.routing import APIRoute
 
 from debate_api.access import Access, RouteAccess
-from debate_core.application.cut_jobs.record import CutFailure, failure_message
+from debate_core.application.cut_jobs.record import (
+    MAX_SENTENCE_CHARACTERS,
+    CutCost,
+    CutFailure,
+    failure_message,
+)
+from debate_core.application.cut_jobs.spending import CutCaps
+from debate_core.application.cut_jobs.student_cuts import CUTS_ON_A_PAGE
 from debate_core.application.ports.cut_jobs import CutCreation
 from debate_core.domain import Card, VerificationStatus
 from debate_core.testing.builders import build_card, build_source_snapshot
@@ -25,6 +34,7 @@ from debate_core.testing.contracts.cut_job_store import ROOMY_CAPS, a_cut_job
 from .test_cut_job_routes import SENTENCE, OpenCutting, as_answered
 
 LIST: Final = "/coach/cuts"
+DEBATERS: Final = "/coach/debaters"
 JOINED: Final = "Joined card: the student can't copy or download it."
 REMOVED: Final = "Removed from the student's list."
 HOSTILE: Final = "<script>alert(1)</script> is a sentence"
@@ -55,6 +65,19 @@ def cut_by(cutting: OpenCutting, username: str, **form: str) -> str:
     return cutting.submitted(cutting.student(username), **form)
 
 
+def cuts_of(cutting: OpenCutting, job_id: str) -> str:
+    """The path of the page of whoever asked for the cut."""
+    return f"{DEBATERS}/{cutting.jobs.jobs[job_id].owner}"
+
+
+def rows(page: str) -> list[list[str]]:
+    """The table's rows, its headings first, each cell as words."""
+    return [
+        [words(cell) for cell in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row)]
+        for row in re.findall(r"<tr>(.*?)</tr>", page)
+    ]
+
+
 def remove(cutting: OpenCutting, job_id: str, username: str = "debater.one") -> None:
     session = cutting.student(username)
     answer = cutting.world.post(f"/cut/{job_id}/delete", {}, csrf_token=session.csrf_token)
@@ -66,7 +89,10 @@ def remove(cutting: OpenCutting, job_id: str, username: str = "debater.one") -> 
 # ------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", ["/coach", LIST, f"{LIST}/<job>", f"{LIST}/<job>/", f"{LIST}/<job>/copy"])
+@pytest.mark.parametrize(
+    "path",
+    ["/coach", LIST, f"{LIST}/<job>", f"{LIST}/<job>/", f"{LIST}/<job>/copy", f"{DEBATERS}/<own>", DEBATERS],
+)
 def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_own_cut(
     cutting: OpenCutting, path: str
 ) -> None:
@@ -75,7 +101,8 @@ def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_ow
     cutting.jobs.calls.clear()
     cutting.world.audit.records.clear()
 
-    answer = cutting.world.browser.get(path.replace("<job>", job_id))
+    own = cutting.jobs.jobs[job_id].owner
+    answer = cutting.world.browser.get(path.replace("<job>", job_id).replace("<own>", own))
 
     assert answer.status_code == 403
     assert "For the coach only" in answer.text and SENTENCE not in answer.text
@@ -84,7 +111,8 @@ def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_ow
 
 def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCutting) -> None:
     routes = RouteAccess()
-    for path in ("/coach", LIST, f"{LIST}/{{job_id}}", "/coach/anything"):
+    one, ones = f"{LIST}/{{job_id}}", f"{DEBATERS}/{{account}}"
+    for path in ("/coach", LIST, one, ones, "/coach/anything"):
         assert routes.access_of(path) is Access.COACH
         with pytest.raises(ValueError, match="cannot be"):
             routes.register(path, Access.SIGNED_IN)
@@ -95,7 +123,7 @@ def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCut
 
     served = [route for route in cutting.world.app.routes if isinstance(route, APIRoute)]
     methods = {route.path: route.methods for route in served if route.path.startswith("/coach")}
-    assert methods == {"/coach": {"GET"}, LIST: {"GET"}, f"{LIST}/{{job_id}}": {"GET"}}, "read only"
+    assert methods == dict.fromkeys(("/coach", LIST, one, ones), {"GET"}), "read only"
 
 
 def test_while_cutting_is_closed_the_coach_finds_no_page_of_cuts_and_no_link_to_one(auth_world: Any) -> None:
@@ -103,65 +131,137 @@ def test_while_cutting_is_closed_the_coach_finds_no_page_of_cuts_and_no_link_to_
     auth_world.use_session(auth_world.session_for("the.coach"))
 
     unknown = as_answered(auth_world.browser.get("/no-such-page"))
-    for path in (LIST, f"{LIST}/{'0' * 32}"):
+    for path in (LIST, f"{LIST}/{'0' * 32}", f"{DEBATERS}/anyone"):
         assert as_answered(auth_world.browser.get(path)) == unknown
-    assert LIST not in auth_world.browser.get("/coach").text
+    landing = auth_world.browser.get("/coach").text
+    assert LIST not in landing and "<h2" not in landing
 
 
 # ------------------------------------------------------------------------------------------------
-# The list
+# From Coach to the debaters, to one debater's cuts, to a cut
 # ------------------------------------------------------------------------------------------------
 
 
-def test_the_coachs_list_names_each_students_cuts_newest_first_with_what_was_asked(
-    cutting: OpenCutting,
-) -> None:
-    failed = cut_by(cutting, "debater.one", link="https%3A%2F%2Fexample.org%2Fa")
-    cutting.end(failed, failure=CutFailure.NO_ARTICLE_FOUND)
-    cutting.world.clock.advance(timedelta(days=2))
-    joined = cut_by(cutting, "debater.two", sentence=HOSTILE.replace(" ", "+"))
-    cutting.end(joined, card=verified(), joins_distant_parts=True)
+def test_the_coach_goes_from_the_landing_page_to_a_debater_to_a_cut_and_back_up(cutting: OpenCutting) -> None:
+    job_id = cut_by(cutting, "debater.one")
+    theirs = cuts_of(cutting, job_id)
+    down = {"/coach": LIST, LIST: theirs, theirs: f"{LIST}/{job_id}"}
+    up = {
+        LIST: ("/coach", "Back to Coach"),
+        theirs: (LIST, "Back to What debaters cut"),
+        f"{LIST}/{job_id}": (theirs, "Back to this debater's cuts"),
+    }
+
+    for path, leads_to in down.items():
+        assert f'href="{leads_to}"' in main_of(cutting, path)
+        assert "debater.one" not in path + leads_to, "an address has the opaque id"
+    for path, back in up.items():
+        (link,) = re.findall(r'aria-label="Back"><a href="([^"]+)">([^<]+)</a></nav>', main_of(cutting, path))
+        assert (link[0], html.unescape(link[1])) == back
+        assert '<a href="/coach" aria-current="page">Coach</a>' in cutting.world.browser.get(path).text
+
+    landing = main_of(cutting, "/coach")
+    assert landing.count("<h2") == landing.count("<section") == 1, "no place for a section still to come"
+    assert "What debaters cut See each debater's cuts from the last 90 days, and what they cost." in words(
+        landing
+    )
+
+
+def test_the_debaters_are_listed_with_their_cuts_count_dollars_and_last_day(cutting: OpenCutting) -> None:
+    """The words and the note are the coach's of 2026-12-29, exactly. The newest cuts are from 10 PM on
+    December 12 in Chicago, which is December 13 in UTC."""
+    old = cut_by(cutting, "debater.two")
+    cutting.end(old, card=verified(), cost=CutCost(104_000))
+    cutting.world.clock.advance(timedelta(days=40, hours=13))
+    joined = cut_by(cutting, "debater.one")
+    cutting.end(joined, card=verified(), cost=CutCost(91_000), joins_distant_parts=True)
+    remove(cutting, joined)
+    cutting.submitted(cutting.student("debater.one"), token="synthetic-token-0002")
+    unnamed = a_cut_job("f" * 32, owner="subject-9", username=None, created_at=cutting.world.clock())
+    assert cutting.jobs.create(unnamed, caps=ROOMY_CAPS) == CutCreation()
     cutting.submitted(cutting.coach(), sentence="A+cut+of+the+coach+alone")
 
-    assert f'href="{LIST}">What debaters cut</a>' in main_of(cutting, "/coach")
     page = main_of(cutting, LIST)
+
+    assert rows(page) == [
+        [
+            "Debater",
+            "Cuts in the last 30 days",
+            "Counted toward the daily limit",
+            "Cost in the last 30 days",
+            "Last cut",
+        ],
+        ["debater.one", "2", "1", "$0.85", "Dec 12"],
+        ["debater.two", "0", "0", "$0.00", "Nov 2"],
+        ["Username not recorded", "1", "1", "$0.75", "Dec 12"],
+    ]
+    above, below = page.split("<table", 1)[0], page.split("</table>", 1)[1]
+    assert words(above).endswith(
+        "Every debater with a cut from the last 90 days. A debater who has never cut a card isn't listed. "
+        "The site records each time a coach opens this page, a debater's cuts or a single cut."
+    )
+    assert words(below) == (
+        "Two kinds of cut don't count toward the daily limit, but their cost does: a card that joins two "
+        "distant parts of an article, and a cut that its $0.75 limit stopped before a card was finished. "
+        "A cut that failed before it cost anything doesn't count either. A cut that is still running, or "
+        "whose cost isn't known, counts as $0.75. Cuts a debater removed from their own list are included."
+    )
+    assert "<h1>Username not recorded</h1>" in main_of(cutting, f"{DEBATERS}/subject-9")
+
+
+def test_with_no_debaters_cut_kept_the_list_says_so(cutting: OpenCutting) -> None:
+    cutting.submitted(cutting.coach())
+
+    page = main_of(cutting, LIST)
+
+    assert words(page).endswith("No debater has cut a card in the last 90 days.") and "<table" not in page
+
+
+def test_one_debaters_page_has_their_cuts_newest_first_with_what_was_asked(cutting: OpenCutting) -> None:
+    failed = cut_by(cutting, "debater.one", link="https%3A%2F%2Fexample.org%2Fa")
+    cutting.end(failed, failure=CutFailure.NO_ARTICLE_FOUND)
+    others = cut_by(cutting, "debater.two")
+    cutting.world.clock.advance(timedelta(days=2))
+    asked = {"sentence": HOSTILE.replace(" ", "+"), "token": "synthetic-token-0002"}
+    joined = cut_by(cutting, "debater.one", **asked)
+    cutting.end(joined, card=verified(), joins_distant_parts=True)
+    remove(cutting, joined)
+
+    page = main_of(cutting, cuts_of(cutting, failed))
 
     assert re.findall(rf'href="{LIST}/([0-9a-f]{{32}})"', page) == [joined, failed]
     said = words(page)
-    assert "What debaters cut" in said
-    assert (
-        "Every debater's cuts from the last 90 days, newest first. The site records each time a coach opens "
-        "this list or a cut."
-    ) in said
+    assert "debater.one's cuts Every cut from the last 90 days, newest first." in said
     first, second = page.split("<li ")[1:]
     assert HOSTILE in words(first) and "<script" not in page
-    assert "debater.two" in first and "Card ready" in first and JOINED in words(first)
-    assert SENTENCE in second and "debater.one" in second and "No card was cut" in second
-    assert "https://example.org/a" in second and JOINED not in words(second)
+    assert "Card ready" in first and JOINED in words(first) and REMOVED in words(first)
+    assert SENTENCE in second and "No card was cut" in second and "https://example.org/a" in second
+    assert JOINED not in words(second) and REMOVED not in words(second)
     assert re.search(r"Asked for [A-Z][a-z]{2} \d+, \d+:\d\d [AP]M", words(second))
-    assert "coach alone" not in said and REMOVED not in said
+    assert others not in page and "debater.two" not in page
 
 
-def test_the_coachs_list_links_to_older_cuts_and_an_address_of_no_day_is_no_page(
+def test_a_debaters_page_links_to_older_cuts_and_an_address_of_no_day_or_debater_is_no_page(
     cutting: OpenCutting,
 ) -> None:
     asked = [f"{number:032x}" for number in range(39)]
     for number, job_id in enumerate(asked):
         at = cutting.world.clock() - timedelta(days=number // 13)
-        job = a_cut_job(job_id, owner=f"subject-{number}", created_at=at)
+        job = a_cut_job(job_id, owner="subject-1", created_at=at)
+        cutting.jobs.places.clear()
         assert cutting.jobs.create(job, caps=ROOMY_CAPS) == CutCreation()
 
-    first = main_of(cutting, LIST)
-    (older,) = re.findall(rf'<a href="({LIST}\?before=[0-9-]+)">Older cuts</a>', first)
+    first = main_of(cutting, f"{DEBATERS}/subject-1")
+    (older,) = re.findall(rf'<a href="({DEBATERS}/subject-1\?before=[0-9-]+)">Older cuts</a>', first)
     second = main_of(cutting, older)
 
     listed = re.findall(rf'href="{LIST}/([0-9a-f]{{32}})"', first + second)
     assert (len(listed), set(listed)) == (39, set(asked))
     assert "Older cuts" not in second
-    cutting.coach()
-    assert as_answered(cutting.world.browser.get(f"{LIST}?before=yesterday")) == as_answered(
-        cutting.world.browser.get("/no-such-page")
-    )
+    coach = cutting.coach()
+    nothing = as_answered(cutting.world.browser.get("/no-such-page"))
+    for path in ("subject-1?before=yesterday", "subject-1?before=2020-01-01", "nobody", coach.subject):
+        assert as_answered(cutting.world.browser.get(f"{DEBATERS}/{path}")) == nothing
 
 
 # ------------------------------------------------------------------------------------------------
@@ -196,7 +296,7 @@ def test_a_cuts_coach_page_has_no_mark_where_nothing_calls_for_one(cutting: Open
     job_id = cut_by(cutting, "debater.one")
     cutting.end(job_id, card=verified(), joins_distant_parts=None)
 
-    for path in (LIST, f"{LIST}/{job_id}"):
+    for path in (cuts_of(cutting, job_id), f"{LIST}/{job_id}"):
         said = words(main_of(cutting, path))
         assert JOINED not in said and REMOVED not in said
 
@@ -249,11 +349,13 @@ def test_one_cut_answers_its_student_for_seven_days_and_the_coach_for_ninety(
     cutting.student("debater.one")
     own = [cutting.world.browser.get(f"/cut/{job_id}{more}").status_code for more in ("", "/status", "/copy")]
     on_their_list = job_id in cutting.world.browser.get("/cut").text
-    listed = job_id in main_of(cutting, LIST)
+    theirs = cuts_of(cutting, job_id)
+    listed = theirs in main_of(cutting, LIST)
 
     expected = 404 if removed else students
     assert (own, on_their_list) == ([expected] * 3, expected == 200)
-    assert cutting.world.browser.get(f"{LIST}/{job_id}").status_code == coachs
+    for path in (theirs, f"{LIST}/{job_id}"):
+        assert cutting.world.browser.get(path).status_code == coachs
     assert listed is (coachs == 200)
 
 
@@ -262,25 +364,31 @@ def test_one_cut_answers_its_student_for_seven_days_and_the_coach_for_ninety(
 # ------------------------------------------------------------------------------------------------
 
 
-def test_each_page_of_cuts_the_coach_opens_is_recorded_with_the_coach_and_the_job(
-    cutting: OpenCutting,
+def test_each_page_of_cuts_the_coach_opens_is_recorded_by_opaque_id_and_no_username_is_kept_anywhere(
+    cutting: OpenCutting, caplog: pytest.LogCaptureFixture
 ) -> None:
+    caplog.set_level(logging.DEBUG)
     job_id = cut_by(cutting, "debater.one")
     coach = cutting.coach()
     cutting.world.audit.records.clear()
 
-    for path in ("/coach", LIST, f"{LIST}/{job_id}", f"{LIST}/{'0' * 32}"):
+    caplog.clear()
+    theirs = cuts_of(cutting, job_id)
+
+    for path in ("/coach", LIST, theirs, f"{LIST}/{job_id}", f"{DEBATERS}/nobody", f"{LIST}/{'0' * 32}"):
         cutting.world.browser.get(path)
 
-    records = [(one.action.value, one.actor_subject, one.cut_job) for one in cutting.world.audit.records]
-    assert records == [
-        ("student-cuts-listed", coach.subject, None),
-        ("student-cut-viewed", coach.subject, job_id),
+    records = cutting.world.audit.records
+    assert [(one.action.value, one.actor_subject, one.account_subject, one.cut_job) for one in records] == [
+        ("student-cuts-listed", coach.subject, None, None),
+        ("one-students-cuts-listed", coach.subject, theirs.removeprefix(f"{DEBATERS}/"), None),
+        ("student-cut-viewed", coach.subject, None, job_id),
     ]
+    assert "debater.one" not in caplog.text + "".join(one.to_json() for one in records)
 
 
 @pytest.mark.parametrize("broken", ["audit", "table"])
-@pytest.mark.parametrize("which", ["list", "cut"])
+@pytest.mark.parametrize("which", ["debaters", "debater", "cut"])
 def test_a_page_of_cuts_that_cannot_be_recorded_or_read_is_not_sent(
     cutting: OpenCutting, broken: str, which: str
 ) -> None:
@@ -291,8 +399,39 @@ def test_a_page_of_cuts_that_cannot_be_recorded_or_read_is_not_sent(
     else:
         cutting.jobs.failing = {"read"}
 
-    page = main_of(cutting, LIST if which == "list" else f"{LIST}/{job_id}", 503)
+    paths = {"debaters": LIST, "debater": cuts_of(cutting, job_id), "cut": f"{LIST}/{job_id}"}
+    page = main_of(cutting, paths[which], 503)
 
     assert "Debaters' cuts can't be opened right now. Try again in a minute." in words(page)
     for private in (SENTENCE, "debater.one", verified().tag, job_id):
         assert private not in page
+
+
+# ------------------------------------------------------------------------------------------------
+# The page budget
+# ------------------------------------------------------------------------------------------------
+
+
+def test_the_whole_teams_ninety_days_and_a_debaters_longest_page_keep_the_page_budget(
+    cutting: OpenCutting,
+) -> None:
+    """ADR-0019 (b) 1: under 150 KB with the script and stylesheets. Fifteen debaters is twice the team."""
+    no_caps = CutCaps(10**12, 10**12, 10**12, 10**12)
+    sentence, link = "s" * MAX_SENTENCE_CHARACTERS, "https://example.org/" + "a" * 2_000
+    for number in range(15 * 90):
+        owner, back = number % 15, number // 15
+        job = replace(
+            a_cut_job(f"{number:032x}", owner=f"subject-{owner}", username=f"debater.{owner}", link=link),
+            created_at=cutting.world.clock() - timedelta(days=back) + timedelta(seconds=1),
+            sentence=sentence,
+        )
+        cutting.jobs.places.clear()
+        assert cutting.jobs.create(job, caps=no_caps) == CutCreation()
+
+    debaters, theirs = main_of(cutting, LIST), main_of(cutting, f"{DEBATERS}/subject-1")
+
+    assert len(rows(debaters)) == 1 + 15 and theirs.count("<li ") == CUTS_ON_A_PAGE
+    state = cutting.world.app.state.pilot
+    served = sum(len(one.content) for one in (state.app_script, state.app_stylesheet, state.cut_stylesheet))
+    for path in (LIST, f"{DEBATERS}/subject-1"):
+        assert len(cutting.world.browser.get(path).content) + served < 150 * 1024

@@ -467,6 +467,8 @@ check, **the PM's read**, the apply, and the next day, the budgets' first readin
 
 The figures below are `v1-e05-t28`'s change, and it is the only change the check accepts: the model budget goes
 from $350 to $339 with its notices, in place. A later change edits them together with the module's.
+*Applied 2026-12-29:* the PM read the plan first, and the read-back showed the $339 and its four notices, with the
+other budgets' limits as they were.
 
 **Shell variables**, used by every block below. `COACH_EMAIL` is where the model
 budget's and the account budget's notices go.

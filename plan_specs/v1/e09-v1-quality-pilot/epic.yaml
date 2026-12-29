@@ -2164,5 +2164,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole
+    - id: t99
+      kind: Task
+      name: 'A cover sheet''s title is set against the paper''s own first page'
+      description: >-
+        A PDF cover's title that runs on past the title on the paper's own first page is shown
+        and not confirmed.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t99-a-covers-title-is-set-against-the-papers-own.yaml
+        goalRef: v1-e09-t99-a-covers-title-is-set-against-the-papers-own
+      dependsOn:
+      - t88
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t99-a-covers-title-is-set-against-the-papers-own reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t99-a-covers-title-is-set-against-the-papers-own
 status:
   phase: Pending

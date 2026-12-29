@@ -1,0 +1,129 @@
+# TASK v1-e09-t99-a-covers-title-is-set-against-the-papers-own - A cover sheet's title is set against the paper's own first page
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t99-a-covers-title-is-set-against-the-papers-own
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A cover sheet's title is set against the paper's own first page"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e09-t88.
+  description: >-
+    **Why.** v1-e09-t88 confirms a PDF's title when its cover sheet states it twice, in a line
+    of its own and in the recommended reference. On one stored PDF,
+    `01MAT9GKMXP7FYTS68R8TFF7SN`, the cover is wrong twice in the same way: both end with the
+    heading of the journal's section, six words that are no part of the title. The paper's own
+    first page, after the cover, prints the title without them. The cover does print those
+    words, so it held no merge.
+    **What is built** (PM ruling, 2026-12-29). The cover's title is set against the title on the
+    paper's own first page, the page after the cover. When that page shows a title in larger
+    type than its text, and that title is only the beginning of the cover's, the cite shows the
+    cover's title and does not confirm it. The cite doesn't take the shorter title in its place.
+    **What stays as it is.** A page after the cover that shows no title in larger type, or one
+    that is the cover's, changes nothing. Neither does a title there that has nothing to do with
+    the cover's, or one that is longer than it: the report counts how often each happens on the
+    stored PDFs. A subtitle in smaller type under the title is part of it, by the rule that
+    v1-e09-t88 uses for a page's DOI, so that a right title with a subtitle isn't doubted. A
+    second cover page is not the paper's own first page. No field is confirmed that isn't today.
+    **The DOI lookups** (PM ruling, 2026-12-29). After v1-e09-t88 is merged the operator asks
+    Crossref once for the DOIs on the first pages of four stored PDFs. The PM gives the session
+    the counts, and it adds them to docs/data/cite-accuracy.md with the ids.
+    **One answer key's date** (the coach's ruling, 2026-12-29). `ld-009`'s key in
+    `tests/evals/cites/cite_gold.json` says February 2024, the month of a meeting. The
+    document's own date line says 5 March 2024, so the coach ruled that the key says that day.
+    **Only that entry's date and its note change.** The note says that the document's own line
+    gives the day and that the coach ruled so. The golden set's digest does not cover a cite, so
+    this makes no new version, and the card's own files stay as they are. `--compare` refuses
+    two reports with different keys. So the session changes the key first and replays the saved
+    answers with today's code into a new committed report, which shows the key's effect by
+    itself. The rest of the task is compared with it. No older report is edited, and
+    `record_changed_cites.py` then names the new one as the last. The replay is free and calls
+    no model.
+    **When.** After v1-e09-t88. No student's access waits for it. It never runs beside
+    v1-e09-t80, t89, t90, t95, t96, t97 or t98, which change the same readers.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A title cut short by a rule"
+      - "A field confirmed that isn't today"
+      - "A new prompt version, or a recording of any card"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A golden snapshot remade"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up PDFs, a cover's title that goes on past the title of the page after the cover
+        is shown and not confirmed, by tests shown failing first. The same title on both pages,
+        one with its subtitle in smaller type, a page with no title and a second cover page
+        change nothing, by test.
+    - id: ac2
+      description: >-
+        On the stored PDFs and the 43 cards, the cites are compared field by field. Only the
+        title of the PDF named above loses its mark, or each other change is listed by id with
+        what its page prints.
+    - id: ac3
+      description: >-
+        No cite.choose request changes. If one does, the session stops with its id.
+    - id: ac4
+      description: >-
+        docs/data/cite-accuracy.md gives the counts, the DOI lookups' among them, in counts and
+        ids only.
+    - id: ac5
+      description: >-
+        ld-009's key has the day that the document prints, and nothing else in the key changes.
+        A replay of the saved answers with the code as it was, committed as a new report, moves
+        ld-009's date score to 1 and no other card's score.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t99-a-covers-title-is-set-against-the-papers-own-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A PDF cover's title that runs on past the title on the paper's own first page is shown and
+    not confirmed.
+  goalRef:
+    name: v1-e09-t99-a-covers-title-is-set-against-the-papers-own
+  graph:
+    nodes:
+      - id: a-covers-title-is-set-against-the-papers-own
+        kind: Task
+        name: A cover's title against the paper's
+        description: >-
+          A PDF cover's title that runs on past the title on the paper's own first page is shown
+          and not confirmed.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: A cover's title against the paper's checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, pdf or cover or cite]
+status:
+  phase: Pending

@@ -1445,13 +1445,13 @@ uv run debate-research tub cutting off --env dev
 Success looks like `Cutting is off in dev. No new cut starts, and a running one stops before its next article.`
 
 **4. See it as the coach.** In your usual window, signed in as the coach, open **Coach**, then **What debaters cut**. Success looks like
-the cut at the top, with `debater.example` beside it. Open it: the sentence, the link, and the card or why there was none are there,
-and there is no button to copy, download or remove anything.
+`debater.example` in the table, with `1` under *Cuts in the last 30 days*. Choose it: the cut is on that debater's page. Open the cut:
+the sentence, the link, and the card or why there was none are there, and there is no button to copy, download or remove anything.
 
 **5. Remove it as the student.** In the Incognito window, on the cut's page, press *Remove from my list*, then *OK*. Success looks like
 *The cut is off your list.* Then open `https://tub.dev.wfbdebate.com/coach/cuts` in the same window. The student is refused.
 
-**6. See it again as the coach.** Load the list again. Success looks like the same cut, now marked *Removed from the student's list.*,
+**6. See it again as the coach.** Load the debater's page again. Success looks like the same cut, now marked *Removed from the student's list.*,
 and its page still opens.
 
 **7. See that each opening was recorded.** This counts the last hour's records and prints none.
@@ -1459,12 +1459,12 @@ and its page still opens.
 **Operator command** (expected runtime seconds; read-only)
 Where: your Mac, anywhere
 ```bash
-for ACTION in student-cuts-listed student-cut-viewed; do
+for ACTION in student-cuts-listed one-students-cuts-listed student-cut-viewed; do
   echo "${ACTION}: $(aws logs filter-log-events --profile debate-admin --region us-east-1 --no-cli-pager --log-group-name debate-dev-tub-audit \
     --start-time "$(( ($(date +%s) - 3600) * 1000 ))" --filter-pattern "\"${ACTION}\"" --query 'length(events)' --output json)"
 done
 ```
-Success looks like a number of at least `2` after each. A new record can take a minute to be found.
+Success looks like a number of at least `1` after `student-cuts-listed`, and at least `2` after each of the others. A new record can take a minute to be found.
 
 **8. Remove the account.**
 
@@ -1474,8 +1474,8 @@ Where: `$WT`, the terminal of step 1
 cd "$WT"
 uv run debate-research tub users remove debater.example --env dev
 ```
-Success looks like `Removed debater.example. Its cuts are deleted. Any open session ends within five minutes.` Load the coach's list once
-more: the cut is gone from it.
+Success looks like `Removed debater.example. Its cuts are deleted. Any open session ends within five minutes.` Load *What debaters
+cut* once more: `debater.example` is gone from it.
 
 ## A new image, later
 

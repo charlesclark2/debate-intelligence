@@ -29,7 +29,7 @@ from debate_core.testing.virtual_time import run_in_virtual_time
 
 from . import test_search_command as search_tests
 from .ceiling_spending_bedrock import live, usage_records
-from .test_find_command import FOUR_QUERIES, FOUR_READING, MILITARY_AI, SENTENCE, find_into
+from .test_find_command import FOUR_QUERIES, FOUR_READING, MILITARY_AI, QUERIES, SENTENCE, find_into
 from .test_find_command import finding as finding  # noqa: F401 - a fixture
 from .test_find_command import paced as paced  # noqa: F401 - a fixture
 from .test_search_command import PacedProviders, Seams, search
@@ -157,18 +157,19 @@ def test_a_failed_call_is_asked_again_after_the_wait_the_source_asked_for_up_to_
 
 
 def test_a_sentence_openalex_never_answered_is_not_saved_and_its_reading_is_not_paid_for_twice(
-    paced: PacedProviders, folder: PrivateFolder, finding: Seams, monkeypatch: pytest.MonkeyPatch
+    finding: Seams, folder: PrivateFolder
 ) -> None:
-    """Crossref stands in for OpenAlex here: it answers nothing but 429s, then everything."""
-    monkeypatch.setattr(recorders, "NEEDED_SOURCE", "crossref")
-    paced.crossref_statuses, paced.retry_after = [429] * 40, "1"
+    """OpenAlex is asked its two queries in one call, and asked again the same way. The third refusal opens
+    its breaker, which this test's clock never closes, so the last further try sends nothing."""
     said: list[str] = []
+    finding.providers.openalex_status = 503
 
     assert recorder(folder, said).record([ONE], commit="c") == [1]
-    assert said == ["sentence 1: crossref did not answer; not saved, run again"]
+    assert finding.providers.openalex_queries() == [search_tests.joined(*QUERIES)] * 3
+    assert said == ["sentence 1: openalex did not answer; not saved, run again"]
     assert folder.names("searches/*") == []
 
-    paced.crossref_statuses = []
+    finding.providers.openalex_status = 200
     assert recorder(folder, said).record([ONE], commit="c") == [], "the reading was scripted once only"
     assert folder.names("searches/*") == ["searches/01.json"]
 

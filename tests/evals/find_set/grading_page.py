@@ -97,7 +97,7 @@ def made_up_pool() -> dict[str, Any]:
                     "number": number,
                     "group": TWO if number == 1 and place > 5 else REST if number == 3 and place > 3 else ONE,
                     "place": place,
-                    "keep": place,
+                    "keep": place - 6,
                     "title": f"Made-up article {place} on the {subject}",
                     "outlet": "" if place == 2 else "The Invented Journal",
                     "date": "" if place == 3 else f"2026-0{place}",

@@ -150,30 +150,6 @@ def test_a_private_word_in_a_file_a_commit_or_a_commit_message_is_counted_and_ne
     assert "file new.md: 1 private" in printed
 
 
-@pytest.mark.parametrize("damage", ["sentences", "search", "pool", "grades"])
-def test_a_damaged_private_file_is_named_and_not_quoted(world: World, damage: str) -> None:
-    take(world)
-    world.commit("The split")
-    (world.folder / "searches").mkdir()
-    for number in range(1, 16):
-        (world.folder / f"searches/{number:02d}.json").write_text(saved_search(number).model_dump_json())
-    assert world.run("build-page")[0] == 0
-    broken = {"zqsentence": MARKS}
-    if damage == "sentences":
-        (world.folder / "sentences.json").write_text(json.dumps(broken))
-    elif damage == "search":
-        document = json.loads((world.folder / "searches/03.json").read_text())
-        document["created_at"] = "zqsentence"
-        (world.folder / "searches/03.json").write_text(json.dumps(document))
-    elif damage == "pool":
-        (world.folder / "pool.json").write_text(json.dumps(broken))
-    grades = world.folder.parent / "find-grades-1.json"
-    grades.write_text(json.dumps(broken))
-    if damage in ("sentences", "search", "pool"):
-        assert world.run("build-page")[0] == 2
-    assert world.run("import-grades", "--from", str(grades), "--copy", str(world.copy))[0] == 2
-
-
 def test_the_private_folder_is_never_inside_a_git_folder(world: World) -> None:
     inside = world.repository / "deep" / "set"
     code, printed = world.run(

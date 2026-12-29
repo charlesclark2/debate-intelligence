@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import BrowserContext, Page, Playwright, sync_playwright
+from tests.evals.find_set import grading_page
 from tests.evals.find_set.grading_page import made_up_pool, page_for
 
 pytestmark = pytest.mark.slow
@@ -30,7 +31,9 @@ def playwright() -> Iterator[Playwright]:
 
 
 @pytest.fixture
-def page_file(tmp_path: Path) -> Path:
+def page_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The made-up page, with room for one row fewer than it can come to."""
+    monkeypatch.setattr(grading_page, "MOST_ROWS", 17)
     file = tmp_path / "grading-page.html"
     file.write_text(page_for(made_up_pool(), graded={}, typed={}, made_up=True)[1], encoding="utf-8")
     return file
@@ -45,6 +48,8 @@ class Sitting:
         self.page: Page = context.new_page()
         self.page.on("request", lambda request: self.asked.append(request.url))
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        # Playwright turns its hold on file choosers off with the last listener, and on again too late.
+        self.page.on("filechooser", lambda _: None)
         self.page.goto(file.as_uri())
 
     def press(self, *keys: str) -> None:
@@ -74,7 +79,8 @@ def test_a_sitting_with_the_keyboard_alone_that_is_closed_in_the_middle(
     playwright: Playwright, page_file: Path, tmp_path: Path
 ) -> None:
     """Three sentences: five rows in round one and three in round two; five; and three, with two more once
-    one of the three is a 2 or a 3. A made-up profile folder stands for the coach's browser."""
+    one of the three is a 2 or a 3, when round two gives up its last row to stay within the page's 17. A
+    made-up profile folder stands for the coach's browser."""
     with browser_of(playwright, tmp_path / "profile") as context:
         one = Sitting(context, page_file)
         assert one.text("#done") == "Made-up rows, to try the page. 0 of 16 rows graded"
@@ -102,19 +108,24 @@ def test_a_sitting_with_the_keyboard_alone_that_is_closed_in_the_middle(
         again.press("1", "0", "0")
         assert again.text("#done").endswith("12 of 16 rows graded")
         again.press("2")
-        assert again.text("#done").endswith("13 of 18 rows graded"), "a 2 brings the sentence's other rows"
+        assert again.text("#done").endswith("13 of 17 rows graded"), "a 2 brings the sentence's other rows"
         again.press("1", "1", "Enter")
         assert "Round one is done" in again.text()
         name, half = again.save()
-        again.press("Enter", "0", "0", "0", "Enter")
+        again.press("Enter", "0", "0", "Enter")
         assert "Every row is graded" in again.text()
         _, whole = again.save()
 
         assert name.startswith("try-out-grades-") and name.endswith(".json")
-        assert (len(half["grades"]), len(whole["grades"])) == (15, 18)
+        assert (len(half["grades"]), len(whole["grades"])) == (15, 17)
         assert whole["card_types"] == {"1": "link", "2": "none", "3": "uniqueness"}
-        rows = {row["id"]: row["number"] for row in made_up_pool()["rows"]}
-        assert sorted(grade for row, grade in whole["grades"].items() if rows[row] == 1) == [0] * 6 + [1, 3]
+        first = {
+            row["place"]: whole["grades"].get(row["id"])
+            for row in made_up_pool()["rows"]
+            if row["number"] == 1
+        }
+        assert sorted(first[place] for place in range(1, 8)) == [0, 0, 0, 0, 0, 1, 3]
+        assert first[8] is None, "the row cut is the one lowest in today's ranking"
         assert not again.errors
         assert {url for url in again.asked if not url.startswith("blob:")} == {page_file.as_uri()}
 

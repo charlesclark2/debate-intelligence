@@ -28,11 +28,13 @@ started when the test ends: :meth:`World.end_renewals`.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import secrets
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -50,6 +52,7 @@ from debate_cli.app import create_app
 from debate_core.application.caselist.parse_workers import InProcessParseRunner
 from debate_core.application.caselist.run_lock import BucketRunLock
 
+from ..one_botocore_loader import sessions_share_one_loader
 from ..paced_by_a_test_clock import PacingClock, pace_opencaselist_on_a_test_clock
 
 if TYPE_CHECKING:  # pragma: no cover - import for the type checker only
@@ -228,12 +231,13 @@ class World:
         return found
 
 
-@pytest.fixture
-def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
+@contextlib.contextmanager
+def a_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     """A dev installation in local mode, over an empty versioned moto bucket and the fictional site."""
     for name in list(os.environ):
         if name.startswith(("DEBATE_", "AWS_")):
             monkeypatch.delenv(name, raising=False)
+    tmp_path.mkdir(exist_ok=True)
     config = tmp_path / "aws-config"
     config.write_text(
         "".join(f"[profile {name}]\nregion = us-east-1\n" for name in (PROFILE, REMOVAL_PROFILE)),
@@ -283,7 +287,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
 
     monkeypatch.setattr(BucketRunLock, "start_renewing", recorded)
     zips = build_week_zips(tmp_path / "published")
-    with mock_aws(), respx.mock(assert_all_called=False) as site:
+    with sessions_share_one_loader(), mock_aws(), respx.mock(assert_all_called=False) as site:
         client: S3Client = boto3.client("s3", region_name="us-east-1")  # pyright: ignore[reportUnknownMemberType]
         client.create_bucket(Bucket=BUCKET)
         client.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={"Status": "Enabled"})
@@ -308,3 +312,16 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
             yield world
         finally:
             world.end_renewals()
+
+
+@pytest.fixture
+def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
+    """One test's world: :func:`a_world` in the test's own folder."""
+    with a_world(tmp_path, monkeypatch) as opened:
+        yield opened
+
+
+@pytest.fixture
+def open_world() -> Callable[[Path, pytest.MonkeyPatch], AbstractContextManager[World]]:
+    """:func:`a_world` itself, for a test that opens one world after another, as two tests would."""
+    return a_world

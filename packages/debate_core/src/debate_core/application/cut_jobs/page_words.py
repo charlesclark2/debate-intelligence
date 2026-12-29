@@ -140,12 +140,15 @@ def missing_text_words(passage: PassageCounts | None) -> tuple[str, ...]:
     """
     if passage is None:
         return ("This card was not checked for missing text.",)
-    if passage.uncheckable is not None:
-        return (f"This card could not be checked for missing text, because {_REASONS[passage.uncheckable]}.",)
     pieces = {found.kind: found.pieces for found in passage.missing}
     unclear = pieces.pop(TextKind.UNCLEAR, 0)
     signs = [f"{count} {_SIGNS[kind][count != 1]}" for kind in _SIGNS if (count := pieces.pop(kind, 0))]
     said: list[str] = []
+    if passage.uncheckable is not None:
+        # A PDF: its formulas and raised numbers are found all the same, and nothing else is.
+        said.append(
+            f"This card could not be checked for missing text, because {_REASONS[passage.uncheckable]}."
+        )
     if pieces:
         parts = [f"{count} {_KINDS[kind][count != 1]}" for kind, count in pieces.items()]
         said.append(f"This card is missing {_listed(parts)} from the article.")

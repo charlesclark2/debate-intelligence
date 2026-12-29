@@ -1,8 +1,9 @@
 """`scripts/list_cards_missing_text.py` over a made-up store (v1-e09-t44).
 
-Six cards: one goes past a boxed story, one past a heading, one has a power joined to its number, one lacks
-nothing, one was cut from pasted text, and one is on a page whose bytes are gone. Every page and tag
-is invented; the characters are counted by hand from the pages below (working agreement 6).
+Seven cards: one goes past a boxed story, one past a heading, one has a power joined to its number, one
+from a PDF does too, one lacks nothing, one was cut from pasted text, and one is on a page whose bytes are
+gone. Every page and tag is invented; the characters are counted by hand from the pages below
+(working agreement 6).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests.fixtures.extraction.build_pdf_fixtures import DrawnLine, PiecedLine, SetOff, pdf_bytes
 
 from debate_core.application.snapshot_service import SnapshotService
 from debate_core.domain import AccessStatus, ProvenanceMode
@@ -36,10 +38,21 @@ STORY = "Nobody on Mill Lane was hurt that night, but eleven families never move
 BOX = f"<aside><p>{STORY}</p></aside>"
 HEADING = "<h2>Who pays for the work</h2>"
 
+PDF = pdf_bytes(
+    [
+        [
+            DrawnLine(FIRST, 72.0, 700.0, 10.0),
+            PiecedLine(("It took 10", SetOff("8"), " bags."), 72.0, 686.0, 10.0),
+            DrawnLine(LAST, 72.0, 672.0, 10.0),
+        ]
+    ]
+)
+
 CARDS = {
     "Levees fail": ("https://site.example/heading", HEADING),
     "Floods displace families": ("https://site.example/box", BOX),
     "The cost doubles": ("https://site.example/power", "<p>It costs 1.05<sup>8</sup> times more.</p>"),
+    "The grains add up": ("https://site.example/report.pdf", ""),
     "Rebuilding starts in March": ("https://site.example/whole", ""),
     "The state reviews every plan": (None, ""),
     "The study was long": ("https://site.example/gone", "<p>Its bytes are lost.</p>"),
@@ -70,18 +83,23 @@ def store(tmp_path: Path) -> Path:
                 article_id=readable_id("PAGE", number), canonical_url=url or "https://site.example/pasted"
             )
             await articles.save(article)
-            text = "\n\n".join((FIRST, *(["It costs 1.058 times more."] if "<sup>" in block else []), LAST))
+            is_pdf = url is not None and url.endswith(".pdf")
+            text = (
+                f"{FIRST} It took 108 bags. {LAST}"
+                if is_pdf
+                else "\n\n".join((FIRST, *(["It costs 1.058 times more."] if "<sup>" in block else []), LAST))
+            )
             page = f"<html><body><main><p>{FIRST}</p>{block}<p>{LAST}</p></main></body></html>"
             snapshot = await snapshots.create(
                 article_id=article.article_id,
-                raw_bytes=(page if url else text).encode(),
+                raw_bytes=PDF if is_pdf else (page if url else text).encode(),
                 extracted_text=text,
                 canonical_url=article.canonical_url,
                 retrieved_at=FixedClock().now(),
                 extractor_version="trafilatura/html-1+x" if url else "user-supplied-text-1",
                 provenance_mode=(ProvenanceMode.PUBLISHER_RETRIEVED if url else ProvenanceMode.USER_SUPPLIED),
                 access_status=AccessStatus.ACCESSIBLE if url else AccessStatus.UNKNOWN,
-                content_type="text/html" if url else "text/plain",
+                content_type="application/pdf" if is_pdf else "text/html" if url else "text/plain",
             )
             await articles.save_snapshot(snapshot)
             await cards.create(
@@ -120,6 +138,7 @@ def test_the_list_has_each_card_that_lacks_text_largest_first_and_the_ones_not_c
         "Floods displace families",
         "Levees fail",
         "The cost doubles",
+        "The grains add up",
         "The state reviews every plan",
         "The study was long",
     ]
@@ -127,13 +146,15 @@ def test_the_list_has_each_card_that_lacks_text_largest_first_and_the_ones_not_c
     assert "https://site.example/box" in text
     assert f"Missing {len(STORY)} characters: boxed text" in text
     assert "Missing 21 characters: a heading" in text
-    assert "Left out or may be wrong: a raised number (1)" in text
+    assert text.count("Left out or may be wrong: a raised number (1)") == 2
+    # A PDF's card is listed once, by its number, and says that no one could compare the rest.
+    assert text.count("The rest could not be checked: it was cut from a PDF") == 1
     # The list says what is missing, and leaves the page's words on the page.
     assert STORY not in text
     assert listed.stat().st_mode & 0o077 == 0
     printed = capsys.readouterr()
     assert (
-        "6 cards: 3 lack text or may show it wrongly, 2 could not be checked, 1 lacks nothing" in printed.out
+        "7 cards: 4 lack text or may show it wrongly, 2 could not be checked, 1 lacks nothing" in printed.out
     )
     assert [tag for tag in CARDS if tag in printed.out + printed.err] == []
     assert "site.example" not in printed.out + printed.err

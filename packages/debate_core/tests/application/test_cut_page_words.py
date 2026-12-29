@@ -71,6 +71,14 @@ def lacking(**pieces: int) -> PassageCounts:
             PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE),
             ("This card could not be checked for missing text, because the article is not a web page.",),
         ),
+        (
+            PassageCounts(lacking(FORMULA=1, RAISED_NUMBER=2).missing, Uncheckable.NOT_A_WEB_PAGE),
+            (
+                "This card could not be checked for missing text, because the article is not a web page.",
+                "The article has 1 formula and 2 raised numbers inside this passage that the card leaves out "
+                "or may show wrongly, such as 104 for 10 to the 4th power.",
+            ),
+        ),
     ],
 )
 def test_the_cut_page_names_what_a_card_lacks_by_kind_and_count(

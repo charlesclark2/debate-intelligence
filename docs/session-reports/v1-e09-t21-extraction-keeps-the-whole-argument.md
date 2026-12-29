@@ -220,9 +220,17 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, partial. This is the first part of the task, and the fault the review found at d13e4f3 is fixed. The Goal stays `InProgress` for the rest.
+
+- **The fix holds.** The PM ran the pages that failed before, and 23 new ones, through the extractor. A plain number that is a word of its sentence stays: "killed 157 people", "$30", "24/7", "Sept. 11", "Fig. 3", "157 died." Raised and bracketed marks still come out.
+- **Checked by the PM, joined with dev at 9ce3efa.** 13,823 tests passed: the extractor, retrieval, document, spec and architecture tests, and the application, command line and script tests that name the extractor or snapshots. Two failed, and both fail on the PM's test machine without this change. The pull request's `ci` covers the rest and must be green before the merge.
+- **Six faults planted by the PM in the new rule, all caught.**
+- **The three points to check are accepted:** the cases beyond the PM's examples, the corrected count (754 places on 28 pages), and the two cards added to the coach's list by hand.
+- **Known, and left:** when a link to a note holds only the end of a number, as in "1,200" with only the "200" linked, that part still comes out. It touches what is before it, as the PM's rule says. No stored page is known to have it.
+- **The question: yes.** The script names the cards with a note's whole text itself, in the rest of this task. It does not hold up this merge.
+- **Order:** this merges before `v1-e09-t53`. The two conflict only in the opening docstring of `extraction.py`, and `v1-e09-t53` settles it.

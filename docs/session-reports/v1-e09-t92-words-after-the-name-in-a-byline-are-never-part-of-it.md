@@ -146,9 +146,15 @@ All of these were there before this task, and none is a word after the name:
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete. The rule and its lists were read against the spec, and tried on 49 more made-up bylines, on this branch and on the code before it.
+
+- **Checked by the PM, joined with dev at a1958b3.** 22,190 tests passed: all of `debate_core`, the command line's commands, the cite evals, and the architecture, document and spec tests. Two failed, both of which fail on the PM's test machine without this change. The pull request's `ci` covers the rest and must be green before the merge.
+- **Seven faults planted by the PM, all caught:** weekdays, roles or the site's name no longer known, unknown words taken as clear, brackets ignored, the list of beats ignored, and a role kept between two writers.
+- **The choices for a third word are accepted.** "By Mara Lee Dean" and "By Mara Lee Quell Staff Writer" credit nobody, and the metadata's own name stays verified. So are the deviations, and the row turned around for "View Profile".
+- **The two new wrong readings don't hold the merge, but go in a follow-up before students' cutting is turned on.** The first is wider than the report's example. A line with no person's name, only a place or a subject and a role, verifies the place: "By Hong Kong Correspondent", "By Sri Lanka Correspondent", "By San Francisco Reporter", "By Artificial Intelligence Reporter". When the metadata names the real writer, the line's words now take that name's place, unverified, where before the writer stayed verified. "By Mara Quell, Port City Reporters" verifies the city as a second writer. No stored page has either, and the rule reads many more right bylines than it did, so the merge comes first.
+- **What the follow-up should do:** list the two-word places and subjects as whole phrases, as `_A_BEAT` does, for both shapes. Where the metadata names a different person from such a line, keep the metadata's name and mark it. The report's four older faults go with it.

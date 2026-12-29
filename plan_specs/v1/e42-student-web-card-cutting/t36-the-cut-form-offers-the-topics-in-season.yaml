@@ -80,7 +80,7 @@ spec:
       description: >-
         Every topic in the committed argument taxonomy has dates in topics.yaml, by test.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

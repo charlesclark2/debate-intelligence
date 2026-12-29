@@ -17,6 +17,9 @@ an id or a role such as `footnote-ref`. A numbered entry of the page's reference
 * what leads to a figure, a table, a section or a page of a book, whatever its class;
 * a year: "(Quell, 2020)" is a citation in words, and the link in it may hold the year alone;
 * a mark that is a word of its sentence, "set out in [7], and", or that opens it;
+* one that is written like any other number, neither raised nor in brackets nor a label, and stands as a word
+  of its own: "killed 157 people". It comes out only when it touches what is before it, "by law.157 The next",
+  or stands between two sentences, "by law. 3 The next";
 * one whose link leads to a note the page does not have, or to another page, when nothing else names it;
 * one with its note's whole text beside it in the sentence: with no number there, that text would read as the
   article's own;
@@ -375,8 +378,20 @@ _A_YEAR_BEFORE: Final = re.compile(r"(?<!\d)(?:1[5-9]|20)\d\d(?:[a-z](?:\s*,\s*[
 _INSIDE_A_SENTENCE: Final = re.compile(r"[,;:(\[\u2013\u2014-]\s*\Z")
 
 
-def _is_a_word_of_its_sentence(before: str, after: str, *, raised: bool) -> bool:
-    """Whether the sentence would lack something with the mark gone, or may."""
+_A_SHORT_WORD_BEFORE: Final = re.compile(
+    r"(?:\b[^\W\d_]|\b(?i:mrs?|ms|dr|prof|sen|rep|gov|gen|col|lt|sgt|capt|st|jr|sr|al|vs|approx|est|"
+    r"jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec))\.\s+\Z"
+)
+"""Its stop ends no sentence: "the U.S. 157", "Sept. 11"."""
+_TOUCHES_A_WORD: Final = re.compile(r"[\w\ufffb][.,;:!?\u2026\"'\u201d\u2019\u00bb)\]]*\Z")
+"""A word, a formula or their closing marks. An opening quotation mark or a "$" is none of them."""
+
+
+def _is_a_word_of_its_sentence(before: str, after: str, *, raised: bool, plain: bool) -> bool:
+    """Whether the sentence would lack something with the mark gone, or may.
+
+    A `plain` mark looks like any other number: it is not raised, not in brackets and not a label.
+    """
     if not before.strip() or _A_LABEL_BEFORE.search(before) is not None:
         return True
     if raised:
@@ -386,9 +401,14 @@ def _is_a_word_of_its_sentence(before: str, after: str, *, raised: bool) -> bool
         return True
     if not before[-1].isspace():
         # It touches what is before it, as a mark does. A letter that touches both sides is a word's.
+        if plain and _TOUCHES_A_WORD.search(before) is None:
+            return True
         return before[-1].isalnum() and after[:1].isalpha()
     if after[:1] in {"'", "\u2019", "-"}:
         return True
+    if plain:
+        between_sentences = _IS_NO_WORD.search(before) and not _A_SHORT_WORD_BEFORE.search(before)
+        return not between_sentences or bool(after[:1].strip()) or following.islower()
     if _IS_NO_WORD.search(before) is not None:
         return following.islower()
     return _WORDS_BEFORE_A_NAME.search(before) is not None or _INSIDE_A_SENTENCE.search(before) is not None
@@ -448,7 +468,7 @@ class _Group:
 
     def goes(self) -> bool:
         before, after = self.before, self.after
-        raised = any(is_raised(one) for mark in self.marks for one in (*mark.iter(), *_inline_around(mark)))
+        raised = any(map(_is_raised_in_its_line, self.marks))
         opened, closed = before.rstrip()[-1:], after.lstrip()[:1]
         self.in_brackets = opened != "" and opened + closed in {"[]", "()"}
         if self.in_brackets:
@@ -457,7 +477,8 @@ class _Group:
             return False  # other words share its brackets
         if not raised and _A_YEAR_BEFORE.search(before) and NoteKind.LETTER in self.kinds:
             return False
-        return not _is_a_word_of_its_sentence(before, after, raised=raised) and not any(
+        plain = not raised and not self.in_brackets and any(map(_is_plain, self.marks))
+        return not _is_a_word_of_its_sentence(before, after, raised=raised, plain=plain) and not any(
             map(_has_its_note_beside_it, self.marks)
         )
 
@@ -488,6 +509,20 @@ class _Group:
         raise AssertionError("the bracket was seen in one of them")
 
 
+def _is_raised_in_its_line(mark: HtmlElement) -> bool:
+    return any(map(is_raised, (*mark.iter(), *_inline_around(mark))))
+
+
+def _is_plain(mark: HtmlElement) -> bool:
+    """Whether a mark is written like any other number. The brackets around it, if any, are not its own."""
+    text = shown_text(mark)
+    return (
+        _IN_BRACKETS.fullmatch(text) is None
+        and NoteKind.LABEL not in kinds_of(text)
+        and not _is_raised_in_its_line(mark)
+    )
+
+
 def _inline_around(element: HtmlElement) -> Iterator[HtmlElement]:
     for above in element.iterancestors():
         if tag_of(above) in BLOCKS:
@@ -496,18 +531,23 @@ def _inline_around(element: HtmlElement) -> Iterator[HtmlElement]:
 
 
 def _groups(line: list[_Piece]) -> Iterator[_Group]:
+    """The marks of a line, those that stand together as one. The 30 of "in dry years3 30 wards" is alone."""
     at = 0
     while at < len(line):
         if not line[at].is_mark:
             at += 1
             continue
         last, between = at, ""
+        in_brackets = "".join(piece.text for piece in line[:at]).rstrip()[-1:] in {"[", "("}
         for later in range(at + 1, len(line)):
             if not line[later].is_mark:
                 between += line[later].text
             if re.fullmatch(_BETWEEN, between) is None:
                 break
             if line[later].is_mark:
+                has_a_space = re.search(r"\s", between) is not None
+                if has_a_space and not in_brackets and _is_plain(line[later].element):
+                    break
                 last, between = later, ""
         yield _Group(line, at, last)
         at = last + 1

@@ -502,7 +502,11 @@ def test_the_coach_is_told_plainly_that_the_sites_money_for_web_cuts_is_used_up(
     which = "team_day_microusd" if refusal is CutRefusal.TEAM_DAY else "team_month_microusd"
     world.caps = replace(world.caps, **{which: 1_500_000})
 
-    assert refused(world, past_limit=True) == (refusal, message)
+    with pytest.raises(CutRefused) as told:
+        world.ask_again(past_limit=True)
+
+    assert (told.value.refusal, told.value.message) == (refusal, message)
+    assert told.value.own_limits is None, "no choice goes past the site's money"
 
 
 def test_a_web_cut_past_the_limit_that_never_started_gives_its_count_back_and_is_finished_as_any_other(

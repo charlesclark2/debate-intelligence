@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite` |
-| Session status | PARTIAL: one recording is the operator's |
+| Session status | COMPLETE |
 
 ## Summary
 
@@ -14,7 +14,7 @@ A PDF's cite can now be verified from its own first page: by a repository's cove
 
 * **Verified PDFs: 3 of 38 before, 6 after.** Verified fields went from 15 to 35. No verified value was lost.
 * **The rise is smaller than the spec's "7 to 9 more".** Two covers state their publication only in the reference, three state title and authors only there, and one has no reference at all. By ruling 1 those stay unverified.
-* **`pf-014` and `ld-007` ask `cite.choose` exactly what they asked before.** One other card changed: `ld-009`, in its dates. It needs a recording, and the block is under Operator follow-ups. So ac5 is open and the task stays `InProgress`.
+* **`pf-014` and `ld-007` ask `cite.choose` exactly what they asked before.** One other card changed: `ld-009`, in its dates. The operator recorded its answer on 2026-12-29, with one call for $0.0036, and no card's score changed.
 * **One verified title is longer than its paper's own title,** because the cover is wrong twice in the same way. See "Checked by hand".
 
 ## The counts before any change
@@ -67,7 +67,7 @@ I read each cover against the cite. All 20 fields say what the first page says.
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-pdfs-cite-from-its-first-page` | Built, one recording open | Its command passes, see below. ac5's recording is open |
+| `a-pdfs-cite-from-its-first-page` | Done | Its command passes, see below |
 
 ## Acceptance criteria
 
@@ -77,7 +77,7 @@ I read each cover against the cite. All 20 fields say what the first page says.
 | ac2: one DOI on page 1 | PASS | Same file: a match verifies. Two DOIs, a footnote, a possible footnote, a reference list, another title and a missing surname do not. A failed lookup leaves the cite as it was |
 | ac3: no creation date, folder's month, file's name | PASS | Same file, 15 date cases, and `test_page_metadata_readers.py`. Red on the old code first |
 | ac4: nothing verified and wrong, nothing lost, counts | PASS | The tables above. Of the 43 cards, replayed on the old and the new code, only `ld-009` differs, in an unverified date |
-| ac5: requests compared, changed card recorded | **NOT RUN** | Compared: `pf-014` and `ld-007` are the same, `ld-009` changed, and the other 40 did not. The recording is the operator's |
+| ac5: requests compared, changed card recorded | PASS | Compared: `pf-014` and `ld-007` are the same, `ld-009` changed, and the other 40 did not. Recorded by the operator: `SUCCESS: 1 call(s), $0.0036, 1 changed case(s): ld-009` |
 | ac6: an organization's comma | PASS | `test_the_full_cite_turns_a_persons_name_round_and_no_organizations` for a web page, and the cover test for a PDF. Red on the old code first |
 | Plan node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "cite or citation or pdf"` | PASS | Run with `-n 6`: exit 0, 2,176 passed and 2 expected failures that were there before, in 40 s |
 | The web and the command line give one cite (condition 7) | PASS | `test_a_cut_job_cites_a_pdf_with_a_cover_sheet_as_the_cut_command_cites_it` runs both. Red on the old code first |
@@ -91,6 +91,8 @@ I read each cover against the cite. All 20 fields say what the first page says.
 I ran it twice. The first time the main part ran no test and exited 4: I had removed `_page_lines` from `pdf_extractor.py`, and `scripts/golden_gaps.py` imports it. I put it back and ran the main part again. The slow part had already passed, before the helper was back, and I did not repeat it.
 
 **Other checks, all clean:** `ruff format --check .`, `ruff check .`, `pyright` (0 errors), `lint-imports` (24 kept, 0 broken), `scripts/validate_specs.py`, `check_links.py`, `check_thin_handlers.py` and `check_command_blocks.py`. After the last change to the code, the cites of the 38 stored PDFs were read again and are the same.
+
+**Replay after the recording,** offline, with `scripts/run_cite_eval.py --choose 1.1.0`: the golden cards score 0.880 and the second set 0.931, with integrity 0 on both. The golden report equals the committed one in everything but its commit id. The operator's command had rewritten that file with only a new commit id and mode, so I restored it.
 
 **Left to CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. I changed neither.
 
@@ -126,21 +128,7 @@ More than 25, because each ruling names several ways a value must *not* be verif
 
 ## Operator follow-ups
 
-**Record `ld-009`'s answer.** It is one card, one call or two, and about a cent. It takes under two minutes. Success is a last line that starts with `SUCCESS` and names `ld-009`; a line that starts with `STOP` comes back to the session with everything above it.
-
-```zsh
-if ! cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite; then
-  echo "STOP: the worktree is not there; no call was made"
-elif env | grep -q '^DEBATE_'; then
-  echo "STOP: a DEBATE_ variable is set in this window; open a new one"
-elif ! aws sso login --sso-session debate; then
-  echo "STOP: the AWS sign-in failed; no call was made"
-else
-  uv run --frozen python -m tests.evals.cites.record_changed_cites ld-009 --max-cost 0.10 || [ $? -eq 3 ] || echo "STOP: the command broke off; send back everything it printed"
-fi
-```
-
-The recorded answer stays outside the repository. The command also rewrites the golden cards' committed report, so the session looks at that file before anything is committed.
+None. The one recording, `ld-009`, was made on 2026-12-29. Its answer stays outside the repository.
 
 ## Questions for the PM
 

@@ -776,4 +776,6 @@ Replayed after that with no model, the golden cards score 0.880 and the second s
 
 No confirmed value was lost. Four of the PDFs have one DOI on page 1, and no answer for any of them is saved, so what Crossref adds to them is not measured.
 
-**Of the 43 cards, one changes: `ld-009`,** in its unconfirmed date. A meeting's days, which the first page also names, are no longer offered to `cite.choose`, and the day after its "Date:" label is. So its answer has to be recorded again.
+**Of the 43 cards, one changes: `ld-009`,** in its unconfirmed date. A meeting's days, which the first page also names, are no longer offered to `cite.choose`, and the day after its "Date:" label is. Its answer was recorded again, with one call.
+
+Replayed after that with no model, the golden cards score 0.880 and the second set 0.931, as before, with integrity 0 on both.

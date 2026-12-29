@@ -273,6 +273,7 @@ from debate_core.application.file_publish_service import FilePublishService
 from debate_core.application.file_quality_service import FileQualityService
 from debate_core.application.file_suggest_service import FileSuggestService
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, BlockClassificationStage
+from debate_core.application.landscape_copy import LandscapeCopySave, LandscapeCopyUpload
 from debate_core.application.landscape_model_evaluation import LandscapeModelEvaluationService
 from debate_core.application.landscape_model_stage import (
     CLASSIFICATION_TASK_CLASS,
@@ -1380,6 +1381,40 @@ class ServiceContainer:
                 review=lambda caselist: review_directory(data_dir, caselist),
             ),
             classifications=LocalClassificationStore(data_dir),
+            clock=self.clock(),
+        )
+
+    def landscape_copy_save(self, *, config_dir: Path) -> LandscapeCopySave:
+        """Step one of the hand copy of a landscape report to prod (`v1-e32-t72`), over dev's bucket.
+
+        The bucket, the removals and the lock are the ones `DEBATE_ENV` names, like every service's here:
+        a process holds one environment's credentials, and the command refuses any environment but dev.
+        """
+        from debate_core.integrations.landscape.yaml_taxonomy_repository import YamlTaxonomyRepository
+        from debate_core.integrations.local.parsed_store import LocalParsedStore
+
+        return LandscapeCopySave(
+            bucket=self._evidence_bucket(),
+            guard=self.bucket_write_guard(),
+            suppression=self.suppression_list(),
+            removals=self._removal_log(),
+            taxonomies=YamlTaxonomyRepository.load(config_dir),
+            parsed_store=LocalParsedStore,
+            copies_dir=self.settings.storage.data_dir.parent,
+            clock=self.clock(),
+        )
+
+    def landscape_copy_upload(self) -> LandscapeCopyUpload:
+        """Step two (`v1-e32-t72`), over prod's bucket: the command refuses any environment but prod.
+
+        Both environments' data directories are in one directory, which is where step one saves the copy.
+        """
+        return LandscapeCopyUpload(
+            bucket=self._evidence_bucket(),
+            guard=self.bucket_write_guard(),
+            suppression=self.suppression_list(),
+            removals=self._removal_log(),
+            copies_dir=self.settings.storage.data_dir.parent,
             clock=self.clock(),
         )
 
@@ -2806,9 +2841,22 @@ class ServiceContainer:
         """
         return self.singleton("caselist_status", self._build_caselist_status)
 
+    def _removal_log(self) -> RecordedRemovalLog:
+        """Both copies of the log, and of the scopes beside it, read as the list is (`v1-e30-t15`)."""
+        from debate_core.integrations.local.suppression_list import local_removal_log_file
+
+        storage = self.settings.storage
+        return RecordedRemovalLog(
+            local_removal_log_file(storage.data_dir),
+            ObjectStoreAppendOnlyRecord(
+                self._evidence_bucket(),
+                REMOVAL_LOG_KEY,
+                location=f"s3://{storage.s3.bucket}/{REMOVAL_LOG_KEY}",
+            ),
+        )
+
     def _build_caselist_status(self) -> CaselistStatusService:
         from debate_core.integrations.local.fs_version_store import FsEvidenceVersionStore
-        from debate_core.integrations.local.suppression_list import local_removal_log_file
         from debate_core.integrations.s3 import S3EvidenceVersionStore
 
         storage = self.settings.storage
@@ -2817,13 +2865,7 @@ class ServiceContainer:
             local=self._local_evidence(),
             remote=bucket,
             suppression=self.suppression_list(),
-            # Both copies of the log, and of the scopes beside it, read as the list is (`v1-e30-t15`).
-            removal_log=RecordedRemovalLog(
-                local_removal_log_file(storage.data_dir),
-                ObjectStoreAppendOnlyRecord(
-                    bucket, REMOVAL_LOG_KEY, location=f"s3://{storage.s3.bucket}/{REMOVAL_LOG_KEY}"
-                ),
-            ),
+            removal_log=self._removal_log(),
             environment=self.settings.environment.value,
             inbox=self.caselist_inbox(),
             # The landscape school views a removal left on this machine (v1-e32-t13).

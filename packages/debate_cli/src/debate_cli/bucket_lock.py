@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import signal
 from collections.abc import Callable, Coroutine, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from types import FrameType
 from typing import Any
 
@@ -31,6 +31,7 @@ __all__ = [
     "cancelled_on_sigterm",
     "holding_the_bucket_lock",
     "run_holding_the_bucket_lock",
+    "terminated_on",
     "terminated_on_sigterm",
 ]
 
@@ -50,11 +51,18 @@ def run_holding_the_bucket_lock[T](
         return asyncio.run(work())
 
 
+def terminated_on_sigterm() -> AbstractContextManager[None]:
+    """For the block, SIGTERM raises :class:`RunTerminated` in the main thread. Restored after."""
+    return terminated_on(signal.SIGTERM)
+
+
 @contextmanager
-def terminated_on_sigterm() -> Iterator[None]:
-    """For the block, SIGTERM raises :class:`RunTerminated` in the main thread. Restored after.
+def terminated_on(*signals: signal.Signals) -> Iterator[None]:
+    """For the block, each of `signals` raises :class:`RunTerminated` in the main thread. Restored after.
 
     Only the main thread may set a handler; anywhere else the block runs as it would without one.
+    `landscape copy` gives it SIGHUP too, which a closed terminal window sends (`v1-e32-t72`): its local
+    copy is deleted on the way out.
     """
 
     def terminate(signum: int, frame: FrameType | None) -> None:
@@ -62,14 +70,15 @@ def terminated_on_sigterm() -> Iterator[None]:
         raise RunTerminated
 
     try:
-        previous = signal.signal(signal.SIGTERM, terminate)
+        previous = {one: signal.signal(one, terminate) for one in signals}
     except ValueError:  # not the main thread
         yield
         return
     try:
         yield
     finally:
-        signal.signal(signal.SIGTERM, previous)
+        for one, handler in previous.items():
+            signal.signal(one, handler)
 
 
 async def cancelled_on_sigterm[T](on_sigterm: Callable[[], None] | None, work: Coroutine[Any, Any, T]) -> T:

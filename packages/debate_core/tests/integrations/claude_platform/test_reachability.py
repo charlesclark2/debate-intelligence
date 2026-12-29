@@ -7,6 +7,7 @@ Every request goes to a mock transport. What is checked is what would leave the 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import httpx2
@@ -181,15 +182,19 @@ def test_the_source_is_the_label_settings_record_for_the_key(tmp_path: Path) -> 
     assert found["source"] == "user-env:~/.debate-research/dev.env"
 
 
-@pytest.mark.parametrize(("environment", "names_dev_file"), [("dev", True), ("prod", False), ("test", False)])
-def test_the_missing_key_hint_names_dev_s_per_user_file_in_dev_only(
-    tmp_path: Path, environment: str, names_dev_file: bool
+@pytest.mark.parametrize(
+    ("environment", "files"),
+    [("dev", ["~/.debate-research/dev.env"]), ("prod", ["~/.debate-research/prod.env"]), ("test", [])],
+)
+def test_the_missing_key_hint_names_the_environment_s_own_per_user_file(
+    tmp_path: Path, environment: str, files: list[str]
 ) -> None:
+    """`test` reads none (v1-e41-t22), so its hint names none."""
     settings = settings_for(tmp_path).model_copy(update={"environment": Environment(environment)})
 
     hint = str(check(settings, ModelsApi())["anthropic_api"]["hint"])
 
-    assert ("~/.debate-research/dev.env" in hint) is names_dev_file
+    assert re.findall(r"~/\.debate-research/\w+\.env", hint) == files
     assert "DEBATE_PROVIDERS__ANTHROPIC_API_KEY" in hint
 
 

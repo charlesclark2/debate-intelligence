@@ -44,8 +44,8 @@ variables and the `.env`, so a key exported for one command, or left in a checko
 over it (`config show` names the winner), and above the profile, which never holds a credential.
 Its rules are the PM's ruling of 2026-11-05:
 
-* It holds only :data:`USER_CREDENTIAL_VARIABLES`, and dev's file the Claude API key as well
-  (:data:`DEV_ONLY_USER_CREDENTIALS`, `v1-e05-t25`). Any other name, `DEBATE_ENV` and the caselist
+* It holds only :data:`USER_CREDENTIAL_VARIABLES`: since `v1-e09-t50` the Claude API key in prod's file
+  as in dev's, each environment a key of its own. Any other name, `DEBATE_ENV` and the caselist
   token among them, is refused by file and line number; a line with no `=`, or whose name is not a
   setting name, by its line number alone, since it could be a pasted key. A name given twice is
   refused with both lines. No refusal quotes a value.
@@ -159,7 +159,6 @@ __all__ = [
     "MISSING_WORKING_FOLDER_WARNING",
     "USER_CREDENTIALS_FOLDER_NAME",
     "USER_CREDENTIALS_SOURCE_KIND",
-    "DEV_ONLY_USER_CREDENTIALS",
     "USER_CREDENTIAL_EXCLUSIONS",
     "USER_CREDENTIAL_VARIABLES",
     "FIRST_BACKFILE_SEASON_START",
@@ -192,8 +191,6 @@ __all__ = [
     "resolve_environment",
     "display_user_path",
     "user_credentials_directory",
-    "user_credential_exclusions",
-    "user_credential_variables",
     "user_credentials_file",
     "working_folder",
 ]
@@ -231,13 +228,19 @@ USER_CREDENTIAL_VARIABLES: Final[tuple[str, ...]] = (
     "DEBATE_PROVIDERS__OPENALEX_API_KEY",
     "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY",
     "DEBATE_PROVIDERS__API_DATA_GOV_KEY",
+    "DEBATE_PROVIDERS__ANTHROPIC_API_KEY",
 )
 """The only names the per-user credentials file may set (the PM's ruling on `v1-e41-t22`, Q2).
 
-The discovery providers' keys and the contact email: what a machine needs to search, and nothing
-that changes what a command does or where it writes. Written out, so that adding one is a decision a
-reviewer sees; `test_settings_user_credentials.py` fails when a new secret provider setting is
-neither here, nor in :data:`USER_CREDENTIAL_EXCLUSIONS`, nor in :data:`DEV_ONLY_USER_CREDENTIALS`.
+The discovery providers' keys, the contact email and the Claude API key: what a machine needs to search
+and to call a model, and nothing that changes what a command does or where it writes. Written out, so
+that adding one is a decision a reviewer sees; `test_settings_user_credentials.py` fails when a new
+secret provider setting is neither here nor in :data:`USER_CREDENTIAL_EXCLUSIONS`.
+
+The Claude API key is in dev's file by the PM's ruling 1(b) of 2026-12-12 (`v1-e05-t25`), so that an
+installed build finds it from any folder, and in prod's by ADR-0023 (`v1-e09-t50`). A key sends nothing
+by itself: only a route in the routing file does. `test_prod_routes_hold.py` holds every prod call but
+the card prompts' to Bedrock.
 
 Semantic Scholar's HTTP opt-in, `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP`, was a name here from
 v1-e07-t20 until v1-e07-t26 removed it: the file refuses it now, with the cure (:data:`REMOVED_SETTINGS`)."""
@@ -248,35 +251,7 @@ USER_CREDENTIAL_EXCLUSIONS: Final[Mapping[str, str]] = {
         "expires; a copy here would outlive a logout and win over every later login."
     ),
 }
-"""Secret provider settings every per-user file refuses by name, each with why and what to do instead."""
-
-DEV_ONLY_USER_CREDENTIALS: Final[Mapping[str, str]] = {
-    "DEBATE_PROVIDERS__ANTHROPIC_API_KEY": (
-        "Prod's routes do not use anthropic_api, so a prod run has no use for the Claude API key: put it "
-        "in ~/.debate-research/dev.env, which dev runs read."
-    ),
-}
-"""Names dev's per-user file reads and other environments' refuse by name, each with why (`v1-e05-t25`).
-
-The Claude API key, by the PM's ruling 1(b) of 2026-12-12: an installed dev build run from any folder
-finds it in `~/.debate-research/dev.env`, so the coach no longer runs it from inside the main checkout
-for that checkout's `.env`. v1-e05-t23 had refused it in every per-user file. Prod's file still refuses
-it: `config/model_routing.prod.yaml` routes every class to Bedrock, which `test_claude_settings.py`
-checks. The environment and a `.env` still win over the file, in every environment."""
-
-
-def user_credential_variables(environment: Environment) -> tuple[str, ...]:
-    """What `environment`'s per-user file reads: the four, and in dev :data:`DEV_ONLY_USER_CREDENTIALS`."""
-    if environment is Environment.DEV:
-        return (*USER_CREDENTIAL_VARIABLES, *DEV_ONLY_USER_CREDENTIALS)
-    return USER_CREDENTIAL_VARIABLES
-
-
-def user_credential_exclusions(environment: Environment) -> Mapping[str, str]:
-    """The names `environment`'s per-user file refuses by name, each with its reason and cure."""
-    if environment is Environment.DEV:
-        return USER_CREDENTIAL_EXCLUSIONS
-    return {**USER_CREDENTIAL_EXCLUSIONS, **DEV_ONLY_USER_CREDENTIALS}
+"""Secret provider settings the per-user file refuses by name, each with why and what to do instead."""
 
 
 OPENCASELIST_API_BASE_URL: Final = "https://api.opencaselist.com/v1"
@@ -765,9 +740,10 @@ class ProviderSettings(SettingsGroup):
         default=None,
         description=(
             "Claude API key, for routes on provider anthropic_api (v1-e05-t23). From the environment, "
-            "the .env, or in dev ~/.debate-research/dev.env (v1-e05-t25), in that order; prod's per-user "
-            "file refuses it, since prod's routes do not use anthropic_api. Never committed, never logged. "
-            "Its spend limit is set in the Claude Console to match dev's models.budget_usd_monthly."
+            "the .env, or the environment's own ~/.debate-research/<env>.env (dev's v1-e05-t25, prod's "
+            "v1-e09-t50), in that order. Never committed, never logged. Dev and prod each have a key of "
+            "their own, whose workspace's spend limit in the Claude Console matches that environment's "
+            "models.budget_usd_monthly."
         ),
     )
 
@@ -2078,7 +2054,7 @@ def load_settings(
         (f"dotenv:{_readable_path(dotenv_path, repository_root)}", _dotenv_layer(dotenv_path)),
         (
             f"{USER_CREDENTIALS_SOURCE_KIND}:{display_user_path(user_file) if user_file else 'none'}",
-            _user_credentials_layer(user_file, resolved_environment),
+            _user_credentials_layer(user_file),
         ),
         (f"profile:{_readable_path(profile_file, repository_root)}", _profile_layer(profile_file)),
         (f"built-in:{resolved_environment.value}", dict(BUILTIN_PROFILES[resolved_environment])),
@@ -2319,8 +2295,8 @@ _SETTING_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 """What a variable's name looks like. A line whose name does not is named by its line number only."""
 
 
-def _user_credentials_layer(path: Path | None, environment: Environment) -> dict[str, Any]:
-    """`environment`'s credentials from its per-user file, nested like the model; an empty layer with no file.
+def _user_credentials_layer(path: Path | None) -> dict[str, Any]:
+    """The credentials in the per-user file at `path`, nested like the model; an empty layer with no file.
 
     The file is opened once, its mode judged with `fstat` on that open descriptor before any byte is
     read, and only then read, so a file swapped between a check and a read cannot slip through. A
@@ -2359,20 +2335,14 @@ def _user_credentials_layer(path: Path | None, environment: Environment) -> dict
             raise ConfigurationError(f"could not read {shown}.", source=label) from None
     finally:
         os.close(descriptor)
-    return _user_credentials_from_text(text, shown, label, environment)
+    return _user_credentials_from_text(text, shown, label)
 
 
-def _user_credentials_from_text(
-    text: str, shown: str, label: str, environment: Environment
-) -> dict[str, Any]:
+def _user_credentials_from_text(text: str, shown: str, label: str) -> dict[str, Any]:
     """Parse the file's lines as a `.env` is read: comments, blank lines, `export`, quotes.
-
-    The names read and the names refused by name are `environment`'s (:func:`user_credential_variables`).
 
     Every problem is collected and reported at once, in line order, so one edit fixes them all.
     """
-    readable = user_credential_variables(environment)
-    excluded = user_credential_exclusions(environment)
     problems: list[str] = []
     first_line_of: dict[str, int] = {}
     values: dict[str, str] = {}
@@ -2396,15 +2366,16 @@ def _user_credentials_from_text(
         if variable.startswith(ENV_PREFIX) and removed is not None:
             problems.append(f"{shown} line {number}: {variable} was removed: {removed}. Delete the line.")
             continue
-        if variable in excluded:
+        if variable in USER_CREDENTIAL_EXCLUSIONS:
             problems.append(
-                f"{shown} line {number}: {variable} is not read from this file. {excluded[variable]}"
+                f"{shown} line {number}: {variable} is not read from this file. "
+                f"{USER_CREDENTIAL_EXCLUSIONS[variable]}"
             )
             continue
-        if variable not in readable:
+        if variable not in USER_CREDENTIAL_VARIABLES:
             problems.append(
                 f"{shown} line {number}: {variable} is not a credential; this file holds only "
-                f"{_names_in_prose(readable)}. Put it in a .env or export it."
+                f"{_names_in_prose(USER_CREDENTIAL_VARIABLES)}. Put it in a .env or export it."
             )
             continue
         if variable in first_line_of:

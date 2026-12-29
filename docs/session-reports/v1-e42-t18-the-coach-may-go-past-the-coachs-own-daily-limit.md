@@ -229,9 +229,16 @@ Question 1, if the PM agrees.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, partial. ac1 to ac5 hold. ac6 is the coach's one check in dev, after the tub is deployed.
+
+* **What I read:** the service, both stores, the caps, the audit record, the form, its script and `tub cutting usage`, against the nine conditions. The choice is refused before anything is read or counted unless the session's role is coach and the environment allows it, and prod's value is off. The reservation stays one write. Only the account's own two conditions leave it, so the $0.75, one cut at a time, the switch and the site's day and month still hold. A cut is marked only when a limit was in fact reached.
+* **Tests:** joined with dev at 3c17430, 3,587 related tests passed and none failed. I planted ten faults and the tests caught all ten: prod switched on, a student let past, the refusal removed, the site's day skipped, every such cut marked, the hour's request not counted, the coach told to ask the coach, the form closed at the limit, and the mark missing from the audit record and from the stored job's reading. The rest is left to the pull request's CI, which must be green before the merge.
+* **The schema file** is accepted. The audit record's new field has to be in it, and it allows the field only on a coach's `cut-requested`.
+* **The nine sentences** are true to the code, and I would change none. The coach approves them before the merge.
+
+**Answers.** 1. Yes: a small later task (P3) gives the coach wording of their own for the other messages that say "Tell your coach" or "Your coach has turned off card cutting for now." 2. Leave it: the page need not say before the press that the site's money is used up. The refusal is plain and nothing typed is lost.

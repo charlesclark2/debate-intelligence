@@ -164,7 +164,6 @@ RELATED: Final = '<div class="author">By Mara Quell</div>'
         pytest.param("Dana Pike", {"under": "<p>By Associated Press</p>"}, id="a news agency"),
         pytest.param("Dana Pike", {"under": "<p>By Mara Quell and Port Union</p>"}, id="a person and a body"),
         pytest.param("Dana Pike", {"under": "<p>By September 14, 2026</p>"}, id="a date"),
-        pytest.param("Dana Pike", {"under": "<p>By Mara Quell View Profile</p>"}, id="a link's text"),
         pytest.param(
             "Dana Pike", {"under": "<p>By Harbor Weekly</p>", "site": "The Harbor Weekly"}, id="the site"
         ),

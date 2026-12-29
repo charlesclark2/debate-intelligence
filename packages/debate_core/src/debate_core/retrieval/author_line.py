@@ -298,10 +298,21 @@ def _line(opening: re.Match[str], listed: str, last: int, not_people: _Bodies) -
 
 
 def _may_name(listed: str) -> tuple[tuple[str, ...], ...]:
-    """The people on a list that credits nobody though it begins with a full name: "Mara Quell, Low Water"."""
-    items = _BETWEEN_NAMES.split(_AFTER_THE_NAMES.split(listed, maxsplit=1)[0].strip())
+    """The people on a list that credits nobody though it begins with a full name: before a comma and
+    something unknown ("Mara Quell, Harbor Times"), or with another writer after a role ("Mara Quell, Staff
+    Writer, and Tobin Asher, Editor")."""
+    names = _AFTER_THE_NAMES.split(listed, maxsplit=1)[0].strip()
+    items = _BETWEEN_NAMES.split(names)
     people = tuple(item for item in items if reads_as_a_writer(item))
-    return (people,) if people and people[0] == items[0] else ()
+    if not people or people[0] != items[0]:
+        return ()
+    described = False
+    for separator, item in zip(_BETWEEN_NAMES.findall(names), items[1:], strict=True):
+        after_an_and = _AND.search(separator) is not None
+        if (described and item in people) if after_an_and else not (item in people or states_an_office(item)):
+            return (people,)
+        described = described or states_an_office(item)
+    return ()
 
 
 def _doubt(line: AuthorLine, under: Sequence[PageLine], own: range, not_people: _Bodies) -> str | None:

@@ -24,6 +24,7 @@ __all__ = [
     "looks_like_a_persons_name",
     "name_words",
     "names_a_body",
+    "names_a_desk",
     "names_an_institution",
     "names_nobody",
     "people_in_one_string",
@@ -72,8 +73,20 @@ _PARTICLES: Final = frozenset(
     ("de", "da", "di", "del", "der", "den", "van", "von", "bin", "ibn", "al", "el", "la", "le", "dos", "du")
     + ("ter", "ten", "zu", "af", "y", "e", "della", "das", "do")
 )
+_A_DESK: Final = (
+    "staff",
+    "team",
+    "desk",
+    "board",
+    "bureau",
+    "newsroom",
+    "news",
+    "wire",
+    "editorial",
+    "editors",
+)
 _NOBODY: Final = frozenset(
-    ("staff", "team", "desk", "board", "bureau", "newsroom", "news", "wire", "editorial", "editors", "admin")
+    (*_A_DESK, "admin")
     + ("administrator", "guest", "contributors", "collective", "group", "network", "agency", "times")
     + ("journal", "magazine", "review", "media", "office", "committee", "commission", "coalition", "alliance")
     + ("league", "initiative", "embassy", "company", "corporation", "inc", "llc", "ltd", "reuters", "online")
@@ -169,6 +182,11 @@ def names_an_institution(text: str) -> bool:
 
 def _holds_nobody(text: str) -> bool:
     return any(word.strip(".,'’()").casefold() in _NOBODY for word in text.split())
+
+
+def names_a_desk(text: str) -> bool:
+    """Whether `text` ends as a desk's name does: "Port Marsh Newsroom"."""
+    return text.rpartition(" ")[2].casefold() in _A_DESK
 
 
 def names_a_body(text: str) -> bool:

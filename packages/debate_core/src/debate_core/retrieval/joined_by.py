@@ -50,7 +50,13 @@ from collections.abc import Iterator, Sequence
 from typing import Final
 
 from debate_core.retrieval.author_names import natural_order
-from debate_core.retrieval.person_names import ROLE, reads_as_a_person, reads_as_a_writer, states_an_office
+from debate_core.retrieval.person_names import (
+    ROLE,
+    names_a_desk,
+    reads_as_a_person,
+    reads_as_a_writer,
+    states_an_office,
+)
 from debate_core.retrieval.stated_dates import A_TIME, WHOLE_DAY
 
 __all__ = [
@@ -242,7 +248,12 @@ class JoinedBy:
             first = text.partition(",")[0]
             alone = self.spaced(first, a_byline=True) == first
             readings = () if alone and not self.other_readings(first, a_byline=True) else readings
-        return (*readings, self.spaced(text, a_byline=True)) if readings else ()
+        if not readings:
+            return ()
+        start = self._names_begin(text, a_byline=True) or 0
+        unknown = self._ends(text[start:])[1]
+        first_alone = (text[: start + unknown[0]].rstrip(),) if unknown else ()
+        return (*first_alone, *readings, self.spaced(text, a_byline=True))
 
     def go_on(self) -> list[bool]:
         """Whether each of the page's lines goes on with the names of a byline that began above it."""
@@ -467,7 +478,7 @@ class JoinedBy:
             )
         if self._may_be_a_surname(rest, place, limit):
             return True
-        if reads_as_a_person(whole) or _A_FOOTNOTE.match(rest, place) is not None:
+        if reads_as_a_person(whole) or names_a_desk(whole) or _A_FOOTNOTE.match(rest, place) is not None:
             return False
         return not (_stands_after_a_comma(rest, place) and states_an_office(whole))
 

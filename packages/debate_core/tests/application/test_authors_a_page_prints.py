@@ -421,6 +421,11 @@ def test_an_office_alone_after_by_is_nobodys_name(said: str) -> None:
         pytest.param("Mara Quell (Harbor Times)", QUELL, id="another outlet in brackets"),
         pytest.param("Mara Quell Metro Reporter", QUELL, id="a role with a word nothing knows"),
         pytest.param("Mara Quell Harbor Institute", QUELL, id="an institution"),
+        pytest.param("Mara Quell Harbor Institute, Port City, Port Land", QUELL, id="one and its place"),
+        pytest.param(
+            "Mara Quell Institute for Ports and Harbor Affairs, Port City", QUELL, id="one with an and"
+        ),
+        pytest.param("Mara Quell View Profile", QUELL, id="a link's text"),
         pytest.param("Mara Quell Special To Harbor News", QUELL, id="words before the site's name"),
         pytest.param("MARA QUELL HARBOR INSTITUTE", QUELL, id="in capitals"),
         pytest.param("Mara Quell Professor of Ports and Harbor Studies", QUELL, id="a role that may go on"),

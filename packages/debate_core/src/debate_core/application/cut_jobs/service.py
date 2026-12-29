@@ -196,10 +196,11 @@ class DeskCut:
     sentence: str = field(repr=False)
     state: CutState
     created_at: datetime
-    cite_gaps: tuple[str, ...] = ()
-    """The parts of its card's cite nobody could confirm (`v1-e42-t26`)."""
     unanswered_gaps: tuple[str, ...] = ()
-    """Those of them its owner has not answered (`v1-e42-t27`)."""
+    """The parts of its card's cite nobody could confirm and its owner has not answered (`v1-e42-t27`)."""
+    cite_added_to: bool = False
+    """Whether its owner typed in at least one such part (`v1-e42-t05`): a yes or a no, and never which or
+    what. No when each answer is that the article gives none."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,7 +307,14 @@ class CutJobService:
             for job_id in self._jobs.jobs_of(subject, since=now - STUDENT_LIFETIME)
         ]
         recent = [
-            DeskCut(job.job_id, job.sentence, job.state, job.created_at, job.cite_gaps, job.unanswered_gaps)
+            DeskCut(
+                job.job_id,
+                job.sentence,
+                job.state,
+                job.created_at,
+                unanswered_gaps=job.unanswered_gaps,
+                cite_added_to=bool(job.cite_answers and job.cite_answers.added),
+            )
             for job in jobs
             if job
         ]

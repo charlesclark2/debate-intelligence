@@ -2,7 +2,8 @@
 
 `v1-e09-t44`, for the coach. A card cut before the extractor kept boxed text may go past a story, a table
 or a heading with no mark, and one cut before it kept formulas (`v1-e09-t75`) may have lost one, or have
-104 where its page has 10 to the 4th power. This reads one local store, runs the check `debate-research
+104 where its page has 10 to the 4th power. A card from a PDF is looked at for its raised numbers and stacked
+fractions alone (`v1-e09-t77`). This reads one local store, runs the check `debate-research
 cut` runs (`debate_core.integrations.page_blocks`) over every card in it, and writes the ones that lack
 text, those lacking the most first, then the ones that could not be checked. To fix a card, cut it again.
 
@@ -72,7 +73,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     lacking = sorted(
         (one for one in checked if one.check.missing), key=lambda one: -one.check.counted().characters
     )
-    unchecked = [one for one in checked if one.check.uncheckable is not None]
+    unchecked = [one for one in checked if one.check.uncheckable is not None and not one.check.missing]
     _write_privately(output, _listed(lacking, unchecked))
     whole = len(checked) - len(lacking) - len(unchecked)
     print(
@@ -130,6 +131,8 @@ def _listed(lacking: Sequence[CheckedCard], unchecked: Sequence[CheckedCard]) ->
         if signs:
             kinds = ", ".join(f"{count.kind.in_words} ({count.pieces})" for count in signs)
             lines.append(f"* Left out or may be wrong: {kinds}")
+        if one.check.uncheckable is not None:
+            lines.append(f"* The rest could not be checked: {one.check.uncheckable.in_words}")
         lines += _where(one)
     lines += ["", "# Cards that could not be checked", "", "Nothing is known against these, or for them."]
     for one in unchecked:

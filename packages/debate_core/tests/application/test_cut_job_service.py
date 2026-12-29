@@ -975,7 +975,7 @@ def test_a_cut_card_with_a_gap_is_given_to_nobody_until_every_gap_is_answered(
     assert (view.state, view.card.cite_gaps, view.unanswered_gaps) == (CutState.DONE, gaps, gaps)
     assert fill_in(world, job_id, *gaps, role=role)
     (line,) = world.service.desk(subject=STUDENT).recent
-    assert (line.state, line.cite_gaps, line.unanswered_gaps) == (CutState.DONE, gaps, ())
+    assert (line.state, line.cite_added_to, line.unanswered_gaps) == (CutState.DONE, True, ())
     given = [taken_away(world, way, job_id, role=role) for way, _ in TAKEN_AWAY]
     assert [record.action.value for record in world.audit.records] == [action for _, action in TAKEN_AWAY]
     view = world.service.view(job_id, subject=STUDENT, role=role)

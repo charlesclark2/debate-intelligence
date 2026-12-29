@@ -9,12 +9,14 @@ script ends. The operator types every sentence and link in the window too, so no
 shell's history or in this repository.
 
 `docs/runbooks/evidence-search.md` ("The web-cutting journey on dev") says when each command runs, and has
-every block around them. It needs a tub and a worker that hold `v1-e42-t22` and `v1-e42-t23`.
+every block around them, and names the tasks that dev's tub and worker must hold.
 
 ``journey [--base-url URL]``
     The student cuts from a sentence and from a link, copies and downloads a card, and cuts on until the
-    day's limit closes the form. The coach opens the student's cut, the student takes it off their list, and
-    the coach still sees it. Then the operator turns cutting off, and the student is refused.
+    day's limit closes the form. The link is to a page whose date or author can't be confirmed, so that its
+    card comes with a gap in its cite: nobody can save it until the operator fills the gap in. The coach
+    opens the student's cut, the student takes it off their list, and the coach still sees it. Then the
+    operator turns cutting off, and the student is refused.
     **These are real cuts, and they cost money:** the first line printed says the most they can cost.
 ``record AUDIT_JSON WORKER_LOG_JSON --card-select VERSION [--card-select-typed VERSION]``
     Reads two files that `aws logs filter-log-events --output json` wrote, the audit log's and the cut
@@ -26,15 +28,17 @@ every block around them. It needs a tub and a worker that hold `v1-e42-t22` and 
       the worker to start is in it;
     * **articles tried**: the worker's `reading-article` lines for the job, one for each article asked for;
     * **of those, no text to cut**: the ones no `cutting` line follows before the next article or the end;
-    * **refused to the worker's address**: nothing the worker writes says it, so the table says so. A refused
-      article is one of those with no text to cut, and so are a paywalled, a missing and an unreadable one;
+    * **refused to the worker's address**: the worker's line for an article that gave no text has its access
+      status, and these are the ones whose status is `BLOCKED`. Every other status is counted under the table
+      by its code. A worker from before this task's second part writes no such line, and the record then says
+      that the reason isn't known, never 0;
     * **the card.select version**: the operator gives it, as `cut_worker_commit dev` in the cut worker's
       runbook printed it.
 
 **What is printed** is steps, counts, codes, seconds and dollars. Never a sentence, a link, a title, a word of
-a card, an account's name or an id, and what a page said is never quoted: a failed step says which of the
-known messages it was. An error from the browser is named by its type alone, because its text can hold a
-page's.
+a card, what was typed into a cite, an account's name or an id, and what a page said is never quoted: a
+failed step says which of the known messages it was. An error from the browser is named by its type alone,
+because its text can hold a page's.
 
 Exit status: 0 when every step was seen; 1 when one failed or was not seen; 2 when `record` cannot read what
 it was given.
@@ -76,6 +80,22 @@ from tub_dev_journey import (  # noqa: E402
     wait_for_sign_in,
 )
 
+from debate_core.application.citation_service import NO_AUTHOR_GIVEN, NO_DATE_GIVEN  # noqa: E402
+from debate_core.application.cite_answers import CiteAnswers, GapAnswer, StatedDate  # noqa: E402
+from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK, added_by_hand_note  # noqa: E402
+from debate_core.application.cut_jobs.page_words import (  # noqa: E402
+    ADDED_BY_THE_READER,
+    ADDED_BY_THE_STUDENT,
+    ARTICLE_GIVES_NONE,
+    CITE_NOT_FINISHED,
+    LOOK_IN_THE_ARTICLE,
+    coach_cite_gap_words,
+    coach_gives_none_words,
+    gap_card_words,
+    joined_card_words,
+    kept_back_words,
+)
+from debate_core.application.cut_jobs.record import KeptBack  # noqa: E402
 from debate_core.application.cut_jobs.spending import (  # noqa: E402
     RESERVED_MICROUSD,
     SUBMISSIONS_AN_HOUR,
@@ -85,7 +105,7 @@ from debate_core.application.cut_jobs.spending import (  # noqa: E402
 )
 
 if TYPE_CHECKING:  # pragma: no cover - Playwright is imported only by the command that drives a browser
-    from playwright.sync_api import BrowserContext, Dialog, Page
+    from playwright.sync_api import BrowserContext, Dialog, Locator, Page
 
 DEV_CAPS: Final = WEB_CUT_CAPS["dev"]
 
@@ -136,6 +156,7 @@ class Ended(Enum):
 
     CARD = "a card"
     NO_CARD = "no card"
+    GAP = "a card with a gap in its cite"
     JOINED = "a joined card"
     CANNOT_TELL = "a card the site can't judge"
 
@@ -156,6 +177,10 @@ class StudentCut:
     @property
     def name(self) -> str:
         return f"cut {self.number}, from a {'link' if self.from_link else 'sentence'}"
+
+    @property
+    def coachs_path(self) -> str:
+        return self.path.replace("/cut/", "/coach/cuts/")
 
 
 class Seen:
@@ -270,7 +295,7 @@ def _read_ended_cut(page: Page, number: int, origin: str, seen: Seen) -> Student
     is_card = page.locator("article.card").count() == 1
     ended = Ended.NO_CARD
     if is_card:
-        ended = _joined_or_not(page)
+        ended = _which_card(page)
     else:
         heading = _one_line(page.locator("main h1").first.text_content())
         seen.step(f"cut {number} ended", heading == "No card was cut", "its page shows no card and no reason")
@@ -287,24 +312,46 @@ def _read_ended_cut(page: Page, number: int, origin: str, seen: Seen) -> Student
     return cut
 
 
-def _copy_and_download(student: Window, cut: StudentCut, origin: str, downloads: Path, seen: Seen) -> None:
-    """The card on the student's page goes to the clipboard and to a Word file."""
+def _copy_and_download(
+    student: Window, cut: StudentCut, origin: str, downloads: Path, seen: Seen, *, before: str = ""
+) -> tuple[str, str]:
+    """The card on the student's page goes to the clipboard and to a Word file. The words of both, to check
+    and never to say; `before` begins each step's name."""
     page = student.page
     said = press_copy_card(page)
-    seen.step("Copy card", said.startswith("Copied."), "the page did not say that it was copied")
+    seen.step(f"{before}Copy card", said.startswith("Copied."), "the page did not say that it was copied")
     copied = _one_line(read_clipboard(page, student.context, origin)["text"])
-    seen.step("the copy holds the card", cut.tag in copied, "the copied text has no tag")
+    seen.step(f"{before}the copy holds the card", cut.tag in copied, "the copied text has no tag")
     name, document = download_docx(page, page.get_by_role("link", name="Download .docx"), downloads)
-    text = html.unescape(document)
+    text = html.unescape(re.sub(r"<[^>]*>", "", document))
     seen.step(
-        "download",
+        f"{before}download",
         name.endswith(".docx") and bool(cut.tag) and all(word in text for word in cut.tag.split()),
         "the file is not a .docx with the card's tag in it",
     )
+    return copied, text
+
+
+FROM_A_SENTENCE: Final = "from ONE SENTENCE, with the link left empty"
+FROM_A_LINK: Final = (
+    "from ONE LINK to a public article whose date or author the site can't confirm (the runbook says how to "
+    "choose one), with a sentence"
+)
+AS_YOU_LIKE: Final = "from a sentence or a link, as you like"
+
+
+def _what_to_cut_next(cuts: Sequence[StudentCut]) -> str:
+    """The first cut is from a sentence. The second is from a link whose card should have a gap in its cite,
+    and so is each one after it until one has: the gap's step has no cut of its own."""
+    if all(cut.from_link for cut in cuts):
+        return FROM_A_SENTENCE
+    if not any(cut.from_link for cut in cuts) or not any(cut.ended is Ended.GAP for cut in cuts):
+        return FROM_A_LINK
+    return AS_YOU_LIKE
 
 
 def _cut_until_the_form_closes(
-    student: Window, origin: str, downloads: Path, seen: Seen, waits: Waits
+    student: Window, coach: CoachsWindow, origin: str, downloads: Path, seen: Seen, waits: Waits
 ) -> tuple[list[StudentCut], StudentCut | None, str | None]:
     """Every cut of the run, the one that was copied, and why the form closed, or None when it did not."""
     page = student.page
@@ -312,18 +359,12 @@ def _cut_until_the_form_closes(
     saved: StudentCut | None = None
     closed: str | None = None
     while closed is None and len(cuts) < MOST_CUTS:
-        kind = (
-            "from ONE SENTENCE, with the link left empty"
-            if all(cut.from_link for cut in cuts)
-            else "from ONE LINK to a public article, with a sentence"
-            if not any(cut.from_link for cut in cuts)
-            else "from a sentence or a link, as you like"
-        )
+        number = len(cuts) + 1
         page.bring_to_front()
         seen.say(
-            f"NOW, in the student's window: cut {len(cuts) + 1}, {kind}. Use words of your own with no name "
-            "in them, choose the topic and the kind of card, and press Cut a card. Then wait: a cut takes a "
-            "few minutes, and never more than 27."
+            f"NOW, in the student's window: cut {number}, {_what_to_cut_next(cuts)}. Use words of your own "
+            "with no name in them, choose the topic and the kind of card, and press Cut a card. Then wait: a "
+            "cut takes a few minutes, and never more than 27."
         )
         started = _in_time(
             lambda: page.wait_for_url(
@@ -331,20 +372,24 @@ def _cut_until_the_form_closes(
                 timeout=waits.operator * 1000,
             )
         )
-        number = len(cuts) + 1
         seen.step(f"cut {number} started", started, f"no cut began in {waits.operator // 60} minutes")
         over = _in_time(lambda: _wait_until_over(page, waits))
         seen.step(f"cut {number} is over", over, f"it was still running after {waits.job // 60} minutes")
         cut = _read_ended_cut(page, number, origin, seen)
-        cuts.append(cut)
         if cut.ended in {Ended.JOINED, Ended.CANNOT_TELL}:
             _check_a_joined_card(page, cut, seen)
+        elif cut.ended is Ended.GAP:
+            gaps = _check_an_unfinished_cite(page, cut, origin, seen)
+            if not any(before.ended is Ended.GAP for before in cuts):
+                _check_the_cite_is_finished(student, coach, cut, gaps, origin, downloads, seen, waits)
+                saved = saved or cut
         elif cut.ended is Ended.CARD:
             offered = _offers_to_save(page)
             seen.step(f"{cut.name}: it can be saved", offered == (1, 1), "a button is missing")
             if saved is None:
                 _copy_and_download(student, cut, origin, downloads, seen)
                 saved = cut
+        cuts.append(cut)
         closed = _open_form(page, origin, seen)
     return cuts, saved, closed
 
@@ -355,6 +400,23 @@ def _offers_to_save(page: Page) -> tuple[int, int]:
         page.get_by_role("button", name="Copy card").count(),
         page.get_by_role("link", name=re.compile("^Download")).count(),
     )
+
+
+def _check_it_is_refused(page: Page, cut: StudentCut, words: str, whose: str, seen: Seen) -> None:
+    """The card's copy and its file, asked for at their addresses, are each refused with `words`."""
+    for what, ending in (("copy", "copy"), ("file", "card.docx")):
+        answer: dict[str, Any] = page.evaluate(
+            """async (path) => {
+                const answer = await fetch(path, { credentials: "same-origin", cache: "no-store" });
+                return { ok: answer.ok, body: await answer.text() };
+            }""",
+            f"{cut.path}/{ending}",
+        )
+        seen.step(
+            f"{cut.name}: the site refuses {whose} {what}",
+            not answer["ok"] and words in _one_line(html.unescape(answer["body"])),
+            "it was given out" if answer["ok"] else "it was refused in other words",
+        )
 
 
 def run_journey(
@@ -375,9 +437,16 @@ def run_journey(
     )
     closed = _open_form(page, origin, seen)
     seen.step("the form is open", closed is None, f"it is closed: {closed}")
+    form = _one_line(page.locator("main").text_content())
+    seen.step(
+        "the form says that the coach sees the cuts",
+        STUDENTS_FORM_WORDS in form,
+        "it has the words for a coach's own cuts" if COACHS_FORM_WORDS in form else "it says neither",
+    )
+    coach = CoachsWindow(open_coach, origin, seen)
     spare = _fill_a_spare_form(student.context, origin)
 
-    cuts, saved, closed = _cut_until_the_form_closes(student, origin, downloads, seen, waits)
+    cuts, saved, closed = _cut_until_the_form_closes(student, coach, origin, downloads, seen, waits)
     for wanted, there in (
         ("a cut from a sentence", any(not cut.from_link for cut in cuts)),
         ("a cut from a link", any(cut.from_link for cut in cuts)),
@@ -385,6 +454,12 @@ def run_journey(
     ):
         if not there:
             seen.not_seen(wanted, f"none of this run's {len(cuts)} cuts was one")
+    if not any(cut.ended is Ended.GAP for cut in cuts):
+        seen.say(
+            "NOT SEEN a card with a gap in its cite: each cut of this run gave a card with its whole cite, a "
+            "joined card or no card. The run is complete without it, and v1-e42-t26's and v1-e42-t27's steps "
+            "are still to be seen on dev."
+        )
 
     if closed is None:
         seen.not_seen(
@@ -408,7 +483,7 @@ def run_journey(
     if saved is None:
         seen.not_seen("the coach sees a cut the student removed", "there was no card to open")
     else:
-        _check_the_coach_still_sees_a_removed_cut(student, open_coach, origin, saved, seen, waits)
+        _check_the_coach_still_sees_a_removed_cut(student, coach, origin, saved, seen, waits)
         if closed is not None:
             still = _open_form(page, origin, seen)
             seen.step(
@@ -438,27 +513,20 @@ def _check_the_switch(page: Page, spare: Page, origin: str, seen: Seen, waits: W
 
 
 # --------------------------------------------------------------------------------------------
-# journey: v1-e42-t22, a joined card can't be saved. NOT ON DEV when this was written: the words are its
-# spec's, and how the page and the refusal hold them is read as loosely as the spec leaves it.
-# Check this section again when v1-e42-t22 merges.
+# journey: a joined card can't be saved (v1-e42-t22)
 # --------------------------------------------------------------------------------------------
 
-JOINED_WORDS: Final = (
-    "This card joins two parts of the article that are far apart, with everything between them, so it can't "
-    "be copied or downloaded. Cut it again and ask for one claim."
-)
-CANNOT_TELL_WORDS: Final = (
-    "This site can't tell whether this card joins two distant parts of the article, so it can't be copied or "
-    "downloaded. Cut it again."
-)
-DOES_NOT_COUNT_WORDS: Final = "This cut doesn't count as one of your cuts for the day."
+JOINED_WORDS, DOES_NOT_COUNT_WORDS = joined_card_words(True, KeptBack.JOINS_DISTANT_PARTS)
+CANNOT_TELL_WORDS: Final = kept_back_words(KeptBack.NOT_KNOWN)
 
 
-def _joined_or_not(page: Page) -> Ended:
+def _which_card(page: Page) -> Ended:
     said = _one_line(page.locator("main").text_content())
     if JOINED_WORDS in said:
         return Ended.JOINED
-    return Ended.CANNOT_TELL if CANNOT_TELL_WORDS in said else Ended.CARD
+    if CANNOT_TELL_WORDS in said:
+        return Ended.CANNOT_TELL
+    return Ended.GAP if _has_a_gap(page) else Ended.CARD
 
 
 def _check_a_joined_card(page: Page, cut: StudentCut, seen: Seen) -> None:
@@ -478,20 +546,7 @@ def _check_a_joined_card(page: Page, cut: StudentCut, seen: Seen) -> None:
         DOES_NOT_COUNT_WORDS in _one_line(page.locator("main").text_content()),
         "the page does not say it",
     )
-    for what, ending in (("copy", "copy"), ("file", "card.docx")):
-        answer: dict[str, Any] = page.evaluate(
-            """async (path) => {
-                const answer = await fetch(path, { credentials: "same-origin", cache: "no-store" });
-                return { ok: answer.ok, body: await answer.text() };
-            }""",
-            f"{cut.path}/{ending}",
-        )
-        body = _one_line(html.unescape(answer["body"]))
-        seen.step(
-            f"{cut.name}: the site refuses a joined card's {what}",
-            not answer["ok"] and JOINED_WORDS in body,
-            "it was given out" if answer["ok"] else "it was refused in other words",
-        )
+    _check_it_is_refused(page, cut, JOINED_WORDS, "a joined card's", seen)
 
 
 def _check_joined_cards_were_given_back(cuts: Sequence[StudentCut], seen: Seen) -> None:
@@ -516,61 +571,299 @@ def _check_joined_cards_were_given_back(cuts: Sequence[StudentCut], seen: Seen) 
 
 
 # --------------------------------------------------------------------------------------------
-# journey: v1-e42-t23, the student removes a cut and the coach still sees it. NOT ON DEV when this was
-# written: the words are its spec's. The spec gives no address for the coach's pages, so the operator opens
-# the cut there by hand, and the script knows it by its sentence, its tag and the start of its card.
-# Check this section again when v1-e42-t23 merges.
+# journey: a gap in a card's cite (v1-e42-t26), and the student who fills it in (v1-e42-t27)
+#
+# What the operator types is read from the page, to look for it in the copy, in the file and on the coach's
+# page. It is never said.
 # --------------------------------------------------------------------------------------------
 
+LIST_NOT_FINISHED: Final = "Card ready, cite not finished"
+LIST_ADDED_TO: Final = "Card ready, you added part of the cite"
+LIST_READY: Final = "Card ready"
+"""What the student's list says once every missing part was said to be missing from the article too."""
+
+_ROWS: Final = {"authors": "Author", "title": "Title", "publication": "Publication", "published_at": "Date"}
+"""The name of each part that can be a gap, in the page's table of the article."""
+
+_NONE_GIVEN: Final = {"authors": NO_AUTHOR_GIVEN, "published_at": NO_DATE_GIVEN}
+
+_READ_THE_FACTS: Final = """() => {
+    const line = (text) => text.split(/\\s+/).filter(Boolean).join(" ");
+    return [...document.querySelectorAll("article.card dl.article-facts > div")].map((row) => {
+        const fact = row.querySelector("dd").cloneNode(true);
+        const mark = fact.querySelector(".fact-mark");
+        if (mark) mark.remove();
+        const name = line(row.querySelector("dt").textContent);
+        return [name, line(fact.textContent), mark ? line(mark.textContent) : ""];
+    });
+}"""
+
+
+def _facts(page: Page) -> dict[str, tuple[str, str]]:
+    """The card's table of the article: by cite field, what it says and what it says beside it."""
+    rows = {name: (value, mark) for name, value, mark in page.evaluate(_READ_THE_FACTS)}
+    return {part: rows.get(name, ("", "")) for part, name in _ROWS.items()}
+
+
+def _cite(page: Page) -> str:
+    return _one_line(page.locator("p.card-cite-line").text_content())
+
+
+def _marks_in(cite: str) -> set[str]:
+    return {mark for mark in (*GAP_MARKS.values(), YEAR_MARK) if mark in cite}
+
+
+def _has_a_gap(page: Page) -> bool:
+    """Whether anything on the page says so, so that a page that leaves one sign out is caught, not passed."""
+    return (
+        bool(_marks_in(_cite(page)))
+        or any(value == LOOK_IN_THE_ARTICLE for value, _ in _facts(page).values())
+        or page.get_by_role("heading", name="Finish the cite").count() > 0
+    )
+
+
+def _check_the_list(page: Page, cut: StudentCut, state: str, name: str, origin: str, seen: Seen) -> None:
+    """What the student's list says of `cut`. The student's window is on the cut's page again after it."""
+    page.goto(f"{origin}/cut")
+    line = page.locator("main li.result").filter(has=page.locator(f'a[href="{cut.path}"]'))
+    said = [_one_line(text) for text in line.locator("p.help").all_text_contents()]
+    seen.step(
+        f"{cut.name}: {name}",
+        len(said) == 1 and said[0].startswith(f"{state}. Asked for "),
+        "the cut is not on it" if not said else "it says something else of the cut",
+    )
+    page.goto(origin + cut.path)
+
+
+def _check_an_unfinished_cite(page: Page, cut: StudentCut, origin: str, seen: Seen) -> tuple[str, ...]:
+    """A card with a gap nobody has filled in can't be saved, and its page and the list say so. The gaps."""
+    gaps = tuple(part for part, (value, _) in _facts(page).items() if value == LOOK_IN_THE_ARTICLE)
+    seen.step(
+        f"{cut.name}: its page says that the cite is not finished",
+        gap_card_words(None, is_kept_back=False) in _one_line(page.locator("main").text_content()),
+        "it does not, or in other words",
+    )
+    marks = {GAP_MARKS[part] for part in gaps} | ({YEAR_MARK} if "published_at" in gaps else set())
+    seen.step(
+        f"{cut.name}: its cite has a mark for each missing part",
+        bool(gaps) and _marks_in(_cite(page)) == marks,
+        "the marks in the cite are not the parts the page says to look for",
+    )
+    seen.say(f"Missing from the cite: {', '.join(_ROWS[part].lower() for part in gaps)}.")
+    seen.step(
+        f"{cut.name}: an unfinished card has no button to save it",
+        _offers_to_save(page) == (0, 0),
+        "a button is there",
+    )
+    _check_it_is_refused(page, cut, CITE_NOT_FINISHED, "an unfinished card's", seen)
+    _check_the_list(
+        page, cut, LIST_NOT_FINISHED, "the student's list says that the cite is not finished", origin, seen
+    )
+    return gaps
+
+
+def _answers(gaps: Sequence[str], added: Sequence[str]) -> CiteAnswers:
+    """Answers to `gaps` that make the pages' sentences: they name the parts, and never what was typed."""
+    stand_ins = {"authors": ("A",), "title": "A", "publication": "A", "published_at": StatedDate(2000)}
+    return CiteAnswers(
+        tuple(GapAnswer(part, stand_ins[part] if part in added else None) for part in gaps), datetime.now(UTC)
+    )
+
+
+def _without_the_day(said: str) -> str:
+    """The coach's note without its date, which is when the site kept the answer and not when it is read."""
+    return re.sub(r" on [A-Z][a-z]+ \d{1,2}, not confirmed", ", not confirmed", said)
+
+
+def _is_in(value: str, cite: str) -> bool:
+    """Whether the cite has what the table shows. It joins two authors with "and", where the table has a
+    comma, and of more than ten it names the first."""
+    if "et al." in cite:
+        value = value.partition(",")[0]
+    return bool(value) and all(word.strip(",") in cite for word in value.split())
+
+
+def _check_the_cite_is_finished(
+    student: Window,
+    coach: CoachsWindow,
+    cut: StudentCut,
+    gaps: Sequence[str],
+    origin: str,
+    downloads: Path,
+    seen: Seen,
+    waits: Waits,
+) -> None:
+    """The coach sees the gap, the operator fills it in, and then the same cite is everywhere."""
+    page = student.page
+    unfinished = list(coach_cite_gap_words(gaps, None, is_joined=False))
+    named = coach.marks_of(cut) == unfinished
+    coach.open(cut)
+    seen.step(
+        f"{cut.name}: the coach's list and page name the gap",
+        named and coach.marks_on_the_page() == unfinished,
+        "one of them does not, or in other words",
+    )
+
+    page.bring_to_front()
+    seen.say(
+        f"NOW, in the student's window: finish the cite of cut {cut.number}. Open the article from its link "
+        "on the page, look for each missing part, and type it in, or say that the article gives none. Then "
+        "press Save the cite."
+    )
+    kept = page.locator("details.cite-change")
+    finished = _in_time(lambda: kept.wait_for(state="attached", timeout=waits.operator * 1000))
+    seen.step(f"{cut.name}: the cite was saved", finished, f"it was not, in {waits.operator // 60} minutes")
+
+    facts, cite = _facts(page), _cite(page)
+    added = [part for part in gaps if facts[part][0] != ARTICLE_GIVES_NONE.get(part)]
+    answers = _answers(gaps, added)
+    seen.step(
+        f"{cut.name}: its page says what was added by hand",
+        gap_card_words(answers, is_kept_back=False) in _one_line(page.locator("main").text_content())
+        and all(facts[part][1] == ADDED_BY_THE_READER for part in gaps),
+        "it does not, or in other words",
+    )
+    seen.step(
+        f"{cut.name}: the cite has what was filled in",
+        not _marks_in(cite)
+        and all(
+            _is_in(facts[part][0], cite) if part in added else _NONE_GIVEN[part] in cite for part in gaps
+        ),
+        "a mark is still there, or a part is not",
+    )
+    seen.step(
+        f"{cut.name}: the cite says what was added by hand",
+        cite.endswith(f"; {added_by_hand_note(added)}]") if added else "added by hand" not in cite,
+        "its note is not there, or names other parts",
+    )
+    seen.step(f"{cut.name}: it can be saved", _offers_to_save(page) == (1, 1), "a button is missing")
+    copied, file = _copy_and_download(student, cut, origin, downloads, seen, before=f"{cut.name}: ")
+    seen.step(f"{cut.name}: the copy has the finished cite", cite in copied, "it has another cite")
+    seen.step(
+        f"{cut.name}: the file has the finished cite",
+        "".join(cite.split()) in "".join(file.split()),
+        "it has another cite",
+    )
+    _check_the_list(
+        page,
+        cut,
+        LIST_ADDED_TO if added else LIST_READY,
+        "the student's list says how the cite was finished",
+        origin,
+        seen,
+    )
+
+    now_said = [_without_the_day(line) for line in coach_cite_gap_words(gaps, answers, is_joined=False)]
+    listed = [_without_the_day(line) for line in coach.marks_of(cut)]
+    coach.open(cut)
+    theirs = _facts(coach.page)
+    seen.step(
+        f"{cut.name}: the coach's list and page say how it was finished",
+        listed == now_said
+        and [_without_the_day(line) for line in coach.marks_on_the_page()] == now_said
+        and all(
+            theirs[part]
+            == (
+                (facts[part][0], ADDED_BY_THE_STUDENT)
+                if part in added
+                else (coach_gives_none_words(part), "")
+            )
+            for part in gaps
+        ),
+        "one of them does not, or in other words",
+    )
+    seen.step(
+        f"{cut.name}: the coach's page has the finished cite", _cite(coach.page) == cite, "it has another"
+    )
+    page.bring_to_front()
+
+
+# --------------------------------------------------------------------------------------------
+# journey: the coach's pages, and the cut a student takes off their list (v1-e42-t23, v1-e42-t26)
+# --------------------------------------------------------------------------------------------
+
+STUDENTS_FORM_WORDS: Final = (
+    "Your coach can see everything you cut here: your sentence, your link and the card."
+)
+COACHS_FORM_WORDS: Final = "This site shows your own cuts only to you, for 7 days."
 COACH_LIST_NAME: Final = "What debaters cut"
 REMOVE_BUTTON: Final = "Remove from my list"
 REMOVE_QUESTION: Final = "Remove this cut from your list? You can't bring it back."
 REMOVED_MESSAGE: Final = "The cut is off your list."
 REMOVED_MARK: Final = "Removed from the student's list."
 
-_SHOWS_THE_CUT: Final = """(words) => {
-    const main = document.querySelector("main");
-    const said = main ? main.textContent.split(/\\s+/).join(" ") : "";
-    return document.readyState === "complete" && words.every((word) => said.includes(word));
-}"""
+
+class CoachsWindow:
+    """The second window. The operator signs in there when the first step needs it, and once."""
+
+    def __init__(self, open_window: Callable[[], Window], origin: str, seen: Seen) -> None:
+        self._open_window = open_window
+        self._origin = origin
+        self._seen = seen
+        self._window: Window | None = None
+
+    @property
+    def page(self) -> Page:
+        if self._window is None:
+            self._window = self._open_window()
+            page = self._window.page
+            self._seen.step(
+                "the second window is the coach's",
+                page.get_by_text("(coach)").count() > 0,
+                "the account signed in there is not a coach's",
+            )
+            page.goto(f"{self._origin}/coach")
+            self._seen.step(
+                f"{COACH_LIST_NAME} is under Coach",
+                page.locator('main a[href="/coach/cuts"]').all_text_contents() == [COACH_LIST_NAME],
+                "the link is not there, or has another name",
+            )
+        return self._window.page
+
+    def _line_of(self, cut: StudentCut) -> Locator:
+        """The cut's line in What debaters cut, with that page loaded again."""
+        page = self.page
+        page.bring_to_front()
+        page.goto(f"{self._origin}/coach/cuts")
+        return page.locator("main li.result").filter(has=page.locator(f'a[href="{cut.coachs_path}"]'))
+
+    def marks_of(self, cut: StudentCut) -> list[str]:
+        """What the list says of `cut` that calls for a coach's eye."""
+        return [_one_line(said) for said in self._line_of(cut).locator(".cut-mark").all_text_contents()]
+
+    def open(self, cut: StudentCut) -> bool:
+        """Open `cut` from the list. Whether its own page came, with its sentence, tag and card."""
+        line = self._line_of(cut)
+        if line.count() != 1:
+            return False
+        with self.page.expect_navigation() as opening:
+            line.locator(f'a[href="{cut.coachs_path}"]').click()
+        answer = opening.value
+        said = _one_line(self.page.locator("main").text_content()) if answer and answer.ok else ""
+        return bool(said) and all(words in said for words in (cut.sentence, cut.tag, cut.opening))
+
+    def marks_on_the_page(self) -> list[str]:
+        return [_one_line(said) for said in self.page.locator("main .cut-mark").all_text_contents()]
 
 
 def _check_the_coach_still_sees_a_removed_cut(
-    student: Window,
-    open_coach: Callable[[], Window],
-    origin: str,
-    cut: StudentCut,
-    seen: Seen,
-    waits: Waits,
+    student: Window, coach: CoachsWindow, origin: str, cut: StudentCut, seen: Seen, waits: Waits
 ) -> None:
-    words = [cut.sentence, cut.tag, cut.opening]
-    coach = open_coach().page
-    seen.step(
-        "the second window is the coach's",
-        coach.get_by_text("(coach)").count() > 0,
-        "the account signed in there is not a coach's",
-    )
-    seen.say(
-        f"NOW, in the coach's window: open Coach, then {COACH_LIST_NAME}, then the made-up student's "
-        f"cut {cut.number} of this run."
-    )
-    opened_it = _in_time(
-        lambda: coach.wait_for_function(_SHOWS_THE_CUT, arg=words, timeout=waits.operator * 1000)
-    )
     seen.step(
         "the coach opens the student's cut",
-        opened_it,
-        f"no page with its sentence, tag and card was opened in {waits.operator // 60} minutes",
+        coach.open(cut),
+        "it is not in the list, or its page has no sentence, tag and card",
     )
     seen.step(
-        "the coach's page gives no copy and no file", _offers_to_save(coach) == (0, 0), "a button is there"
+        "the coach's page gives no copy and no file",
+        _offers_to_save(coach.page) == (0, 0),
+        "a button is there",
     )
     seen.step(
         "the cut is still on the student's list",
-        REMOVED_MARK not in _one_line(coach.locator("main").text_content()),
+        REMOVED_MARK not in coach.marks_on_the_page(),
         "the coach's page says it was removed before it was",
     )
-    opened = coach.url
 
     page = student.page
     page.bring_to_front()
@@ -601,15 +894,12 @@ def _check_the_coach_still_sees_a_removed_cut(
         f"it answered {gone.status if gone else 'nothing'}",
     )
 
-    coach.bring_to_front()
-    coach.goto(opened)
-    seen.step(
-        "the coach still sees the cut", bool(coach.evaluate(_SHOWS_THE_CUT, words)), "it is gone there too"
-    )
+    in_the_list = REMOVED_MARK in coach.marks_of(cut)
+    seen.step("the coach still sees the cut", coach.open(cut), "it is gone there too")
     seen.step(
         "the coach sees that it was removed",
-        REMOVED_MARK in _one_line(coach.locator("main").text_content()),
-        "the mark is not there",
+        in_the_list and REMOVED_MARK in coach.marks_on_the_page(),
+        "the mark is not in the list and on the page",
     )
 
 
@@ -625,10 +915,18 @@ class UnreadableLogs(ValueError):
 _STAGE_LINE: Final = re.compile(
     r"INFO debate_core\.application\.cut_jobs\.runner: cut job (?P<job>[0-9a-f]{32}): (?P<stage>[a-z-]+)"
 )
+_NO_TEXT_LINE: Final = re.compile(
+    r"INFO debate_core\.application\.cut_jobs\.runner: cut job (?P<job>[0-9a-f]{32}): an article gave no "
+    r"text to cut: (?P<status>[A-Z_]+), HTTP (?P<http>\d{3}|none)"
+)
 _VERSION: Final = re.compile(r"\d+\.\d+\.\d+")
 _OUTCOME: Final = re.compile(r"[A-Z][A-Z_]{1,39}")
 NO_RECORD: Final = "no finished record"
-REFUSED_UNKNOWN: Final = "can't be read today"
+REFUSED: Final = "BLOCKED"
+"""The access status of an article whose site refused the worker."""
+
+type NoText = tuple[str, str]
+"""Why one article gave no text to cut: its access status, and the HTTP status or `none`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -642,6 +940,21 @@ class RecordedCut:
     seconds: int | None
     articles_tried: int
     articles_without_text: int
+    no_text: tuple[NoText, ...]
+    """What the worker said of those articles, one for each that it said anything of."""
+
+    @property
+    def unexplained(self) -> int:
+        """The articles without text whose reason the worker did not write."""
+        return max(0, self.articles_without_text - len(self.no_text))
+
+    @property
+    def refused(self) -> str:
+        """The table's cell. It is never 0 while a reason is missing."""
+        known = sum(status == REFUSED for status, _ in self.no_text)
+        if not self.unexplained:
+            return str(known)
+        return f"at least {known}, and {self.unexplained} not known" if self.no_text else "not known"
 
 
 def _messages(document: Any) -> list[str]:
@@ -696,18 +1009,25 @@ def read_cuts(audit: Any, worker_log: Any) -> tuple[list[RecordedCut], int]:
         raise UnreadableLogs("cuts of more than one student: the times given are not one journey's alone")
     finished = {record["cut_job"]: record for record in records if record["action"] == "cut-finished"}
     stages: dict[str, list[str]] = {}
+    no_text: dict[str, list[NoText]] = {}
     for message in _messages(worker_log):
         if (line := _STAGE_LINE.fullmatch(message)) is not None:
             stages.setdefault(line["job"], []).append(line["stage"])
-    return [_recorded(one, finished.get(one["cut_job"]), stages) for one in students], len(requested) - len(
-        students
-    )
+        elif (line := _NO_TEXT_LINE.fullmatch(message)) is not None:
+            no_text.setdefault(line["job"], []).append((line["status"], line["http"]))
+    cuts = [
+        _recorded(
+            one, finished.get(one["cut_job"]), stages.get(one["cut_job"], []), no_text.get(one["cut_job"], [])
+        )
+        for one in students
+    ]
+    return cuts, len(requested) - len(students)
 
 
 def _recorded(
-    asked: dict[str, Any], ended: dict[str, Any] | None, stages: dict[str, list[str]]
+    asked: dict[str, Any], ended: dict[str, Any] | None, stages: Sequence[str], no_text: Sequence[NoText]
 ) -> RecordedCut:
-    tried, without_text = _articles(stages.get(asked["cut_job"], []))
+    tried, without_text = _articles(stages)
     outcome = ended["cut_outcome"] if ended else NO_RECORD
     if ended and _OUTCOME.fullmatch(outcome) is None:
         raise UnreadableLogs("an outcome that is not a code")
@@ -718,7 +1038,41 @@ def _recorded(
         seconds=round((_moment(ended) - _moment(asked)).total_seconds()) if ended else None,
         articles_tried=tried,
         articles_without_text=without_text,
+        no_text=tuple(no_text),
     )
+
+
+def _with_http(lines: Sequence[NoText]) -> str:
+    """How many, and the HTTP statuses among them: `2 (HTTP 403, 451)`."""
+    statuses = ", ".join(sorted({http for _, http in lines}))
+    return f"{len(lines)} (HTTP {statuses})" if lines else "0"
+
+
+def _why_no_text(cuts: Sequence[RecordedCut]) -> list[str]:
+    """What the worker said of the articles that gave no text, for the lines under the table."""
+    said = [line for cut in cuts for line in cut.no_text]
+    unexplained = sum(cut.unexplained for cut in cuts)
+    if unexplained and not said:
+        return [
+            f"Refused to the worker's address: not known. The worker says of none of the {unexplained} why "
+            "it gave no text, as one from before v1-e42-t05's log line does not."
+        ]
+    refused = [line for line in said if line[0] == REFUSED]
+    lines = [
+        f"Refused to the worker's address: {'at least ' if unexplained else ''}{_with_http(refused)}, "
+        f"counting the articles whose status is {REFUSED}. A site that refuses every program looks the same "
+        "as one that refuses this address. One that refuses its robots.txt is not among them: it is "
+        "ROBOTS_DISALLOWED."
+    ]
+    others = sorted({status for status, _ in said} - {REFUSED})
+    if others:
+        counts = ", ".join(
+            f"{code} {_with_http([line for line in said if line[0] == code])}" for code in others
+        )
+        lines.append(f"No text for another reason: {counts}.")
+    if unexplained:
+        lines.append(f"Reason not known: {unexplained}, of which the worker wrote nothing.")
+    return lines
 
 
 def record_lines(cuts: Sequence[RecordedCut], coachs: int, select: str, typed: str | None) -> list[str]:
@@ -737,7 +1091,7 @@ def record_lines(cuts: Sequence[RecordedCut], coachs: int, select: str, typed: s
         seconds = "unknown" if cut.seconds is None else str(cut.seconds)
         lines.append(
             f"| {number} | {cut.asked_with} | `{cut.outcome}` | {cost} | {seconds} | {cut.articles_tried} "
-            f"| {cut.articles_without_text} | {REFUSED_UNKNOWN} |"
+            f"| {cut.articles_without_text} | {cut.refused} |"
         )
     known = [cut.cost_microusd for cut in cuts if cut.cost_microusd is not None]
     unknown = len(cuts) - len(known)
@@ -749,8 +1103,8 @@ def record_lines(cuts: Sequence[RecordedCut], coachs: int, select: str, typed: s
         f"Cuts: {len(cuts)}. Cost of the {len(known)} that say it: ${sum(known) / 1_000_000:.4f}, "
         f"{average} each, beside ADR-0021's ${ADR_COST_PER_JOB_USD:.2f}. Of unknown cost: {unknown}.",
         f"Articles tried: {sum(cut.articles_tried for cut in cuts)}. With no text to cut: "
-        f"{sum(cut.articles_without_text for cut in cuts)}, which is the most that can have been refused to "
-        "the worker's address.",
+        f"{sum(cut.articles_without_text for cut in cuts)}.",
+        *_why_no_text(cuts),
     ]
     if coachs:
         lines.append(f"Left out: {coachs} of a coach's.")

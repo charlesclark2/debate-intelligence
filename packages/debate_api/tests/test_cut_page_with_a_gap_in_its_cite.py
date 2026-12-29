@@ -247,6 +247,8 @@ def test_a_cut_whose_article_gives_no_author_and_no_date_is_given_with_a_cite_th
     coachs = words(seen_by_the_coach(cutting, path)[0])
     assert "Author The student says that the article names no author" in coachs
     assert "Date The student says that the article gives no date" in coachs
+    cutting.student("debater.one")
+    assert "Card ready. Asked for" in words(markup(cutting, "/cut")), "nothing was typed in"
 
 
 @pytest.mark.parametrize(
@@ -263,11 +265,22 @@ def test_a_cut_whose_article_gives_no_author_and_no_date_is_given_with_a_cite_th
             {"title": "Gusts", "authors": "Una", "year": "2019", "month": "2", "day": "30"},
             {"published_at": "That isn't a date an article can have. Check it."},
         ),
+        (
+            {"title": "a" * 501, "authors": "Una", "year": "2019"},
+            {"title": "That is too long, or has a character this site can't use. Type it again."},
+        ),
         ({"title": "Gusts", "no_author": "yes", "no_title": "yes"}, None),
         ({"title": "Gusts", "publication": "Bugle", "no_author": "yes", "no_date": "yes"}, None),
         ({"title": "a" * 40_000}, None),
     ],
-    ids=["two-empty", "february-30", "a-title-has-no-such-answer", "no-gap-there", "longer-than-the-form"],
+    ids=[
+        "two-empty",
+        "february-30",
+        "too-long",
+        "a-title-has-no-such-answer",
+        "no-gap-there",
+        "longer-than-the-form",
+    ],
 )
 def test_a_cut_page_refuses_what_a_cite_may_not_say_with_a_sentence_for_each_part(
     cutting: OpenCutting, typed: dict[str, str], problems: dict[str, str] | None
@@ -328,6 +341,7 @@ def test_a_joined_cuts_cite_is_finished_by_a_coach_and_by_no_student(cutting: Op
     assert (UNFINISHED_FIRST in said, JOINED_FIRST in said) == (is_coach, not is_coach)
     assert ASK_YOUR_COACH not in said and COACH_CAN_SEE not in said
     assert said.count(LOOK) == 2 and "[ADD AUTHOR] [ADD YEAR]" in said
+    assert ("Card ready, you added part of the cite." in words(markup(cutting, "/cut"))) is is_coach
     given = [cutting.world.browser.get(path + more).status_code for more in ("/copy", "/card.docx")]
     assert (saved.status_code, given) == ((200, [200, 200]) if is_coach else (403, [403, 403]))
     if not is_coach:

@@ -16,7 +16,7 @@ from typing import Final
 from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cite_answers import MAY_BE_NONE, AnswerProblem, CiteAnswers
 from debate_core.application.cut_jobs.model_company import ModelCompany
-from debate_core.application.cut_jobs.record import RELOAD_THE_PAGE, CutStage, CutState, KeptBack
+from debate_core.application.cut_jobs.record import CutStage, CutState, KeptBack
 from debate_core.evidence.card_length import LONG_CARD_WORDS
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, PassageCounts, TextKind, Uncheckable
 
@@ -115,6 +115,9 @@ _ANSWER_PROBLEMS: Final = {
     ),
 }
 
+_NOT_USABLE: Final = "That is too long, or has a character this site can't use. Type it again."
+"""The coach's words of 2026-12-28 (`v1-e42-t05`), for any part that is typed as text."""
+
 _REASONS: Final = {
     Uncheckable.NOT_A_WEB_PAGE: "the article is not a web page",
     Uncheckable.PAGE_MISSING: "our copy of the article's page is missing",
@@ -137,12 +140,15 @@ def missing_text_words(passage: PassageCounts | None) -> tuple[str, ...]:
     """
     if passage is None:
         return ("This card was not checked for missing text.",)
-    if passage.uncheckable is not None:
-        return (f"This card could not be checked for missing text, because {_REASONS[passage.uncheckable]}.",)
     pieces = {found.kind: found.pieces for found in passage.missing}
     unclear = pieces.pop(TextKind.UNCLEAR, 0)
     signs = [f"{count} {_SIGNS[kind][count != 1]}" for kind in _SIGNS if (count := pieces.pop(kind, 0))]
     said: list[str] = []
+    if passage.uncheckable is not None:
+        # A PDF: its formulas and raised numbers are found all the same, and nothing else is.
+        said.append(
+            f"This card could not be checked for missing text, because {_REASONS[passage.uncheckable]}."
+        )
     if pieces:
         parts = [f"{count} {_KINDS[kind][count != 1]}" for kind, count in pieces.items()]
         said.append(f"This card is missing {_listed(parts)} from the article.")
@@ -274,9 +280,8 @@ def finish_the_cite_words(gaps: Sequence[str], *, to_coach: bool) -> tuple[str, 
 
 
 def answer_problem_words(part: str, problem: AnswerProblem) -> str:
-    """What the form says of one part it did not take. A value longer than its field allows, or with a
-    character no field gives, did not come from the page."""
-    return _ANSWER_PROBLEMS.get((part, problem), RELOAD_THE_PAGE)
+    """What the form says of one part it did not take."""
+    return _NOT_USABLE if problem is AnswerProblem.NOT_USABLE else _ANSWER_PROBLEMS[part, problem]
 
 
 def coach_gives_none_words(part: str) -> str:

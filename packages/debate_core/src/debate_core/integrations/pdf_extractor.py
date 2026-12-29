@@ -23,6 +23,14 @@ limits (lowered here to `max_stream_bytes` per stream, for every filter) are wha
 from costing more than reading a large open-access paper does. There is no OCR: a scanned PDF has
 no text layer and produces no paragraphs.
 
+## Powers and stacked fractions (`v1-e09-t77`)
+
+A raised number is only a small run of text to pypdf, so 10 to the 8th read "108". One that is a power, by the
+rules of :mod:`~debate_core.integrations.pdf_raised_numbers`, is written "10^8", with a space after it if a
+letter or digit would touch it. Nothing else in the text differs from what `pdf-layout-1` gave. A number that
+nobody can tell from a note, and a fraction stacked over a bar, are left as they are, and
+:func:`read_marked_pages` gives them to the check of a card's passage, which names them.
+
 ## Metadata hints
 
 The document information dictionary's `/Title` and `/Author`, as written there, unverified. A PDF
@@ -31,12 +39,12 @@ states no publication date or canonical URL that the platform could rely on, so 
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from io import BytesIO
-from typing import Any, Final
+from typing import Final
 
 import pypdf
 from pypdf import PdfReader, apply_configuration
@@ -44,6 +52,10 @@ from pypdf.errors import FileNotDecryptedError, LimitReachedError
 
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.integrations.library_logs import silence
+from debate_core.integrations.pdf_raised_numbers import DocumentMark, raised_number_marks
+from debate_core.integrations.pdf_runs import DrawnBar, TextRun, page_runs, split_runs
+from debate_core.integrations.pdf_stacked_formulas import stacked_formula_marks
+from debate_core.integrations.raised_numbers import needs_a_space_after
 from debate_core.retrieval.author_names import person_key
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.content_sniffing import sniff_content_type
@@ -68,16 +80,20 @@ __all__ = [
     "DEFAULT_MAX_BYTES",
     "DEFAULT_MAX_PAGES",
     "DEFAULT_MAX_STREAM_BYTES",
-    "PdfMetadataReader",
     "LAYOUT_RULES_VERSION",
+    "MarkedPage",
     "PdfExtractor",
+    "PdfMetadataReader",
+    "read_marked_pages",
 ]
 
 silence("pypdf")
 
 EXTRACTOR_NAME: Final = "pypdf"
-LAYOUT_RULES_VERSION: Final = "pdf-layout-1"
-"""Bumped whenever a rule in `debate_core.retrieval.pdf_layout` changes what text a PDF produces."""
+LAYOUT_RULES_VERSION: Final = "pdf-layout-2"
+"""Bumped whenever a rule here or in `debate_core.retrieval.pdf_layout` changes what text a PDF produces.
+2 writes a power with "^" (v1-e09-t77)."""
+_RULES_IN_A_VERSION: Final = re.compile(r"(?:^|/)pdf-layout-(\d+)\b")
 
 DEFAULT_MAX_BYTES: Final = 50 * 1024 * 1024
 """A long open-access report with figures is a few tens of megabytes; past this, nothing is parsed."""
@@ -119,8 +135,10 @@ class PdfExtractor:
         return f"{LAYOUT_RULES_VERSION}+pypdf-{pypdf.__version__}"
 
     def is_outdated(self, extractor_version: str) -> bool:
-        """Never: this extractor's rules have one version (`v1-e09-t44` changed the web extractor's)."""
-        return False
+        """Whether `extractor_version` names an older version of these rules, whatever pypdf's."""
+        made_under = _RULES_IN_A_VERSION.search(extractor_version)
+        newest = int(LAYOUT_RULES_VERSION.removeprefix("pdf-layout-"))
+        return made_under is not None and int(made_under[1]) < newest
 
     def extract(self, fetched: FetchResult) -> ExtractedContent:
         if document_kind(fetched) is not DocumentKind.PDF:
@@ -129,8 +147,16 @@ class PdfExtractor:
             raise DocumentTooLarge(len(fetched.body), self._max_bytes)
         limits = dict.fromkeys(_DECODE_LIMITS, self._max_stream_bytes)
         with apply_configuration(**limits):
-            pages, hints = self._read(fetched.body)
-        layout = lay_out_pages(pages)
+            drawn, hints = self._read(fetched.body)
+        powers = _powers_by_page(raised_number_marks([page.split for page in drawn]))
+        layout = lay_out_pages(
+            [
+                PdfPageText(
+                    page_number=number, lines=_lines(_with_powers(page.own, powers.get(number - 1, ())))
+                )
+                for number, page in enumerate(drawn, start=1)
+            ]
+        )
         total = layout.kept_characters + layout.removed_characters
         return ExtractedContent(
             paragraphs=layout.paragraphs,
@@ -147,7 +173,26 @@ class PdfExtractor:
             removed_lines=layout.removed_lines,
         )
 
-    def _read(self, body: bytes) -> tuple[list[PdfPageText], UnverifiedMetadataHints]:
+    def marked_pages(self, body: bytes) -> list[MarkedPage]:
+        """Each page's text as drawn, with its raised numbers and its stacked fractions marked."""
+        with apply_configuration(**dict.fromkeys(_DECODE_LIMITS, self._max_stream_bytes)):
+            drawn, _ = self._read(body)
+        raised: dict[int, list[DocumentMark]] = {}
+        for mark in raised_number_marks([page.split for page in drawn]):
+            raised.setdefault(mark.page, []).append(mark)
+        pages: list[MarkedPage] = []
+        for number, page in enumerate(drawn):
+            formulas = stacked_formula_marks(number, page.split, page.bars)
+            inside = [range(mark.start, mark.stop) for mark in formulas]
+            numbers = [
+                mark for mark in raised.get(number, ()) if not any(mark.start in part for part in inside)
+            ]
+            text = "".join(run.text for run in page.split)
+            marks = sorted((*formulas, *numbers), key=lambda mark: mark.start)
+            pages.append(MarkedPage(text, tuple(marks)))
+        return pages
+
+    def _read(self, body: bytes) -> tuple[list[_DrawnPage], UnverifiedMetadataHints]:
         try:
             reader = PdfReader(BytesIO(body), strict=False)
             if reader.is_encrypted:
@@ -155,10 +200,11 @@ class PdfExtractor:
             page_count = len(reader.pages)
             if page_count > self._max_pages:
                 raise TooManyPages(page_count, self._max_pages)
-            pages = [
-                PdfPageText(page_number=number, lines=_page_lines(page))
-                for number, page in enumerate(reader.pages, start=1)
-            ]
+            pages: list[_DrawnPage] = []
+            for page in reader.pages:
+                own = page_runs(page)
+                split, bars = split_runs(page, own)
+                pages.append(_DrawnPage(own, split, bars))
         except (EncryptedDocument, TooManyPages):
             raise
         except FileNotDecryptedError as error:
@@ -174,39 +220,79 @@ class PdfExtractor:
         return pages, _metadata_hints(reader)
 
 
+@dataclass(frozen=True, slots=True)
+class MarkedPage:
+    """One page's text, line ends and all, and its marks in reading order."""
+
+    text: str
+    marks: tuple[DocumentMark, ...]
+
+
+def read_marked_pages(body: bytes) -> list[MarkedPage]:
+    """A stored PDF's pages with their marks. It refuses what :class:`PdfExtractor` does."""
+    return PdfExtractor().marked_pages(body)
+
+
+@dataclass(frozen=True, slots=True)
+class _DrawnPage:
+    own: list[TextRun]
+    """In pypdf's own runs, which say where each line starts, as they did under `pdf-layout-1`."""
+    split: list[TextRun]
+    """The same text in runs that end at each move of the pen."""
+    bars: frozenset[DrawnBar]
+
+
+def _powers_by_page(marks: Sequence[DocumentMark]) -> dict[int, list[DocumentMark]]:
+    powers: dict[int, list[DocumentMark]] = {}
+    for one in marks:
+        if one.mark.written is not None:
+            powers.setdefault(one.page, []).append(one)
+    return powers
+
+
+def _with_powers(runs: Sequence[TextRun], powers: Sequence[DocumentMark]) -> list[tuple[TextRun, str]]:
+    """Each run with its text, a "^" before each power in it and a space after one that something touches."""
+    page_text = "".join(run.text for run in runs)
+    put_in: list[tuple[int, str]] = []
+    for power in powers:
+        put_in.append((power.start, "^"))
+        if needs_a_space_after(power.mark.written or "", page_text[power.stop : power.stop + 1]):
+            put_in.append((power.stop, " "))
+    written: list[tuple[TextRun, str]] = []
+    start = 0
+    for run in runs:
+        text = run.text
+        for at, sign in reversed(put_in):
+            if start <= at < start + len(run.text):
+                text = text[: at - start] + sign + text[at - start :]
+        written.append((run, text))
+        start += len(run.text)
+    return written
+
+
 def _page_lines(page: pypdf.PageObject) -> tuple[PositionedLine, ...]:
-    """The page's lines in drawing order, each placed where its first visible text starts."""
+    """The page's lines in drawing order, with no power written."""
+    return _lines([(run, run.text) for run in page_runs(page)])
+
+
+def _lines(runs: Sequence[tuple[TextRun, str]]) -> tuple[PositionedLine, ...]:
+    """The lines `runs` make, in drawing order, each placed where its first visible text starts."""
     lines: list[PositionedLine] = []
     parts: list[str] = []
-    start: list[tuple[float, float, float]] = []
-
-    def finish_line() -> None:
-        text = "".join(parts)
-        if text.strip() and start:
-            x, y, size = start[0]
-            lines.append(PositionedLine(text=text, x=x, y=y, font_size=size))
-        parts.clear()
-        start.clear()
-
-    def visit(text: str, cm: Sequence[float], tm: Sequence[float], _font: Any, font_size: float) -> None:
+    first: TextRun | None = None
+    for run, text in [*runs, (None, "\n")]:
         for number, piece in enumerate(text.split("\n")):
             if number:
-                finish_line()
-            if piece.strip() and not start:
-                start.append(_placement(cm, tm, font_size))
+                if first is not None:
+                    lines.append(
+                        PositionedLine(text="".join(parts), x=first.x, y=first.y, font_size=first.size)
+                    )
+                parts.clear()
+                first = None
+            if first is None and piece.strip():
+                first = run
             parts.append(piece)
-
-    page.extract_text(visitor_text=visit)
-    finish_line()
     return tuple(lines)
-
-
-def _placement(cm: Sequence[float], tm: Sequence[float], font_size: float) -> tuple[float, float, float]:
-    """Where a run of text starts on the page, and its type size, from the text and graphics matrices."""
-    x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
-    y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
-    scale = math.hypot(tm[2], tm[3]) * math.hypot(cm[2], cm[3])
-    return x, y, font_size * scale
 
 
 def _metadata_hints(reader: PdfReader) -> UnverifiedMetadataHints:

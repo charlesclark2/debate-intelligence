@@ -815,27 +815,28 @@ def _end_attributes(end: CutJobEnd) -> dict[str, Any]:
 def _passage_attribute(passage: PassageCounts) -> dict[str, Any]:
     """Kinds and counts of what the card's passage goes past, by kind. No word of a page is in it."""
     short = {"may_be_only_an_abstract": {"BOOL": True}} if passage.may_be_only_an_abstract else {}
-    if passage.uncheckable is not None:
-        return {"M": {"uncheckable": {"S": passage.uncheckable.value}, **short}}
     counts = {
         one.kind.value: {"M": {"pieces": {"N": str(one.pieces)}, "characters": {"N": str(one.characters)}}}
         for one in passage.missing
     }
-    return {"M": {"missing": {"M": counts}, **short}}
+    if passage.uncheckable is None:
+        return {"M": {"missing": {"M": counts}, **short}}
+    missing = {"missing": {"M": counts}} if counts else {}
+    return {"M": {"uncheckable": {"S": passage.uncheckable.value}, **missing, **short}}
 
 
 def _passage_of(item: _Item) -> PassageCounts | None:
     """None when the job made no card, or its record is older than the check (v1-e09-t44).
 
     `may_be_only_an_abstract` is written only when it is so, and a record older than it (v1-e09-t70) has none.
+    One that could not be checked has counts only for what a PDF's raised numbers gave (v1-e09-t77).
     """
     if "passage_check" not in item:
         return None
     kept = item["passage_check"]["M"]
     short = "may_be_only_an_abstract" in kept
-    if "uncheckable" in kept:
-        return PassageCounts(uncheckable=Uncheckable(kept["uncheckable"]["S"]), may_be_only_an_abstract=short)
-    missing = kept["missing"]["M"]
+    uncheckable = Uncheckable(kept["uncheckable"]["S"]) if "uncheckable" in kept else None
+    missing: _Item = kept["missing"]["M"] if "missing" in kept else {}
     return PassageCounts(
         tuple(
             MissingCount(
@@ -846,6 +847,7 @@ def _passage_of(item: _Item) -> PassageCounts | None:
             for kind in TextKind
             if kind.value in missing
         ),
+        uncheckable=uncheckable,
         may_be_only_an_abstract=short,
     )
 

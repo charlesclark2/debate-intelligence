@@ -71,6 +71,14 @@ def lacking(**pieces: int) -> PassageCounts:
             PassageCounts(uncheckable=Uncheckable.NOT_A_WEB_PAGE),
             ("This card could not be checked for missing text, because the article is not a web page.",),
         ),
+        (
+            PassageCounts(lacking(FORMULA=1, RAISED_NUMBER=2).missing, Uncheckable.NOT_A_WEB_PAGE),
+            (
+                "This card could not be checked for missing text, because the article is not a web page.",
+                "The article has 1 formula and 2 raised numbers inside this passage that the card leaves out "
+                "or may show wrongly, such as 104 for 10 to the 4th power.",
+            ),
+        ),
     ],
 )
 def test_the_cut_page_names_what_a_card_lacks_by_kind_and_count(
@@ -272,7 +280,12 @@ def test_the_cut_page_says_what_is_wrong_with_each_part_of_a_cite_in_the_coachs_
         ("published_at", AnswerProblem.BOTH): (
             "You typed a date and also said that the article gives none. Choose one."
         ),
-        ("title", AnswerProblem.NOT_USABLE): "Reload the page and try again.",
+        **{
+            (part, AnswerProblem.NOT_USABLE): (
+                "That is too long, or has a character this site can't use. Type it again."
+            )
+            for part in ("authors", "title", "publication")
+        },
     }
 
     assert {asked: answer_problem_words(*asked) for asked in said} == said

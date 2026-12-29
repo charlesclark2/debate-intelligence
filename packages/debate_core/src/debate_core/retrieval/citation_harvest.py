@@ -130,6 +130,7 @@ from debate_core.retrieval.author_names import (
 from debate_core.retrieval.author_place import AuthorPlaces, NamedElement, Place
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.content_sniffing import sniff_content_type
+from debate_core.retrieval.day_label import PageNames
 from debate_core.retrieval.entry_revision import read_revision
 from debate_core.retrieval.identifiers import detect_identifiers
 from debate_core.retrieval.json_ld import (
@@ -139,7 +140,7 @@ from debate_core.retrieval.json_ld import (
     json_ld_types,
 )
 from debate_core.retrieval.own_citation import read_own_citation
-from debate_core.retrieval.own_column import PageLine
+from debate_core.retrieval.own_column import OwnColumn, PageLine, read_own_column
 from debate_core.retrieval.own_publication import read_name_after_the_title, read_own_publication
 from debate_core.retrieval.page_title import letters
 from debate_core.retrieval.page_tree import BLOCKS, HEADINGS, NOT_TEXT, Element, parse_page
@@ -252,6 +253,9 @@ class CitationCandidates:
     not_people: tuple[str, ...] = ()
     """The names among `authors` that are no writer's: an organization's, the site's or an account's
     (`v1-e09-t72`)."""
+    marked_beside_the_title: tuple[str, ...] = ()
+    """The people whom elements classed as a byline name with the title, when the page's author line does not
+    show that they are its authors (`v1-e09-t87`)."""
 
 
 def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> CitationCandidates:
@@ -279,6 +283,7 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         dois=tuple(dict.fromkeys((*first.dois, *more.dois))),
         without_accounts=first.without_accounts or more.without_accounts,
         not_people=tuple(dict.fromkeys((*first.not_people, *more.not_people))),
+        marked_beside_the_title=first.marked_beside_the_title or more.marked_beside_the_title,
     )
 
 
@@ -387,7 +392,10 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
     if not found.publication:
         found = replace(found, publication=page.own_publication(found))
     found = replace(found, without_accounts=page.without_accounts(found))
-    found = page.with_its_revision(replace(found, not_people=page.not_people(found)))
+    found = replace(
+        found, not_people=page.not_people(found), marked_beside_the_title=page.marked_beside_the_title()
+    )
+    found = page.with_its_revision(found)
     found = page.with_its_period(replace(found, printed_day=page.printed_day(found)))
     return page.without_unprinted_months(_with_url_heuristics(found, retrieved_url, page.title_element()))
 
@@ -447,7 +455,7 @@ def page_text(raw: bytes, *, content_type: str | None) -> PageText | None:
         bylines=tuple(
             text
             for element, text in bylines
-            if page.places.of(element, _byline_names(element)) is not _OTHERS
+            if page.places.of(element, page.byline_names(element)) is not _OTHERS
         ),
         bios=tuple(text for _, text in _outermost(page.root, _BIO_TOKENS)),
         visible=page.root.text(spaced_blocks=True),
@@ -478,7 +486,8 @@ class PageFacts:
     places: AuthorPlaces | None = field(default=None, repr=False, compare=False)
     """Where the names on those lines stand."""
     headings_and_links: tuple[str, ...] = ()
-    """The text of every heading and link of the page."""
+    """The text of every heading and link of the article's own column, and of none in a menu there
+    (`v1-e09-t87`)."""
 
 
 def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
@@ -508,7 +517,7 @@ def page_facts(raw: bytes, *, content_type: str | None) -> PageFacts | None:
         headings_and_links=tuple(
             element.text(spaced_blocks=True)
             for element in elements
-            if element.tag == "a" or element.tag in HEADINGS
+            if (element.tag == "a" or element.tag in HEADINGS) and page.places.is_in_the_article(element)
         ),
     )
 
@@ -833,26 +842,42 @@ class _Page:
     @cached_property
     def places(self) -> AuthorPlaces:
         named = [named for kind in self._may_name_the_author for named in kind]
-        return AuthorPlaces(self.root, self._titles, named)
+        return AuthorPlaces(self.root, self._titles, named, self._column)
+
+    @cached_property
+    def _column(self) -> OwnColumn:
+        return read_own_column(self.root)
 
     @cached_property
     def _may_name_the_author(self) -> tuple[tuple[NamedElement, ...], ...]:
         """The elements that name somebody as an author: those classed as a byline, then the `rel="author"`
         links, then the `itemprop="author"` elements, each kind in page order."""
+        spaced = self._column.joined_by.spaced
         kinds = (
-            (NamedElement(e, _byline_names(e)) for e in self._elements if e.tokens & _BYLINE_TOKENS),
+            (NamedElement(e, self.byline_names(e)) for e in self._elements if e.tokens & _BYLINE_TOKENS),
             (
-                NamedElement(e, _distinct_names([e.text()]))
+                NamedElement(e, _distinct_names([spaced(e.text())]))
                 for e in self._elements
                 if e.tag == "a" and "author" in e.get("rel").lower().split()
             ),
             (
-                NamedElement(e, _distinct_names([_itemprop_name(e)]))
+                NamedElement(e, _distinct_names([spaced(_itemprop_name(e))]))
                 for e in self._elements
                 if e.get("itemprop") == "author"
             ),
         )
         return tuple(tuple(named for named in kind if named.names) for kind in kinds)
+
+    def byline_names(self, byline: Element) -> tuple[str, ...]:
+        """The names an element classed as a byline holds."""
+        parts = [e for e in byline.iter() if e.get("itemprop") == "name"] or [
+            e for e in byline.iter() if e.tag == "a"
+        ]
+        spaced = self._column.joined_by.spaced
+        if parts:
+            return _distinct_names(spaced(part.text()) for part in parts)
+        text = _BY.sub("", spaced(byline.text(leaving_out=frozenset({"time"}))))
+        return _distinct_names(_NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0]))
 
     def byline(self) -> _FromOneSource:
         """The authors the page's own byline names, and its date. A name that stands away from the title is
@@ -867,7 +892,7 @@ class _Page:
             element
             for element in self._elements
             if element.tokens & _BYLINE_TOKENS
-            and self.places.of(element, _byline_names(element)) is not _OTHERS
+            and self.places.of(element, self.byline_names(element)) is not _OTHERS
         ]
         times = [
             e.get("datetime") or e.get("content")
@@ -879,6 +904,21 @@ class _Page:
             authors=(Harvested(names, source, ", ".join(names)),) if names else (),
             published_at=_dates(_BYLINE, *times)[:1],
         )
+
+    def marked_beside_the_title(self) -> tuple[str, ...]:
+        """The people whom the elements classed as a byline name with the title; nobody when the page's author
+        line names them all. An element that holds more than names ("Global Affairs") is left out."""
+        names = [
+            named.names
+            for named in self._may_name_the_author[0]
+            if all(map(reads_as_a_person, named.names))
+            and self.places.of(named.element, named.names) is Place.OWN
+        ]
+        if not names:
+            return ()
+        marked, whole = self._co_authors(names[0])
+        everyone = {name for one in names for name in one}
+        return () if whole else tuple(name for name in marked if name in everyone)
 
     def own_citation(self, found: CitationCandidates) -> tuple[Harvested[tuple[str, ...]], ...]:
         """The authors the page's own "how to cite" line names, for a page that names none in any other way
@@ -969,7 +1009,29 @@ class _Page:
             or any("event" in kind.lower() for kind in self.meta.get("og:type", [])),
         )
         times = [element for element in self._elements if element.tag == "time" and element.get("datetime")]
-        return read_printed_day(self.places, times, stated)
+        return read_printed_day(self.places, times, stated, self._names_beside_a_day(found, nodes))
+
+    def _names_beside_a_day(self, found: CitationCandidates, nodes: Sequence[dict[str, Any]]) -> PageNames:
+        """What the page states of itself that may stand before its day too
+        (:mod:`~debate_core.retrieval.day_label`)."""
+        typed = [section for node in nodes for section in _listed(node.get("articleSection"))]
+        in_menus = [
+            element.text(spaced_blocks=True)
+            for element in self._elements
+            if element.tag == "a" and self.places.is_in_a_menu(element)
+        ]
+        descriptions = ("description", "og:description", "twitter:description")
+        return PageNames(
+            authors=tuple(name for candidate in found.authors for name in candidate.value),
+            sites=tuple(candidate.value for candidate in found.publication),
+            sections=(
+                *(section for section in typed if isinstance(section, str)),
+                *self.meta.get("article:section", ()),
+                *in_menus,
+            ),
+            descriptions=tuple(text for name in descriptions for text in self.meta.get(name, ())),
+            address=self._url,
+        )
 
     def _meta_dates(self, names: re.Pattern[str]) -> Iterator[str]:
         for name, values in self.meta.items():
@@ -1237,16 +1299,6 @@ def _as_name(value: str) -> str | None:
 
 def _distinct_names(values: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(name for value in values if (name := _as_name(value))))
-
-
-def _byline_names(byline: Element) -> tuple[str, ...]:
-    parts = [e for e in byline.iter() if e.get("itemprop") == "name"] or [
-        e for e in byline.iter() if e.tag == "a"
-    ]
-    if parts:
-        return _distinct_names(part.text() for part in parts)
-    text = _BY.sub("", byline.text(leaving_out=frozenset({"time"})))
-    return _distinct_names(_NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0]))
 
 
 def _itemprop_name(element: Element) -> str:

@@ -2006,5 +2006,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t90-a-republished-story-names-both-outlets
+    - id: t91
+      kind: Task
+      name: 'A byline run together with the next words, or a label that looks like a name, never leaves a wrong value verified'
+      description: >-
+        Two shapes that v1-e09-t87 left open can still show a wrong author or date as confirmed
+        on the web, and both are closed.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t91-a-run-together-byline-or-label-verifies-nothing-wrong.yaml
+        goalRef: v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong
+      dependsOn:
+      - t87
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong
 status:
   phase: Pending

@@ -31,6 +31,7 @@ from debate_core.application.errors import (
     ProviderRateLimited,
     ProviderUnavailable,
 )
+from debate_core.domain import AccessStatus
 from debate_core.domain.model_contracts import (
     EmbeddingResponse,
     ModelParams,
@@ -279,6 +280,7 @@ class Articles:
         self._fetch_time = fetch_time
         self.asked: list[str] = []
         self.stages: list[CutStage] = []
+        self.no_text: list[tuple[AccessStatus, int | None]] = []
         self.clock = EventLoopClock(FAKE_EPOCH + elapsed)
         self.watched = WatchedArticles(
             fetching=self,
@@ -286,6 +288,7 @@ class Articles:
             started_at=FAKE_EPOCH,
             clock=self.clock.now,
             report=self._report,
+            gave_no_text=lambda status, http: self.no_text.append((status, http)),
             cutting_is_on=self._on,
         )
 
@@ -298,7 +301,7 @@ class Articles:
     async def retrieve(self, url: str) -> FetchReport:
         self.asked.append(url)
         await asyncio.sleep(self._fetch_time.total_seconds())
-        return FetchReport.model_construct(evidence=None)
+        return FetchReport.model_construct(evidence=None, access_status=AccessStatus.ERROR, snapshot=None)
 
     async def cut_card(self, request: CutRequest) -> CutResult:
         return cast(Any, None)
@@ -334,6 +337,7 @@ def test_a_cut_jobs_fetch_is_cut_off_at_minute_fourteen() -> None:
 
     assert ended == timedelta(minutes=14)
     assert articles.watched.out_of_time
+    assert articles.no_text == [(AccessStatus.UNKNOWN, None)], "it was asked, and nobody could judge it"
 
 
 def test_a_cut_job_fetches_at_most_ten_articles() -> None:

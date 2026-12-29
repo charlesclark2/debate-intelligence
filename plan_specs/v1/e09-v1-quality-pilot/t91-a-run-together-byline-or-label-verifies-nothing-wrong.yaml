@@ -136,7 +136,7 @@ spec:
         A replay of the saved answers with the code as it was, committed as a new report, moves
         pf-024's author score to 1 and no other card's score.
 status:
-  phase: Pending
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

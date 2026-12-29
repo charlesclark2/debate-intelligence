@@ -119,7 +119,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.retrieval.account_names import SpelledOut, account_in, bare_body, opening_name
-from debate_core.retrieval.author_line import labels_another, read_author_line
+from debate_core.retrieval.author_line import labels_another, people_on, read_author_line
 from debate_core.retrieval.author_names import (
     is_link_text,
     is_one_full_name,
@@ -133,6 +133,7 @@ from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.day_label import PageNames
 from debate_core.retrieval.entry_revision import read_revision
 from debate_core.retrieval.identifiers import detect_identifiers
+from debate_core.retrieval.joined_by import A_NAMES_END
 from debate_core.retrieval.json_ld import (
     json_ld_nodes,
     json_ld_people,
@@ -256,6 +257,9 @@ class CitationCandidates:
     marked_beside_the_title: tuple[str, ...] = ()
     """The people whom elements classed as a byline name with the title, when the page's author line does not
     show that they are its authors (`v1-e09-t87`)."""
+    may_be_marked: tuple[tuple[tuple[str, ...], ...], ...] = ()
+    """For each element marked as an author's with the title that may be run together: the people of each way
+    to read it, who are no candidates (`v1-e09-t91`)."""
 
 
 def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> CitationCandidates:
@@ -284,6 +288,7 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         without_accounts=first.without_accounts or more.without_accounts,
         not_people=tuple(dict.fromkeys((*first.not_people, *more.not_people))),
         marked_beside_the_title=first.marked_beside_the_title or more.marked_beside_the_title,
+        may_be_marked=first.may_be_marked or more.may_be_marked,
     )
 
 
@@ -393,7 +398,10 @@ def harvest_page(raw: bytes, *, content_type: str | None, retrieved_url: str) ->
         found = replace(found, publication=page.own_publication(found))
     found = replace(found, without_accounts=page.without_accounts(found))
     found = replace(
-        found, not_people=page.not_people(found), marked_beside_the_title=page.marked_beside_the_title()
+        found,
+        not_people=page.not_people(found),
+        marked_beside_the_title=page.marked_beside_the_title(),
+        may_be_marked=page.may_be_marked(),
     )
     found = page.with_its_revision(found)
     found = page.with_its_period(replace(found, printed_day=page.printed_day(found)))
@@ -852,16 +860,15 @@ class _Page:
     def _may_name_the_author(self) -> tuple[tuple[NamedElement, ...], ...]:
         """The elements that name somebody as an author: those classed as a byline, then the `rel="author"`
         links, then the `itemprop="author"` elements, each kind in page order."""
-        spaced = self._column.joined_by.spaced
         kinds = (
             (NamedElement(e, self.byline_names(e)) for e in self._elements if e.tokens & _BYLINE_TOKENS),
             (
-                NamedElement(e, _distinct_names([spaced(e.text())]))
+                NamedElement(e, _distinct_names([self._name_alone(e.text())]))
                 for e in self._elements
                 if e.tag == "a" and "author" in e.get("rel").lower().split()
             ),
             (
-                NamedElement(e, _distinct_names([spaced(_itemprop_name(e))]))
+                NamedElement(e, _distinct_names([self._name_alone(_itemprop_name(e))]))
                 for e in self._elements
                 if e.get("itemprop") == "author"
             ),
@@ -869,15 +876,41 @@ class _Page:
         return tuple(tuple(named for named in kind if named.names) for kind in kinds)
 
     def byline_names(self, byline: Element) -> tuple[str, ...]:
-        """The names an element classed as a byline holds."""
+        """The names an element classed as a byline holds; nobody when they may run into the next words."""
         parts = [e for e in byline.iter() if e.get("itemprop") == "name"] or [
             e for e in byline.iter() if e.tag == "a"
         ]
-        spaced = self._column.joined_by.spaced
         if parts:
-            return _distinct_names(spaced(part.text()) for part in parts)
-        text = _BY.sub("", spaced(byline.text(leaving_out=frozenset({"time"}))))
+            return _distinct_names(self._name_alone(part.text()) for part in parts)
+        text = _BY.sub("", self._name_alone(byline.text(leaving_out=frozenset({"time"}))))
         return _distinct_names(_NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0]))
+
+    def _name_alone(self, text: str) -> str:
+        """`text`, an element marked as an author's, up to the words its names run into; nothing when they may
+        run into something unknown (:mod:`~debate_core.retrieval.joined_by`)."""
+        joined_by = self._column.joined_by
+        if joined_by.up_to_the_unknown(text) is not None:
+            return ""
+        spaced = joined_by.spaced(text, a_byline=True)
+        runs_on = spaced.count(A_NAMES_END) > text.count(A_NAMES_END)
+        return spaced.partition(A_NAMES_END)[0] if runs_on else spaced
+
+    def may_be_marked(self) -> tuple[tuple[tuple[str, ...], ...], ...]:
+        """For each element marked as an author's that stands with the title and whose names may run into the
+        next words: the people of each way to read it (`v1-e09-t91`)."""
+        joined_by = self._column.joined_by
+        found: list[tuple[tuple[str, ...], ...]] = []
+        for element in self._elements:
+            by_its_mark = element.tag == "a" and "author" in element.get("rel").lower().split()
+            if not (element.tokens & _BYLINE_TOKENS or by_its_mark or element.get("itemprop") == "author"):
+                continue
+            text = element.text(leaving_out=frozenset({"time"}))
+            if (cut := joined_by.up_to_the_unknown(text)) is None:
+                continue
+            readings = tuple(people_on(_BY.sub("", said)) for said in (cut, text))
+            if self.places.of(element, readings[0]) is Place.OWN:
+                found.append(readings)
+        return tuple(found)
 
     def byline(self) -> _FromOneSource:
         """The authors the page's own byline names, and its date. A name that stands away from the title is

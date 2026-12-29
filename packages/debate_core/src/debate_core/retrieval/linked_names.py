@@ -8,9 +8,10 @@ story and a person the article is about look much the same, so all of these must
 1. They stand under the title in the page's own column, before the article's text.
 2. Their line holds nothing else but "By", "and", commas and titles such as "Dr".
 3. Each link's text is a person's full name, and its address is on the same site and ends in the surname.
-4. The address has a writers' folder (:data:`_WRITERS`). A folder that may hold anybody (:data:`_ANYBODY`)
-   counts under a "By" or "Authors" label. With no label it counts only when every name has an office on the
-   next line and none of them stands in the article's text outside an author's bio.
+4. The address has a writers' folder (:data:`~debate_core.retrieval.writers_page.WRITERS`). A folder that may
+   hold anybody (:data:`~debate_core.retrieval.writers_page.ANYBODY`) counts under a "By" or "Authors" label.
+   With no label it counts only when every name has an office on the next line and none of them stands in the
+   article's text outside an author's bio.
 5. No name in the list lacks such a link, and the list does not end in "and".
 6. No surname is in the title or the first paragraphs, where a person the article is about would be.
 7. The line above is no other label ("Photos by", "Topics"), nothing says somebody else wrote the article,
@@ -26,12 +27,11 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
-from urllib.parse import unquote, urljoin, urlsplit
 
 from debate_core.retrieval.author_line import AuthorLine, people_on, says_another_wrote_it
-from debate_core.retrieval.author_notes import is_a_bio, on_the_same_site
+from debate_core.retrieval.author_notes import is_a_bio
 from debate_core.retrieval.author_place import AuthorPlaces
-from debate_core.retrieval.page_title import folded, letters
+from debate_core.retrieval.page_title import folded
 from debate_core.retrieval.page_tree import Element
 from debate_core.retrieval.person_names import (
     TITLES,
@@ -40,6 +40,7 @@ from debate_core.retrieval.person_names import (
     same_person,
     states_an_office,
 )
+from debate_core.retrieval.writers_page import WRITERS, folder_of
 
 __all__ = ["read_linked_names"]
 
@@ -48,11 +49,6 @@ _LINE_CHARS: Final = 300
 _TEXT_CHARS: Final = 150
 """A longer line is the article's text; one may be a standfirst between the title and the names."""
 _OPENING_PARAGRAPHS: Final = 8
-_WRITERS: Final = frozenset(
-    ("author", "authors", "by", "contributor", "contributors", "writer", "writers", "staff", "columnist")
-    + ("columnists", "reporter", "reporters", "bio", "bios", "expert", "experts")
-)
-_ANYBODY: Final = frozenset(("people", "person", "persons", "profile", "profiles", "team"))
 _LABEL: Final = re.compile(r"\W*(?:(?:written\s+)?by|authors?(?:\(s\))?)\b\W*", re.IGNORECASE)
 _ANOTHER_LABEL: Final = re.compile(
     r".*\b(?:by|topics?|tags?|people|photos?|photograph\w*|edit\w*|review\w*|interview\w*|translat\w*|with|"
@@ -125,11 +121,11 @@ def _names_on(index: int, text: str, links: Sequence[Element], url: str) -> _Nam
         if not said:
             continue
         name = _without_titles(said)
-        folder = _folder_of(link.get("href"), name, url) if reads_as_a_person(name) else None
+        folder = folder_of(link.get("href"), name, url) if reads_as_a_person(name) else None
         if folder is None:
             return None
         names.append(name)
-        writers = writers and folder in _WRITERS
+        writers = writers and folder in WRITERS
         beside = beside.replace(said, " ", 1)
     left = [word for word in beside.split() if word.strip(".,").lower() not in TITLES]
     if not names or _BESIDE_NAMES.sub("", " ".join(left)):
@@ -142,19 +138,6 @@ def _without_titles(name: str) -> str:
     while len(words) > 1 and words[0].strip(".").lower() in TITLES:
         words.pop(0)
     return " ".join(words)
-
-
-def _folder_of(address: str, name: str, url: str) -> str | None:
-    """The folder of writers, else of anybody, that `address` is in, when it is `name`'s page on this site."""
-    linked = urljoin(url, address)
-    if not address or not on_the_same_site(linked, url):
-        return None
-    *folders, page = [part for part in unquote(urlsplit(linked).path).split("/") if part] or [""]
-    surname = letters(name_words(name)[-1])
-    if not letters(re.sub(r"\.\w{2,5}$", "", page)).endswith(surname):
-        return None
-    kinds = [folder.lower() for folder in folders]
-    return next((kind for known in (_WRITERS, _ANYBODY) for kind in kinds if kind in known), None)
 
 
 def _holds_a_surname(text: str, names: Sequence[str]) -> bool:

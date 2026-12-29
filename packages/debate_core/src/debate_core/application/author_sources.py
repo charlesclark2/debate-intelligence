@@ -40,13 +40,13 @@ from debate_core.retrieval.author_notes import (
     bylined_names,
     full_text_link,
     names_in_full,
-    on_the_same_site,
     read_page,
     under_the_title,
 )
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
 from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, CiteRegion, RegionKind
 from debate_core.retrieval.person_names import same_person
+from debate_core.retrieval.writers_page import on_the_same_site
 
 __all__ = [
     "LINKED_PAGES_SECONDS",

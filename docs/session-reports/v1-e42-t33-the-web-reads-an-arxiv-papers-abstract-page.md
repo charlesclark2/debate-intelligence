@@ -157,9 +157,16 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, partial. `ac1` to `ac3` pass, and `ac4` is the operator's check in dev after the deploy. The Goal stays `InProgress` until then.
+
+- **The code was read against the eight conditions.** The worker uses the command line's own page reader and the job's own fetcher, asks once, and falls back to today's card whenever the page can't be read.
+- **Checked by the PM, joined with dev at 9ce3efa.** 1,743 tests passed: all of `debate_workers`, the cut job and cite tests of `debate_core`, and the document, spec and architecture tests. The pull request's `ci` covers the rest and must be green before the merge.
+- **Six faults planted by the PM, all caught:** pages left out of the count, a page taking an article's place, a second try, no 15-second limit, no minute 8, and a page kept outside the job's folder.
+- **The question: yes, 12 fetches as built.** Articles still stop at 10, and a page is never asked for once articles and pages together reach 10. An abstract page costs no model call.
+- **Minute 8 stays as it is.** A slow page can delay the next article by at most 15 seconds. That matters only when the page was slow, its card failed, and the next article was due in those same seconds. A later deadline would take time from every cut to save that one.
+- **The deploy:** no Terraform, permission or setting changes. The worker needs a deploy, by the runbook's order.

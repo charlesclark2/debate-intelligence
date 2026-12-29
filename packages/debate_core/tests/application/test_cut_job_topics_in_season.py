@@ -30,11 +30,15 @@ DATES = TopicMap.model_validate(
                 "event": "POLICY",
                 "caselists": [{"caselist": "hspolicy99", "from": "2098-07-01", "to": "2099-06-30"}],
             },
-            {"id": "autumn", "event": "LD", "caselists": ranges(("2098-09-01", "2098-10-31"))},
+            {
+                "id": "autumn",
+                "event": "LD",
+                "caselists": ranges(("2098-09-01", "2098-10-24"), ("2098-10-28", "2098-10-31")),
+            },
             {
                 "id": "winter",
                 "event": "LD",
-                "caselists": ranges(("2098-11-20", "2098-12-10"), ("2098-12-15", "2098-12-31")),
+                "caselists": ranges(("2098-11-20", "2098-12-31")),
                 "tournaments": [
                     {
                         "caselist": "hsld99",
@@ -63,12 +67,11 @@ def offered(day: str, topics: tuple[TopicPreset, ...] = TOPICS) -> list[str]:
         pytest.param("2098-07-01", ["autumn"], id="before-the-events-first-topic-is-near"),
         pytest.param("2098-10-20", ["autumn"], id="31-days-before-a-range"),
         pytest.param("2098-10-21", ["winter", "autumn"], id="30-days-before-a-range-newer-first"),
-        pytest.param("2098-10-31", ["winter", "autumn"], id="last-day-of-a-range"),
+        pytest.param("2098-10-26", ["winter", "autumn"], id="between-two-ranges-of-one-topic"),
+        pytest.param("2098-10-31", ["winter", "autumn"], id="last-day-of-the-last-range"),
         pytest.param("2098-11-01", ["winter"], id="day-after-a-range"),
         pytest.param("2098-11-19", ["winter"], id="day-before-a-range"),
         pytest.param("2098-11-20", ["winter"], id="first-day-of-a-range"),
-        pytest.param("2098-12-12", ["winter"], id="between-two-ranges-of-one-topic"),
-        pytest.param("2098-12-31", ["winter"], id="last-day-of-the-last-range"),
         pytest.param("2099-01-29", ["winter"], id="gap-the-last-to-end-stays"),
         pytest.param("2099-01-30", ["spring"], id="gap-over-once-the-next-is-30-days-off"),
         pytest.param("2099-08-01", ["spring"], id="after-the-events-last-topic"),

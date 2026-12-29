@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from debate_core.application.cut_jobs.model_company import ModelCompany
@@ -69,7 +67,7 @@ def lacking(**pieces: int) -> PassageCounts:
             ("This card could not be checked for missing text, because the article is not a web page.",),
         ),
         (
-            replace(lacking(FORMULA=1, RAISED_NUMBER=2), uncheckable=Uncheckable.NOT_A_WEB_PAGE),
+            PassageCounts(lacking(FORMULA=1, RAISED_NUMBER=2).missing, Uncheckable.NOT_A_WEB_PAGE),
             (
                 "This card could not be checked for missing text, because the article is not a web page.",
                 "The article has 1 formula and 2 raised numbers inside this passage that the card leaves out "

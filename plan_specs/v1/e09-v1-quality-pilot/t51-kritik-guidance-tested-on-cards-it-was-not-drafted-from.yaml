@@ -68,6 +68,9 @@ spec:
       - packages/debate_cli/tests
       - docs/data
     forbidden:
+      - "An INDEX.md of the golden sets printed or opened by a session: it lists held-out tags beside dev ones"
+      - "What v1-e09-t69's session saw used by a session that writes a cutting prompt"
+      - "The kritik set used before the operator has run `scripts/import_golden_card.py check --snapshots` on it and the PM has ruled on what it refuses"
       - "A live model call by a session (the operator records)"
       - "A card the coach has not confirmed the coach cut, or a type the coach has not confirmed"
       - "A card or article v1-e09-t24 used, or a card from the file the paragraph was drafted from"

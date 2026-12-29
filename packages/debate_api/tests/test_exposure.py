@@ -72,6 +72,7 @@ CONCRETE_PATHS: Final = {
     "/coach": ["/coach"],
     "/coach/cuts": ["/coach/cuts"],
     "/coach/cuts/{job_id}": ["/coach/cuts/0123456789abcdef0123456789abcdef"],
+    "/coach/debaters/{account}": ["/coach/debaters/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"],
     "/cut": ["/cut"],
     "/cut/{job_id}": ["/cut/0123456789abcdef0123456789abcdef"],
     "/cut/{job_id}/status": ["/cut/0123456789abcdef0123456789abcdef/status"],

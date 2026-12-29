@@ -6,8 +6,8 @@ reads both from the page's lines (:class:`~debate_core.retrieval.pdf_layout.Posi
 the page draws them. Everything it finds is a guess from how the page looks, so a cite takes it as a
 heuristic, never verified.
 
-* **Authors:** the first line that starts "By" and goes on with a person's name. Names are split at commas,
-  "and" and "&", and reading stops at the first part that is not a name (a job title, a date).
+* **Authors:** the first line that starts "By" and names people, by a web page's own rules
+  (:func:`~debate_core.retrieval.author_line.people_after_by`, `v1-e09-t88`), without a date at its end.
 * **Title:** the page's largest type, when that "By" line comes after it. Large type alone is as often a
   committee's name or a cover's decoration, so with no "By" line under it, it is a title only for a file that
   states none, and only at :data:`LARGE_TYPE_POINTS` or more.
@@ -20,6 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from debate_core.retrieval.author_line import people_after_by
 from debate_core.retrieval.pdf_layout import PositionedLine
 
 __all__ = ["LARGE_TYPE_POINTS", "ReportCover", "read_cover"]
@@ -28,41 +29,11 @@ LARGE_TYPE_POINTS: Final = 18.0
 _SAME_SIZE: Final = 0.95
 """Lines within 5% of the largest size are one title: a line's size is computed, so it can differ a little."""
 _MAX_TITLE_CHARACTERS: Final = 300
-_MAX_NAME_WORDS: Final = 5
-_BY_LINE: Final = re.compile(r"\s*by:?\s+(\S.*)", re.IGNORECASE)
-_SEPARATOR: Final = re.compile(r"\s*(?:,|;|\s(?:and|&)\s)\s*(?:(?:and|&)\s+)?", re.IGNORECASE)
 _DATE_TAIL: Final = re.compile(
     r"\s*[|·•–—]?\s*\b(?:january|february|march|april|may|june|july|august|september|october|november"
     r"|december)\s+(?:\d{1,2},?\s+)?\d{4}\b.*$",
     re.IGNORECASE,
 )
-_PARTICLES: Final = frozenset(
-    {
-        "al",
-        "bin",
-        "da",
-        "de",
-        "del",
-        "della",
-        "der",
-        "di",
-        "dos",
-        "du",
-        "la",
-        "le",
-        "ten",
-        "ter",
-        "van",
-        "von",
-    }
-)
-_JOB_WORDS: Final = frozenset(
-    {
-        "adviser", "advisor", "analyst", "associate", "center", "centre", "chair", "correspondent", "counsel",
-        "department", "director", "editor", "fellow", "institute", "office", "president", "professor",
-        "program", "reporter", "researcher", "senior", "staff", "team", "university", "writer",
-    }
-)  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,21 +60,4 @@ def read_cover(lines: Sequence[PositionedLine], *, file_states_title: bool) -> R
 
 
 def _by_names(text: str) -> tuple[str, ...]:
-    match = _BY_LINE.fullmatch(text)
-    if match is None:
-        return ()
-    names: list[str] = []
-    for part in _SEPARATOR.split(_DATE_TAIL.sub("", match[1])):
-        if not _is_name(part.strip()):
-            break
-        names.append(" ".join(part.split()))
-    return tuple(names)
-
-
-def _is_name(text: str) -> bool:
-    words = text.split()
-    if not 2 <= len(words) <= _MAX_NAME_WORDS or any(character.isdigit() for character in text):
-        return False
-    return all(word[0].isupper() or word.lower() in _PARTICLES for word in words) and not any(
-        word.strip(".").lower() in _JOB_WORDS for word in words
-    )
+    return people_after_by(_DATE_TAIL.sub("", " ".join(text.split())))

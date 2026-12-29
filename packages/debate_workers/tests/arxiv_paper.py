@@ -19,7 +19,7 @@ ROBOTS: Final = "https://arxiv.org/robots.txt"
 AR5IV_ROBOTS: Final = "https://ar5iv.labs.arxiv.org/robots.txt"
 ALLOWS_ALL: Final = b"User-agent: *\nAllow: /\n"
 
-_LINES: Final = (
+PAPER_LINES: Final = (
     ("Counting Tides with Small Models", 72.0),
     ("Nine harbors kept a tide gauge for a year, and each one was read by hand at", 90.0),
     ("dawn and again at dusk by a person who wrote the height in a ledger.", 72.0),
@@ -32,7 +32,7 @@ _LINES: Final = (
 )
 
 PAPER_PDF: Final = pdf_bytes(
-    [tuple(DrawnLine(text, x, 700.0 - 14 * number, 10.0) for number, (text, x) in enumerate(_LINES))]
+    [tuple(DrawnLine(text, x, 700.0 - 14 * number, 10.0) for number, (text, x) in enumerate(PAPER_LINES))]
 )
 
 

@@ -98,6 +98,7 @@ ROUTE_REQUESTS: list[RouteRequest] = [
     RouteRequest("GET", "/coach", "/coach"),
     RouteRequest("GET", "/coach/cuts", "/coach/cuts"),
     RouteRequest("GET", "/coach/cuts/{job_id}", "/coach/cuts/0123456789abcdef0123456789abcdef"),
+    RouteRequest("GET", "/coach/debaters/{account}", "/coach/debaters/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"),
     RouteRequest("POST", "/cut", "/cut", {"sentence": "synthetic"}),
     RouteRequest("GET", "/cut", "/cut"),
     RouteRequest("GET", "/cut/{job_id}", "/cut/0123456789abcdef0123456789abcdef"),
@@ -109,7 +110,7 @@ ROUTE_REQUESTS: list[RouteRequest] = [
 ]
 
 SESSION_FREE = {"/healthz", "/static/{digest}/{name}", "/auth/callback", "/signed-out"}
-COACH_ONLY = {"/coach", "/coach/cuts", "/coach/cuts/{job_id}"}
+COACH_ONLY = {"/coach", "/coach/cuts", "/coach/cuts/{job_id}", "/coach/debaters/{account}"}
 CLOSED = {path for path, access in ROUTE_ACCESS.items() if access is Access.CUTTING}
 """Not there for anyone on a function without web cutting's settings, which this file's world is. The last
 section opens them."""

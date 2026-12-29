@@ -112,6 +112,7 @@ spec:
       description: >-
         The PM has read the plan before the apply, the read-back shows the budget, and the coach
         has set the Console's two limits. The report holds no billed amount (operator).
+        The first two were met on 2026-12-29. The Console's two limits are left.
 status:
   phase: InProgress
 ---

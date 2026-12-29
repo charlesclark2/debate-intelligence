@@ -77,6 +77,7 @@ __all__ = [
     "labelled_otherwise",
     "labels_another",
     "only_behind_a_comma",
+    "people_after_by",
     "people_marked",
     "people_on",
     "read_author_line",
@@ -429,6 +430,12 @@ def people_on(listed: str, not_people: Bodies | None = None, *, a_byline: bool =
         else:
             return ()
     return tuple(dict.fromkeys(people))[:_NAMES_READ]
+
+
+def people_after_by(text: str) -> tuple[str, ...]:
+    """The people a line that starts "By" names, by :func:`people_on`; nobody for any other line."""
+    said_by = _BY.fullmatch(text)
+    return people_on(said_by["rest"], a_byline=True) if said_by is not None else ()
 
 
 def people_marked(text: str, not_people: Bodies) -> tuple[str, ...]:

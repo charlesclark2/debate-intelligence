@@ -5,13 +5,18 @@ from __future__ import annotations
 import unicodedata
 from collections.abc import Sequence
 
-__all__ = ["folded", "is_the_title", "letters", "the_title_line", "title_forms"]
+__all__ = ["folded", "is_the_title", "letters", "the_title_line", "title_forms", "without_accents"]
+
+
+def without_accents(text: str) -> str:
+    """`text` without accents, its apostrophes alike."""
+    without = unicodedata.normalize("NFKD", text.replace("’", "'"))
+    return "".join(c for c in without if not unicodedata.combining(c))
 
 
 def folded(text: str) -> str:
-    """`text` without accents, in one case, its apostrophes alike."""
-    without = unicodedata.normalize("NFKD", text.replace("’", "'"))
-    return "".join(c for c in without if not unicodedata.combining(c)).casefold()
+    """:func:`without_accents`, in one case."""
+    return without_accents(text).casefold()
 
 
 def letters(text: str) -> str:

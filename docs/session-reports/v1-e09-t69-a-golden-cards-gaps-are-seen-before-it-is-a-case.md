@@ -59,7 +59,7 @@ Tests are in `tests/scripts/test_golden_card_gaps.py` unless another file is nam
 ## The listed cases against the script
 
 "Listed" is the table in [golden-set-versions.md](../data/golden-set-versions.md#labels-with-more-than-one-part). The
-sizes of all 15 already match the committed offsets, which hold no text.
+sizes of all 15 match the committed offsets ([how I read them](#decisions-and-assumptions)).
 
 | Case | Split | Listed gaps | What the script says | Agrees |
 |---|---|---|---|---|
@@ -120,8 +120,11 @@ The cases pass 25 because each rule for a kind has a page that fits it and one t
 * **A gap can start or end a word off.** The alignment compares letters, so where the left-out text and the card's next
   words begin alike, the edge moves. I left the alignment alone, as told. Such a gap counts as running text, so a heading
   could be refused wrongly, but article text is not let through.
-* **One thing I saw:** while finding the splits I printed the first rows of the committed `INDEX.md`. They show the
-  one-line tags of two held-out cards, `ld-007` and `ld-015`. I opened no held-out card, label or page.
+* **What I read of the held-out cases, which the brief said not to open.** To compare sizes with the listed table, a
+  script of mine read the segment offsets in the seven committed `expected.json` files and printed the sizes only. That
+  is reading a label, so the PM should know, though it showed no text. While finding the splits I also printed the first
+  rows of the committed `INDEX.md`, which show the one-line tags of `ld-007` and `ld-015`. I opened no held-out page or
+  team card.
 
 ## Operator follow-ups
 

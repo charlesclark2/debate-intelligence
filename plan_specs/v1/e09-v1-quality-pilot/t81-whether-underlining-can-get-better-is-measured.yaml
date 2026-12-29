@@ -101,7 +101,7 @@ spec:
         first on five, is recorded as figures that say how much the two readings differ, with
         no pass mark (coach).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -1,0 +1,98 @@
+# TASK v1-e09-t97-an-outlet-comes-off-a-name-in-the-metadata - An outlet comes off a writer's name in a page's metadata
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t97-an-outlet-comes-off-a-name-in-the-metadata
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "An outlet comes off a writer's name in a page's metadata"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e09-t94's second part.
+  description: >-
+    **Why.** v1-e09-t94 takes an outlet or an agency off a name in a printed line and in a mark.
+    A page's own metadata still isn't read that way: an author tag that says "Mara Quell, Boston
+    Globe" or "Mara Quell and Boston Globe" is cited with that whole text, and it is shown as
+    confirmed. No stored page has it, so this is no gate.
+    **What is built.** The outlet comes off an author's name in the metadata by the same rule
+    and the same list as in a line and a mark. "Mara Quell, Boston Globe" gives Mara Quell. Two
+    real writers behind a comma or an "and" stay two. A tag that names only an outlet stays what
+    it is today. A tag that names an organization as the author, on purpose, keeps it.
+    **Confirmed or not** follows the rules of today: what is left of the name is confirmed only
+    where the page confirms that name.
+    **When.** After v1-e09-t94. No student's access waits for it. It never runs beside
+    v1-e09-t80, t88, t89 or t90.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - packages/debate_core/tests
+      - tests/evals
+    forbidden:
+      - "A second list of outlets, places or roles"
+      - "A new prompt version, or a recording of any card"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A golden snapshot remade"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Each shape above gives the writer alone, in every kind of author tag the reader takes,
+        by tests shown failing first on made-up pages.
+    - id: ac2
+      description: >-
+        Two real writers, an organization as the author and a tag with an outlet alone are
+        credited as today, by tests.
+    - id: ac3
+      description: >-
+        The cites of the stored dev sources and the golden cards are compared field by field. No
+        right confirmed value is lost, and every change is listed by id.
+    - id: ac4
+      description: >-
+        No cite.choose request changes. If one does, the session stops with its id.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t97-an-outlet-comes-off-a-name-in-the-metadata-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    When a page's author tag holds a writer and an outlet, the cite gives the writer alone.
+  goalRef:
+    name: v1-e09-t97-an-outlet-comes-off-a-name-in-the-metadata
+  graph:
+    nodes:
+      - id: an-outlet-comes-off-a-metadata-name
+        kind: Task
+        name: Outlets come off metadata names
+        description: >-
+          When a page's author tag holds a writer and an outlet, the cite gives the writer
+          alone.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Outlets come off metadata names checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, author or byline or citation]
+status:
+  phase: Pending

@@ -349,6 +349,10 @@ class CutJob:
     cite_answers: CiteAnswers | None = field(default=None, repr=False)
     """What its owner answered for :attr:`cite_gaps`, all in one save (`v1-e42-t27`). None until they have,
     and on a record from before that."""
+    past_limit: bool = False
+    """Whether the coach chose this cut past their own daily or hourly limit (`v1-e42-t18`). No on a record
+    from before that. The store leaves the account's own conditions out of the reservation of such a job
+    alone, so none goes past them without its record saying so."""
 
     @property
     def expires_at(self) -> datetime:

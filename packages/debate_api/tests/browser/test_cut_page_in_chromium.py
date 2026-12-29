@@ -20,6 +20,7 @@ from playwright.sync_api import Browser, expect, sync_playwright
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutFailure, CutStage, failure_message
+from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.domain import CitationField, VerificationStatus
 from debate_core.evidence.card_types import CardType
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
@@ -121,6 +122,51 @@ def test_a_student_cuts_watches_copies_and_removes_on_the_cut_pages(
         cutting.end(job_id, failure=CutFailure.CITE_NOT_CONFIRMED)
         expect(page.get_by_role("heading", name="No card was cut")).to_be_visible(timeout=8_000)
         expect(page.get_by_text(failure_message(CutFailure.CITE_NOT_CONFIRMED))).to_be_visible()
+        pilot.check_page()
+        assert pilot.foreign == []
+    finally:
+        pilot.close()
+
+
+@pytest.mark.parametrize("viewport", list(VIEWPORTS))
+def test_the_coach_refused_at_the_limit_keeps_what_was_typed_and_chooses_one_more_cut(
+    auth_world: Any, chromium: Browser, viewport: str
+) -> None:
+    """`v1-e42-t18`. The hour's six are used from another tab once the form is open."""
+    cutting = OpenCutting(auth_world, caps=WEB_CUT_CAPS["dev"])
+    pilot = Pilot(auth_world, chromium, dict(VIEWPORTS[viewport]))
+    page = pilot.page
+    page.set_default_timeout(8_000)
+    try:
+        pilot.sign_in_as_student("coach.one", "coach")
+        subject = auth_world.session_for("coach.one").subject
+        page.goto(pilot.origin + "/cut")
+        choice = page.get_by_label("Cut one more card past my limit")
+        expect(choice).to_be_hidden()
+        page.get_by_label("Your sentence").fill(SENTENCE)
+        page.get_by_label("Topic").select_option(TOPICS[0].topic_id)
+        for _ in range(6):
+            cutting.jobs.count_submission(subject, auth_world.clock())
+        cut = page.locator("main").get_by_role("button", name="Cut a card")
+        cut.click()
+
+        expect(choice).to_be_focused()
+        expect(choice).to_have_accessible_description(re.compile("your limit of 6 requests an hour"))
+        expect(choice).not_to_be_checked()
+        expect(page.get_by_label("Your sentence")).to_have_value(SENTENCE)
+        pilot.check_page()
+        cut.click()
+        assert cutting.jobs.jobs == {}, "the form does not go without the choice"
+        choice.check()
+        cut.click()
+        page.wait_for_url("**/cut/*")
+        (job,) = cutting.jobs.jobs.values()
+        assert (job.sentence, job.past_limit) == (SENTENCE, True)
+        cutting.end(job.job_id, failure=CutFailure.CITE_NOT_CONFIRMED)
+
+        page.goto(pilot.origin + "/cut")
+        expect(choice).to_be_visible()
+        expect(choice).not_to_be_checked()
         pilot.check_page()
         assert pilot.foreign == []
     finally:

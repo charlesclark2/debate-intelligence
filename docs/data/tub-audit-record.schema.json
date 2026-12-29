@@ -128,9 +128,30 @@
     "cut_cost_unknown": {
       "const": true,
       "description": "The finished cut's cost could not be known. Never written with a cost."
+    },
+    "cut_past_limit": {
+      "const": true,
+      "description": "A coach chose this cut past their own daily or hourly limit. Absent from any other request."
     }
   },
   "allOf": [
+    {
+      "if": {
+        "required": [
+          "cut_past_limit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "action": {
+            "const": "cut-requested"
+          },
+          "actor_role": {
+            "const": "coach"
+          }
+        }
+      }
+    },
     {
       "if": {
         "properties": {

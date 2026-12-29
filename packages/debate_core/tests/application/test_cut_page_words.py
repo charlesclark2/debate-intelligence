@@ -18,11 +18,13 @@ from debate_core.application.cut_jobs.page_words import (
     joined_card_words,
     long_card_words,
     missing_text_words,
+    own_limits_words,
     progress_words,
     what_removing_leaves,
     where_the_text_goes,
 )
 from debate_core.application.cut_jobs.record import CutStage, CutState, kept_back
+from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, OwnLimit, OwnLimits, Tally
 from debate_core.application.tub.identity import Role
 from debate_core.domain.citation import CITATION_FIELD_NAMES
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind, Uncheckable
@@ -102,6 +104,36 @@ def test_the_cut_page_says_why_a_card_could_not_be_checked(reason: Uncheckable) 
 
     assert said.startswith("This card could not be checked for missing text, because ")
     assert reason.value not in said
+
+
+@pytest.mark.parametrize(
+    ("reached", "today", "said"),
+    [
+        (
+            (OwnLimit.CUTS_A_DAY,),
+            Tally(cuts=3, committed_microusd=305_001),
+            "You have reached your limit of 3 cuts a day. So far today: 3 cuts counted and $0.31 spent.",
+        ),
+        (
+            (OwnLimit.DOLLARS_A_DAY,),
+            Tally(cuts=1, committed_microusd=750_000, at_full_price=1),
+            "Your $1.50 a day has no room for another cut, which may cost up to $0.75. So far today: 1 cut "
+            "counted and $0.75 spent, with $0.75 for each cut whose cost is not known.",
+        ),
+        (
+            (OwnLimit.CUTS_A_DAY, OwnLimit.REQUESTS_AN_HOUR),
+            Tally(),
+            "You have reached your limit of 3 cuts a day. You have reached your limit of 6 requests an hour. "
+            "So far today: 0 cuts counted and $0.00 spent.",
+        ),
+    ],
+    ids=["count", "dollars", "two-of-them"],
+)
+def test_the_cut_page_says_which_of_the_coachs_own_limits_is_reached_and_what_the_day_cost(
+    reached: tuple[OwnLimit, ...], today: Tally, said: str
+) -> None:
+    """`v1-e42-t18`. A cost is rounded up to the cent, so it is never said to be less than it was."""
+    assert own_limits_words(OwnLimits(reached, today, WEB_CUT_CAPS["dev"])) == said
 
 
 def test_the_cut_page_says_what_a_running_job_is_doing() -> None:

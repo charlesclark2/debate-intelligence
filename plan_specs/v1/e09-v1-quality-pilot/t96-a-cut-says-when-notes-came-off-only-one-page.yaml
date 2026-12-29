@@ -1,0 +1,120 @@
+# TASK v1-e09-t96-a-cut-says-when-notes-came-off-only-one-page - A cut says when numbered notes came off only one page of its PDF
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t96-a-cut-says-when-notes-came-off-only-one-page
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A cut says when numbered notes came off only one page of its PDF"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e09-t53.
+  description: >-
+    **Why.** v1-e09-t53 takes footnotes out of a PDF. One rare shape is open: a paper that
+    raises numbers on one page only, doesn't show its notes, and has a small numbered list of
+    the author's at the foot of that page. That list comes out as if it were notes, and nobody
+    is told. None of the 38 stored dev PDFs is known to have the shape. The PM left the rule as
+    built, because closing it would leave real footnotes in every short paper whose notes are
+    all on one page.
+    **What is built.** When numbered notes came out of only one page of the PDF, and the card
+    includes text from that page, the cut says so: on the command line, on the web and in the
+    card's notes. It is never in the card's own text. Nothing is put back, and no cut is refused
+    or changed.
+    **What it reads.** The snapshot's `left_out`. That record gives a page, a kind and a length,
+    and it doesn't say whether the notes were numbered. An author's note at the foot of page 1
+    is recorded as the same kind, and it must not set the sentence off. So the reader may record
+    that one more fact when it takes the notes out. A snapshot saved before that, or with no
+    `left_out`, says nothing. No stored PDF is read again for this.
+    **The words.** The session proposes one sentence, and the coach approves it before the
+    merge. The PM's draft: "Numbered notes were taken off page 4 of this PDF, and off no other
+    page. Check that page: a numbered list by the author may be missing from this card."
+    **When.** After v1-e09-t53. No student's access waits for it. It never runs beside
+    v1-e09-t88, t93 or t95, which change the same reader, or v1-e42-t24 or t28, which change the
+    site's pages.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_api
+      - packages/debate_api/tests
+      - debate_workers
+      - packages/debate_workers/tests
+    forbidden:
+      - "A line put back into a passage, or a cut refused"
+      - "The sentence inside a card's own text"
+      - "A change to which lines v1-e09-t53's rule takes out"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A golden snapshot remade"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t53-footnotes-come-out-of-pdf-passages
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On a made-up PDF whose numbered notes came off one page, a card that includes that page
+        says so on the command line, on the web and in its notes, by tests shown failing first.
+    - id: ac2
+      description: >-
+        The same PDF says nothing for a card from other pages, and a PDF with notes on two
+        pages, one with only an author's note on page 1, and an older snapshot say nothing, by
+        tests.
+    - id: ac3
+      description: >-
+        The card's text, its Word file's text and its verdict are the same with and without the
+        sentence, by test.
+    - id: ac4
+      description: >-
+        The report counts how many of the stored dev PDFs and dev cards would show the sentence,
+        by id.
+    - id: ac5
+      description: >-
+        The coach has approved the sentence before the merge.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t96-a-cut-says-when-notes-came-off-only-one-page-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    When numbered notes came out of only one page of a PDF and the card includes that page, the
+    cut says so.
+  goalRef:
+    name: v1-e09-t96-a-cut-says-when-notes-came-off-only-one-page
+  graph:
+    nodes:
+      - id: a-cut-says-when-notes-came-off-one-page
+        kind: Task
+        name: Notes off one page are said
+        description: >-
+          When numbered notes came out of only one page of a PDF and the card includes that
+          page, the cut says so.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Notes off one page are said checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, footnotes or left_out or card_notes]
+status:
+  phase: Pending

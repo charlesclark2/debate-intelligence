@@ -76,6 +76,7 @@ __all__ = [
     "labelled_editors",
     "labelled_otherwise",
     "labels_another",
+    "only_behind_a_comma",
     "people_marked",
     "people_on",
     "read_author_line",
@@ -151,6 +152,8 @@ class AuthorLine:
     before_a_role: bool = False
     """Whether the line is two words and a role, "By Harbor Silt Correspondent". The words may be what the
     role is about, so they take the place of no other name (the PM's ruling, `v1-e09-t94`)."""
+    behind_a_comma: tuple[str, ...] = ()
+    """Those of the line that only a comma adds, who may be an outlet (:func:`only_behind_a_comma`)."""
 
 
 def read_author_line(
@@ -328,7 +331,7 @@ def _line(opening: re.Match[str], listed: str, last: int, not_people: Bodies) ->
     if any(name in not_people for name in names):
         return AuthorLine(text, ()), last
     may_name = () if names or listed in not_people else _may_name(listed) or names_it_may_give(listed)
-    return AuthorLine(text, names, may_name=may_name), last
+    return AuthorLine(text, names, may_name=may_name, behind_a_comma=only_behind_a_comma(listed)), last
 
 
 def _may_name(listed: str) -> tuple[tuple[str, ...], ...]:
@@ -428,25 +431,23 @@ def people_on(listed: str, not_people: Bodies | None = None, *, a_byline: bool =
     return tuple(dict.fromkeys(people))[:_NAMES_READ]
 
 
-def people_marked(text: str, not_people: Bodies, *, as_one_name: bool = False) -> tuple[str, ...]:
+def people_marked(text: str, not_people: Bodies) -> tuple[str, ...]:
     """The people an element marked as an author's lists: its first name, and each full name behind a comma or
-    an "and" up to the first entry that is none ("Mara Quell, Tobin Asher, Harbor Institute"); nobody when it
-    begins with no full name, or lists nothing.
-
-    An element may give one name whole (`as_one_name`), and some sites write the outlet into it: "Mara Quell,
-    Harbor Times". One that the page does not name as its own stays there, and nobody is listed. A list ends
-    at its first entry that is no name, so a writer behind a role is not read: "Mara Quell, Staff Writer, and
-    Tobin Asher"."""
-    names = _AFTER_THE_NAMES.split(text, maxsplit=1)[0].strip()
+    an "and" up to the first entry that is none ("Mara Quell, Tobin Asher, Associated Press"); nobody when it
+    begins with no full name, or lists nothing. So a writer behind a role is not read: "Mara Quell, Staff
+    Writer, and Tobin Asher". One name is a list when an outlet is set off from it: "Mara Quell | Associated
+    Press"."""
+    names, *set_off = (part.strip() for part in _AFTER_THE_NAMES.split(text, maxsplit=1))
     if ";" in names:
         people = tuple(natural_order(name.strip()) for name in names.split(";") if name.strip())
         return people if len(people) > 1 and all(map(reads_as_a_person, people)) else ()
     names = names.rstrip(" -–—")
     first, *others = (item.strip().rstrip(_FOOTNOTE_MARKS) for item in _BETWEEN_NAMES.split(names))
+    before_an_outlet = any(not_people.hold(part) or names_a_body(part) for part in set_off)
     if (
-        not others
+        not (others or before_an_outlet)
         or not reads_as_a_writer(_without_letters(first))
-        or others[0].strip(".").casefold() in _PART_OF_A_NAME
+        or (others and others[0].strip(".").casefold() in _PART_OF_A_NAME)
     ):
         return ()
     found = [first]
@@ -455,14 +456,19 @@ def people_marked(text: str, not_people: Bodies, *, as_one_name: bool = False) -
             continue
         reads_as_one = reads_as_a_writer if _AND.search(separator) is not None else reads_as_a_person
         if not_people.hold(item) or not reads_as_one(_without_letters(item)):
-            known = (
-                not_people.hold(item) or is_the_staff(item) or states_an_office(item) or names_a_beat(item)
-            )
-            if as_one_name and len(found) == 1 and not known:
-                return ()
             break
         found.append(item)
     return tuple(dict.fromkeys(found))[:_NAMES_READ]
+
+
+def only_behind_a_comma(listed: str) -> tuple[str, ...]:
+    """The people `listed` names after its first with nothing but a comma before them, where a name's outlet
+    stands too: "Silt Tides" in "Mara Quell, Silt Tides". Nobody when it has an "and" or a semicolon, which
+    show that it is a list of writers."""
+    names = _AFTER_THE_NAMES.split(listed, maxsplit=1)[0]
+    if ";" in names or _AND.search(names) is not None:
+        return ()
+    return tuple(item.strip().rstrip(_FOOTNOTE_MARKS) for item in names.split(",")[1:])
 
 
 def _without_letters(name: str) -> str:

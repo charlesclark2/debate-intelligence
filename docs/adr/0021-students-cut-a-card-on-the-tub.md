@@ -292,6 +292,14 @@ article is. Only the count comes back, once: the dollars stay, and a cut of unkn
 there but gives a card counts. The month's money running out, and a cut that took too long, keep their own rules. With both
 rules on, the account's $1.50 still stops it after as many cuts as under one rule.
 
+*Amended 2026-12-29 (`v1-e42-t18`, the coach's request of 2026-12-26).* **In dev the coach may choose one more cut past the coach's
+own cuts a day and $1.50 a day.** It is a choice for that one cut. Its reservation is the same single write without the account's own
+two conditions: the account's tally still goes up, and the site's day and month still refuse it, as do the switch and a cut already
+running. It holds $0.75 and settles as any other does. Prod's value, beside the caps in the code, is off: there each such cut would
+come out of the $3 a day the students share. Once a limit is reached, the page shows the coach which one, and the day's count and
+cost. When the site's money is used up, the coach is told that, and not to ask the coach. A student's limits and words are as they
+were, with no dollar figure. `tub cutting usage` counts the cuts that went past, also one that gave its count back.
+
 **Where the counts live.** The job table holds one tally an account a day, one for the team a day and one for
 the team a month, under keys of their own. A tally counts what ended jobs cost and the whole $0.75 of every
 other job, so a job that dies needs nothing to notice it. The dollars and counts are kept 400 days, as (5) says.
@@ -323,7 +331,9 @@ lookup fails the figures still print.
    covers it.
 5. **The coach needs no grant** and has a student's limits: the same cuts and dollars a day, one at a time,
    six submissions an hour, and the team's caps. *(Amended by the PM, 2026-12-23, ruling 5 on `v1-e42-t03`'s
-   proposal.)*
+   proposal.)* *Amended 2026-12-29 (`v1-e42-t18`):* where the environment allows it, which is dev, the coach may choose one more
+   cut past the cuts and dollars a day and the six submissions an hour, and never past the team's caps. The role is the signed-in
+   session's. The same choice from a student's account, or in prod, is refused and reserves nothing.
 
 ### (4) Limits against abuse
 
@@ -343,6 +353,10 @@ All of these are checked before any model call, and the first five before a job 
 say "Try again at 3:00 PM", in Chicago's time. Up to twelve submissions can then fall around the turn of an
 hour; the daily caps still hold. A submission refused only for its form (its length, more than one line, a
 missing field) does not count. Anything that gets as far as the link's check counts, whatever becomes of it.
+
+*Amended 2026-12-29 (`v1-e42-t18`).* The coach's choice of one more cut, in dev, also goes past the 6 an hour. That submission is
+counted all the same, so the hour's count goes past 6. Every other limit in the table holds for it. Its `cut-requested` record says
+`cut_past_limit`, and so does the job's own record. One without it was within the limits.
 
 **The address check is new work.** Today's fetcher refuses `localhost` and private addresses written as
 numbers, but it does not look up what a *name* resolves to. On the coach's Mac that is a small risk. In a

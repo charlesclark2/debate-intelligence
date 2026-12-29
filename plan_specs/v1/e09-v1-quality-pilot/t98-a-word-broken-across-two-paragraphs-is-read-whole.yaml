@@ -1,0 +1,105 @@
+# TASK v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole - A word that a PDF breaks across two paragraphs is read whole
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A word that a PDF breaks across two paragraphs is read whole"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e09-t95's proposal.
+  description: >-
+    **Why.** v1-e09-t95 joins a word that is broken at the end of a line. It leaves a word whose
+    second half is in the next paragraph, usually because a figure or a page's end is in
+    between. In the 38 stored dev PDFs, 132 paragraphs end in a hyphen, and v1-e09-t95's
+    proposal counted 41 that its rule would settle.
+    **Why it is a task of its own.** Joining the word also joins two paragraphs, so paragraphs
+    move. The wrong pair would put words from two different places into one sentence.
+    **What is built.** Where v1-e09-t95's rule settles the word, and the second half is the next
+    text of the same column or the top of the next page, the word is read whole and the two
+    paragraphs are one. In any other case both stay as they are. A caption, a heading, a table
+    or a note is never joined to the text around it.
+    **No text is lost and none moves past other text.** What stood between the two halves, such
+    as a caption that v1-e09-t53 takes out, is treated as today.
+    **When.** After v1-e09-t95. No student's access waits for it. It never runs beside
+    v1-e09-t88 or t93.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.domain
+      - packages/debate_core/tests
+    forbidden:
+      - "A second rule for when a word is joined"
+      - "A letter added, changed or removed, other than the hyphen of a joined word"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A golden snapshot remade"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On made-up PDFs, a word broken by a page's end and one broken by a figure are read whole
+        in one paragraph, by tests shown failing first.
+    - id: ac2
+      description: >-
+        A paragraph that ends in a real hyphen, and one whose next text is a heading, a caption,
+        a table, a note or another column, stay as they are, by tests.
+    - id: ac3
+      description: >-
+        Over the stored dev PDFs, the report gives the paragraphs joined, those left and any
+        joined wrongly, read by hand, in counts and ids only. One joined wrongly stops the task
+        for the PM.
+    - id: ac4
+      description: >-
+        Outside the joins, the text is the same letter by letter, and every saved card keeps its
+        verdict.
+    - id: ac5
+      description: >-
+        No model request changes, or the session stops with the ids.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    A word that starts at the end of one PDF paragraph and ends in the next is read whole, where
+    the two are one paragraph.
+  goalRef:
+    name: v1-e09-t98-a-word-broken-across-two-paragraphs-is-read-whole
+  graph:
+    nodes:
+      - id: words-across-paragraphs-are-read-whole
+        kind: Task
+        name: Words across paragraphs
+        description: >-
+          A word that starts at the end of one PDF paragraph and ends in the next is read whole,
+          where the two are one paragraph.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Words across paragraphs checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, pdf_layout or hyphen]
+status:
+  phase: Pending

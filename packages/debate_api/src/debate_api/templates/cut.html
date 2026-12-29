@@ -44,6 +44,11 @@
 </div>
 {% endfor %}{% if types_not_offered %}<p class="help">These types can't be cut here yet: {{ types_not_offered }}.</p>
 {% endif %}</fieldset>
+{% endif %}{% if may_go_past %}<div class="cut-warning" data-tub-past-limit{% if not past_limit %} hidden{% endif %}>
+<p id="past-limit-words">{{ past_limit or "" }}</p>
+<div class="cite-box"><input id="past-limit" name="past_limit" type="checkbox" value="yes" required autocomplete="off" aria-describedby="past-limit-words past-limit-help"{% if not past_limit %} disabled{% endif %}><label for="past-limit">Cut one more card past my limit</label></div>
+<p id="past-limit-help" class="help">This is for one cut only. The limit on what a cut may cost and the site's money for the day and the month still hold.</p>
+</div>
 {% endif %}<p>{{ where_the_text_goes }}</p>
 <button type="submit">Cut a card</button>
 <p data-tub-message role="status"></p>

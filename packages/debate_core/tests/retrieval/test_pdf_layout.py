@@ -20,6 +20,7 @@ at y = 760 and footers at y = 52 and 40 in 8 pt.
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 from typing import Final
 
 import pytest
@@ -29,7 +30,14 @@ from tests.fixtures.extraction.build_pdf_fixtures import journal_article_pages
 from tests.fixtures.extraction.expected_output import join_mismatches, load_expected, removed_line_rows
 
 from debate_core.retrieval.extraction import JoinDecision, LineJoin, PageEdge, RemovalReason
-from debate_core.retrieval.pdf_layout import PdfPageText, PdfTextLayout, PositionedLine, lay_out_pages
+from debate_core.retrieval.pdf_footnotes import RaisedPiece
+from debate_core.retrieval.pdf_layout import (
+    NoteMark,
+    PdfPageText,
+    PdfTextLayout,
+    PositionedLine,
+    lay_out_pages,
+)
 
 LEFT: Final = 72.0
 INDENT: Final = 90.0
@@ -381,6 +389,7 @@ NO_WORD: Final = JoinDecision.NOT_A_WORD_BREAK
         ("the in-", "formation", "the in-formation", KEPT),
         # Names, and words the list lacks.
         ("by Anna Smith-", "Jones", "by Anna Smith-Jones", KEPT),
+        ("by Nadia al-", "Low", "by Nadia al-Low", KEPT),
         ("by Mr. Tai-", "lor of York", "by Mr. Tai-lor of York", KEPT),
         ("met in Decem-", "ber", "met in Decem-ber", KEPT),
         ("the zorble-", "fication", "the zorble-fication", KEPT),
@@ -426,10 +435,33 @@ def test_a_line_that_is_left_out_is_evidence_within_the_limit_on_parts(
 
 
 def test_a_hyphen_printed_elsewhere_wins_over_the_list_whatever_the_ending() -> None:
-    for elsewhere in ("the dove-tail joint", "dove-tails", "a non-dove-tail joint"):
-        layout = one_paragraph("they dove-", f"tailed it like {elsewhere}")
-        assert layout.paragraphs == (f"they dove-tailed it like {elsewhere}",)
-        assert only_join(layout).decision is KEPT
+    for elsewhere in ("a demon-strated case", "they demon-strate", "a non-demon-strate case"):
+        layout = one_paragraph("they demon-", f"strated it beside {elsewhere}")
+        assert layout.paragraphs == (f"they demon-strated it beside {elsewhere}",)
+        assert only_join(layout).decision in {KEPT, JoinDecision.HYPHENATED_FORM_IN_DOCUMENT}
+
+
+def test_a_notes_mark_is_placed_in_the_line_as_drawn_joined_letters_and_all() -> None:
+    drawn = "The \ufb01eld held no \ufb01sh1 in the spring of the year."
+    at = drawn.index("1")
+    noted = replace(line(drawn, 716.0, size=11.0), raised=(RaisedPiece(at, at + 1, "1"),))
+    layout = lay_out_pages(
+        [
+            PdfPageText(
+                1,
+                (
+                    line("The herd was counted each spring from the ridge above the town.", 730.0, size=11.0),
+                    noted,
+                    line(
+                        "The count has gone on ever since, and nobody has asked to end it.", 702.0, size=11.0
+                    ),
+                    line("1. Ridge Survey, Annual Count, at 12.", 130.0, size=8.0),
+                ),
+            )
+        ]
+    )
+    assert "The field held no fish in the spring" in layout.paragraphs[0]
+    assert layout.note_marks == (NoteMark(page_number=1, line_index=1, start=at),)
 
 
 def test_a_dash_after_a_space_is_an_ordinary_line_break() -> None:

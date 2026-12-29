@@ -57,6 +57,7 @@ _BOX_CHARS: Final = 300
 """How much text an entry, or a box beyond the name itself, holds before it is the article's own column."""
 _LABEL: Final = re.compile(r"\W*(?:(?:authors?|written by|by|contributors?)\b|\w+ by\b)", re.IGNORECASE)
 _LABEL_CHARS: Final = 400
+_AND_THE_STAFF: Final = re.compile(r"(?:,|\band\b|&)(?:\s+[\w.'’-]+){0,4}\s+staff\s*$", re.IGNORECASE)
 _LABEL_DEPTH: Final = 5
 _ABOUT_A_NAME: Final = re.compile(r"\b(?:by|and|written|words|dr|prof|professor|author)\b", re.IGNORECASE)
 _WORDS_BESIDE_A_NAME: Final = 2
@@ -105,6 +106,7 @@ class AuthorPlaces:
         for one in named:
             self._names.setdefault(id(one.element), one.names)
         self._everyone = {name for one in named for name in one.names}
+        self._everyone |= {one.element.text(spaced_blocks=True) for one in named if one.element.tag == "a"}
         self._order = {id(element): index for index, element in enumerate(root.iter())}
         self._links: dict[int, list[Element]] = {}
         for element in root.iter():
@@ -138,7 +140,7 @@ class AuthorPlaces:
             labelled_box = labelled_box or holder.tag == "aside" or bool(others)
             if link is None and holder.tag == "a":
                 link = holder
-        if link is not None and not _is_only(self._up_to_known_words(link), names):
+        if link is not None and link is not element and not _is_only(self._up_to_known_words(link), names):
             return Place.OTHERS
         if labelled_box:
             if not self._is_labelled(element):
@@ -162,7 +164,7 @@ class AuthorPlaces:
         """What `link` says, without the known words after the names it begins with: "Mara Quell Published May
         3, 2026" (:mod:`~debate_core.retrieval.joined_by`)."""
         said = link.text(spaced_blocks=True)
-        return self._column.joined_by.names_alone(said) or said
+        return _AND_THE_STAFF.sub("", self._column.joined_by.names_alone(said) or said)
 
     def is_in_the_article(self, element: Element) -> bool:
         """Whether `element` stands in the article's own column, and in no menu that stands there too."""

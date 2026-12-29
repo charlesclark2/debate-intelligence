@@ -63,7 +63,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from debate_core.domain import Citation, CitationField
@@ -72,6 +72,7 @@ from debate_core.retrieval.author_line import AuthorLine, shares_a_person
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_notes import names_in_full
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested, WithoutAccounts
+from debate_core.retrieval.joined_by import up_to_its_footnote
 from debate_core.retrieval.own_statement import Issuer
 from debate_core.retrieval.page_title import letters
 from debate_core.retrieval.person_names import (
@@ -131,7 +132,11 @@ class PrintedAuthors:
         editors: tuple[str, ...] = (),
         otherwise: tuple[str, ...] = (),
     ) -> PrintedAuthors:
-        stated = tuple(c for c in candidates.authors if c.source is not CitationFieldSource.HEURISTIC)
+        stated = tuple(
+            replace(one, value=tuple(map(up_to_its_footnote, one.value)))
+            for one in candidates.authors
+            if one.source is not CitationFieldSource.HEURISTIC
+        )
         marked = candidates.marked_beside_the_title
         unclear = candidates.may_be_marked
         return cls(line, linked, editors, otherwise, stated, marked, candidates.not_people, unclear)
@@ -170,8 +175,18 @@ class PrintedAuthors:
 
 def credit_the_author_line(citation: Citation, printed: PrintedAuthors) -> Citation:
     """`citation` with its authors set against what the page prints; see the module docstring."""
-    if citation.authors.source is CitationFieldSource.CROSSREF:
+    stated = citation.authors
+    if stated.source is CitationFieldSource.CROSSREF:
         return citation
+    if stated.value is not None and (names := tuple(map(up_to_its_footnote, stated.value))) != stated.value:
+        citation = citation.evolve(
+            authors=CitationField[tuple[str, ...]](
+                value=tuple(dict.fromkeys(names)),
+                source=stated.source,
+                verified=stated.verified,
+                raw=stated.raw,
+            )
+        )
     return _beside_an_unclear_line(_by_the_line(citation, printed), printed)
 
 
@@ -192,6 +207,8 @@ def _by_the_line(citation: Citation, printed: PrintedAuthors) -> Citation:
     ):
         return citation
     left_out = [name for name in stated.value if not _is_one_of(name, line.names)]
+    if line.before_a_role and not printed.verifies(line) and _names_another(citation, printed, line):
+        return citation.evolve(authors=_unverified(stated.value, stated))
     if citation.authors_are_organizations or len(left_out) == len(stated.value):
         return _credited_to(citation, line, printed.verifies(line))
     if not left_out:
@@ -210,6 +227,17 @@ def _by_the_line(citation: Citation, printed: PrintedAuthors) -> Citation:
     if credentials.value is not None and any(names_in_full(name, credentials.value) for name in dropped):
         credentials = CitationField[str]()
     return citation.evolve(authors=_unverified(kept, stated), author_credentials=credentials)
+
+
+def _names_another(citation: Citation, printed: PrintedAuthors, line: AuthorLine) -> bool:
+    """Whether the cite names a person, and no place on the page names anybody of `line`."""
+    named = printed.people_in(citation.authors.value or ())
+    everyone = (*named, *(name for one in printed.stated for name in one.value))
+    return (
+        not citation.authors_are_organizations
+        and any(reads_as_a_writer(natural_order(name)) for name in named)
+        and not any(_is_one_of(name, line.names) for name in everyone)
+    )
 
 
 def _from_every_place(citation: Citation, printed: PrintedAuthors) -> Citation:

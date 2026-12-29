@@ -44,12 +44,20 @@ from typing import Final
 
 from debate_core.retrieval.author_names import natural_order
 from debate_core.retrieval.author_place import AuthorPlaces
-from debate_core.retrieval.joined_by import A_DAY_AFTER_A_NAME, A_DAY_BEFORE_BY
+from debate_core.retrieval.joined_by import (
+    A_DAY_AFTER_A_NAME,
+    A_DAY_BEFORE_BY,
+    names_it_may_give,
+    words_before_a_role,
+)
 from debate_core.retrieval.json_ld import reviewed_authors
 from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.page_title import the_title_line
 from debate_core.retrieval.person_names import (
+    is_the_staff,
     name_words,
+    names_a_beat,
+    names_a_body,
     reads_as_a_person,
     reads_as_a_writer,
     same_person,
@@ -58,11 +66,13 @@ from debate_core.retrieval.person_names import (
 
 __all__ = [
     "AuthorLine",
+    "Bodies",
     "before_the_text",
     "is_a_book_review",
     "labelled_editors",
     "labelled_otherwise",
     "labels_another",
+    "people_marked",
     "people_on",
     "read_author_line",
     "says_another_wrote_it",
@@ -112,6 +122,7 @@ _GOES_ON_WITH: Final = re.compile(r"(?:,|&|and\b)", re.IGNORECASE)
 _LETTERS_AFTER_A_NAME: Final = re.compile(
     r"(?:jr|sr|ii|iii|iv|ph\.?d|m\.?d|j\.?d|esq|m\.?a|m\.?s|m\.?sc|m\.?p\.?h|r\.?n)\.?", re.IGNORECASE
 )
+_PART_OF_A_NAME: Final = ("jr", "sr", "ii", "iii", "iv")
 _CAPITALIZED: Final = re.compile(r"[^\W\d_a-z][\w.'’-]*(?:\s+[^\W\d_a-z][\w.'’-]*)+")
 """Words in a row that begin with capitals, as a second name does among other words: "with Tobin Asher"."""
 _WITH: Final = re.compile(r"^\W*(?:with|and)\s+", re.IGNORECASE)
@@ -131,7 +142,11 @@ class AuthorLine:
     may_name: tuple[tuple[str, ...], ...] = ()
     """The people of each way to read a line, when nothing shows which is meant: "BYRON QUELL"
     (`v1-e09-t87`), "By Mara QuellHarbor" (`v1-e09-t91`), "By Mara Quell in Port City" (`v1-e09-t92`). They
-    are credited by none of them."""
+    are credited by none of them. One way with nobody in it says that the line is a place's or a subject's,
+    "By Hong Kong Correspondent" (`v1-e09-t94`)."""
+    before_a_role: bool = False
+    """Whether the line is two words and a role, "By Harbor Silt Correspondent". The words may be what the
+    role is about, so they take the place of no other name (the PM's ruling, `v1-e09-t94`)."""
 
 
 def read_author_line(
@@ -153,7 +168,7 @@ def read_author_line(
         start = places.title_line
     if start is None:
         return None
-    not_people = _Bodies(bodies)
+    not_people = Bodies(bodies)
     under = before_the_text(lines, start)
     found = _first_author_line(lines, start, under, not_people, places)
     for line in under:
@@ -174,7 +189,7 @@ def _first_author_line(
     lines: Sequence[PageLine],
     start: int,
     under: Sequence[PageLine],
-    not_people: _Bodies,
+    not_people: Bodies,
     places: AuthorPlaces | None,
 ) -> AuthorLine | None:
     """The first line of `under`, the lines after the title at `start`, that names the author. One that begins
@@ -190,6 +205,8 @@ def _first_author_line(
             continue
         stated, last = found
         first = start + 1 + offset
+        printed = " ".join(one.as_printed for one in (line, *below[:last]))
+        stated = replace(stated, before_a_role=_is_two_words_and_a_role(printed, stated.names))
         if any(other.may_say for other in (line, *below[:last])):
             stated = AuthorLine(stated.text, (), may_name=_each_reading(line, below, stated, not_people))
         elif last == 0 and line.quoted != line.text:
@@ -210,8 +227,17 @@ def _first_author_line(
         doubt = _doubt(stated, under, own, not_people)
         if after_a_day is not None and not _are_all_on(after_a_day.names, stated.names):
             doubt = doubt or "a line with its day says By"
-        return AuthorLine(stated.text, stated.names, "a second line says By" if a_bodys else doubt)
+        return replace(stated, doubt="a second line says By" if a_bodys else doubt)
     return after_a_day or a_bodys
+
+
+def _is_two_words_and_a_role(printed: str, names: Sequence[str]) -> bool:
+    """Whether a line that the page has as `printed` says no more of who wrote the article than the two words
+    of `names` and a role right after them."""
+    if len(names) != 1:
+        return False
+    before, name, after = printed.partition(names[0])
+    return bool(name) and not states_an_office(before) and words_before_a_role(name + after) == name
 
 
 def _are_all_on(names: Iterable[str], line: Iterable[str]) -> bool:
@@ -219,7 +245,7 @@ def _are_all_on(names: Iterable[str], line: Iterable[str]) -> bool:
 
 
 def _each_reading(
-    line: PageLine, below: Sequence[PageLine], stated: AuthorLine, not_people: _Bodies
+    line: PageLine, below: Sequence[PageLine], stated: AuthorLine, not_people: Bodies
 ) -> tuple[tuple[str, ...], ...]:
     """Whom an unclear `line` names with the shortest names it may give, with the longest, and as `stated`;
     nobody when it is a body's own name ("By Harbor Fisheries Council")."""
@@ -229,7 +255,7 @@ def _each_reading(
     for way in (0, -1):
         said = [one.may_say[way] if one.may_say else one.text for one in (line, *below)]
         if (read := _line_on(said[0], said[1:], not_people)) is not None:
-            found.append(read[0].names)
+            found += read[0].may_name or (read[0].names,)
     return (*found, stated.names)
 
 
@@ -259,7 +285,7 @@ def says_another_wrote_it(text: str) -> bool:
     return _ANOTHER_WROTE_IT.search(text) is not None
 
 
-class _Bodies:
+class Bodies:
     """Names on a page that are nobody's: the site's, and those the metadata gives an organization."""
 
     def __init__(self, names: Iterable[str]) -> None:
@@ -274,12 +300,12 @@ class _Bodies:
         return bool(stated) and any(name == stated or name.startswith(f"{stated} ") for name in self._names)
 
 
-def _names_only_a_body(text: str, not_people: _Bodies) -> bool:
+def _names_only_a_body(text: str, not_people: Bodies) -> bool:
     match = _BY.fullmatch(text)
     return match is not None and match["rest"].strip() in not_people
 
 
-def _line_on(text: str, rest: Sequence[str], not_people: _Bodies) -> tuple[AuthorLine, int] | None:
+def _line_on(text: str, rest: Sequence[str], not_people: Bodies) -> tuple[AuthorLine, int] | None:
     """The author line `text` opens, and how many of the lines after it (`rest`) it goes on for."""
     if (byline := _BY.fullmatch(text) or _BY_AFTER_A_DAY.fullmatch(text)) is not None:
         return _line(byline, *_listed(byline["rest"], rest, many=False), not_people)
@@ -292,12 +318,12 @@ def _line_on(text: str, rest: Sequence[str], not_people: _Bodies) -> tuple[Autho
     return None
 
 
-def _line(opening: re.Match[str], listed: str, last: int, not_people: _Bodies) -> tuple[AuthorLine, int]:
+def _line(opening: re.Match[str], listed: str, last: int, not_people: Bodies) -> tuple[AuthorLine, int]:
     names = people_on(listed, not_people, a_byline=True)
     text = f"{opening.string[: opening.start('rest')].strip()} {listed}".strip()
     if any(name in not_people for name in names):
         return AuthorLine(text, ()), last
-    may_name = () if names or listed in not_people else _may_name(listed)
+    may_name = () if names or listed in not_people else _may_name(listed) or names_it_may_give(listed)
     return AuthorLine(text, names, may_name=may_name), last
 
 
@@ -319,7 +345,7 @@ def _may_name(listed: str) -> tuple[tuple[str, ...], ...]:
     return ()
 
 
-def _doubt(line: AuthorLine, under: Sequence[PageLine], own: range, not_people: _Bodies) -> str | None:
+def _doubt(line: AuthorLine, under: Sequence[PageLine], own: range, not_people: Bodies) -> str | None:
     """What stands between the title and the text that speaks against `line`, on the lines `own` of
     `under`."""
 
@@ -365,7 +391,7 @@ def _listed(stated: str, below: Sequence[str], *, many: bool) -> tuple[str, int]
     return re.sub(r"(?:\s*,)+\s*", ", ", ", ".join(listed)).strip(), len(below) - len(waiting)
 
 
-def people_on(listed: str, not_people: _Bodies | None = None, *, a_byline: bool = False) -> tuple[str, ...]:
+def people_on(listed: str, not_people: Bodies | None = None, *, a_byline: bool = False) -> tuple[str, ...]:
     """The people a list names; nobody when one of its names is no person's, or when a name stands after a
     role, where it may be a place. Letters after a name are no name: "Mara Quell, PhD, and Tobin Asher". In
     `a_byline` "Mara Dean" is a name, first on the list or after an "and"."""
@@ -375,7 +401,8 @@ def people_on(listed: str, not_people: _Bodies | None = None, *, a_byline: bool 
         if ";" in names
         else _BETWEEN_NAMES.split(names)
     )
-    after_an_and = [True, *(_AND.search(one) is not None for one in _BETWEEN_NAMES.findall(names))]
+    separators = ["and", *_BETWEEN_NAMES.findall(names)]
+    after_an_and = [_AND.search(one) is not None for one in separators]
     people: list[str] = []
     described = False
     for index, item in enumerate(stated.rstrip(_FOOTNOTE_MARKS) for stated in items):
@@ -388,11 +415,50 @@ def people_on(listed: str, not_people: _Bodies | None = None, *, a_byline: bool 
             if described:
                 return ()
             people.append(item)
-        elif people and (described or an_outlet or states_an_office(item)):
+        elif people and (
+            described or an_outlet or states_an_office(item) or _is_nobodys(item, separators[index])
+        ):
             described = True
         else:
             return ()
     return tuple(dict.fromkeys(people))[:_NAMES_READ]
+
+
+def people_marked(text: str, not_people: Bodies, *, as_one_name: bool = False) -> tuple[str, ...]:
+    """The people an element marked as an author's lists: its first name, and each full name behind a comma or
+    an "and" up to the first entry that is none ("Mara Quell, Tobin Asher, Harbor Institute"); nobody when it
+    begins with no full name, or lists nothing.
+
+    An element may give one name whole (`as_one_name`), and some sites write the outlet into it: "Mara Quell,
+    Harbor Times". One that the page does not name as its own stays there, and nobody is listed."""
+    names = _AFTER_THE_NAMES.split(text, maxsplit=1)[0].strip()
+    if ";" in names:
+        people = tuple(natural_order(name.strip()) for name in names.split(";") if name.strip())
+        return people if len(people) > 1 and all(map(reads_as_a_person, people)) else ()
+    first, *others = (item.strip().rstrip(_FOOTNOTE_MARKS) for item in _BETWEEN_NAMES.split(names))
+    if not others or not reads_as_a_writer(first) or others[0].strip(".").casefold() in _PART_OF_A_NAME:
+        return ()
+    found = [first]
+    for separator, item in zip(_BETWEEN_NAMES.findall(names), others, strict=True):
+        if _LETTERS_AFTER_A_NAME.fullmatch(item):
+            continue
+        reads_as_one = reads_as_a_writer if _AND.search(separator) is not None else reads_as_a_person
+        if not_people.hold(item) or not reads_as_one(item):
+            known = (
+                not_people.hold(item) or is_the_staff(item) or states_an_office(item) or names_a_beat(item)
+            )
+            if as_one_name and len(found) == 1 and not known:
+                return ()
+            break
+        found.append(item)
+    return tuple(dict.fromkeys(found))[:_NAMES_READ]
+
+
+def _is_nobodys(item: str, separator: str) -> bool:
+    """Whether an entry after a name is the staff ("and Staff", "and Harbor News Staff"), or a body or a place
+    behind a comma, where the name's outlet stands: "Mara Quell, Associated Press"."""
+    behind_a_comma = _AND.search(separator) is None
+    return is_the_staff(item) or (behind_a_comma and (names_a_body(item) or names_a_beat(item)))
 
 
 def _without_the(body: str) -> str:

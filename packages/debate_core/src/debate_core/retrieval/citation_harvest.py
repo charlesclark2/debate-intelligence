@@ -119,7 +119,13 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.retrieval.account_names import SpelledOut, account_in, bare_body, opening_name
-from debate_core.retrieval.author_line import labels_another, people_on, read_author_line
+from debate_core.retrieval.author_line import (
+    Bodies,
+    labels_another,
+    people_marked,
+    people_on,
+    read_author_line,
+)
 from debate_core.retrieval.author_names import (
     is_link_text,
     is_one_full_name,
@@ -133,6 +139,7 @@ from debate_core.retrieval.content_sniffing import sniff_content_type
 from debate_core.retrieval.day_label import PageNames
 from debate_core.retrieval.entry_revision import read_revision
 from debate_core.retrieval.identifiers import detect_identifiers
+from debate_core.retrieval.joined_by import up_to_its_footnote
 from debate_core.retrieval.json_ld import (
     json_ld_nodes,
     json_ld_people,
@@ -862,12 +869,12 @@ class _Page:
         kinds = (
             (NamedElement(e, self.byline_names(e)) for e in self._elements if e.tokens & _BYLINE_TOKENS),
             (
-                NamedElement(e, _distinct_names([self._name_alone(e.text())]))
+                NamedElement(e, self._names_marked(e.text()))
                 for e in self._elements
                 if e.tag == "a" and "author" in e.get("rel").lower().split()
             ),
             (
-                NamedElement(e, _distinct_names([self._name_alone(_itemprop_name(e))]))
+                NamedElement(e, self._names_marked(_itemprop_name(e)))
                 for e in self._elements
                 if e.get("itemprop") == "author"
             ),
@@ -876,13 +883,27 @@ class _Page:
 
     def byline_names(self, byline: Element) -> tuple[str, ...]:
         """The names an element classed as a byline holds; nobody when they may run into the next words."""
-        parts = [e for e in byline.iter() if e.get("itemprop") == "name"] or [
-            e for e in byline.iter() if e.tag == "a"
-        ]
-        if parts:
-            return _distinct_names(self._name_alone(part.text()) for part in parts)
-        text = _BY.sub("", self._name_alone(byline.text(leaving_out=frozenset({"time"}))))
-        return _distinct_names(_NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0]))
+        if parts := _name_parts(byline):
+            return _distinct_names(name for part in parts for name in self._names_marked(part.text()))
+        said = byline.text(leaving_out=frozenset({"time"}))
+        text = _BY.sub("", self._name_alone(said))
+        names = _distinct_names(people_marked(text, self._bodies) or _up_to_a_comma(text))
+        return _with_its_footnote(names, _up_to_a_comma(_BY.sub("", said))[0])
+
+    def _names_marked(self, text: str) -> tuple[str, ...]:
+        """The names of `text`, which an element marked as an author's gives as one: each person it lists,
+        else the whole."""
+        alone = _BY.sub("", self._name_alone(text))
+        names = _distinct_names(people_marked(alone, self._bodies, as_one_name=True) or [alone])
+        return _with_its_footnote(names, _BY.sub("", text))
+
+    @cached_property
+    def _bodies(self) -> Bodies:
+        """The page's site, publication and publisher, and the organizations it types as its author."""
+        read = (self.json_ld(), self.meta_tags(), self.opengraph())
+        organizations = (name for one in read[0].organization_authors for name in one.value)
+        publications = (stated.value for one in read for stated in one.publication)
+        return Bodies([*publications, *self.meta.get("application-name", []), *organizations])
 
     def _name_alone(self, text: str) -> str:
         """`text`, an element marked as an author's, up to the words after its names; nothing when they may go
@@ -899,10 +920,11 @@ class _Page:
             if not (element.tokens & _BYLINE_TOKENS or by_its_mark or element.get("itemprop") == "author"):
                 continue
             text = element.text(leaving_out=frozenset({"time"}))
-            if not (ways := joined_by.may_be_marked(text)):
-                continue
+            ways = joined_by.may_be_marked(text)
             readings = tuple(people_on(_BY.sub("", said), a_byline=True) for said in ways)
-            if self.places.of(element, readings[0]) is Place.OWN:
+            if not (readings := readings or joined_by.may_name(text)):
+                continue
+            if self.places.of(element, readings[0] if ways else (text,)) is Place.OWN:
                 found.append(readings)
         return tuple(found)
 
@@ -1326,6 +1348,24 @@ def _as_name(value: str) -> str | None:
 
 def _distinct_names(values: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(name for value in values if (name := _as_name(value))))
+
+
+def _name_parts(byline: Element) -> list[Element]:
+    """The parts of an element classed as a byline that each hold a name; none when its text holds them."""
+    named = [e for e in byline.iter() if e.get("itemprop") == "name"]
+    return named or [e for e in byline.iter() if e.tag == "a"]
+
+
+def _with_its_footnote(names: tuple[str, ...], said: str) -> tuple[str, ...]:
+    """`names` as the page has them, `said`, when they are one name and what runs into its footnote's mark:
+    "Mara Quell*Affiliation". The cite's name ends at the mark
+    (:mod:`~debate_core.application.credited_authors`)."""
+    said = " ".join(said.split())
+    return (said,) if len(names) == 1 and names[0] != said and up_to_its_footnote(said) == names[0] else names
+
+
+def _up_to_a_comma(text: str) -> list[str]:
+    return _NAME_SEPARATOR.split(_BYLINE_END.split(text, maxsplit=1)[0])
 
 
 def _itemprop_name(element: Element) -> str:

@@ -625,7 +625,7 @@ def test_the_metadata_is_kept_only_beside_two_words_and_a_role(
         pytest.param("Senior Reporter Mara Lee Quell", ("Mara Lee Quell",), id="a role, three words"),
         pytest.param("Professor Emerita Mara Quell", QUELL, id="a role with its rank after it"),
         pytest.param("Editor-in-Chief Mara Quell", QUELL, id="a role with an in"),
-        pytest.param("Reporter Mara Quell, Harbor Institute", QUELL, id="a role, and an outlet behind"),
+        pytest.param("Reporter Mara Quell, Lecturer", QUELL, id="a role on each side"),
         pytest.param("Harbor News Reporter Mara Quell", QUELL, id="a role with the site"),
         pytest.param("Hong Kong Correspondent Mara Quell", QUELL, id="a role with its place"),
         pytest.param("Staff Writers Mara Quell and Tobin Asher", BOTH, id="a role for two"),
@@ -638,14 +638,12 @@ def test_the_metadata_is_kept_only_beside_two_words_and_a_role(
         pytest.param("Mara Quell, Tobin Asher, Harbor News", BOTH, id="the site behind"),
         pytest.param("Mara Quell, PhD, Tobin Asher, MD", BOTH, id="letters after each"),
         pytest.param("Mara Quell, Staff Writer", QUELL, id="a role behind"),
-        pytest.param("Mara Quell, Associated Press", QUELL, id="an agency behind"),
         # Staff is nobody.
         pytest.param("Mara Quell and Staff", QUELL, id="and Staff"),
         pytest.param("Mara Quell, Tobin Asher and Harbor News Staff", BOTH, id="and the site's staff"),
         # A footnote's star.
         pytest.param("Mara J. Quell*Affiliation", ("Mara J. Quell",), id="a star, a word"),
         pytest.param("Mara Quell* Affiliation", QUELL, id="a star, a space, a word"),
-        pytest.param("Mara Quell*Affiliation: Lecturer, Port Marsh", QUELL, id="a star, a place behind"),
         pytest.param("Mara Quell*, Tobin Asher†", BOTH, id="a mark each"),
         pytest.param("Mara Quell*Affiliation, Tobin Asher†Institute", BOTH, id="a mark and a word each"),
     ],
@@ -660,9 +658,8 @@ def test_only_the_names_of_a_byline_are_credited(said: str, names: tuple[str, ..
     ("said", "name"),
     [
         pytest.param("Editor Dean Quell", "Dean Quell", id="a role that is a first name"),
-        pytest.param("Judge Mara Quell", "Mara Quell", id="a title"),
         pytest.param("District Judge Mara Quell", "Mara Quell", id="a title of two words"),
-        pytest.param("Ambassador Mara Quell", "Mara Quell", id="an office"),
+        pytest.param("Dean Mara Quell", "Mara Quell", id="an office"),
         pytest.param("Professor of Law Mara Quell", "Mara Quell", id="a role that goes on"),
         pytest.param("Mara Quell*Tobin Asher", "Mara Quell", id="a star, another name"),
     ],
@@ -673,6 +670,30 @@ def test_words_before_a_name_that_read_two_ways_credit_nobody(said: str, name: s
         assert credited(page(under)) == NOBODY
         assert credited(page(under, head=PIKE)) == KEPT
         assert credited(page(under, head=tag("author", name))) == ((name,), VERIFIED)
+
+
+@pytest.mark.parametrize("name", ["Judge Mara Quell", "Ambassador Mara Quell"])
+def test_a_title_stays_with_the_full_name_after_it(name: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        assert credited(page(wrap.format(name))) == ((name,), VERIFIED)
+        assert credited(page(wrap.format(name), head=PIKE))[1] is MARKED
+        assert credited(page(wrap.format(name), head=tag("author", "Mara Quell")))[1] is VERIFIED
+
+
+@pytest.mark.parametrize("outlet", ["Port City", "Hong Kong", "Harbor Institute", SITE])
+def test_a_place_or_the_site_behind_a_comma_is_no_writer(outlet: str) -> None:
+    for wrap in A_LINE_AND_MARKS:
+        assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == (QUELL, VERIFIED)
+
+
+def test_another_outlet_behind_a_comma_is_no_writer_of_its_own() -> None:
+    outlet = "Associated Press"
+    for wrap in A_LINE_AND_MARKS[:2]:
+        assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == (QUELL, VERIFIED)
+    # Where an element gives one name whole, it stays in the name: without it a recorded request changes.
+    for wrap in A_LINE_AND_MARKS[2:]:
+        assert credited(page(wrap.format(f"Mara Quell, {outlet}"))) == ((f"Mara Quell, {outlet}",), VERIFIED)
+        assert credited(page(wrap.format(f"Mara Quell, Tobin Asher, {outlet}"))) == (BOTH, VERIFIED)
 
 
 def test_what_the_cite_quotes_keeps_the_role_before_the_name() -> None:

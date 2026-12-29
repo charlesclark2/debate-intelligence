@@ -64,6 +64,8 @@ No record has a field the sentence, the link, a title or a word of the card coul
 * `one-students-cuts-listed` (`v1-e42-t28`): a coach opened a page of one student's cuts. It names that
   student's account by its opaque id, and no cut.
 * `student-cut-viewed`: a coach opened one student's cut. It names the job by its id, and not whose it is.
+* `cut-spending-viewed` (`v1-e42-t29`): a coach opened the month's spending, with each student's cuts and
+  dollars. It holds the coach's subject, and no figure and no other account.
 
 Each is written before the page goes out, and one that cannot be written stops the page. None can be built for
 anyone but a coach.
@@ -162,6 +164,7 @@ class AuditAction(StrEnum):
     STUDENT_CUTS_LISTED = "student-cuts-listed"
     STUDENT_CUT_VIEWED = "student-cut-viewed"
     ONE_STUDENTS_CUTS_LISTED = "one-students-cuts-listed"
+    CUT_SPENDING_VIEWED = "cut-spending-viewed"
 
 
 _ONE_CARD: Final = frozenset({AuditAction.CARD_VIEWED, AuditAction.CARD_COPIED})
@@ -178,6 +181,7 @@ _COACHS_VIEWS: Final = frozenset(
         AuditAction.STUDENT_CUTS_LISTED,
         AuditAction.ONE_STUDENTS_CUTS_LISTED,
         AuditAction.STUDENT_CUT_VIEWED,
+        AuditAction.CUT_SPENDING_VIEWED,
     }
 )
 _JOB_ID: Final = re.compile(CUT_JOB_ID_PATTERN)

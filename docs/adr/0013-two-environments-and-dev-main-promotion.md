@@ -40,6 +40,16 @@ The `stage` environment in §4 (and the per-environment AWS footprint implied by
 **superseded**: dev is the pre-production validation environment. The proposal text is not
 edited; this ADR records the change.
 
+*Amended 2026-12-29 (`v1-e42-t29`, the PM's ruling of that day).* **Prod reads one thing in dev:** what the team's web cuts
+cost in dev this month, for the coach's page of spending. The tub's function in prod may call `dynamodb:GetItem` on
+`debate-dev-tub-cut`, for the partition key `SPEND#TEAM` and no other. Prod can't write there, query it or use its index. Dev
+is given nothing on prod's table, and dev's page shows dev only.
+
+The permission is wider than the use. DynamoDB can't limit a read by sort key, and that partition also holds the team's days,
+which name accounts by an opaque id. So the permission lets prod read those too. The PM accepted this because the page asks for
+the month's item only, which holds no account, and a test shows that it asks for nothing else in dev. The page waits two
+seconds at most and doesn't try again. When dev doesn't answer, it says so and shows prod.
+
 The branch rules, merge methods, environment table, GitHub rulesets and release tagging are
 not restated here; see
 [docs/process/branching-and-environments.md](../process/branching-and-environments.md).

@@ -267,8 +267,15 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         assert cutting.jobs.create(named, caps=ROOMY_CAPS) == CutCreation()
         look("/coach/cuts")
         assert page.locator(".debaters tbody tr").count() == 2
-        # From the landing page down to the cut and back up, by keyboard alone (v1-e42-t28).
+        # From the landing page to a page and back up, by keyboard alone (v1-e42-t28, v1-e42-t29).
         look("/coach")
+        for path in ("/coach/spending", "/coach"):
+            pilot.tab_to(f'main a[href="{path}"]')
+            page.keyboard.press("Enter")
+            page.wait_for_url(pilot.origin + path)
+            pilot.check_page()
+            if path != "/coach":
+                assert page.locator(".debaters tbody tr").count() == 2
         theirs = f"/coach/debaters/{cutting.jobs.jobs[job_id].owner}"
         for path in ("/coach/cuts", theirs, f"/coach/cuts/{job_id}", theirs, "/coach/cuts", "/coach"):
             pilot.tab_to(f'main a[href="{path}"]')

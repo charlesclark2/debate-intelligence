@@ -30,6 +30,7 @@ from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobE
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, CutCaps
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
+from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.errors import StoreUnavailable
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
@@ -95,9 +96,11 @@ class OpenCutting:
     caps: CutCaps = WEB_CUT_CAPS["prod"]
     document: bytes = WORD_FILE
     """The Word file the worker writes with a card."""
+    environment: str = "prod"
+    """Whose page of spending the coach has. Prod's reads `dev` too."""
 
     def __post_init__(self) -> None:
-        self.jobs = InMemoryCutJobStore()
+        self.jobs, self.dev = InMemoryCutJobStore(), InMemoryCutJobStore()
         self.jobs.on = True
         self.results = InMemoryCutResultStore()
         self.starter = RecordingCutWorkerStarter()
@@ -113,7 +116,16 @@ class OpenCutting:
         students = StudentCuts(
             jobs=self.jobs, results=self.results, audit=self.world.audit, clock=self.world.clock
         )
-        cutting = Cutting(jobs=service, may_cut=may_cut, students=students, choices=self._choices)
+        spending = TeamSpending(
+            jobs=self.jobs,
+            audit=self.world.audit,
+            clock=self.world.clock,
+            environment=self.environment,
+            dev=self.dev,
+        )
+        cutting = Cutting(
+            jobs=service, may_cut=may_cut, students=students, spending=spending, choices=self._choices
+        )
         self.world.services = replace(self.world.services, cutting=cutting)
         self.world.app = create_app(self.world.services)
         self.world.browser = self.world.new_browser()
@@ -241,7 +253,12 @@ RESOURCES: Final = {
     "TUB_CUT_RESULT_BUCKET": "debate-test-tub-cut-results",
     "TUB_CUT_WORKER_FUNCTION": "debate-test-tub-cut-worker",
 }
-CUT_CLIENTS: Final = ("build_dynamodb_client", "build_result_bucket_client", "build_lambda_client")
+CUT_CLIENTS: Final = (
+    "build_dynamodb_client",
+    "build_team_months_client",
+    "build_result_bucket_client",
+    "build_lambda_client",
+)
 
 
 @pytest.fixture
@@ -311,6 +328,21 @@ def test_a_web_cut_needs_all_three_settings_and_one_missing_stops_nothing_else(
     assert [record.getMessage() for record in caplog.records if record.name.startswith("debate_api")] == (
         [] if unset is None else [f"web cutting stays closed: {unset} not set"]
     )
+
+
+@pytest.mark.parametrize("name", [None, "debate-dev-tub-cut"], ids=["before-its-apply", "after-it"])
+def test_prods_spending_page_reads_devs_cut_jobs_only_once_it_is_told_their_table(
+    deployed: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch, name: str | None
+) -> None:
+    """`v1-e42-t29`. Without the name prod's cutting is open as it was, and no client is made for dev."""
+    made: list[str] = []
+    monkeypatch.setattr(container, "DynamoDbTeamMonths", lambda _client, table: made.append(table))
+    given = {} if name is None else {"TUB_CUT_DEV_TABLE": name}
+
+    services = deployed(**{**RESOURCES, "TUB_ENVIRONMENT": "prod", **given})
+
+    assert services.cutting is not None
+    assert made == ([] if name is None else [name])
 
 
 def test_the_cut_form_follows_the_files_the_image_was_built_with(

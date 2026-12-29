@@ -1138,6 +1138,39 @@ run "prod_protects_its_pool_and_is_not_marked_noindex" {
     ]))
     error_message = "Prod's function reads prod's evidence bucket and prod's finished cuts, and no other."
   }
+
+  assert {
+    # v1-e42-t29, the PM's ruling of 2026-12-29: one read of dev, for prod's page of spending. Dev's own
+    # role is held to its whole table above, so nothing in dev may read prod.
+    condition = [
+      for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
+      statement if strcontains(jsonencode(statement), "debate-dev-tub-cut")
+      ] == [
+      {
+        Sid      = "ReadDevsTeamTotalsOnly"
+        Effect   = "Allow"
+        Action   = "dynamodb:GetItem"
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["SPEND#TEAM"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+    ]
+    error_message = "Prod's function may read items of the partition SPEND#TEAM in dev's cut table, and nothing else in dev: no write, no query, no index and no other key."
+  }
+
+  assert {
+    condition = {
+      for name, value in aws_lambda_function.pilot.environment[0].variables : name => value if startswith(name, "TUB_CUT_")
+      } == {
+      TUB_CUT_TABLE           = "debate-prod-tub-cut"
+      TUB_CUT_RESULT_BUCKET   = "debate-prod-tub-cuts-a7508de8"
+      TUB_CUT_WORKER_FUNCTION = "debate-prod-tub-cut"
+      TUB_CUT_DEV_TABLE       = "debate-dev-tub-cut"
+    }
+    error_message = "Prod's function is told dev's cut table by name too, for the one read above."
+  }
 }
 
 run "prod_is_refused_devs_cut_worker" {

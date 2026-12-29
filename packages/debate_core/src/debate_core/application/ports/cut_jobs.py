@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
+from debate_core.application.budget import CalendarMonth
 from debate_core.application.cite_answers import CiteAnswers
 from debate_core.application.cut_jobs.record import CutJob, CutJobEnd, CutStage
 from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, Tally
@@ -21,6 +22,7 @@ from debate_core.application.errors import StoreError
 
 __all__ = [
     "AccountCutRemover",
+    "CardsCounted",
     "CoachCutJobs",
     "CoachCutResults",
     "CoachCutSwitch",
@@ -32,8 +34,10 @@ __all__ = [
     "CutSwitch",
     "CutWorkerNotStarted",
     "CutWorkerStarter",
+    "SpendingCutJobs",
     "StudentCutJobs",
     "StudentCutResults",
+    "TeamMonthReader",
 ]
 
 
@@ -53,6 +57,15 @@ class CutCreation:
     running_job: str | None = None
     """Of `ALREADY_RUNNING`, the job that holds the account's place. None when no job does and the
     account is being kept from cutting (`v1-e42-t09`'s removal)."""
+
+
+@dataclass(frozen=True, slots=True)
+class CardsCounted:
+    """How many cards were cut on the site that their owners can save, and since when (`v1-e42-t29`)."""
+
+    cards: int
+    since: date
+    """The day, in Chicago, that the first card counted was finished on. That card wrote it."""
 
 
 class CutSwitch(Protocol):
@@ -118,7 +131,10 @@ class CutJobStore(CutSwitch, Protocol):
 
     def finish(self, job: CutJob, *, claim_id: str, end: CutJobEnd) -> bool:
         """End the running job and settle its reservation, in one step, if `claim_id` still holds it;
-        False when it does not, and then nothing is written."""
+        False when it does not, and then nothing is written.
+
+        One that ends with a card its owner can save adds one to the site's count of cards in that same step.
+        """
         ...
 
     def fail_unstarted(self, job: CutJob, *, end: CutJobEnd) -> bool:
@@ -232,6 +248,22 @@ class CoachCutJobs(Protocol):
 
     def read(self, job_id: str) -> CutJob | None:
         """The job as written, expired or not."""
+        ...
+
+
+class TeamMonthReader(Protocol):
+    """Reads the team's month and nothing else: all that prod's page may ask of dev (`v1-e42-t29`)."""
+
+    def team_month(self, month: CalendarMonth) -> Tally:
+        """The team's month; an empty tally when nobody asked for a cut in it."""
+        ...
+
+
+class SpendingCutJobs(CoachCutJobs, TeamMonthReader, Protocol):
+    """The job table as the coach's page of spending reads it (`v1-e42-t29`). It only reads."""
+
+    def cards_counted(self) -> CardsCounted | None:
+        """The site's count of cards; None before the first one."""
         ...
 
 

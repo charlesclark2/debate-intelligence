@@ -60,6 +60,7 @@ from debate_core.application.caselist.camp_metadata import load_camp_aliases
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
+from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.evidence_search import EvidenceSearchService
 from debate_core.application.ports.persistence import SnapshotStore
 from debate_core.application.ports.tub import AuditSink
@@ -81,11 +82,13 @@ from debate_core.integrations.cognito import (
 )
 from debate_core.integrations.cut_jobs import (
     DynamoDbCutJobStore,
+    DynamoDbTeamMonths,
     LambdaCutWorkerStarter,
     S3CutResultStore,
     build_dynamodb_client,
     build_lambda_client,
     build_result_bucket_client,
+    build_team_months_client,
 )
 from debate_core.integrations.cut_jobs.choice_files import CutChoiceFiles
 from debate_core.integrations.docx_file_writer.base_template import load_base_template
@@ -264,7 +267,13 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
         choices=choices,
     )
     students = StudentCuts(jobs=jobs, results=results, audit=audit, clock=_now)
-    return Cutting(jobs=service, may_cut=may_cut, students=students, choices=choices)
+    dev = None
+    if configuration.cut_dev_table is not None:
+        dev = DynamoDbTeamMonths(build_team_months_client(region=region), table=configuration.cut_dev_table)
+    spending = TeamSpending(
+        jobs=jobs, audit=audit, clock=_now, environment=configuration.environment, dev=dev
+    )
+    return Cutting(jobs=service, may_cut=may_cut, students=students, spending=spending, choices=choices)
 
 
 def _open_index(path: Path, index_id: str) -> SqliteSearchIndexReader:

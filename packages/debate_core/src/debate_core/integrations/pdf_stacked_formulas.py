@@ -37,7 +37,7 @@ _OFF_THE_MIDDLE: Final = 0.35
 class _Piece:
     """Runs of one line and one size, side by side."""
 
-    start: int
+    text_at: int
     text: str
     x: float
     y: float
@@ -60,10 +60,10 @@ def stacked_formula_marks(
         return []
     pieces = _pieces(runs)
     found = {
-        top.start: DocumentMark(
+        top.text_at: DocumentMark(
             page,
-            top.start,
-            top.start + len(top.text),
+            top.text_at,
+            top.text_at + len(top.text),
             Mark(MarkKind.FORMULA, None, (), len(top.text) + len(bottom.text)),
         )
         for bar in bars
@@ -84,7 +84,7 @@ def _pieces(runs: Sequence[TextRun]) -> list[_Piece]:
         if text and run.is_upright and run.size > 0:
             last = pieces[-1] if line_goes_on else None
             if last is not None and abs(last.y - run.above) < 0.05 and abs(last.size - run.size) < 0.05:
-                last.text += " " * (start - last.start - len(last.text)) + text
+                last.text += " " * (start - last.text_at - len(last.text)) + text
             else:
                 pieces.append(_Piece(start, text, run.x, run.above, run.size))
             line_goes_on = True
@@ -95,18 +95,18 @@ def _pieces(runs: Sequence[TextRun]) -> list[_Piece]:
 
 def _parts(bar: DrawnBar, pieces: Sequence[_Piece]) -> tuple[_Piece, _Piece] | None:
     """What is over and under a bar that is a fraction's; None for any other."""
-    if bar.stop - bar.start > _WIDEST:
+    if bar.right - bar.left > _WIDEST:
         return None
-    within = [piece for piece in pieces if bar.start - 3 <= piece.x < bar.stop]
+    within = [piece for piece in pieces if bar.left - 3 <= piece.x < bar.right]
     over = [piece for piece in within if 0 < piece.y - bar.y < piece.size]
     under = [piece for piece in within if 0.4 * piece.size < bar.y - piece.y < 1.5 * piece.size]
     if not over or not under or not any(_is_beside(bar, piece) for piece in pieces):
         return None
-    middle = (bar.start + bar.stop) / 2
+    middle = (bar.left + bar.right) / 2
     top = min(over, key=lambda piece: abs(piece.middle - middle))
     bottom = min(under, key=lambda piece: abs(piece.middle - middle))
     size = max(top.size, bottom.size)
-    spare = bar.stop - bar.start - max(piece.end - piece.x for piece in (*over, *under))
+    spare = bar.right - bar.left - max(piece.end - piece.x for piece in (*over, *under))
     is_centered = max(abs(top.middle - middle), abs(bottom.middle - middle)) <= _OFF_THE_MIDDLE * size
     return (top, bottom) if is_centered and _LEAST_SPARE * size <= spare <= _MOST_SPARE * size else None
 
@@ -114,5 +114,5 @@ def _parts(bar: DrawnBar, pieces: Sequence[_Piece]) -> tuple[_Piece, _Piece] | N
 def _is_beside(bar: DrawnBar, piece: _Piece) -> bool:
     at_its_height = -0.1 * piece.size < bar.y - piece.y < 0.6 * piece.size
     return at_its_height and (
-        0 <= piece.x - bar.stop < piece.size or -piece.size <= bar.start - piece.end < 2 * piece.size
+        0 <= piece.x - bar.right < piece.size or -piece.size <= bar.left - piece.end < 2 * piece.size
     )

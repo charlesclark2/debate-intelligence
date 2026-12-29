@@ -60,8 +60,8 @@ class TextRun:
 class DrawnBar:
     """A thin level line on a page."""
 
-    start: float
-    stop: float
+    left: float
+    right: float
     y: float
 
 

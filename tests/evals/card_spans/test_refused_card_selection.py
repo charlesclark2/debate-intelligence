@@ -26,6 +26,7 @@ from tests.evals.card_spans.invented_corpus import (
     InventedWorld,
     build_invented_world,
 )
+from tests.evals.card_spans.metrics import snapshots
 
 from debate_core.evidence import far_passages
 from debate_core.integrations.models.model_mode import ModelMode
@@ -221,7 +222,10 @@ def test_a_figure_the_report_holds_and_the_replay_does_not_reproduce_is_a_differ
 
 
 def test_an_older_report_is_scored_again_into_a_folder_outside_every_checkout(
-    refused: InventedWorld, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    refused: InventedWorld,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     expected = _replayed(refused)
     older = refused.reports / f"{STEM}.json"
@@ -236,14 +240,15 @@ def test_an_older_report_is_scored_again_into_a_folder_outside_every_checkout(
     assert older.read_bytes() == committed
 
     capsys.readouterr()
-    inside = REPO_ROOT / "tests" / "evals" / "baselines" / "card_spans"
-    assert harness.main(refused.cli_arguments(*again, str(inside))) == 2
-    assert "is inside a checkout" in capsys.readouterr().err
     assert harness.main(refused.cli_arguments("--score-again-into", str(into))) == 2
     assert "--score-again-into needs --as-recorded" in capsys.readouterr().err
 
-    _rewrite(older, lambda report: {**report, "unsupported_text_rate": 0.5})
     (into / older.name).unlink()
+    with monkeypatch.context() as patched:
+        patched.setattr(snapshots, "_checkouts", lambda repository: [repository.resolve(), into.resolve()])
+        assert harness.main(refused.cli_arguments(*again, str(into))) == 2
+    assert f"the scored-again report folder {into.resolve()} is inside a checkout" in capsys.readouterr().err
+    _rewrite(older, lambda report: {**report, "unsupported_text_rate": 0.5})
     assert harness.main(refused.cli_arguments(*again, str(into))) == 2
     assert not (into / older.name).exists()
 

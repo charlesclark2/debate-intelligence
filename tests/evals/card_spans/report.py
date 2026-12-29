@@ -497,11 +497,11 @@ def scores_selection_before_markup(report: Mapping[str, Any]) -> bool:
 def reproduces(recorded: Mapping[str, Any], replay: Mapping[str, Any]) -> bool:
     """Whether `replay` measures what `recorded` does, figure for figure.
 
-    A recorded report that holds the selection before markup in no row was made before it was scored, so the
-    replay's is left out. One that holds it in any row is compared on it like on every other figure.
+    A recorded report without the selection before markup was made before it was scored, so the replay's is
+    left out. One that has it, in every row or in some, is held to it like to every other figure.
     """
     measured = measurements(replay)
-    if not any(SELECTION_BEFORE_MARKUP in row for row in recorded["cards"]):
+    if not scores_selection_before_markup(recorded):
         measured = _without_selection_before_markup(measured)
     return measurements(recorded) == measured
 

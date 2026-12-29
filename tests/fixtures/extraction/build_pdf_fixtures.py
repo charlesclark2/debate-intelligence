@@ -398,7 +398,8 @@ def _drawn(line: Drawn) -> bytes:
         return b"%s %s m %s %s l S" % (_number(line.x), _number(line.y), ends, _number(line.y))
     if isinstance(line, PiecedLine):
         pieces = b"BT " + b" ".join(_pieces(line)) + b" ET"
-        return b"q 0 1 -1 0 %d 0 cm %s Q" % (PAGE_WIDTH, pieces) if line.turned else pieces
+        turned = b"0 1 -1 0 %d 0 cm " % PAGE_WIDTH if line.turned else b""
+        return b"q " + turned + pieces + b" Q"  # a rise still set at the line's end goes no further
     placed = b"BT /F1 %s Tf %s %s Td " % (_number(line.size), _number(line.x), _number(line.y))
     return placed + _show(line) + b" ET"
 

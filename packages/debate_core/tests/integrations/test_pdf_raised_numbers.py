@@ -7,6 +7,7 @@ person reads it. The check's tests write the snapshot's text by hand too, as the
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Final
 
 import pytest
@@ -66,7 +67,7 @@ POWERS: Final = {
     "after a symbol": (("The norm is |x|", SetOff("2"), " here."), "The norm is |x|^2 here."),
     "with a sign": (("A dose of 3 x 10", SetOff("-6"), " grams."), "A dose of 3 x 10^-6 grams."),
     "in two pieces": (
-        ("They counted 10", SetOff("1"), SetOff("6"), " grains."),
+        ("They counted 10", SetOff("1"), SetOff("6", size=6.5), " grains."),
         "They counted 10^16 grains.",
     ),
     "in type of one size": (("They counted 10", SetOff("8", size=SIZE), "."), "They counted 10^8."),
@@ -95,6 +96,7 @@ SILENT: Final = {
     "an ordinal": ("It ended on the 4", SetOff("th"), " of May."),
     "a lowered number": ("They measured CO", SetOff("2", up=-2.0), " each year."),
     "a lowered number after ten": ("They wrote 10", SetOff("2", up=-2.0), " in base two."),
+    "two notes after brackets": ("It says so (as we did)", SetOff("4,15"), " twice."),
     "square metres": ("They covered 1,200 m", SetOff("2"), " in all."),
 }
 UNCLEAR: Final = {
@@ -103,6 +105,10 @@ UNCLEAR: Final = {
     "after a letter": ("The fit was R", SetOff("2"), " of 0.4."),
     "after brackets with no sum": ("It took half (45%)", SetOff("2"), " of them."),
     "a power of nought": ("The scale starts at 10", SetOff("0"), " grains."),
+    "after a name that ends in ten": ("They met the G10", SetOff("2"), " twice."),
+    "after a lowered ten": ("They took log", SetOff("10", up=-1.0), SetOff("8"), " grains."),
+    "two notes after a number": ("They tried 12", SetOff("4,15"), " ways."),
+    "a two its font misnames": ("The score is (f - x)", SetOff("%"), " here."),
     "a comma in it": ("It says so (as we did)", SetOff("4,115"), " twice."),
 }
 
@@ -118,8 +124,10 @@ def test_a_note_an_ordinal_and_a_lowered_number_are_unchanged_and_only_an_unclea
     assert text_of(body) == kept
 
     check = checked(body, kept)
+    before = kept.removeprefix(f"{OPENING} ").split(f"{parts[-1]} {CLOSING}")[0]
+    before = before.removesuffix(raised_part.text if isinstance(raised_part := parts[-2], SetOff) else "")
     assert check.uncheckable is Uncheckable.NOT_A_WEB_PAGE
-    assert [(kind, opening.endswith(str(parts[0]))) for kind, opening in named(check)] == (
+    assert [(kind, opening.endswith(before)) for kind, opening in named(check)] == (
         [(TextKind.RAISED_NUMBER, True)] if raised in UNCLEAR else []
     )
 
@@ -129,6 +137,13 @@ def test_a_raised_number_with_a_gap_before_it_is_left_apart_and_named() -> None:
     kept = f"{OPENING} They counted 10 8 grains. {CLOSING}"
     assert text_of(body) == kept
     assert [kind for kind, _ in named(checked(body, kept))] == [TextKind.RAISED_NUMBER]
+
+
+def test_the_fonts_rise_ends_where_the_page_ends_it() -> None:
+    """The rise is still set when the line ends, and the 5 is drawn after the page has put its state back."""
+    power = PiecedLine(("They counted 10", SetOff("8")), LEFT_MARGIN, 686.0, SIZE, by_rise=True)
+    ends = LEFT_MARGIN + width_of("They counted 10", SIZE) + width_of("8", 6.0)
+    assert "counted 10^8 5" in text_of(pdf_bytes([[power, DrawnLine("5", ends, 686.0, SIZE)]]))
 
 
 def test_a_raised_number_on_a_line_that_runs_up_the_page_is_read_as_any_other() -> None:
@@ -156,30 +171,44 @@ def counting_notes(*numbers: int) -> list[Drawn]:
     """A line with each number raised after a word, down the page."""
     return [
         PiecedLine(
-            (f"Town {at} was counted", SetOff(str(number)), " in May."), LEFT_MARGIN, 700.0 - 14 * at, SIZE
+            (f"Town {at} was counted", SetOff(str(number)), " in May."), LEFT_MARGIN, 714.0 - 14 * at, SIZE
         )
         for at, number in enumerate(numbers, start=1)
     ]
 
 
 @pytest.mark.parametrize(
-    ("notes", "reads"),
+    ("before", "number", "after", "is_power"),
     [
-        ((1, 2, 4, 5), "103 grains"),
-        ((1, 2, 3, 4), "10^3 grains"),
-        ((1, 2, 5, 6), "103 grains"),
-        ((9, 2, 31, 7), "103 grains"),
-        ((21, 22, 23, 24), "10^3 grains"),
+        ((1, 2), 3, (4, 5), False),
+        ((1, 2), 3, (3, 4), True),
+        ((1, 2), 6, (), False),
+        ((), 3, (7, 8), False),
+        ((1, 2, 3, 4), 20, (40, 41, 42, 43), False),
+        ((31, 9), 3, (45, 22), False),
+        ((21, 22), 3, (23, 24), True),
+        ((21, 22, 23), 3, (25, 26, 27), True),
     ],
-    ids=["the one missing", "the count is whole without it", "between two", "in no order", "far from them"],
+    ids=[
+        "the one missing",
+        "the count is whole without it",
+        "just after them",
+        "just before them",
+        "between two",
+        "notes in no order",
+        "far from a whole count",
+        "far from the count",
+    ],
 )
-def test_a_number_that_may_be_one_of_the_pdfs_notes_is_left_alone(notes: tuple[int, ...], reads: str) -> None:
-    counted = PiecedLine(("They counted 10", SetOff("3"), " grains."), LEFT_MARGIN, 665.0, SIZE)
-    drawn = counting_notes(*notes)
-    body = pdf_bytes([[*drawn[:2], counted, *drawn[2:]]])
-    assert reads in text_of(body)
+def test_a_number_that_may_be_one_of_the_pdfs_notes_is_left_alone(
+    before: tuple[int, ...], number: int, after: tuple[int, ...], is_power: bool
+) -> None:
+    counted = PiecedLine(("They counted 10", SetOff(str(number)), " grains."), LEFT_MARGIN, 560.0, SIZE)
+    later = [replace(note, y=note.y - 200) for note in counting_notes(*after) if isinstance(note, PiecedLine)]
+    body = pdf_bytes([[*counting_notes(*before), counted, *later]])
+    assert (f"10^{number} grains" if is_power else f"10{number} grains") in text_of(body)
     kinds = [kind for kind, _ in named(checked(body, text_of(body)))]
-    assert kinds == ([] if "^" in reads else [TextKind.RAISED_NUMBER])
+    assert kinds == ([] if is_power else [TextKind.RAISED_NUMBER])
 
 
 def drawn_when_its_line_is_done(text: str, number: str, after: str, y: float) -> list[Drawn]:
@@ -216,17 +245,32 @@ def test_only_a_raised_number_inside_the_passage_is_named_with_the_words_before_
 FRACTION_AT: Final = LEFT_MARGIN + width_of("The share rose by ", SIZE)
 
 
-def page_with_a_fraction(*, bar_width: float = 13.0, beside: bool = True) -> bytes:
+def page_with_a_fraction(
+    top: str = "25", *, bar: float = 13.0, parts_at: float = 1.0, size: float = SIZE, beside: bool = True
+) -> bytes:
     """ "The share rose by 25/48 of the old one.", the 25 over the 48."""
-    after = LEFT_MARGIN + width_of("The share rose by ", SIZE) + 15
     middle: list[Drawn] = [
         *([line("The share rose by", 686.0)] if beside else []),
-        DrawnLine("25", FRACTION_AT + 1, 691.0, SIZE),
-        Bar(FRACTION_AT, 689.0, bar_width),
-        DrawnLine("48", FRACTION_AT + 1, 680.0, SIZE),
-        *([DrawnLine("of the old one.", after, 686.0, SIZE)] if beside else []),
+        DrawnLine(top, FRACTION_AT + parts_at, 691.0, size),
+        Bar(FRACTION_AT, 689.0, bar),
+        DrawnLine("48", FRACTION_AT + parts_at, 680.0, size),
+        *([DrawnLine("of the old one.", FRACTION_AT + bar + 2, 686.0, SIZE)] if beside else []),
     ]
     return pdf_bytes([[line(OPENING, 712.0), *middle, line(CLOSING, 660.0)]])
+
+
+def test_the_top_of_a_fraction_after_a_number_is_named_once() -> None:
+    line_with_ten = "The share rose by 10"
+    at = LEFT_MARGIN + width_of(line_with_ten, SIZE)
+    middle: list[Drawn] = [
+        line(line_with_ten, 686.0),
+        DrawnLine("3", at + 1, 691.0, 6.0),
+        Bar(at + 0.5, 689.5, 4.4),
+        DrawnLine("8", at + 1, 684.0, 6.0),
+        DrawnLine("of the old one.", at + 7, 686.0, SIZE),
+    ]
+    body = pdf_bytes([[line(OPENING, 712.0), *middle, line(CLOSING, 660.0)]])
+    assert [kind for kind, _ in named(checked(body, text_of(body)))] == [TextKind.FORMULA]
 
 
 def test_a_stacked_fraction_is_left_as_it_is_and_named_with_the_words_before_it() -> None:
@@ -242,7 +286,8 @@ def test_a_stacked_fraction_is_left_as_it_is_and_named_with_the_words_before_it(
 @pytest.mark.parametrize(
     "body",
     [
-        page_with_a_fraction(bar_width=60.0),
+        page_with_a_fraction(bar=60.0, parts_at=24.5),
+        page_with_a_fraction(bar=20.0, parts_at=0.0),
         page_with_a_fraction(beside=False),
         pdf_bytes(
             [
@@ -257,7 +302,12 @@ def test_a_stacked_fraction_is_left_as_it_is_and_named_with_the_words_before_it(
             ]
         ),
     ],
-    ids=["a rule across the page", "a column of a table", "an underlined item of a list"],
+    ids=[
+        "a rule wider than they are",
+        "a rule they are not in the middle of",
+        "a column of a table",
+        "an underlined item of a list",
+    ],
 )
 def test_text_over_a_line_over_text_is_no_formula_without_the_shape_of_one(body: bytes) -> None:
     assert named(checked(body, text_of(body))) == []

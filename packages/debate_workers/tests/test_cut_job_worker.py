@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 import pytest
 from tests.fixtures.card.card_world import paragraphs_of
+from tests.fixtures.card.every_page_router import EVERY_PAGE_MARKUP
 from tests.fixtures.http.cassettes import transport_with_page
 from tests.fixtures.pdf_pages.journal_pages import DECLARES_A_PDF, HELP, PDF_ADDRESS, VIEWER, article_page
 
@@ -35,6 +36,7 @@ from .cut_worker_world import (
     API_DATA_GOV_KEY,
     API_DATA_GOV_PARAMETER,
     BUCKET,
+    EVERY_WORD,
     JOB_ID,
     NEWS_PAGE,
     OPENALEX_KEY,
@@ -136,6 +138,21 @@ def test_a_cut_job_of_a_guided_card_type_selects_with_the_promoted_typed_version
 
     assert cut_world.run().state is CutState.DONE
     assert [call.prompt for call in cut_world.bedrock.calls] == ["card.select@1.4.0", "card.markup@2.0.0"]
+
+
+def test_a_cut_job_asks_again_from_prods_pin_about_a_card_with_every_word_underlined(
+    cut_world: CutWorkerWorld,
+) -> None:
+    """v1-e09-t68, on prod's committed routes: the same model answers again."""
+    cut_world.bedrock.markup, cut_world.bedrock.marked_again = EVERY_WORD, EVERY_PAGE_MARKUP
+    cut_world.queue(link=NEWS_PAGE)
+
+    job = cut_world.run()
+
+    assert (job.state, job.every_word_underlined) == (CutState.DONE, False)
+    _, first, second = cut_world.bedrock.calls
+    assert (first.prompt, second.prompt) == ("card.markup@2.0.0", "card.mark_again@1.0.0")
+    assert second.model == first.model
 
 
 def test_a_cut_jobs_document_holds_the_card_its_manifest_names(cut_world: CutWorkerWorld) -> None:

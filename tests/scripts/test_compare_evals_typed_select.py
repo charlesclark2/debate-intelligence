@@ -35,6 +35,7 @@ from tests.scripts.test_compare_evals import (
 )
 
 from debate_core.application import card_selection
+from debate_core.application.structured_output import ASKS_AGAIN
 from debate_core.evidence.explanations import LONG_EXPLANATION_REVISION
 
 TYPED = "1.4.0"
@@ -387,6 +388,10 @@ def test_the_gate_refuses_a_typed_pin_without_what_it_needs(promoted: str, named
 def test_the_gate_reads_types_from_the_version_the_selector_does() -> None:
     """The script imports nothing of the workspace, so it holds the version a second time."""
     assert ce.CARD_TYPE_FROM_VERSION == card_selection.CARD_TYPE_FROM_VERSION
+
+
+def test_the_gate_sends_a_second_question_where_the_router_does() -> None:
+    assert ce.ASKS_AGAIN == ASKS_AGAIN
 
 
 def test_the_gate_names_the_long_explanation_rule_the_selector_runs() -> None:

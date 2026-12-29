@@ -458,8 +458,8 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--mark-again-version",
         help="ask this card.mark_again version once about a card whose card.markup answer underlines every "
-        "word, and leave whole sentences off a card they would fill (v1-e09-t58); default none, what cut "
-        "runs; with --as-recorded, the report's",
+        "word, and leave whole sentences off a card they would fill (v1-e09-t58); default none, though cut "
+        "asks at the version config/promoted.yaml pins (v1-e09-t68); with --as-recorded, the report's",
     )
     parser.add_argument(
         "--select-again-version",

@@ -80,7 +80,15 @@ from debate_core.retrieval.extraction import (
 )
 from debate_core.retrieval.pdf_footnotes import NoteKind, RaisedPiece, find_footnotes
 
-__all__ = ["EDGE_ZONE_LINES", "NoteMark", "PdfPageText", "PdfTextLayout", "PositionedLine", "lay_out_pages"]
+__all__ = [
+    "EDGE_ZONE_LINES",
+    "NoteMark",
+    "PdfPageText",
+    "PdfTextLayout",
+    "PositionedLine",
+    "lay_out_pages",
+    "repeated_lines",
+]
 
 EDGE_ZONE_LINES: Final = 3
 """How many lines at each end of a page can be a running header, footer or page number."""
@@ -205,13 +213,8 @@ class _Line:
 
 def lay_out_pages(pages: Sequence[PdfPageText]) -> PdfTextLayout:
     """Remove running lines, page numbers and footnotes, then build paragraphs from what is left."""
-    lines_by_page = [
-        [_line(page.page_number, index, line) for index, line in enumerate(page.lines) if line.text.strip()]
-        for page in pages
-    ]
-    removals = _running_lines(lines_by_page)
-    numbers, offsets = _page_numbers(lines_by_page, removals)
-    removals |= numbers
+    lines_by_page = _lines_by_page(pages)
+    removals, offsets = _repeated(lines_by_page)
     numbered, more_offsets = _numbered_running_lines(lines_by_page, removals)
     removals |= numbered
     removals |= _lone_page_numbers(lines_by_page, removals, offsets | more_offsets)
@@ -280,6 +283,29 @@ def _note_texts(
             (lines[0].page_number, _join_lines(lines, 0, words)[0]) for lines in _paragraph_lines(notes)
         ]
     return tuple(texts)
+
+
+def repeated_lines(pages: Sequence[PdfPageText]) -> tuple[RemovedLine, ...]:
+    """The running lines and page numbers that every version of the rules has taken out.
+
+    They are all that a snapshot made before `pdf-layout-3` lacks, so a frozen one is lined up with its PDF by
+    them.
+    """
+    removals, _ = _repeated(_lines_by_page(pages))
+    return tuple(removals[key] for key in sorted(removals))
+
+
+def _lines_by_page(pages: Sequence[PdfPageText]) -> list[list[_Line]]:
+    return [
+        [_line(page.page_number, index, line) for index, line in enumerate(page.lines) if line.text.strip()]
+        for page in pages
+    ]
+
+
+def _repeated(lines_by_page: Sequence[Sequence[_Line]]) -> tuple[dict[_LineKey, RemovedLine], set[int]]:
+    removals = _running_lines(lines_by_page)
+    numbers, offsets = _page_numbers(lines_by_page, removals)
+    return removals | numbers, offsets
 
 
 _REASONS: Final = {NoteKind.FOOTNOTE: RemovalReason.FOOTNOTE, NoteKind.CAPTION: RemovalReason.CAPTION}

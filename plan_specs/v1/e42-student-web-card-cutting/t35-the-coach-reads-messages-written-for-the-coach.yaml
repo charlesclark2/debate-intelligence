@@ -1,0 +1,100 @@
+# TASK v1-e42-t35-the-coach-reads-messages-written-for-the-coach - The coach reads messages written for the coach, not for a student
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t35-the-coach-reads-messages-written-for-the-coach
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The coach reads messages written for the coach, not for a student"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e42-t18.
+  description: >-
+    **Why.** v1-e42-t18 gave the coach their own words for the site's money. Other messages
+    still tell the coach to "tell your coach", or say "Your coach has turned off card cutting
+    for now."
+    **What is built.** When a coach is signed in, each message on the cutting pages that speaks
+    of "your coach" has a version for the coach. **A student's words don't change by a
+    character.** The role is the signed-in session's. The session lists every such message from
+    the code, and the pages of a coach's view of a student's cut too: there the coach reads what
+    happened, in the coach's version.
+    **The PM's drafts, which wait for the coach's approval.** Cutting is off: "Card cutting is
+    turned off, for you and for everyone." An error of ours: "Something went wrong on our side.
+    Try again. If it repeats, check the cut worker's log." The AI declined: "The AI declined
+    this request. Try another article or sentence." The month's money: "Card cutting has used up
+    this month's money." Not set up: "Card cutting is not set up right now. Check the cut
+    worker's settings." The two that end in "If you gave a link, you can also show it to your
+    coach." lose that sentence and keep the rest.
+    **When.** After v1-e42-t18. No student's access waits for it. It never runs beside
+    v1-e42-t21, t24, t28 or t34. No proposal is needed.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+    forbidden:
+      - "A student's message changed"
+      - "An approved word changed without the coach"
+      - "A code of a failure or a refusal added, removed or renamed"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        For a coach, no message on the cutting pages speaks of the coach as someone else, by a
+        test that goes over every failure and every refusal.
+    - id: ac2
+      description: >-
+        A student's messages are the same as before, by test.
+    - id: ac3
+      description: >-
+        The role comes only from the signed-in session, by test.
+    - id: ac4
+      description: >-
+        The coach has approved the words before the merge.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t35-the-coach-reads-messages-written-for-the-coach-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The messages that tell a student to ask the coach have wording of their own when the coach
+    reads them.
+  goalRef:
+    name: v1-e42-t35-the-coach-reads-messages-written-for-the-coach
+  graph:
+    nodes:
+      - id: the-coach-has-messages-of-their-own
+        kind: Task
+        name: The coach's own messages
+        description: >-
+          The messages that tell a student to ask the coach have wording of their own when the
+          coach reads them.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The coach's own messages checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, cut or page_words]
+status:
+  phase: Pending

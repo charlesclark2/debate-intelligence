@@ -1052,5 +1052,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t34-a-sentences-cut-tries-the-next-article-after-one-too-long
+    - id: t35
+      kind: Task
+      name: 'The coach reads messages written for the coach, not for a student'
+      description: >-
+        The messages that tell a student to ask the coach have wording of their own when the
+        coach reads them.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t35-the-coach-reads-messages-written-for-the-coach.yaml
+        goalRef: v1-e42-t35-the-coach-reads-messages-written-for-the-coach
+      dependsOn:
+      - t18
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t35-the-coach-reads-messages-written-for-the-coach reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t35-the-coach-reads-messages-written-for-the-coach
 status:
   phase: Pending

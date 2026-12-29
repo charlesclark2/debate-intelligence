@@ -294,8 +294,8 @@ hosting turns out dearer, dev's models get less and the $400 stays.
 """
 
 WEB_CUT_OVERRUN_MONTHLY_SHARE_USD: Final = 11.0
-"""What is kept of :data:`PLATFORM_MONTHLY_LIMIT_USD` for web cuts that pass their bound: at worst $7.22 a month in
-prod and $3.61 in dev (ADR-0021, v1-e05-t28)."""
+"""What is kept of :data:`PLATFORM_MONTHLY_LIMIT_USD` for web cuts that pass their bound: at worst
+$7.22 a month in prod and $3.61 in dev (ADR-0021, v1-e05-t28)."""
 
 PLATFORM_MONTHLY_LIMIT_USD: Final = 400.0
 """The coach's limit on everything together, in USD a month (decided 2026-12-25, v1-e05-t27): both

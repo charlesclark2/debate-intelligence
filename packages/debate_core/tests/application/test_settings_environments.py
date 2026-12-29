@@ -5,8 +5,8 @@ it. These tests pin three things:
 
 * the **committed** dev and prod profiles and routing files differ where the task spec says they
   must (data directory, routing file), carry model budgets that make, with web cuts' share, hosting and
-  what is kept for web cuts that pass their bound, $400 a month (v1-e05-t28, v1-e42-t09), and both keep the E34 `[caselist] api_enabled`
-  gate an operator recorded in them;
+  what is kept for web cuts that pass their bound, $400 a month (v1-e05-t28, v1-e42-t09), and both keep
+  the E34 `[caselist] api_enabled` gate an operator recorded in them;
 * an installed build picks its environment from its **build channel** when `DEBATE_ENV` is unset,
   and an explicit choice still wins;
 * an installed build reads the configuration **bundled in its wheel**, not whatever checkout the

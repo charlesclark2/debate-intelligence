@@ -481,9 +481,17 @@ The PM decides whether they become spec changes or new tasks. -->
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete. Stage 2 was read against the rulings of 2026-12-28, line by line: the bound, the guard, the one condition in `settlement_of`, the worker's log, the page's words, ADR-0021 and the runbooks.
+
+- **Checked by the PM, joined with dev at 672e2a3.** 3,302 tests passed: every cut, price, budget, usage and logging test in the packages, with the architecture, document and spec tests. The session's affected run stopped at 93%. The pull request's `ci` covers what neither run reached, and must be green before the merge.
+- **Faults planted by the PM, all caught:** a rate set too low, every text given the English rate, a repair of any version given the rate, the coach left out of the day's rule, a count given back for a cut that has a card, two counts given back for one cut, the dollars given back too, the warning silenced, and the worker dropping the guard's logger.
+- **The worst case: the session's figures replace the PM's.** The team's month can end $7.22 over in prod and $3.61 over in dev, once, because two days' cuts can be open around midnight. No saved call comes near this.
+- **The $400 a month.** The three shares add up to it exactly, so an overrun is covered only while one share has room. The fix is the coach's to choose, and is not part of this task.
+- **The deviations are accepted.** The warning stays on the four measured calls: on any other call it would appear on ordinary cuts.
+- **The guide's sentence** went to the coach for approval, in slightly different words: a cut that failed before it cost anything is left out of the count too, and a cut is stopped by its limit before it has spent all of the $0.75.
+- **Follow-up,** for the PM to file: a sentence's cut that ends at the first article the guard refuses, and an article whose words run together.

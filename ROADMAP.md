@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 95 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 90 | 61 | 439 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 91 | 62 | 445 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 67 | 206 |
@@ -673,10 +673,11 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The next wording for card.select on the newer model, tried on more than the few cards that suggested it](plan_specs/v1/e09-v1-quality-pilot/t84-the-next-wording-for-card-select-on-the-newer-model.yaml) `v1-e09-t84-the-next-wording-for-card-select-on-the-newer-model` | Blocked | 1 | 6.0 |
 | [Prod's cut and dev's cut of the same article are shown to a second reader, who picks one, tested on saved dev cuts](plan_specs/v1/e09-v1-quality-pilot/t85-two-saved-cuts-and-a-second-reader-picks-one.yaml) `v1-e09-t85-two-saved-cuts-and-a-second-reader-picks-one` | Blocked | 2 | 6.0 |
 | [On LD, the longer of prod's cut and dev's cut is checked on real articles that nobody has scored](plan_specs/v1/e09-v1-quality-pilot/t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles.yaml) `v1-e09-t86-the-longer-of-two-ld-cuts-is-checked-on-real-articles` | Succeeded | 1 | 6.0 |
-| [A cite never verifies one author when the page prints another, or a date that is no publication date](plan_specs/v1/e09-v1-quality-pilot/t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline.yaml) `v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline` | Pending | 1 | 6.0 |
+| [A cite never verifies one author when the page prints another, or a date that is no publication date](plan_specs/v1/e09-v1-quality-pilot/t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline.yaml) `v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline` | Succeeded | 1 | 6.0 |
 | [A PDF's cover sheet, or a DOI on its first page, confirms its cite](plan_specs/v1/e09-v1-quality-pilot/t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite.yaml) `v1-e09-t88-a-pdfs-cover-sheet-or-doi-confirms-its-cite` | Pending | 1 | 6.0 |
 | [The log says why an answer about a cite was refused, and a cut prints one plain line only when both answers fail](plan_specs/v1/e09-v1-quality-pilot/t89-the-log-says-why-a-cite-answer-was-refused.yaml) `v1-e09-t89-the-log-says-why-a-cite-answer-was-refused` | Pending | 1 | 6.0 |
 | [A story from another outlet names both outlets, and the next article's writer above its link is never the author](plan_specs/v1/e09-v1-quality-pilot/t90-a-republished-story-names-both-outlets.yaml) `v1-e09-t90-a-republished-story-names-both-outlets` | Pending | 1 | 6.0 |
+| [A byline run together with the next words, or a label that looks like a name, never leaves a wrong value verified](plan_specs/v1/e09-v1-quality-pilot/t91-a-run-together-byline-or-label-verifies-nothing-wrong.yaml) `v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong` | Pending | 1 | 6.0 |
 
 
 ### v1.6 — Public team website

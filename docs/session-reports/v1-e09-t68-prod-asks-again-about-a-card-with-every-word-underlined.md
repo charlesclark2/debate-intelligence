@@ -311,9 +311,24 @@ that a cut with no setting asks once. The made-up manifest of the first part is 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete, at `8570e66`. All four criteria pass.
+
+**What was checked.**
+
+- I ran the gate myself on this branch against `main` at `754d35b`: exit 0. It gives the same figures as this report. Held-out underline recall falls 1.31 points of the 2 allowed, the floors for Policy and LD hold, and selection F1 does not move.
+- The pin, the constant, the evaluation's prompts, the named report and the list of evaluation-only prompts move together in `fdee316`. No threshold, floor or rule changed.
+- The cut worker was already allowed to send `card.mark_again`, so the pin reaches a debater's cut at the worker's next deploy.
+- 4,189 related tests pass here: the worker's, the job runner's, the model route's, the `cut` command's, all of `tests/evals`, the architecture, the specs and the documents. Before the pin I also ran the application, command line and script tests. Ruff and pyright are clean.
+
+**The affected set left to CI.** Accepted. The script chooses everything because `settings.py` reaches every test, so a local run would repeat what the pull request runs. CI must be green before the merge.
+
+**`policy-022`.** It carries the whole held-out fall, and on that card the second answer takes away more of the coach's words than others. The pass stands, because the rule was fixed first and one sample decides. It is a narrow result on three cards, though, and not proof that the second question helps every card. It still ends in a card that shows a debater what to read, where before every word was underlined. `v1-e09-t78`'s candidate is read against this report, so its own second answers will show whether the loss repeats.
+
+**The three rows added for `v1-e09-t73`'s reports** are right to add here.
+
+**Keep** `t68-prod-asks-again` and `golden-snapshots` after the merge: the report prod's gate names can be replayed only from them.

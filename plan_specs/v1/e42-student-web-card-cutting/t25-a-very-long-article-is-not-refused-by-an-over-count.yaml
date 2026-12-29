@@ -112,7 +112,7 @@ spec:
         A cut that ends at its spending limit gives back the day's count once and no money, also
         when the worker runs twice, and the page shows the approved words exactly, by test.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

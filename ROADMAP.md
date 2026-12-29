@@ -69,7 +69,7 @@ v2.3's extension work.
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 67 | 206 |
-| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 33 | 10 | 190 |
+| [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 33 | 11 | 190 |
 | [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 11 | 0 | 66 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
@@ -938,7 +938,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [The coach stops one student's cutting at once, from the site](plan_specs/v1/e42-student-web-card-cutting/t24-the-coach-stops-one-student-at-once.yaml) `v1-e42-t24-the-coach-stops-one-student-at-once` | Pending | 1 | 6.0 |
 | [A very long article is not refused by an over-count](plan_specs/v1/e42-student-web-card-cutting/t25-a-very-long-article-is-not-refused-by-an-over-count.yaml) `v1-e42-t25-a-very-long-article-is-not-refused-by-an-over-count` | Pending | 1 | 6.0 |
 | [A web card whose cite has a gap reaches the student, with the gap marked](plan_specs/v1/e42-student-web-card-cutting/t26-a-web-card-shows-the-gap-in-its-cite.yaml) `v1-e42-t26-a-web-card-shows-the-gap-in-its-cite` | Succeeded | 2 | 6.0 |
-| [A cite's missing parts are filled in before a card can be saved](plan_specs/v1/e42-student-web-card-cutting/t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved.yaml) `v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved` | Pending | 1 | 6.0 |
+| [A cite's missing parts are filled in before a card can be saved](plan_specs/v1/e42-student-web-card-cutting/t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved.yaml) `v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved` | Succeeded | 1 | 6.0 |
 | [The Coach page lists what was cut by debater](plan_specs/v1/e42-student-web-card-cutting/t28-the-coach-page-lists-cuts-by-debater.yaml) `v1-e42-t28-the-coach-page-lists-cuts-by-debater` | Pending | 1 | 6.0 |
 | [The Coach page shows what cuts cost and how many cards the team has cut](plan_specs/v1/e42-student-web-card-cutting/t29-the-coach-page-shows-spending-and-cards-cut.yaml) `v1-e42-t29-the-coach-page-shows-spending-and-cards-cut` | Pending | 1 | 6.0 |
 | [The Coach page shows how often debaters use the site](plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml) `v1-e42-t30-the-coach-page-shows-how-the-site-is-used` | Pending | 1 | 6.0 |

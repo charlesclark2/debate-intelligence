@@ -80,7 +80,9 @@ class LinkedPage:
         self.records: list[AuditRecord] = []
 
     @asynccontextmanager
-    async def open(self, *, watch: Callable[[ModelRouter], ModelRouter]) -> AsyncGenerator[CutPipeline]:
+    async def open(
+        self, *, watch: Callable[[ModelRouter], ModelRouter], **_: object
+    ) -> AsyncGenerator[CutPipeline]:
         self._world = world = CardWorld(watch(EveryPageRouter()))
         nobody = cast(Any, None)
         yield CutPipeline(

@@ -1319,6 +1319,7 @@ Success looks like `Cutting is on in dev, for you and for the accounts you gave 
 **2. Cut one card.** Sign in to `https://tub.dev.wfbdebate.com/cut` as the coach. Type one sentence of your own, with no name in
 it, and paste the link of a public article you chose. Press *Cut a card* and wait on the page, a minute or two and
 fifteen at the most. If it fails with a reason, that still counts as the one job: go on.
+To check `v1-e42-t33`, paste the link of an arXiv paper's PDF: the card's cite should name its authors, title and date, with no `[ADD`.
 
 **3. Turn cutting off,** as soon as the page says the cut is finished or has failed. Before that, `off` can end it.
 

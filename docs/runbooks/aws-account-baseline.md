@@ -836,8 +836,8 @@ cd "$WT"
 ORG=infrastructure/bootstrap/organization
 PLAN_TXT=/tmp/cost-allocation-tags-plan.txt
 rm -f "$PLAN_TXT" "$ORG/cost-allocation-tags.tfplan"
-if [ "$(date +%A)" = "Wednesday" ]; then
-  echo "STOP: it is Wednesday, the cloud run's day; plan on another day"
+if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then
+  echo "STOP: it is Wednesday in Chicago, the cloud run's day; plan on another day"
 elif env | grep -qE '^(TF_VAR_|TF_WORKSPACE=|TF_DATA_DIR=|TF_CLI_ARGS|AWS_ACCESS_KEY_ID=|AWS_SECRET_ACCESS_KEY=|AWS_SESSION_TOKEN=)'; then
   echo "STOP: a Terraform override or AWS keys are set in this shell"
 elif ! grep -q '^model_budget_notification_emails' "$ORG/terraform.tfvars"; then

@@ -4,6 +4,8 @@ One way for a web page (:mod:`~debate_core.integrations.page_blocks`) and for a 
 (:mod:`~debate_core.integrations.pdf_passage`, v1-e09-t77). A document's text holds :data:`A_MARK` where each
 stands. :class:`MarkSearch` looks for each between the words around it, in any form, and names one that is not
 there, with the words before it. One that nobody can say is named whatever is there: a person has to look.
+The mark of a note is looked for too (v1-e09-t21), but a text may have it or not: only a word that it touches,
+and that the text lacks, is named.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from debate_core.integrations.document_marks import Mark
+from debate_core.integrations.document_marks import Mark, MarkKind
 from debate_core.integrations.formula_text import in_one_form
 from debate_core.retrieval.passage_check import MissingText, TextKind, word_places, words_of
 
@@ -89,11 +91,7 @@ class MarkSearch:
         document says before the run.
         """
         return [
-            MissingText(
-                TextKind.FORMULA if placed.mark.is_formula else TextKind.RAISED_NUMBER,
-                placed.mark.characters,
-                " ".join(f"{text_before} {placed.text_before}".split())[-LONGEST_OPENING:],
-            )
+            _missing(placed, text_before)
             for placed in marks
             if self._is_missing(placed, first_word + placed.words_before)
         ]
@@ -116,6 +114,17 @@ class MarkSearch:
         return False
 
 
+def _missing(placed: PlacedMark, text_before: str) -> MissingText:
+    if placed.mark.kind is MarkKind.NOTE:  # with its number or not, the words it touches are not there
+        beside = " ".join(words_of(" ".join(placed.beside)))
+        return MissingText(TextKind.WORDS, len(beside), beside[:LONGEST_OPENING])
+    return MissingText(
+        TextKind.FORMULA if placed.mark.is_formula else TextKind.RAISED_NUMBER,
+        placed.mark.characters,
+        " ".join(f"{text_before} {placed.text_before}".split())[-LONGEST_OPENING:],
+    )
+
+
 def _is_inside(passage: range, before: int, following: int) -> bool:
     """Whether what stands between two kept words is in a passage: both are, or a word between them is."""
     return (before in passage and following in passage) or (
@@ -128,6 +137,8 @@ def _found_to(placed: PlacedMark, kept: str, start: int) -> int | None:
     if placed.mark.written is None:
         return None
     before, after = placed.beside
+    if placed.mark.kind is MarkKind.NOTE and not words_of(before + after):
+        return start  # it touches no word, and a text need not have it
     for form in (placed.mark.written, *placed.mark.tex, *placed.mark.also):
         looked_for = in_one_form(before + form + after)
         at = kept.find(looked_for, start)

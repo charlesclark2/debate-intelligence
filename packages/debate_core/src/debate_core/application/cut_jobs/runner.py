@@ -78,7 +78,12 @@ from debate_core.application.batch_cut_service import (
 from debate_core.application.card_types import CardFailureReason, CutResult, EvidenceDoesNotSupportNeed
 from debate_core.application.cite_gaps import gaps_of, without_gaps
 from debate_core.application.claim_reading import ClaimReading
-from debate_core.application.cut_jobs.limits import WatchedArticles, WatchedModel
+from debate_core.application.cut_jobs.limits import (
+    JobFetches,
+    WatchedArticles,
+    WatchedCitePages,
+    WatchedModel,
+)
 from debate_core.application.cut_jobs.record import (
     NO_COST,
     UNKNOWN_COST,
@@ -92,6 +97,7 @@ from debate_core.application.errors import DomainError, StoreError, error_code_o
 from debate_core.application.export_service import ExportService
 from debate_core.application.federated_search import SearchTopics
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
+from debate_core.application.ports.cite_pages import CitePages
 from debate_core.application.ports.cut_jobs import CutJobStore, CutResultStore
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.tub import AuditSink
@@ -160,10 +166,14 @@ class CutPipeline:
 
 
 class OpenCutPipeline(Protocol):
-    """Builds the pipeline for one claimed job, and closes it. Every model router goes through `watch`."""
+    """Builds the pipeline for one claimed job, and closes it. Every model router goes through `watch`, and
+    whatever reads pages for a cite through `watch_pages`."""
 
     def __call__(
-        self, *, watch: Callable[[ModelRouter], ModelRouter]
+        self,
+        *,
+        watch: Callable[[ModelRouter], ModelRouter],
+        watch_pages: Callable[[CitePages], CitePages],
     ) -> AbstractAsyncContextManager[CutPipeline]: ...
 
 
@@ -257,6 +267,7 @@ class _Attempt:
         self._job = job
         self._claim_id = claim_id
         self._models: list[WatchedModel] = []
+        self._fetches = JobFetches()
         self._cost = NO_COST
         """What the pipeline has cost: nothing, until it has been opened."""
         self._anthropic_cost = NO_COST
@@ -270,7 +281,9 @@ class _Attempt:
         if not await self._cutting_is_on():
             return self._end(CutFailure.CUTTING_OFF)
         try:
-            async with self._ports.open_pipeline(watch=self._watched) as pipeline:
+            async with self._ports.open_pipeline(
+                watch=self._watched, watch_pages=self._watched_pages
+            ) as pipeline:
                 self._cost = self._anthropic_cost = UNKNOWN_COST
                 try:
                     outcome = await self._cut(pipeline)
@@ -333,6 +346,7 @@ class _Attempt:
         articles = WatchedArticles(
             fetching=pipeline.fetching,
             cutting=pipeline.cutting,
+            fetches=self._fetches,
             started_at=self._started_at,
             clock=self._ports.clock,
             report=self._report,
@@ -433,6 +447,11 @@ class _Attempt:
         )
         self._models.append(model)
         return model
+
+    def _watched_pages(self, pages: CitePages) -> CitePages:
+        return WatchedCitePages(
+            pages, fetches=self._fetches, started_at=self._started_at, clock=self._ports.clock
+        )
 
     def _ended_by(self) -> CutFailure | None:
         """What a failure at Anthropic ends this job as, once there has been one."""

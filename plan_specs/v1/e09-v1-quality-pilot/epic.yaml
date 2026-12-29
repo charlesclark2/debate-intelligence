@@ -2085,5 +2085,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author
+    - id: t95
+      kind: Task
+      name: 'A word that a PDF breaks at the end of a line is read whole'
+      description: >-
+        Words that a PDF breaks with a hyphen at a line's end are read whole, and joined letters
+        become plain letters.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t95-a-word-broken-at-a-lines-end-is-read-whole.yaml
+        goalRef: v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole
+      dependsOn:
+      - t53
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t95-a-word-broken-at-a-lines-end-is-read-whole
 status:
   phase: Pending

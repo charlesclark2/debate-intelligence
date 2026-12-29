@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 116 | 95 | 434 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 93 | 68 | 457 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 94 | 68 | 463 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 67 | 206 |
@@ -681,6 +681,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A byline run together with the next words, or a label that looks like a name, never leaves a wrong value verified](plan_specs/v1/e09-v1-quality-pilot/t91-a-run-together-byline-or-label-verifies-nothing-wrong.yaml) `v1-e09-t91-a-run-together-byline-or-label-verifies-nothing-wrong` | Succeeded | 1 | 6.0 |
 | [A byline with a role, a day or the site's name after the name is read as its writer, and never as a longer name](plan_specs/v1/e09-v1-quality-pilot/t92-words-after-the-name-in-a-byline-are-never-part-of-it.yaml) `v1-e09-t92-words-after-the-name-in-a-byline-are-never-part-of-it` | Succeeded | 1 | 6.0 |
 | [An article whose words run together is read with its spaces, or is refused with a reason](plan_specs/v1/e09-v1-quality-pilot/t93-an-article-whose-words-run-together-is-read-with-its-spaces.yaml) `v1-e09-t93-an-article-whose-words-run-together-is-read-with-its-spaces` | Pending | 1 | 6.0 |
+| [A byline that names only a place or a subject and a role credits nobody, and hides no real writer](plan_specs/v1/e09-v1-quality-pilot/t94-a-place-or-a-subject-before-a-role-is-never-an-author.yaml) `v1-e09-t94-a-place-or-a-subject-before-a-role-is-never-an-author` | Pending | 1 | 6.0 |
 
 
 ### v1.6 — Public team website
@@ -921,7 +922,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [Web cuts stop at each student's cap and the team's daily cap, under the environment's backstop](plan_specs/v1/e42-student-web-card-cutting/t03-spend-caps-and-rate-limits.yaml) `v1-e42-t03-spend-caps-and-rate-limits` | Succeeded | 2 | 6.0 |
 | [The Cut a card page: paste a sentence or link, watch the job, copy or download the card](plan_specs/v1/e42-student-web-card-cutting/t04-cut-pages.yaml) `v1-e42-t04-cut-pages` | Succeeded | 6 | 6.0 |
 | [Smoke checks and an operator-run dev journey for web cutting](plan_specs/v1/e42-student-web-card-cutting/t05-web-cutting-smoke-and-dev-journey.yaml) `v1-e42-t05-web-cutting-smoke-and-dev-journey` | InProgress | 1 | 3.0 |
-| [The team's seven debaters cut cards on prod, and their first week is reviewed](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 16 | 2.0 |
+| [The team's seven debaters cut cards on prod, and their first week is reviewed](plan_specs/v1/e42-student-web-card-cutting/t06-pilot-extension-for-web-cutting.yaml) `v1-e42-t06-pilot-extension-for-web-cutting` | Pending | 17 | 2.0 |
 | [The article fetcher connects only to public addresses, whatever name a link uses](plan_specs/v1/e42-student-web-card-cutting/t07-links-lead-to-public-addresses-only.yaml) `v1-e42-t07-links-lead-to-public-addresses-only` | Succeeded | 2 | 5.0 |
 | [The cut worker in AWS: its table, bucket, roles, image and deploy, for dev and prod](plan_specs/v1/e42-student-web-card-cutting/t08-the-cut-worker-in-aws.yaml) `v1-e42-t08-the-cut-worker-in-aws` | Succeeded | 1 | 8.0 |
 | [The coach's cutting commands, their permissions, and the budget the web's share comes out of](plan_specs/v1/e42-student-web-card-cutting/t09-the-coachs-cutting-commands.yaml) `v1-e42-t09-the-coachs-cutting-commands` | Succeeded | 2 | 8.0 |

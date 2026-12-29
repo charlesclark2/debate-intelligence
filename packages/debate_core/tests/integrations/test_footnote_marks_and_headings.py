@@ -121,6 +121,12 @@ TAKEN_OUT: Final = {
         f'{START}<sup><a href="/levees#ref-7">7</a></sup> {REST}',
         f"{START} {REST}",
     ),
+    # On the line like any other number, and touching what is before it.
+    "on the line after a full stop": (f'{START}<a href="#fn157">157</a> {REST}', f"{START} {REST}"),
+    "on the line after a quotation mark and after a word": (
+        'They paid \u201cthe rate,\u201d<a href="#fn3">3</a> and the levee<a href="#fn4">4</a> held.',
+        "They paid \u201cthe rate,\u201d and the levee held.",
+    ),
 }
 
 
@@ -192,6 +198,49 @@ STAYS: Final = {
         'Quell ([<a href="#ref-7">7</a>], p. 169) says that the older levee held.',
         "Quell ([7], p. 169) says that the older levee held.",
     ),
+    # The author's own number or word, on the line in its sentence, whether a link or a class names it.
+    "a number that is a link": (
+        'The flood killed <a href="#fn3">157</a> people in the ward.',
+        "The flood killed 157 people in the ward.",
+    ),
+    "a number before the word percent": (
+        'The rate rose <a href="#fn3">30</a> percent in a year.',
+        "The rate rose 30 percent in a year.",
+    ),
+    "a number after a currency sign": (
+        'It cost $<a href="#fn3">30</a> to file a claim.',
+        "It cost $30 to file a claim.",
+    ),
+    "a number after an opening quotation mark": (
+        'They called it "<a href="#fn3">30</a> years of rain" then.',
+        'They called it "30 years of rain" then.',
+    ),
+    "a number before the word million": (
+        'It drew nearly <a href="#fn4">4</a> million people to the ward.',
+        "It drew nearly 4 million people to the ward.",
+    ),
+    "a count of citations, in a class called one": (
+        'The report has <span class="citation-count">157</span> citations in all.',
+        "The report has 157 citations in all.",
+    ),
+    "a count of notes, in a class called one": (
+        'The ward printed <span class="notes-number">400</span> notes that year.',
+        "The ward printed 400 notes that year.",
+    ),
+    "a sum, in a class called a citation": (
+        'Each farm paid <span class="cite">30</span> dollars that year.',
+        "Each farm paid 30 dollars that year.",
+    ),
+    "the word a": ('It was <a href="#tfn-a">a</a> good year for oats.', "It was a good year for oats."),
+    "the word I": ('Then <a href="#fn3">I</a> paid the rate in full.', "Then I paid the rate in full."),
+    "a number after an abbreviation": (
+        'The levee held until Sept. <a href="#fn3">11</a> Then the U.S. <a href="#fn4">30</a> Corps came.',
+        "The levee held until Sept. 11 Then the U.S. 30 Corps came.",
+    ),
+    "a number with a sign after it that opens its sentence": (
+        'The older levee held. <a href="#fn3">30</a>% of Quell was dry.',
+        "The older levee held. 30% of Quell was dry.",
+    ),
     # The page does not show where it goes.
     "a link to a note the page does not have": (
         'The older levee held.<sup><a href="#fn88">88</a></sup> It fell then.',
@@ -216,6 +265,16 @@ def test_extract_leaves_what_the_page_does_not_show_to_be_a_notes_mark(number: s
     content = content_of(f"<p>{on_page}</p>")
     assert content.paragraphs == (*OPENING, read, *CLOSING)
     assert content.removed_notes == ()
+
+
+@pytest.mark.parametrize("between", [" ", ", "])
+def test_extract_leaves_the_authors_number_that_follows_a_notes_mark(between: str) -> None:
+    sentence = (
+        f'In dry years<sup><a href="#fn3">3</a></sup>{between}<a href="#fn4">30</a> wards paid the rate.'
+    )
+    content = content_of(f"<p>{sentence}</p>")
+    assert content.paragraphs[2] == f"In dry years{between}30 wards paid the rate."
+    assert len(content.removed_notes) == 1
 
 
 def test_extract_changes_no_character_of_a_page_with_no_notes() -> None:
@@ -302,6 +361,12 @@ def test_the_check_of_an_extract_names_no_notes_mark_whether_it_is_in_the_text_o
 ) -> None:
     assert named(on_page, taken_out) == []
     assert named(on_page, older) == []
+
+
+def test_the_check_of_an_extract_names_the_authors_number_that_is_a_link() -> None:
+    on_page, read = STAYS["a number that is a link"]
+    assert named(on_page, read) == []
+    assert named(on_page, read.replace("157 ", "")) == [(TextKind.WORDS, "157")]
 
 
 MANY_MARKS: Final = (

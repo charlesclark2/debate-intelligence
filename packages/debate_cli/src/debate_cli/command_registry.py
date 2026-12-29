@@ -76,6 +76,7 @@ from debate_cli.commands import (
     find,
     landscape,
     landscape_cassettes,
+    landscape_copy,
     landscape_state,
     search,
     store,
@@ -158,6 +159,11 @@ def register_commands(app: typer.Typer) -> None:
     landscape_review_group = command_group("review", "The coach's review files in the run's bucket.")
     landscape_review_group.command("fetch")(landscape_state.review_fetch)
     argument_landscape.add_typer(landscape_review_group)
+    # Dev's finished report to prod by hand (v1-e32-t72): it goes when the run's home moves to prod.
+    landscape_copy_group = command_group("copy", "Copy dev's finished report to prod, in two steps.")
+    landscape_copy_group.command("save")(landscape_copy.save)
+    landscape_copy_group.command("upload")(landscape_copy.upload)
+    argument_landscape.add_typer(landscape_copy_group)
     app.add_typer(argument_landscape)
 
     evidence_files = command_group(

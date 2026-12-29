@@ -98,7 +98,7 @@ spec:
         The operator copies one real week of hsld26 and hspolicy26 with it, not on a Wednesday,
         and the live site shows that week (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

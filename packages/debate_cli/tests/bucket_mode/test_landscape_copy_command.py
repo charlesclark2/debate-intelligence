@@ -1,0 +1,251 @@
+"""`landscape copy save` in dev and `landscape copy upload` in prod, as the operator runs them (`v1-e32-t72`).
+
+Two moto buckets, and `synthetic26`'s report published to dev's by `landscape report --publish`. While
+one environment's command runs, the AWS configuration names that environment's profile alone, so neither
+step could use the other's credentials without failing here. The stops themselves are
+`packages/debate_core/tests/application/test_landscape_copy.py`'s. Every name is invented.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Final
+
+import pytest
+
+from debate_cli.exit_codes import ExitCode
+from debate_core.application.landscape_page_sizes import measure_school_view
+from debate_core.application.landscape_run import BUNDLE_FILES
+from debate_core.domain.landscape_pages import SchoolViewPageSizes
+from debate_core.integrations.s3 import S3EvidenceObjectStore
+from debate_core.testing.landscape_run import SOURCES, SYNTHETIC_RUN_TOPIC, plant_synthetic_run
+
+from .conftest import BUCKET, PROFILE, World
+from .test_bucket_mode_lock import another_runner_holds_the_lock
+
+PROD_BUCKET: Final = "debate-prod-evidence-moto"
+PROD_PROFILE: Final = "debate-prod-evidence"
+WEEK: Final = ("--caselist", "synthetic26", "--snapshot", "2026-09-15")
+PREFIX: Final = "reports/landscape/synthetic26/2026-09-15/"
+HIT_WORDS: Final = "Thistle Open"
+NAMES: Final = tuple(sorted({part for source in SOURCES for part in source.path.split("/")[:2]})) + (
+    "Quillmere",
+    "Brindle",
+    "Harrowgate",
+    "Lantern",
+    "Thistle",
+    ".docx",
+)
+"""Every school and team code of the caselist, a word of each school and tournament, and a path's ending."""
+
+
+class TwoBuckets:
+    """Dev and prod, each with its bucket, its data directory and its own AWS profile."""
+
+    def __init__(self, world: World, *, tag: str | None = None) -> None:
+        self.world = world
+        planted = plant_synthetic_run(
+            world.root / "synthetic", planted_tags={("neg-two", 0): tag} if tag else None
+        )
+        taxonomy = planted.config_dir / "taxonomies" / f"{SYNTHETIC_RUN_TOPIC}.yaml"
+        taxonomy.write_text(
+            taxonomy.read_text(encoding="utf-8").replace("kind: da,", "kind: da, description: It costs,"),
+            encoding="utf-8",
+        )
+        self.config = ("--config-dir", str(planted.config_dir))
+        self.data_dirs = {"dev": planted.data_dir, "prod": planted.data_dir.parent / "prod"}
+        self.data_dirs["prod"].mkdir()
+        self.beside = sorted(path.name for path in planted.data_dir.parent.iterdir())
+        dev_profile = (world.root / "profiles" / "dev.toml").read_text(encoding="utf-8")
+        (world.root / "profiles" / "prod.toml").write_text(
+            dev_profile.replace(BUCKET, PROD_BUCKET).replace(f'"{PROFILE}"', f'"{PROD_PROFILE}"'),
+            encoding="utf-8",
+        )
+        world.monkeypatch.delenv("DEBATE_CASELIST__API_BASE_URL")  # prod refuses the world's own site
+        world.clock.now = datetime(2026, 9, 17, 15, 0, tzinfo=UTC)
+        self.environment("dev")
+        published = world.run("landscape", "report", "--caselist", "synthetic26", "--publish", *self.config)
+        self.published = published["exit_code"] == ExitCode.OK
+        world.client.create_bucket(Bucket=PROD_BUCKET)
+        objects = planted.data_dir / "objects"
+        parsed = sorted((planted.data_dir / "parsed").rglob("*.jsonl"))
+        entries = [
+            path.read_text(encoding="utf-8").splitlines()[0] for path in parsed if "sha256" in str(path)
+        ]
+        version = next((planted.data_dir / "parsed" / "synthetic26").iterdir()).name
+        world.client.put_object(
+            Bucket=BUCKET,
+            Key=f"parsed/synthetic26/{version}/index.jsonl",
+            Body="".join(f"{entry}\n" for entry in entries).encode(),
+        )
+        for path in sorted((objects / "manifests").rglob("*.jsonl")):
+            for bucket in (BUCKET, PROD_BUCKET):
+                world.client.put_object(
+                    Bucket=bucket, Key=path.relative_to(objects).as_posix(), Body=path.read_bytes()
+                )
+
+    def environment(self, name: str) -> None:
+        """Be a process of `name`: its settings, its data directory and its AWS profile, and no other."""
+        profile = {"dev": PROFILE, "prod": PROD_PROFILE}[name]
+        self.world.monkeypatch.setenv("DEBATE_ENV", name)
+        self.world.use(self.data_dirs[name])
+        Path(os.environ["AWS_CONFIG_FILE"]).write_text(
+            f"[profile {profile}]\nregion = us-east-1\n", encoding="utf-8"
+        )
+        Path(os.environ["AWS_SHARED_CREDENTIALS_FILE"]).write_text(
+            f"[{profile}]\naws_access_key_id = testing\naws_secret_access_key = testing\n", encoding="utf-8"
+        )
+
+    def save(self, *more: str) -> tuple[str, ...]:
+        self.environment("dev")
+        return ("landscape", "copy", "save", *WEEK, *self.config, *more)
+
+    def upload(self, *more: str) -> tuple[str, ...]:
+        self.environment("prod")
+        return ("landscape", "copy", "upload", *WEEK, *more)
+
+    def files(self, bucket: str) -> dict[str, bytes]:
+        listed = self.world.client.list_objects_v2(Bucket=bucket, Prefix=PREFIX).get("Contents", [])
+        keys = [str(one.get("Key")) for one in listed]
+        return {
+            key.removeprefix(PREFIX): self.world.client.get_object(Bucket=bucket, Key=key)["Body"].read()
+            for key in keys
+        }
+
+    def left_beside(self) -> list[str]:
+        """What a step left beside the data directories."""
+        now = sorted(path.name for path in self.data_dirs["dev"].parent.iterdir())
+        return [name for name in now if name not in self.beside]
+
+
+def names_in(said: str, world: World) -> list[str]:
+    found = [name for name in NAMES if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", said)]
+    return [*found, *([str(world.root)] if str(world.root) in said else [])]
+
+
+def test_the_two_steps_copy_a_week_to_prod_and_name_nobody(
+    world: World, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every page is over a budget of one byte, so each kind of page is named: a school's and a team's too."""
+
+    def over_one_byte(markdown: str, caselist: str, *, budget: int) -> SchoolViewPageSizes:
+        return measure_school_view(markdown, caselist, budget=1)
+
+    monkeypatch.setattr("debate_core.application.landscape_copy.measure_school_view", over_one_byte)
+    caplog.set_level("DEBUG")
+    copying = TwoBuckets(world)
+    assert copying.published
+    caplog.clear()
+    said: list[str] = []
+
+    for arguments, uploaded in (
+        (copying.save, None),
+        (lambda: copying.save("--execute"), None),
+        (copying.upload, 8),
+        (lambda: copying.upload("--execute", "--confirm-prod"), 8),
+        (lambda: copying.save("--execute"), None),
+        (lambda: copying.upload("--execute", "--confirm-prod"), 0),
+    ):
+        person = world.invoke(*arguments()) if uploaded is None or "--execute" not in arguments() else None
+        if person is not None:
+            assert person.exit_code == ExitCode.OK, person.output
+            said.append(person.output)
+        ran = world.run(*arguments())
+        assert ran["exit_code"] == ExitCode.OK, ran
+        said.append(json.dumps(ran))
+        if uploaded is not None:
+            assert ran["data"]["upload"] == uploaded
+        assert [one["name"] for one in ran["data"]["files"]] == list(BUNDLE_FILES)
+        kinds = {page["kind"] for page in ran["data"]["pages_over_budget"]}
+        assert {"school", "team", "position"} <= kinds
+
+    assert copying.files(PROD_BUCKET) == copying.files(BUCKET) != {}
+    assert copying.left_beside() == []
+    ours = [record.getMessage() for record in caplog.records if record.name.startswith("debate_")]
+    assert names_in("\n".join([*said, *ours]), world) == []
+    assert not any(name in caplog.text for name in NAMES if len(name) > 2), "nor any library's, at DEBUG"
+
+
+def test_a_stop_prints_its_reason_and_neither_a_hit_nor_a_name(world: World) -> None:
+    copying = TwoBuckets(world, tag=f"At {HIT_WORDS}, new spending triggers a crowd-out")
+    assert not copying.published, "the publish's own scan stops on it"
+    report = copying.data_dirs["dev"] / PREFIX
+    for name in BUNDLE_FILES:
+        S3EvidenceObjectStore(bucket=BUCKET, client=world.client)._put_file(  # pyright: ignore[reportPrivateUsage]
+            f"{PREFIX}{name}", report / name
+        )
+
+    stopped = world.run(*copying.save("--execute"))
+    person = world.invoke(*copying.save("--execute"))
+
+    assert stopped["exit_code"] == person.exit_code == ExitCode.DOMAIN_FAILURE
+    assert stopped["error"]["code"] == "LANDSCAPE_COPY_SCAN_HITS_OPEN"
+    assert stopped["error"]["message"].startswith("1 scan hit")
+    assert "step 4" in stopped["error"]["hint"]
+    assert names_in(json.dumps(stopped) + person.output, world) == []
+    assert copying.left_beside() == [] and copying.files(PROD_BUCKET) == {}
+
+
+def test_devs_run_lock_held_stops_the_first_step(world: World) -> None:
+    copying = TwoBuckets(world)
+    arguments = copying.save("--execute")
+    world.mode("bucket")
+    another_runner_holds_the_lock(world, lease_left=timedelta(minutes=10))
+
+    stopped = world.run(*arguments)
+
+    assert stopped["error"]["code"] == "RUN_LOCK_HELD", stopped
+    assert copying.left_beside() == []
+
+
+@pytest.mark.parametrize("step", ["save", "upload"])
+def test_each_step_runs_in_its_own_environment_alone(world: World, step: str) -> None:
+    copying = TwoBuckets(world)
+    arguments = copying.save("--execute") if step == "save" else copying.upload("--execute", "--confirm-prod")
+    copying.environment("prod" if step == "save" else "dev")
+
+    refused = world.run(*arguments)
+
+    assert refused["error"]["code"] == "LANDSCAPE_COPY_WRONG_ENVIRONMENT", refused
+    assert copying.files(PROD_BUCKET) == {}
+
+
+@pytest.mark.parametrize(
+    ("step", "sent"),
+    [("save", signal.SIGINT), ("save", signal.SIGHUP), ("upload", signal.SIGTERM)],
+    ids=["save, control-C", "save, the window closed", "upload, told to stop"],
+)
+def test_an_interrupted_step_leaves_no_local_copy(
+    world: World, monkeypatch: pytest.MonkeyPatch, step: str, sent: signal.Signals
+) -> None:
+    """The signal lands while a thread is still downloading, which then writes its file all the same."""
+    copying = TwoBuckets(world)
+    assert world.run(*copying.save("--execute"))["exit_code"] == ExitCode.OK
+    download = S3EvidenceObjectStore._get_file  # pyright: ignore[reportPrivateUsage]
+    finished: list[str] = []
+
+    def interrupted(store: S3EvidenceObjectStore, key: str, destination: Path) -> Any:
+        if key == f"{PREFIX}schools.md":
+            os.kill(os.getpid(), sent)
+            time.sleep(0.3)
+            finished.append(key)
+        return download(store, key, destination)
+
+    monkeypatch.setattr(S3EvidenceObjectStore, "_get_file", interrupted)
+    before = signal.getsignal(sent)
+
+    ran = world.invoke(
+        *(copying.save("--execute") if step == "save" else copying.upload("--execute", "--confirm-prod"))
+    )
+
+    assert ran.exit_code != ExitCode.OK
+    assert finished, "the step reached the download the signal interrupts"
+    assert copying.left_beside() == []
+    assert "report.md" not in copying.files(PROD_BUCKET)
+    assert signal.getsignal(sent) == before

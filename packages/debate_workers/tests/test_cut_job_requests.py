@@ -20,12 +20,13 @@ import httpcore
 import httpx
 import pytest
 import urllib3.connectionpool
-from tests.fixtures.http.cassettes import cassette_names, load_cassette
+from tests.fixtures.http.cassettes import Interaction, cassette_names, load_cassette
 
 from debate_core.application.cut_jobs.record import CutFailure, CutState
 from debate_core.integrations.page_metadata import PageMetadata
 from debate_core.integrations.public_addresses import PinnedTransport
 
+from .arxiv_paper import ABSTRACT, PDF_LINK, arxiv_pages
 from .cut_worker_world import JOURNAL_PDF, NEWS_PAGE, CutWorkerWorld
 
 PUBLIC: Final = ipaddress.ip_address("93.184.216.34")
@@ -146,10 +147,44 @@ def seams_over(network: RecordedNetwork, looked_up: list[str], address: Any = PU
     }
 
 
-@pytest.mark.parametrize("link", [NEWS_PAGE, JOURNAL_PDF], ids=["a-page", "a-pdf-with-a-doi"])
+LINKS_ITS_AUTHORS_PAGE: Final = "https://www.harbor-tides.example/work/silt"
+"""A made-up page that links its author's own page, on its own site: what the command line may also read."""
+LINKS_ITS_AUTHOR: Final = (
+    "<!DOCTYPE html><html><head><title>Silt Rises in the Harbor</title>"
+    '<script type="application/ld+json">{"@context": "https://schema.org", "@type": "NewsArticle", '
+    '"headline": "Silt Rises in the Harbor", "author": {"@type": "Person", "name": "Mara Quell"}, '
+    '"datePublished": "2026-09-14", "publisher": {"@type": "Organization", "name": "Harbor Tides"}}'
+    "</script></head><body>"
+    '<article><h1>Silt Rises in the Harbor</h1><p>By <a rel="author" href="/people/mara-quell">Mara Quell</a>'
+    "</p>"
+    + "".join(
+        f"<p>In harbor number {number} the silt rose by a hand in the spring, and the boats that came in at "
+        "low water waited an hour longer than they had the year before.</p>"
+        for number in range(1, 8)
+    )
+    + "</article></body></html>"
+).encode()
+
+
+@pytest.mark.parametrize(
+    ("link", "also_asked"),
+    [(NEWS_PAGE, []), (JOURNAL_PDF, []), (LINKS_ITS_AUTHORS_PAGE, []), (PDF_LINK, [ABSTRACT])],
+    ids=["a-page", "a-pdf-with-a-doi", "a-page-that-links-its-authors-own", "an-arxiv-pdf"],
+)
 def test_a_cut_job_from_a_link_makes_every_request_through_the_address_check(
-    cut_world: CutWorkerWorld, network: RecordedNetwork, monkeypatch: pytest.MonkeyPatch, link: str
+    cut_world: CutWorkerWorld,
+    network: RecordedNetwork,
+    monkeypatch: pytest.MonkeyPatch,
+    link: str,
+    also_asked: list[str],
 ) -> None:
+    """And no other request: only an arXiv paper has a second page (`v1-e42-t33`)."""
+    robots = str(httpx.URL(link).copy_with(raw_path=b"/robots.txt"))
+    made_up = Interaction("GET", robots, 404, (), b"", None)
+    page = Interaction("GET", link, 200, (("content-type", "text/html"),), LINKS_ITS_AUTHOR, None)
+    network.answers |= {one.url: one for one in arxiv_pages()}
+    if link == LINKS_ITS_AUTHORS_PAGE:
+        network.answers |= {robots: made_up, link: page}
     cut_world.queue(link=link)
     looked_up: list[str] = []
     worker = cut_world.worker(**seams_over(network, looked_up))
@@ -160,7 +195,7 @@ def test_a_cut_job_from_a_link_makes_every_request_through_the_address_check(
     assert (job.state, job.failure) == (CutState.DONE, None)
     assert others.tried == []
     host = httpx.URL(link).host
-    assert network.asked == [f"https://{host}/robots.txt", link]
+    assert network.asked == [f"https://{host}/robots.txt", link, *also_asked]
     assert set(looked_up) == {host}
     assert set(network.dialled) == {str(PUBLIC)}
     asked_crossref = {request.url.host for request in cut_world.crossref.requests}

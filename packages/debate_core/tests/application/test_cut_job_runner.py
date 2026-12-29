@@ -55,6 +55,7 @@ from debate_core.application.export_service import ExportService
 from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search import SearchTopics
 from debate_core.application.federated_search_types import SearchOutcome, SearchRequest
+from debate_core.application.ports.cite_pages import CitePage, CitePages, CitePageUnavailable
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.passage_check import PassageChecker
 from debate_core.application.structured_output import StructuredOutputGuard
@@ -155,6 +156,37 @@ class PartsNobodyConfirmed:
         return replace(found, citation=found.citation.evolve(**guesses))
 
 
+class ReadsAPageForEachCite:
+    """Real cuts that each first ask for a page of their own, as an arXiv paper's does (`v1-e42-t33`)."""
+
+    def __init__(self, cutting: Cutting, pages: CitePages, asked: list[bool]) -> None:
+        self._cutting = cutting
+        self._pages = pages
+        self._asked = asked
+
+    async def cut_card(self, request: CutRequest) -> CutResult:
+        try:
+            await self._pages.fetch(f"https://abstract.example/{request.snapshot_id}")
+        except CitePageUnavailable:
+            self._asked.append(False)
+        else:
+            self._asked.append(True)
+        return await self._cutting.cut_card(request)
+
+
+class AnyPage:
+    """Cite pages where every address answers."""
+
+    def saved(self, url: str) -> CitePage | None:
+        return None
+
+    async def fetch(self, url: str, *, once: bool = False) -> CitePage:
+        return CitePage(url, "text/html", CREATED_AT, b"a page")
+
+    def keep(self, page: CitePage) -> None:
+        return None
+
+
 class CredentialsNobodyConfirmed:
     """Real cuts whose cite shows credentials a model wrote, as `cite.choose` leaves them."""
 
@@ -199,6 +231,10 @@ class Stage:
     credentials_unconfirmed: bool = False
     unconfirmed: Sequence[Sequence[str]] = ()
     """The cite fields each cut's page only guesses at, in the order they are cut."""
+    cites_have_pages: bool = False
+    """Whether each cut asks for a page for its cite."""
+    pages_asked: list[bool] = field(default_factory=list[bool])
+    """For each of those, whether the job let it be asked for."""
 
     opened: int = 0
     closed: int = 0
@@ -236,7 +272,10 @@ class Stage:
 
     @asynccontextmanager
     async def open_pipeline(
-        self, *, watch: Callable[[ModelRouter], ModelRouter]
+        self,
+        *,
+        watch: Callable[[ModelRouter], ModelRouter],
+        watch_pages: Callable[[CitePages], CitePages],
     ) -> AsyncGenerator[CutPipeline]:
         self.opened += 1
         if self.open_error is not None:
@@ -263,6 +302,8 @@ class Stage:
             cutting = FailingFor(cutting, self.failing_for)
         elif self.credentials_unconfirmed:
             cutting = CredentialsNobodyConfirmed(cutting)
+        if self.cites_have_pages:
+            cutting = ReadsAPageForEachCite(cutting, watch_pages(AnyPage()), self.pages_asked)
         try:
             yield CutPipeline(
                 topics=SearchTopics(known=(TOPIC,)),
@@ -864,6 +905,30 @@ async def test_a_cut_job_fetches_ten_articles_and_no_eleventh() -> None:
 
     assert job.failure is CutFailure.ARTICLE_NOT_READABLE
     assert len(stage.fetched) == 10
+
+
+@pytest.mark.parametrize(
+    ("found", "asked", "fetched"),
+    [
+        ("--------P", [True], 9),
+        ("---------P", [False], 10),
+        ("P-------P", [True, False], 9),
+        ("P-----------", [True], 10),
+    ],
+    ids=["one-fetch-left", "none-left", "an-earlier-page-took-the-last", "ten-articles-all-the-same"],
+)
+async def test_a_cut_jobs_cite_page_counts_with_its_articles_and_takes_the_place_of_none(
+    found: str, asked: list[bool], fetched: int
+) -> None:
+    """`v1-e42-t33`. `found` is what the search found: P a paper whose cite has a page, - an article that
+    gives no text."""
+    pages = {f"n{at}": VERIFYING if kind == "P" else Refused() for at, kind in enumerate(found)}
+    stage = Stage(pages, unconfirmed=[("published_at",)] * 2, cites_have_pages=True)
+
+    job = await stage.run()
+
+    assert (job.state, job.cite_gaps) == (CutState.DONE, ("published_at",))
+    assert (stage.pages_asked, len(stage.fetched)) == (asked, fetched)
 
 
 def underlined_to(end: int) -> dict[str, object]:

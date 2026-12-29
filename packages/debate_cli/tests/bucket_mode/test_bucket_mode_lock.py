@@ -205,6 +205,7 @@ BUCKET_WRITING: Final = {
     "caselist move-run-home",
     "caselist reimport-openev-metadata",
     "landscape report",
+    "landscape copy upload",
     "landscape state seed",
     "tub index publish",
     "tub index prune",
@@ -239,6 +240,7 @@ NEVER_WRITE_A_BUCKET: Final = {
     "files check",
     "files suggest",
     "landscape cassettes",
+    "landscape copy save",
     "landscape evaluate",
     "landscape review fetch",
     "store ls",
@@ -379,7 +381,8 @@ COMMANDS: Final[dict[str, Callable[[World], Command]]] = {
     "landscape state seed": running("landscape", "state", "seed", "--execute"),
 }
 """Each bucket-writing command but the pull and the seed, by the name it takes the lock under: its setup,
-then the command. `landscape report --publish` has its own world (`test_landscape_command.py`)."""
+then the command. `landscape report --publish` has its own world (`test_landscape_command.py`), and so has
+`landscape copy upload`, which runs in prod alone (`test_landscape_copy_command.py`)."""
 
 
 @pytest.mark.parametrize("command", sorted(COMMANDS))

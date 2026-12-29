@@ -137,8 +137,9 @@ card_markup_whole_sentences = true
 # PM's ruling of 2026-12-26: five of six second answers, on card.markup 2.0.0 and Sonnet 4.6, left words
 # without underlining, and the coach had seen both cards. It has not been measured on the 2.2.0 and Sonnet
 # 5.6 above. A second answer that cannot be used costs its call and the first card is delivered whole. With
-# it, whole sentences are also left off a card they would fill. Prod and the web worker refuse it.
-# To go back: delete this line.
+# it, whole sentences are also left off a card they would fill. Prod and the web worker refuse this setting:
+# they ask at the version config/promoted.yaml pins, 1.0.0 too since v1-e09-t68. Deleting this line asks at
+# that pin, so it no longer turns the question off.
 card_mark_again_version = "1.0.0"
 # cite_choose_version: the cite.choose version `cut` asks to choose a cite's author and date among those
 # harvested and write its quals (v1-e09-t20, the PM's ruling of 2026-12-15, Q8). Prod's settings refuse it.

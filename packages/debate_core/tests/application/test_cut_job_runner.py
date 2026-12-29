@@ -868,9 +868,11 @@ ONE_WORD_BARE: Final = underlined_to(paragraphs_of(VERIFYING)[1].rindex(" "))
 
 
 class SlowMarkup(ScriptedModelRouter):
-    """Answers in order, and each `card.markup` answer arrives 12 and a half minutes into the job."""
+    """Answers in order, and each `slow` answer, `card.markup`'s by default, arrives 12 and a half minutes
+    into the job."""
 
     stage: Stage
+    slow: str = "card.markup"
 
     async def generate_structured[OutputT: BaseModel](
         self,
@@ -880,21 +882,30 @@ class SlowMarkup(ScriptedModelRouter):
         params: ModelParams | None = None,
     ) -> ModelResponse[OutputT]:
         response = await super().generate_structured(task_class, prompt, schema, params)
-        if prompt.prompt_id == "card.markup":
+        if prompt.prompt_id == self.slow:
             self.stage.now += timedelta(minutes=12, seconds=30)
         return response
 
 
-async def test_a_cut_job_with_no_time_to_ask_again_still_delivers_the_card_it_has() -> None:
-    """v1-e09-t58, the PM's ruling of 2026-12-26: a question about a finished card never costs the card."""
-    router = SlowMarkup([EVERY_PAGE_SELECTION, EVERY_WORD, EVERY_WORD])
+@pytest.mark.parametrize(
+    ("slow", "second", "asked"),
+    [("card.markup", EVERY_WORD, []), ("card.mark_again", underlined_to(10_000), ["card.mark_again"])],
+    ids=["the-second-question", "its-repair"],
+)
+async def test_a_cut_job_with_no_time_to_ask_again_still_delivers_the_card_it_has(
+    slow: str, second: dict[str, object], asked: list[str]
+) -> None:
+    """v1-e09-t58, the PM's ruling of 2026-12-26: a question about a finished card never costs the card.
+    The second question underlines past the card's end, so it needs the repair there is no time for."""
+    router = SlowMarkup([EVERY_PAGE_SELECTION, EVERY_WORD, second, ONE_WORD_BARE])
+    router.slow = slow
     stage = Stage(asked_again=router)
     router.stage = stage
 
     job = await stage.run()
 
-    assert [call.prompt.prompt_id for call in router.calls] == ["card.select", "card.markup"]
-    assert (job.state, job.failure) == (CutState.DONE, None)
+    assert [call.prompt.prompt_id for call in router.calls] == ["card.select", "card.markup", *asked]
+    assert (job.state, job.failure, job.every_word_underlined) == (CutState.DONE, None, True)
     (card,) = CardManifest.model_validate_json(stage.results.manifests[JOB_ID]).cards
     assert card.verification_status is VerificationStatus.VERIFIED
     assert [(span.start_offset, span.end_offset, span.style) for span in card.spans] == [

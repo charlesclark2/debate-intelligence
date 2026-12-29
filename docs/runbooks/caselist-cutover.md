@@ -1428,6 +1428,150 @@ the runbook that restored it, as the annual purge's step 1 says.
 Record each session in the session report or the PM's record, counts only: the run ids, the checks'
 verdict lines, step 4's two index ids and its store lines, and each publish's counts.
 
+### The landscape reports, after the week's disclosures
+
+The weekly run publishes each caselist's landscape report in dev alone, so the students' site shows a
+report only once it is copied here (`v1-e32-t72`). Two commands copy one caselist's week, eight files,
+byte for byte. `landscape copy save` runs in dev: it checks the report and saves it beside the data
+directory. `landscape copy upload` runs in prod: it checks again, uploads with `report.md` last, reads
+each file back and deletes the saved copy. Neither builds a report or accepts a scan hit.
+
+**The order each week**, on Thursday or a later day before the next Wednesday:
+
+1. The week's disclosures to prod: steps 1, 2, 5 and 8 above, or all eight. The upload refuses a week
+   prod does not hold.
+2. The four blocks below for `hsld26`.
+3. The same four blocks for `hspolicy26`, with `CASELIST=hspolicy26` in the first.
+4. The last block, which deletes any copy left behind.
+
+The saved copy names schools. It is deleted at the end of the upload, after any stop, and when a step is
+interrupted (Control-C, or the window closed). A saved copy older than two hours is refused, so run the
+four blocks in one sitting. The installed build must carry `v1-e32-t72`, and `WT` must be up to date with
+`origin/dev`: the first step reads the topics from it.
+
+**The first step, dry run.** Set `WEEK` to the report's snapshot, which is the week the cloud run
+imported, and `CASELIST` to the caselist.
+
+**Operator command** (expected runtime ~1 to 3 min, most of it reading the week's manifests)
+Where: your Mac, in the window that keeps `WT`
+```bash
+WEEK=2026-12-29
+CASELIST=hsld26
+PULL=$(pgrep -fl 'debate-research( --json)? caselist pull')
+OVERRIDES=$(env | grep '^DEBATE_' | cut -d= -f1 | tr '\n' ' ')
+if [[ -n "$PULL" || -n "$OVERRIDES" || "$(TZ=America/Chicago date +%u)" = 3 ]]; then
+  echo "STOP: a pull is running, a DEBATE_ override is set, or it is Wednesday"
+elif [[ -z "$CASELIST" ]] || ! printf '%s' "$WEEK" | grep -qE '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'; then
+  echo "STOP: set CASELIST and WEEK first"
+elif [[ ! -f "${WT}/config/landscape/topics.yaml" ]]; then
+  echo "STOP: no topics.yaml under WT"
+else
+  aws sso login --profile debate-dev-evidence && cd "$HOME" && env DEBATE_ENV=dev debate-research landscape copy save --caselist "$CASELIST" --snapshot "$WEEK" --config-dir "${WT}/config/landscape"
+  echo "exit $?"
+fi
+```
+Success looks like a table of the eight files, `report.md` last, each `SAVE`, then `Nothing was saved. Run
+it again with --execute to save the files.`, the time the report was written with `<n> scan hit(s), all
+accepted before.`, and `exit 0`. A line `Over the page budget of 153,600 bytes: a <kind> page ...` stops
+nothing: send it to the PM, which records it. It gives a school's or a team's page by its kind and bytes
+only. The page's name can be read on your own screen as
+[step 3 of the landscape runbook](landscape-report-from-the-cloud-run.md#3-the-dry-run-and-its-counts) says.
+
+**The first step, saving.**
+
+**Operator command** (expected runtime as the block above)
+Where: your Mac, in the same window
+```bash
+PULL=$(pgrep -fl 'debate-research( --json)? caselist pull')
+OVERRIDES=$(env | grep '^DEBATE_' | cut -d= -f1 | tr '\n' ' ')
+if [[ -n "$PULL" || -n "$OVERRIDES" || "$(TZ=America/Chicago date +%u)" = 3 ]]; then
+  echo "STOP: a pull is running, a DEBATE_ override is set, or it is Wednesday"
+elif [[ -z "$CASELIST" ]] || ! printf '%s' "$WEEK" | grep -qE '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'; then
+  echo "STOP: set CASELIST and WEEK first"
+elif [[ ! -f "${WT}/config/landscape/topics.yaml" ]]; then
+  echo "STOP: no topics.yaml under WT"
+else
+  aws sso login --profile debate-dev-evidence && cd "$HOME" && env DEBATE_ENV=dev debate-research landscape copy save --caselist "$CASELIST" --snapshot "$WEEK" --config-dir "${WT}/config/landscape" --execute
+  echo "exit $?"
+fi
+```
+Success looks like the same table, then `Saved beside the data directory. Upload it next, in prod:` and
+`exit 0`.
+
+**The second step, dry run.** It reads prod and writes nothing.
+
+**Operator command** (expected runtime ~1 to 2 min)
+Where: your Mac, in the same window
+```bash
+PULL=$(pgrep -fl 'debate-research( --json)? caselist pull')
+OVERRIDES=$(env | grep '^DEBATE_' | cut -d= -f1 | tr '\n' ' ')
+if [[ -n "$PULL" || -n "$OVERRIDES" || "$(TZ=America/Chicago date +%u)" = 3 ]]; then
+  echo "STOP: a pull is running, a DEBATE_ override is set, or it is Wednesday"
+elif [[ -z "$CASELIST" ]] || ! printf '%s' "$WEEK" | grep -qE '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'; then
+  echo "STOP: set CASELIST and WEEK first"
+else
+  aws sso login --profile debate-prod-evidence && cd "$HOME" && env DEBATE_ENV=prod debate-research landscape copy upload --caselist "$CASELIST" --snapshot "$WEEK"
+  echo "exit $?"
+fi
+```
+Success looks like the eight files, each `UPLOAD`, or `UNCHANGED` when prod holds that very file already,
+then `Nothing was uploaded.` and `exit 0`. The saved copy is kept for the next block.
+
+**The second step, uploading.** This is the one block here that writes to prod.
+
+**Operator command** (expected runtime ~1 to 3 min)
+Where: your Mac, in the same window
+```bash
+PULL=$(pgrep -fl 'debate-research( --json)? caselist pull')
+OVERRIDES=$(env | grep '^DEBATE_' | cut -d= -f1 | tr '\n' ' ')
+if [[ -n "$PULL" || -n "$OVERRIDES" || "$(TZ=America/Chicago date +%u)" = 3 ]]; then
+  echo "STOP: a pull is running, a DEBATE_ override is set, or it is Wednesday"
+elif [[ -z "$CASELIST" ]] || ! printf '%s' "$WEEK" | grep -qE '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'; then
+  echo "STOP: set CASELIST and WEEK first"
+else
+  aws sso login --profile debate-prod-evidence && cd "$HOME" && env DEBATE_ENV=prod debate-research landscape copy upload --caselist "$CASELIST" --snapshot "$WEEK" --execute --confirm-prod
+  echo "exit $?"
+fi
+```
+Success looks like `8 uploaded, 0 unchanged; each of the 8 read back the same, and the local copy is
+deleted.` and `exit 0`. A week copied before gives `0 uploaded, 8 unchanged`. Within five minutes the site
+(`https://tub.wfbdebate.com/`, signed in, the Landscape page) lists the caselist's report with this
+snapshot.
+
+**What a stop means.** Each prints its code, and nothing is written to prod, `LANDSCAPE_COPY_READ_BACK_DIFFERS`
+excepted. The saved copy is gone after every one, so begin again at the first block once it is cured. The
+codes below all start `LANDSCAPE_COPY_`, but for the last three.
+
+| Code | What it means | What to do |
+|---|---|---|
+| `ON_WEDNESDAY` | It is Wednesday in Chicago, the run's day | Thursday, once the run has recorded |
+| `FILE_MISSING` | Dev lacks some of the eight files, named | All eight: dev has no report of that week, so check `WEEK`. The school views alone: a removal deleted them, so [publish the report in dev](landscape-report-from-the-cloud-run.md) again |
+| `FILE_DIGEST_DIFFERS` | A file is not the one its recorded digest names | Tell the PM |
+| `REPORT_HAS_NO_ARGUES_LINES` | A build from before `v1-e32-t69` made the report | The first weekly run on an image that carries it |
+| `TOPIC_DIFFERS` | `WT` puts the week on another topic than the report | Bring `WT` up to date with `origin/dev`; if it is, tell the PM |
+| `SCAN_HITS_OPEN` | The scan found hits nobody has accepted; the count is given, never a word | [The landscape runbook](landscape-report-from-the-cloud-run.md): read them in step 3, on your own screen. If none names a team, publish with their digest, step 4's second block |
+| `REMOVAL_AFTER_REPORT` | A removal was recorded in dev or prod after the report was written, or within 15 minutes of it | Finish the removal in both environments, then publish the report in dev again. If the publish uploads nothing, the report was right already: wait for the next weekly run's |
+| `REMOVED_IN_PROD` | Prod has removed a disclosure the report was made from, and dev has not | The same removal in dev, then the report again |
+| `PROD_LACKS_THE_WEEK` | Prod does not hold a week, or part of one, that the report was made from; the dates are given | Steps 1, 2, 5 and 8 above for those weeks |
+| `NOT_SAVED` | No whole saved copy of that caselist and week | The first step with `--execute` |
+| `TOO_OLD` | The copy was saved over two hours ago | The first step again |
+| `READ_BACK_DIFFERS` | Prod gave back other bytes than were sent. Prod may hold some of the week's files and not others | Both steps again, which send whatever differs. Twice: tell the PM |
+| `WRONG_ENVIRONMENT` | `save` runs in dev alone and `upload` in prod alone | The block as written |
+| `RUN_LOCK_HELD` | A run holds dev's lock | Wait for it to record |
+| `STORE_CREDENTIALS_EXPIRED` | The sign-in ended | The block again, which signs in first |
+| `CONFIRMATION_REQUIRED` | `--execute` in prod without `--confirm-prod` | The block as written |
+
+**The last block**, at the end of every path: it deletes any copy a killed process left, by the names
+these two commands give one and nothing else.
+
+**Operator command** (expected runtime a second)
+Where: your Mac, any window
+```bash
+find "$HOME/.debate-research" -maxdepth 1 -type d \( -name 'landscape-to-prod-*' -o -name '.landscape-to-prod-*' \) -exec rm -rf {} +
+echo "landscape copies left: $(find "$HOME/.debate-research" -maxdepth 1 -name '*landscape-to-prod-*' | wc -l | tr -d ' ')"
+```
+Success looks like `landscape copies left: 0`.
+
 ## At the pilot's promotion: the run's home moves to prod
 
 **Not a step now.** ADR-0020 (7), at the pilot's promotion, from a checkout of `main`, with `prod` for
@@ -1451,6 +1595,9 @@ What it will take, in order:
    [the hand publish to prod](#until-the-promotion-prod-is-published-by-hand), which ends here.
    `tests/docs/test_cutover_plan_checks.py` goes only when [the fallback week](#the-fallback-week-on-the-mac)
    no longer uses step 8's plan check on dev's schedule.
+7. `landscape copy save` and `landscape copy upload` go too, with their tests and
+   [their section](#the-landscape-reports-after-the-weeks-disclosures): prod's own run then publishes its
+   reports (`v1-e32-t72`).
 
 ### The dev lock held for good
 

@@ -385,10 +385,28 @@ cutting before then.
      marks. An author's credentials are left out with the author.
    - **The value is never shown,** to the student or to the coach, and the pages say the same when the article gave none. The
      worker takes it out before it stores the card. The job's record holds the names of the parts only.
-   - **The page says that the cite is not finished,** and tells the student to add the part from the article. The list says
-     "Card ready, cite not finished". The coach's view names the parts. The site can't show whether the student added them.
+   - **The page says that the cite is not finished,** and the list says "Card ready, cite not finished". The coach's view
+     names the parts.
    - **The card stays UNVERIFIED,** and nothing calls it verified. A verified card still wins. A student's card that joins two
      distant parts of its article still can't be copied or downloaded, with a mark or without.
+   - This holds in an environment from the day that task is live there.
+
+   *Amended 2026-12-28 (`v1-e42-t27`, the coach's decision, policy version 1.32):* **the missing parts are filled in first.**
+   - **Copy and download are refused** until every part with a mark has an answer: what the person who cut the card typed,
+     or, for an author or a date, that the article gives none. The rule for joined cards comes first, then this one. A
+     refusal writes no audit record. The coach's own cuts have the same rule. A student's joined card is not asked about.
+   - **The page has a field for each missing part** and for no other. The site checks that a part is filled in, and that a
+     date is a real one and not in the future. It can't tell whether what was typed is right. It never shows the value it
+     could not confirm, or says that there was one, also when what was typed is the same or differs.
+   - **What was typed stands in the mark's place,** in the page's cite, the copy and the file, or "no author given" or
+     "no date" does. The full cite ends with, for example, "author and date added by hand, not confirmed". The pages say
+     "Added by you, not confirmed", and to the coach "Added by the student, not confirmed".
+   - **The tub makes the finished Word file each time it is asked for,** and stores none. It takes the file the worker wrote
+     and changes the words of the cite's own paragraph. Every other byte is the worker's, the embedded manifest too, which
+     says UNVERIFIED and has nothing for the missing parts. This needs no new permission.
+   - **The answers are kept on the job's own record,** with the time of the last change, for its 90 days, and are erased with
+     it. The newest stand. Only the person who asked for the cut can give or change them, for as long as the cut is on their
+     list. They are in no log and no audit record, and no model is sent them.
    - This holds in an environment from the day that task is live there.
 4. **It is never labelled "Disclosed evidence".** It is not added to the search index, the evidence bucket
    or another student's results.
@@ -514,7 +532,7 @@ The tub's $10 a month budget alarm does not watch models. The account's model bu
 | (3) Grant | Nothing at first: V2 keeps the pool | The group |
 | (4) Limits | Limits at V2's API; `v2-e13-t05` already requires the address check | The address check, in `debate_core`; the audit's fields |
 | (5) Data | A saved card library (E17), with its own retention and a new policy version | What is sent, and that no name goes with it |
-| (6) Card page | [`v2-e14-t04`](../../plan_specs/v2/e14-web-cut-card/t04-cut-card-flow.yaml) to `t06`: the Next.js page, an editor and export | No provenance line; only VERIFIED is offered, or a card whose cite marks what could not be confirmed (`v1-e42-t26`, 2026-12-28) |
+| (6) Card page | [`v2-e14-t04`](../../plan_specs/v2/e14-web-cut-card/t04-cut-card-flow.yaml) to `t06`: the Next.js page, an editor and export | No provenance line; only VERIFIED is offered, or a card whose cite says which parts were added by hand (`v1-e42-t26`, `v1-e42-t27`, 2026-12-28) |
 | (7) Routes | Nothing: V2 reads the same routing files | All of it |
 | (8) The way in | The link's address, if V2's app takes `/app/` on the team's domain | The link and its label |
 

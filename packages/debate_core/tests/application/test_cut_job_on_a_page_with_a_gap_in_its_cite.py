@@ -18,6 +18,7 @@ from dataclasses import asdict
 from datetime import timedelta
 from typing import Any, Final, cast
 
+import docx
 import pytest
 from tests.fixtures.card.card_world import REPOSITORY_ROOT, CardWorld, paragraphs_of
 from tests.fixtures.card.every_page_router import EveryPageRouter
@@ -26,15 +27,18 @@ from debate_core.application.article_fetch import FetchReport, SnapshotSummary
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.record import CutState
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
+from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.export_service import ExportService
 from debate_core.application.federated_search import SearchTopics
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.tub.audit import AuditRecord
-from debate_core.domain import AccessStatus
+from debate_core.application.tub.identity import Role
+from debate_core.domain import AccessStatus, CitationFieldSource, VerificationStatus
+from debate_core.evidence.docx_manifest_part import embedded_manifest_bytes
 from debate_core.evidence.docx_renderer import render_cards_docx
 from debate_core.evidence.format_profile import load_format_profiles
 from debate_core.evidence.manifest import CardManifest
-from debate_core.testing.contracts.cut_job_store import CREATED_AT, JOB_ID, a_cut_job, reserve
+from debate_core.testing.contracts.cut_job_store import CREATED_AT, JOB_ID, ROOMY_CAPS, a_cut_job, reserve
 from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
 
 pytestmark = pytest.mark.anyio
@@ -186,3 +190,50 @@ async def test_a_cut_job_keeps_no_value_nobody_could_confirm_in_anything_it_writ
     }
     assert all(written.values())
     assert [(where, value) for where, text in written.items() for value in values if value in text] == []
+
+
+async def test_the_workers_own_file_of_a_cut_with_gaps_is_given_with_its_cite_finished() -> None:
+    """`v1-e42-t27`. The tub changes the cite's words in the file the worker wrote, and not one other byte."""
+    linked, jobs, results = (
+        LinkedPage(page_stating(author=None, datePublished=None)),
+        InMemoryCutJobStore(),
+        InMemoryCutResultStore(),
+    )
+    asked = reserve(jobs, a_cut_job(link="https://harbor.example/work/silt"))
+    now = CREATED_AT + timedelta(minutes=5)
+    await CutJobRunner(
+        jobs=jobs, results=results, audit=linked, clock=lambda: now, open_pipeline=linked.open
+    ).run(JOB_ID)
+    nobody = cast(Any, None)
+    tub = CutJobService(
+        jobs=jobs,
+        results=results,
+        worker=nobody,
+        audit=linked,
+        clock=lambda: now,
+        caps=ROOMY_CAPS,
+        choices=nobody,
+    )
+
+    typed = {"authors": "Una <Marsh>", "year": "2025", "month": "11"}
+    assert tub.fill_in_cite(JOB_ID, typed, subject=asked.owner, role=Role.STUDENT)
+    card = tub.copy(JOB_ID, subject=asked.owner, role=Role.STUDENT)
+    document = tub.document(JOB_ID, subject=asked.owner, role=Role.STUDENT)
+
+    assert card is not None and document is not None
+    assert card.cite.startswith("<Marsh> 25 [Una <Marsh>; ") and "; November 2025; " in card.cite
+    assert card.cite.endswith("; author and date added by hand, not confirmed]")
+    worker, given = (
+        {name: package.read(name) for name in package.namelist()}
+        for package in (zipfile.ZipFile(io.BytesIO(file)) for file in (results.documents[JOB_ID], document))
+    )
+    assert [name for name in worker if worker[name] != given[name]] == ["word/document.xml"]
+    before, after = (parts["word/document.xml"].split(b"</w:p>") for parts in (worker, given))
+    assert [place for place, was in enumerate(before) if was != after[place]] == [1]
+    assert docx.Document(io.BytesIO(document)).paragraphs[1].text == card.cite
+    (kept,) = CardManifest.model_validate_json(embedded_manifest_bytes(document)).cards
+    assert kept.verification_status is VerificationStatus.UNVERIFIED
+    assert (kept.citation.authors.source, kept.citation.published_at.source) == (
+        CitationFieldSource.MISSING,
+        CitationFieldSource.MISSING,
+    )

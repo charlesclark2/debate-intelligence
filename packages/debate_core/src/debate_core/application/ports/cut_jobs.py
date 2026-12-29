@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
+from debate_core.application.cite_answers import CiteAnswers
 from debate_core.application.cut_jobs.record import CutJob, CutJobEnd, CutStage
 from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, Tally
 from debate_core.application.errors import StoreError
@@ -181,6 +182,18 @@ class StudentCutJobs(CutJobStore, Protocol):
         """Keep on the job's record that its student removed it at `at`, and change nothing else.
 
         The first time stands. Nothing when the record is gone, which this never writes again.
+        """
+        ...
+
+    def keep_cite_answers(
+        self, job_id: str, *, account: str, answers: CiteAnswers, asked_after: datetime
+    ) -> bool:
+        """Keep `answers` on the job's record in one step, in place of any it has, and change nothing else
+        (`v1-e42-t27`).
+
+        Only while the record is there, is `account`'s, is of a finished card whose gaps are exactly the parts
+        `answers` has, is not off its owner's list, and was asked for after `asked_after`. False when any of
+        that is not so, and then nothing is written. Of two saves at once one stands, whole.
         """
         ...
 

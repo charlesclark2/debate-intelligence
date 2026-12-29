@@ -153,9 +153,11 @@ and past ten the first with "et al.", `v1-e09-t41`), the title in quotes, the pu
 the precision its source states it (`September 14, 2026`, `September 2026` or `2026`, `v1-e06-t13`;
 the short cite's "YY" is the year at any precision), the URL, the accessed date, and where the text
 came from when the platform did not retrieve it. A web cut names the parts nobody could confirm, and each
-has a mark in its place (:mod:`debate_core.application.cite_gaps`, `v1-e42-t26`). Team conventions are format
-profiles' business (`v1-e06-t03`). The returned :class:`FormattedCite` names every field that is shown
-unverified, and every field that is missing, so an export can mark them.
+has a mark in its place (:mod:`debate_core.application.cite_gaps`, `v1-e42-t26`), until the person who cut the
+card has answered it (:mod:`debate_core.application.cite_answers`, `v1-e42-t27`): then what they typed stands
+there, or "no author given" or "no date", and the cite's last words name the parts added by hand. Team
+conventions are format profiles' business (`v1-e06-t03`). The returned :class:`FormattedCite` names every
+field that is shown unverified, and every field that is missing, so an export can mark them.
 """
 
 from __future__ import annotations
@@ -169,13 +171,14 @@ from enum import StrEnum
 from typing import Any, Final
 
 from debate_core.application.author_sources import AuthorSources, authors_without_credentials
+from debate_core.application.cite_answers import GapAnswer, with_answers
 from debate_core.application.cite_choice import (
     MAX_AUTHORS_WITH_QUALS,
     ChoiceOutcome,
     CiteChooser,
     cite_offer,
 )
-from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK, without_gaps
+from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK, added_by_hand_note, without_gaps
 from debate_core.application.credited_authors import (
     ISSUER_NOTE,
     PrintedAuthors,
@@ -815,6 +818,9 @@ _PROVENANCE_NOTES: Final = {
 }
 NO_AUTHOR: Final = "[no author]"
 NO_DATE: Final = "ND"
+NO_AUTHOR_GIVEN: Final = "no author given"
+NO_DATE_GIVEN: Final = "no date"
+"""What a web cut's full cite says where a person answered that the article gives none (`v1-e42-t27`)."""
 MAX_LISTED_AUTHORS: Final = 10
 """The most authors the full cite names one by one (the coach's ruling C3, `v1-e09-t41`)."""
 
@@ -927,15 +933,24 @@ def _retrieved_url(snapshot: SourceSnapshot) -> str:
 
 
 def format_cite(
-    citation: Citation, *, provenance_mode: ProvenanceMode, gaps: Sequence[str] = ()
+    citation: Citation,
+    *,
+    provenance_mode: ProvenanceMode,
+    gaps: Sequence[str] = (),
+    answers: Sequence[GapAnswer] = (),
 ) -> FormattedCite:
     """The short cite and the full cite line for `citation`; see the module docstring.
 
     `gaps` names the parts a web cut could not confirm (:mod:`~debate_core.application.cite_gaps`,
-    `v1-e42-t26`): each one's value is taken out before anything is written, and its mark stands in its place.
+    `v1-e42-t26`): each one's value is taken out before anything is written, and its mark stands in its
+    place. `answers` are what the person who cut the card answered for those gaps (`v1-e42-t27`), and each
+    stands where its mark did. One for a part that is no gap is ignored: nobody types over a part the site
+    read.
     """
-    citation = without_gaps(citation, gaps)
-    marks = {name: GAP_MARKS[name] for name in gaps}
+    answered = {answer.part: answer for answer in answers if answer.part in gaps}
+    citation = with_answers(without_gaps(citation, gaps), tuple(answered.values()))
+    marks = {name: GAP_MARKS[name] for name in gaps if name not in answered}
+    none_given = {name for name, answer in answered.items() if answer.gives_none}
     day = stated_day(citation.published_at)
     year = f"{day.year % 100:02d}" if day is not None else NO_DATE
     short = (
@@ -946,8 +961,13 @@ def format_cite(
     names, credentials = citation.authors.value, citation.author_credentials.value
     if "authors" in marks:
         parts.append(marks["authors"])
+    elif "authors" in none_given:
+        parts.append(NO_AUTHOR_GIVEN)
     elif names:
-        parts.append(_listed(names) + (f" ({credentials})" if credentials else ""))
+        # A typed organization's name is kept as it was typed, a comma in it too.
+        typed_whole = "authors" in answered and citation.authors_are_organizations
+        listed = _in_a_row(names) if typed_whole else _listed(names)
+        parts.append(listed + (f" ({credentials})" if credentials else ""))
     elif credentials:
         parts.append(f"({credentials})")
     if title := marks.get("title") or citation.title.value:
@@ -956,6 +976,8 @@ def format_cite(
         parts.append(publication)
     if "published_at" in marks:
         parts.append(marks["published_at"])
+    elif "published_at" in none_given:
+        parts.append(NO_DATE_GIVEN)
     elif day is not None:
         parts.append(_date_at(day, precision))
     if citation.canonical_url.value:
@@ -964,6 +986,8 @@ def format_cite(
         parts.append(f"accessed {_long_date(citation.accessed_at.value.astimezone(UTC).date())}")
     if (note := _PROVENANCE_NOTES.get(provenance_mode)) is not None:
         parts.append(note)
+    if by_hand := [name for name in gaps if name in answered and name not in none_given]:
+        parts.append(added_by_hand_note(by_hand))
     fields: list[tuple[str, CitationField[Any]]] = [
         (name, getattr(citation, name)) for name in CITATION_FIELD_NAMES
     ]
@@ -997,9 +1021,12 @@ def _last_name(name: str) -> str:
 
 def _listed(names: Sequence[str]) -> str:
     """The authors as a cite prints them: first name first, and past ten only the first and "et al."."""
+    return _in_a_row([natural_order(name) for name in names])
+
+
+def _in_a_row(names: Sequence[str]) -> str:
     if len(names) > MAX_LISTED_AUTHORS:
-        return f"{natural_order(names[0])} et al."
-    names = [natural_order(name) for name in names]
+        return f"{names[0]} et al."
     if len(names) <= 2:
         return " and ".join(names)
     return f"{', '.join(names[:-1])}, and {names[-1]}"

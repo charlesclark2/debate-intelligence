@@ -154,6 +154,12 @@ WHOLE_SENTENCES_DEFAULT: Final = False
 """What prod runs when its profile does not name the setting: the settings' own default, held a second time;
 a test ties the two."""
 REPAIR_PROMPT: Final = "model.repair"
+ASKS_AGAIN: Final[Mapping[str, str]] = {
+    "card.mark_again": "card.markup",
+    "card.select_again": "card.select",
+}
+"""Each prompt that asks another's request once more, on that prompt's route: the router's own rule
+(`ASKS_AGAIN` beside the structured-output guard), held a second time; a test ties the two (v1-e09-t68)."""
 
 
 def _measured_prompts(pins: Iterable[str]) -> tuple[str, ...]:
@@ -939,17 +945,19 @@ def _answered_by_problems(
 ) -> list[str]:
     """Whether the models that answered are the ones the promoted routes send the report's calls to.
 
-    Every card prompt's model must have answered. `model.repair`'s own route takes the repairs of the
-    prompts without a route of their own (v1-e09-t16), so its model may have answered only when the
-    report shows such a repair (`run.repair_schemas`). With no prompt route that is the class's model
-    alone.
+    Every card prompt's model must have answered. A second question goes on the route of the prompt whose
+    request it asks again, and so does its repair (:data:`ASKS_AGAIN`, v1-e09-t68). `model.repair`'s own
+    route takes the repairs of the prompts without a route of their own (v1-e09-t16), so its model may
+    have answered only when the report shows such a repair (`run.repair_schemas`). With no prompt route
+    that is the class's model alone.
     """
     answered = report.get("answered_by")
-    models = {str(own_routes.get(prompt_id, route).get("model_id")) for prompt_id in measured}
+    routed_as = {prompt_id: ASKS_AGAIN.get(prompt_id, prompt_id) for prompt_id in measured}
+    models = {str(own_routes.get(owner, route).get("model_id")) for owner in routed_as.values()}
     repaired = (report.get("run") or {}).get("repair_schemas") or {}
     allowed = set(models)
     if REPAIR_PROMPT in own_routes and any(
-        prompt_id in repaired and prompt_id not in own_routes for prompt_id in measured
+        prompt_id in repaired and owner not in own_routes for prompt_id, owner in routed_as.items()
     ):
         allowed.add(str(own_routes[REPAIR_PROMPT].get("model_id")))
     if isinstance(answered, list) and any(answered == sorted(wanted) for wanted in (models, allowed)):

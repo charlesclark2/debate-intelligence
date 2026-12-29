@@ -41,6 +41,14 @@ spec:
     **When.** After v1-e09-t72. No student's access waits for it: v1-e42-t26 gives such a card
     with the gap marked. v1-e09-t79 decides afterward whether it is still needed. It never runs
     beside v1-e09-t53, t77, t80, t87, t89 or t90.
+    (PM amendment, 2026-12-28, from v1-e42-t27's review.) **An organization's name with a comma
+    stays in its order.** The full cite takes the one comma in a name for "last name, first
+    name", so the Department of Health, Education and Welfare is printed as "Education and
+    Welfare Department of Health". Reports with cover sheets often have such an author. When the
+    cite says that its authors are organizations, their names are printed as the source states
+    them, on every kind of page. The short cite does that already, and so does a cite whose
+    organization a person typed in. A person's name is still turned round. Only the printed cite
+    changes: no field, no verified mark and no request to cite.choose does.
   priority: 2
   constraints:
     packages:
@@ -89,6 +97,11 @@ spec:
       description: >-
         The requests of pf-014 and ld-007 are compared, and only a card whose request changed is
         recorded, by the operator.
+    - id: ac6
+      description: >-
+        An organization's name with one comma reads in its own order in the full cite, from a
+        web page and from a PDF, and "Quell, Mara" still reads "Mara Quell", by tests shown
+        failing first.
 status:
   phase: Pending
 ---

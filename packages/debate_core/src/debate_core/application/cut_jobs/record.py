@@ -26,6 +26,10 @@ How long the card is, is not kept: its page counts that when it is opened.
 
 **A cite with a gap** (`v1-e42-t26`). A job whose card has one is DONE, and its record names the parts of the
 cite nobody could confirm: their names, and never a value. A record from before that names none.
+
+**What the person answered for each gap** (`v1-e42-t27`) is on the record too, with the time of the last
+change, for as long as the record is kept. :attr:`CutJob.unanswered_gaps` is what still has none, and while
+there is one nobody may copy or download the card.
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ from enum import StrEnum
 from typing import Final
 from urllib.parse import urlsplit
 
+from debate_core.application.cite_answers import CiteAnswers
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.errors import DomainError
 from debate_core.application.tub.identity import Role
@@ -338,10 +343,20 @@ class CutJob:
     a job from before it was kept."""
     removed_at: datetime | None = None
     """When its student took it off their list; None while they have not. The record and its files stay."""
+    cite_answers: CiteAnswers | None = field(default=None, repr=False)
+    """What its owner answered for :attr:`cite_gaps`, all in one save (`v1-e42-t27`). None until they have,
+    and on a record from before that."""
 
     @property
     def expires_at(self) -> datetime:
         return self.created_at + JOB_LIFETIME
+
+    @property
+    def unanswered_gaps(self) -> tuple[str, ...]:
+        """The gaps in its card's cite that nobody has answered. The card is given to nobody while there is
+        one."""
+        answered = self.cite_answers.parts if self.cite_answers else ()
+        return tuple(name for name in self.cite_gaps if name not in answered)
 
     @property
     def input(self) -> CutInput:

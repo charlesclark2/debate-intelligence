@@ -22,16 +22,26 @@ students' jobs are not here: they are :mod:`~debate_core.application.cut_jobs.st
 cannot be written. A card that joins two distant parts of its article, and one whose record does not say, is
 given to the coach alone (`v1-e42-t22`): for anyone else both raise :class:`CardKeptBack` before the card is
 opened, with no audit record. Its page still shows it, so its words can be selected by hand.
+
+**Finishing a cite** (`v1-e42-t27`, the coach's decision of 2026-12-28). After the joined card's rule comes
+a second one, for the coach's own cuts too: a card whose cite has a gap nobody has answered is given to
+nobody, and both raise :class:`CiteNotFinished`, again before the card is opened and with no record.
+:meth:`CutJobService.fill_in_cite` keeps the answers of the person who asked for the cut, all in one step,
+for as long as the cut is on their list. The newest stand. The worker wrote the Word file before that, so
+:meth:`~CutJobService.document` puts the finished cite into it each time it is asked for, and stores
+nothing. What was typed is in no log line, no audit record and no error here.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Never
 
+from debate_core.application.cite_answers import ANSWER_FIELDS, CiteAnswers, answers_from
+from debate_core.application.cite_gaps import GAP_MARKS
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.model_company import ModelCompany
@@ -60,7 +70,7 @@ from debate_core.application.cut_jobs.record import (
 )
 from debate_core.application.cut_jobs.result import card_of
 from debate_core.application.cut_jobs.spending import CutCaps, CutRefusal, job_day, refusal_message
-from debate_core.application.errors import DomainError, StoreError
+from debate_core.application.errors import DomainError, StoreError, StoreUnavailable
 from debate_core.application.ports.cut_jobs import (
     CutWorkerNotStarted,
     CutWorkerStarter,
@@ -71,11 +81,14 @@ from debate_core.application.ports.tub import AuditSink
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.application.tub.identity import Role
+from debate_core.evidence.card_rendering import CiteText
 from debate_core.evidence.card_types import CardType
+from debate_core.evidence.docx_cite import CiteNotReplaced, with_cite
 from debate_core.retrieval.passage_check import PassageCounts
 
 __all__ = [
     "CardKeptBack",
+    "CiteNotFinished",
     "CutDesk",
     "CutJobService",
     "CutJobView",
@@ -114,6 +127,14 @@ class CardKeptBack(DomainError):
     def __init__(self, why: KeptBack) -> None:
         self.why = why
         super().__init__(f"the card was not given: {why.value}")
+
+
+class CiteNotFinished(DomainError):
+    """A card its owner asked to copy or download while a gap in its cite has no answer. Nothing was given or
+    recorded."""
+
+    def __init__(self) -> None:
+        super().__init__("the card was not given: its cite is not finished")
 
 
 class CutStillRunning(DomainError):
@@ -157,8 +178,12 @@ class CutJobView:
     """Whether a DONE job's card joins two distant parts of the article; None when its record does not say."""
     kept_back: KeptBack | None = None
     """Why this reader may not copy or download a DONE job's card; None when they may."""
+    unanswered_gaps: tuple[str, ...] = ()
+    """The gaps in a DONE job's cite that nobody has answered. While there is one, nobody may copy or download
+    its card (`v1-e42-t27`)."""
     card: FinishedCard | None = None
-    """The card of a DONE job. Its `cite_gaps` names what its cite has a mark for."""
+    """The card of a DONE job. Its `cite_gaps` names what nobody confirmed, and its `answers` what was
+    typed."""
     card_unreadable: bool = False
     """Of a DONE job, that its card could not be opened just now. It may well be there."""
 
@@ -172,7 +197,9 @@ class DeskCut:
     state: CutState
     created_at: datetime
     cite_gaps: tuple[str, ...] = ()
-    """The parts its card's cite has a mark for (`v1-e42-t26`)."""
+    """The parts of its card's cite nobody could confirm (`v1-e42-t26`)."""
+    unanswered_gaps: tuple[str, ...] = ()
+    """Those of them its owner has not answered (`v1-e42-t27`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,7 +306,9 @@ class CutJobService:
             for job_id in self._jobs.jobs_of(subject, since=now - STUDENT_LIFETIME)
         ]
         recent = [
-            DeskCut(job.job_id, job.sentence, job.state, job.created_at, job.cite_gaps) for job in jobs if job
+            DeskCut(job.job_id, job.sentence, job.state, job.created_at, job.cite_gaps, job.unanswered_gaps)
+            for job in jobs
+            if job
         ]
         return CutDesk(
             is_on=self._jobs.is_on(),
@@ -291,13 +320,14 @@ class CutJobService:
         """The card of `subject`'s own finished job to copy, once `cut-copied` is written.
 
         None for every other id, with no record. Raises :class:`CardKeptBack`, with no record, for a card
-        `role` may not take away. Raises :class:`AccessNotRecorded`, and gives nothing, when the record cannot
-        be written, and :class:`StoreError` when the card cannot be opened.
+        `role` may not take away, and then :class:`CiteNotFinished`, the same way, for one whose cite has a
+        gap nobody answered. Raises :class:`AccessNotRecorded`, and gives nothing, when the record cannot be
+        written, and :class:`StoreError` when the card cannot be opened.
         """
         job = self._owned(job_id, subject)
         if job is None or job.state is not CutState.DONE:
             return None
-        _refuse_if_kept_back(job, role)
+        _refuse_if_not_to_be_given(job, role)
         card = card_of(self._results, job)
         if card is not None:
             self._record_taken(AuditAction.CUT_COPIED, job, role)
@@ -311,13 +341,42 @@ class CutJobService:
         job = self._owned(job_id, subject)
         if job is None or job.state is not CutState.DONE:
             return None
-        _refuse_if_kept_back(job, role)
-        if card_of(self._results, job) is None:
+        _refuse_if_not_to_be_given(job, role)
+        card = card_of(self._results, job)
+        if card is None:
             return None
         document = self._results.read_document(job.job_id)
-        if document is not None:
-            self._record_taken(AuditAction.CUT_DOWNLOADED, job, role)
+        if document is None:
+            return None
+        document = _with_its_finished_cite(document, card, job)
+        self._record_taken(AuditAction.CUT_DOWNLOADED, job, role)
         return document
+
+    def fill_in_cite(self, job_id: str, typed: Mapping[str, str], *, subject: str, role: Role) -> bool:
+        """Keep what `subject` typed for the gaps in the cite of their own finished card (`v1-e42-t27`), in
+        place of what they typed before. `typed` is by
+        :data:`~debate_core.application.cite_answers.ANSWER_FIELDS`' names.
+
+        False for every other id, for a card with no gap, and for a cut that left their list or was erased
+        as this ran. Raises :class:`CardKeptBack` for a card `role` may not take away, whose cite nobody is
+        asked to finish; :class:`InvalidCutRequest` for a field of a part that is no gap; and
+        :class:`~debate_core.application.cite_answers.AnswersRefused` when not every gap is answered.
+        Nothing is kept then.
+        """
+        job = self._owned(job_id, subject)
+        if job is None or job.state is not CutState.DONE or not job.cite_gaps:
+            return False
+        _refuse_if_kept_back(job, role)
+        if not typed.keys() <= {name for part in job.cite_gaps for name in ANSWER_FIELDS[part]}:
+            raise InvalidCutRequest(RELOAD_THE_PAGE)
+        now = self._clock()
+        given = answers_from(typed, job.cite_gaps, today=now.astimezone(UTC).date())
+        kept = self._jobs.keep_cite_answers(
+            job.job_id, account=subject, answers=CiteAnswers(given, now), asked_after=now - STUDENT_LIFETIME
+        )
+        if kept:
+            logger.info("the cite of cut job %s was filled in by its owner", job.job_id)
+        return kept
 
     def remove(self, job_id: str, *, subject: str) -> bool:
         """Take `subject`'s own job off their list for good; False for every other id.
@@ -449,7 +508,28 @@ def _view_of(job: CutJob) -> CutJobView:
         passage=job.passage,
         every_word_underlined=job.every_word_underlined,
         joins_distant_parts=job.joins_distant_parts,
+        unanswered_gaps=job.unanswered_gaps,
     )
+
+
+def _refuse_if_not_to_be_given(job: CutJob, role: Role) -> None:
+    """The one gate a card passes to be copied or downloaded: the joined card's rule, then its cite's."""
+    _refuse_if_kept_back(job, role)
+    if job.unanswered_gaps:
+        logger.info("the card of cut job %s was not given: its cite is not finished", job.job_id)
+        raise CiteNotFinished
+
+
+def _with_its_finished_cite(document: bytes, card: FinishedCard, job: CutJob) -> bytes:
+    """The worker's file with the cite the page and the copy have; the file as it is when it has no gap."""
+    if not job.cite_gaps:
+        return document
+    marks = [GAP_MARKS[part] for part in job.cite_gaps]
+    try:
+        return with_cite(document, CiteText(card.short_cite, card.cite), marks=marks)
+    except CiteNotReplaced as problem:
+        logger.error("the Word file of cut job %s could not be finished: %s", job.job_id, problem)
+        raise StoreUnavailable("finish", "the card's Word file", "not the file of one card") from None
 
 
 def _refuse_if_kept_back(job: CutJob, role: Role) -> None:

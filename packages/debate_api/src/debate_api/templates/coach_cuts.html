@@ -12,8 +12,8 @@
 <p class="help">{{ cut.student or "Username not recorded" }}. Asked for {{ asked }}. {{ state }}.</p>
 {% if cut.link %}<p class="help cut-link">Link given: {{ cut.link }}</p>
 {% endif %}{% if cut.is_joined %}<p class="cut-mark">Joined card: the student can't copy or download it.</p>
-{% endif %}{% if cite_gap %}<p class="cut-mark">{{ cite_gap }}</p>
-{% endif %}{% if cut.is_removed %}<p class="cut-mark">Removed from the student's list.</p>
+{% endif %}{% for said in cite_gap %}<p class="cut-mark">{{ said }}</p>
+{% endfor %}{% if cut.is_removed %}<p class="cut-mark">Removed from the student's list.</p>
 {% endif %}</li>
 {% endfor %}</ul>
 {% else %}<p>No cuts to show.</p>

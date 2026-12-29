@@ -10,6 +10,10 @@ a guess, a date in a form it refuses, a site's account name. Nobody is shown whi
 :func:`~debate_core.application.citation_service.format_cite` writes the mark into the cite that is left. So
 nothing made from that cite can hold the value.
 
+**Until a person answers it** (`v1-e42-t27`). The card can't be copied or downloaded while a gap has no answer
+(:mod:`~debate_core.application.cite_answers`). With one, what they typed stands in the mark's place, and
+:func:`added_by_hand_note` is the cite's own word that nobody confirmed it.
+
 Only a web cut asks for this. The command line's cite and files keep the exporter's own marks and banner.
 """
 
@@ -22,7 +26,7 @@ from typing import Final
 from debate_core.domain.citation import Citation
 from debate_core.domain.enums import DatePrecision
 
-__all__ = ["GAP_MARKS", "YEAR_MARK", "gaps_of", "without_gaps"]
+__all__ = ["GAP_MARKS", "YEAR_MARK", "added_by_hand_note", "gaps_of", "without_gaps"]
 
 GAP_MARKS: Final[Mapping[str, str]] = MappingProxyType(
     {
@@ -36,6 +40,22 @@ GAP_MARKS: Final[Mapping[str, str]] = MappingProxyType(
 
 YEAR_MARK: Final = "[ADD YEAR]"
 """What the short cite says in place of the year, when the date is a gap."""
+
+
+_PLAIN_NAMES: Final = {
+    "authors": "author",
+    "title": "title",
+    "publication": "publication",
+    "published_at": "date",
+}
+
+
+def added_by_hand_note(parts: Sequence[str]) -> str:
+    """What the full cite ends with when a person typed in `parts`: "author and date added by hand, not
+    confirmed". It travels with the card, in the copy and in the Word file."""
+    *before, last = (_PLAIN_NAMES[name] for name in parts)
+    named = f"{', '.join(before)} and {last}" if before else last
+    return f"{named} added by hand, not confirmed"
 
 
 def gaps_of(citation: Citation) -> tuple[str, ...]:

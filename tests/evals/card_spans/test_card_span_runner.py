@@ -1235,6 +1235,12 @@ NEWER_MODEL_ON_DEV: Final = tuple(
     for number in (4, 5, 6)
 )
 """v1-e09-t63's three, dev's state above replayed with the second question on, 2026-12-26."""
+PRODS_STATE_ASKED_AGAIN: Final = (
+    "card.select-1.1.0+card.markup-2.0.0+card.mark_again-1.0.0__anthropic.claude-sonnet-4-6__golden-3"
+    "__explanations-shortened__sample-1.json"
+)
+"""v1-e09-t68's: the first of prod's three above with the second question on, recorded 2026-12-28 for ld-013
+and policy-022, with policy-015's saved second answer."""
 TYPE_GUIDANCE_SAMPLES: Final = tuple(
     f"{stem}{number}.json"
     for stem in (TYPE_GUIDANCE_SAMPLE, TYPE_GUIDANCE_BASELINE_SAMPLE)
@@ -1283,10 +1289,11 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
     PRODS_CUTS_EXPLANATIONS_SHORTENED: REPRODUCES,
     **dict.fromkeys((*PRODS_STATE_ON_GOLDEN_3, *DEVS_STATE_ON_GOLDEN_3, *NEWER_MODEL_ON_DEV), REPRODUCES),
     **dict.fromkeys(ASKED_FOR_ONE_PASSAGE, REPRODUCES),
+    PRODS_STATE_ASKED_AGAIN: REPRODUCES,
 }
 """Every committed card span report, and what this checkout's `--as-recorded` replay of it is.
 
-* **Reproduces:** replayed and compared figure for figure: 56. All but eleven are on card.select 1.4.0 given
+* **Reproduces:** replayed and compared figure for figure: 60. All but fifteen are on card.select 1.4.0 given
   the coach's type, whose prompt asks for one stretch of whole paragraphs: the three samples of v1-e09-t17's
   guidance arm, v1-e09-t36's three on 1.4.0, v1-e09-t18's six, v1-e09-t26's nine, v1-e09-t45's nine,
   v1-e09-t58's three on pf-010, v1-e09-t39's three of dev's state, v1-e09-t63's three
@@ -1294,7 +1301,8 @@ COMMITTED_REPORTS_REPRODUCE: Final = {
   1.1.0 on version 2 of the golden set (v1-e09-t48), recorded after v1-e09-t43 joined its cuts, 1.1.1 on the
   dev cards and on all 30 (v1-e09-t49), and prod's cuts marked up with 2.0.0 (v1-e09-t55), again with long
   explanations shortened (v1-e09-t62), policy-015 of them asked about again three times (v1-e09-t58), and
-  three times on version 3 (v1-e09-t39).
+  three times on version 3 (v1-e09-t39), those three with pf-033 asked about for one passage (v1-e09-t73) and
+  the first of them with the second question on (v1-e09-t68).
 * **A record that does not replay from this checkout, for its markup repairs** (v1-e09-t23, the PM's
   rulings Q4 A and Q5 A of 2026-12-17): 13. Each made a card.markup repair that carried
   `MarkupSuggestion`'s schema from before v1-e09-t13, which raised the span cap to 300 and reworded
@@ -1438,7 +1446,7 @@ COMMITTED_REPORTS_REPAIR_SCHEMAS: Final = {
         "card.select": SELECTION_SCHEMA,
     },
     **dict.fromkeys(
-        PRODS_STATE_ON_GOLDEN_3,
+        (*PRODS_STATE_ON_GOLDEN_3, PRODS_STATE_ASKED_AGAIN),
         {"card.markup": LABELLED_MARKUP_SCHEMA, "card.select": SELECTION_SCHEMA},
     ),
     **{

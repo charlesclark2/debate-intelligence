@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import html
+import io
 import logging
+import re
 import tomllib
+import zipfile
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -12,12 +16,15 @@ from hypothesis import given
 from hypothesis import strategies as st
 from tests.fixtures.card.card_world import REPOSITORY_ROOT
 
+from debate_core.application.cite_answers import AnswerProblem, AnswersRefused
+from debate_core.application.cite_gaps import GAP_MARKS
 from debate_core.application.cut_jobs.choices import CutChoices, TopicChoice
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     CutCost,
     CutFailure,
     CutInput,
+    CutJob,
     CutJobEnd,
     CutState,
     InvalidCutRequest,
@@ -26,6 +33,7 @@ from debate_core.application.cut_jobs.record import (
 )
 from debate_core.application.cut_jobs.service import (
     CardKeptBack,
+    CiteNotFinished,
     CutJobService,
     CutNotStarted,
     CutRefused,
@@ -56,6 +64,7 @@ from debate_core.evidence.manifest import (
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
 from debate_core.testing.builders import build_card, build_citation, build_source_snapshot
 from debate_core.testing.contracts.cut_job_store import CREATED_AT, DAY, ROOMY_CAPS
+from debate_core.testing.docx_builder import build_docx, paragraph_xml, run_xml
 from debate_core.testing.fakes.cut_jobs import (
     InMemoryCutJobStore,
     InMemoryCutResultStore,
@@ -922,24 +931,155 @@ def test_the_coachs_own_cut_is_given_and_recorded_though_it_joins_distant_parts(
     assert view is not None and view.kept_back is None
 
 
-@pytest.mark.parametrize(("way", "action"), TAKEN_AWAY)
-def test_a_cut_card_with_a_gap_its_record_names_is_shown_given_and_recorded(
-    world: World, way: str, action: str
+ALL_GAPS = ("authors", "title", "publication", "published_at")
+ANSWERED: dict[str, dict[str, str]] = {
+    "authors": {"authors": "Zephyrine Quarrel"},
+    "title": {"title": "Zephyr Gusts Over Slate"},
+    "publication": {"publication": "The Zephyr Bugle"},
+    "published_at": {"year": "1987", "month": "3", "day": "5"},
+}
+"""An answer to each gap. All but the date are caught by the search for "zephyr" in logs and audit records."""
+
+
+def fill_in(
+    world: World,
+    job_id: str,
+    *gaps: str,
+    subject: str = STUDENT,
+    role: Role = Role.STUDENT,
+    **changes: str,
+) -> bool:
+    typed = {name: value for gap in gaps for name, value in ANSWERED[gap].items()} | changes
+    return world.service.fill_in_cite(job_id, typed, subject=subject, role=role)
+
+
+@pytest.mark.parametrize("role", [Role.STUDENT, Role.COACH])
+@pytest.mark.parametrize("gaps", [*((name,) for name in ALL_GAPS), ALL_GAPS])
+def test_a_cut_card_with_a_gap_is_given_to_nobody_until_every_gap_is_answered(
+    world: World, gaps: tuple[str, ...], role: Role
 ) -> None:
-    """`v1-e42-t26`, the coach's decision of 2026-12-28."""
-    job_id = world.finished(card_lacking("published_at"), gaps=("published_at",))
+    """`v1-e42-t27`, the coach's decision of 2026-12-28. A refusal opens nothing and records nothing."""
+    world.role = role
+    job_id = world.finished(card_lacking(*gaps), gaps=gaps)
+    world.results.documents[job_id] = word_file(gaps)
+    world.audit.records.clear()
+    world.results.calls.clear()
+
+    for way, _ in TAKEN_AWAY:
+        with pytest.raises(CiteNotFinished):
+            taken_away(world, way, job_id, role=role)
+
+    assert (world.audit.records, world.results.calls) == ([], [])
+    view = world.service.view(job_id, subject=STUDENT, role=role)
+    assert view is not None and view.card is not None
+    assert (view.state, view.card.cite_gaps, view.unanswered_gaps) == (CutState.DONE, gaps, gaps)
+    assert fill_in(world, job_id, *gaps, role=role)
+    (line,) = world.service.desk(subject=STUDENT).recent
+    assert (line.state, line.cite_gaps, line.unanswered_gaps) == (CutState.DONE, gaps, ())
+    given = [taken_away(world, way, job_id, role=role) for way, _ in TAKEN_AWAY]
+    assert [record.action.value for record in world.audit.records] == [action for _, action in TAKEN_AWAY]
+    view = world.service.view(job_id, subject=STUDENT, role=role)
+    assert view is not None and view.card is not None
+    assert (view.unanswered_gaps, given[0], cite_in(given[1])) == ((), view.card, view.card.cite)
+    assert "[ADD" not in view.card.cite
+
+
+def word_file(gaps: tuple[str, ...]) -> bytes:
+    """A document whose cite has the marks of `gaps`, in the shape the worker's file has."""
+    marks = "".join(run_xml(GAP_MARKS[name]) for name in gaps[:1]) + run_xml(
+        " ".join(GAP_MARKS[name] for name in gaps)
+    )
+    return build_docx("".join(paragraph_xml(runs) for runs in (run_xml("A tag"), marks, run_xml("Text"))))
+
+
+def cite_in(document: object) -> str:
+    assert isinstance(document, bytes)
+    with zipfile.ZipFile(io.BytesIO(document)) as package:
+        cite = package.read("word/document.xml").decode().split("</w:p>")[1]
+    return html.unescape(re.sub(r"<[^>]+>", "", cite))
+
+
+def test_a_changed_answer_replaces_every_earlier_one_in_a_cut_card_already_downloaded(world: World) -> None:
+    gaps = ("authors", "published_at")
+    job_id = world.finished(card_lacking(*gaps), gaps=gaps)
+    world.results.documents[job_id] = word_file(gaps)
+    assert fill_in(world, job_id, *gaps)
+    first = cite_in(taken_away(world, "document", job_id))
+
+    world.now += timedelta(days=1)
+    assert fill_in(world, job_id, authors="Slate Board", organization="yes", no_date="yes")
+
+    then = cite_in(taken_away(world, "document", job_id))
+    assert (first.split(" [")[0], then.split(" [")[0]) == ("Quarrel 87", "Slate Board ND")
+    assert "Quarrel" not in then and "1987" not in then
+    kept = world.jobs.jobs[job_id].cite_answers
+    assert kept is not None and kept.at == world.now
+    assert world.results.documents[job_id] == word_file(gaps), "no second file is stored"
+
+
+def test_only_who_asked_for_a_cut_finishes_its_cite_and_only_while_it_is_on_their_list(world: World) -> None:
+    """Each of these answers as an id nobody has, a student's own cut for a coach too."""
+    job_id = world.finished(card_lacking("title"), gaps=("title",))
+    before = world.jobs.jobs[job_id]
+
+    refused = {
+        "another student": fill_in(world, job_id, "title", subject=OTHER),
+        "a coach": fill_in(world, job_id, "title", subject=OTHER, role=Role.COACH),
+        "an id nobody has": fill_in(world, "f" * 32, "title"),
+    }
+    world.now = before.created_at + timedelta(days=7)
+    refused["seven days on"] = fill_in(world, job_id, "title")
+    world.now = CREATED_AT
+    assert world.service.remove(job_id, subject=STUDENT)
+    refused["off the list"] = fill_in(world, job_id, "title")
+
+    assert refused == dict.fromkeys(refused, False)
+    assert world.jobs.jobs == {job_id: replace(before, removed_at=CREATED_AT)}
+
+
+def test_a_cut_erased_as_its_cite_is_saved_is_not_written_again(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job_id = world.finished(card_lacking("title"), gaps=("title",))
+    read = world.jobs.read
+
+    def read_and_then_erased(asked: str) -> CutJob | None:
+        job = read(asked)
+        world.jobs.delete_job(asked)
+        return job
+
+    monkeypatch.setattr(world.jobs, "read", read_and_then_erased)
+
+    assert not fill_in(world, job_id, "title")
+    assert world.jobs.jobs == {}
+
+
+def test_a_cut_cards_cite_with_no_gap_or_with_a_field_for_another_part_takes_nothing(world: World) -> None:
+    whole = world.finished(verified_card())
+    assert not fill_in(world, whole, "title")
+    world.jobs.jobs.clear()
+    job_id = world.finished(card_lacking("title"), gaps=("title",))
+
+    with pytest.raises(InvalidCutRequest):
+        fill_in(world, job_id, "title", "publication")
+    with pytest.raises(AnswersRefused) as refused:
+        fill_in(world, job_id)
+
+    assert dict(refused.value.problems) == {"title": AnswerProblem.MISSING}
+    assert "keep_cite_answers" not in world.jobs.calls
+
+
+def test_a_cut_card_whose_file_is_not_the_workers_is_not_given_half_finished(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    job_id = world.finished(card_lacking("title"), gaps=("title",))
+    assert fill_in(world, job_id, "title")
     world.audit.records.clear()
 
-    view = world.service.view(job_id, subject=STUDENT, role=Role.STUDENT)
-    given = taken_away(world, way, job_id)
+    with pytest.raises(StoreUnavailable) as refused:
+        taken_away(world, "document", job_id)
 
-    assert view is not None and view.card is not None
-    assert (view.state, view.failure, view.card.cite_gaps) == (CutState.DONE, None, ("published_at",))
-    assert view.card.short_cite.endswith(" [ADD YEAR]")
-    assert given == (view.card if way == "copy" else b"PK")
-    assert [record.action.value for record in world.audit.records] == [action]
-    (line,) = world.service.desk(subject=STUDENT).recent
-    assert (line.state, line.cite_gaps) == (CutState.DONE, ("published_at",))
+    assert world.audit.records == [] and "Zephyr" not in caplog.text + str(refused.value)
 
 
 @pytest.mark.parametrize(
@@ -965,6 +1105,7 @@ def test_a_cut_card_that_is_not_what_its_record_names_is_neither_shown_nor_given
     world: World, card: Card, named: tuple[str, ...]
 ) -> None:
     job_id = world.finished(card, gaps=named)
+    assert fill_in(world, job_id, *named) is bool(named)
     world.audit.records.clear()
 
     view = world.service.view(job_id, subject=STUDENT, role=Role.STUDENT)
@@ -976,10 +1117,10 @@ def test_a_cut_card_that_is_not_what_its_record_names_is_neither_shown_nor_given
 
 
 @pytest.mark.parametrize("way", ["copy", "document"])
-def test_a_joined_cut_card_with_a_gap_is_kept_from_its_student_and_given_to_the_coach(
+def test_a_joined_cut_card_with_a_gap_is_kept_from_its_student_who_is_not_asked_to_finish_its_cite(
     world: World, way: str
 ) -> None:
-    """The rule for joined cards comes first: nothing is opened."""
+    """The rule for joined cards comes first, and nothing is opened. A coach's waits for its cite alone."""
     job_id = world.finished(card_lacking("title"), joins=True, gaps=("title",))
     world.audit.records.clear()
     world.results.calls.clear()
@@ -988,7 +1129,14 @@ def test_a_joined_cut_card_with_a_gap_is_kept_from_its_student_and_given_to_the_
         taken_away(world, way, job_id)
 
     assert refused.value.why is KeptBack.JOINS_DISTANT_PARTS
+    with pytest.raises(CardKeptBack):
+        fill_in(world, job_id, "title")
+    assert world.jobs.jobs[job_id].cite_answers is None
+    with pytest.raises(CiteNotFinished):
+        taken_away(world, way, job_id, role=Role.COACH)
     assert (world.audit.records, world.results.calls) == ([], [])
+    world.results.documents[job_id] = word_file(("title",))
+    assert fill_in(world, job_id, "title", role=Role.COACH)
     assert taken_away(world, way, job_id, role=Role.COACH) is not None
 
 
@@ -996,6 +1144,14 @@ def test_no_cut_job_log_line_or_audit_record_holds_what_the_student_typed(
     world: World, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
+    job_id = world.finished(card_lacking(*ALL_GAPS), gaps=ALL_GAPS)
+    world.results.documents[job_id] = word_file(ALL_GAPS)
+    with pytest.raises(AnswersRefused) as unanswered:
+        fill_in(world, job_id, *ALL_GAPS, no_author="yes")
+    assert fill_in(world, job_id, *ALL_GAPS)
+    assert all(taken_away(world, way, job_id) for way, _ in TAKEN_AWAY)
+    world.jobs = InMemoryCutJobStore()
+    world.jobs.on = True
     world.submit(link=LINK)
     with pytest.raises(CutRefused) as refusal:
         world.submit(submission_token=TOKEN + "1", link=LINK)
@@ -1006,6 +1162,7 @@ def test_no_cut_job_log_line_or_audit_record_holds_what_the_student_typed(
 
     said = (
         caplog.text
+        + str(unanswered.value)
         + str(unstarted.value)
         + str(refusal.value)
         + refusal.value.message

@@ -1,0 +1,35 @@
+{# The fields for the parts of a cite nobody could confirm (v1-e42-t27). A problem's place is empty until
+   cut.js puts the app's sentence in it, and is read with each of that part's fields. #}
+{% macro problem(part) %}<p id="cite-{{ part }}-problem" class="field-problem" data-tub-cite-problem="{{ part }}"></p>{% endmacro %}
+{% macro box(name, says, part) %}<div class="cite-box"><input id="cite-{{ name }}" name="{{ name }}" type="checkbox" value="yes" aria-describedby="cite-{{ part }}-problem"{% if cite_form.typed.get(name) %} checked{% endif %}><label for="cite-{{ name }}">{{ says }}</label></div>{% endmacro %}
+{% macro line(name, label, help) %}<label for="cite-{{ name }}">{{ label }}</label>
+<input id="cite-{{ name }}" name="{{ name }}" type="text" value="{{ cite_form.typed.get(name, "") }}" maxlength="{{ cite_form.limits[name] }}" autocomplete="off" aria-describedby="cite-{{ name }}-help cite-{{ name }}-problem">
+<p id="cite-{{ name }}-help" class="help">{{ help }}</p>{% endmacro %}
+<div class="cite-form">
+{% for said in cite_form.said %}<p>{{ said }}</p>
+{% endfor %}<form method="post" action="{{ cite_form.action }}" data-tub-cite-form>
+{% for part in cite_form.parts %}<div class="cut-field">
+{% if part == "authors" %}{{ line("authors", "Author", "Full name, as the article gives it. Put a semicolon between two authors.") }}
+{{ box("organization", "This is an organization, not a person", part) }}
+{{ box("no_author", "The article names no author", part) }}
+{% elif part == "title" %}{{ line("title", "Title", "As the article gives it.") }}
+{% elif part == "publication" %}{{ line("publication", "Publication", "The newspaper, journal or site that published it.") }}
+{% else %}<div class="cite-date">
+<div><label for="cite-year">Year</label>
+<input id="cite-year" name="year" type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="{{ cite_form.typed.get("year", "") }}" aria-describedby="cite-date-help cite-{{ part }}-problem"></div>
+<div><label for="cite-month">Month</label>
+<select id="cite-month" name="month" autocomplete="off" aria-describedby="cite-date-help cite-{{ part }}-problem">
+<option value=""></option>
+{% for month in cite_form.months %}<option value="{{ loop.index }}"{% if cite_form.typed.get("month") == loop.index | string %} selected{% endif %}>{{ month }}</option>
+{% endfor %}</select></div>
+<div><label for="cite-day">Day</label>
+<input id="cite-day" name="day" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="{{ cite_form.typed.get("day", "") }}" aria-describedby="cite-date-help cite-{{ part }}-problem"></div>
+</div>
+<p id="cite-date-help" class="help">Add the month and the day if the article gives them.</p>
+{{ box("no_date", "The article gives no date", part) }}
+{% endif %}{{ problem(part) }}
+</div>
+{% endfor %}<button type="submit">Save the cite</button>
+<p data-tub-message role="status"></p>
+</form>
+</div>

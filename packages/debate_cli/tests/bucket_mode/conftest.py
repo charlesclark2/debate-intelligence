@@ -24,6 +24,10 @@ own until it is released, and a test that plays a runner killed before its relea
 running, as a killed process would not. Five real minutes later it renewed, through the dead test's
 S3 client, in whichever test the process was running then. The world ends every renewal its test
 started when the test ends: :meth:`World.end_renewals`.
+
+Every botocore session a world opens reads the service models through one loader, this test process's
+(`v1-e40-t54`, `one_botocore_loader.py`). Sessions, clients, credentials, profiles and event hooks are
+still each world's own, which `test_worlds_share_only_botocores_service_models.py` checks.
 """
 
 from __future__ import annotations

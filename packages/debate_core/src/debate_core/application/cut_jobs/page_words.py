@@ -3,9 +3,10 @@
 `v1-e42-t04`. The words are for a high school student. A failure's are
 :func:`~debate_core.application.cut_jobs.record.failure_message`, a refusal's are
 :func:`~debate_core.application.cut_jobs.spending.refusal_message`, and a card type's plain line is
-:func:`~debate_core.application.cut_jobs.choices.what_a_card_type_shows`. No sentence here holds a dollar
-figure or a word of the article, or anything a person typed for a gap in a cite. What is said of such a gap
-(`v1-e42-t27`) is in the words the coach approved on 2026-12-28.
+:func:`~debate_core.application.cut_jobs.choices.what_a_card_type_shows`. No sentence here holds a word of the
+article, or anything a person typed for a gap in a cite. What is said of such a gap (`v1-e42-t27`) is in the
+words the coach approved on 2026-12-28. Only :func:`own_limits_words` holds a dollar figure, and it is said to
+the coach alone (`v1-e42-t18`).
 """
 
 from __future__ import annotations
@@ -17,6 +18,12 @@ from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cite_answers import MAY_BE_NONE, AnswerProblem, CiteAnswers
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutStage, CutState, KeptBack
+from debate_core.application.cut_jobs.spending import (
+    RESERVED_MICROUSD,
+    SUBMISSIONS_AN_HOUR,
+    OwnLimit,
+    OwnLimits,
+)
 from debate_core.evidence.card_length import LONG_CARD_WORDS
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, PassageCounts, TextKind, Uncheckable
 
@@ -37,6 +44,7 @@ __all__ = [
     "kept_back_words",
     "long_card_words",
     "missing_text_words",
+    "own_limits_words",
     "progress_words",
     "short_text_words",
     "what_removing_leaves",
@@ -124,6 +132,33 @@ _REASONS: Final = {
     Uncheckable.PAGE_UNREADABLE: "our copy of the article's page could not be read",
     Uncheckable.PAGE_DOES_NOT_MATCH: "our copy of the article's page does not match its text",
 }
+
+
+def own_limits_words(own: OwnLimits) -> str:
+    """What the coach is told once a limit of their own is reached: which, and the day so far (`v1-e42-t18`).
+
+    The cost is the account's whole committed money, so it has the dollars of cuts that gave their count back.
+    """
+    caps, today = own.caps, own.today
+    limits = {
+        OwnLimit.CUTS_A_DAY: f"You have reached your limit of {caps.account_day_cuts} cuts a day.",
+        OwnLimit.DOLLARS_A_DAY: (
+            f"Your {_dollars(caps.account_day_microusd)} a day has no room for another cut, "
+            f"which may cost up to {_dollars(RESERVED_MICROUSD)}."
+        ),
+        OwnLimit.REQUESTS_AN_HOUR: f"You have reached your limit of {SUBMISSIONS_AN_HOUR} requests an hour.",
+    }
+    counted = f"{today.cuts} {'cut' if today.cuts == 1 else 'cuts'} counted"
+    so_far = f"So far today: {counted} and {_dollars(today.committed_microusd)} spent"
+    if today.at_full_price:
+        so_far += f", with {_dollars(RESERVED_MICROUSD)} for each cut whose cost is not known"
+    return " ".join([*(limits[limit] for limit in own.reached), f"{so_far}."])
+
+
+def _dollars(microusd: int) -> str:
+    """Rounded up to a cent, so a cost is never said to be less than it was."""
+    cents = -(-microusd // 10_000)
+    return f"${cents // 100}.{cents % 100:02}"
 
 
 def progress_words(state: CutState, stage: CutStage | None) -> str:

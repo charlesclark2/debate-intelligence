@@ -10,6 +10,7 @@ import tomllib
 import zipfile
 from dataclasses import replace
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -46,6 +47,8 @@ from debate_core.application.cut_jobs.spending import (
     WEB_CUT_CAPS,
     CutCaps,
     CutRefusal,
+    OwnLimit,
+    OwnLimits,
 )
 from debate_core.application.cut_jobs.usage import AccountUsage, CutUsageService, DayUsage
 from debate_core.application.errors import StoreUnavailable
@@ -119,17 +122,15 @@ class World:
             choices=lambda: self.choices,
         )
 
-    def submit(self, *, subject: str | None = None, **changes: str | None) -> str:
-        asked = {"submission_token": TOKEN, "sentence": SENTENCE, "topic_id": "ld-2027", **changes}
+    def submit(self, *, subject: str | None = None, **changes: Any) -> str:
+        asked: dict[str, Any] = {"submission_token": TOKEN, "sentence": SENTENCE, "topic_id": "ld-2027"}
+        asked |= changes
         asked_by = subject or STUDENT
         return self.service.submit(
-            CutRequest(**asked),  # pyright: ignore[reportArgumentType]
-            subject=asked_by,
-            username=USERNAMES[asked_by],
-            role=self.role,
+            CutRequest(**asked), subject=asked_by, username=USERNAMES[asked_by], role=self.role
         )
 
-    def ask_again(self, **changes: str | None) -> str:
+    def ask_again(self, **changes: Any) -> str:
         """The form of a page just opened, which has a token of its own."""
         self.tokens += 1
         return self.submit(submission_token=f"another-submission-{self.tokens}", **changes)
@@ -295,7 +296,7 @@ def test_a_cut_job_not_started_keeps_its_reservation_when_that_cannot_be_recorde
 # ------------------------------------------------------------------------------------------------
 
 
-def refused(world: World, **changes: str | None) -> tuple[CutRefusal, str]:
+def refused(world: World, **changes: str | bool | None) -> tuple[CutRefusal, str]:
     """Ask from a page just opened, and be refused with nothing reserved, audited or started."""
     before = (dict(world.jobs.jobs), dict(world.jobs.tallies), len(world.audit.records), world.worker.started)
     with pytest.raises(CutRefused) as refusal:
@@ -379,11 +380,144 @@ def test_a_web_cut_is_asked_for_six_times_an_hour_and_only_a_forms_own_mistake_i
 
 def test_web_cut_caps_are_the_environments_and_a_reservation_is_the_workers_limit() -> None:
     assert {
-        "dev": CutCaps(3, 1_500_000, 2_000_000, 10_000_000),
-        "prod": CutCaps(5, 1_500_000, 3_000_000, 30_000_000),
+        "dev": CutCaps(3, 1_500_000, 2_000_000, 10_000_000, coach_may_go_past_own=True),
+        "prod": CutCaps(5, 1_500_000, 3_000_000, 30_000_000, coach_may_go_past_own=False),
     } == WEB_CUT_CAPS
     settings = tomllib.loads((REPOSITORY_ROOT / "config" / "cut_worker.toml").read_text(encoding="utf-8"))
     assert round(settings["models"]["budget_usd_per_run"] * 1_000_000) == RESERVED_MICROUSD
+
+
+# ------------------------------------------------------------------------------------------------
+# The coach's choice to go past the coach's own limits (`v1-e42-t18`)
+# ------------------------------------------------------------------------------------------------
+
+OWN_LIMITS = [
+    ([70_000] * 3, 0, (OwnLimit.CUTS_A_DAY,)),
+    ([800_000], 0, (OwnLimit.DOLLARS_A_DAY,)),
+    ([70_000], 5, (OwnLimit.REQUESTS_AN_HOUR,)),
+    ([270_000] * 3, 3, tuple(OwnLimit)),
+]
+"""What each cut of the day cost, how many more requests the hour has had, and which limits that reaches in
+dev, whose site still has room for one more cut."""
+
+at_an_own_limit = pytest.mark.parametrize(
+    ("costs", "requests", "reached"), OWN_LIMITS, ids=["count", "dollars", "hour", "all-three"]
+)
+
+
+def at_the_limit(world: World, costs: list[int], requests: int, role: Role, environment: str) -> None:
+    world.role, world.caps = role, WEB_CUT_CAPS[environment]
+    for cost in costs:
+        world.end(world.ask_again(), cost=cost)
+    for _ in range(requests):
+        world.jobs.count_submission(STUDENT, world.now)
+    world.audit.records.clear()
+
+
+@at_an_own_limit
+def test_the_coach_at_an_own_limit_starts_one_more_web_cut_by_choosing_it_and_only_that_one(
+    world: World, costs: list[int], requests: int, reached: tuple[OwnLimit, ...]
+) -> None:
+    at_the_limit(world, costs, requests, Role.COACH, "dev")
+    before = world.jobs.account_day(STUDENT, DAY)
+    own = OwnLimits(reached, before, world.caps)
+    assert world.service.desk(subject=STUDENT, role=Role.COACH).own_limits == own
+    asked = world.jobs.submissions_in_hour(STUDENT, world.now)
+    with pytest.raises(CutRefused) as without_it:
+        world.ask_again()
+    assert without_it.value.refusal is (CutRefusal.TOO_MANY_THIS_HOUR if requests else CutRefusal.ACCOUNT_DAY)
+    assert without_it.value.own_limits == own
+    asked += without_it.value.refusal is CutRefusal.ACCOUNT_DAY
+
+    job_id = world.ask_again(past_limit=True)
+
+    assert world.worker.started[-1] == job_id and world.jobs.jobs[job_id].past_limit
+    (record,) = world.audit.records
+    assert (record.action, record.cut_past_limit) == (AuditAction.CUT_REQUESTED, True)
+    after = world.jobs.account_day(STUDENT, DAY)
+    assert (after.cuts, after.past_limit) == (before.cuts + 1, 1)
+    assert after.committed_microusd == before.committed_microusd + RESERVED_MICROUSD
+    assert world.jobs.submissions_in_hour(STUDENT, world.now) == asked + 1
+    world.end(job_id, cost=1)
+    assert refused(world)[0] is without_it.value.refusal, "the choice does not stay on"
+
+
+@pytest.mark.parametrize("at_it", [True, False], ids=["at-the-limit", "within-it"])
+@pytest.mark.parametrize(
+    ("role", "environment"),
+    [(Role.STUDENT, "dev"), (Role.STUDENT, "prod"), (Role.COACH, "prod")],
+    ids=["student-in-dev", "student-in-prod", "coach-in-prod"],
+)
+def test_a_web_cut_past_the_limit_is_refused_to_a_student_and_in_prod_with_nothing_counted(
+    world: World, role: Role, environment: str, at_it: bool
+) -> None:
+    """It is refused within the limits too: no page offers it there."""
+    at_the_limit(world, [800_000] if at_it else [], 0, role, environment)
+    before = (dict(world.jobs.jobs), dict(world.jobs.tallies), dict(world.jobs.submissions))
+
+    with pytest.raises(InvalidCutRequest) as wrong:
+        world.ask_again(past_limit=True)
+
+    assert wrong.value.reason == "Reload the page and try again."
+    assert (world.jobs.jobs, world.jobs.tallies, world.jobs.submissions) == before
+    assert world.audit.records == []
+    assert world.service.desk(subject=STUDENT, role=role).own_limits is None
+    if at_it:
+        with pytest.raises(CutRefused) as without_it:
+            world.ask_again()
+        assert (without_it.value.refusal, without_it.value.own_limits) == (CutRefusal.ACCOUNT_DAY, None)
+
+
+def test_a_web_cut_the_coach_chose_past_a_limit_not_reached_is_an_ordinary_one(world: World) -> None:
+    """A page left open past midnight, or past the hour."""
+    at_the_limit(world, [70_000], 0, Role.COACH, "dev")
+
+    job_id = world.ask_again(past_limit=True)
+
+    assert not world.jobs.jobs[job_id].past_limit
+    assert world.jobs.account_day(STUDENT, DAY).past_limit == 0
+    assert not world.audit.records[0].cut_past_limit
+
+
+@pytest.mark.parametrize(
+    ("refusal", "message"),
+    [
+        (
+            CutRefusal.TEAM_DAY,
+            "The site's money for cutting cards is used up for today, for everyone. No cut can start until "
+            "tomorrow, yours included.",
+        ),
+        (
+            CutRefusal.TEAM_MONTH,
+            "The site's money for cutting cards is used up for this month, for everyone. No cut can start "
+            "until next month, yours included.",
+        ),
+    ],
+    ids=["day", "month"],
+)
+def test_the_coach_is_told_plainly_that_the_sites_money_for_web_cuts_is_used_up(
+    world: World, refusal: CutRefusal, message: str
+) -> None:
+    at_the_limit(world, [800_000], 0, Role.COACH, "dev")
+    which = "team_day_microusd" if refusal is CutRefusal.TEAM_DAY else "team_month_microusd"
+    world.caps = replace(world.caps, **{which: 1_500_000})
+
+    assert refused(world, past_limit=True) == (refusal, message)
+
+
+def test_a_web_cut_past_the_limit_that_never_started_gives_its_count_back_and_is_finished_as_any_other(
+    world: World,
+) -> None:
+    at_the_limit(world, [800_000], 0, Role.COACH, "dev")
+    world.worker.refuses = True
+
+    with pytest.raises(CutNotStarted):
+        world.ask_again(past_limit=True)
+
+    assert [record.cut_past_limit for record in world.audit.records] == [True, False]
+    (used,) = CutUsageService(world.jobs).usage(DAY, DAY)
+    assert (used.cuts, used.cost_microusd, used.past_limit) == (1, 800_000, 1)
+    assert used.accounts == (AccountUsage(STUDENT, 1, 800_000, 0, past_limit=1),)
 
 
 def test_web_cut_usage_counts_a_dead_job_and_an_unknown_cost_at_the_whole_reservation(world: World) -> None:

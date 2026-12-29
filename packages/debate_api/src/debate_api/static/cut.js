@@ -5,7 +5,8 @@
 // seconds, shows what the cut is doing, and loads the page again when it is over, so the card itself is
 // written by the app alone. A form with data-tub-confirm asks that question before it is sent. The cut
 // form's hidden token makes a double click one cut; a form the browser kept from before (Back, after a
-// cut) would hold a token already used, so the page is loaded again.
+// cut) would hold a token already used, so the page is loaded again. The coach's form has a hidden choice of
+// one more cut past the coach's own limits, which a refusal by one of them shows (v1-e42-t18).
 "use strict";
 
 (() => {
@@ -77,6 +78,28 @@
       first.focus();
       event.preventDefault();
     }
+  });
+
+  // The coach's own limit (v1-e42-t18). A refusal with `past_limit` is one the coach may choose to go past: its
+  // words and the box to tick, which the coach's form has hidden, are shown and focused. Nothing typed is touched.
+  document.addEventListener("tub-refused", (event) => {
+    const form = event.target;
+    const said = event.detail ? event.detail.past_limit : null;
+    const place = form instanceof HTMLFormElement ? form.querySelector("[data-tub-past-limit]") : null;
+    const box = place ? place.querySelector("input") : null;
+    if (!box || typeof said !== "string") {
+      return;
+    }
+    place.querySelector("p").textContent = said;
+    place.hidden = false;
+    box.disabled = false;
+    box.checked = false;
+    const message = form.querySelector("[data-tub-message]");
+    if (message) {
+      message.textContent = "";
+    }
+    box.focus();
+    event.preventDefault();
   });
 
   // On the way down, so a "no" is heard before app.js would send the form.

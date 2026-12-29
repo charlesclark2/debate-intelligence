@@ -139,9 +139,21 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, partial. The task stays `InProgress` for ac3, which a second part closes.
+
+* **What I tried:** 40 made-up bylines and 35 outlets behind a name, in a line and in three kinds of mark, on dev and on this branch. Listed places and subjects now credit nobody, a role before a name comes off, "Staff" and a footnote's word come off, and people with a place in their name are still credited.
+* **Tests:** joined with dev at 343e6be, 11,883 related tests passed. One failed, `test_a_stored_blob_is_read_only`, which fails in my container on plain dev too. I planted eight faults and the tests caught all eight. The rest is left to the pull request's CI, which must be green before the merge.
+* **Not repeated by me:** the comparison of the 253 dev sources and the 43 cards. I rely on the session's figures.
+
+**Ruling on the agency:** yes, it comes off in a mark too, with one new recording for `case-08`. It does not hold this merge: the writer is right, and only the agency's name is stuck to it, as it is on dev today.
+
+**A side effect to close with it.** An outlet shaped like a name is a second verified writer: "Mara Quell, Boston Globe", "Miami Herald", "Chicago Tribune". A line did this before. In a mark classed as a byline it is new here: dev credits Mara Quell alone, rightly, and so it does when the metadata names only her. Syndicated stories print this shape, though none of the stored pages changes. It is worse than the agency, since the cite confirms a newspaper as a person, so the second part fixes both.
+
+**A small one:** with another person in the metadata, "By" and a `rel="author"` link that says "Harbor Silt Correspondent" still verifies Harbor Silt, as on dev. The limits in `joined_by.py` say the metadata's name is kept.
+
+**The second part is on prod before the first student's grant** (`v1-e42-t06`). The dev deploy and the dev journey don't wait for it. The choice for point 6, the one list of places and the tests turned around by the rulings are accepted as built.

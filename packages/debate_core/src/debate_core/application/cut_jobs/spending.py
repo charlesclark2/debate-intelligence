@@ -12,8 +12,12 @@ nothing has to notice them. :func:`settlement_of` is the one place that says wha
 of the article, gives its count back and no dollar. So the account's dollars alone limit how many of those it
 can cut in a day.
 
-**A stop after a card with a gap in its cite** (`v1-e42-t26`). The job is DONE with that card. It counts and
-costs as the stop did when it gave no card, and a declined request is still one of the day's declined cuts.
+**A cut that reached its own spending limit** (`v1-e42-t25`). One that ends with no card gives its count back
+and no dollar, whoever's it is, because nobody can know how long an article is before it is cut.
+
+**A stop after a card with a gap in its cite** (`v1-e42-t26`). The job is DONE with that card. It costs what
+the stop did when it gave no card, and a declined request is still one of the day's declined cuts. It counts,
+even where the stop with no card would give its count back: the person has a card.
 
 **Whose bill it is on** (`v1-e42-t14`). A tally also keeps the part Anthropic bills, which the month's report
 must not compare with the AWS bill. A job the tub said goes to Anthropic reserves all of it there, and its
@@ -219,19 +223,21 @@ def settlement_of(end: CutJobEnd, sent_to: ModelCompany | None, owner_role: Role
     (ADR-0021 (2)): it failed before any model was paid for. A declined one was asked and answered, so it
     counts whatever it cost (the PM's ruling of 2026-12-26). A card its owner can't save because it joins two
     distant parts gives back its count alone, whatever it cost and known or not (the PM's ruling of
-    2026-12-27); a card nobody measured counts.
+    2026-12-27); a card nobody measured counts. A job that failed at its own spending limit gives back its
+    count alone too, for every account (the PM's ruling of 2026-12-28). One cut comes back at the most.
     """
     joined = (
         end.state is CutState.DONE
         and kept_back(end.joins_distant_parts, owner_role) is KeptBack.JOINS_DISTANT_PARTS
     )
+    at_its_limit = end.state is CutState.FAILED and end.failure is CutFailure.LIMIT_REACHED
     declined = CutFailure.MODEL_DECLINED in {end.failure, end.stopped_by}
     reserved = reserved_at_anthropic(sent_to)
     bills = end.anthropic_cost or (end.cost if reserved else NO_COST)
     at_anthropic = (RESERVED_MICROUSD if bills.microusd is None else bills.microusd) - reserved
     if end.cost.microusd is None:
         return Settlement(
-            cuts=-1 if joined else 0,
+            cuts=-1 if joined or at_its_limit else 0,
             committed_microusd=0,
             at_full_price=0,
             declined=int(declined),
@@ -239,7 +245,7 @@ def settlement_of(end: CutJobEnd, sent_to: ModelCompany | None, owner_role: Role
         )
     free = end.cost.microusd == 0 and end.state is CutState.FAILED and not declined
     return Settlement(
-        cuts=-1 if free or joined else 0,
+        cuts=-1 if free or joined or at_its_limit else 0,
         committed_microusd=end.cost.microusd - RESERVED_MICROUSD,
         at_full_price=-1,
         declined=int(declined),

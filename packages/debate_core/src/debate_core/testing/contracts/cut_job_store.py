@@ -72,6 +72,7 @@ ACCOUNT = "11111111-2222-3333-4444-555555555555"
 OTHER_ACCOUNT = "99999999-8888-7777-6666-555555555555"
 ROOMY_CAPS = CutCaps(100, 100_000_000, 100_000_000, 100_000_000)
 DONE = CutJobEnd(at=CREATED_AT + timedelta(minutes=3), cost=CutCost(123_456))
+AT_ITS_LIMIT = CutJobEnd(DONE.at, DONE.cost, CutFailure.LIMIT_REACHED)
 TWO_GAPS = replace(DONE, cite_gaps=("authors", "published_at"))
 ALL_GAPS = replace(DONE, cite_gaps=("authors", "title", "publication", "published_at"))
 TWO_ANSWERS = CiteAnswers(
@@ -366,7 +367,7 @@ class CutJobStoreContract:
         ("end", "left"),
         [
             (DONE, Tally(1, 123_456)),
-            (CutJobEnd(DONE.at, CutCost(900_000), CutFailure.LIMIT_REACHED), Tally(1, 900_000)),
+            (CutJobEnd(DONE.at, CutCost(900_000), CutFailure.NO_VERIFIED_CARD), Tally(1, 900_000)),
             (CutJobEnd(DONE.at, UNKNOWN_COST, CutFailure.TOOK_TOO_LONG), Tally(1, 750_000, 0, 1)),
             (CutJobEnd(DONE.at, CutCost(0), CutFailure.NO_ARTICLE_FOUND), Tally()),
             (None, Tally(1, 750_000, 750_000, 1)),
@@ -487,6 +488,59 @@ class CutJobStoreContract:
 
         assert asked(spent + RESERVED_MICROUSD - 1).refusal is CutRefusal.TEAM_MONTH
         assert asked(spent + RESERVED_MICROUSD) == CutCreation()
+
+    @pytest.mark.parametrize(
+        ("end", "owner_role", "counted"),
+        [
+            (AT_ITS_LIMIT, Role.STUDENT, 0),
+            (AT_ITS_LIMIT, Role.COACH, 0),
+            (replace(AT_ITS_LIMIT, cost=UNKNOWN_COST), Role.STUDENT, 0),
+            (replace(AT_ITS_LIMIT, cost=CutCost(0)), Role.STUDENT, 0),
+            (replace(DONE, cite_gaps=("authors",), stopped_by=CutFailure.LIMIT_REACHED), Role.STUDENT, 1),
+            (
+                replace(
+                    DONE,
+                    cite_gaps=("authors",),
+                    stopped_by=CutFailure.LIMIT_REACHED,
+                    joins_distant_parts=True,
+                ),
+                Role.STUDENT,
+                0,
+            ),
+            (replace(AT_ITS_LIMIT, failure=CutFailure.MODEL_LIMIT_REACHED), Role.STUDENT, 1),
+            (replace(AT_ITS_LIMIT, failure=CutFailure.TOOK_TOO_LONG), Role.STUDENT, 1),
+        ],
+        ids=[
+            "a-students",
+            "the-coachs",
+            "unknown-cost",
+            "cost-nothing",
+            "stopped-with-a-card",
+            "stopped-with-a-card-kept-back",
+            "the-months-money-is-used",
+            "took-too-long",
+        ],
+    )
+    def test_a_cut_job_that_reached_its_own_spending_limit_gives_back_its_count_once_and_no_dollar(
+        self, store: SwitchedCutJobStore, end: CutJobEnd, owner_role: Role, counted: int
+    ) -> None:
+        """`v1-e42-t25`: nobody can know how long an article is before it is cut. One cut comes back where
+        two rules would each give it, and none where the job has a card its owner can use."""
+        job = reserve(store, a_cut_job(owner_role=owner_role))
+        # Another cut of the day, so a count given back twice shows.
+        assert store.create(a_cut_job(OTHER_JOB_ID), caps=ROOMY_CAPS, instead_of=JOB_ID) == CutCreation()
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+
+        assert store.finish(job, claim_id="first", end=end)
+        for claim_id in ("first", "second"):
+            assert not store.finish(job, claim_id=claim_id, end=end), "a worker that runs twice"
+
+        spent = RESERVED_MICROUSD if end.cost.microusd is None else end.cost.microusd
+        for tally in (store.team_day(DAY)[0], store.account_day(ACCOUNT, DAY)):
+            assert tally.cuts == 1 + counted
+            assert tally.committed_microusd == RESERVED_MICROUSD + spent
+            assert tally.held_microusd == RESERVED_MICROUSD
+            assert tally.at_full_price == 1 + int(end.cost.microusd is None)
 
     def test_a_cut_job_counts_against_chicagos_day_and_month(self, store: SwitchedCutJobStore) -> None:
         new_year = datetime(2027, 1, 1, 6, tzinfo=UTC)

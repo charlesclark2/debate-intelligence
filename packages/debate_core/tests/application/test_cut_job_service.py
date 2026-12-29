@@ -537,10 +537,16 @@ def test_the_web_cuts_left_are_how_many_would_still_be_accepted(
     ],
     ids=["seven-cents", "ten-cents", "the-dearest", "unknown-cost"],
 )
-def test_a_student_with_nothing_but_joined_web_cuts_is_stopped_by_the_days_dollars(
-    world: World, cost: int | None, left_after_each: list[int]
+@pytest.mark.parametrize(
+    "endings",
+    [("joined",), ("at-its-limit",), ("joined", "at-its-limit")],
+    ids=["joined", "at-the-cuts-own-limit", "both-in-turn"],
+)
+def test_a_student_with_nothing_but_web_cuts_that_give_their_count_back_is_stopped_by_the_days_dollars(
+    world: World, cost: int | None, left_after_each: list[int], endings: tuple[str, ...]
 ) -> None:
-    """The worst case of `v1-e42-t22`: the count never stops them, so the $1.50 does."""
+    """The worst case of `v1-e42-t22`, and with `v1-e42-t25`'s rule beside it: the count never stops them,
+    so the $1.50 does, after as many cuts under both rules as under one."""
     world.caps = WEB_CUT_CAPS["prod"]
     assert world.service.desk(subject=STUDENT).cuts_left == 2
     left: list[int] = []
@@ -549,7 +555,10 @@ def test_a_student_with_nothing_but_joined_web_cuts_is_stopped_by_the_days_dolla
             job_id = world.ask_again()
             at_the_most = world.jobs.account_day(STUDENT, DAY).committed_microusd
             assert at_the_most <= world.caps.account_day_microusd, "with the running cut's whole $0.75"
-            world.end(job_id, cost=cost, joins=True)
+            if endings[len(left) % len(endings)] == "joined":
+                world.end(job_id, cost=cost, joins=True)
+            else:
+                world.end(job_id, cost=cost, failure=CutFailure.LIMIT_REACHED)
             world.jobs.submissions.clear()
             left.append(world.service.desk(subject=STUDENT).cuts_left)
 

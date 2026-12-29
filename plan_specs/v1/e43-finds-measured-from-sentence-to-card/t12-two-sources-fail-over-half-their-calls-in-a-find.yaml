@@ -1,0 +1,119 @@
+# TASK v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find - Why Semantic Scholar and Crossref fail over half their calls in a find is found and stopped
+# Epic: E43 Finds Measured and Improved, from a Sentence to a Card | Release: v1.10 (Finds measured from sentence to card) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+  annotations:
+    debate/title: "Why Semantic Scholar and Crossref fail over half their calls in a find is found and stopped"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e43-t01's proposal.
+  description: >-
+    **Stop at a proposal; the PM rules before any code.** Five finds saved on the operator's Mac
+    made 20 calls to each source. Semantic Scholar failed 12 of its 20 and Crossref 11. The
+    other sources failed one call between them. All five finds ended partial. v1-e08-t32 paced
+    both sources across a find's queries, and it did not cure this.
+    **Why it matters.** A find then ranks fewer articles, and which ones it misses depends on
+    the minute. Web cuts ask Crossref too. They don't ask Semantic Scholar.
+    **The proposal says why, from the errors already saved.** For each failed call: the kind of
+    failure (a refusal for asking too fast, no answer in time, a query never sent because its
+    turn came too late, a source set aside after earlier failures), when in the find it
+    happened, and how long the search had run. The dates matter: the proposal says which finds
+    ran before v1-e08-t32 and which after. If the saved errors can't tell two causes apart, it
+    says so, and names the one line that a log would need, or the one free check that the
+    operator would run.
+    **Then what stops it,** with what each choice costs in seconds and in answers lost: fewer
+    queries for a source with a low limit, a call asked again once the source allows it, a
+    source given longer because the rest of the search is still running, or a source left out
+    where it can't answer. A search has 15 seconds in all today and each call 10. **A web cut
+    starts no article after minute 8,** so any longer search is counted against that. The
+    source's own limits and any wait it asks for are kept.
+    **What the coach reads.** A find that is still partial names the source and the reason, as
+    today.
+    **When.** Any time. No student's access waits for it. It shares no file with v1-e43-t01,
+    which asks failed calls again only for its own test set.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.integrations.discovery
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - docs/data
+    forbidden:
+      - "Code before the PM's ruling on the proposal"
+      - "A source asked faster than its documented limit, or before a wait it asked for is over"
+      - "A sentence, a link or a title of a saved find in the repository"
+      - "A key, a contact address or a full request in a log or the report"
+      - "A web cut's time limits changed"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t18-the-coach-may-go-past-the-coachs-own-daily-limit
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The proposal gives the failed calls of the five saved finds by source, kind and time, in
+        counts, and names the cause or what is missing to know it. The PM rules before any code.
+    - id: ac2
+      description: >-
+        On a test clock, a find with four queries against made-up sources with the documented
+        limits gets every answer the ruling says it should, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A search still ends within the time the ruling sets, and a web cut's own time limits are
+        unchanged, by test.
+    - id: ac4
+      description: >-
+        A wait that a source asks for is kept, and no source is asked faster than its limit, by
+        test.
+    - id: ac5
+      description: >-
+        After the build, the operator runs the finds that the ruling names, and docs/data
+        records the failed calls of each source, in counts (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.10
+    debate/epic: v1-e43-finds-measured-from-sentence-to-card
+spec:
+  description: >-
+    The proposal says from saved errors why two free sources fail in finds, and what is built
+    then stops it inside the time a search has.
+  goalRef:
+    name: v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find
+  graph:
+    nodes:
+      - id: two-sources-fail-in-a-find
+        kind: Task
+        name: Two failing sources
+        description: >-
+          The proposal says from saved errors why two free sources fail in finds, and what is
+          built then stops it inside the time a search has.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Two failing sources checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, discovery or federated or find]
+status:
+  phase: Pending

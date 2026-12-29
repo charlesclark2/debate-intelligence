@@ -1,0 +1,380 @@
+"""What the budget guard counts for a card call's input: a measured bound for four calls (`v1-e42-t25`).
+
+Every text here is made up. The sizes are the measured ones: the longest golden card's requests and an
+article of about 204,000 characters, by their counts alone. Every expected figure is worked out beside it
+from the committed prices, $0.003 and $0.015 per 1,000 of Sonnet 4.6's tokens.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+import pytest
+from pydantic import BaseModel, JsonValue
+
+from debate_core.application.budget import (
+    BudgetExceededError,
+    BudgetGuard,
+    BudgetLimits,
+    BudgetRun,
+    CalendarMonth,
+    Spend,
+)
+from debate_core.application.errors import InvalidModelOutput, OutputProblem
+from debate_core.application.structured_output import repair_prompt, validate_model_output
+from debate_core.domain.model_contracts import (
+    EmbeddingResponse,
+    ModelParams,
+    ModelPrompt,
+    ModelResponse,
+    ModelUsage,
+    RenderedPrompt,
+    RerankResponse,
+    TaskClass,
+)
+from debate_core.integrations.models.routing_policy import RoutingPolicy
+from debate_core.integrations.models.usage import ModelPricing
+from debate_core.integrations.models.usage_router import RoutePricing
+from debate_core.testing.contracts.model_router import ContractPassage
+from debate_core.testing.fakes.clock_and_ids import FixedClock
+
+pytestmark = pytest.mark.anyio
+
+CONFIG = Path(__file__).resolve().parents[5] / "config"
+NOW = datetime(2026, 12, 28, 18, 0, tzinfo=UTC)
+CARD = TaskClass.COMPLEX_REASONING
+SELECT, MARKUP = ("card.select", "1.1.0"), ("card.markup", "2.0.0")
+SENTENCE = "The cost of the plan is the part of it that the council has not been told about. "
+PROBLEM = OutputProblem(loc=("passages",), type="missing", msg="Field required")
+ANSWER_USD = 16_384 * 0.015 / 1000
+INPUT_USD = 0.003 / 1000
+A_CUTS_LIMIT = 0.75
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+def english(size: int) -> str:
+    """`size` bytes of made-up English, each sentence labelled as an article's are."""
+    labelled = "".join(f"[P{n}.S1] {SENTENCE}" for n in range(size // len(SENTENCE) + 1))
+    return labelled[:size]
+
+
+def pricer(environment: str = "prod") -> RoutePricing:
+    """Over the committed prices and routes. The web's cuts run on prod's in dev and prod alike."""
+    policy = RoutingPolicy.load(CONFIG / f"model_routing.{environment}.yaml")
+    return RoutePricing(policy, ModelPricing.load(CONFIG / "model_pricing.yaml"))
+
+
+def call(of: tuple[str, str], **variables: JsonValue) -> ModelPrompt:
+    return ModelPrompt(prompt_id=of[0], prompt_version=of[1], variables=variables)
+
+
+def repair(of: tuple[str, str], user: str, *, version: str | None = None) -> ModelPrompt:
+    """The repair the structured-output guard would send, of a call that sent `user`."""
+    rendered = RenderedPrompt(system="0", user=user)
+    changed = {} if version is None else {"version": version}
+    return repair_prompt(call(of), rendered, ContractPassage, [PROBLEM], **changed)
+
+
+def bytes_of(prompt: ModelPrompt) -> int:
+    variables = json.dumps(prompt.variables, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return len(variables.encode("utf-8"))
+
+
+def input_tokens(prompt: ModelPrompt, *, environment: str = "prod") -> int:
+    """What the guard counts for the input, taken back out of the ceiling's dollars."""
+    ceiling = pricer(environment).structured_ceiling(CARD, prompt, None)
+    assert ceiling.model_id == "anthropic.claude-sonnet-4-6"
+    assert ceiling.usd is not None
+    return round((ceiling.usd - ANSWER_USD) / INPUT_USD)
+
+
+# ---------------------------------------------------------------------------------------------
+# The four measured calls, and every other
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("prompt", "hundredths"),
+    [
+        (call(SELECT, article=english(50_000)), 35),
+        (call(MARKUP, article=english(50_000)), 65),
+        (repair(SELECT, english(50_000)), 35),
+        (repair(MARKUP, english(50_000)), 65),
+    ],
+    ids=["select", "markup", "select-repair", "markup-repair"],
+)
+def test_a_measured_card_call_counts_its_wording_and_a_rate_for_each_byte_of_english(
+    prompt: ModelPrompt, hundredths: int
+) -> None:
+    """6,000 for the wording, the rate for the article, and one a byte for all that is not English."""
+    rest = bytes_of(prompt) - 50_000
+
+    assert input_tokens(prompt) == 6_000 + math.ceil(50_000 * hundredths / 100) + rest
+
+
+def test_a_short_card_call_is_never_counted_below_the_prompts_own_wording() -> None:
+    """The old count said 18 tokens for a request whose wording alone is about 2,200."""
+    assert input_tokens(call(SELECT, article="Short.")) == 6_000 + len('{"article":"Short."}')
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        call(("card.select", "1.0.0"), article=english(50_000)),
+        call(("card.select", "1.1.1"), article=english(50_000)),
+        call(("card.markup", "1.1.0"), article=english(50_000)),
+        call(("card.mark_again", "1.0.0"), article=english(50_000)),
+        call(("card.select_again", "1.1.0"), article=english(50_000)),
+        repair(("card.select", "1.0.0"), english(50_000)),
+        repair(("card.mark_again", "1.0.0"), english(50_000)),
+        repair(SELECT, english(50_000), version="9.0.0"),
+        call(("model.repair", "1.0.0"), article=english(50_000)),
+        call(("model.repair", "1.0.0"), article=english(50_000), failed_prompt=["card.select@1.1.0"]),
+    ],
+    ids=lambda prompt: f"{prompt.prompt_id}@{prompt.prompt_version}",
+)
+def test_every_other_prompt_and_version_keeps_the_pricing_of_one_token_a_byte(prompt: ModelPrompt) -> None:
+    ceiling = pricer().structured_ceiling(CARD, prompt, None)
+
+    assert ceiling.usd == pytest.approx(bytes_of(prompt) * INPUT_USD + ANSWER_USD, abs=1e-12)
+    assert ceiling.input_bound is None
+
+
+def test_the_same_card_call_on_another_model_keeps_the_pricing_of_one_token_a_byte() -> None:
+    """Dev's command line sends card.select to a Claude 5 model, whose tokens nobody measured."""
+    prompt = call(SELECT, article=english(50_000))
+    pricing = ModelPricing.load(CONFIG / "model_pricing.yaml")
+
+    ceiling = pricer("dev").structured_ceiling(CARD, prompt, None)
+
+    price = pricing.price_for(ceiling.model_id)
+    rates = price.token_rates(None) if price is not None else None
+    assert ceiling.model_id != "anthropic.claude-sonnet-4-6" and rates is not None
+    expected = (bytes_of(prompt) * rates[0] + 16_384 * rates[1]) / 1000
+    assert ceiling.usd == pytest.approx(expected, abs=1e-12)
+
+
+# ---------------------------------------------------------------------------------------------
+# Text unlike what was measured
+# ---------------------------------------------------------------------------------------------
+
+UNLIKE = {
+    "spanish": "El costo del plan es la parte que nadie ha explicado todavía al consejo de la ciudad. ",
+    "chinese": "该计划的费用是委员会尚未被告知的部分。",
+    "greek": "Το κόστος του σχεδίου είναι το μέρος που δεν έχει εξηγηθεί. ",
+    "words-run-together": "Thecostoftheplanisthepartofitthat thecouncilhasnotbeentoldabout ",
+    "english-joined-by-strokes": "the/cost/of/the/plan is/the/part/of/it that/the/council/has/not ",
+    "english-full-of-symbols": "The cost ∑∂ of the plan ≤≥ is the part of it that the council has not. ",
+    "a-table-of-numbers": "2024 | 13.7 | 88.21 | 4,019 | -3.2 | 0.004 | the | 71 | 19.5 | of | 6 ",
+    "links": "https://example.org/a/very/long/address/of/a/page?with=its&own=query#and-more ",
+    "letters-spaced-out": "t h e c o s t o f t h e p l a n i s t h e p a r t o f i t ",
+    "code": "for(i=0;i<n;i++){a[i]=b[i]^0x5f;c[i]=(a[i]>>3)|(b[i]<<5);} ",
+}
+
+
+@pytest.mark.parametrize("text", UNLIKE.values(), ids=UNLIKE.keys())
+def test_text_unlike_what_was_measured_keeps_the_pricing_of_one_token_a_byte(text: str) -> None:
+    prompt = call(SELECT, article=text * (12_000 // len(text)))
+
+    assert input_tokens(prompt) == 6_000 + bytes_of(prompt)
+
+
+def test_only_the_piece_that_is_unlike_pays_one_token_a_byte_in_a_card_call() -> None:
+    """A table in the middle of an article costs its own size, not the article's."""
+    table = UNLIKE["a-table-of-numbers"] * 140
+    alone, mixed = english(40_000), english(20_000) + table + english(20_000)
+
+    more = input_tokens(call(SELECT, article=mixed)) - input_tokens(call(SELECT, article=alone))
+
+    # The pieces that hold an end of the table may fall on either side.
+    assert len(table) * 0.8 < more < len(table) + 2 * 2_000 * 0.65
+
+
+def test_a_long_address_in_an_english_piece_of_a_card_call_pays_for_itself() -> None:
+    address = "https://example.org/" + "a1/" * 60
+    plain, linked = SENTENCE * 20, SENTENCE * 20 + address
+    assert len(linked) < 2_000
+
+    more = input_tokens(call(SELECT, article=linked)) - input_tokens(call(SELECT, article=plain))
+
+    assert more == len(address)
+
+
+# ---------------------------------------------------------------------------------------------
+# The two articles the old count refused
+# ---------------------------------------------------------------------------------------------
+
+
+class Spent:
+    """A ledger that holds one figure."""
+
+    def __init__(self, usd: float) -> None:
+        self.usd = usd
+
+    def spent(self, run_id: str, day: date, month: CalendarMonth) -> Spend:
+        return Spend(run_usd=self.usd, day_usd=self.usd, month_usd=self.usd)
+
+
+class Answering:
+    """Answers every call with the same thing, billed at `tokens_in`."""
+
+    def __init__(self, tokens_in: int | None = 1000, answer: Mapping[str, JsonValue] | None = None) -> None:
+        self.tokens_in = tokens_in
+        self.answer = answer or {"paragraph_id": 1, "start_offset": 0, "end_offset": 9}
+        self.calls = 0
+
+    async def generate_structured[OutputT: BaseModel](
+        self,
+        task_class: TaskClass,
+        prompt: ModelPrompt,
+        schema: type[OutputT],
+        params: ModelParams | None = None,
+    ) -> ModelResponse[OutputT]:
+        self.calls += 1
+        route = RoutingPolicy.load(CONFIG / "model_routing.prod.yaml").resolve(task_class, params)
+        usage = ModelUsage(input_tokens=self.tokens_in, output_tokens=100, latency_ms=1.0)
+        output = validate_model_output(
+            schema, dict(self.answer), prompt=prompt, model_id=route.model_id, usage=usage
+        )
+        return ModelResponse[schema](
+            output=output,
+            route=route,
+            usage=usage,
+            prompt_id=prompt.prompt_id,
+            prompt_version=prompt.prompt_version,
+            invoked_at=NOW,
+        )
+
+    async def embed(self, texts: Sequence[str]) -> EmbeddingResponse:
+        raise AssertionError("a card call embeds nothing")
+
+    async def rerank(self, query: str, documents: Sequence[str]) -> RerankResponse:
+        raise AssertionError("a card call reranks nothing")
+
+
+def guarding(router: Answering, *, spent: float = 0.0) -> BudgetGuard:
+    return BudgetGuard(
+        router,
+        limits=BudgetLimits(per_run_usd=A_CUTS_LIMIT),
+        pricer=pricer(),
+        ledger=Spent(spent),
+        run=BudgetRun("a-cut"),
+        clock=FixedClock(NOW),
+    )
+
+
+def of_size(prompt_of: tuple[str, str], *, total: int, unlike: int, repaired: bool) -> ModelPrompt:
+    """A request of `total` bytes as the guard counts them, `unlike` of them not English."""
+
+    def made(text: int, filler: int) -> ModelPrompt:
+        if repaired:
+            prompt = repair(prompt_of, english(text))
+            return prompt.model_copy(update={"variables": {**prompt.variables, "json_schema": "0" * filler}})
+        return call(prompt_of, article=english(text), research_need="0" * filler)
+
+    placed = total - unlike
+    prompt = made(placed, unlike - (bytes_of(made(placed, 0)) - placed))
+    assert bytes_of(prompt) == total
+    return prompt
+
+
+@pytest.mark.parametrize(
+    ("total", "unlike", "repaired", "spent", "needs"),
+    [
+        (139_087, 5_411, False, 0.0486, 0.469),
+        (151_000, 11_140, True, 0.0486 + 0.1156, 0.608),
+        (212_266, 115, False, 0.0486, 0.535),
+        (224_179, 5_844, True, 0.0486 + 0.1562, 0.715),
+    ],
+    ids=[
+        "the-longest-golden-card",
+        "the-longest-golden-cards-repair",
+        "about-204000-characters",
+        "about-204000-characters-repaired",
+    ],
+)
+async def test_a_very_long_articles_card_call_fits_a_web_cuts_limit(
+    total: int, unlike: int, repaired: bool, spent: float, needs: float
+) -> None:
+    """`spent` is the dearest search, then the first answer at what it really cost."""
+    prompt = of_size(SELECT, total=total, unlike=unlike, repaired=repaired)
+    ceiling = pricer().structured_ceiling(CARD, prompt, None)
+    router = Answering()
+
+    await guarding(router, spent=spent).generate_structured(CARD, prompt, ContractPassage)
+
+    assert router.calls == 1
+    assert ceiling.usd is not None and spent + ceiling.usd == pytest.approx(needs, abs=0.002)
+
+
+async def test_a_card_call_whose_measured_bound_does_not_fit_is_still_refused() -> None:
+    router = Answering()
+
+    with pytest.raises(BudgetExceededError):
+        await guarding(router).generate_structured(
+            CARD, call(SELECT, article=english(500_000)), ContractPassage
+        )
+
+    assert router.calls == 0
+
+
+# ---------------------------------------------------------------------------------------------
+# An answer above its bound says so, in the log alone
+# ---------------------------------------------------------------------------------------------
+
+BOUND = 6_000 + math.ceil(4_000 * 0.35) + len('{"article":""}')
+
+
+def warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [record.getMessage() for record in caplog.records if record.levelno >= logging.WARNING]
+
+
+@pytest.mark.parametrize("over", [0, 1])
+async def test_a_card_call_above_its_pricing_bound_warns_once_with_no_word_of_the_request(
+    over: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    prompt = call(SELECT, article=english(4_000))
+
+    await guarding(Answering(BOUND + over)).generate_structured(CARD, prompt, ContractPassage)
+
+    said = (
+        "a model call used more input tokens than its bound: card.select@1.1.0 on "
+        f"anthropic.claude-sonnet-4-6, bound {BOUND}, used {BOUND + 1}"
+    )
+    assert warnings(caplog) == [said] * over
+
+
+async def test_an_unusable_repair_above_its_pricing_bound_names_the_card_call_it_repairs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The answer was billed, so it is measured too."""
+    router = Answering(90_000, answer={"paragraph_id": "x"})
+
+    with pytest.raises(InvalidModelOutput):
+        await guarding(router).generate_structured(CARD, repair(SELECT, english(4_000)), ContractPassage)
+
+    said = "".join(warnings(caplog))
+    assert "model.repair@1.0.0 of card.select@1.1.0 on" in said and said.endswith("used 90000")
+
+
+@pytest.mark.parametrize(
+    ("prompt", "used"),
+    [(call(("card.mark_again", "1.0.0"), article="Short."), 3_000), (call(SELECT, article="Short."), None)],
+    ids=["a-bound-that-leaves-out-the-wording", "no-count-reported"],
+)
+async def test_a_call_whose_pricing_bound_says_nothing_of_its_real_count_never_warns(
+    prompt: ModelPrompt, used: int | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One token a byte leaves out the prompt's wording, so a short request passes it every time."""
+    await guarding(Answering(used)).generate_structured(CARD, prompt, ContractPassage)
+
+    assert warnings(caplog) == []

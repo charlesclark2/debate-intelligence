@@ -25,10 +25,10 @@ now, `~/Documents/debate/crossref-smoke`). No command writes it: you do, with th
 
 ## The rules the file follows
 
-* **Those names only:** the four credentials, and in `dev.env` the Claude API key as well,
-  `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` (`v1-e05-t25`; the coach's steps are in
-  [the Claude API runbook](../runbooks/claude-api-provider.md#the-api-key-anthropic_api)). `prod.env`
-  refuses that key by name, because prod's routes never call the Claude API. Any other line is
+* **Those names only:** the four credentials, and the Claude API key as well,
+  `DEBATE_PROVIDERS__ANTHROPIC_API_KEY` (in `dev.env` since `v1-e05-t25`, in `prod.env` since `v1-e09-t50`). Only the
+  coach needs one, and prod's is a key of its own, made only when a prod route is ready to use it: the steps are in
+  [the Claude API runbook](../runbooks/claude-api-provider.md#the-api-key-anthropic_api). Any other line is
   refused, by the file's name and the line's number, and the command stops until it is fixed. That includes `DEBATE_ENV` and the OpenCaselist token:
   the token is kept by `debate-research caselist auth login`, never in this file. A line with no
   `=`, or whose name is not a setting name, is named by its line number alone, because it could be a

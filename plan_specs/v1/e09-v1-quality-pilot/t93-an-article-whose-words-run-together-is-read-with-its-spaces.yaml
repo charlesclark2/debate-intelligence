@@ -1,0 +1,111 @@
+# TASK v1-e09-t93-an-article-whose-words-run-together-is-read-with-its-spaces - An article whose words run together is read with its spaces, or is refused with a reason
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t93-an-article-whose-words-run-together-is-read-with-its-spaces
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "An article whose words run together is read with its spaces, or is refused with a reason"
+spec:
+  # Filed by the PM, 2026-12-29 UTC, from the PM review of v1-e42-t25.
+  description: >-
+    **Why.** One real article among the 43 cards is stored with its words run together, with no
+    spaces between them. Such a text costs more to send, because a model reads it in far more
+    pieces. A card from it could hardly be read aloud, and a debater would see words that the
+    page doesn't show that way. It was found in v1-e42-t25's measurements. How often it happens
+    is not known.
+    **Start with a free count, in the report.** Over the stored pages and PDFs: how many have a
+    passage of at least 200 characters with almost no spaces, by id and kind, and whether the
+    source itself has the spaces. The words may be apart in the page's own markup, or only by
+    position in a PDF. A language written without spaces, an address, a table and code are not
+    counted.
+    **When the source has the spaces, the extractor keeps them.** Only a space that the markup
+    or the positions on the page show is put in. **Nothing is ever guessed from a word list or
+    by a model,** because the card's words must be the source's own.
+    **When the source doesn't have them,** the article is refused before a model is asked, with
+    a code of its own and a plain sentence that the session proposes for the coach. If the count
+    finds no such source, this part is not built.
+    **Saved cards don't move.** A golden card's stored text changes only by the rules for a new
+    snapshot, and the session stops for the PM if one would. No recording is expected.
+    **When.** After v1-e09-t77, which last changed the PDF reader. No student's access waits for
+    it. It never runs beside v1-e09-t21, t53 or t88, which change the same extractors.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations
+      - debate_core.retrieval
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/data
+    forbidden:
+      - "A space put in from a word list, a guess or a model's answer"
+      - "A golden snapshot remade without the PM's word"
+      - "A title, a link or a word of a stored article in the repository"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The report counts the stored sources that have the fault, by id and kind, and says for
+        each whether the source has the spaces.
+    - id: ac2
+      description: >-
+        On made-up pages and PDFs whose words lose their spaces today, the text has the spaces
+        that the source shows and no others, by tests shown failing first.
+    - id: ac3
+      description: >-
+        A text with no spaces to read back is refused before any model call with its own reason,
+        if the count found one, by a test shown failing first.
+    - id: ac4
+      description: >-
+        A language written without spaces, an address, a table and code are left as they are, by
+        tests.
+    - id: ac5
+      description: >-
+        No other stored source's text changes, or each change is listed by id with its reason,
+        and no golden snapshot is remade.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t93-an-article-whose-words-run-together-is-read-with-its-spaces-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    The extractor finds an article whose words have lost their spaces, reads them back where the
+    source has them, and otherwise says so before a model is asked.
+  goalRef:
+    name: v1-e09-t93-an-article-whose-words-run-together-is-read-with-its-spaces
+  graph:
+    nodes:
+      - id: words-keep-their-spaces
+        kind: Task
+        name: Words that run together
+        description: >-
+          The extractor finds an article whose words have lost their spaces, reads them back
+          where the source has them, and otherwise says so before a model is asked.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Words that run together checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, -k, extract or pdf or html]
+status:
+  phase: Pending

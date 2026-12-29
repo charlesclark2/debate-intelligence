@@ -787,7 +787,8 @@ def refusing_the_second(refusal: Exception) -> dict[str, Any]:
 async def test_a_cut_job_stopped_after_a_card_with_a_gap_gives_it_and_counts_and_costs_as_the_stop_did(
     changes: Callable[[], dict[str, Any]], stop: CutFailure, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Beside the same job whose card has no confirmed link: it has no card, and says what stopped it."""
+    """Beside the same job whose card has no confirmed link: it has no card, and says what stopped it. With no
+    card, the job's own spending limit gives the day's count back (`v1-e42-t25`)."""
     caplog.set_level(logging.INFO)
     pages = {name: VERIFYING for name in ("a", "b", "c")}
     without = Stage(pages, unconfirmed=[LINK_FIELD] * 3, **changes())
@@ -801,7 +802,12 @@ async def test_a_cut_job_stopped_after_a_card_with_a_gap_gives_it_and_counts_and
 
     assert (job.state, job.failure, job.cite_gaps) == (CutState.DONE, None, ("published_at",))
     assert stage.fetched == without.fetched, "it goes no further than the stop let it"
-    assert (job.cost, stage.jobs.tallies) == (stopped.cost, without.jobs.tallies)
+    assert job.cost == stopped.cost
+    came_back = int(stop is CutFailure.LIMIT_REACHED)
+    assert {tally.cuts for tally in without.jobs.tallies.values()} == {1 - came_back}
+    assert stage.jobs.tallies == {
+        when: replace(tally, cuts=1) for when, tally in without.jobs.tallies.items()
+    }
     assert [record.cut_outcome for record in stage.records] == ["DONE"]
     assert f"was stopped, {stop.value}, after a card with a gap" in caplog.text
 

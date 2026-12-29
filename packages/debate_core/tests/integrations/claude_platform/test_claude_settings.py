@@ -1,8 +1,9 @@
 """The two settings the Claude providers read (v1-e05-t23): the API key and the workspace id.
 
 `providers.anthropic_api_key` is the first-party Claude API's key (`DEBATE_PROVIDERS__ANTHROPIC_API_KEY`),
-a secret like every provider key: from the environment, the `.env` or dev's per-user credentials file
-(v1-e05-t25), redacted wherever settings are shown, and refused by name in prod's per-user file.
+a secret like every provider key: from the environment, the `.env` or the per-user credentials file, dev's
+(v1-e05-t25) or prod's (v1-e09-t50), and redacted wherever settings are shown. The per-user files are
+`test_settings_user_credentials.py`'s.
 `models.claude_workspace_id` is the Claude Platform on AWS workspace (`DEBATE_MODELS__CLAUDE_WORKSPACE_ID`),
 which no committed profile may carry. The sentinels are short and distinct, so a leak is not hidden by
 Pydantic's truncation.
@@ -20,13 +21,7 @@ from typing import cast
 import pytest
 import yaml
 
-from debate_core.application.settings import (
-    Environment,
-    find_repository_root,
-    load_settings,
-    user_credential_exclusions,
-    user_credential_variables,
-)
+from debate_core.application.settings import find_repository_root, load_settings
 
 KEY_SENTINEL = "kq7Zt3sentA1"
 WORKSPACE_SENTINEL = "wrkspc_t23Q"
@@ -81,18 +76,11 @@ def test_a_blank_workspace_is_none(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert load_settings(environment="test", env_file=tmp_path / "no.env").models.claude_workspace_id is None
 
 
-def test_dev_s_per_user_file_reads_the_key_and_prod_s_refuses_it_by_name() -> None:
-    """The PM's ruling 1(b) of 2026-12-12 (v1-e05-t25): dev's file only, because prod routes never use it."""
-    assert "DEBATE_PROVIDERS__ANTHROPIC_API_KEY" in user_credential_variables(Environment.DEV)
-    assert "DEBATE_PROVIDERS__ANTHROPIC_API_KEY" not in user_credential_variables(Environment.PROD)
-    assert (
-        "anthropic_api" in user_credential_exclusions(Environment.PROD)["DEBATE_PROVIDERS__ANTHROPIC_API_KEY"]
-    )
-
-
 @pytest.mark.skipif(REPOSITORY_ROOT is None, reason="not running from a source checkout")
 def test_prod_s_routing_file_names_no_anthropic_api_route() -> None:
-    """Why prod's per-user file refuses the key: none of prod's routes would use it."""
+    """Prod's file as it is: a key in prod's per-user file moves no call (v1-e09-t50). The promotion that
+    gives a card prompt a Claude route in prod changes this; `test_prod_routes_hold.py` says which calls may
+    leave Bedrock then."""
     assert REPOSITORY_ROOT is not None
     routing = yaml.safe_load(
         (REPOSITORY_ROOT / "config" / "model_routing.prod.yaml").read_text(encoding="utf-8")

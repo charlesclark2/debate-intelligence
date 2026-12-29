@@ -4,8 +4,8 @@ An extractor joins a raised number to the number before it, "1.05" and "8" as "1
 formulas. Two uses, one reading of the page:
 
 * :func:`write_plainly` puts each into the page in plain characters before a library extracts it;
-* :func:`mark_page` puts a :class:`~debate_core.integrations.marks.Mark` in the place of each, for the check
-  of a card's passage.
+* :func:`mark_page` puts a :class:`~debate_core.integrations.document_marks.Mark` in the place of each, for
+  the check of a card's passage.
 
 ## Formulas
 
@@ -40,13 +40,13 @@ from typing import Final, cast
 
 from lxml import etree
 
+from debate_core.integrations.document_marks import Mark, MarkKind
 from debate_core.integrations.formula_text import (
     CannotSay,
     label_in_plain_text,
     mathml_in_plain_text,
     tex_in_plain_text,
 )
-from debate_core.integrations.marks import Mark, MarkKind
 from debate_core.integrations.page_markup import HtmlElement
 from debate_core.integrations.raised_numbers import (
     RAISED_BEFORE,

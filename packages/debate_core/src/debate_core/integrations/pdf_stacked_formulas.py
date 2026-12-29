@@ -16,7 +16,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from debate_core.integrations.marks import Mark, MarkKind
+from debate_core.integrations.document_marks import Mark, MarkKind
 from debate_core.integrations.pdf_raised_numbers import DocumentMark
 from debate_core.integrations.pdf_runs import DrawnBar, TextRun
 

@@ -125,7 +125,7 @@ def test_a_note_an_ordinal_and_a_lowered_number_are_unchanged_and_only_an_unclea
 
     check = checked(body, kept)
     before = kept.removeprefix(f"{OPENING} ").split(f"{parts[-1]} {CLOSING}")[0]
-    before = before.removesuffix(raised_part.text if isinstance(raised_part := parts[-2], SetOff) else "")
+    before = before.removesuffix(parts[-2].text)
     assert check.uncheckable is Uncheckable.NOT_A_WEB_PAGE
     assert [(kind, opening.endswith(before)) for kind, opening in named(check)] == (
         [(TextKind.RAISED_NUMBER, True)] if raised in UNCLEAR else []

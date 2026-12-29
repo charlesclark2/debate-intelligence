@@ -49,10 +49,10 @@ from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 from typing import Final, cast
 
+from debate_core.integrations.document_marks import Mark
 from debate_core.integrations.marks import (
     A_MARK,
     LONGEST_OPENING,
-    Mark,
     MarkSearch,
     PlacedMark,
     words_and_marks,

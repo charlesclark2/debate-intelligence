@@ -800,7 +800,7 @@ def _passage_of(item: _Item) -> PassageCounts | None:
     kept = item["passage_check"]["M"]
     short = "may_be_only_an_abstract" in kept
     uncheckable = Uncheckable(kept["uncheckable"]["S"]) if "uncheckable" in kept else None
-    missing = kept["missing"]["M"] if "missing" in kept else {}
+    missing: _Item = kept["missing"]["M"] if "missing" in kept else {}
     return PassageCounts(
         tuple(
             MissingCount(

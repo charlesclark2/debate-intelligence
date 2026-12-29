@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import Final
 
-from debate_core.integrations.marks import Mark, MarkKind
+from debate_core.integrations.document_marks import Mark, MarkKind
 from debate_core.integrations.pdf_runs import TextRun
 from debate_core.integrations.raised_numbers import RAISED_BEFORE, After, RaisedReading, is_a_unit
 

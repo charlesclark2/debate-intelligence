@@ -11,18 +11,16 @@ from __future__ import annotations
 import bisect
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from enum import Enum, auto
+from dataclasses import dataclass
 from typing import Final
 
+from debate_core.integrations.document_marks import Mark
 from debate_core.integrations.formula_text import in_one_form
 from debate_core.retrieval.passage_check import MissingText, TextKind, word_places, words_of
 
 __all__ = [
     "A_MARK",
     "LONGEST_OPENING",
-    "Mark",
-    "MarkKind",
     "MarkSearch",
     "PlacedMark",
     "words_and_marks",
@@ -30,39 +28,6 @@ __all__ = [
 
 LONGEST_OPENING: Final = 60
 """How many characters of a document a person is shown to find a place by."""
-
-
-class MarkKind(Enum):
-    FORMULA = auto()
-    RAISED_NUMBER = auto()
-
-
-@dataclass(frozen=True, slots=True)
-class Mark:
-    """One formula or raised number of a page."""
-
-    kind: MarkKind
-    written: str | None = field(repr=False)
-    """In plain characters, a power with its "^", the fraction of "5 3/4" with a space before it.
-
-    None if nobody can say it, or it may be a note.
-    """
-    tex: tuple[str, ...] = field(default=(), repr=False)
-    """The page's own TeX for it. A text that holds one holds the formula, in another form."""
-    characters: int = 0
-    also: tuple[str, ...] = field(default=(), repr=False)
-    """Other ways a text may say it."""
-    on_page: str = field(default="", repr=False)
-    """What a text that joins it to the words before it shows: a raised number's digits."""
-
-    @property
-    def shown(self) -> str:
-        """What a person is shown of it, among the words around it."""
-        return self.on_page if self.written is None else self.written
-
-    @property
-    def is_formula(self) -> bool:
-        return self.kind is MarkKind.FORMULA
 
 
 @dataclass(frozen=True, slots=True)

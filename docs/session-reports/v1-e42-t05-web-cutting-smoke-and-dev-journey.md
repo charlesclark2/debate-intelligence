@@ -316,9 +316,18 @@ only two long lines of a record test were rewrapped, and that file passes (14). 
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, partial. ac1 passes. ac2 and ac3 are the operator's journey on dev, after the deploy.
+
+* **What I checked:** I read the whole change and ran 10,825 tests, the 42 slow browser ones among them, on this branch joined with a dev that holds v1-e09-t87; all passed. I planted five faults (the list's words, the old words, a card with a gap given out, a file that keeps its marks, a record that counts the wrong status), and the tests caught each one.
+* **Privacy:** the worker's new line holds the job's id, a code and the HTTP status. It holds no host, link or title.
+* **The page's words:** both changed sentences match what the coach approved on 2026-12-28.
+* **`debate_api` in the spec:** settled. The spec on dev lists it since PM batch 27t.
+
+**Ruling on the question:** (a). Count `BLOCKED` for this run, as built. The record already shows the HTTP statuses and every other code, so read the count beside them: a 451 is not a refusal of the address, and a `ROBOTS_DISALLOWED` may be one. If the run shows any `ROBOTS_DISALLOWED`, file the small task in (b) then.
+
+**Left to the pull request's CI:** `tests/smoke` and `bucket_mode`. It must be green before the merge.

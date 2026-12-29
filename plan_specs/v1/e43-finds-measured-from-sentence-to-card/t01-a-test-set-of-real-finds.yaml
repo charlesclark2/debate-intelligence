@@ -75,7 +75,7 @@ spec:
         No sentence, title, link, snippet or grade tied to an article is in the repository, by
         test.
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

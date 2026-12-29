@@ -61,6 +61,7 @@ from debate_core.retrieval.extraction import (
 )
 from debate_core.retrieval.fetch_types import FetchResult
 from debate_core.retrieval.pdf_layout import PdfPageText, PositionedLine, lay_out_pages
+from debate_core.retrieval.person_names import people_in_one_string
 from debate_core.retrieval.report_cover import ReportCover, read_cover
 
 __all__ = [
@@ -230,7 +231,8 @@ class PdfMetadataReader:
       `v1-e09-t41`), above the file's properties.
     * `/Title` and `/Author` from the document information, as written there (`raw` names the key). A
       file's properties can name its typist rather than its author, so `/Author` is a candidate only
-      when the first page states its surname (the PM's ruling P7, `v1-e09-t41`).
+      when the first page states its surname (the PM's ruling P7, `v1-e09-t41`). Two people in it, with "and"
+      or a comma between them, are two authors (`v1-e09-t72`), each by that rule.
     * The dates the first page states, in reading order: "February 3, 2022" a day, "February 2022" a
       month, in capitals too. A date someone "accessed" or "retrieved" a source is not one. Later pages
       are not read: a revision or a reference names other dates.
@@ -287,8 +289,10 @@ class PdfMetadataReader:
             if cover.authors
             else []
         )
-        if author_text and _states_surname(first_page, author_text) and (author_text,) != cover.authors:
-            authors.append(Harvested((author_text,), _HEURISTIC, f"/Author {author_text}"))
+        people = people_in_one_string(author_text, at_commas=True) if author_text else ()
+        named = tuple(name for name in people if _states_surname(first_page, name))
+        if named and named != cover.authors:
+            authors.append(Harvested(named, _HEURISTIC, f"/Author {author_text}"))
         return CitationCandidates(
             title=tuple(titles),
             authors=tuple(authors),

@@ -223,7 +223,7 @@ def test_a_person_who_shares_a_word_with_such_a_body_is_one(name: str) -> None:
         ("Human Rights Watch Inc", "Human Rights Watch", ("Human Rights Watch Inc", True)),
         ("Saltmarsh Voices Inc", "Saltmarsh Voices", ("Saltmarsh Voices Inc", True)),
         ("The Saltmarsh Voices", "Upper Saltmarsh Voices", ("The Saltmarsh Voices", True)),
-        (SITE, "Mara Quell", ("Mara Quell", False)),
+        (SITE, "Mara Quell", ("Mara Quell", True)),
     ],
     ids=["an agency", "a network", "a body", "a name we do not know", "the longer on the line", "a person"],
 )
@@ -236,7 +236,7 @@ def test_a_typed_organization_gives_way_to_a_person_and_never_to_its_own_name(
     resolution, _ = resolve(page(named="", head=head, under=f"<p>By {line}</p>"))
 
     assert credited(resolution) == ((expected[0],), expected[1])
-    assert resolution.citation.authors_are_organizations is expected[1]
+    assert resolution.citation.authors_are_organizations is (expected[0] == organization)
 
 
 @pytest.mark.parametrize(

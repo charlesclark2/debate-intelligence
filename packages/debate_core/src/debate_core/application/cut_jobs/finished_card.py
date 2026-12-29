@@ -1,4 +1,4 @@
-"""A web cut's verified card, as its page shows it and Copy card copies it (`v1-e42-t04`).
+"""A web cut's card, as its page shows it and Copy card copies it (`v1-e42-t04`).
 
 The card's words are :attr:`~debate_core.domain.card.Card.evidence_text` and nothing else, cut into runs
 by :func:`~debate_core.evidence.run_segmentation.lay_out_evidence`, the function the Word file is written
@@ -16,6 +16,10 @@ so it is shown as text and never followed.
 **What to check in the cite** is for the page alone too (the PM's ruling of 2026-12-26):
 :attr:`FinishedCard.unconfirmed` names the fields the coach's Word files mark `[... unverified]`. A web
 card's Word file has the cite the copy has, with no such mark (`v1-e42-t11`).
+
+**A gap in the cite** (`v1-e42-t26`). :attr:`FinishedCard.cite_gaps` names the parts nobody could confirm. The
+cite has a mark in each one's place, which the copy and the Word file have too, and no field here holds its
+value.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from typing import Final
 
 from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.citation_service import format_cite, stated_day
+from debate_core.application.cite_gaps import without_gaps
 from debate_core.domain.card import Card
 from debate_core.domain.citation import (
     CITATION_FIELD_NAMES,
@@ -81,12 +86,17 @@ class FinishedCard:
     words: int = 0
     """How many words of the card's body a person reads, as the command line counts them (`v1-e42-t15`)."""
     unconfirmed: tuple[str, ...] = ()
-    """The cite's fields nobody confirmed, in cite order: ones it shows, and ones it needs and lacks."""
+    """The cite's fields nobody confirmed, in cite order, but for its gaps: ones it shows, and ones it needs
+    and lacks."""
+    cite_gaps: tuple[str, ...] = ()
+    """The parts the cite has a mark for (`v1-e42-t26`), in cite order."""
 
     @classmethod
-    def of(cls, card: Card, article: SnapshotReference) -> FinishedCard:
-        cite = format_cite(card.citation, provenance_mode=card.provenance_mode)
-        names = card.citation.authors.value
+    def of(cls, card: Card, article: SnapshotReference, *, cite_gaps: tuple[str, ...] = ()) -> FinishedCard:
+        """`card` as its page reads it. A gap's value is taken out here too, though the worker stores none."""
+        citation = without_gaps(card.citation, cite_gaps)
+        cite = format_cite(citation, provenance_mode=card.provenance_mode, gaps=cite_gaps)
+        names = citation.authors.value
         return cls(
             tag=card.tag,
             short_cite=cite.short_cite,
@@ -94,12 +104,13 @@ class FinishedCard:
             runs=tuple(_run(piece, card.evidence_text) for piece in lay_out_evidence(card)),
             link=article.canonical_url,
             fetched_on=article.retrieved_at.astimezone(BUDGET_MONTH_ZONE).date(),
-            title=card.citation.title.value,
-            publication=card.citation.publication.value,
+            title=citation.title.value,
+            publication=citation.publication.value,
             authors=", ".join(names) if names else None,
-            published=_published(card.citation),
+            published=_published(citation),
             words=words_read(card.evidence_text),
-            unconfirmed=_unconfirmed(card.citation),
+            unconfirmed=tuple(name for name in _unconfirmed(citation) if name not in cite_gaps),
+            cite_gaps=cite_gaps,
         )
 
     @property

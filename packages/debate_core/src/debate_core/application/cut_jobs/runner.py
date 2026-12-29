@@ -20,8 +20,15 @@ anything unexpected is `INTERNAL_ERROR`. Its log line names the exception's type
 never its message, which can quote the article or the sentence. The `cut-finished` audit record follows,
 with the cost or the fact that it is unknown; one that cannot be written changes nothing already settled.
 
-**Only the cite** (`v1-e42-t19`). When no card verified and one of them failed for its cite and nothing else,
-the job says so, by that card's reason codes. The card is still neither kept nor shown.
+**A gap in the cite** (`v1-e42-t26`, the coach's decision of 2026-12-28). A verified card always wins. When
+none verified, the job gives the first card that failed for its cite and nothing else, by its reason codes,
+and whose cite lacks only an author, a title, a publication or a date. What nobody could confirm is taken
+out of the card before either file is written, and the cite has a mark in its place. The record names the
+parts, and the card stays UNVERIFIED. The job is DONE, also when a limit, the clock or the switch stopped it
+after that card was made. The log then has the stop's code, and the day's count of declined cuts a decline.
+
+**Only the cite** (`v1-e42-t19`). A card that failed for its cite alone, with a link that could not be
+confirmed, is neither kept nor shown, and the job says that its cite was not confirmed.
 
 **The Word file's cite is Copy card's** (`v1-e42-t11`). The file is written without the "[... unverified]"
 marks a command line's file has. The card kept beside it still says which fields are not confirmed, and its
@@ -66,6 +73,7 @@ from debate_core.application.batch_cut_service import (
     batch_candidates,
 )
 from debate_core.application.card_types import CardFailureReason, CutResult, EvidenceDoesNotSupportNeed
+from debate_core.application.cite_gaps import gaps_of, without_gaps
 from debate_core.application.claim_reading import ClaimReading
 from debate_core.application.cut_jobs.limits import WatchedArticles, WatchedModel
 from debate_core.application.cut_jobs.record import (
@@ -163,6 +171,7 @@ class _Files:
     passage: PassageCounts | None
     every_word_underlined: bool
     joins_distant_parts: bool | None
+    cite_gaps: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,6 +258,8 @@ class _Attempt:
         """What the pipeline has cost: nothing, until it has been opened."""
         self._anthropic_cost = NO_COST
         """The part of it Anthropic bills."""
+        self._stopped_after_a_card: CutFailure | None = None
+        """What stopped the job once it had a card with a gap. It counts even when that card can't be kept."""
 
     async def ended(self) -> CutJobEnd:
         failure: CutFailure | None
@@ -288,6 +299,8 @@ class _Attempt:
             passage=files.passage if files else None,
             every_word_underlined=files.every_word_underlined if files else None,
             joins_distant_parts=files.joins_distant_parts if files else None,
+            cite_gaps=files.cite_gaps if files else (),
+            stopped_by=self._stopped_after_a_card,
             anthropic_cost=self._anthropic_cost,
         )
 
@@ -335,25 +348,42 @@ class _Attempt:
                 format_profile=pipeline.profile.name,
             )
         )
-        if not report.verified:
-            return self._why_no_card(report, articles)
-        return await self._files(pipeline, report.verified[0])
+        if report.verified:
+            return await self._files(pipeline, report.verified[0])
+        stopped_by = self._stopped_by(report, articles)
+        unfinished = next((result for result in report.unverified if _cite_gaps_of(result)), None)
+        if unfinished is None:
+            return stopped_by or self._why_no_card(report, articles)
+        if stopped_by is not None:
+            self._stopped_after_a_card = stopped_by
+            logger.info(
+                "cut job %s was stopped, %s, after a card with a gap in its cite",
+                job.job_id,
+                stopped_by.value,
+            )
+        return await self._files(pipeline, unfinished)
 
     async def _files(self, pipeline: CutPipeline, result: CutResult) -> _Files:
+        """What is kept of the card the job gives. A gap's value is in none of it."""
+        gaps = _cite_gaps_of(result)
+        card = result.card.evolve(citation=without_gaps(result.card.citation, gaps)) if gaps else result.card
         return _Files(
-            manifest=await pipeline.export.export_json([result.card]),
+            manifest=await pipeline.export.export_json([card]),
             document=await pipeline.export.export_docx(
-                [result.card],
+                [card],
                 profile=pipeline.profile,
-                failures={result.card.card_id: result.reasons},
+                failures={card.card_id: result.reasons},
                 marks_cite=False,
+                cite_gaps=gaps,
             ),
             passage=result.passage.counted() if result.passage is not None else None,
-            every_word_underlined=card_underlines_every_word(result.card),
+            every_word_underlined=card_underlines_every_word(card),
             joins_distant_parts=result.joins_distant_parts,
+            cite_gaps=gaps,
         )
 
-    def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:
+    def _stopped_by(self, report: BatchReport, articles: WatchedArticles) -> CutFailure | None:
+        """What ended the job before its articles did, if anything."""
         if articles.turned_off:
             return CutFailure.CUTTING_OFF
         ended_by = self._ended_by()
@@ -363,6 +393,10 @@ class _Attempt:
             return CutFailure.LIMIT_REACHED
         if articles.out_of_time or any(model.out_of_time for model in self._models):
             return CutFailure.TOOK_TOO_LONG
+        return None
+
+    def _why_no_card(self, report: BatchReport, articles: WatchedArticles) -> CutFailure:
+        """Why a job that nothing stopped has no card."""
         if any(result.reason_codes == _THE_CITE_ALONE for result in report.unverified):
             return CutFailure.CITE_NOT_CONFIRMED
         if report.unverified:
@@ -431,6 +465,12 @@ _LINK_REFUSALS: Final = frozenset({"non_public_address", "unsupported_scheme"})
 
 _THE_CITE_ALONE: Final = (CardFailureReason.CITATION_UNVERIFIED,)
 """The reasons of a card whose passage matched its article: the verifier names every check that failed."""
+
+
+def _cite_gaps_of(result: CutResult) -> tuple[str, ...]:
+    """The parts of its cite a person can add, when nothing else is wrong with the card; else none."""
+    return gaps_of(result.card.citation) if result.reason_codes == _THE_CITE_ALONE else ()
+
 
 _UNSUPPORTED: Final = error_code_of_class(EvidenceDoesNotSupportNeed)
 

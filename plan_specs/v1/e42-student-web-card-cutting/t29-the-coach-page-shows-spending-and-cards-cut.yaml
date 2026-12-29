@@ -1,0 +1,149 @@
+# TASK v1-e42-t29-the-coach-page-shows-spending-and-cards-cut - The Coach page shows what cuts cost and how many cards the team has cut
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t29-the-coach-page-shows-spending-and-cards-cut
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The Coach page shows what cuts cost and how many cards the team has cut"
+spec:
+  # Filed by the PM, 2026-12-28. The coach approved the plan and every word that day.
+  description: >-
+    **Why.** On 2026-12-28 the coach asked to see the month's spending on cuts in prod and dev,
+    how much is left, overall and for each debater, and how many cards the team has cut. Today
+    that takes `tub cutting usage` on the operator's Mac.
+    **What is built.** A section of the Coach page, on its own page. **On the Coach page:**
+    "Spending and cards. What web cuts cost this month, what is left, and how many cards the
+    team has cut." **At its top:** "Prod, December: $4.10 spent, $25.90 left of $30.", "Dev,
+    December: $1.20 spent, $8.80 left of $10." and "Cards cut on this site since January 12,
+    2027: 42. A joined card that a debater can't save is not counted." **The table's columns:**
+    Debater, Cuts this month, Cost this month, Cuts left today. The coaches' own cuts are in one
+    row called "Coaches", so the rows add up to the total. **Under it:** "A debater has a daily
+    limit and no monthly one: 5 cuts and $1.50 a day. The team's limits, $3 a day and $30 a
+    month, can stop a debater sooner. A cut that is still running, or whose cost isn't known,
+    counts at $0.75. Cuts from the command line are not included." These words are approved.
+    Figures, dates and the issue number in them are samples, and a limit is always read from the
+    code's own caps.
+    **Where the figures come from.** The team's month is already kept in the store; reading it
+    needs one new method. A debater's month is the sum of their days. Names come from the cuts'
+    records, as in v1-e42-t28. Cuts left today is the smallest of what the debater's own limits,
+    the team's day and the team's month allow. The dollars agree with `tub cutting usage`.
+    **The count of cards is new.** The tallies can't give it: they count cuts that failed and
+    leave out joined cards. The worker adds one when a job ends with a card that its owner can
+    save, in the same write that ends the job, so a worker that runs twice counts it once. The
+    count starts on the day this is live, and the page prints that date. The tub is deployed
+    before the worker. The session tests an old tub with a new worker and a new tub with an old
+    worker.
+    **Dev on prod's page.** Prod's tub may read dev's team totals and nothing else in dev: one
+    read permission, limited to that one key. It adds a dated line to ADR-0013, which keeps the
+    environments apart. Dev's own page shows dev only. If dev can't be read, the page says so
+    and still shows prod. The session proposes that sentence for the coach to approve.
+    **The operator's steps.** One Terraform apply, in prod. The PM reads each Terraform plan
+    before the operator applies it, the same day, and never on a Wednesday. The session checks
+    that the data-use policy already covers what a coach sees here and says so.
+    **When.** After v1-e42-t28. **No student's access waits for it:** it is not a condition of
+    v1-e42-t06. It never runs beside v1-e42-t18, v1-e42-t21, v1-e42-t24, v1-e42-t25, v1-e42-t27,
+    v1-e42-t28, v1-e42-t30, v1-e42-t31 or v1-e42-t32, which change the same pages or store. No
+    proposal is needed.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - debate_core.integrations
+      - debate_core.testing
+      - packages/debate_core/tests
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_api
+      - packages/debate_api/tests
+      - infrastructure
+      - tests/infrastructure
+      - docs/adr
+      - docs/guides
+      - docs/runbooks
+      - docs/README.md
+    forbidden:
+      - "A limit typed into a page or a template"
+      - "The count of cards taken from the tallies of cuts"
+      - "Prod reading anything in dev but the team's totals, or writing there"
+      - "A change to a cap or to how a cut is counted toward a limit"
+      - "An approved word changed without the coach"
+      - "A page, guide or policy that says this before the code that does it is merged"
+      - "A page of the coach's opened by anyone but a coach"
+      - "A real student's name, words or figures in a test, a fixture, the report or a log"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t28-the-coach-page-lists-cuts-by-debater
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The page gives the month's spending and what is left in prod and dev, and every row adds
+        up to the team's total, with the coaches' own cuts in one row, by test.
+    - id: ac2
+      description: >-
+        Cuts left today is right when the debater's count, the debater's dollars, the team's day
+        or the team's month is what stops the next cut, by tests shown failing first. Every
+        limit on the page comes from the code's caps.
+    - id: ac3
+      description: >-
+        A finished card its owner can save is counted once, also when the worker runs twice. A
+        failed cut and a student's joined card are not counted, by test.
+    - id: ac4
+      description: >-
+        An old tub with a new worker, and a new tub with an old worker, both work, by test. The
+        runbook gives the deploy order.
+    - id: ac5
+      description: >-
+        Prod's tub can read dev's team totals and no other item in dev, by the infrastructure
+        tests. When dev can't be read, the page says so and shows prod.
+    - id: ac6
+      description: >-
+        Only a coach can open the page, and opening it is audited first, by test.
+    - id: ac7
+      description: >-
+        The coach has seen the page, made from made-up figures, before the merge. After the
+        apply and both deploys, the page agrees with `tub cutting usage` in prod (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t29-the-coach-page-shows-spending-and-cards-cut-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The Coach page gets a section with this month's spending and what is left, for the team and
+    each debater, and a count of the cards cut on the site.
+  goalRef:
+    name: v1-e42-t29-the-coach-page-shows-spending-and-cards-cut
+  graph:
+    nodes:
+      - id: the-coach-page-shows-spending
+        kind: Task
+        name: Spending and cards on the Coach page
+        description: >-
+          The Coach page gets a section with this month's spending and what is left, for the
+          team and each debater, and a count of the cards cut on the site.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Spending and cards on the Coach page checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, cut or coach or spend]
+status:
+  phase: Pending

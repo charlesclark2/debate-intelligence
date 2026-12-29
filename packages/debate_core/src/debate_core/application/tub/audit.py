@@ -106,7 +106,7 @@ CUT_JOB_ID_PATTERN: Final = "^[0-9a-f]{32}$"
 """A cut job's id (`v1-e42-t02`): a hash, which says nothing of what was asked."""
 
 CUT_OUTCOME_PATTERN: Final = "^[A-Z][A-Z_]{1,39}$"
-"""How a cut ended: `DONE` for a verified card, or the failure's code."""
+"""How a cut ended: `DONE` for a card, also one with a gap in its cite, or the failure's code."""
 
 MAX_DOWNLOAD_CARDS: Final = 30
 """The most cards one download holds (ADR-0019 (d), the download cart)."""

@@ -1,0 +1,151 @@
+# TASK v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline - A cite never verifies one author when the page prints another, or a date that is no publication date
+# Epic: E09 V1 Quality, Evaluation & Team Pilot | Release: v1.5 (V1 quality gate & team pilot) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+  annotations:
+    debate/title: "A cite never verifies one author when the page prints another, or a date that is no publication date"
+spec:
+  # Filed by the PM, 2026-12-28, from the PM review of v1-e09-t72 and the rulings on its proposal.
+  description: >-
+    **Why it comes before the first student.** On the web no model reads the cite, so a wrong
+    value that code verifies reaches the debater as confirmed. The review of v1-e09-t72 made the
+    first two faults below happen on invented pages and found the third by reading the rule.
+    **There is no proposal stage:** the PM's rulings are below.
+    **1. "By" with no space before the name.** On pf-024 the page prints its writer in a line
+    where "By" and the name have no space between them. No rule reads the line, so another name
+    in the page's metadata stays verified. The line is read as the same line with the space,
+    under every condition v1-e09-t72 set for an author line. Ordinary words that begin with
+    those letters, such as "Bylaws", "Bye" and "Byron", are never read so. When the line and the
+    metadata name different people, neither is verified.
+    **2. The page's own statements name different numbers of authors.** On pf-027 the structured
+    data names one writer and the page's tags name two. The cite takes the one and is fully
+    verified with an author missing. Condition C of v1-e09-t72 now holds between any two places
+    where a page states its authors: the longer list wins only when it holds everyone the
+    shorter one names, and it is verified only when every name on it can be read as a person's
+    and none is labeled as an editor, reviewer, translator or photographer. When neither list
+    holds the other, nothing is verified. A list is never verified while the page states a
+    further author.
+    **3. A printed day under a label that isn't publication.** Condition d3 looks only for the
+    words in its list. So a day under a line such as "Comments due", "Deadline", "Effective
+    date", "When", "Expires" or "Reprinted from ..." verifies as the day of publication. The
+    rule turns around: when a short line stands right before the day and reads as a label, the
+    day is verified only if the label is one of the known labels of publication. A person's
+    name, a byline, a section's name and the title are no labels. A label on the day's own line
+    counts the same. A day held back this way is still shown as v1-e09-t72 shows an unverified
+    one. **No stored page has this shape,** so no right date of the stored pages may be lost.
+    **4. A book review link counts only in the article's own column.** Condition a4 reads the
+    whole page, and a menu's link to the site's book reviews held back two right authors,
+    01M8ATMZXPVK3P098W96ZMDFXK and 01MADZ4P5ND2J2QHRPDNR31YNQ. A heading or link that names a
+    book review now counts only in the article's own column, by the rule that already finds that
+    column, with no second copy. A typed Review whose item is by that person still counts
+    anywhere.
+    **Two recordings, about a cent each.** Parts 1 and 2 change what cite.choose is asked on
+    pf-024 and pf-027, and on no other card. The session compares all 43 requests, says which
+    changed, and stops with one block for the operator that records only those. If a third
+    card's request changes, it stops and asks the PM. Parts 3 and 4 change none.
+    **The two cards afterward.** Each is checked by hand against its page. The session says what
+    the cite reads before and after, by id and by kind, with no name.
+    **A known limit stays.** A firm whose name is shaped like a person's and is on no list can
+    still be verified as an author. The module says so.
+    **When.** After v1-e09-t72 merges. It is a condition of v1-e42-t06. The dev deploy doesn't
+    wait for it, and the start of students' cutting in prod does. It changes no page of the
+    site, no renderer and no job record, so it can run beside v1-e42-t27 and v1-e32-t72, and
+    never beside v1-e09-t80, t88, t89 or t90.
+  priority: 1
+  constraints:
+    packages:
+      - debate_core.retrieval
+      - debate_core.integrations
+      - debate_core.application
+      - debate_core.domain
+      - packages/debate_core/tests
+      - debate_cli
+      - packages/debate_cli/tests
+      - tests/evals
+      - docs/data
+    forbidden:
+      - "A new prompt version, or a change to a released one"
+      - "A label list as the only thing that stops a day from being verified"
+      - "A change to format_cite, a renderer, the cut's record or a page of the site"
+      - "A recording of any card but pf-024 and pf-027"
+      - "A page, person, link or card of the coach's named in the repository: tests use made-up pages and PDFs"
+      - "A live model call or a live request by a session or a test (the operator records)"
+      - "A field verified from a file's properties, an address or a model's answer alone"
+  context:
+    - kind: TaskRef
+      name: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On a made-up page, a byline with no space after By is read as that writer, a different
+        name in the metadata is then not verified, and words that only begin with those letters
+        are not read, by tests shown failing first.
+    - id: ac2
+      description: >-
+        On made-up pages whose structured data and tags name different numbers of authors, the
+        longer list is credited and verified only under condition C, nothing is verified when
+        neither list holds the other, and the order of the two places makes no difference, by
+        tests shown failing first.
+    - id: ac3
+      description: >-
+        On made-up pages, a day under or beside a label that is no label of publication is not
+        verified, with each example above and one label that no list names. A day after a name,
+        a section or the title still verifies, by tests shown failing first.
+    - id: ac4
+      description: >-
+        On made-up pages, a book review link in a menu holds back no author, and one in the
+        article's own column does, by tests shown failing first.
+    - id: ac5
+      description: >-
+        On the 43 cards and the stored dev sources no field is newly verified and wrong, no
+        right verified value is lost, the two authors of part 4 are verified, and only the
+        requests of pf-024 and pf-027 change (counts and ids only).
+    - id: ac6
+      description: >-
+        The two answers are recorded once by the operator, and the cite eval passes on them with
+        every integrity count at 0.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.5
+    debate/epic: v1-e09-v1-quality-pilot
+spec:
+  description: >-
+    Four small faults that can still give a verified and wrong author or date are closed before
+    the first student cuts on the web.
+  goalRef:
+    name: v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
+  graph:
+    nodes:
+      - id: a-verified-author-is-the-pages-own
+        kind: Task
+        name: Verified authors and dates
+        description: >-
+          Four small faults that can still give a verified and wrong author or date are closed
+          before the first student cuts on the web.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Verified authors and dates checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, cite or citation or author or date]
+status:
+  phase: Pending

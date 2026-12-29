@@ -20,6 +20,9 @@ Two texts are decided here, from those values and the card alone:
   (`Citation.cleared_by_student`), which is the student's decision, not a failure to verify. A web cut's
   card is rendered without them (:attr:`CardToRender.marks_cite`, `v1-e42-t11`).
 
+A web cut's card whose cite alone could not be confirmed (:attr:`CardToRender.cite_gaps`, `v1-e42-t26`) has
+neither: its cite's own text says, in the place of each part that is missing, that it has to be added.
+
 This module imports no document library, so the application layer can build these values and
 `v1-e06-t07`'s reader can share them without reaching python-docx (the import contract "Document
 libraries stay inside debate_core.integrations.docx_parser" holds `debate_core.application` off it).
@@ -33,6 +36,7 @@ from typing import Final
 
 from debate_core.domain import Card, Citation, CitationField, VerificationStatus
 from debate_core.domain.citation import CITATION_FIELD_NAMES, REQUIRED_CITATION_FIELDS
+from debate_core.evidence.verification_types import ReasonCode
 
 __all__ = [
     "CITE_FIELD_LABELS",
@@ -96,6 +100,9 @@ class CardToRender:
     marks_cite: bool = True
     """Whether the cite is followed by its :func:`cite_marks`. Off for a web cut's card alone, whose page
     names those fields instead (`v1-e42-t11`). Nothing else in the document depends on it."""
+    cite_gaps: tuple[str, ...] = ()
+    """The parts :attr:`cite` has a mark for, in place of the banner and the :func:`cite_marks`: every
+    required cite field of the card that is not verified, on a card with nothing else wrong (`v1-e42-t26`)."""
 
     def __post_init__(self) -> None:
         not_codes = [reason for reason in self.unverified_reasons if not REASON_CODE.match(reason)]
@@ -111,6 +118,14 @@ class CardToRender:
                 f"card {self.card.card_id} is {self.card.verification_status.value}, and its banner must "
                 "name why: give at least one reason code"
             )
+        if self.cite_gaps and (
+            self.cite_gaps != self.card.citation.unverified_fields
+            or self.unverified_reasons != (ReasonCode.CITATION_UNVERIFIED.value,)
+        ):
+            raise RenderRefused(
+                f"card {self.card.card_id}: only a card whose cite is all that is wrong with it, and whose "
+                "gaps are every part of it that is not verified, goes without its banner"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,9 +138,9 @@ class DocumentHeadings:
 
 
 def banner_text(item: CardToRender) -> str | None:
-    """The banner over `item`'s card, or None for a VERIFIED card, which has none."""
+    """The banner over `item`'s card. None for a VERIFIED card, and for one whose cite marks its own gaps."""
     status = item.card.verification_status
-    if status is VerificationStatus.VERIFIED:
+    if status is VerificationStatus.VERIFIED or item.cite_gaps:
         return None
     return f"{status.value} — not a finished card: {', '.join(item.unverified_reasons)}"
 

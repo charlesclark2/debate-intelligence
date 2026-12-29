@@ -47,8 +47,8 @@ from debate_core.retrieval.author_names import is_one_full_name
 from debate_core.retrieval.canonical_url import InvalidUrlError, canonicalize_url
 from debate_core.retrieval.citation_harvest import page_facts
 from debate_core.retrieval.json_ld import json_ld_people
-from debate_core.retrieval.page_title import folded, is_the_title, letters, title_forms
-from debate_core.retrieval.person_names import CREDENTIAL, ROLE, TITLES, name_words
+from debate_core.retrieval.page_title import folded, the_title_line
+from debate_core.retrieval.person_names import CREDENTIAL, ROLE, TITLES, name_words, same_person
 from debate_core.retrieval.public_suffix import registrable_domain
 
 __all__ = [
@@ -64,9 +64,7 @@ __all__ = [
     "names_in_full",
     "on_the_same_site",
     "read_page",
-    "same_person",
     "says_author_at",
-    "the_title_line",
     "under_the_title",
     "unstated_words",
 ]
@@ -218,20 +216,6 @@ def _plain(text: str) -> str:
     return "".join(
         "'" if c == "’" else unicodedata.normalize("NFKD", c)[:1] if ord(c) > 127 else c for c in text
     )
-
-
-def same_person(first: str, second: str) -> bool:
-    """Whether two names read as one person: the same surname, and first names that agree or one name
-    wholly within the other ("Mara Quell" and "Mara Quell, Harbor News")."""
-    mine, theirs = ([folded(word) for word in name_words(name)] for name in (first, second))
-    if not mine or not theirs:
-        return False
-    if len(mine) == 1 or len(theirs) == 1:
-        return mine == theirs
-    if set(mine) <= set(theirs) or set(theirs) <= set(mine):
-        return True
-    a, b = mine[0], theirs[0]
-    return mine[-1] == theirs[-1] and (a == b or (min(len(a), len(b)) == 1 and a[0] == b[0]))
 
 
 def _full_name(name: str) -> str | None:
@@ -520,20 +504,6 @@ def _masthead(blocks: Sequence[str], title: str | None) -> Sequence[str]:
     """The lines from the title on."""
     start = the_title_line(blocks, title)
     return () if start is None else blocks[start : start + _MASTHEAD_BLOCKS]
-
-
-def the_title_line(blocks: Sequence[str], title: str | None) -> int | None:
-    """Which of `blocks` is the title: the last place the first half of the page sets it as a line."""
-    wanted = [letters(part) for part in title_forms(title or "")]
-    if not any(wanted):
-        return None
-    longest = len(title or "") + 80
-    places = [
-        index
-        for index, block in enumerate(blocks[: max(len(blocks) // 2, 40)])
-        if len(block) <= longest and is_the_title(letters(block), wanted)
-    ]
-    return places[-1] if places else None
 
 
 def under_the_title(page: SourcePage, title: str | None) -> str | None:

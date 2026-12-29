@@ -210,6 +210,13 @@ class CutJobStoreContract:
             replace(DONE, every_word_underlined=False),
             replace(DONE, joins_distant_parts=True),
             replace(DONE, joins_distant_parts=False),
+            replace(DONE, cite_gaps=("published_at",)),
+            replace(
+                DONE,
+                joins_distant_parts=True,
+                cite_gaps=("authors", "title", "publication", "published_at"),
+                stopped_by=CutFailure.TOOK_TOO_LONG,
+            ),
             CutJobEnd(at=DONE.at, cost=CutCost(0), failure=CutFailure.NO_ARTICLE_FOUND),
             CutJobEnd(at=DONE.at, cost=UNKNOWN_COST, failure=CutFailure.TOOK_TOO_LONG),
         ],
@@ -224,6 +231,8 @@ class CutJobStoreContract:
             "done-a-word-left-bare",
             "done-joins-distant-parts",
             "done-joins-none",
+            "done-a-gap-in-its-cite",
+            "done-joined-with-four-gaps-and-stopped",
             "failed-free",
             "failed-unknown-cost",
         ],
@@ -244,6 +253,7 @@ class CutJobStoreContract:
             passage=end.passage,
             every_word_underlined=end.every_word_underlined,
             joins_distant_parts=end.joins_distant_parts,
+            cite_gaps=end.cite_gaps,
         )
         other = CutJobEnd(
             at=end.at + timedelta(minutes=1), cost=CutCost(9), failure=CutFailure.INTERNAL_ERROR
@@ -406,12 +416,20 @@ class CutJobStoreContract:
         assert store.account_day(ACCOUNT, DAY).anthropic_microusd == anthropics
 
     @pytest.mark.parametrize("cost", [CutCost(3_000), CutCost(0)], ids=["billed", "not-billed"])
+    @pytest.mark.parametrize(
+        "ended",
+        [
+            CutJobEnd(DONE.at, DONE.cost, CutFailure.MODEL_DECLINED),
+            replace(DONE, cite_gaps=("authors",), stopped_by=CutFailure.MODEL_DECLINED),
+        ],
+        ids=["with-no-card", "after-a-card-with-a-gap"],
+    )
     def test_a_declined_cut_job_is_counted_whatever_it_cost(
-        self, store: SwitchedCutJobStore, cost: CutCost
+        self, store: SwitchedCutJobStore, ended: CutJobEnd, cost: CutCost
     ) -> None:
         job = reserve(store, a_cut_job())
         store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
-        assert store.finish(job, claim_id="first", end=CutJobEnd(DONE.at, cost, CutFailure.MODEL_DECLINED))
+        assert store.finish(job, claim_id="first", end=replace(ended, cost=cost))
 
         for tally in (store.team_day(DAY)[0], store.account_day(ACCOUNT, DAY)):
             assert (tally.cuts, tally.declined, tally.committed_microusd) == (1, 1, cost.microusd)

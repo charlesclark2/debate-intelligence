@@ -333,6 +333,14 @@ spec:
       inputs:
         goalRef: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
         specRef: plan_specs/v1/e09-v1-quality-pilot/t44-boxed-text-in-an-article-is-kept-or-named.yaml
+    - id: ext-v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
+      kind: External
+      name: 'Prerequisite from E09: A cite never verifies one author when the page prints another, or a date that is no publication date'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline.yaml
     - id: t06
       kind: Task
       name: 'The team''s seven debaters cut cards on prod, and their first week is reviewed'
@@ -357,6 +365,7 @@ spec:
       - ext-v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
       - t26
       - t27
+      - ext-v1-e09-t87-a-wrong-or-missing-author-is-never-verified-beside-a-byline
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t06-pilot-extension-for-web-cutting reports phase Succeeded
@@ -905,5 +914,114 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t28-the-coach-page-lists-cuts-by-debater
+    - id: t29
+      kind: Task
+      name: 'The Coach page shows what cuts cost and how many cards the team has cut'
+      description: >-
+        The Coach page gets a section with this month's spending and what is left, for the team
+        and each debater, and a count of the cards cut on the site.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t29-the-coach-page-shows-spending-and-cards-cut.yaml
+        goalRef: v1-e42-t29-the-coach-page-shows-spending-and-cards-cut
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t29-the-coach-page-shows-spending-and-cards-cut reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t29-the-coach-page-shows-spending-and-cards-cut
+    - id: t30
+      kind: Task
+      name: 'The Coach page shows how often debaters use the site'
+      description: >-
+        The site counts each debater's sign-ins, searches, and cards opened, added to the cart,
+        copied and downloaded, and the Coach page shows the counts for 30 days.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml
+        goalRef: v1-e42-t30-the-coach-page-shows-how-the-site-is-used
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t30-the-coach-page-shows-how-the-site-is-used reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t30-the-coach-page-shows-how-the-site-is-used
+    - id: t31
+      kind: Task
+      name: 'A debater can send the coach a feature request, and the coach can post it on GitHub'
+      description: >-
+        Debaters send feature requests from the site. The coach reads them on the Coach page and
+        may edit one and have the site post it as a GitHub issue.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t31-a-debater-sends-the-coach-a-feature-request.yaml
+        goalRef: v1-e42-t31-a-debater-sends-the-coach-a-feature-request
+      dependsOn:
+      - t28
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t31-a-debater-sends-the-coach-a-feature-request reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t31-a-debater-sends-the-coach-a-feature-request
+    - id: t32
+      kind: Task
+      name: 'A debater is asked now and then how well the site works for them'
+      description: >-
+        A small box on the search page asks a debater to review the site at most once every 30
+        days, and the coach reads the answers on the Coach page.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t32-a-debater-is-asked-to-review-the-site.yaml
+        goalRef: v1-e42-t32-a-debater-is-asked-to-review-the-site
+      dependsOn:
+      - t31
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t32-a-debater-is-asked-to-review-the-site reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t32-a-debater-is-asked-to-review-the-site
+    - id: ext-v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      kind: External
+      name: 'Prerequisite from E09: A cite reads the publication, title, authors and date a source states about itself, in encyclopedias and in PDFs'
+      description: >-
+        Cross-epic prerequisite owned by v1-e09-v1-quality-pilot.
+      inputs:
+        goalRef: v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t72-a-cite-reads-what-the-source-says-about-itself.yaml
+    - id: t33
+      kind: Task
+      name: 'The web reads an arXiv paper''s abstract page, as the command line does'
+      description: >-
+        A web cut of an arXiv PDF takes its cite from the paper's abstract page, and stays
+        inside the job's limits.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t33-the-web-reads-an-arxiv-papers-abstract-page.yaml
+        goalRef: v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page
+      dependsOn:
+      - t26
+      - ext-v1-e09-t72-a-cite-reads-what-the-source-says-about-itself
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page
 status:
   phase: Pending

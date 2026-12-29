@@ -43,6 +43,7 @@ from botocore.exceptions import (
     UnauthorizedSSOTokenError,
 )
 
+from debate_core.application.cite_gaps import GAP_MARKS
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
     QUEUED_LIMIT,
@@ -746,21 +747,32 @@ def _item_of(job: CutJob) -> dict[str, Any]:
 
 
 def _end_attributes(end: CutJobEnd) -> dict[str, Any]:
+    """`end` as the table holds it.
+
+    A job whose card has a gap in its cite (`v1-e42-t26`) is DONE, and is written as a tub from before that
+    task must read it: as a cut whose cite could not be confirmed. Such a tub does not know `cite_gaps`, and
+    would call the card ready and then find none it may show. :func:`_job_of` reads the two together.
+    """
+    state, failure = end.state, end.failure
+    if end.cite_gaps:
+        state, failure = CutState.FAILED, CutFailure.CITE_NOT_CONFIRMED
     written: dict[str, Any] = {
-        "state": {"S": end.state.value},
+        "state": {"S": state.value},
         "finished_at": _moment(end.at),
         "cost_unknown": {"BOOL": not end.cost.known},
     }
     if end.cost.microusd is not None:
         written["cost_microusd"] = {"N": str(end.cost.microusd)}
-    if end.failure is not None:
-        written["failure_code"] = {"S": end.failure.value}
+    if failure is not None:
+        written["failure_code"] = {"S": failure.value}
     if end.passage is not None:
         written["passage_check"] = _passage_attribute(end.passage)
     if end.every_word_underlined is not None:
         written["every_word_underlined"] = {"BOOL": end.every_word_underlined}
     if end.joins_distant_parts is not None:
         written["joins_distant_parts"] = {"BOOL": end.joins_distant_parts}
+    if end.cite_gaps:
+        written["cite_gaps"] = {"L": [{"S": name} for name in end.cite_gaps]}
     return written
 
 
@@ -812,6 +824,14 @@ def _failure_of(code: str) -> CutFailure:
         return CutFailure.INTERNAL_ERROR
 
 
+def _cite_gaps_of(item: _Item) -> tuple[str, ...]:
+    """The parts of the card's cite its record names, in cite order; none on a record from before v1-e42-t26.
+
+    None either when it names one this build has no mark for: its cut then reads as an older tub reads it."""
+    named = {str(one["S"]) for one in item["cite_gaps"]["L"]} if "cite_gaps" in item else set[str]()
+    return tuple(name for name in GAP_MARKS if name in named) if named <= GAP_MARKS.keys() else ()
+
+
 def _job_of(item: _Item) -> CutJob:
     def text(name: str) -> str | None:
         return str(item[name]["S"]) if name in item else None
@@ -823,7 +843,7 @@ def _job_of(item: _Item) -> CutJob:
     if created_at is None:
         raise KeyError("created_at")
     card_type, stage, failure = text("card_type"), text("stage"), text("failure_code")
-    sent_to = text("sent_to")
+    sent_to, cite_gaps = text("sent_to"), _cite_gaps_of(item)
     cost = None
     if "cost_unknown" in item:
         cost = CutCost(None if item["cost_unknown"]["BOOL"] else int(item["cost_microusd"]["N"]))
@@ -836,12 +856,12 @@ def _job_of(item: _Item) -> CutJob:
         created_at=created_at,
         link=text("link"),
         card_type=CardType(card_type) if card_type is not None else None,
-        state=CutState(item["state"]["S"]),
+        state=CutState(item["state"]["S"]) if not cite_gaps else CutState.DONE,
         stage=CutStage(stage) if stage is not None else None,
         claim_id=text("claim_id"),
         started_at=moment("started_at"),
         finished_at=moment("finished_at"),
-        failure=_failure_of(failure) if failure is not None else None,
+        failure=_failure_of(failure) if failure is not None and not cite_gaps else None,
         cost=cost,
         passage=_passage_of(item),
         # A record older than v1-e42-t15 does not say.
@@ -852,6 +872,7 @@ def _job_of(item: _Item) -> CutJob:
         joins_distant_parts=(
             bool(item["joins_distant_parts"]["BOOL"]) if "joins_distant_parts" in item else None
         ),
+        cite_gaps=cite_gaps,
         sent_to=ModelCompany(sent_to) if sent_to is not None else None,
         # One older than v1-e42-t23 has no username, and no student could take it off a list.
         username=text("username"),

@@ -19,8 +19,15 @@ does, has its whole text on its page and no Copy card or download. Both addresse
 own sentence (`v1-e42-t22`), which on a joined one stands in place of the two warnings about using or trimming
 the card. The coach's own cut has both buttons and every warning. Anyone can still select the text by hand.
 
+A card whose cite has a gap (`v1-e42-t26`, the coach's words of 2026-12-28) has a mark in the cite, in the
+place of each part nobody could confirm, and so have its copy and its file. Its page begins by saying that the
+cite is not finished. Under the cite it says which parts to add and where to find them, but not on a student's
+joined card. The list says that its cite is not finished. The value the site could not confirm is on no
+page.
+
 Both pages say that the coach can see the cut, the form above itself every time (`v1-e42-t23`, the coach's
-words of 2026-12-27). What the coach sees is :mod:`debate_api.coach_cut_pages`'s.
+words of 2026-12-27). To a coach they say instead that the site shows these cuts only to them (`v1-e42-t26`),
+by the session's role. What the coach sees of a student's is :mod:`debate_api.coach_cut_pages`'s.
 
 The sentences that change with the route, the card or its failure are `debate_core`'s
 (:mod:`~debate_core.application.cut_jobs.page_words`), and the rest are the templates'.
@@ -29,6 +36,7 @@ The sentences that change with the route, the card or its failure are `debate_co
 from __future__ import annotations
 
 import secrets
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Final, cast
@@ -45,7 +53,9 @@ from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cut_jobs.choices import card_type_name, what_a_card_type_shows
 from debate_core.application.cut_jobs.finished_card import FinishedCard
 from debate_core.application.cut_jobs.page_words import (
+    LOOK_IN_THE_ARTICLE,
     cite_check_words,
+    cite_gap_words,
     every_word_underlined_words,
     joined_card_words,
     kept_back_words,
@@ -95,6 +105,7 @@ _STATES: Final = {
     CutState.DONE: "Card ready",
     CutState.FAILED: "No card was cut",
 }
+_CITE_NOT_FINISHED: Final = "Card ready, cite not finished"
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +144,12 @@ def cut_form(request: Request) -> HTMLResponse:
         sentence_limit=MAX_SENTENCE_CHARACTERS,
         link_limit=MAX_LINK_CHARACTERS,
         recent=[
-            RecentCut(f"/cut/{cut.job_id}", cut.sentence, state_words(cut.state), asked_at(cut.created_at))
+            RecentCut(
+                f"/cut/{cut.job_id}",
+                cut.sentence,
+                state_words(cut.state, cut.cite_gaps),
+                asked_at(cut.created_at),
+            )
             for cut in desk.recent
         ],
     )
@@ -150,7 +166,7 @@ def cut_job_page(job_id: str, request: Request) -> Response:
         return not_found()
     card = job.card
     problem = failure_message(job.failure) if job.failure else None
-    # How to trim a card, or choose what to read of it, is no help with one that can't be saved.
+    # How to trim a card, choose what to read or finish its cite is no help with one that can't be saved.
     usable = card is not None and job.kept_back is not KeptBack.JOINS_DISTANT_PARTS
     return pilot_state(request).renderer.render(
         "cut_job.html",
@@ -163,6 +179,7 @@ def cut_job_page(job_id: str, request: Request) -> Response:
         card=card,
         card_html=render_card_html(card.runs) if card else None,
         article=article_facts(card) if card else (),
+        cite_gap=cite_gap_words(card.cite_gaps) if card and usable else None,
         cite_check=cite_check_words(card.unconfirmed) if card else None,
         missing_text=missing_text_words(job.passage) if card else (),
         short_text=short_text_words(job.passage) if card else None,
@@ -174,7 +191,7 @@ def cut_job_page(job_id: str, request: Request) -> Response:
 
 
 def cut_card_copy(job_id: str, request: Request) -> JSONResponse:
-    """The reader's own VERIFIED card as Copy card writes it to the clipboard."""
+    """The reader's own finished card as Copy card writes it to the clipboard."""
     session = _session(request)
     try:
         card = open_cutting(request).jobs.copy(job_id, subject=session.subject, role=session.role)
@@ -189,7 +206,7 @@ def cut_card_copy(job_id: str, request: Request) -> JSONResponse:
 
 
 def cut_card_file(job_id: str, request: Request) -> Response:
-    """The Word file the worker wrote for the reader's own VERIFIED card, byte for byte."""
+    """The Word file the worker wrote for the reader's own finished card, byte for byte."""
     session = _session(request)
     try:
         document = open_cutting(request).jobs.document(job_id, subject=session.subject, role=session.role)
@@ -224,19 +241,24 @@ def _why_closed(desk: CutDesk, now: datetime) -> str | None:
 
 
 def article_facts(card: FinishedCard) -> tuple[tuple[str, str | None], ...]:
-    """The article's own facts beside its link; None for one its page did not give."""
+    """The article's own facts beside its link; None for one its page did not give. A gap in the cite says to
+    look in the article, whatever the page gave (`v1-e42-t26`)."""
+
+    def fact(name: str, value: str | None) -> str | None:
+        return LOOK_IN_THE_ARTICLE if name in card.cite_gaps else value
+
     return (
-        ("Title", card.title),
-        ("Publication", card.publication),
-        ("Author", card.authors),
-        ("Date", card.published),
+        ("Title", fact("title", card.title)),
+        ("Publication", fact("publication", card.publication)),
+        ("Author", fact("authors", card.authors)),
+        ("Date", fact("published_at", card.published)),
         ("Fetched on", f"{card.fetched_on:%B} {card.fetched_on.day}, {card.fetched_on.year}"),
     )
 
 
-def state_words(state: CutState) -> str:
-    """How a job stands, for a list of them."""
-    return _STATES[state]
+def state_words(state: CutState, cite_gaps: Sequence[str]) -> str:
+    """How a job stands, for a list of them. A card with a gap in its cite is never only "ready"."""
+    return _CITE_NOT_FINISHED if cite_gaps else _STATES[state]
 
 
 def asked_at(moment: datetime) -> str:

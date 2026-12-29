@@ -140,6 +140,22 @@ from the files teams disclosed and are not checked by the search, as their pages
 **Cutting a card.** Your coach can see everything you cut on the site: your sentence, your link and the card. Your coach
 can see it for 90 days, even if you take it off your list. Other students can't see it. Use it for debate work only.
 
+**When the cite is not finished.** Sometimes the site can check every word of a card but can't confirm its author, title,
+publication or date. You still get the card. Your list says *Card ready, cite not finished*, and the cite has a mark where
+the part goes:
+
+| Mark | What to type in its place |
+|---|---|
+| `[ADD AUTHOR]` | Who wrote the article |
+| `[ADD TITLE]` | The article's title |
+| `[ADD PUBLICATION]` | The newspaper, journal or site that published it |
+| `[ADD DATE]` | The date it was published |
+| `[ADD YEAR]` | The year of that date, in the short cite |
+
+Open the article from the card's page, find the part there, and type it in everywhere its mark is, in the copy or the Word
+file. The author's mark is in the short cite and in the full one. Don't guess. If you can't find it, ask your coach. The
+marks are in what you copy and in the Word file too, so do this before you use the card. Check the rest of the cite as well.
+
 ## For the coach
 
 You manage accounts from your Mac with `debate-research tub users`. Every command acts on one
@@ -351,6 +367,15 @@ there, and out of dev's $30 and $250 in dev
 regularly. To stop one student, run `tub users cutting <username> off`. It takes up to five minutes, and a cut that is
 already running finishes. To stop everyone at once, run `tub cutting off`. Don't run `remove` until you have saved what
 you need, because it erases the student's cuts from your page too.
+
+**A gap in a cite.** When the site could not confirm a card's author, title, publication or date, the student gets the card
+with a mark in that place ([what the marks mean](#cutting-a-card)). The list and the cut's page say *Cite gap* and name the
+parts, and you see the same marked cite as the student. **The site can't show whether the student filled it in,** because
+they do that in their own copy. Look at the card in their file before a round. The site never shows you or the student the
+value it could not confirm. When a card also joins two distant parts of its article, the student can't copy or download it,
+and its page does not tell them to fill in the cite.
+
+**Your own cuts.** The site shows them only to you, for 7 days. They are not on *What debaters cut*.
 
 ## When something goes wrong
 

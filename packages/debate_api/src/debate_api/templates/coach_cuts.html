@@ -7,11 +7,12 @@
 <h1>What debaters cut</h1>
 <p>Every debater's cuts from the last 90 days, newest first. The site records each time a coach opens this list or a cut.</p>
 {% if cuts %}<ul class="result-list">
-{% for cut, state, asked in cuts %}<li class="result">
+{% for cut, state, asked, cite_gap in cuts %}<li class="result">
 <p><a href="/coach/cuts/{{ cut.job_id }}">{{ cut.sentence }}</a></p>
 <p class="help">{{ cut.student or "Username not recorded" }}. Asked for {{ asked }}. {{ state }}.</p>
 {% if cut.link %}<p class="help cut-link">Link given: {{ cut.link }}</p>
 {% endif %}{% if cut.is_joined %}<p class="cut-mark">Joined card: the student can't copy or download it.</p>
+{% endif %}{% if cite_gap %}<p class="cut-mark">{{ cite_gap }}</p>
 {% endif %}{% if cut.is_removed %}<p class="cut-mark">Removed from the student's list.</p>
 {% endif %}</li>
 {% endfor %}</ul>

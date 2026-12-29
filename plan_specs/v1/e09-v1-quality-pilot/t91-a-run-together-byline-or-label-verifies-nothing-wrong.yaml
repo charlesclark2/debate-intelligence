@@ -45,6 +45,14 @@ spec:
     when a role stands under it. The look of the words is no longer enough. Any other such line
     holds the day back, and the cite shows the day unverified, as v1-e09-t72 does. **No longer
     list of words is the answer.**
+    (PM amendment, 2026-12-28.) **3. The answer key for pf-024.** The coach ruled on 2026-12-28 that
+    pf-024's entry in tests/evals/cites/cite_gold.json names both authors its page prints. Only that
+    entry's authors and note change. The second name is copied from the byline of the saved page, in
+    the byline's order, and stands nowhere else in the repository. The golden set keeps its version,
+    whose digest covers no cite. A report names the key it was scored on, so the saved answers are
+    replayed, with no other change in the code, into a new committed report, and later scores are
+    compared with that one. pf-024's author scores 1 in it, and no other card's score moves. This is
+    the first commit of the task, and no older report is edited.
     **What this may cost.** In v1-e09-t87's count, a name, a byline or a role stands before the
     day in 59 places, and on 2 of those pages the date rests on the printed day alone. The
     session checks those 2 first. If a right date would lose its mark, it brings the PM the ids

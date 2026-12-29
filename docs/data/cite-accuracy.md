@@ -673,3 +673,8 @@ The one lost in each row is `pf-024`, whose confirmed author was wrong.
 the golden cards at **0.877** and the second set at 0.931, with integrity 0 on both. With the model's answer these two cites already named the
 right people, so the gain is on the web, where no model is asked. `pf-024`'s author stays at 0.667, because its gold names one author and its page
 prints two. The report is `tests/evals/baselines/cites/cite.choose-1.1.0-whom-a-page-names__all.json`.
+
+## A run-together byline, and a label that looks like a name (`v1-e09-t91`)
+
+**`pf-024`'s answer key names both authors its page prints, by the coach's ruling of 2026-12-28.** Its author goes from 0.667 to 1, no other card's score moves, and
+the golden cards stand at **0.880**. Compare later reports with `tests/evals/baselines/cites/cite.choose-1.1.0-a-key-with-both-authors__all.json`: older ones were scored on the older key.

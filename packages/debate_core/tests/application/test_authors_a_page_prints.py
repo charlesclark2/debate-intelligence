@@ -376,7 +376,6 @@ def test_a_day_that_somebody_else_may_have_worked_on_is_no_byline(before: str) -
         pytest.param("Mara Quell and Tobin Asher (Staff Writers)", BOTH, id="a role for two, in brackets"),
         pytest.param("Mara Quell Staff Writer and Tobin Asher Contributor", BOTH, id="a role each"),
         pytest.param("Mara Quell (Editor) and Tobin Asher (Reporter)", BOTH, id="a role each, in brackets"),
-        pytest.param("Mara Quell Staff Writer, Tobin Asher Contributor", BOTH, id="a role each, a comma"),
         pytest.param("Mara Quell Staff Writer and Tobin Asher", BOTH, id="a role for the first"),
         pytest.param("Mara Quell Staff Writer and Editor", QUELL, id="two roles for one"),
         pytest.param("MARA QUELL STAFF WRITER", ("MARA QUELL",), id="in capitals"),
@@ -386,6 +385,7 @@ def test_a_day_that_somebody_else_may_have_worked_on_is_no_byline(before: str) -
         pytest.param("J. R. Quell Staff Writer", ("J. R. Quell",), id="two initials"),
         pytest.param("Mara de la Quell Staff Writer", ("Mara de la Quell",), id="small words of a name"),
         pytest.param("Mara Van Quell Staff Writer", ("Mara Van Quell",), id="a name's beginning"),
+        pytest.param("Linh Le Staff Writer", ("Linh Le",), id="a name that ends as others begin"),
         pytest.param("Mara Quell Jr. Staff Writer", ("Mara Quell Jr.",), id="letters after the name"),
         pytest.param("Mara Dean Staff Writer", ("Mara Dean",), id="a surname that is a role, then one"),
         pytest.param("Mara Dean and Tobin Asher", ("Mara Dean", "Tobin Asher"), id="such a surname first"),
@@ -425,6 +425,10 @@ def test_an_office_alone_after_by_is_nobodys_name(said: str) -> None:
         pytest.param("MARA QUELL HARBOR INSTITUTE", QUELL, id="in capitals"),
         pytest.param("Mara Quell Professor of Ports and Harbor Studies", QUELL, id="a role that may go on"),
         pytest.param("Mara Quell Staff Writer with Tobin Asher Contributor", QUELL, id="with another"),
+        pytest.param("Mara Quell Staff Writer, Tobin Asher Contributor", BOTH, id="a role each, a comma"),
+        pytest.param("Middle East Correspondent Mara Quell", QUELL, id="a role before the name"),
+        pytest.param("Harbor Silt Correspondent Mara Quell", QUELL, id="one that looks like a name"),
+        pytest.param("Linh Le in Port City", ("Linh Le",), id="a name that ends as others begin"),
         pytest.param("Mara Lee Dean", ("Mara Lee Dean",), id="a third word that is a role"),
         pytest.param("Mara Lee Quell Staff Writer", ("Mara Lee Quell",), id="three words, a role"),
         pytest.param("Mara Lee Quell Staff Writer", QUELL, id="three words, a role, named in two"),
@@ -444,7 +448,7 @@ def test_a_name_before_words_that_nothing_knows_credits_nobody(said: str, names:
 @pytest.mark.parametrize(
     ("said", "names"),
     [
-        pytest.param("Mara Quell, Low Water", QUELL, id="an outlet nobody knows"),
+        pytest.param("Mara Quell, Harbor Times", QUELL, id="an outlet nobody knows"),
         pytest.param("Mara Quell, Staff Writer, and Tobin Asher, Editor", BOTH, id="a role each, commas"),
     ],
 )

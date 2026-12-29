@@ -42,9 +42,16 @@ from typing import Final
 from debate_core.retrieval.author_line import people_on
 from debate_core.retrieval.author_place import AuthorPlaces
 from debate_core.retrieval.day_label import LinesBeforeADay, PageNames
+from debate_core.retrieval.joined_by import A_NAMES_END, A_ROLE_AFTER_A_NAME
 from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.page_tree import Element
-from debate_core.retrieval.stated_dates import WHOLE_DAY, agrees_with, days_written_in, parse_stated_date
+from debate_core.retrieval.stated_dates import (
+    A_TIME,
+    WHOLE_DAY,
+    agrees_with,
+    days_written_in,
+    parse_stated_date,
+)
 
 __all__ = ["DatesForMachines", "PrintedDay", "read_printed_day"]
 
@@ -56,10 +63,6 @@ _STANDFIRST_CHARS: Final = 150
 _LABEL_WORDS: Final = 4
 
 _WEEKDAY: Final = r"(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\.?,?\s+)?"
-_TIME: Final = (
-    r"(?:[\s,|·•–—-]*(?:at\s+)?\d{1,2}[:.]\d\d(?::\d\d)?\s*(?:[ap]\.?\s?m\.?)?"
-    r"\s*\(?(?:[a-z]{2,4}(?:[+-]\d+)?)?\)?)?"
-)
 _READING_TIME: Final = r"(?:[\s,|·•–—-]*\d+[\s-]*min(?:ute)?s?(?:\s+read)?)?"
 _LABEL: Final = (
     r"(?:(?:first\s+)?(?:published|posted|released|publication\s+date|release\s+date|date\s+published|date)"
@@ -70,9 +73,9 @@ _SET_OFF: Final = r"\s*[|·•,–—-]*\s*"
 _DATE_LINES: Final = tuple(
     re.compile(form, re.IGNORECASE)
     for form in (
-        rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{_TIME}{_READING_TIME}[\W_]*",
-        rf"[\W_]*{_NAMES}{_SET_OFF}(?:on\s+)?{_LABEL}{_WEEKDAY}{WHOLE_DAY}{_TIME}{_READING_TIME}[\W_]*",
-        rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{_TIME}{_SET_OFF}{_NAMES}[\W_]*",
+        rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{A_TIME}{_READING_TIME}[\W_]*",
+        rf"[\W_]*{_NAMES}{_SET_OFF}(?:on\s+)?{_LABEL}{_WEEKDAY}{WHOLE_DAY}{A_TIME}{_READING_TIME}[\W_]*",
+        rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{A_TIME}{_SET_OFF}{_NAMES}[\W_]*",
     )
 )
 _A_DAY: Final = re.compile(rf"{_WEEKDAY}{WHOLE_DAY}", re.IGNORECASE)
@@ -171,13 +174,14 @@ def _under(places: AuthorPlaces, title: int) -> Sequence[int]:
 def _day_on(line: PageLine) -> date | None:
     """The day a line states with nothing else on it that the module's second condition does not allow."""
     text = line.text
-    if len(text) > _LINE_CHARS or line.may_say is not None:
+    if len(text) > _LINE_CHARS or line.runs_on:
         return None
+    text = A_ROLE_AFTER_A_NAME.sub(A_NAMES_END, text, count=1)
     for form in _DATE_LINES:
         if (match := form.fullmatch(text)) is None:
             continue
         names = match.groupdict().get("names")
         days = days_written_in(text)
-        if len(days) == 1 and (names is None or people_on(names)):
+        if len(days) == 1 and (names is None or people_on(names, a_byline=True)):
             return days[0]
     return None

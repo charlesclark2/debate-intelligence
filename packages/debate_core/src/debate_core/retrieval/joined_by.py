@@ -50,15 +50,23 @@ from collections.abc import Iterator, Sequence
 from typing import Final
 
 from debate_core.retrieval.author_names import natural_order
-from debate_core.retrieval.person_names import ROLE, reads_as_a_person
-from debate_core.retrieval.stated_dates import WHOLE_DAY
+from debate_core.retrieval.person_names import ROLE, reads_as_a_person, reads_as_a_writer, states_an_office
+from debate_core.retrieval.stated_dates import A_TIME, WHOLE_DAY
 
-__all__ = ["A_DAYS_LABEL", "A_DAY_AFTER_A_NAME", "A_NAMES_END", "JoinedBy"]
+__all__ = [
+    "A_DAYS_LABEL",
+    "A_DAY_AFTER_A_NAME",
+    "A_DAY_BEFORE_BY",
+    "A_NAMES_END",
+    "A_ROLE_AFTER_A_NAME",
+    "JoinedBy",
+]
 
 A_NAMES_END: Final = " | "
-"""What is put between a name and the words it ran into."""
+"""What is put between a name and the words that follow it."""
 _LINE_CHARS: Final = 300
 _PARTICLE_CHARS: Final = 3
+_WRITERS_READ: Final = 50
 _TEXT_CHARS: Final = 150
 """A longer line is running text, where a word is written as it is spelled."""
 _A_BUSINESS: Final = frozenset(
@@ -97,6 +105,7 @@ _GOES_ON: Final = re.compile(r"(?:,|\band|&)\s*$", re.IGNORECASE)
 _GOES_ON_WITH: Final = re.compile(r"\s*(?:,|&|and\b)", re.IGNORECASE)
 _AFTER_THE_NAMES: Final = re.compile(rf"\s*[|·•/(]|\s+[-–—]\s|{A_DAY_AFTER_A_NAME}", re.IGNORECASE)
 _BETWEEN_NAMES: Final = re.compile(r"\s*(?:,\s*and\b|,|;|\band\b|&)\s*", re.IGNORECASE)
+_AFTER_A_ROLE: Final = re.compile(r"\)?\s*(?:,\s*)?(?:\band\b|&)\s*", re.IGNORECASE)
 _MARKS: Final = "*†‡§¶)\u00b9\u00b2\u00b3"
 _LETTERS_AFTER_A_NAME: Final = re.compile(
     r"(?:jr|sr|ii|iii|iv|ph\.?d|m\.?d|j\.?d|esq|m\.?a|m\.?s|m\.?sc|m\.?p\.?h|r\.?n)\.?", re.IGNORECASE
@@ -108,17 +117,26 @@ _BEGINNINGS: Final = frozenset(
 )
 """How names with a capital inside them begin. None of them is where a name ends."""
 _THE_LAST_PART: Final = re.compile(r"(?:[^\W\d_a-z][a-z]*|[^\W\d_]+)$")
-_WORD_ENDS: Final = r"(?-i:(?![a-zà-ÿ]))"
-_A_DAY: Final = re.compile(
+_WORD_ENDS: Final = r"(?-i:(?![a-zà-ÿ])(?!(?<=[A-Z]{2})[A-Z]))"
+"""Where a word ends, or runs into the next: "Reporter", "ReporterMay", and not the start of "EDITORIAL"."""
+_THE_DAY: Final = (
     rf"(?:on\s+)?(?:(?:{_A_WEEKDAY}|mon|tues?|wed|thu(?:rs)?|fri|sat|sun)\.?,?\s+)?"
-    rf"(?:{WHOLE_DAY}|(?:19|20)\d\d/\d{{1,2}}/\d{{1,2}})(?!\d)",
-    re.IGNORECASE,
+    rf"(?:{WHOLE_DAY}|(?:19|20)\d\d/\d{{1,2}}/\d{{1,2}})(?!\d)"
 )
+_A_DAY: Final = re.compile(_THE_DAY, re.IGNORECASE)
+_OF_PUBLICATION: Final = r"published|posted|released|date"
 A_DAYS_LABEL: Final = (
     r"(?:(?:first|last|originally|date|publication|release)\s+)?"
-    r"(?:published|posted|released|updated?|modified|revised|corrected|date)"
+    rf"(?:{_OF_PUBLICATION}|updated?|modified|revised|corrected)"
 )
 """A label of a day of the page's own, whether of its publication or of a change, in any case of letters."""
+A_DAY_BEFORE_BY: Final = (
+    rf"(?:(?:(?:{_OF_PUBLICATION})(?:\s+(?:online|on))*\s*:?\s*)?{_THE_DAY}{A_TIME}[\s|·•,–—-]*|"
+    rf"{A_DAYS_LABEL}(?:\s+on)?\s*:?\s*{_THE_DAY}{A_TIME}\s*[|·•–—-]\s*)"
+)
+"""The day that may stand before a byline's "By": "May 3, 2026 | By Mara Quell". After a label of a change
+only with a bar, since "Updated May 9, 2026 by Mara Quell" may say who changed it."""
+_ITS_DAY: Final = re.compile(rf"\W*{A_DAY_BEFORE_BY}(?=by)", re.IGNORECASE)
 _A_ROLE_OF_ITS_OWN: Final = (
     r"(?:writer|reporter|editor|professor|correspondent|columnist|journalist|contributor|analyst|economist|"
     r"lecturer|researcher|producer|blogger|(?:co-?)?founder)s?"
@@ -127,21 +145,37 @@ _BEFORE_A_ROLE: Final = (
     r"(?:staff|senior|junior|associate|assistant|adjunct|visiting|emeritus|research|chief|lead|deputy|vice|"
     r"managing|executive|contributing|guest|special|national|foreign|international|political|legal|policy|"
     r"news|opinion|business|science|technology|health|climate|energy|environment|investigative|freelance|"
-    r"general|principal|distinguished|(?-i:[A-Z]{2,5}))"
+    r"general|principal|distinguished)"
 )
-_A_ROLE: Final = re.compile(
-    rf"(?:{_A_ROLE_OF_ITS_OWN}{_WORD_ENDS}|(?:{_BEFORE_A_ROLE}[\s-]+){{1,4}}{ROLE}{_WORD_ENDS}|"
-    rf"{ROLE}\s+(?:of|at|for)\b)",
-    re.IGNORECASE,
-)
+_LETTERS_BEFORE_A_ROLE: Final = r"(?-i:[A-Z]{2,5})"
+"""As in "AI Reporter". In a line in capitals they may be the surname."""
+
+
+def _a_role(before: str) -> str:
+    return (
+        rf"(?:{_A_ROLE_OF_ITS_OWN}{_WORD_ENDS}|(?:{before}[\s-]+){{1,4}}{ROLE}{_WORD_ENDS}|"
+        rf"{ROLE}\s+(?:of|at|for)\b)"
+    )
+
+
+_A_ROLE_IN_CAPITALS: Final = re.compile(_a_role(_BEFORE_A_ROLE), re.IGNORECASE)
+_A_ROLE: Final = re.compile(_a_role(f"(?:{_BEFORE_A_ROLE}|{_LETTERS_BEFORE_A_ROLE})"), re.IGNORECASE)
 """A role by itself, such as "Reporter", or with words that go with one: "Staff Writer", "Dean of Science".
 "Dean" or "Judge" alone may be the rest of a surname."""
+A_ROLE_AFTER_A_NAME: Final = re.compile(rf"\s*\|\s*\(?{_A_ROLE.pattern}\)?\s*\|?", re.IGNORECASE)
+"""One that a bar sets off from the names before it, with the bar behind it too."""
 _A_READING_TIME: Final = re.compile(
     rf"(?:reading\s+time\W*)?\d+[\s-]*min(?:ute)?s?{_WORD_ENDS}", re.IGNORECASE
 )
 _A_FOOTNOTE: Final = re.compile(r"\d{1,2}\s*(?:,|;|&|and\b|$)", re.IGNORECASE)
 _A_DAYS_WORDS: Final = re.compile(rf"(?:{_A_WEEKDAY}|{A_DAYS_LABEL}){_WORD_ENDS}", re.IGNORECASE)
-_KNOWN: Final = (_A_DAY, _A_DAYS_WORDS, _A_ROLE, _A_READING_TIME)
+_DATE_ALONE: Final = re.compile(r"date\W*$", re.IGNORECASE)
+"""The one label that is a surname as well."""
+_FOR_MORE_THAN_ONE: Final = re.compile(r"(?:(?!\bof\b)[^|,;])*s\b", re.IGNORECASE)
+_AND: Final = re.compile(r"\band\b|&", re.IGNORECASE)
+_IN_BRACKETS: Final = re.compile(r"\s*\([^)]*\)?")
+_GOES_ON_TO_ANOTHER: Final = re.compile(r"(?:^\W*|\b(?:and|with|by)\s+|&\s*)(?=[^\W\d_])", re.IGNORECASE)
+"""Where, after a role, another writer may be named: "Staff Writer with Tobin Asher"."""
 _NO_SURNAMES_REST: Final = (
     _A_DAY,
     _A_DAYS_WORDS,
@@ -168,24 +202,45 @@ class JoinedBy:
 
     def spaced(self, text: str, *, a_byline: bool = False) -> str:
         """`text` with a space after each "By" that a person's name is joined to, and :data:`A_NAMES_END`
-        after a name that runs into known words. `a_byline` says that it is one, though it has no "By"."""
-        return self._read(text, a_byline=a_byline, both_ways=False)
+        between a byline's names and the known words after them. `a_byline` says that it is one, though it has
+        no "By"."""
+        return self._read(text, a_byline=a_byline, both_ways=False)[0]
 
-    def other_reading(self, text: str, *, a_byline: bool = False) -> str | None:
-        """What `text` may say as well; None when nothing is unclear."""
-        read = self._read(text, a_byline=a_byline, both_ways=True)
-        return read if read != self.spaced(text, a_byline=a_byline) else None
+    def other_readings(self, text: str, *, a_byline: bool = False) -> tuple[str, ...]:
+        """What `text` may say as well; nothing when nothing is unclear."""
+        said = self._read(text, a_byline=a_byline, both_ways=True)
+        return said if said != (self.spaced(text, a_byline=a_byline),) else ()
 
-    def up_to_the_unknown(self, text: str) -> str | None:
-        """`text`, a byline with or without "By", up to where its names may run into something unknown; None
-        when they do not."""
-        if len(text) > _LINE_CHARS:
-            return None
-        said = self._with_spaces_after_by(text, both_ways=False)
-        opening = _A_LINE_WITH_NAMES.search(said)
-        start = 0 if opening is None else opening.end()
-        _, place = self._ends(said[start:])
-        return None if place is None else said[: start + place]
+    def runs_on(self, text: str, *, a_byline: bool = False) -> bool:
+        """Whether two words of `text`, a line with :meth:`other_readings`, may have run together, so that it
+        may hide any other: a label of a day too."""
+        spaced = self._with_spaces_after_by(text, both_ways=False)
+        if self._with_spaces_after_by(text, both_ways=True) != spaced:
+            return True
+        start = self._names_begin(spaced, a_byline=a_byline)
+        return start is not None and any(
+            not _is_after_a_space(spaced, start + place) for place in self._ends(spaced[start:])[1]
+        )
+
+    def names_alone(self, text: str) -> str:
+        """`text`, an element marked as an author's, up to the known words after its names; nothing when they
+        may go on into something unknown. What follows a comma is no part of a name."""
+        if self.may_be_marked(text):
+            return ""
+        its_day = _ITS_DAY.match(text)
+        text = text if its_day is None else text[its_day.end() :]
+        spaced = self.spaced(text, a_byline=True)
+        runs_on = spaced.count(A_NAMES_END) > text.count(A_NAMES_END)
+        return spaced.partition(A_NAMES_END)[0] if runs_on else spaced
+
+    def may_be_marked(self, text: str) -> tuple[str, ...]:
+        """The readings of `text`, an element marked as an author's, when nothing shows which is meant."""
+        its_day = _ITS_DAY.match(text)
+        text = text if its_day is None else text[its_day.end() :]
+        readings = self.other_readings(text, a_byline=True)
+        if readings and not self.runs_on(text, a_byline=True):
+            readings = readings if self.other_readings(text.partition(",")[0], a_byline=True) else ()
+        return (*readings, self.spaced(text, a_byline=True)) if readings else ()
 
     def go_on(self) -> list[bool]:
         """Whether each of the page's lines goes on with the names of a byline that began above it."""
@@ -198,12 +253,28 @@ class JoinedBy:
             above, in_a_byline = line, goes_on or _A_LINE_WITH_NAMES.search(line) is not None
         return found
 
-    def _read(self, text: str, *, a_byline: bool, both_ways: bool) -> str:
+    def _read(self, text: str, *, a_byline: bool, both_ways: bool) -> tuple[str, ...]:
+        """`text` as it reads, or, `both_ways`, in each way it may be read."""
         if len(text) > _LINE_CHARS:
-            return text
-        return self._names_apart(
-            self._with_spaces_after_by(text, both_ways=both_ways), a_byline=a_byline, both_ways=both_ways
-        )
+            return (text,)
+        its_day = _ITS_DAY.match(text)
+        if its_day is not None and text[its_day.end() - 1].isalnum():
+            text = text[: its_day.end()] + A_NAMES_END + text[its_day.end() :]
+        said = self._with_spaces_after_by(text, both_ways=both_ways)
+        start = self._names_begin(said, a_byline=a_byline)
+        if start is None:
+            return (said,)
+        names = said[start:]
+        ways = self._each_way(names) if both_ways else (self._ended(names),)
+        return tuple(dict.fromkeys(said[:start] + way for way in ways))
+
+    @staticmethod
+    def _names_begin(text: str, *, a_byline: bool) -> int | None:
+        """Where the names of `text` begin; None when it is no byline."""
+        opening = _A_LINE_WITH_NAMES.search(text)
+        if opening is None:
+            return 0 if a_byline else None
+        return opening.end()
 
     # After "By" -------------------------------------------------------------------------------------------
 
@@ -218,7 +289,7 @@ class JoinedBy:
 
     def _is_before_a_name(self, text: str, match: re.Match[str], *, both_ways: bool) -> bool:
         word, rest = match["word"], text[match.end() :]
-        name = _AFTER_A_NAME.split(self._ended(rest, both_ways=False), maxsplit=1)[0].strip(f" {_MARKS}")
+        name = _AFTER_A_NAME.split(self._ended(rest), maxsplit=1)[0].strip(f" {_MARKS}")
         words = {one.strip(".,'’()").lower() for one in name.split()}
         if not word[0].isupper() or not reads_as_a_person(name) or words & _A_BUSINESS:
             return False
@@ -253,41 +324,79 @@ class JoinedBy:
 
     # After the name ---------------------------------------------------------------------------------------
 
-    def _names_apart(self, text: str, *, a_byline: bool, both_ways: bool) -> str:
-        opening = _A_LINE_WITH_NAMES.search(text)
-        if opening is None and not a_byline:
-            return text
-        start = 0 if opening is None else opening.end()
-        return text[:start] + self._ended(text[start:], both_ways=both_ways)
-
-    def _ended(self, rest: str, *, both_ways: bool) -> str:
+    def _ended(self, rest: str) -> str:
         """`rest`, which begins with a byline's names, with the end of the last one set off."""
-        end, unknown = self._ends(rest)
-        text = rest if end is None else rest[:end] + A_NAMES_END + rest[end:]
-        if not both_ways or unknown is None:
-            return text
-        following = _BETWEEN_NAMES.search(rest, unknown, end or len(_the_names(rest)))
-        a_day = _A_DAY.match(rest, unknown) or _A_DAYS_WORDS.match(rest, unknown)
-        if following is not None and a_day is None:
-            return rest[:unknown] + text[following.start() :]
-        return rest[:unknown] + A_NAMES_END + rest[unknown:]
+        rest = self._with_the_writers_together(rest)
+        end, _ = self._ends(rest)
+        return rest if end is None else rest[:end].rstrip() + A_NAMES_END + rest[end:]
 
-    def _ends(self, rest: str) -> tuple[int | None, int | None]:
-        """Where the names that `rest` begins with run into words that are known, and where, before that,
-        they may run into something that is not."""
+    def _each_way(self, rest: str) -> tuple[str, ...]:
+        """Each way to read `rest`: only :meth:`_ended`'s when nothing is unclear, else first the shortest
+        names, then the longest."""
+        if (bracket := self._an_unknown_bracket(rest)) is not None:
+            without = _IN_BRACKETS.sub(" ", rest).strip()
+            return (*self._each_way(without), rest[: bracket.start()] + A_NAMES_END + rest[bracket.start() :])
+        rest = self._with_the_writers_together(rest)
+        end, unknown = self._ends(rest)
+        said = self._ended(rest)
+        if unknown:
+            first = [place for place in unknown if not self._is_in_one_name(rest, unknown, place)]
+            last = [
+                place
+                for place, following in zip(unknown, (*unknown[1:], None), strict=True)
+                if following is None or following in first
+            ]
+            return tuple(dict.fromkeys(self._cut_at(rest, places, end) for places in (first, last)))
+        if end is not None and (another := self._another_after(rest, end)) is not None:
+            both = rest[:end].rstrip(" (") + " and " + rest[another:]
+            return tuple(dict.fromkeys((self._ended(both), said)))
+        return (said,)
+
+    @staticmethod
+    def _is_in_one_name(rest: str, unknown: Sequence[int], place: int) -> bool:
+        """Whether one of the `unknown` places before `place` is in the same name."""
+        return any(
+            before < place and _BETWEEN_NAMES.search(rest, before, place) is None for before in unknown
+        )
+
+    @staticmethod
+    def _cut_at(rest: str, unknown: Sequence[int], end: int | None) -> str:
+        """`rest` with each of its names ended at its `unknown` place, and what stood after it left out."""
+        text = rest if end is None else rest[:end].rstrip() + A_NAMES_END + rest[end:]
+        for place in reversed(unknown):
+            following = _BETWEEN_NAMES.search(rest, place, end or len(_the_names(rest)))
+            a_day = _A_DAY.match(rest, place) or _A_DAYS_WORDS.match(rest, place)
+            goes_on = following is not None and a_day is None
+            after = text[following.start() :] if following is not None and goes_on else text[place:]
+            text = text[:place].rstrip() + ("" if goes_on else A_NAMES_END) + after
+        return text
+
+    def _ends(self, rest: str) -> tuple[int | None, tuple[int, ...]]:
+        """Where the names that `rest` begins with are followed by words that are known, and the places
+        before that where they may go on into something that is not."""
         names = _the_names(rest)
         if self._the_site is not None and self._the_site.fullmatch(names.strip()) is not None:
-            return None, None
-        places = list(_places_inside_words(rest, len(names)))
-        end = next((place for place in places if self._ends_a_name(rest, place)), None)
-        limit = end or len(names)
-        unknown = (place for place in places if place < limit and self._may_end_a_name(rest, place, limit))
-        return end, next(unknown, None)
+            return None, ()
+        places = list(_places(rest, len(names)))
+        end = next((place for place in places if self._ends_a_name(rest, place, len(names))), None)
+        limit = len(names) if end is None else end
+        return end, tuple(
+            place for place in places if place < limit and self._may_end_a_name(rest, place, end, limit)
+        )
 
-    def _ends_a_name(self, rest: str, place: int) -> bool:
+    def _ends_a_name(self, rest: str, place: int, limit: int) -> bool:
         """Whether a name ends at `place`, because what stands after it is known."""
-        first = _BETWEEN_NAMES.split(rest[:place], maxsplit=1)[0]
-        if not reads_as_a_person(natural_order(first.rstrip(_MARKS))):
+        items = _BETWEEN_NAMES.split(rest[:place])
+        if _is_after_a_space(rest, place):
+            name = items[0] if _LETTERS_AFTER_A_NAME.fullmatch(items[-1].strip()) else items[-1]
+            known = place + (rest[place] == "(")
+            return (
+                _is_a_full_name(name)
+                and self._is_known(rest, known)
+                and not self._may_be_a_surname(rest, place, limit)
+                and not _may_say_what_a_role_is_about(rest, place)
+            )
+        if not reads_as_a_person(natural_order(items[0].rstrip(_MARKS))):
             return False
         if rest[place].isdigit():
             return any(form.match(rest, place) for form in (_A_DAY, _A_READING_TIME))
@@ -299,13 +408,30 @@ class JoinedBy:
 
     def _is_known(self, rest: str, place: int) -> bool:
         """Whether one of the things that follow a name begins at `place`."""
-        return any(form.match(rest, place) for form in _KNOWN) or (
-            self._the_site is not None and self._the_site.match(rest, place) is not None
-        )
+        return self._known_words(rest, place) is not None
 
-    def _may_end_a_name(self, rest: str, place: int, limit: int) -> bool:
-        """Whether a name may end at `place`, before something unknown."""
+    def _known_words(self, rest: str, place: int) -> re.Match[str] | None:
+        role = _A_ROLE_IN_CAPITALS if rest[:place].isupper() else _A_ROLE
+        forms = (_A_DAY, _A_DAYS_WORDS, role, _A_READING_TIME)
+        if self._the_site is not None:
+            forms = (*forms, self._the_site)
+        return next((found for form in forms if (found := form.match(rest, place)) is not None), None)
+
+    def _may_be_a_surname(self, rest: str, place: int, limit: int) -> bool:
+        """Whether the known word after the space at `place` may be the name's own last one: a site's name of
+        one word, or "Date", in what reads whole as a name."""
+        if self._the_site is None or (site := self._the_site.match(rest, place)) is None:
+            alone = _DATE_ALONE.match(rest, place) is not None
+        else:
+            alone = " " not in site[0]
+        return alone and reads_as_a_person(_item_around(rest, place, limit))
+
+    def _may_end_a_name(self, rest: str, place: int, end: int | None, limit: int) -> bool:
+        """Whether a name may end at `place`, before something unknown. `end` is where the last one ends when
+        known words follow it, and `limit` where they all do."""
         name = _BETWEEN_NAMES.split(rest[:place])[-1]
+        if _is_after_a_space(rest, place):
+            return _is_a_full_name(name) and self._goes_on_unknown(rest, place, end, limit)
         if _LETTERS_AFTER_A_NAME.fullmatch(name) or not reads_as_a_person(natural_order(name)):
             return False
         if rest[place].isdigit():
@@ -317,20 +443,126 @@ class JoinedBy:
         if not _is_a_beginning(rest[:place]) or any(form.match(rest, place) for form in _NO_SURNAMES_REST):
             return True
         following = _BETWEEN_NAMES.search(rest, place, limit)
-        whole = name + rest[place : limit if following is None else following.start()]
+        if following is None and end is not None and _is_after_a_space(rest, end):
+            whole = _item_around(rest, place, len(_the_names(rest)))
+        else:
+            whole = name + rest[place : limit if following is None else following.start()]
         return self._is_known(rest, place) and not reads_as_a_person(whole)
+
+    def _goes_on_unknown(self, rest: str, place: int, end: int | None, limit: int) -> bool:
+        """Whether the word after the space at `place`, which a full name stands before, is no part of the
+        name that anything shows."""
+        whole = _item_around(rest, place, limit)
+        if end is not None and _BETWEEN_NAMES.search(rest, place, end) is None:
+            if not _is_after_a_space(rest, end):
+                return not reads_as_a_person(whole)
+            return not (
+                _is_a_beginning(rest[:place].rstrip())
+                or _LETTERS_AFTER_A_NAME.fullmatch(rest[place:end].strip())
+            )
+        if self._may_be_a_surname(rest, place, limit):
+            return True
+        if reads_as_a_person(whole) or _A_FOOTNOTE.match(rest, place) is not None:
+            return False
+        return not (_stands_after_a_comma(rest, place) and states_an_office(whole))
+
+    def _an_unknown_bracket(self, rest: str) -> re.Match[str] | None:
+        """The bracket right after the names that `rest` begins with, when nothing in it is known."""
+        names = _the_names(rest)
+        bracket = _IN_BRACKETS.match(rest, len(names.rstrip()))
+        if bracket is None or not _is_a_full_name(_BETWEEN_NAMES.split(names)[-1]):
+            return None
+        return None if self._is_known(rest, bracket.start() + bracket[0].index("(") + 1) else bracket
+
+    def _with_the_writers_together(self, rest: str) -> str:
+        """`rest` with no role between two writers: "Mara Quell and Tobin Asher Contributor" for "Mara Quell
+        Staff Writer and Tobin Asher Contributor"."""
+        for _ in range(_WRITERS_READ):
+            end, unknown = self._ends(rest)
+            if end is None or unknown or (following := self._next_writer(rest, end)) is None:
+                break
+            rest = rest[:end].rstrip() + " and " + rest[following:]
+        return rest
+
+    def _next_writer(self, rest: str, end: int) -> int | None:
+        """Where the next writer's name begins, after an "and" right behind the known words at `end`."""
+        known = self._known_words(rest, end + (rest[end] == "("))
+        following = None if known is None else _AFTER_A_ROLE.match(rest, known.end())
+        if following is None or not _begins_with_a_name(rest[following.end() :]):
+            return None
+        return following.end()
+
+    def _another_after(self, rest: str, end: int) -> int | None:
+        """Where another full name begins after the known words at `end`, when they are a role or the site's
+        name: "Staff Writer with Tobin Asher", "Professor of Ports and Harbor Studies"."""
+        known = self._known_words(rest, end + (rest[end] == "("))
+        if known is None or known.re not in (_A_ROLE, _A_ROLE_IN_CAPITALS, self._the_site):
+            return None
+        limit = known.end() + len(_AFTER_THE_NAMES.split(rest[known.end() :], maxsplit=1)[0])
+        for found in _GOES_ON_TO_ANOTHER.finditer(rest[known.end() : limit]):
+            if _begins_with_a_name(rest[known.end() + found.end() : limit]):
+                return known.end() + found.end()
+        return None
 
 
 def _the_names(rest: str) -> str:
     return _AFTER_THE_NAMES.split(rest, maxsplit=1)[0]
 
 
-def _places_inside_words(rest: str, limit: int) -> Iterator[int]:
-    """Where a word of `rest` may be two run together: before a capital or a digit that no space precedes,
-    and between any two capitals."""
-    for place in range(1, min(limit + 1, len(rest))):
+def _is_after_a_space(rest: str, place: int) -> bool:
+    """Whether the page itself sets off what begins at `place`, with a space or a bracket."""
+    return rest[place] == "(" or rest[place - 1].isspace()
+
+
+def _item_around(rest: str, place: int, limit: int) -> str:
+    """The whole entry of the list of names that `place` stands in, up to `limit`."""
+    following = _BETWEEN_NAMES.search(rest, place, limit)
+    begun = _BETWEEN_NAMES.split(rest[:place])[-1]
+    return (begun + rest[place : limit if following is None else following.start()]).strip(f" {_MARKS}")
+
+
+def _stands_after_a_comma(rest: str, place: int) -> bool:
+    """Whether the entry that `place` stands in follows a comma and no "and"."""
+    separators = _BETWEEN_NAMES.findall(rest[:place])
+    return bool(separators) and _AND.search(separators[-1]) is None and ";" not in separators[-1]
+
+
+def _may_say_what_a_role_is_about(rest: str, place: int) -> bool:
+    """Whether the words before the role at `place` follow a comma, "Mara Quell, Port City Reporter", where
+    only a role for more than one shows that they are a second writer's name."""
+    return (
+        _stands_after_a_comma(rest, place)
+        and (role := _A_ROLE.match(rest, place)) is not None
+        and _FOR_MORE_THAN_ONE.fullmatch(role[0]) is None
+    )
+
+
+def _is_a_full_name(name: str) -> bool:
+    """Whether `name`, which a space follows, reads as a writer's full name, and ends in no initial."""
+    name = name.strip(f" {_MARKS}")
+    last = name.rpartition(" ")[2].strip(".")
+    return len(last) > 1 and reads_as_a_writer(natural_order(name))
+
+
+def _begins_with_a_name(text: str) -> bool:
+    """Whether the first two words of `text` or more read as a person's full name."""
+    item = _BETWEEN_NAMES.split(_the_names(text), maxsplit=1)[0]
+    words = item.split()
+    return any(_is_a_full_name(" ".join(words[:count])) for count in range(2, len(words) + 1))
+
+
+def _places(rest: str, limit: int) -> Iterator[int]:
+    """Where a name in `rest` may end: at each word after a space, at a bracket, and inside a word that may be
+    two run together, before a capital or a digit that no space precedes and between any two capitals."""
+    for place in range(1, min(limit + 2, len(rest))):
         before, after = rest[place - 1], rest[place]
-        if after.isdigit():
+        if after == "(" or place > limit:
+            if after == "(":
+                yield place
+        elif before.isspace():
+            if after.isalnum() and _AND.match(rest, place) is None:
+                yield place
+        elif after.isdigit():
             if before.isalpha() or before in f".{_MARKS}":
                 yield place
         elif after.isupper() and (before.isalpha() or before in f".{_MARKS}"):

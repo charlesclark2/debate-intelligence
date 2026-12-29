@@ -28,6 +28,7 @@ __all__ = [
     "names_nobody",
     "people_in_one_string",
     "reads_as_a_person",
+    "reads_as_a_writer",
     "same_person",
     "states_an_office",
 ]
@@ -107,6 +108,33 @@ _A_BODY: Final = re.compile(
 """News agencies and bodies whose names are shaped like a person's (the PM's reviews of 2026-12-26 and
 2026-12-28). A whole name wherever one of its words is also a surname, as in "Jared Cross" and "Tobin Jones";
 no word alone here is a first name or surname of an author of the 43 cards or of the dev sources."""
+_A_BEAT: Final = re.compile(
+    r"\b(?:middle east|white house|supreme court|foreign affairs|foreign policy|national security|"
+    r"real estate|higher education|public health|public policy|wall street|"
+    r"capitol hill|latin america|southeast asia|climate change|criminal justice|"
+    r"(?:global|world|home|legal|public|military|consumer) affairs)\b",
+    re.IGNORECASE,
+)
+"""What a reporter covers, which stands before a role as a name does: "Middle East Correspondent"
+(`v1-e09-t92`). Add another whole when one turns up."""
+_A_SURNAME_TOO: Final = frozenset(("dean", "judge"))
+"""Roles that are surnames as well."""
+_BEFORE_SUCH_A_ROLE: Final = frozenset(
+    ("district", "circuit", "federal", "county", "state", "family", "trial", "supreme", "magistrate", "court")
+    + ("administrative", "immigration", "appellate", "appeals", "presiding", "municipal", "senior", "vice")
+    + (
+        "deputy",
+        "assistant",
+        "acting",
+        "interim",
+        "former",
+        "retired",
+        "academic",
+        "law",
+        "medical",
+        "faculty",
+    )
+)
 _MONTHS_LAST: Final = frozenset(("april", "may", "june", "july", "august"))
 """Months that are also first names: a date only at the end of what is read as a name."""
 _NO_FIRST_NAME: Final = frozenset(
@@ -157,7 +185,17 @@ def names_nobody(text: str) -> bool:
 
 def reads_as_a_person(name: str) -> bool:
     """Whether `name` reads as one person's full name, and not as a body, a desk, a date, a role or a link."""
-    return looks_like_a_persons_name(name) and not names_a_body(name)
+    return looks_like_a_persons_name(name) and not names_a_body(name) and _A_BEAT.search(name) is None
+
+
+def reads_as_a_writer(name: str) -> bool:
+    """:func:`reads_as_a_person`, and also of a surname that is a role: "Mara Dean", "Mara Judge". For a name
+    that a byline gives, and for no other: "District Judge" and "Harbor Dean" are shaped alike."""
+    *first, last = name.split() or [""]
+    if last.strip(".,").casefold() not in _A_SURNAME_TOO:
+        return reads_as_a_person(name)
+    offices = {word.strip(".,").casefold() for word in first} & _BEFORE_SUCH_A_ROLE
+    return not offices and last[0].isupper() and reads_as_a_person(" ".join((*first, "Surname")))
 
 
 _JOINED: Final = re.compile(r"\s+(?:and|&)\s+", re.IGNORECASE)

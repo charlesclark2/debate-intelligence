@@ -240,8 +240,10 @@ def _beside_an_unclear_line(citation: Citation, printed: PrintedAuthors) -> Cita
     if not (readings or printed.may_be_marked) or not stated.verified or stated.value is None:
         return citation
     names = stated.value
-    apart_from_it = stated.source is not CitationFieldSource.BYLINE or (
-        line is not None and names == line.names
+    apart_from_it = (
+        stated.source is not CitationFieldSource.BYLINE
+        or (line is not None and names == line.names)
+        or any(_are_among(names, people) and _are_among(people, names) for people in readings)
     )
     on_the_line = not readings or any(_are_among(names, people) for people in readings)
     if (

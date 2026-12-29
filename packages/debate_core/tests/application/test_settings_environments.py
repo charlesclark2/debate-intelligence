@@ -4,8 +4,8 @@ v1-e02-t05 built the profile mechanism; v1-e01-t09 supplies what the dev and pro
 it. These tests pin three things:
 
 * the **committed** dev and prod profiles and routing files differ where the task spec says they
-  must (data directory, routing file), carry model budgets that make, with web cuts' share and hosting,
-  $400 a month (v1-e05-t27, v1-e42-t09), and both keep the E34 `[caselist] api_enabled`
+  must (data directory, routing file), carry model budgets that make, with web cuts' share, hosting and
+  what is kept for web cuts that pass their bound, $400 a month (v1-e05-t28, v1-e42-t09), and both keep the E34 `[caselist] api_enabled`
   gate an operator recorded in them;
 * an installed build picks its environment from its **build channel** when `DEBATE_ENV` is unset,
   and an explicit choice still wins;
@@ -31,6 +31,7 @@ from debate_core.application.settings import (
     HOSTING_MONTHLY_SHARE_USD,
     MONTHLY_MODEL_BUDGET_CEILING_USD,
     PLATFORM_MONTHLY_LIMIT_USD,
+    WEB_CUT_OVERRUN_MONTHLY_SHARE_USD,
     Environment,
     environment_for_build_channel,
     find_repository_root,
@@ -73,10 +74,16 @@ def no_dotenv(tmp_path: Path) -> Path:
 
 
 def test_the_coach_s_split_of_the_month_and_each_environment_s_daily_backstop() -> None:
-    """Decided 2026-12-25 (v1-e05-t27), written by hand."""
-    assert MONTHLY_MODEL_BUDGET_CEILING_USD == {"dev": 250.0, "prod": 100.0}
+    """Decided 2026-12-25 (v1-e05-t27), and dev's month on 2026-12-28 (v1-e05-t28). Written by hand."""
+    assert MONTHLY_MODEL_BUDGET_CEILING_USD == {"dev": 239.0, "prod": 100.0}
     assert DAILY_BUDGET_BACKSTOP_USD == {"dev": 30.0, "prod": 10.0}
     assert (HOSTING_MONTHLY_SHARE_USD, PLATFORM_MONTHLY_LIMIT_USD) == (50.0, 400.0)
+
+
+def test_what_is_kept_aside_covers_the_most_web_cuts_can_pass_both_months_by() -> None:
+    """ADR-0021's table: the team's month can end $7.22 over in prod and $3.61 over in dev, $10.83."""
+    assert WEB_CUT_OVERRUN_MONTHLY_SHARE_USD == 11.0
+    assert WEB_CUT_OVERRUN_MONTHLY_SHARE_USD >= 7.22 + 3.61
 
 
 def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and_set_their_budgets(
@@ -91,7 +98,7 @@ def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and
     assert production.models.routing_file == CONFIG / "model_routing.prod.yaml"
     # The command line's part of each environment's day and month: web cuts have the rest (ADR-0021 (2),
     # v1-e42-t09).
-    assert (development.models.budget_usd_daily, development.models.budget_usd_monthly) == (28.0, 240.0)
+    assert (development.models.budget_usd_daily, development.models.budget_usd_monthly) == (28.0, 229.0)
     assert (production.models.budget_usd_daily, production.models.budget_usd_monthly) == (7.0, 70.0)
     assert development.field_sources["models.budget_usd_daily"] == "profile:config/profiles/dev.toml"
     assert development.field_sources["models.budget_usd_monthly"] == "profile:config/profiles/dev.toml"
@@ -101,11 +108,12 @@ def test_committed_dev_and_prod_profiles_differ_in_data_dir_and_routing_file_and
 
 
 @pytest.mark.parametrize("source", ["committed", "built in"])
-def test_each_environment_s_shares_make_its_figure_and_all_of_them_with_hosting_exactly_400_dollars(
+def test_each_environment_s_shares_make_its_figure_and_every_part_together_exactly_400_dollars(
     source: str, no_dotenv: Path
 ) -> None:
     """The command line and web cuts cannot see what the other spent, so their fixed shares must add up to
-    the environment's day and month (ADR-0021 (2)), and the two months with hosting to the coach's $400."""
+    the environment's day and month (ADR-0021 (2)), and the two months with hosting, and with what is kept for
+    web cuts that pass their bound, to the coach's $400."""
     days: dict[str, float] = {}
     months: dict[str, float] = {}
     for environment in (Environment.DEV, Environment.PROD):
@@ -120,7 +128,7 @@ def test_each_environment_s_shares_make_its_figure_and_all_of_them_with_hosting_
         days[environment.value] = day + web.team_day_microusd / 1e6
         months[environment.value] = month + web.team_month_microusd / 1e6
 
-    assert sum(months.values()) + HOSTING_MONTHLY_SHARE_USD == 400.0
+    assert sum(months.values()) + HOSTING_MONTHLY_SHARE_USD + WEB_CUT_OVERRUN_MONTHLY_SHARE_USD == 400.0
     assert months == MONTHLY_MODEL_BUDGET_CEILING_USD
     assert days == DAILY_BUDGET_BACKSTOP_USD
 
@@ -128,7 +136,7 @@ def test_each_environment_s_shares_make_its_figure_and_all_of_them_with_hosting_
 def test_the_daily_override_still_sets_the_backstop_and_the_month_still_accrues(
     monkeypatch: pytest.MonkeyPatch, no_dotenv: Path
 ) -> None:
-    """The coach's DEBATE_MODELS__BUDGET_USD_DAILY=20 is a $20 day, and dev's month stays $90."""
+    """The coach's DEBATE_MODELS__BUDGET_USD_DAILY=20 is a $20 day, and dev's month stays $229."""
     monkeypatch.setenv("DEBATE_MODELS__BUDGET_USD_DAILY", "20")
 
     settings = load_settings(environment="dev", env_file=no_dotenv)
@@ -136,7 +144,7 @@ def test_the_daily_override_still_sets_the_backstop_and_the_month_still_accrues(
 
     assert settings.models.budget_usd_daily == 20.0
     assert settings.field_sources["models.budget_usd_daily"] == "env:DEBATE_MODELS__BUDGET_USD_DAILY"
-    assert (limits.per_day_usd, limits.per_month_usd) == (20.0, 240.0)
+    assert (limits.per_day_usd, limits.per_month_usd) == (20.0, 229.0)
 
 
 def test_both_routing_files_exist_and_load() -> None:

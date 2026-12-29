@@ -999,15 +999,15 @@ the key, a workspace's id or the organization's id in a chat, a report or a file
    the new name in the list.
 2. **Set its limit.** On [Spend limits](https://platform.claude.com/spending/spend-limits), under **Workspace limits**: choose
    `web-cuts-dev`, **Set limit**, $10. *It shows* a monthly spend limit of $10.
-3. **Hold the command line to its own $240.**
+3. **Hold the command line to its own $229.**
    - On [API keys](https://platform.claude.com/keys/api-keys), find the key your command line uses in dev, and read which
      workspace it belongs to. *It shows* a workspace's name, perhaps the Default Workspace.
-   - On **Spend limits**, set $240 on **that** workspace, whichever it is. *It shows* $240 beside it. If it says $240 already,
+   - On **Spend limits**, set $229 on **that** workspace, whichever it is. *It shows* $229 beside it. If it says $229 already,
      go on.
    - **If the page refuses a limit there, stop and tell the PM, and do not raise the organization's limit.** The way out is
      then a workspace of its own for the command line.
    - Anthropic notes that a limit on the Default Workspace may not stop use from the Console itself.
-4. **Only then raise the organization's limit,** with **Adjust limit**, from $240 to $250. *It shows* $250. If the page refuses,
+4. **Only then raise the organization's limit,** with **Adjust limit**, from $229 to $239. *It shows* $239. If the page refuses,
    the account's own cap is lower: stop, and tell the PM.
 5. **Make the service account.** On [Service accounts](https://platform.claude.com/keys/service-accounts), create
    `cut-worker-dev`. Then **Add to workspace**, `web-cuts-dev`, as a Workspace Developer. *It shows* the workspace on the
@@ -1129,8 +1129,8 @@ in prod too.
 
 1. The workspace is `web-cuts-prod`.
 2. Its limit: choose `web-cuts-prod`, **Set limit**, $30.
-3. The command line's $240 is already on its workspace. Look that it still is, and change nothing.
-4. The organization's limit goes up by $30, from $250 to $280.
+3. The command line's $229 is already on its workspace. Look that it still is, and change nothing.
+4. The organization's limit goes up by $30, from $239 to $269.
 5. The service account is `cut-worker-prod`, in `web-cuts-prod`.
 6. The key's linked account is `cut-worker-prod` and its scope `web-cuts-prod`. **Never dev's key again:** its cuts would then
    count against dev's $10.

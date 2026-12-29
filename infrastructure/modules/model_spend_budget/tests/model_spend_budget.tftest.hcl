@@ -1,5 +1,5 @@
 # Offline tests for the model_spend_budget module: the account's model spend held to the coach's
-# plan (task v1-e05-t16-bedrock-budget-alarm; $350 since v1-e05-t27).
+# plan (task v1-e05-t16-bedrock-budget-alarm; $339 since v1-e05-t28).
 #
 # `mock_provider "aws"` means no credentials, no network and no AWS account.
 #
@@ -8,11 +8,11 @@
 #
 # What these runs hold the module to (ac2):
 #
-#   * one cost budget, debate-shared-bedrock-monthly, of 350 USD a month: dev's $250 and prod's $100;
+#   * one cost budget, debate-shared-bedrock-monthly, of 339 USD a month: dev's $239 and prod's $100;
 #   * the filter: the four services and the four usage types the operator's Cost Explorer counts
 #     found model calls billed under (2026-10-29), written out by hand below (working agreement 6),
 #     and no other filter key, so no Project tag;
-#   * four notices in dollars: actual spend above $262.50, $315 and $350, forecast spend above $350,
+#   * four notices in dollars: actual spend above $254.25, $305.10 and $339, forecast spend above $339,
 #     each to the addresses given and to nobody else.
 #
 # That the module grants nothing (no permission set, no account assignment, no other resource) is
@@ -28,7 +28,7 @@ variables {
   notification_emails = ["coach@example.org"]
 }
 
-run "one_budget_of_350_usd_a_month" {
+run "one_budget_of_339_usd_a_month" {
   command = apply
 
   assert {
@@ -42,8 +42,8 @@ run "one_budget_of_350_usd_a_month" {
   }
 
   assert {
-    condition     = tonumber(aws_budgets_budget.model_spend.limit_amount) == 350 && aws_budgets_budget.model_spend.limit_unit == "USD"
-    error_message = "The limit is dev's 250 USD a month and prod's 100 together: 350."
+    condition     = tonumber(aws_budgets_budget.model_spend.limit_amount) == 339 && aws_budgets_budget.model_spend.limit_unit == "USD"
+    error_message = "The limit is dev's 239 USD a month and prod's 100 together: 339."
   }
 }
 
@@ -84,12 +84,12 @@ run "four_notices_in_dollars" {
       for n in aws_budgets_budget.model_spend.notification :
       format("%s %s %s %s", n.notification_type, n.comparison_operator, n.threshold, n.threshold_type)
       ]) == toset([
-      "ACTUAL GREATER_THAN 262.5 ABSOLUTE_VALUE",
-      "ACTUAL GREATER_THAN 315 ABSOLUTE_VALUE",
-      "ACTUAL GREATER_THAN 350 ABSOLUTE_VALUE",
-      "FORECASTED GREATER_THAN 350 ABSOLUTE_VALUE",
+      "ACTUAL GREATER_THAN 254.25 ABSOLUTE_VALUE",
+      "ACTUAL GREATER_THAN 305.1 ABSOLUTE_VALUE",
+      "ACTUAL GREATER_THAN 339 ABSOLUTE_VALUE",
+      "FORECASTED GREATER_THAN 339 ABSOLUTE_VALUE",
     ])
-    error_message = "The notices are actual spend above $262.50, $315 and $350 and forecast spend above $350, in dollars, and no others."
+    error_message = "The notices are actual spend above $254.25, $305.10 and $339 and forecast spend above $339, in dollars, and no others."
   }
 
   assert {

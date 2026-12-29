@@ -109,8 +109,9 @@ def usage(
     """Show one day's model calls, tokens and estimated cost, by prompt and model.
 
     With --month, show the calendar month so far for the whole platform against its $400: dev's and prod's
-    models, web cuts, and with --aws, hosting. It warns at 75% and 90%. A part that cannot be read says so,
-    and the total is then marked incomplete.
+    models, web cuts, and with --aws, hosting. The last $11 of the $400 belongs to no part shown: it is kept
+    for web cuts that cost more than their limit. It warns at 75% and 90%. A part that cannot be read says
+    so, and the total is then marked incomplete.
 
     What --month cannot see: Claude API charges are on no AWS bill or alarm, so theirs is our own estimate
     and the Claude Console holds the real figure. A usage log belongs to one machine, so calls from a second

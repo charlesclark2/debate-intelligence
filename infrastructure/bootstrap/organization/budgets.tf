@@ -10,8 +10,9 @@
 # filters on the services and usage types they are billed under instead (modules/model_spend_budget).
 # And the account budget below has no filter at all: it counts everything, other projects included.
 #
-# The coach's limit is $400 a month for the whole platform (2026-12-25, v1-e05-t27): $350 for models,
-# which the module watches, and $50 for hosting, which the two environment budgets watch.
+# The coach's limit is $400 a month for the whole platform (2026-12-25, v1-e05-t27): $339 for models,
+# which the module watches, and $50 for hosting, which the two environment budgets watch. The last $11 is
+# kept for web cuts that pass their bound (v1-e05-t28), and no budget has it.
 #
 # AWS Budgets notifies; it never stops spend. Hard model quotas arrive with E19.
 

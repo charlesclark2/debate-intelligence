@@ -3,7 +3,7 @@
 The account's model spend budget, `debate-shared-bedrock-monthly`, held to the coach's plan. Spec:
 [`v1-e05-t16-bedrock-budget-alarm`](../../../plan_specs/v1/e05-model-router/t16-bedrock-budget-alarm.yaml);
 its figures since
-[`v1-e05-t27`](../../../plan_specs/v1/e05-model-router/t27-the-platform-spends-at-most-400-dollars-a-month.yaml).
+[`v1-e05-t28`](../../../plan_specs/v1/e05-model-router/t28-dev-gives-up-11-dollars-so-the-month-stays-within-400.yaml).
 Operator steps: [docs/runbooks/aws-account-baseline.md](../../../docs/runbooks/aws-account-baseline.md#the-model-spend-budget).
 
 Called once, from [`bootstrap/organization`](../../bootstrap/organization/budgets.tf): AWS Budgets
@@ -17,8 +17,8 @@ holds that.
 
 | | |
 |---|---|
-| Limit | 350 USD a month: dev's $250 and prod's $100, web cuts included (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-25). The rest of the $400 is $50 for hosting |
-| Notices | Actual spend above $262.50, $315 and $350 (75%, 90% and 100%); forecast spend above $350. In dollars, by email to `notification_emails` (the coach's address, from the root's gitignored `terraform.tfvars`) |
+| Limit | 339 USD a month: dev's $239 and prod's $100, web cuts included (`MONTHLY_MODEL_BUDGET_CEILING_USD`, the coach's decision of 2026-12-28). The rest of the $400 is $50 for hosting and $11 kept for web cuts that pass their bound |
+| Notices | Actual spend above $254.25, $305.10 and $339 (75%, 90% and 100%); forecast spend above $339. In dollars, by email to `notification_emails` (the coach's address, from the root's gitignored `terraform.tfvars`) |
 | Filter | Service AND usage type, below |
 
 AWS Budgets notifies; it never stops spend. What refuses a call is `models.budget_usd_monthly`

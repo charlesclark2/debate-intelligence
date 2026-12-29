@@ -260,6 +260,9 @@ class CitationCandidates:
     may_be_marked: tuple[tuple[tuple[str, ...], ...], ...] = ()
     """For each element marked as an author's with the title that may be run together: the people of each way
     to read it, who are no candidates (`v1-e09-t91`)."""
+    footnotes: tuple[str, ...] = ()
+    """What a PDF's first pages say at their feet (`v1-e09-t53`). No candidate: a text an author's credentials
+    may be in, which the article's own text leaves out."""
 
 
 def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> CitationCandidates:
@@ -289,6 +292,7 @@ def combine_candidates(first: CitationCandidates, more: CitationCandidates) -> C
         not_people=tuple(dict.fromkeys((*first.not_people, *more.not_people))),
         marked_beside_the_title=first.marked_beside_the_title or more.marked_beside_the_title,
         may_be_marked=first.may_be_marked or more.may_be_marked,
+        footnotes=first.footnotes or more.footnotes,
     )
 
 

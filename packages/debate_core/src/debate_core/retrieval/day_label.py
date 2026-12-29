@@ -178,7 +178,7 @@ class LinesBeforeADay:
 
     def _names_the_author(self, index: int) -> bool:
         line = self._lines[index]
-        if self._places.lines[index].may_say is not None:
+        if self._places.lines[index].runs_on:
             return False
         if self._is_the_writers_name(index) or self._is_a_byline(line):
             return True
@@ -218,7 +218,7 @@ class LinesBeforeADay:
         """Everybody whom a byline of the page's own column names, wherever it stands."""
         found: list[str] = []
         for line in self._places.lines:
-            byline = _BY.fullmatch(line.text) if line.may_say is None else None
+            byline = _BY.fullmatch(line.text) if not line.may_say else None
             if byline is not None and not set(byline["what"].lower().split()) - _DONE_BY_A_WRITER:
                 found += people_on(byline["whom"])
         return tuple(found)

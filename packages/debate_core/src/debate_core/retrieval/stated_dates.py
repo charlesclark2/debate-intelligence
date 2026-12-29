@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlsplit
 from debate_core.domain.enums import DatePrecision
 
 __all__ = [
+    "A_TIME",
     "WHOLE_DAY",
     "StatedDate",
     "address_date",
@@ -74,6 +75,11 @@ WHOLE_DAY: Final = (
     r"\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{month})\.?,?\s+\d{{4}}|(?:19|20)\d\d-\d\d-\d\d)"
 ).format(month="|".join(sorted(_MONTHS, key=len, reverse=True)))
 """A regular expression for one whole day in words, or as year, month and day, in any case of letters."""
+A_TIME: Final = (
+    r"(?:[\s,|·•–—-]*(?:at\s+)?\d{1,2}[:.]\d\d(?::\d\d)?\s*(?:[ap]\.?\s?m\.?)?"
+    r"\s*\(?(?:[a-z]{2,4}(?:[+-]\d+)?)?\)?)?"
+)
+"""One for the time that may stand after it, with its zone."""
 
 _IN_NUMBERS: Final = re.compile(r"(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?!\d)")
 _RUN_TOGETHER: Final = re.compile(r"(?<!\d)((?:19|20)\d\d)(\d\d)(\d\d)(?:\d{6})?(?!\d)")

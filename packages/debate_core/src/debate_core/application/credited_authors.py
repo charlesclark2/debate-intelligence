@@ -1,5 +1,5 @@
 """Who a cite credits when its page's own statements disagree, or name nobody (v1-e09-t59, v1-e09-t64,
-v1-e09-t72, v1-e09-t87, v1-e09-t91).
+v1-e09-t72, v1-e09-t87, v1-e09-t91, v1-e09-t92).
 
 Rules on top of the precedence :mod:`~debate_core.application.citation_service` takes each field by, ruled on
 by the PM on 2026-12-26, 2026-12-27 and 2026-12-28. The last one never verifies an author.
@@ -37,9 +37,9 @@ each other (:func:`_from_every_place`):
 A person spelled two ways, or named twice, is one, and so is a writer's own handle beside the name. A desk, a
 body, the site and an account are nobody.
 
-**A line that may be run together** ("BYMARA QUELL", "By Mara QuellHarbor") credits nobody, and neither does
-an element marked as the author's (`v1-e09-t91`). The metadata's name beside it stays verified only when it is
-a name the line may give.
+**A line that can be read more than one way** ("BYMARA QUELL", "By Mara QuellHarbor", "By Mara Quell in Port
+City") credits nobody, and neither does an element marked as the author's (`v1-e09-t91`, `v1-e09-t92`). The
+metadata's name beside it stays verified only when it is a name the line may give.
 
 Crossref's authors, and arXiv's abstract page's, are never set against a line or another place.
 
@@ -48,7 +48,7 @@ Crossref's authors, and arXiv's abstract page's, are never set against a line or
 account keeps the status they had. An account that stood alone gives its place to the first of these:
 
 * the next place on the page that names people, with that place's own status, or unverified beside a line that
-  may be run together and names somebody else;
+  can be read more than one way and names somebody else;
 * the page's "how to cite" line;
 * an organization typed as an author that is not the site, the publication or the publisher;
 * nobody, and :func:`account_note` says which account the page names.
@@ -74,7 +74,13 @@ from debate_core.retrieval.author_notes import names_in_full
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested, WithoutAccounts
 from debate_core.retrieval.own_statement import Issuer
 from debate_core.retrieval.page_title import letters
-from debate_core.retrieval.person_names import name_words, names_nobody, reads_as_a_person, same_person
+from debate_core.retrieval.person_names import (
+    name_words,
+    names_nobody,
+    reads_as_a_person,
+    reads_as_a_writer,
+    same_person,
+)
 
 __all__ = [
     "ISSUER_NOTE",
@@ -113,7 +119,7 @@ class PrintedAuthors:
     not_people: tuple[str, ...] = ()
     """Those of them that are an organization's, the site's or an account's."""
     may_be_marked: tuple[tuple[tuple[str, ...], ...], ...] = ()
-    """The people of each way to read a mark beside the title that may be run together (`v1-e09-t91`)."""
+    """The people of each way to read an unclear mark beside the title (`v1-e09-t91`)."""
 
     @classmethod
     def of(
@@ -133,7 +139,11 @@ class PrintedAuthors:
     def people_in(self, names: Sequence[str]) -> tuple[str, ...]:
         """Those of `names` that may be a writer's, each person once."""
         people: list[str] = []
-        everyone = [name for name in names if name not in self.not_people and not names_nobody(name)]
+        everyone = [
+            name
+            for name in names
+            if name not in self.not_people and (reads_as_a_writer(name) or not names_nobody(name))
+        ]
         if len(everyone) > _A_CROWD:
             return tuple({_as_spelled(name): name for name in reversed(everyone)}.values())[::-1]
         for name in everyone:
@@ -240,8 +250,10 @@ def _beside_an_unclear_line(citation: Citation, printed: PrintedAuthors) -> Cita
     if not (readings or printed.may_be_marked) or not stated.verified or stated.value is None:
         return citation
     names = stated.value
-    apart_from_it = stated.source is not CitationFieldSource.BYLINE or (
-        line is not None and names == line.names
+    apart_from_it = (
+        stated.source is not CitationFieldSource.BYLINE
+        or (line is not None and names == line.names)
+        or any(_are_among(names, people) and _are_among(people, names) for people in readings)
     )
     on_the_line = not readings or any(_are_among(names, people) for people in readings)
     if (

@@ -7,8 +7,10 @@ that it may verify a date by itself, when all of these hold:
 1. It stands in the page's own column, at most two lines above the title or ten below it, before the
    article's text, and belongs to no other article's entry.
 2. Its line holds one whole day, the month in words or as year-month-day. Besides it there may be a weekday,
-   a time, a reading time, a label such as "Published", or "By" and the authors. A line that may be run
-   together ("By Mara QuellExpires May 9, 2026", :mod:`~debate_core.retrieval.joined_by`) states none.
+   a time, a reading time, a label such as "Published", or "By" and the authors, with a role or the site's
+   name after them ("By Mara Quell Staff Writer May 4, 2026", `v1-e09-t92`). A line that may be run
+   together ("By Mara QuellExpires May 9, 2026", :mod:`~debate_core.retrieval.joined_by`) states none, and
+   neither does one with a label of a change before its day.
 3. Neither its line nor the one before says that the day is another one (:data:`_ANOTHER_DAY`), or the day
    of a hearing or a talk (:data:`_ANOTHER_EVENT`), and the page is not typed as an event.
 4. No other such day is printed there.
@@ -42,9 +44,16 @@ from typing import Final
 from debate_core.retrieval.author_line import people_on
 from debate_core.retrieval.author_place import AuthorPlaces
 from debate_core.retrieval.day_label import LinesBeforeADay, PageNames
+from debate_core.retrieval.joined_by import A_DAYS_LABEL, A_NAMES_END, A_ROLE_AFTER_A_NAME
 from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.page_tree import Element
-from debate_core.retrieval.stated_dates import WHOLE_DAY, agrees_with, days_written_in, parse_stated_date
+from debate_core.retrieval.stated_dates import (
+    A_TIME,
+    WHOLE_DAY,
+    agrees_with,
+    days_written_in,
+    parse_stated_date,
+)
 
 __all__ = ["DatesForMachines", "PrintedDay", "read_printed_day"]
 
@@ -56,10 +65,6 @@ _STANDFIRST_CHARS: Final = 150
 _LABEL_WORDS: Final = 4
 
 _WEEKDAY: Final = r"(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\.?,?\s+)?"
-_TIME: Final = (
-    r"(?:[\s,|·•–—-]*(?:at\s+)?\d{1,2}[:.]\d\d(?::\d\d)?\s*(?:[ap]\.?\s?m\.?)?"
-    r"\s*\(?(?:[a-z]{2,4}(?:[+-]\d+)?)?\)?)?"
-)
 _READING_TIME: Final = r"(?:[\s,|·•–—-]*\d+[\s-]*min(?:ute)?s?(?:\s+read)?)?"
 _LABEL: Final = (
     r"(?:(?:first\s+)?(?:published|posted|released|publication\s+date|release\s+date|date\s+published|date)"
@@ -70,11 +75,14 @@ _SET_OFF: Final = r"\s*[|·•,–—-]*\s*"
 _DATE_LINES: Final = tuple(
     re.compile(form, re.IGNORECASE)
     for form in (
-        rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{_TIME}{_READING_TIME}[\W_]*",
-        rf"[\W_]*{_NAMES}{_SET_OFF}(?:on\s+)?{_LABEL}{_WEEKDAY}{WHOLE_DAY}{_TIME}{_READING_TIME}[\W_]*",
-        rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{_TIME}{_SET_OFF}{_NAMES}[\W_]*",
+        rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{A_TIME}{_READING_TIME}[\W_]*",
+        rf"[\W_]*{_NAMES}{_SET_OFF}(?:on\s+)?{_LABEL}{_WEEKDAY}{WHOLE_DAY}{A_TIME}{_READING_TIME}[\W_]*",
+        rf"[\W_]*{_LABEL}{_WEEKDAY}{WHOLE_DAY}{A_TIME}{_SET_OFF}{_NAMES}[\W_]*",
     )
 )
+_THE_DAY_FIRST: Final = _DATE_LINES[-1]
+_LABELLED: Final = re.compile(rf"\b{A_DAYS_LABEL}(?:\s+on)?\W*$", re.IGNORECASE)
+"""A label of a change at the end of what stands after "By": "Mara Quell, Staff Writer Updated"."""
 _A_DAY: Final = re.compile(rf"{_WEEKDAY}{WHOLE_DAY}", re.IGNORECASE)
 _ANOTHER_DAY: Final = re.compile(
     r"\b(?:updated?|modified|revised|corrected|accessed|transcript|events?|since)\b", re.IGNORECASE
@@ -155,6 +163,10 @@ def _days_beside_the_title(places: AuthorPlaces) -> Iterator[tuple[int, date]]:
             yield index, day
 
 
+def _names_its_writers(names: str) -> bool:
+    return bool(people_on(names, a_byline=True)) and _LABELLED.search(names) is None
+
+
 def _under(places: AuthorPlaces, title: int) -> Sequence[int]:
     """The lines under the title, up to the article's text or another article's title."""
     under = range(title + 1, min(len(places.lines), title + 1 + _LINES_BELOW))
@@ -171,13 +183,14 @@ def _under(places: AuthorPlaces, title: int) -> Sequence[int]:
 def _day_on(line: PageLine) -> date | None:
     """The day a line states with nothing else on it that the module's second condition does not allow."""
     text = line.text
-    if len(text) > _LINE_CHARS or line.may_say is not None:
+    if len(text) > _LINE_CHARS or line.runs_on:
         return None
-    for form in _DATE_LINES:
-        if (match := form.fullmatch(text)) is None:
+    text = A_ROLE_AFTER_A_NAME.sub(A_NAMES_END, text, count=1)
+    for form, said in (*((form, text) for form in _DATE_LINES), (_THE_DAY_FIRST, line.as_printed)):
+        if (match := form.fullmatch(said)) is None:
             continue
         names = match.groupdict().get("names")
-        days = days_written_in(text)
-        if len(days) == 1 and (names is None or people_on(names)):
+        days = days_written_in(said)
+        if len(days) == 1 and (names is None or _names_its_writers(names)):
             return days[0]
     return None

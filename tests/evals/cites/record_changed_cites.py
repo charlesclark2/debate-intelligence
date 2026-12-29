@@ -45,7 +45,7 @@ PROMPT_VERSION: Final = "1.1.0"
 CALLS_A_CARD: Final = 2
 """The question, and one repair of its answer."""
 _ROUNDING: Final = 1e-6
-LAST_REPORT: Final = harness.DEFAULT_REPORTS / "cite.choose-1.1.0-whom-a-page-names__all.json"
+LAST_REPORT: Final = harness.DEFAULT_REPORTS / "cite.choose-1.1.0-a-key-with-both-authors__all.json"
 STOPPED: Final = 3
 """The exit code after a STOP line, which tells a stop from a crash that said nothing."""
 MODEL_COMMAND: Final = (sys.executable, str(REPO_ROOT / "scripts" / "run_cite_eval.py"))
@@ -177,7 +177,7 @@ def main(
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     parser.add_argument("cases", nargs="+", help="the ids of the cards that may be asked")
     parser.add_argument("--max-cost", type=float, required=True, help="the cap on the whole spend, in USD")
-    parser.add_argument("--arm", default="cite.choose-1.1.0-whom-a-page-names")
+    parser.add_argument("--arm", default="cite.choose-1.1.0-a-key-with-both-authors")
     parser.add_argument("--before", type=Path, default=LAST_REPORT, help="the last report's author scores")
     arguments = parser.parse_args(argv)
     sets = sets or (

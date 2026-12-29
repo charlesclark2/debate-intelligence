@@ -252,11 +252,11 @@ async def _listed(
 
 
 def _where_to_put_the_key(environment: Environment) -> str:
-    """Where a missing key goes: dev's per-user file too, which no other environment reads it from."""
-    if environment is not Environment.DEV:
+    """Where a missing key goes: the environment's own per-user file too, which `test` has none of."""
+    if environment is Environment.TEST:
         return f"put {API_KEY_VARIABLE} in .env or the environment"
-    dev_file = f"~/{USER_CREDENTIALS_FOLDER_NAME}/dev.env"
-    return f"put {API_KEY_VARIABLE} in {dev_file} (mode 600), .env or the environment"
+    user_file = f"~/{USER_CREDENTIALS_FOLDER_NAME}/{environment.value}.env"
+    return f"put {API_KEY_VARIABLE} in {user_file} (mode 600), .env or the environment"
 
 
 def _request_id(error: anthropic.APIStatusError) -> str:

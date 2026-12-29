@@ -1,5 +1,5 @@
-"""Who a cite credits from what a page prints under its title (v1-e09-t72, t87; the PM's rulings of
-2026-12-28).
+"""Who a cite credits from what a page prints under its title (v1-e09-t72, t87, t91; the PM's
+rulings of 2026-12-28).
 
 Every page is invented. A line that may verify an author is one a reader could mean nothing else by, so most
 of these pages must not: the names are then used and marked, or not used at all. A line that takes the place
@@ -199,6 +199,120 @@ def test_a_line_that_may_say_by_credits_nobody_and_no_other_name_verifies(said: 
 
 def test_a_mark_whose_name_may_hold_by_is_not_verified() -> None:
     assert credited(page('<p class="byline">BYMARA QUELL</p>'))[1] is MARKED
+
+
+# A name that runs into the next words (v1-e09-t91) ------------------------------------------------------
+
+DAY: Final = "May 3, 2026"
+
+
+@pytest.mark.parametrize("by", ["By ", "By"], ids=["a space after By", "none"])
+@pytest.mark.parametrize(
+    "follows",
+    [DAY, "3 May 2026", "2026-05-03", "2026/05/03", f"On {DAY}", "Monday", f"Mon, {DAY}", "Published"]
+    + [f"Published {DAY}", "Updated May 9, 2026", "Last updated: May 9, 2026", "Staff Writer", "Reporter"]
+    + ["Senior Fellow, Harbor Institute", "Dean of Science", "5 min read", "Harbor News"]
+    + [f"Staff Writer{DAY}", f"*{DAY}"],
+)
+def test_a_byline_that_runs_into_what_is_known_names_its_writer(follows: str, by: str) -> None:
+    under = f"<p>{by}Mara Quell{follows}</p>"
+    assert credited(page(under)) == (QUELL, VERIFIED)
+    assert credited(page(under, head=PIKE)) == (QUELL, MARKED)
+
+
+@pytest.mark.parametrize(
+    ("under", "names"),
+    [
+        pytest.param(f"<p>By Mara Quell and Tobin Asher{DAY}</p>", BOTH, id="two writers"),
+        pytest.param("<p>By Mara Quell, Tobin AsherStaff Writers</p>", BOTH, id="two, and their role"),
+        pytest.param(f"<p>By Mara Quell, Staff Writer{DAY}</p>", QUELL, id="a role, then a day"),
+        pytest.param("<p>BY MARA QUELLMAY 3, 2026</p>", ("MARA QUELL",), id="in capitals"),
+        pytest.param("<p>BY MARA QUELLUPDATED MAY 9, 2026</p>", ("MARA QUELL",), id="in capitals, Updated"),
+        pytest.param("<p>By MARA QUELLStaff Writer</p>", ("MARA QUELL",), id="the name in capitals"),
+        pytest.param("<p>By Mara QuellReading time: 5 min</p>", QUELL, id="a reading time in words"),
+        pytest.param(f"<p>By</p><p>Mara QuellPublished {DAY}</p>", QUELL, id="By on the line above"),
+        pytest.param(f"<p>Authors: Mara Quell and Tobin Asher{DAY}</p>", BOTH, id="Authors"),
+        pytest.param('<p class="byline">Mara QuellStaff Writer</p>', QUELL, id="a mark with no By"),
+        pytest.param('<p class="byline"><a href="/x">Mara QuellReporter</a></p>', QUELL, id="a link in one"),
+        pytest.param('<p><a rel="author" href="/x">Mara QuellStaff Writer</a></p>', QUELL, id="rel=author"),
+        *(
+            pytest.param(f"<p>By Mara {surname}{follows}</p>", (f"Mara {surname}",), id=surname + follows)
+            for surname in ("McQuell", "MacAsher", "DeQuell", "LaPike", "VanAsher", "O'Quell", "McDean")
+            for follows in ("", DAY, "Staff Writer")
+        ),
+    ],
+)
+def test_a_name_ends_where_the_next_words_begin(under: str, names: tuple[str, ...]) -> None:
+    assert credited(page(under)) == (names, VERIFIED)
+    assert credited(page(under, head=PIKE))[1] is MARKED
+
+
+@pytest.mark.parametrize(
+    ("under", "names"),
+    [
+        pytest.param("<p>By Mara QuellHarbor</p>", QUELL, id="a word"),
+        pytest.param("<p>ByMara QuellHarbor</p>", QUELL, id="a word, By with no space"),
+        pytest.param("<p>By Mara QuellExpires May 9, 2026</p>", QUELL, id="a label nothing knows"),
+        pytest.param(f"<p>By Mara QuellHarbor{DAY}</p>", QUELL, id="a word and a day"),
+        pytest.param("<p>By Mara Quell5/3/2026</p>", QUELL, id="a day that reads two ways"),
+        pytest.param("<p>By Linh LeStaff Writer</p>", ("Linh Le",), id="a role after a name's beginning"),
+        pytest.param("<p>By Dana DeMay 3, 2026</p>", ("Dana De",), id="a day after a name's beginning"),
+        pytest.param(f"<p>By Dana DePublished {DAY}</p>", ("Dana De",), id="Published after one"),
+        pytest.param("<p>By Dana DeMonday, May 4, 2026</p>", ("Dana De",), id="a weekday after one"),
+        pytest.param("<p>By Dana DeEditor</p>", ("Dana De",), id="a role of its own after one"),
+        pytest.param("<p>By Mara QuellDean</p>", QUELL, id="a role that may be half a surname"),
+        pytest.param("<p>BY MARA QUELLSTAFF WRITER</p>", QUELL, id="a role in capitals"),
+        pytest.param("<p>BYMARA QUELLMAY 3, 2026</p>", QUELL, id="in capitals at both ends"),
+        pytest.param("<p>By</p><p>Mara QuellHarbor</p>", QUELL, id="By on the line above"),
+        pytest.param("<p>By Mara QuellHarbor and Tobin Asher</p>", BOTH, id="the first of two"),
+        pytest.param('<p class="byline">Mara QuellHarbor</p>', QUELL, id="a mark with no By"),
+        pytest.param('<p class="byline">By Mara QuellHarbor</p>', QUELL, id="a mark"),
+        pytest.param('<p><a rel="author" href="/x">Mara QuellHarbor</a></p>', QUELL, id="rel=author"),
+    ],
+)
+def test_a_name_that_may_run_into_something_unknown_credits_nobody(
+    under: str, names: tuple[str, ...]
+) -> None:
+    assert credited(page(under)) == NOBODY
+    assert credited(page(under, head=PIKE)) == (("Dana Pike",), MARKED)
+    head = "".join(tag("citation_author", name) for name in names)
+    assert credited(page(under, head=head)) == (names, VERIFIED)
+
+
+@pytest.mark.parametrize("name", ["Mary LouAnn Quell", "Harbor SatNews"])
+def test_a_name_with_a_capital_inside_that_the_page_states_itself_stays_verified(name: str) -> None:
+    raw = page(f"<p>By {name}</p>", head=tag("author", name) if name.endswith("Quell") else "", site=name)
+    assert credited(raw) == (((name,), VERIFIED) if name.endswith("Quell") else NOBODY)
+
+
+def test_a_byline_of_the_sites_own_name_leaves_the_metadatas_author_verified() -> None:
+    raw = page("<p>By Harbor SatNews</p>", head=PIKE, site="Harbor SatNews")
+    assert credited(raw) == (("Dana Pike",), VERIFIED)
+
+
+def test_a_line_that_may_run_on_holds_back_the_name_that_takes_an_accounts_place() -> None:
+    head = typed(author={"name": "mquell"}) + PIKE
+    assert credited(page("<p>By Mara QuellHarbor</p>", head=head)) == (("Dana Pike",), MARKED)
+
+
+@pytest.mark.parametrize(
+    "under",
+    [
+        pytest.param("<p>By Mara Quell1 and Tobin Asher2</p>", id="footnotes"),
+        pytest.param(
+            '<p class="author">Mara QuellCentre:Port</p><p class="author">Tobin AsherCentre:Bay</p>',
+            id="a mark for each that runs on",
+        ),
+    ],
+)
+def test_two_authors_the_metadata_names_stay_verified(under: str) -> None:
+    head = tag("citation_author", "Mara Quell") + tag("citation_author", "Tobin Asher")
+    assert credited(page(under, head=head)) == (BOTH, VERIFIED)
+    assert credited(page(under)) == NOBODY
+
+
+def test_what_the_cite_quotes_of_a_byline_is_what_the_page_prints() -> None:
+    assert cite(page("<p>By Mara QuellStaff Writer</p>")).authors.raw == "By Mara QuellStaff Writer"
 
 
 # Names in links under the title -----------------------------------------------------------------------

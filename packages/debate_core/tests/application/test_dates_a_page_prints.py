@@ -3,7 +3,8 @@
 Each table changes one thing about a page that prints "May 4, 2026" under its title. The first is what
 verifies the day. In the others one of the rule's conditions fails, by itself, and the day must not verify:
 the cite then shows a marked date, or the one it had without it. Every page is invented, and was retrieved on
-October 26, 2026. The rule is the PM's ruling of 2026-12-28, and that on a label before the day v1-e09-t87's.
+October 26, 2026. The rule is the PM's ruling of 2026-12-28, and that on a label before the day v1-e09-t87's
+and v1-e09-t91's.
 """
 
 from __future__ import annotations
@@ -53,6 +54,21 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
         pytest.param(page(line("Date: 4 May 2026 | 5 min read")), id="Date, and a reading time"),
         pytest.param(page(line("By Mara Quell | May 4, 2026")), id="after its author"),
         pytest.param(page(line("May 4, 2026 by Mara Quell and Tobin Asher")), id="before its authors"),
+        # A name that runs into it (v1-e09-t91)
+        *(
+            pytest.param(page(line(said)), id=said)
+            for said in (
+                f"By Mara Quell{DAY}",
+                f"ByMara Quell{DAY}",
+                "By Mara Quell4 May 2026",
+                "By Mara Quell2026-05-04",
+                f"By Mara QuellMonday, {DAY}",
+                f"By Mara QuellPublished {DAY}",
+                f"By Mara Quell and Tobin AsherPosted on {DAY}",
+                "BY MARA QUELLMAY 4, 2026",
+                f"By Mara McQuell{DAY}",
+            )
+        ),
         pytest.param(page(over=line(DAY)), id="above the title"),
         pytest.param(page(over=line(DAY) + line("Harbors")), id="two lines above"),
         pytest.param(page(box(DAY, "Updated May 9, 2026")), id="an update under it"),
@@ -73,8 +89,8 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
                 "First published",
                 "Posted on:",
                 "Date of publication",
-                "Mara Quell",
                 "By Mara Quell",
+                "By Mara QuellStaff Writer",
             )
             + ("By Harbor News Staff", "News", "Opinion / Analysis", "Harbor News")
             + ("5 min read", "Photo credit: Tobin Asher", "Share", "Volume 9, Issue 3", TITLE)
@@ -87,6 +103,21 @@ def dated(raw: bytes, url: str = URL, *, library: bool = False) -> tuple[str | N
         ),
         pytest.param(page(box("Mara Quell", "Port Correspondent", DAY)), id="the author's role"),
         pytest.param(page(box("Due Quell", DAY), head=tag("author", "Due Quell")), id="an odd stated name"),
+        # The page shows that a name is its writer's (v1-e09-t91)
+        pytest.param(page(box("Mara Quell", DAY), head=tag("author", "Mara Quell")), id="a name in a tag"),
+        pytest.param(page(box("Mara Quell", DAY, "By Mara Quell")), id="a name a byline gives"),
+        pytest.param(page(box(link("Mara Quell", "/authors/mara-quell"), DAY)), id="a link to her own page"),
+        pytest.param(
+            page(box(link("Mara Quell", "/authors/m-quell"), DAY), text="Quell saw the silt. " * 10),
+            id="a link to her own page, when the text names her too",
+        ),
+        pytest.param(page(f'<p class="author">Mara Quell</p>{line(DAY)}'), id="a mark"),
+        pytest.param(
+            page(box('<i class="byline">Tobin Asher</i>', '<i itemprop="author">Mara Quell</i>', DAY)),
+            id="a mark under another's",
+        ),
+        pytest.param(page(box('<a rel="author" href="/x">Mara Quell</a>', DAY)), id="rel=author"),
+        pytest.param(page(box('<span itemprop="author">Mara Quell</span>', DAY)), id="itemprop=author"),
         pytest.param(
             page(box("Port Policy", DAY), head=tag("article:section", "Port Policy")), id="a tagged section"
         ),
@@ -144,6 +175,12 @@ def test_an_address_that_says_the_same_leaves_it_verified(path: str) -> None:
         pytest.param(page(box("Transcript", DAY)), id="Transcript on the line before"),
         pytest.param(page(box("Event date", DAY)), id="Event on the line before"),
         pytest.param(page(box("Member since", DAY)), id="Since on the line before"),
+        *(
+            pytest.param(page(line(f"By Mara Quell{label} {DAY}")), id=f"{label}, run into her name")
+            for label in ("Updated", "Last updated:", "Modified", "Expires", "Staff WriterUpdated")
+        ),
+        pytest.param(page(line(f"BY MARA QUELLUPDATED {DAY}")), id="Updated, in capitals"),
+        pytest.param(page(line(f"By Dana DeUpdated {DAY}")), id="Updated, after a name's beginning"),
         # Another day
         pytest.param(page(box(DAY, "May 9, 2026")), id="two days printed"),
         pytest.param(page(line(DAY), head=tag("dc.date.modified", "2026-05-04")), id="its last change"),
@@ -180,10 +217,13 @@ def test_a_day_that_may_not_be_its_publication_is_not_read(raw: bytes) -> None:
     ]
     + ["Reprinted from the Harbor Review, where a longer form of it first ran in the spring of"]
     + ["Permit lapses", "Hatch count", "Permit Lapses in Port", "By", "By Mail", "Approved by Mara Quell"]
+    + ["Town Hall", "Oral Argument", "Permit Lapses", "TOWN HALL", "Mara Quell"]
+    + ["By Mara QuellUpdated", "By Mara Quell | Updated", "By Mara QuellDeadline"]
+    + ["By Mara QuellStaff WriterUpdated"]
     + ["Mara Quell, due", "The dredgers must send the port every form that it asks for no later than:"],
 )
 def test_a_day_under_a_label_that_is_not_publication_is_shown_and_marked(label: str) -> None:
-    """ "Permit lapses" and "Hatch count" are on no list."""
+    """No list holds "Permit lapses" or "Town Hall", and nothing shows whose name "Mara Quell" is."""
     for raw in (
         page(box(label, DAY)),
         page(over=box(label, DAY)),
@@ -213,6 +253,14 @@ def test_a_label_on_the_days_own_line_leaves_it_unread(label: str) -> None:
             id="Approved by its author",
         ),
         pytest.param(page(box("Reprinted from Low Water", f"Published {DAY}")), id="the first print's day"),
+        pytest.param(page(box("By Mara Quell", "Town Hall", DAY)), id="a label under the byline"),
+        pytest.param(page(box("Town Hall", DAY), head=tag("author", "Mara Quell")), id="another's name"),
+        pytest.param(page(box("Town Hall", "Harbor Institute", DAY)), id="an institution under a label"),
+        pytest.param(page(box(link("Town Hall", "/events/7"), DAY)), id="a link to no writer's page"),
+        pytest.param(
+            page(box("Town Hall", "City Manager", DAY), text="The town met in its hall. " * 10),
+            id="words the page writes small, over a role",
+        ),
     ],
 )
 def test_a_line_that_may_be_a_label_holds_the_day_back(raw: bytes) -> None:

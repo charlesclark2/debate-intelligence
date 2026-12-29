@@ -660,7 +660,8 @@ goes in a profile. Each machine keeps its own in the per-user file `~/.debate-re
 (`~/.debate-research/dev.env` for dev), which every command reads whatever folder it runs in
 (`v1-e41-t22`): [docs/guides/provider-credentials.md](../../docs/guides/provider-credentials.md) says
 how to write it. It holds only `DEBATE_PROVIDERS__CONTACT_EMAIL`, `DEBATE_PROVIDERS__OPENALEX_API_KEY`,
-`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` and `DEBATE_PROVIDERS__API_DATA_GOV_KEY`, and it is
+`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY`, `DEBATE_PROVIDERS__API_DATA_GOV_KEY` and the coach's Claude API key,
+`DEBATE_PROVIDERS__ANTHROPIC_API_KEY` (dev's since `v1-e05-t25`, prod's since `v1-e09-t50`), and it is
 refused unless only its owner can read it (`chmod 600`). An exported variable, or a `.env` in the
 checkout or folder a command runs in, still wins over it. `debate-research config show` names where
 each credential came from, with its value masked, and `debate-research doctor --providers` says, for

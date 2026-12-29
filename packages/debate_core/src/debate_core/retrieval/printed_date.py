@@ -7,7 +7,8 @@ that it may verify a date by itself, when all of these hold:
 1. It stands in the page's own column, at most two lines above the title or ten below it, before the
    article's text, and belongs to no other article's entry.
 2. Its line holds one whole day, the month in words or as year-month-day. Besides it there may be a weekday,
-   a time, a reading time, a label such as "Published", or "By" and the authors.
+   a time, a reading time, a label such as "Published", or "By" and the authors. A line that may be run
+   together ("By Mara QuellExpires May 9, 2026", :mod:`~debate_core.retrieval.joined_by`) states none.
 3. Neither its line nor the one before says that the day is another one (:data:`_ANOTHER_DAY`), or the day
    of a hearing or a talk (:data:`_ANOTHER_EVENT`), and the page is not typed as an event.
 4. No other such day is printed there.
@@ -41,6 +42,7 @@ from typing import Final
 from debate_core.retrieval.author_line import people_on
 from debate_core.retrieval.author_place import AuthorPlaces
 from debate_core.retrieval.day_label import LinesBeforeADay, PageNames
+from debate_core.retrieval.own_column import PageLine
 from debate_core.retrieval.page_tree import Element
 from debate_core.retrieval.stated_dates import WHOLE_DAY, agrees_with, days_written_in, parse_stated_date
 
@@ -132,7 +134,7 @@ def read_printed_day(
     disagrees = any(agrees_with(one, day) is False for one in (*stated.published, *on_the_line))
     before = LinesBeforeADay(places, names)
     held = all(before.hold_back(index, _said_before_the_day(lines[index].text)) for index, _ in found)
-    return PrintedDay(day, lines[first].text, first < title, disagrees, held)
+    return PrintedDay(day, lines[first].quoted, first < title, disagrees, held)
 
 
 def _said_before_the_day(text: str) -> str:
@@ -146,7 +148,7 @@ def _days_beside_the_title(places: AuthorPlaces) -> Iterator[tuple[int, date]]:
     if title is None:
         return
     for index in (*range(max(0, title - _LINES_ABOVE), title), *_under(places, title)):
-        day = _day_on(lines[index].text)
+        day = _day_on(lines[index])
         before = lines[index - 1].text if index > 0 and index - 1 != title else ""
         labelled = len(before.split()) <= _LABEL_WORDS and _ANOTHER_DAY.search(before) is not None
         if day is not None and not labelled and not places.opens_anothers_entry(index, index, ()):
@@ -160,15 +162,16 @@ def _under(places: AuthorPlaces, title: int) -> Sequence[int]:
     for index in under:
         line = places.lines[index]
         long_lines += len(line.text) > _STANDFIRST_CHARS
-        anothers = line.leads_elsewhere and _day_on(line.text) is None
+        anothers = line.leads_elsewhere and _day_on(line) is None
         if anothers or long_lines > 1 or len(line.text) > _TEXT_CHARS:
             return range(title + 1, index)
     return under
 
 
-def _day_on(text: str) -> date | None:
+def _day_on(line: PageLine) -> date | None:
     """The day a line states with nothing else on it that the module's second condition does not allow."""
-    if len(text) > _LINE_CHARS:
+    text = line.text
+    if len(text) > _LINE_CHARS or line.may_say is not None:
         return None
     for form in _DATE_LINES:
         if (match := form.fullmatch(text)) is None:

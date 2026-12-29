@@ -1,4 +1,5 @@
-"""A web page's bytes as text, and its text as a tree (v1-e04-t04; its own module since v1-e09-t44).
+"""A web page's bytes as text, its text as a tree, and what an element of it shows (v1-e04-t04; its own
+module since v1-e09-t44).
 
 The bytes are decoded strictly, by their byte-order mark, else the `Content-Type` charset, else the page's
 own `<meta charset>`, else UTF-8, with the WHATWG reading of `iso-8859-1` and `ascii` as windows-1252. No
@@ -10,13 +11,31 @@ from __future__ import annotations
 
 import codecs
 import re
-from typing import Final
+from collections.abc import Iterator
+from typing import Final, cast
 
 from lxml import etree
 
 from debate_core.retrieval.extraction import UnreadableDocument
 
-__all__ = ["HtmlElement", "decode_page", "parse_page"]
+__all__ = [
+    "BLOCKS",
+    "NOT_SHOWN",
+    "ZERO_WIDTH",
+    "HtmlElement",
+    "add_before",
+    "classes_of",
+    "decode_page",
+    "is_raised",
+    "name_of",
+    "parent_of",
+    "parse_page",
+    "says_only",
+    "shown_pieces",
+    "shown_text",
+    "tag_of",
+    "take_out",
+]
 
 _XML_DECLARATION: Final = re.compile(r"\A\s*<\?xml[^>]*\?>")
 _META_CHARSET: Final = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9_.:-]+)""", re.IGNORECASE)
@@ -65,3 +84,99 @@ def parse_page(markup: str) -> HtmlElement:
         raise UnreadableDocument(f"the page could not be parsed ({type(error).__name__})") from error
     # lxml answers None, not an error, for markup with no element in it at all.
     return tree if tree is not None else etree.fromstring("<html><body></body></html>", etree.HTMLParser())
+
+
+# --------------------------------------------------------------------------------------------
+# What an element shows
+# --------------------------------------------------------------------------------------------
+
+BLOCKS: Final = frozenset(
+    {
+        "address", "article", "aside", "blockquote", "body", "br", "center", "dd", "details", "dialog", "div",
+        "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6",
+        "header", "hr", "html", "li", "main", "nav", "ol", "p", "section", "table", "tbody", "td", "tfoot",
+        "th", "thead", "tr", "ul",
+    }
+)  # fmt: skip
+"""What ends a line of text."""
+NOT_SHOWN: Final = frozenset(
+    {"head", "script", "style", "noscript", "template", "textarea", "select", "title", "desc", "metadata"}
+)
+ZERO_WIDTH: Final = re.compile("[\u200b\u2060\ufeff\u00ad]")
+_RAISED_STYLE: Final = re.compile(r"vertical-align:\s*super", re.IGNORECASE)
+
+
+def tag_of(element: HtmlElement) -> str | None:
+    tag = cast(object, element.tag)  # a comment's tag is a function; the stubs say str
+    return tag.rpartition("}")[2].lower() if isinstance(tag, str) else None
+
+
+def classes_of(element: HtmlElement) -> set[str]:
+    return set((element.get("class") or "").split())
+
+
+def name_of(element: HtmlElement) -> str:
+    """An element's class and its id, which is what a page calls it."""
+    return f"{element.get('class') or ''} {element.get('id') or ''}"
+
+
+def shown_pieces(element: HtmlElement, *, spoken: bool = False) -> Iterator[str]:
+    """An element's text, piece by piece; `spoken` leaves out what a page hides from a screen reader."""
+    if tag_of(element) is None or tag_of(element) in NOT_SHOWN:
+        return
+    if spoken and element.get("aria-hidden") == "true":
+        return
+    yield ZERO_WIDTH.sub("", element.text or "")
+    for child in element:
+        yield from shown_pieces(child, spoken=spoken)
+        yield ZERO_WIDTH.sub("", child.tail or "")
+
+
+def shown_text(element: HtmlElement) -> str:
+    """An element's words, without the space around them."""
+    return "".join(shown_pieces(element)).strip()
+
+
+def says_only(element: HtmlElement, text: str) -> bool:
+    """Whether an element says `text` and nothing more, but for brackets around it."""
+    said = ""
+    for piece in shown_pieces(element):  # no further than it takes: it may be the whole article
+        said += piece
+        if len(said.strip("[]() \n\t")) > len(text):
+            return False
+    return said.strip("[]() \n\t") == text.strip("[]() \n\t")
+
+
+def is_raised(element: HtmlElement) -> bool:
+    return (
+        tag_of(element) == "sup"
+        or "superscript" in classes_of(element)
+        or _RAISED_STYLE.search(element.get("style") or "") is not None
+    )
+
+
+# --------------------------------------------------------------------------------------------
+# Changing a tree
+# --------------------------------------------------------------------------------------------
+
+
+def parent_of(element: HtmlElement) -> HtmlElement:
+    parent = element.getparent()
+    assert parent is not None, "what is inside a sentence is inside an element"
+    return parent
+
+
+def add_before(element: HtmlElement, text: str) -> None:
+    previous = element.getprevious()
+    if previous is not None:
+        previous.tail = (previous.tail or "") + text
+    else:
+        parent = parent_of(element)
+        parent.text = (parent.text or "") + text
+
+
+def take_out(element: HtmlElement, instead: str = "") -> None:
+    """Take an element out and leave the text after it."""
+    add_before(element, instead + (element.tail or ""))
+    element.tail = None
+    parent_of(element).remove(element)

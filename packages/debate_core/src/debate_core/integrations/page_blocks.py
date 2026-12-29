@@ -59,7 +59,9 @@ from debate_core.integrations.marks import (
 )
 from debate_core.integrations.page_formulas import is_written_formula, mark_number, mark_page
 from debate_core.integrations.page_markup import HtmlElement, decode_page, parse_page
+from debate_core.integrations.page_notes import FOOTNOTE_NAME, is_a_note_inside_a_sentence, is_hidden
 from debate_core.integrations.page_pdf import may_be_only_an_abstract
+from debate_core.integrations.page_places import Places
 from debate_core.integrations.pdf_passage import marks_a_card_lacks
 from debate_core.retrieval.extraction import (
     DocumentKind,
@@ -114,7 +116,6 @@ _LEAST_LINED_UP: Final = 0.9
 _FURTHEST_TEXT: Final = 12
 """How many captions and advertisements may stand between a heading and the text under it."""
 _LONGEST_CELL: Final = 600
-_LONGEST_NOTE_NUMBER: Final = 20
 _LEAST_HIDDEN_ARTICLE: Final = 1500
 
 
@@ -142,10 +143,6 @@ _MAYBE_FURNITURE_NAME: Final = _names(
 _CAPTION_NAME: Final = re.compile(
     r"caption|figure-description(?:$|[\s_-])|(?:^|[\s_-])credits?(?:$|[\s_-])", re.IGNORECASE
 )
-_FOOTNOTE_NAME: Final = _names(
-    r"foot-?notes?", r"end-?notes?", "ltx_note", r"fn\d*", "references?", "reflist", "ref-list",
-    "bibliography", "ltx_bibliography",
-)  # fmt: skip
 _KEYWORDS_NAME: Final = re.compile(r"keywords?(?:$|[\s_-])", re.IGNORECASE)
 _POST_NAME: Final = _names(
     "twitter-tweet", "instagram-media", "bluesky-embed", "mastodon-embed", "tiktok-embed"
@@ -281,6 +278,8 @@ class Run:
     text: str
     words: list[str]
     element: HtmlElement
+    written: str = ""
+    """`text`, with the characters in it that hold a :class:`~debate_core.integrations.page_places.Places`."""
     row: HtmlElement | None = None
     linked_away: int = 0
     """How many of its characters are links that leave the page."""
@@ -332,26 +331,8 @@ def _class_and_id(element: HtmlElement) -> str:
     return f"{element.get('class') or ''} {element.get('id') or ''}"
 
 
-def _is_hidden(element: HtmlElement) -> bool:
-    style = (element.get("style") or "").replace(" ", "").lower()
-    return (
-        element.get("hidden") is not None
-        or "display:none" in style
-        or "visibility:hidden" in style
-        or element.get("aria-hidden") == "true"
-    )
-
-
 def _text_length(element: HtmlElement) -> int:
     return sum(len(str(piece)) for piece in element.itertext())
-
-
-def _is_a_note_inside_a_sentence(element: HtmlElement) -> bool:
-    """A footnote's whole text set where its number stands, which a page hides or floats; not the number."""
-    return (
-        _FOOTNOTE_NAME.search(_class_and_id(element)) is not None
-        and _text_length(element) > _LONGEST_NOTE_NUMBER
-    )
 
 
 def _is_block(element: HtmlElement, tag: str) -> bool:
@@ -376,8 +357,9 @@ def _is_data_table(table: HtmlElement) -> bool:
 class _Reader:
     """Walks a page once and collects its runs."""
 
-    def __init__(self, article_length: int, marks: Sequence[Mark]) -> None:
+    def __init__(self, article_length: int, marks: Sequence[Mark], places: Places | None) -> None:
         self._marks = marks
+        self._places = places
         self._shell = max(_LEAST_HIDDEN_ARTICLE, article_length // 2)
         self.runs: list[Run] = []
         self._data_tables: dict[HtmlElement, bool] = {}
@@ -393,13 +375,15 @@ class _Reader:
         self._away = self._within = 0
 
     def _flush(self, row: HtmlElement | None = None) -> None:
-        text = " ".join("".join(self._pieces).split())
+        written = " ".join("".join(self._pieces).split())
+        text = self._places.without(written) if self._places is not None else written
         if (text or self._placed) and self._owner is not None:
             words, marks = words_and_marks("".join(self._compared), self._placed)
             beside = "".join(self._beside_formulas)
             self.runs.append(
                 Run(
                     text=text,
+                    written=written,
                     words=words,
                     marks=marks,
                     is_formula=self._has_formula and _HAS_A_WORD.search(beside) is None,
@@ -440,13 +424,13 @@ class _Reader:
         tag = _tag(element)
         if tag is None or tag in _SKIPPED:
             return
-        if _is_hidden(element) and _text_length(element) < self._shell:
+        if is_hidden(element) and _text_length(element) < self._shell:
             return
         if tag == "a":
             link = (element.get("href") or "").strip()
         formula = formula or is_written_formula(element)
         number = mark_number(element)
-        if tag in _INLINE and _is_a_note_inside_a_sentence(element):
+        if tag in _INLINE and is_a_note_inside_a_sentence(element):
             return
         block = _is_block(element, tag)
         if tag == "br" or (block and row is not None):
@@ -486,9 +470,11 @@ class _Reader:
         return self._data_tables[table]
 
 
-def _runs_of(tree: HtmlElement, article_length: int, marks: Sequence[Mark]) -> list[Run]:
+def _runs_of(
+    tree: HtmlElement, article_length: int, marks: Sequence[Mark], places: Places | None
+) -> list[Run]:
     body = tree.find("body")
-    reader = _Reader(article_length, marks)
+    reader = _Reader(article_length, marks, places)
     reader.walk(body if body is not None else tree)
     position = 0
     for run in reader.runs:
@@ -502,12 +488,15 @@ def _runs_of(tree: HtmlElement, article_length: int, marks: Sequence[Mark]) -> l
 # --------------------------------------------------------------------------------------------
 
 
-def read_page(tree: HtmlElement, kept_text: str, marks: Sequence[Mark] = ()) -> PageReading:
+def read_page(
+    tree: HtmlElement, kept_text: str, marks: Sequence[Mark] = (), places: Places | None = None
+) -> PageReading:
     """`tree`'s runs lined up with `kept_text`, and a judgement of every run it does not hold.
 
     `marks` are :func:`~debate_core.integrations.page_formulas.mark_page`'s, of a tree it has marked.
+    `places` are the ones that stand in `tree` and in `kept_text`, if any do.
     """
-    runs = _runs_of(tree, len(kept_text), marks)
+    runs = _runs_of(tree, len(kept_text), marks, places)
     words = [word for run in runs for word in run.words]
     kept_words = words_of(kept_text)
     aligned = align_words(words, kept_words)
@@ -708,7 +697,7 @@ class _Judge:
         self._called = {
             pattern: _once(_is_called(pattern))
             for pattern in (
-                _FURNITURE_NAME, _MAYBE_FURNITURE_NAME, _CAPTION_NAME, _FOOTNOTE_NAME, _KEYWORDS_NAME,
+                _FURNITURE_NAME, _MAYBE_FURNITURE_NAME, _CAPTION_NAME, FOOTNOTE_NAME, _KEYWORDS_NAME,
                 _POST_NAME, _QUOTE_NAME,
             )
         }  # fmt: skip
@@ -823,7 +812,7 @@ class _Judge:
             or (kind is not TextKind.POST and self._is_called(_FURNITURE_NAME, box))
             or self._is_called(_CAPTION_NAME, box)
             or self._is_called(_KEYWORDS_NAME, (*box, run.element))
-            or self._is_called(_FOOTNOTE_NAME, box)
+            or self._is_called(FOOTNOTE_NAME, box)
             or (not bare and not run.is_formula)
             or _NOTICE.fullmatch(bare) is not None
             or (_opens_like_a_button_or_a_pointer(run) and not _reads_as_sentence(run))
@@ -1233,7 +1222,7 @@ def _unmatched_stretches(reading: PageReading, run: Run, passage: range) -> Iter
 # --------------------------------------------------------------------------------------------
 
 
-def put_back(tree: HtmlElement, paragraphs: Sequence[str]) -> tuple[str, ...]:
+def put_back(tree: HtmlElement, paragraphs: Sequence[str], places: Places | None = None) -> tuple[str, ...]:
     """`paragraphs`, unchanged and in order, with the article's text they lack put back between them.
 
     A run goes in only when it is judged `ARTICLE`, the article's kept prose stands before and after it in
@@ -1241,7 +1230,7 @@ def put_back(tree: HtmlElement, paragraphs: Sequence[str]) -> tuple[str, ...]:
     paragraphs: nothing is put inside a paragraph. Of a box the page holds twice one copy goes in
     (:class:`_Copies`), and nothing goes in beside a paragraph that says the same (:func:`_without_doubles`).
     """
-    reading = read_page(tree, "\n\n".join(paragraphs))
+    reading = read_page(tree, "\n\n".join(paragraphs), places=places)
     paragraph_of = [index for index, text in enumerate(paragraphs) for _ in words_of(text)]
     prose: dict[HtmlElement, list[int]] = {}
     for index in sorted(reading.kept):
@@ -1269,7 +1258,7 @@ def put_back(tree: HtmlElement, paragraphs: Sequence[str]) -> tuple[str, ...]:
             put_in = _without_doubles(
                 after[index], before=text, following=paragraphs[index + 1], holds_kept=reading.holds_kept
             )
-            filled.extend(run.text for run in put_in)
+            filled.extend(run.written for run in put_in)
     return tuple(filled)
 
 

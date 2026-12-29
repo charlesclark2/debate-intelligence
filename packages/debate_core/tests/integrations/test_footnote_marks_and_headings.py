@@ -25,7 +25,18 @@ from .test_html_extractor_set_off_text import CLOSING, OPENING, article_with, pa
 ADDRESS: Final = "https://site.example/levees"
 NOTES: Final = "".join(
     f'<li id="{name}">The act of 1911 set the first of the two rates. <a href="#back-{name}">\u21a9</a></li>'
-    for name in ("fn3", "fn4", "fn157", "_ftn157", "footnote-105", "ref-7", "ref-9", "tfn-a", "fn-star")
+    for name in (
+        "fn3",
+        "fn4",
+        "fn157",
+        "_ftn157",
+        "footnote-105",
+        "ref-7",
+        "ref-9",
+        "tfn-a",
+        "fn-star",
+        "ref-CR17",
+    )
 )
 OTHER_PLACES: Final = '<h2 id="sec3">The rate</h2><img id="fig3" src="/m.png"><a id="page_12"></a>'
 START: Final = "The district may raise the rate by law."
@@ -97,6 +108,15 @@ TAKEN_OUT: Final = {
         f"{START} {REST}",
     ),
     "named by its role": (f'{START}<sup role="doc-noteref">3</sup> {REST}', f"{START} {REST}"),
+    # The way back from its note leads to it, at an address that reads like a note's.
+    "a mark its note leads back to": (
+        f'{START}<sup id="back-fn157"><a href="#fn157">157</a></sup> {REST}',
+        f"{START} {REST}",
+    ),
+    "a numbered reference, as Springer writes its address": (
+        f'{START}<sup><a href="/levees#ref-CR17">17</a></sup> {REST}',
+        f"{START} {REST}",
+    ),
     "a link with the page's own address": (
         f'{START}<sup><a href="/levees#ref-7">7</a></sup> {REST}',
         f"{START} {REST}",
@@ -127,6 +147,10 @@ STAYS: Final = {
         'The older levee held <a href="#ref-7">(Quell 2020)</a> for nine years.',
         "The older levee held (Quell 2020) for nine years.",
     ),
+    "a letter that tells two works of one year apart": (
+        'The older levee held (Quell 2020a,<a href="#ref-7">b</a>) for nine years.',
+        "The older levee held (Quell 2020a,b) for nine years.",
+    ),
     "a figure that is a link, in a class called a reference": (
         'The older levee is in Figure <a class="ltx_ref" href="#fig3">3</a> as it was.',
         "The older levee is in Figure 3 as it was.",
@@ -155,6 +179,10 @@ STAYS: Final = {
     "in brackets with other words": (
         'The older levee held [<a href="#ref-7">7</a>, see also the annex] for years.',
         "The older levee held [7, see also the annex] for years.",
+    ),
+    "in brackets of its own, inside others with other words": (
+        'Quell ([<a href="#ref-7">7</a>], p. 169) says that the older levee held.',
+        "Quell ([7], p. 169) says that the older levee held.",
     ),
     # The page does not show where it goes.
     "a link to a note the page does not have": (
@@ -282,7 +310,7 @@ def test_extract_puts_a_bold_heading_on_its_own_line(headed: str) -> None:
 
 
 def test_extract_puts_a_heading_between_two_sentences_of_one_paragraph_on_its_own_line() -> None:
-    block = f"<div>{REST}<br><br><strong>{HEADING}</strong><br>{SENTENCE}</div>"
+    block = f"<p>{REST}<br><br><strong>{HEADING}</strong><br>{SENTENCE}</p>"
     assert extracted(block) == (*OPENING, REST, HEADING, SENTENCE, *CLOSING)
 
 

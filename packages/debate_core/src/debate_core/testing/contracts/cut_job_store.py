@@ -19,6 +19,7 @@ from typing import Protocol
 
 import pytest
 
+from debate_core.application.budget import CalendarMonth
 from debate_core.application.cite_answers import CiteAnswers, GapAnswer, StatedDate
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import (
@@ -41,9 +42,11 @@ from debate_core.application.cut_jobs.spending import (
 )
 from debate_core.application.ports.cut_jobs import (
     AccountCutRemover,
+    CardsCounted,
     CoachCutSwitch,
     CutCreation,
     CutSpendReader,
+    SpendingCutJobs,
     StudentCutJobs,
 )
 from debate_core.application.tub.identity import Role
@@ -81,7 +84,9 @@ TWO_ANSWERS = CiteAnswers(
 )
 
 
-class SwitchedCutJobStore(CutSpendReader, CoachCutSwitch, AccountCutRemover, StudentCutJobs, Protocol):
+class SwitchedCutJobStore(
+    CutSpendReader, CoachCutSwitch, AccountCutRemover, StudentCutJobs, SpendingCutJobs, Protocol
+):
     """A whole store: the tub's and the worker's part, and what the coach's pages and commands use."""
 
     def jobs_of(
@@ -603,6 +608,69 @@ class CutJobStoreContract:
             assert tally.committed_microusd == RESERVED_MICROUSD + spent
             assert tally.held_microusd == RESERVED_MICROUSD
             assert tally.at_full_price == 1 + int(end.cost.microusd is None)
+
+    # What the coach's page of spending reads (`v1-e42-t29`) -------------------------------------------
+
+    @pytest.mark.parametrize(
+        ("end", "owner_role", "counted"),
+        [
+            (replace(DONE, joins_distant_parts=False), Role.STUDENT, True),
+            (replace(TWO_GAPS, joins_distant_parts=False), Role.STUDENT, True),
+            (replace(DONE, joins_distant_parts=True), Role.STUDENT, False),
+            (replace(DONE, joins_distant_parts=None), Role.STUDENT, False),
+            (replace(DONE, joins_distant_parts=True), Role.COACH, True),
+            (AT_ITS_LIMIT, Role.STUDENT, False),
+        ],
+        ids=["a-card", "a-gap-in-its-cite", "joined", "nobody-measured", "the-coachs-joined", "failed"],
+    )
+    def test_a_cut_job_that_ends_with_a_card_its_owner_can_save_is_counted_once_for_good(
+        self, store: SwitchedCutJobStore, end: CutJobEnd, owner_role: Role, counted: bool
+    ) -> None:
+        job = reserve(store, a_cut_job(owner_role=owner_role))
+        store.claim(JOB_ID, claim_id="first", now=CREATED_AT)
+        assert store.cards_counted() is None
+
+        assert store.finish(job, claim_id="first", end=end)
+        for claim_id in ("first", "second"):
+            assert not store.finish(job, claim_id=claim_id, end=end), "a worker that runs twice"
+        store.take_off_the_list(JOB_ID, at=DONE.at)
+        store.delete_job(JOB_ID)
+
+        assert store.cards_counted() == (CardsCounted(1, DAY) if counted else None)
+
+    def test_the_count_of_cards_starts_on_the_first_ones_day_in_chicago_and_keeps_it(
+        self, store: SwitchedCutJobStore
+    ) -> None:
+        """The first ends as another cut holds its account's place, so without giving that up."""
+        ended = datetime(2027, 1, 13, 5, 30, tzinfo=UTC)
+        first, second = a_cut_job(created_at=ended), a_cut_job(OTHER_JOB_ID, created_at=ended)
+        reserve(store, first)
+        assert store.create(second, caps=ROOMY_CAPS, instead_of=JOB_ID) == CutCreation()
+
+        for job, at in ((first, ended), (second, ended + timedelta(days=2))):
+            store.claim(job.job_id, claim_id="first", now=ended)
+            end = CutJobEnd(at, CutCost(1), joins_distant_parts=False)
+            assert store.finish(job, claim_id="first", end=end)
+
+        assert store.cards_counted() == CardsCounted(2, date(2027, 1, 12))
+
+    def test_the_teams_month_of_cut_jobs_is_the_sum_of_its_days(self, store: SwitchedCutJobStore) -> None:
+        for number, day in enumerate((1, 22, 32)):
+            at = datetime(2026, 12, 1, 18, tzinfo=UTC) + timedelta(days=day - 1)
+            reserve(store, a_cut_job(f"{number:032x}", owner=f"account-{number}", created_at=at))
+        store.claim("0" * 32, claim_id="first", now=datetime(2026, 12, 1, 18, tzinfo=UTC))
+        assert store.finish(
+            a_cut_job("0" * 32, owner="account-0", created_at=datetime(2026, 12, 1, 18, tzinfo=UTC)),
+            claim_id="first",
+            end=DONE,
+        )
+
+        month = store.team_month(CalendarMonth(2026, 12))
+
+        days = [store.team_day(date(2026, 12, day))[0].committed_microusd for day in (1, 22)]
+        assert days == [123_456, RESERVED_MICROUSD]
+        assert (month.cuts, month.committed_microusd) == (2, sum(days))
+        assert store.team_month(CalendarMonth(2026, 11)) == Tally()
 
     def test_a_cut_job_counts_against_chicagos_day_and_month(self, store: SwitchedCutJobStore) -> None:
         new_year = datetime(2027, 1, 1, 6, tzinfo=UTC)

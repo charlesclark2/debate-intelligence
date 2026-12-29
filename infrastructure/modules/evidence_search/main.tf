@@ -63,6 +63,10 @@ locals {
   repository_images_kept       = 5
   lambda_web_adapter_port      = 8080
   lambda_web_adapter_readiness = "/healthz"
+
+  # The one thing prod reads of dev (v1-e42-t29, ADR-0013's note of 2026-12-29): dev's month, for prod's
+  # page of spending. Null everywhere else, so dev is granted and told nothing of prod.
+  dev_cut_table_arn = var.environment == "prod" ? replace(var.cut_worker.job_table_arn, "-prod-", "-dev-") : null
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -193,7 +197,7 @@ locals {
 
   function_role_policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         # No GetObjectVersion and no write.
         Sid      = "ReadThePilotIndexLandscapeBundlesCurrentRawEvidenceAndTheSuppressionList"
@@ -282,7 +286,22 @@ locals {
       },
       # No delete of a job or its files (v1-e42-t23): a student's removal is an update of the record, and
       # what is kept is erased by its 90 days, or by the coach's `tub users remove` as TubAccounts.
-    ]
+      ], local.dev_cut_table_arn == null ? [] : [
+      {
+        # In prod alone (v1-e42-t29). A policy can limit the partition and not the sort key, so this
+        # reaches every item of the partition: dev's months, and dev's days, which name accounts by an
+        # opaque id. The app asks for the month's item and no other, which its own tests hold it to.
+        Sid      = "ReadDevsTeamTotalsOnly"
+        Effect   = "Allow"
+        Action   = "dynamodb:GetItem"
+        Resource = local.dev_cut_table_arn
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["SPEND#TEAM"] }
+          # Without a key in the request the line above would be true of nothing.
+          Null = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+    ])
   })
 }
 
@@ -351,6 +370,7 @@ resource "aws_lambda_function" "pilot" {
   # that offers none plans the same function as before it existed.
   # The three TUB_CUT_ names (v1-e42-t09) let the app serve web cutting; without all three it answers
   # every cut page "not found". They open nothing: the coach's switch and the card-cutting group do.
+  # TUB_CUT_DEV_TABLE (v1-e42-t29) is set in prod alone, beside the role's one read of dev.
   environment {
     variables = merge({
       TUB_ENVIRONMENT              = var.environment
@@ -369,7 +389,9 @@ resource "aws_lambda_function" "pilot" {
       AWS_LWA_READINESS_CHECK_PATH = local.lambda_web_adapter_readiness
       }, length(var.earlier_seasons) > 0 ? {
       TUB_EARLIER_SEASONS = join(",", var.earlier_seasons)
-    } : {})
+      } : {}, local.dev_cut_table_arn == null ? {} : {
+      TUB_CUT_DEV_TABLE = split(":table/", local.dev_cut_table_arn)[1]
+    })
   }
 
   lifecycle {

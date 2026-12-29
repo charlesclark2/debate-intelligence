@@ -74,10 +74,11 @@ def test_no_block_deploys_or_updates_the_tubs_own_function() -> None:
 def test_no_block_applies_without_a_plan_somebody_has_read() -> None:
     applies = [block for block in blocks() if re.search(r"terraform\b.* apply\b", block)]
 
-    assert len(applies) == 6
+    assert len(applies) == 7
     for block in applies:
         assert re.search(
-            r"apply -input=false (cut-worker(-function)?|cutting-access|ninety-days)\.tfplan", block
+            r"apply -input=false (cut-worker(-function)?|cutting-access|ninety-days|read-of-dev)\.tfplan",
+            block,
         )
         assert " plan -" not in block
 
@@ -137,17 +138,20 @@ class Pasted:
         return completed.stdout + completed.stderr
 
 
+DEFINES_AN_APPLY = ("cutting_access_apply() (", "ninety_days_apply() (", "read_of_dev_apply() (")
+
+
 def changing_blocks() -> list[str]:
     """The blocks that apply, or point the function at another image, without the deploy script's refusal.
 
-    The two that only define a function are tested by running it: `cutting_access_apply` in
-    `tests/docs/test_cutting_access_runbook.py`, and `ninety_days_apply` below.
+    The three that only define a function are tested by running it: `cutting_access_apply` in
+    `tests/docs/test_cutting_access_runbook.py`, and `ninety_days_apply` and `read_of_dev_apply` below.
     """
     return [
         block
         for block in blocks()
         if re.search(r"terraform\b.* apply\b|update-function-code", block)
-        and not block.startswith(("cutting_access_apply() (", "ninety_days_apply() ("))
+        and not block.startswith(DEFINES_AN_APPLY)
     ]
 
 
@@ -284,7 +288,7 @@ THE_FUNCTIONS_ROLE = "module.evidence_search.aws_iam_role_policy.function"
 THE_FILES_EXPIRY = "module.tub_cut.aws_s3_bucket_lifecycle_configuration.results"
 PLANS = r"""
 directory="${1#-chdir=}"
-[ "$2" = plan ] && echo secret > "$directory/ninety-days.tfplan" && echo 'Plan: some changes.'
+[ "$2" = plan ] && echo secret > "$directory/${5#-out=}" && echo 'Plan: some changes.'
 [ "$2" = "${FAILS:-}" ] && exit 1
 [ "$2" = show ] && cat plan.json
 exit 0
@@ -395,6 +399,75 @@ def test_the_ninety_days_blocks_stop_on_a_wednesday(keeping: Pasted, step: str) 
     said = keeping.run(f"{function(f'ninety_days_{step}')}\nninety_days_{step}", weekday=WEDNESDAY)
 
     assert ("STOP: it is Wednesday" in said, keeping.calls) == (True, [])
+
+
+# Prod's read of dev's month (`v1-e42-t29`, ac6) ----------------------------------------------------
+
+THE_FUNCTIONS_SETTINGS = "module.evidence_search.aws_lambda_function.pilot"
+THE_READ_OF_DEV = {THE_FUNCTIONS_ROLE: "policy", THE_FUNCTIONS_SETTINGS: "environment"}
+
+
+@pytest.fixture
+def main_checkout(keeping: Pasted) -> Pasted:
+    """The same checkout on `main`, with prod's settings and the plan prod expects."""
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=keeping.checkout, check=True)
+    shutil.copy(keeping.tfvars("dev"), keeping.tfvars("prod"))
+    will_change(keeping, THE_READ_OF_DEV)
+    return keeping
+
+
+def run_read_of_dev(pasted: Pasted, step: str, **settings: str) -> tuple[str, bool]:
+    """What one of the two functions says, and whether a saved plan is left."""
+    name = f"read_of_dev_{step}"
+    said = pasted.run(f"{function(name)}\n{name}".replace("/tmp/", f"{pasted.checkout}/"), **settings)
+    return said, (pasted.checkout / "infrastructure/envs/prod/read-of-dev.tfplan").exists()
+
+
+def test_the_read_of_dev_is_planned_and_applied_once_in_prod(main_checkout: Pasted) -> None:
+    said, saved = run_read_of_dev(main_checkout, "plan")
+    assert ("OK: the two changes expected and no other." in said, saved) == (True, True), said
+
+    said, saved = run_read_of_dev(main_checkout, "apply")
+    assert ("OK: applied." in said, saved) == (True, False), said
+    assert main_checkout.calls == [
+        ["terraform", "-chdir=infrastructure/envs/prod", "apply", "-input=false", "read-of-dev.tfplan"]
+    ]
+    assert "STOP: there is no saved plan" in run_read_of_dev(main_checkout, "apply")[0]
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [THE_READ_OF_DEV | {"module.tub_cut.x": "policy"}, {THE_FUNCTIONS_ROLE: "policy"}],
+    ids=["one-too-many", "one-missing"],
+)
+def test_any_other_plan_for_the_read_of_dev_is_not_kept(
+    main_checkout: Pasted, attributes: dict[str, str]
+) -> None:
+    will_change(main_checkout, attributes)
+
+    said, saved = run_read_of_dev(main_checkout, "plan")
+
+    assert ("STOP: this is not the plan expected" in said, "OK:" in said, saved) == (True, False, False)
+
+
+@pytest.mark.parametrize("step", ["plan", "apply"])
+def test_the_read_of_dev_reaches_no_terraform_when_it_should_not(main_checkout: Pasted, step: str) -> None:
+    (main_checkout.checkout / "infrastructure/envs/prod/read-of-dev.tfplan").touch()
+
+    assert "STOP: it is Wednesday" in run_read_of_dev(main_checkout, step, weekday=WEDNESDAY)[0]
+    assert main_checkout.calls == []
+    assert "Terraform override" in run_read_of_dev(main_checkout, step, TF_VAR_environment="dev")[0]
+    assert main_checkout.calls == []
+    subprocess.run(["git", "checkout", "-q", "-b", "dev"], cwd=main_checkout.checkout, check=True)
+    assert "from a main worktree" in run_read_of_dev(main_checkout, step)[0]
+    assert main_checkout.calls == []
+
+
+def test_a_main_without_the_read_of_dev_is_refused_before_a_plan(main_checkout: Pasted) -> None:
+    (main_checkout.checkout / THE_TUBS_ROLE).write_text('sid = "ReadCutJobs"', encoding="utf-8")
+
+    assert "STOP: this checkout does not hold v1-e42-t29" in run_read_of_dev(main_checkout, "plan")[0]
+    assert main_checkout.calls == []
 
 
 @pytest.mark.parametrize(

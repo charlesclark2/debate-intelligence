@@ -1072,5 +1072,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t35-the-coach-reads-messages-written-for-the-coach
+    - id: t36
+      kind: Task
+      name: 'The cut form offers only the topics in season'
+      description: >-
+        A debater chooses among the topics being debated now, or about to be, and a topic that
+        is over leaves the form by its date.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t36-the-cut-form-offers-the-topics-in-season.yaml
+        goalRef: v1-e42-t36-the-cut-form-offers-the-topics-in-season
+      dependsOn:
+      - t02
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t36-the-cut-form-offers-the-topics-in-season reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t36-the-cut-form-offers-the-topics-in-season
 status:
   phase: Pending

@@ -35,6 +35,7 @@ from .test_cut_job_routes import SENTENCE, OpenCutting, as_answered
 
 LIST: Final = "/coach/cuts"
 DEBATERS: Final = "/coach/debaters"
+SPENDING: Final = "/coach/spending"
 JOINED: Final = "Joined card: the student can't copy or download it."
 REMOVED: Final = "Removed from the student's list."
 HOSTILE: Final = "<script>alert(1)</script> is a sentence"
@@ -91,7 +92,16 @@ def remove(cutting: OpenCutting, job_id: str, username: str = "debater.one") -> 
 
 @pytest.mark.parametrize(
     "path",
-    ["/coach", LIST, f"{LIST}/<job>", f"{LIST}/<job>/", f"{LIST}/<job>/copy", f"{DEBATERS}/<own>", DEBATERS],
+    [
+        "/coach",
+        LIST,
+        f"{LIST}/<job>",
+        f"{LIST}/<job>/",
+        f"{LIST}/<job>/copy",
+        f"{DEBATERS}/<own>",
+        DEBATERS,
+        SPENDING,
+    ],
 )
 def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_own_cut(
     cutting: OpenCutting, path: str
@@ -112,7 +122,7 @@ def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_ow
 def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCutting) -> None:
     routes = RouteAccess()
     one, ones = f"{LIST}/{{job_id}}", f"{DEBATERS}/{{account}}"
-    for path in ("/coach", LIST, one, ones, "/coach/anything"):
+    for path in ("/coach", LIST, one, ones, SPENDING, "/coach/anything"):
         assert routes.access_of(path) is Access.COACH
         with pytest.raises(ValueError, match="cannot be"):
             routes.register(path, Access.SIGNED_IN)
@@ -123,7 +133,7 @@ def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCut
 
     served = [route for route in cutting.world.app.routes if isinstance(route, APIRoute)]
     methods = {route.path: route.methods for route in served if route.path.startswith("/coach")}
-    assert methods == dict.fromkeys(("/coach", LIST, one, ones), {"GET"}), "read only"
+    assert methods == dict.fromkeys(("/coach", LIST, one, ones, SPENDING), {"GET"}), "read only"
 
 
 def test_while_cutting_is_closed_the_coach_finds_no_page_of_cuts_and_no_link_to_one(auth_world: Any) -> None:
@@ -131,10 +141,10 @@ def test_while_cutting_is_closed_the_coach_finds_no_page_of_cuts_and_no_link_to_
     auth_world.use_session(auth_world.session_for("the.coach"))
 
     unknown = as_answered(auth_world.browser.get("/no-such-page"))
-    for path in (LIST, f"{LIST}/{'0' * 32}", f"{DEBATERS}/anyone"):
+    for path in (LIST, f"{LIST}/{'0' * 32}", f"{DEBATERS}/anyone", SPENDING):
         assert as_answered(auth_world.browser.get(path)) == unknown
     landing = auth_world.browser.get("/coach").text
-    assert LIST not in landing and "<h2" not in landing
+    assert LIST not in landing and SPENDING not in landing and "<h2" not in landing
 
 
 # ------------------------------------------------------------------------------------------------
@@ -148,6 +158,7 @@ def test_the_coach_goes_from_the_landing_page_to_a_debater_to_a_cut_and_back_up(
     down = {"/coach": LIST, LIST: theirs, theirs: f"{LIST}/{job_id}"}
     up = {
         LIST: ("/coach", "Back to Coach"),
+        SPENDING: ("/coach", "Back to Coach"),
         theirs: (LIST, "Back to What debaters cut"),
         f"{LIST}/{job_id}": (theirs, "Back to this debater's cuts"),
     }
@@ -161,9 +172,13 @@ def test_the_coach_goes_from_the_landing_page_to_a_debater_to_a_cut_and_back_up(
         assert '<a href="/coach" aria-current="page">Coach</a>' in cutting.world.browser.get(path).text
 
     landing = main_of(cutting, "/coach")
-    assert landing.count("<h2") == landing.count("<section") == 1, "no place for a section still to come"
+    assert landing.count("<h2") == landing.count("<section") == 2, "no place for a section still to come"
+    assert f'href="{SPENDING}"' in landing
     assert "What debaters cut See each debater's cuts from the last 90 days, and what they cost." in words(
         landing
+    )
+    assert words(landing).endswith(
+        "Spending and cards What web cuts cost this month, what is left, and how many cards the team has cut."
     )
 
 
@@ -433,5 +448,6 @@ def test_the_whole_teams_ninety_days_and_a_debaters_longest_page_keep_the_page_b
     assert len(rows(debaters)) == 1 + 15 and theirs.count("<li ") == CUTS_ON_A_PAGE
     state = cutting.world.app.state.pilot
     served = sum(len(one.content) for one in (state.app_script, state.app_stylesheet, state.cut_stylesheet))
-    for path in (LIST, f"{DEBATERS}/subject-1"):
+    assert len(rows(main_of(cutting, SPENDING))) == 1 + 15
+    for path in (LIST, f"{DEBATERS}/subject-1", SPENDING):
         assert len(cutting.world.browser.get(path).content) + served < 150 * 1024

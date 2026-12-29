@@ -276,7 +276,8 @@ def test_a_byline_in_capitals_or_a_crowd_of_authors_does_not_stall_a_cite(tmp_pa
     letters = "abcdefghijklmno"
     crowd = [f"Ana{a}{b}{c} Zed{a}{b}{c}" for a in letters for b in letters for c in letters]
     capitals = "<p>MARA QUELL STAFF WRITER FOR THE HARBOR NEWS TODAY AND ALL WEEK LONG</p>"
-    with within(5):
+    # A push to dev measures coverage, which takes this past 5 seconds; a real stall runs for minutes.
+    with within(20):
         cite(tmp_path, None, article(capitals))
         cite(tmp_path, None, article(authors=crowd))
         cite(tmp_path, None, article(f'<p class="byline">{"Mara Quell and " * 2000}</p>'))

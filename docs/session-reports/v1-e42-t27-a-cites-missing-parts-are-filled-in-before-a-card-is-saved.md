@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved` |
-| Session status | PARTIAL (built; `ac10` waits for the coach to look at the made-up pages) |
+| Session status | COMPLETE |
 
 ## Summary
 
@@ -15,7 +15,8 @@ for each missing part. The page, Copy card and the Word file then hold one and t
 hand. The answers are kept on the cut's own record. The policy is version 1.32. A card with no gap keeps its page, copy and file by a
 character. Only the tub changes: there is no new permission, no larger image and no worker change.
 
-**The Goal stays InProgress.** `ac10` is the coach's look at the made-up pages before the merge, which no session can close.
+**The Goal is Succeeded.** The coach looked at the made-up pages and both Word files on 2026-12-28 and said that everything looks good
+(`ac10`). That was not an answer on the words proposed [below](#words-for-the-coach-to-settle), which are still open.
 
 **Look first at:**
 
@@ -48,7 +49,7 @@ debate_api.
 | ac7 | PASS | `test_only_who_asked_for_a_cut_may_fill_in_its_cite` (another student, a coach on a student's cut), `test_a_joined_cuts_cite_is_finished_by_a_coach_and_by_no_student`, `test_deleting_a_cut_job_erases_what_was_typed_for_its_cite` |
 | ac8 | PASS | The page test reads the coach's list and page before and after. The coach's own cuts are cases of the joined test and the service test |
 | ac9 | PASS | [Documents](#lines-taken-out) below. All are in this branch |
-| ac10 | NOT RUN | Operator: the coach looks at the page and the two Word files named in the summary, before the merge |
+| ac10 | PASS | The coach looked at the page and the two Word files named in the summary, before the merge, and told the session on 2026-12-28: "Everything including the word files looks good for this." |
 | Node: `pytest packages/debate_core/tests packages/debate_api/tests -k cut` | PASS | 1,225 and 454 passed |
 
 **Failing first.** Against a skeleton that refuses nothing and keeps nothing: 76 failed, 1,133 passed in 15.8 s. Then 19 rules were broken
@@ -171,11 +172,7 @@ either was changed.
 
 ## Operator follow-ups
 
-Before the merge, the coach opens the page and the two Word files (`ac10`):
-
-```bash
-open ~/.debate-intelligence/t27-finish-the-cite-coach-page
-```
+None.
 
 ## Follow-up work
 

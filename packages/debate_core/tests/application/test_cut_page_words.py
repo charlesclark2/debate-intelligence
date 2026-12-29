@@ -272,7 +272,12 @@ def test_the_cut_page_says_what_is_wrong_with_each_part_of_a_cite_in_the_coachs_
         ("published_at", AnswerProblem.BOTH): (
             "You typed a date and also said that the article gives none. Choose one."
         ),
-        ("title", AnswerProblem.NOT_USABLE): "Reload the page and try again.",
+        **{
+            (part, AnswerProblem.NOT_USABLE): (
+                "That is too long, or has a character this site can't use. Type it again."
+            )
+            for part in ("authors", "title", "publication")
+        },
     }
 
     assert {asked: answer_problem_words(*asked) for asked in said} == said

@@ -146,9 +146,16 @@ None. The one recording, `ld-009`, was made on 2026-12-29. Its answer stays outs
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, complete. All six criteria hold.
+
+* **What I read:** the cover sheet, the first page's DOI and dates, the file's properties, the comparison with Crossref, and the changes in the PDF reader and the cite service. A field is verified only when the reference and another line of the cover say the same. A page's DOI counts only when it is the only one there and Crossref's title and an author's surname are the page's own. A day a file was made reaches no cite.
+* **Tests:** joined with dev at f7016e6, 4,074 related tests passed, none failed, and 2 failed as expected. I planted twelve faults and all twelve were caught. I also read ten made-up first pages of my own: a chapter in an edited book, an adviser under the author, "et al.", a posting year, a book review, a suggested citation on a report, a series, a year that Crossref gives otherwise, and two more. None verified a value that its page contradicts.
+* **What I did not check:** the 20 newly verified fields on the stored PDFs. Those rest on the session's own reading. The rest of the suite is left to the pull request's CI, which must be green before the merge.
+* **The test in `debate_workers`**, outside the packages, is accepted: condition 7 needs both composition roots.
+
+**Answers.** 1. No: one statement verifies nothing, and it is one PDF of 38. 2. Yes, a small P3 task: a cover's title that is longer than the paper's own title on the next page is shown and not verified. It need not hold this merge, because the cover does print those words. 3. Yes, once, after the merge: four free lookups that send only the DOIs. 4. Recommended yes, but the key is the coach's: it changes only when the coach says so, in a PM batch.

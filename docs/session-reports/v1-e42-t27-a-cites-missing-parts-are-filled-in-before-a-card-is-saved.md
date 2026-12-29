@@ -185,9 +185,26 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete.
+
+**What I checked.** I read the code, the pages' words and the documents against the spec's thirteen parts.
+
+- **The gate.** Copy and download pass one check: the joined card's rule, then the cite's. Both refuse before the card is opened, and neither refusal writes an audit record.
+- **The save.** It is one conditional write of one attribute. It needs the owner, a finished card, exactly those gaps, and a cut still on the list.
+- **The Word file.** Only the text of the cite's two runs changes, and it is escaped. A file of any other shape is refused before the audit record.
+- **Item 7 of the policy** has the spec's sentences from (12), word for word.
+- **Tests.** 4,628 related tests pass on the branch joined with dev at d1a148bb. I planted three faults (a download with a gap still open, a student filling in a joined card, a file that keeps its marks), and the tests caught each. The pull request's CI covers the rest and must be green before the merge.
+
+**Rulings.**
+
+1. **The form needs the site's script:** accepted. Every form here does, and the session's token matters more than a form without a script.
+2. **The new address, `POST /cut/{job_id}/cite`:** accepted. "No route changes" meant the AI model's routes.
+3. **The words that had no approval:** the coach approved all three on 2026-12-28. The third is built. The first two are a small follow-up after the merge: "Card ready" in the list when every answer is that the article gives none; "That is too long, or has a character this site can't use. Type it again." under a field; and "The cite could not be saved right now. Try again in a minute." when a save fails.
+4. **The policy's Personal data and Retention rows** name what the student typed in the next policy version: "the parts of the cite the student typed in", after "the card". The coach approved it on 2026-12-28. Item 7 already covers it.
+
+**For the deploy.** Never roll the tub back alone while cutting is on, as the runbook says.

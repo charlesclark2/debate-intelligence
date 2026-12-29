@@ -65,7 +65,7 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 115 | 95 | 428 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 91 | 62 | 445 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 91 | 64 | 445 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 102 | 67 | 206 |
@@ -655,7 +655,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [No golden card's cite carries a cutter's mark, and the importer knows the forms it missed](plan_specs/v1/e09-v1-quality-pilot/t66-no-golden-cite-carries-a-cutters-mark.yaml) `v1-e09-t66-no-golden-cite-carries-a-cutters-mark` | Succeeded | 1 | 1.0 |
 | [Prod's baseline and event floors move to version 3 of the golden set](plan_specs/v1/e09-v1-quality-pilot/t67-prods-baseline-on-golden-set-version-3.yaml) `v1-e09-t67-prods-baseline-on-golden-set-version-3` | Succeeded | 2 | 2.0 |
 | [Prod asks again about a card that comes back with every word underlined](plan_specs/v1/e09-v1-quality-pilot/t68-prod-asks-again-about-a-card-with-every-word-underlined.yaml) `v1-e09-t68-prod-asks-again-about-a-card-with-every-word-underlined` | Succeeded | 2 | 3.0 |
-| [The golden importer shows every gap in a card, and refuses one that leaves out the article's own text](plan_specs/v1/e09-v1-quality-pilot/t69-a-golden-cards-gaps-are-seen-before-it-is-a-case.yaml) `v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case` | Pending | 1 | 4.0 |
+| [The golden importer shows every gap in a card, and refuses one that leaves out the article's own text](plan_specs/v1/e09-v1-quality-pilot/t69-a-golden-cards-gaps-are-seen-before-it-is-a-case.yaml) `v1-e09-t69-a-golden-cards-gaps-are-seen-before-it-is-a-case` | Succeeded | 1 | 4.0 |
 | [A page with no article text is refused before a model is asked, and an answer that does not support the need is no card](plan_specs/v1/e09-v1-quality-pilot/t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked.yaml) `v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked` | InProgress | 2 | 6.0 |
 | [A name from a menu, a list or a credit elsewhere on the page is never the cite's verified author](plan_specs/v1/e09-v1-quality-pilot/t71-a-name-from-elsewhere-on-the-page-is-not-its-author.yaml) `v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author` | Succeeded | 1 | 5.0 |
 | [A cite reads the publication, title, authors and date a source states about itself, in encyclopedias and in PDFs](plan_specs/v1/e09-v1-quality-pilot/t72-a-cite-reads-what-the-source-says-about-itself.yaml) `v1-e09-t72-a-cite-reads-what-the-source-says-about-itself` | Succeeded | 3 | 8.0 |
@@ -663,7 +663,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [A command's terminal shows only its own lines, and a library's warnings go to a log](plan_specs/v1/e09-v1-quality-pilot/t74-a-commands-terminal-shows-only-its-own-lines.yaml) `v1-e09-t74-a-commands-terminal-shows-only-its-own-lines` | Pending | 1 | 3.0 |
 | [A formula or a raised number on a web page is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid.yaml) `v1-e09-t75-a-formula-or-raised-number-is-never-lost-or-changed-unsaid` | Succeeded | 1 | 6.0 |
 | [A card's tag never starts with an author's name and never holds an example](plan_specs/v1/e09-v1-quality-pilot/t76-a-tag-starts-with-its-claim-and-holds-no-example.yaml) `v1-e09-t76-a-tag-starts-with-its-claim-and-holds-no-example` | Pending | 2 | 4.0 |
-| [A power or a formula in a PDF is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid.yaml) `v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid` | Pending | 1 | 5.0 |
+| [A power or a formula in a PDF is never lost or changed without a word](plan_specs/v1/e09-v1-quality-pilot/t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid.yaml) `v1-e09-t77-a-power-or-formula-in-a-pdf-is-never-changed-unsaid` | Succeeded | 1 | 5.0 |
 | [The next candidate for students' cuts passes the promotion gate, under a rule of its own](plan_specs/v1/e09-v1-quality-pilot/t78-the-next-candidate-passes-for-students.yaml) `v1-e09-t78-the-next-candidate-passes-for-students` | Pending | 3 | 6.0 |
 | [When a journal's page declares its article's PDF, the tool reads that PDF and takes the cite from the page](plan_specs/v1/e09-v1-quality-pilot/t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page.yaml) `v1-e09-t79-a-journal-pages-own-pdf-is-read-and-cited-from-the-page` | Pending | 3 | 6.0 |
 | [An interview's author is whoever speaks the words read aloud, and is never called verified](plan_specs/v1/e09-v1-quality-pilot/t80-an-interviews-author-is-whoever-is-speaking.yaml) `v1-e09-t80-an-interviews-author-is-whoever-is-speaking` | Pending | 1 | 6.0 |

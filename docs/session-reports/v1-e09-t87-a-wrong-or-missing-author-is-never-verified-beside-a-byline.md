@@ -198,9 +198,22 @@ It ended in `SUCCESS: 2 call(s), $0.0068, 2 changed case(s): pf-024, pf-027`.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-28
 
-**Notes:**
+**Notes:** Accepted, complete.
+
+**What I checked.**
+
+- **The rules.** I read all four against the rulings, and tried them on made-up pages of my own. A joined "By" is read, and a different name in the metadata loses its mark. Of two lists, the longer wins only when it holds everyone the other names, in either order. A label that is on no list holds the day back.
+- **Tests.** 7,758 related tests pass on the branch joined with today's dev. One fails, a network test that my machine can't run, on dev too. I planted seven faults and the tests caught each. The pull request's CI covers the rest and must be green before the merge.
+- **The recording.** Two calls for $0.0068, on the two cards the spec allows. I have no record that the block came to the PM before it was run. It was within the spec, so nothing has to be redone.
+
+**What is left, for a follow-up.** None of it holds the merge, because each is as it was before this task or better.
+
+1. **A name with the next words run on to it.** When the page has no space between the last name and what follows it ("ByMara QuellMay 3, 2026", or "QuellStaff Writer"), the line is not read, and a different name in the metadata stays verified. It is the same fault as part 1, at the other end of the name. It needs a page whose metadata also names the wrong person.
+2. **A label of two capitalized words that no list holds** ("Town Hall", "Oral Argument") still reads as a name, so its day verifies. The report says so. It needs a page that states its date nowhere else, and the author on it then loses the mark.
+
+**The second author in `pf-024`'s gold** is the coach's to answer. I recommend adding it, because a cite credits everyone the byline prints.

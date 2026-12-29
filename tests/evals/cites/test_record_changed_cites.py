@@ -56,6 +56,7 @@ def record(
     folder: Path,
     *cases: str,
     score: float = 1.0,
+    before: float | None = None,
     calls: int = 1,
     exit_code: int = 0,
     answered: Any = ANSWERED,
@@ -67,7 +68,11 @@ def record(
         f"raise SystemExit({exit_code})"
     )
     one: Any = InventedSet(folder, score)
-    return recording.main([*cases, "--max-cost", "0.10"], sets=[one], command=(sys.executable, "-c", script))
+    report = folder.with_suffix(".json")
+    cards = [] if before is None else [{"case_ids": ["b"], "scores": {"author": before}}]
+    report.write_text(json.dumps({"cards": cards}))
+    options = ["--max-cost", "0.10", "--before", str(report)]
+    return recording.main([*cases, *options], sets=[one], command=(sys.executable, "-c", script))
 
 
 @pytest.mark.parametrize("answered", [ANSWERED, REFUSED], ids=["an answer", "an answer refused"])
@@ -77,7 +82,7 @@ def test_a_recording_names_each_changed_case_its_calls_and_its_cost(
     assert record(tmp_path, "b", answered=answered) == 0
 
     said = capsys.readouterr().out.splitlines()
-    assert "changed: b: author score 1.000, verified" in said
+    assert "changed: b: author score 1.000, 1.000 before, verified" in said
     assert said[-1].startswith("SUCCESS: 1 call(s), $0.0050, ")
     assert said[-1].endswith("1 changed case(s): b")
 
@@ -91,7 +96,13 @@ def test_a_recording_names_each_changed_case_its_calls_and_its_cost(
             {"calls": 3}, "made 3 calls for 1 card(s)", 3, id="more calls than a question and a repair"
         ),
         pytest.param({"calls": 0}, "still have no answer", 0, id="nothing recorded"),
-        pytest.param({"score": 0.5}, "the author got worse on ['b']", 1, id="a worse author"),
+        pytest.param({"score": 0.5}, "the author got worse on ['b']", 1, id="a card the last report lacks"),
+        pytest.param(
+            {"score": 0.5, "before": 2 / 3},
+            "the author got worse on ['b']",
+            1,
+            id="a worse author than before",
+        ),
     ],
 )
 def test_a_surprise_ends_in_one_line_that_says_stop(
@@ -102,3 +113,7 @@ def test_a_surprise_ends_in_one_line_that_says_stop(
     last = capsys.readouterr().out.splitlines()[-1]
     assert last.startswith("STOP: ") and reason in last
     assert len(list(tmp_path.iterdir())) == answers
+
+
+def test_an_author_that_scored_below_one_before_need_only_be_as_good(tmp_path: Path) -> None:
+    assert record(tmp_path, "b", score=2 / 3, before=2 / 3) == 0

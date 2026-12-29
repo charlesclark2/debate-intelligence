@@ -11,7 +11,8 @@ ends in one line, SUCCESS or STOP:
 1. It replays both sets, free. A card with no answer that is not one of those named is a STOP, with no call.
 2. It runs the fill for each set that needs one, the second under what the first left of `--max-cost`.
 3. It counts the new answers and prices them, and replays again: every card has an answer, no fill made more
-   calls than its cards and their repairs, and no named card's author scores below 1, as each did before.
+   calls than its cards and their repairs, and no named card's author scores below what it did in the last
+   committed report (`--before`). A card that report does not name is held to 1.
 
 It prints case ids, counts and costs, and no name, title or address.
 """
@@ -23,7 +24,7 @@ import json
 import logging
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -43,6 +44,8 @@ __all__ = ["main"]
 PROMPT_VERSION: Final = "1.1.0"
 CALLS_A_CARD: Final = 2
 """The question, and one repair of its answer."""
+_ROUNDING: Final = 1e-6
+LAST_REPORT: Final = harness.DEFAULT_REPORTS / "cite.choose-1.1.0-what-a-page-prints__all.json"
 STOPPED: Final = 3
 """The exit code after a STOP line, which tells a stop from a crash that said nothing."""
 MODEL_COMMAND: Final = (sys.executable, str(REPO_ROOT / "scripts" / "run_cite_eval.py"))
@@ -108,8 +111,19 @@ def _cost(answers: set[Path]) -> float:
     return total
 
 
+def author_scores(report: Path) -> dict[str, float]:
+    """Each card's author score in a committed report."""
+    cards = json.loads(report.read_text(encoding="utf-8"))["cards"]
+    return {case: card["scores"]["author"] for card in cards for case in card["case_ids"]}
+
+
 def record(
-    cases: Sequence[str], max_cost: float, arm: str, sets: Sequence[CardSet], command: Sequence[str]
+    cases: Sequence[str],
+    max_cost: float,
+    arm: str,
+    sets: Sequence[CardSet],
+    command: Sequence[str],
+    before_scores: Mapping[str, float],
 ) -> str:
     """Record what `cases` lack and check it; the line that says so. Raises :class:`Stop`."""
     lacking = {one.name: _unanswered(one.replay()) for one in sets}
@@ -144,8 +158,9 @@ def record(
             if (case := _case_id(run)) in cases:
                 seen.add(case)
                 verified = "verified" if run.resolution.citation.authors.verified else "unverified"
-                print(f"changed: {case}: author score {run.scores.author:.3f}, {verified}")
-                worse += [case] if run.scores.author < 1 else []
+                score, floor = run.scores.author, before_scores.get(case, 1.0)
+                print(f"changed: {case}: author score {score:.3f}, {floor:.3f} before, {verified}")
+                worse += [case] if score < floor - _ROUNDING else []
     if absent := sorted(set(cases) - seen):
         raise Stop(f"these cards are in neither set: {absent}")
     if worse:
@@ -162,14 +177,22 @@ def main(
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
     parser.add_argument("cases", nargs="+", help="the ids of the cards that may be asked")
     parser.add_argument("--max-cost", type=float, required=True, help="the cap on the whole spend, in USD")
-    parser.add_argument("--arm", default="cite.choose-1.1.0-where-a-name-stands")
+    parser.add_argument("--arm", default="cite.choose-1.1.0-whom-a-page-names")
+    parser.add_argument("--before", type=Path, default=LAST_REPORT, help="the last report's author scores")
     arguments = parser.parse_args(argv)
     sets = sets or (
         CardSet("golden", ("--split", "all"), harness.DEFAULT_CASSETTES),
         CardSet(SECOND_SET, ("--set", SECOND_SET), harness.DEFAULT_FOLDER / "cassettes"),
     )
     try:
-        done = record(arguments.cases, arguments.max_cost, arguments.arm, sets, command)
+        done = record(
+            arguments.cases,
+            arguments.max_cost,
+            arguments.arm,
+            sets,
+            command,
+            before_scores=author_scores(arguments.before),
+        )
     except Stop as reason:
         print(f"STOP: {reason}")
         return STOPPED

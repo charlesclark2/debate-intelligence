@@ -1,5 +1,5 @@
 """Who a cite credits when its page's own statements disagree, or name nobody (v1-e09-t59, v1-e09-t64,
-v1-e09-t72).
+v1-e09-t72, v1-e09-t87).
 
 Rules on top of the precedence :mod:`~debate_core.application.citation_service` takes each field by, ruled on
 by the PM on 2026-12-26, 2026-12-27 and 2026-12-28. The last one never verifies an author.

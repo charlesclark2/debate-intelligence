@@ -197,6 +197,10 @@ def test_a_line_that_may_say_by_credits_nobody_and_no_other_name_verifies(said: 
     assert credited(page(under, text=text, head=tag("author", "Mara Quell"))) == (QUELL, VERIFIED)
 
 
+def test_a_mark_whose_name_may_hold_by_is_not_verified() -> None:
+    assert credited(page('<p class="byline">BYMARA QUELL</p>'))[1] is MARKED
+
+
 # Names in links under the title -----------------------------------------------------------------------
 
 
@@ -367,6 +371,7 @@ def in_two_places(first: Sequence[str], second: Sequence[str]) -> str:
         pytest.param(["Quell, Mara"], BOTH, "", (BOTH, VERIFIED), id="a surname first"),
         pytest.param(QUELL, ["Mara Quell", "Mara Quell"], "", (QUELL, VERIFIED), id="one repeats her"),
         pytest.param(["mquell"], BOTH, "", (BOTH, VERIFIED), id="her login"),
+        pytest.param(["MaraQuell"], BOTH, "", (BOTH, VERIFIED), id="her handle"),
         pytest.param(QUELL, BOTH, BY, (BOTH, MARKED), id="and her byline names her alone"),
         pytest.param(QUELL, [*BOTH, "Harbor Desk"], "", (BOTH, VERIFIED), id="a desk beside them"),
         pytest.param(QUELL, ["Mara Quell", "TJ"], "", (("Mara Quell", "TJ"), MARKED), id="no person's name"),

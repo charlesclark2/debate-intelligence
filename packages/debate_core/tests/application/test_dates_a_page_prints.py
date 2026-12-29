@@ -200,6 +200,10 @@ def test_a_label_on_the_days_own_line_leaves_it_unread(label: str) -> None:
             page(box("Deadlines", DAY), footer=f"<nav>{link('Deadlines', '/deadlines')}</nav>"), id="a menu's"
         ),
         pytest.param(page(box("Port Policy", DAY)), id="a section that nothing shows to be one"),
+        pytest.param(
+            page(box("Approved by Mara Quell", DAY), head=tag("author", "Mara Quell")),
+            id="Approved by its author",
+        ),
         pytest.param(page(box("Reprinted from Low Water", f"Published {DAY}")), id="the first print's day"),
     ],
 )

@@ -45,7 +45,8 @@ states a year or a month alone, and the page prints it, a guessed day gives way 
 **The day a page prints beside its title** (`v1-e09-t72`) is then set against the date that won. It is the
 cite's, verified, when no source gave one that verifies and nothing the page states disagrees. When two dates
 disagree, nothing is verified (:mod:`~debate_core.application.printed_dates`). Never a paper's copy on arXiv,
-a revised entry, or a date from Crossref.
+a revised entry, or a date from Crossref. A day under a label that is none of publication, "Comments due", is
+shown and never verified (`v1-e09-t87`).
 
 **A revised encyclopedia entry** (`v1-e09-t82`) is dated by the substantive revision it states beside its
 first publication, over every other date, Crossref's included: the text a card quotes is the revision's (the
@@ -56,7 +57,8 @@ set against the authors that won. When the two share nobody, the metadata named 
 journal's editor, and the line's names are the cite's, unverified. When the metadata names nobody, or no
 person, the line's names are verified, and so are names in links to their writers' own pages; a line that
 names more than the metadata wins whole (`v1-e09-t72`, :mod:`~debate_core.application.credited_authors`).
-Crossref's authors and arXiv's are never set against it.
+Crossref's authors and arXiv's are never set against it. **Where the page's places name different numbers of
+authors** (`v1-e09-t87`), the list that holds all the others wins, and with no such list nobody is verified.
 
 **A site's account** (`v1-e09-t64`), "admin" or a login, that stands where the page names its author is then
 left out with its credentials. Its place goes to whoever else the page names, never to the site

@@ -7,6 +7,9 @@ pypdf hands a page's text to a visitor in runs, and hides two things a raised nu
   before each text drawn after a move. That ends the run there;
 * it leaves out the font's own rise (the `Ts` operator), so that is followed here.
 
+It does not say where a run ends either. That is worked out from the font, for the gaps between words
+(:mod:`~debate_core.integrations.pdf_letter_widths`, v1-e09-t93).
+
 The text is pypdf's either way. A caller compares the two, and :func:`split_runs` gives the page's own runs
 back if a letter differs.
 """
@@ -21,10 +24,13 @@ from typing import Any, Final
 import pypdf
 from pypdf.generic import ContentStream, NameObject
 
+from debate_core.integrations.pdf_letter_widths import LetterWidths, ShownText, Spacing
+
 __all__ = ["DrawnBar", "TextRun", "page_runs", "split_runs"]
 
 _SHOWS_TEXT: Final = frozenset({b"Tj", b"TJ", b"'", b'"'})
 _MOVES_FIRST: Final = frozenset({b"'", b'"'})
+_MOVES_THE_PEN: Final = frozenset({b"BT", b"Td", b"TD", b"Tm", b"T*"})
 _MOVES: Final = frozenset({b"Td", b"TD", b"Tm", b"T*", b"Ts"})
 _CONTENTS: Final = "/Contents"
 _THINNEST_BOX: Final = 1.6
@@ -47,6 +53,10 @@ class TextRun:
     """How far up its baseline is, measured across its line, with the font's rise."""
     direction: tuple[float, float]
     """Which way its line runs: (1, 0) for text that is not turned."""
+    reach: tuple[float, float] | None = None
+    """Where its first letter starts and its last one ends on its line, as `along`.
+
+    None when the font does not say, or gives every letter one width."""
 
     @property
     def is_upright(self) -> bool:
@@ -72,16 +82,31 @@ class _Drawing:
         self.runs: list[TextRun] = []
         self.bars: set[DrawnBar] = set()
         self._rise = self._shown_rise = 0.0
-        self._kept: list[float] = []
+        self._spacing = Spacing()
+        self._kept: list[tuple[float, Spacing]] = []
         self._pen: tuple[float, float] | None = None
+        self._shown: list[ShownText] = []
+        """What was shown since the last run ended."""
+        self._has_moved = True
+        self._reached = 0.0
+        """Where the last run ended, as `along`."""
+        self._widths = LetterWidths()
 
     def before(self, operator: bytes, operands: Sequence[Any], cm: Sequence[float], _tm: object) -> None:
         if operator in _SHOWS_TEXT:
             self._shown_rise = self._rise
+            if operator in _MOVES_FIRST:
+                self._has_moved = True
+            self._shown.append(ShownText(operands[-1:], self._spacing, after_a_move=self._has_moved))
+            self._has_moved = False
+        elif operator in _MOVES_THE_PEN:
+            self._has_moved = True
         elif operator == b"q":
-            self._kept.append(self._rise)
+            self._kept.append((self._rise, self._spacing))
         elif operator == b"Q" and self._kept:
-            self._rise = self._kept.pop()
+            self._rise, self._spacing = self._kept.pop()
+        elif operator in Spacing.OPERATORS:
+            self._spacing = self._spacing.after(operator, operands)
         elif operator in {b"Ts", b"m", b"l", b"re"}:
             try:
                 numbers = [float(operand) for operand in operands]
@@ -106,9 +131,12 @@ class _Drawing:
             ends = sorted((one[0], other[0]))
             self.bars.add(DrawnBar(round(ends[0], 1), round(ends[1], 1), round((one[1] + other[1]) / 2, 1)))
 
-    def text(self, text: str, cm: Sequence[float], tm: Sequence[float], _font: object, size: float) -> None:
+    def text(self, text: str, cm: Sequence[float], tm: Sequence[float], font: object, size: float) -> None:
         if not text:
             return
+        shown: list[ShownText] = []
+        if text != "\n":  # a line's end comes when the next text is already shown
+            shown, self._shown = self._shown, []
         x, y = _placed(tm[4], tm[5], cm)
         right = (tm[0] * cm[0] + tm[1] * cm[2], tm[0] * cm[1] + tm[1] * cm[3])
         up = (tm[2] * cm[0] + tm[3] * cm[2], tm[2] * cm[1] + tm[3] * cm[3])
@@ -117,6 +145,13 @@ class _Drawing:
         across = (-direction[1], direction[0])
         if across[0] * up[0] + across[1] * up[1] < 0:
             across = (-across[0], -across[1])  # a page that is drawn from the top down
+        along = x * direction[0] + y * direction[1]
+        reach = None
+        if (width := self._widths.of(shown, font, size)) is not None:
+            # pypdf gives a run that follows no move the place of the one before it.
+            starts = along if shown[0].after_a_move else self._reached
+            reach = starts, starts + width * length
+            self._reached = reach[1]
         raised_to = (x + self._shown_rise * up[0], y + self._shown_rise * up[1])
         self.runs.append(
             TextRun(
@@ -124,9 +159,10 @@ class _Drawing:
                 x=x,
                 y=y,
                 size=size * math.hypot(tm[2], tm[3]) * math.hypot(cm[2], cm[3]),
-                along=x * direction[0] + y * direction[1],
+                along=along,
                 above=raised_to[0] * across[0] + raised_to[1] * across[1],
                 direction=direction,
+                reach=reach,
             )
         )
 

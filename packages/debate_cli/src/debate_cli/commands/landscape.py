@@ -261,6 +261,7 @@ from debate_cli.exit_codes import ExitCode
 from debate_cli.options.bucket_environment import CONFIRM_PROD_FLAG, SYNCABLE_ENVIRONMENTS
 from debate_cli.options.budget import MaxCost, with_max_cost
 from debate_cli.options.landscape_config import landscape_config_dir
+from debate_cli.options.model_use import policy_refusal
 from debate_cli.options.snapshot_date import parse_snapshot_date
 from debate_cli.output import CliOutput, CommandFailure, JsonValue, OutputMode
 from debate_core.application.analytic_texts import AnalyticTextCounts
@@ -281,8 +282,6 @@ from debate_core.application.landscape_model_evaluation import (
 from debate_core.application.landscape_model_stage import (
     CLASSIFICATION_TASK_CLASS,
     DEFAULT_MAX_MODEL_ITEMS,
-    POLICY_QUESTION,
-    model_use_gate,
 )
 from debate_core.application.landscape_report import CIRCUIT_WIDE_FILES, SCHOOL_VIEW_FILES
 from debate_core.application.landscape_restored_copy import (
@@ -346,14 +345,11 @@ __all__ = [
     "breakdown_summary",
     "evaluate",
     "evaluation_summary",
-    "policy_refusal",
     "report",
     "run_summary",
     "sample_check_summary",
     "summaries_summary",
 ]
-
-POLICY_FILE: Final = Path("docs") / "policies" / "caselist-data-use.md"
 
 SCAN_NOTICE: Final = (
     "scan.hits quote report lines that may name a school or a team code. For this terminal only: "
@@ -485,7 +481,7 @@ def report(
     ) or _copy_refusal(settings, copy, publish=publish, dry_run=dry_run)
     asking = position_summaries is ReportSummaries.LIVE
     if refusal is None and (model_mode is LandscapeModelMode.LIVE or asking) and not dry_run:
-        refusal = policy_refusal()
+        refusal = policy_refusal(find_repository_root())
     if refusal is not None:
         _end(cli, ctx, refusal)
     request = LandscapeRunRequest(
@@ -706,7 +702,7 @@ def _evaluate_first_sample(
     refusal = (
         (_BREAKDOWN_RECORDS_NOTHING if breakdown and recording else None)
         or _route_refusal(route)
-        or (policy_refusal() if recording else None)
+        or (policy_refusal(find_repository_root()) if recording else None)
     )
     if refusal is not None:
         _end(cli, ctx, refusal)
@@ -764,7 +760,7 @@ def _evaluate_blocks(
     refusal = (
         (None if alone else _BLOCKS_FIRST_SAMPLE_ALONE)
         or _route_refusal(route)
-        or (policy_refusal() if recording else None)
+        or (policy_refusal(find_repository_root()) if recording else None)
     )
     if refusal is not None:
         _end(cli, ctx, refusal)
@@ -1445,24 +1441,6 @@ def _evaluation_failure(result: FormatEvaluation, payload: dict[str, JsonValue])
 def _end(cli: CliContext, ctx: typer.Context, failure: CommandFailure) -> NoReturn:
     cli.output.failure(failure, command=command_name(ctx))
     raise typer.Exit(code=failure.exit_code)
-
-
-def policy_refusal() -> CommandFailure | None:
-    """A live model run waits on the data-use policy's open question 4: refused while it is open."""
-    root = find_repository_root()
-    policy = root / POLICY_FILE if root is not None else None
-    reason = model_use_gate(
-        policy.read_text(encoding="utf-8") if policy is not None and policy.is_file() else None
-    )
-    if reason is None:
-        return None
-    return CommandFailure(
-        code="MODEL_USE_NOT_YET_ALLOWED",
-        message=reason,
-        exit_code=ExitCode.DOMAIN_FAILURE,
-        details={"policy": str(POLICY_FILE), "open_question": POLICY_QUESTION},
-        hint="Use --model-mode replay or none until the policy records the answer.",
-    )
 
 
 def _outside_a_checkout(out: Path | None) -> Path | None:

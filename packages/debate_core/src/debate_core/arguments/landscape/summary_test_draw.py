@@ -7,7 +7,7 @@ answered. Where a kind gives two or more, the order starts with one from the hal
 alternates between the halves. A position the model gives no summary is passed over for the next in its
 kind's order, and counted. When a kind has no next, its place goes to the same event's other kinds, one from
 each in :data:`STRATA`'s order and round again (:func:`spares`). The draw is saved before the first call and
-never drawn again (:mod:`debate_core.application.landscape_summary_test`).
+never drawn again (:mod:`debate_core.application.landscape_summary_trial`).
 
 **What passes** (:func:`judged`): all 20 read, none saying something no input says, none naming a person, a
 school or a team, and 18 marked right. Unclear counts as not right.

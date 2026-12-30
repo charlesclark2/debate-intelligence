@@ -251,6 +251,10 @@ async def test_a_dry_run_counts_what_it_would_ask_and_writes_nothing(
     assert (result.summaries.counts.to_ask, result.summaries.counts.asked) == (2, 0)
     assert result.summaries.material.under_minimum == 1
     assert router.calls == [] and not saved_file(world).exists()
+    # What the coach's test draws from needs no accepted summary, and prints nothing.
+    planned = await run(world, stage_over(world, prompts, router, rules=SummaryRules()), SummaryMode.PLAN)
+    assert planned.summaries is not None and planned.summaries.material is not None
+    assert (len(planned.summaries.material.positions), printed(planned), router.calls) == (2, [], [])
 
 
 # ------------------------------------------------------------------------------------------------
@@ -454,13 +458,15 @@ async def test_at_the_cap_or_a_model_error_the_report_is_made_with_the_summaries
     ]
 
 
-@pytest.mark.parametrize("case", ["cited input gone", "fails a check", "another model"])
+@pytest.mark.parametrize("case", ["cited input gone", "fails a check", "another model", "another prompt"])
 async def test_a_saved_summary_that_no_longer_passes_is_not_printed_and_a_live_run_asks_again(
     world: SyntheticRun, prompts: PromptRegistry, case: str
 ) -> None:
     await written(world, prompts)
     if case == "another model":
         change_saved(world, MODEL, "an-older-model")
+    elif case == "another prompt":
+        change_saved(world, f'"prompt_version":"{POSITION_SUMMARY_VERSION}"', '"prompt_version":"0.9.0"')
     elif case == "fails a check":
         change_saved(world, SPENDING, "Teams say 40 private lenders leave.")
     else:
@@ -468,9 +474,10 @@ async def test_a_saved_summary_that_no_longer_passes_is_not_printed_and_a_live_r
         spending = next(one for one in saved if one["position_id"] == "spending-da")
         change_saved(world, f'"cites":["{spending["sentences"][0]["cites"][0]}"]', f'"cites":["{"0" * 64}"]')
 
-    expected = [] if case == "another model" else [COSTS]
+    written_otherwise = case.startswith("another")
+    expected = [] if written_otherwise else [COSTS]
     assert printed(await run(world, stage_over(world, prompts))) == expected
-    script = [*([said(COSTS)] if case == "another model" else []), said(SPENDING)]
+    script = [*([said(COSTS)] if written_otherwise else []), said(SPENDING)]
     router = ScriptedModelRouter(script, model_id=MODEL)
     assert printed(await run(world, stage_over(world, prompts, router), SummaryMode.LIVE)) == [
         SPENDING,

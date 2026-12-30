@@ -22,7 +22,7 @@ from debate_core.application.landscape_summary_stage import (
     SummaryMode,
     SummaryWriter,
 )
-from debate_core.application.landscape_summary_test import SummaryTest, SummaryTestRefused
+from debate_core.application.landscape_summary_trial import SummaryTest, SummaryTestRefused
 from debate_core.application.structured_output import StructuredOutputGuard
 from debate_core.arguments.landscape.position_summaries import (
     PositionInputs,

@@ -16,7 +16,7 @@ partway exits `1`; the same command goes on where it stopped. It draws nothing t
 
 `result` counts the coach's marks, and exits `0` when the model passed and `1` when it did not.
 
-Every decision is :class:`~debate_core.application.landscape_summary_test.SummaryTest`'s. All three print
+Every decision is :class:`~debate_core.application.landscape_summary_trial.SummaryTest`'s. All three print
 counts only: never a position, a tag, a summary, a note or a name.
 """
 
@@ -28,22 +28,23 @@ from typing import Annotated
 
 import typer
 
-from debate_cli.commands.landscape import policy_refusal
 from debate_cli.context import CliContext, cli_context, command_name
 from debate_cli.exit_codes import ExitCode
 from debate_cli.options.landscape_config import landscape_config_dir
+from debate_cli.options.model_use import policy_refusal
 from debate_cli.output import CommandFailure, JsonValue
 from debate_core.application.landscape_restored_copy import (
     RESTORED_COPY_FLAG,
     restored_copy_refusal,
     unmarked_copy_refusal,
 )
-from debate_core.application.landscape_summary_test import (
+from debate_core.application.landscape_summary_trial import (
     TEST_CAP_USD,
     SummaryTest,
     SummaryTestPlan,
     SummaryTestRecording,
 )
+from debate_core.application.settings import find_repository_root
 from debate_core.arguments.landscape.summary_test_draw import PASS_MARK, TEST_SIZE, Judgment
 
 __all__ = ["plan", "record", "result"]
@@ -91,7 +92,7 @@ def record(
 ) -> None:
     """Ask for the 20 drawn summaries, for at most $1, and write the coach's page."""
     cli = cli_context(ctx)
-    refusal = policy_refusal()
+    refusal = policy_refusal(find_repository_root())
     if refusal is not None:
         _refuse(cli, ctx, refusal)
     recorded = asyncio.run(_test(cli, ctx, config_dir, restored_copy, recording=True).record(caselist))

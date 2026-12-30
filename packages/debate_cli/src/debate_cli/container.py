@@ -290,7 +290,7 @@ from debate_core.application.landscape_summary_stage import (
     PositionSummaryStage,
     SummaryWriter,
 )
-from debate_core.application.landscape_summary_test import (
+from debate_core.application.landscape_summary_trial import (
     SUMMARY_TEST_DIRECTORY,
     SUMMARY_TEST_RUN_ID,
     TEST_CAP_USD,

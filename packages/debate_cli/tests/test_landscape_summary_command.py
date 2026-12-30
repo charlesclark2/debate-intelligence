@@ -15,7 +15,7 @@ import pytest
 from tests.fixtures.model_routing import EXAMPLE_ROUTING_FILE
 from typer.testing import CliRunner
 
-import debate_cli.commands.landscape as landscape_module
+import debate_cli.commands.landscape_summary_trial as trial_module
 import debate_cli.container as container_module
 from debate_cli.app import create_app
 from debate_cli.exit_codes import ExitCode
@@ -144,7 +144,7 @@ def test_the_coachs_test_wants_one_caselist_of_each_event_and_the_policys_leave_
         ExitCode.DOMAIN_FAILURE,
         "name one Policy caselist and one LD caselist",
     )
-    monkeypatch.setattr(landscape_module, "find_repository_root", lambda *_: tmp_path)
+    monkeypatch.setattr(trial_module, "find_repository_root", lambda *_: tmp_path)
     code, refused = cli(world, "summary-test", "record", *named)
     assert (code, refused["error"]["code"]) == (ExitCode.DOMAIN_FAILURE, "MODEL_USE_NOT_YET_ALLOWED")
     assert asked.router.calls == []

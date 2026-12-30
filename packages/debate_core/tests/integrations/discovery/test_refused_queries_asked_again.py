@@ -14,21 +14,32 @@ import json
 import logging
 from collections.abc import Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, Final, Literal
 
 import httpx
 import pytest
 from pydantic import SecretStr
 
+from debate_core.application.errors import ProviderRateLimited
 from debate_core.application.federated_search import FanOutStage, SearchTopics
 from debate_core.application.federated_search_types import SearchRequest, SearchState
 from debate_core.application.settings import HttpSettings, ProviderSettings, SearchProviderName
 from debate_core.application.skipped_queries import SkipReason, skipped_queries
-from debate_core.domain.discovery import ProviderOutcome, ProviderQuery, ProviderStatus
+from debate_core.domain.discovery import (
+    ProviderHealth,
+    ProviderOutcome,
+    ProviderQuery,
+    ProviderResponse,
+    ProviderStatus,
+)
 from debate_core.integrations.discovery.crossref import crossref_factory
 from debate_core.integrations.discovery.federal_register import federal_register_factory
+from debate_core.integrations.discovery.pace import Pace, Pacer
 from debate_core.integrations.discovery.registry import ProviderRegistry
+from debate_core.integrations.discovery.resilience import ResiliencePolicy, ResilientProvider
 from debate_core.integrations.discovery.semantic_scholar import semantic_scholar_factory
+from debate_core.testing.fakes.clock_and_ids import FAKE_EPOCH
 from debate_core.testing.virtual_time import EventLoopClock, run_in_virtual_time
 
 type Source = Literal["crossref", "crossref without an email", "semantic_scholar", "federal_register"]
@@ -264,6 +275,18 @@ def test_a_hold_longer_than_the_time_left_means_no_second_try(source: Source) ->
     assert searched.skipped == {SkipReason.RATE_LIMITED: 1, SkipReason.HELD: 3}
 
 
+def test_a_second_try_has_only_the_time_its_query_had_left() -> None:
+    """The first query is refused at 8 s for 1 s. The second goes at 9 s and is answered at 14 s, which is
+    past the first's own 10 s, though not past 10 s from its refusal: it is not asked again."""
+    searched = run_in_virtual_time(
+        search_over("crossref without an email", [refused(1.0, seconds=8.0), Answer(5.0)], queries=2)
+    )
+
+    assert searched.sent == [(1, 0.0), (2, 9.0)]
+    assert searched.skipped == {SkipReason.RATE_LIMITED: 1}
+    assert searched.ended == 14.0
+
+
 @pytest.mark.parametrize("status", [403, 503])
 @pytest.mark.parametrize("source", ["crossref", "semantic_scholar"])
 def test_a_query_that_failed_for_another_reason_is_not_asked_again(source: Source, status: int) -> None:
@@ -288,23 +311,42 @@ def test_the_answer_to_an_older_request_does_not_end_the_wait_a_429_asked_for() 
     assert searched.skipped == {SkipReason.RATE_LIMITED: 2, SkipReason.HELD: 1}
 
 
-@pytest.mark.parametrize(
-    ("older_asks", "newer_asks", "sent_again_at"),
-    [(4.0, 2.0, 7.0), (1.0, 5.0, 7.2)],
-    ids=["the late 429 lengthens the wait", "the late 429 does not shorten it"],
-)
-def test_a_late_429_to_a_request_already_open_does_not_end_the_sources_search(
-    older_asks: float, newer_asks: float, sent_again_at: float
-) -> None:
-    """The second query is refused at 2.2 s, and the first, open since 0 s, at 3 s. That is one refusal,
-    not two in a row: once the longer wait is over the rest go, and then both refused queries again."""
-    searched = run_in_virtual_time(
-        search_over("crossref", [refused(older_asks, seconds=3.0), refused(newer_asks)])
-    )
+def test_a_late_429_to_a_request_already_open_lengthens_the_wait_and_does_not_end_the_search() -> None:
+    """The second query is refused at 2.2 s for 2 s, and the first, open since 0 s, at 3 s for 4 s. That is
+    one refusal, not two in a row: at 7 s the rest go, and then both refused queries again."""
+    searched = run_in_virtual_time(search_over("crossref", [refused(4.0, seconds=3.0), refused(2.0)]))
 
-    later = [round(sent_again_at + 0.5 * number, 3) for number in range(4)]
-    assert searched.sent == [(1, 0.0), (2, 2.0), *zip([3, 4, 2, 1], later, strict=True)]
+    assert searched.sent == [(1, 0.0), (2, 2.0), (3, 7.0), (4, 7.5), (2, 8.0), (1, 8.5)]
     assert searched.answered == [1, 2, 3, 4]
+
+
+def test_a_late_429_that_asks_for_less_does_not_shorten_the_wait() -> None:
+    """Two queries open together, the second refused at 0.3 s for 5 s and the first at 3 s for 1 s: the
+    source is held until 5.3 s, not 4 s. No second try is in time here, so nothing else is sent."""
+
+    class TwoOpen:
+        name = "crossref"
+        second_try_within_seconds = 0.0
+
+        def __init__(self) -> None:
+            self.pacer = Pacer(Pace(requests=10, interval_seconds=1.0, concurrency=2), clock=EventLoopClock())
+
+        async def search(self, query: ProviderQuery) -> ProviderResponse:
+            seconds, asks = (3.0, 1.0) if query.query == "first" else (0.2, 5.0)
+            async with self.pacer.turn(within=10.0):
+                await asyncio.sleep(seconds)
+                raise ProviderRateLimited(self.name, "HTTP 429", retry_after_seconds=asks)
+
+    async def both() -> ProviderHealth:
+        provider = ResilientProvider(TwoOpen(), ResiliencePolicy(), clock=EventLoopClock())
+        await asyncio.gather(
+            *(provider.search(ProviderQuery(query=text)) for text in ("first", "second")),
+            return_exceptions=True,
+        )
+        return provider.health()
+
+    health = run_in_virtual_time(both())
+    assert health.rate_limited_until == FAKE_EPOCH + timedelta(seconds=5.3)
 
 
 def test_a_late_429_after_the_wait_is_over_starts_a_new_wait_and_not_the_end_of_the_search() -> None:

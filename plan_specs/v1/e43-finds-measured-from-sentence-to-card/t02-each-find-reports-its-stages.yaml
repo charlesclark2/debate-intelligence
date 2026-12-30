@@ -32,6 +32,11 @@ spec:
     refused, how often the second way of reading a page was used, and a check by hand of every
     page called paywalled or blocked, free articles on metered sites included. That task's count
     of words joined at a line's end is v1-e09-t53's now.
+    (PM, 2026-12-30, from one of the coach's finds.) **A page that was read may not be the
+    article.** Six of the eight articles read in that find cost about a cent each, which suggests
+    a catalog entry or an abstract. So "opened in full" counts whole articles only, and pages
+    with a short text are counted apart. v1-e43-t13 changes which articles a find goes on to, and
+    the counts name an article past the 20th as such.
     **Then one run.** The operator runs the test sentences once in dev, for at most $2, and the
     figures go to docs/data as the baseline.
     **Order.** It changes the automatic cut's code, so it starts after v1-e09-t70 and v1-e09-t73

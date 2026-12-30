@@ -160,7 +160,7 @@ from debate_core.application.aff_assignment import AffAssignmentService
 from debate_core.application.analytic_texts import AnalyticTextService
 from debate_core.application.article_fetch import ArticleFetch, Closeable
 from debate_core.application.article_service import ArticleService
-from debate_core.application.batch_cut_service import BatchCutService, SpendTally
+from debate_core.application.batch_cut_service import BatchCutService, ReadingLimits, SpendTally
 from debate_core.application.budget import BudgetRun, CalendarMonth, RunSpend, UnreadableUsageLog
 from debate_core.application.card_selection import CardSelector
 from debate_core.application.card_service import CardService
@@ -554,13 +554,28 @@ class BatchCutting:
     client and the citation service's Crossref client.
     """
 
-    def __init__(self, *, service: BatchCutService, fetching: ArticleFetch, cutting: CardCutting) -> None:
+    def __init__(
+        self,
+        *,
+        service: BatchCutService,
+        fetching: ArticleFetch,
+        cutting: CardCutting,
+        matching: ArticleMatchingStage,
+        short_text_characters: int,
+    ) -> None:
         self.service = service
+        self.matching = matching
+        """Matches a result past the ones the search keeps to its Article, when the walk reaches it."""
+        self._short_text_characters = short_text_characters
         self.export = cutting.export
         self.profiles = cutting.profiles
         """The format profiles a bundle can be written in, by name."""
         self._fetching = fetching
         self._cutting = cutting
+
+    def limits(self, articles_read: int) -> ReadingLimits:
+        """`find`'s and `search --auto-cut`'s limits, for a search that keeps `articles_read` results."""
+        return ReadingLimits(articles_read=articles_read, short_text_characters=self._short_text_characters)
 
     async def __aenter__(self) -> Self:
         return self
@@ -2151,6 +2166,8 @@ class ServiceContainer:
         return self.singleton("batch_cutting", self._build_batch_cutting)
 
     def _build_batch_cutting(self) -> BatchCutting:
+        from debate_core.integrations.page_pdf import SHORT_TEXT_CHARACTERS
+
         fetching = self.article_fetch()
         cutting = self.card_cutting()
         service = BatchCutService(
@@ -2159,7 +2176,20 @@ class ServiceContainer:
             spend=self.spend_tally(),
             command_spend=self.run_spend(),
         )
-        return BatchCutting(service=service, fetching=fetching, cutting=cutting)
+        return BatchCutting(
+            service=service,
+            fetching=fetching,
+            cutting=cutting,
+            matching=self._article_matching(),
+            short_text_characters=SHORT_TEXT_CHARACTERS,
+        )
+
+    def _article_matching(self) -> ArticleMatchingStage:
+        from debate_core.integrations.local import SqliteArticleRepository
+
+        return ArticleMatchingStage(
+            SqliteArticleRepository(self.database), clock=_PortClock(self.clock()), ids=_PortIdGenerator()
+        )
 
     def argument_taxonomy(self) -> ArgumentTaxonomy:
         """The committed `config/argument_taxonomy.yaml`, from an installed build's copy or the checkout."""
@@ -3664,7 +3694,8 @@ class ServiceContainer:
         )
 
     def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
-        """`tub users remove`: the account, and its cuts in the job table and the bucket (`v1-e42-t09`).
+        """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), and the
+        counts of how it used the site (`v1-e42-t30`).
 
         Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
         in an environment whose apply has not given `TubAccounts` the job table yet.
@@ -3673,6 +3704,10 @@ class ServiceContainer:
         def build() -> AccountRemoval:
             from debate_core.integrations.cognito import PILOT_REGION
             from debate_core.integrations.cut_jobs import S3CutResultStore, build_result_bucket_client
+            from debate_core.integrations.cut_jobs.tub_activity import (
+                DynamoDbUsageCounts,
+                build_activity_eraser_client,
+            )
 
             accounts_profile = _tub_accounts_profile(environment, profile)
             return AccountRemoval(
@@ -3681,6 +3716,11 @@ class ServiceContainer:
                 results=S3CutResultStore(
                     build_result_bucket_client(region=PILOT_REGION, profile=accounts_profile),
                     bucket=f"debate-{environment}-tub-cuts-{EVIDENCE_BUCKET_SUFFIX}",
+                    profile=accounts_profile,
+                ),
+                counts=DynamoDbUsageCounts(
+                    lambda: build_activity_eraser_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=f"debate-{environment}-tub-activity",
                     profile=accounts_profile,
                 ),
                 audit=self._tub_audit(environment, accounts_profile),

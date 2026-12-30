@@ -1,4 +1,4 @@
-<!-- docs-index: For the coach and students: accounts for the team evidence search, first sign-in, the authenticator app, the backup email, resets, lost phones, who may cut a card on the web, and how the coach sees what debaters cut -->
+<!-- docs-index: For the coach and students: accounts for the team evidence search, first sign-in, the authenticator app, the backup email, resets, lost phones, who may cut a card on the web, how the coach sees what debaters cut, and how often they use the site -->
 # Signing in to the team evidence search: a guide for the coach and students
 
 The team evidence search is at **<https://tub.wfbdebate.com/>**. It works in Chrome on a school
@@ -17,6 +17,7 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [A new phone, a lost phone, a forgotten password](#a-new-phone-a-lost-phone-a-forgotten-password)
   - [Downloading cards](#downloading-cards)
   - [Cutting a card](#cutting-a-card)
+  - [What your coach can see](#what-your-coach-can-see)
 - [For the coach](#for-the-coach)
   - [Before you start](#before-you-start)
   - [Adding a student](#adding-a-student)
@@ -25,6 +26,7 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [Suspending and removing accounts](#suspending-and-removing-accounts)
   - [Web cutting: the switch, the spend and who may cut](#web-cutting-the-switch-the-spend-and-who-may-cut)
   - [Seeing what debaters cut](#seeing-what-debaters-cut)
+  - [Seeing how the site is used](#seeing-how-the-site-is-used)
 - [When something goes wrong](#when-something-goes-wrong)
 
 ## For students
@@ -160,6 +162,12 @@ coach can see what you type there for 90 days.
 A card that joins two parts of the article that are far apart can't be copied or downloaded at all, so its page doesn't ask
 you to finish the cite. Cut it again and ask for one claim.
 
+### What your coach can see
+
+Your coach can see how often you sign in and search, and how many cards you open, add to the cart, copy and download. Your
+coach sees the counts here, not which cards or what you searched for. The search page and *Your account* say this too. What you
+cut is different: your coach can see [all of that](#cutting-a-card).
+
 ## For the coach
 
 You manage accounts from your Mac with `debate-research tub users`. Every command acts on one
@@ -282,8 +290,9 @@ Give the new temporary password in person, as when [adding a student](#adding-a-
 `disable` stops an account signing in and ends any open session within five minutes; `enable`
 undoes it. `remove` deletes the account and everything on it, its web cuts and the email included, and
 cannot be undone (the student would need a new account). It erases the student's cuts from
-[your page of what debaters cut](#seeing-what-debaters-cut) too. Only the spend figures and the audit log are kept,
-under the account's internal identifier.
+[your page of what debaters cut](#seeing-what-debaters-cut) too, and their row from [how the site is
+used](#seeing-how-the-site-is-used). The spend figures and the audit log are kept, under the account's internal identifier. So are
+the team's totals of use, which hold no name.
 
 ```bash
 STUDENT='debater.2027'
@@ -295,7 +304,7 @@ STUDENT='debater.2027'
 uv run debate-research tub users remove "$STUDENT" --env prod
 ```
 
-Success looks like `Removed debater.2027. Its cuts are deleted. Any open session ends within five minutes.`
+Success looks like `Removed debater.2027. Its cuts and its counts are deleted. Any open session ends within five minutes.`
 
 **If `remove` says the removal is not finished**, the account still exists, and it can neither sign in nor
 start a cut. The message says why, and ends with the exact command to run again:
@@ -415,6 +424,32 @@ can't copy or download it, and is not asked to finish its cite.
 **Your own cuts.** The site shows them only to you, for 7 days. They are not on *What debaters cut*. A gap in the cite of one
 works as a student's does: finish the cite, and then you can copy or download the card.
 
+### Seeing how the site is used
+
+Sign in and open **Coach**, then **How the site is used**. It has a row for every debater who signed in within the last 90 days,
+with their counts for the last 30 days, today included, in Chicago's days. Under it are the team's totals for each month, for
+400 days. Use it to decide what to improve. Each time you open it, that is recorded.
+
+| Column | What adds to it |
+|---|---|
+| *Sign-ins* | Each time a debater signs in, with the password and the code. Coming back while still signed in adds nothing |
+| *Last sign-in* | The day of the last one. The site keeps no time |
+| *Searches* | Each new search, one that finds nothing included. **Changing a filter is a new search and counts.** The next page of results doesn't, and neither do **Back to results** and **First page** |
+| *Cards opened* | Each time a card's page opens, from a search or a link. The same card twice counts twice |
+| *Added to the cart* | Each card put in the cart, up to 200 a day for one debater. Taking one out changes nothing |
+| *Copied* | Each **Copy card**, of a card from the search or of one the debater cut |
+| *Downloaded* | Every card in each file. A cart of eight adds 8. A cut's own Word file adds 1 |
+
+- **The browser's Back button can count a search or a card again,** when Chrome asks the site for the page once more. So can loading
+  a page again. Read the numbers as "about this many".
+- **A debater's page of a cut isn't counted as a card opened.** The cuts themselves are on [What debaters
+  cut](#seeing-what-debaters-cut).
+- **You and other coaches are in neither table.**
+- **A count can be missing.** The site never makes anyone wait for one: when the count can't be written at once, the page goes out
+  without it. The team's total for a month can also be a few lower than the debaters' days added up, because it is written second.
+- **In the first 30 days the page says "Counting started" and the day.** Nothing from before that day was counted.
+- **The team's totals still hold what a removed debater did,** with no name.
+
 ## When something goes wrong
 
 | What you see | What it means | What to do |
@@ -428,5 +463,7 @@ works as a student's does: finish the cite, and then you can copy or download th
 | `not a username: ...` (coach) | The name has capitals, an `@` or other characters | Use lowercase letters, digits and dots |
 | The removal is not finished (coach) | A cut may be running, or AWS did not answer | Run the command it prints, when it says ([more](#suspending-and-removing-accounts)) |
 | `remove`, `cutting` or `usage` is refused for want of a permission (coach) | The environment's cutting permissions are not applied yet. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) |
+| `remove` says that it can't erase the account's counts yet, and names *How the site is used* (coach) | That environment's apply for the counts is not done. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#how-the-site-is-used-v1-e42-t30) |
+| *The counts can't be opened right now* (coach) | The counts, or the record that you opened them, could not be reached | Try again in a minute. If it goes on, tell the operator |
 | `aws sso login --profile debate-prod-tub-accounts` (coach) | Your AWS sign-in expired | Run that command, then the one that failed |
 | The audit record could not be written (coach) | The change was made but not recorded, and no password was shown | Run `reset` once AWS answers again |

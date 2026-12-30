@@ -165,7 +165,9 @@ the short cite's "YY" is the year at any precision), the URL, the accessed date,
 came from when the platform did not retrieve it. A web cut names the parts nobody could confirm, and each
 has a mark in its place (:mod:`debate_core.application.cite_gaps`, `v1-e42-t26`), until the person who cut the
 card has answered it (:mod:`debate_core.application.cite_answers`, `v1-e42-t27`): then what they typed stands
-there, or "no author given" or "no date", and the cite's last words name the parts added by hand. Team
+there, or "no author given" or "no date", and the cite's last words name the parts added by hand. A role two
+years old or more has its year after it, "(as of 2018)" (:mod:`debate_core.application.credential_years`,
+`v1-e09-t52`): it is printed here and stored nowhere, and changes no mark. Team
 conventions are format profiles' business (`v1-e06-t03`). The returned :class:`FormattedCite` names every
 field that is shown unverified, and every field that is missing, so an export can mark them.
 """
@@ -190,6 +192,12 @@ from debate_core.application.cite_choice import (
 )
 from debate_core.application.cite_gaps import GAP_MARKS, YEAR_MARK, added_by_hand_note, without_gaps
 from debate_core.application.cover_and_deposit import without_what_they_dispute
+from debate_core.application.credential_years import (
+    CredentialYear,
+    credential_years,
+    date_the_credentials,
+    with_their_years,
+)
 from debate_core.application.credited_authors import (
     ISSUER_NOTE,
     PrintedAuthors,
@@ -219,7 +227,7 @@ from debate_core.retrieval.author_line import (
     read_author_line,
 )
 from debate_core.retrieval.author_names import natural_order
-from debate_core.retrieval.author_notes import names_in_full
+from debate_core.retrieval.author_notes import names_in_full, read_page
 from debate_core.retrieval.citation_harvest import (
     CitationCandidates,
     Harvested,
@@ -245,6 +253,7 @@ __all__ = [
     "FormattedCite",
     "InvalidStatedCite",
     "format_cite",
+    "undated_or_old_credentials",
     "keep_student_edits",
     "resolve_citation",
     "stated_citation",
@@ -712,6 +721,16 @@ class CitationService:
                     issuer = page.issuer(citation)
                     if issuer is not None:
                         citation, author_note = credit_the_issuer(citation, issuer), ISSUER_NOTE
+            if citation.author_credentials.is_present:
+                url, kind = _retrieved_url(snapshot), snapshot.content_type
+                citation = date_the_credentials(
+                    citation,
+                    read_page(source.raw_bytes, content_type=kind, url=url),
+                    choice.quals,
+                    published=stated_day(citation.published_at),
+                    fetched=snapshot.retrieved_at.astimezone(UTC).date(),
+                    in_a_paper=candidates.revision is not None,
+                )
         stated_fields: tuple[str, ...] = ()
         if snapshot.stated_citation is not None:
             citation, stated_fields = keep_student_edits(snapshot.stated_citation, citation)
@@ -990,6 +1009,7 @@ def format_cite(
     precision = citation.published_at_precision
     parts: list[str] = []
     names, credentials = citation.authors.value, citation.author_credentials.value
+    dated = undated_or_old_credentials(citation)
     if "authors" in marks:
         parts.append(marks["authors"])
     elif "authors" in none_given:
@@ -997,9 +1017,9 @@ def format_cite(
     elif names:
         # An organization's comma is part of its name; a person's sets the surname before the first name.
         listed = _in_a_row(names) if citation.authors_are_organizations else _listed(names)
-        parts.append(listed + (f" ({credentials})" if credentials else ""))
+        parts.append(_with_credentials(listed, credentials, dated) if credentials else listed)
     elif credentials:
-        parts.append(f"({credentials})")
+        parts.append(f"({with_their_years(credentials, dated)})")
     if title := marks.get("title") or citation.title.value:
         parts.append(f'"{title}"')
     if publication := marks.get("publication") or citation.publication.value:
@@ -1028,6 +1048,21 @@ def format_cite(
         missing_fields=tuple(name for name, field in fields if not field.is_present),
         provenance_mode=provenance_mode,
     )
+
+
+def undated_or_old_credentials(citation: Citation) -> tuple[CredentialYear, ...]:
+    """The credentials of `citation` a cite prints a year with, and those whose year nobody can tell
+    (`v1-e09-t52`): what `cut` asks a person to check."""
+    return credential_years(citation, stated_day(citation.published_at))
+
+
+def _with_credentials(author: str, credentials: str, dated: Sequence[CredentialYear]) -> str:
+    """The authors and their credentials: in parentheses, or after a comma for one author whose role has a
+    year, as the coach words it ("Mara Quell, senior fellow at the Harbor Institute (as of 2018)")."""
+    shown = with_their_years(credentials, dated)
+    if shown == credentials or len(dated) > 1 or dated[0].author != author or credentials[-1] in ".!?":
+        return f"{author} ({shown})"
+    return shown if credentials.startswith(f"{author}, ") else f"{author}, {shown}"
 
 
 def _short_name(citation: Citation) -> str:

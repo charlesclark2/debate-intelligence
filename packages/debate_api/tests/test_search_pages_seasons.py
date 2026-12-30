@@ -99,7 +99,7 @@ def test_the_way_back_from_a_season_card_keeps_the_season(world: Any) -> None:
 
     card = world.browser.get(card_link.group(1).replace("&amp;", "&")).text
 
-    assert f'href="/search?q=obsidian&amp;season={SEASON_A}"' in card
+    assert f'href="/search?q=obsidian&amp;season={SEASON_A}&amp;again=1"' in card
 
 
 # ------------------------------------------------------------------------------------------------

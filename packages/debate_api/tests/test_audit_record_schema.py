@@ -47,6 +47,7 @@ from debate_core.application.tub.audit import (
 from debate_core.application.tub.identity import Role, TemporaryPassword
 from debate_core.application.tub.removal import AccountRemoval
 from debate_core.application.tub.sessions import Session
+from debate_core.application.tub.usage_page import SiteUsage
 from debate_core.domain import VerificationStatus
 from debate_core.domain.landscape_pages import LandscapePage
 from debate_core.evidence.manifest import (
@@ -61,6 +62,7 @@ from debate_core.testing.fakes.cut_jobs import (
     InMemoryCutResultStore,
     RecordingCutWorkerStarter,
 )
+from debate_core.testing.fakes.tub_usage import InMemoryUsageCounts
 
 AUDIT_RECORD_SCHEMA: Final = (
     Path(__file__).resolve().parents[3] / "docs" / "data" / "tub-audit-record.schema.json"
@@ -100,6 +102,7 @@ ACTIONS: Final = (
     "student-cut-viewed",
     "one-students-cuts-listed",
     "cut-spending-viewed",
+    "usage-counts-viewed",
 )
 FIELDS: Final = {
     "format_version",
@@ -293,6 +296,7 @@ def every_action() -> dict[str, AuditRecord]:
         directory=Directory(),
         jobs=InMemoryCutJobStore(),
         results=InMemoryCutResultStore(),
+        counts=InMemoryUsageCounts(),
         audit=sink,
         clock=lambda: NOW,
     ).remove(USERNAME)
@@ -395,6 +399,14 @@ def cut_job_records(sink: Sink) -> None:
     spending = TeamSpending(jobs=jobs, audit=sink, clock=lambda: NOW, environment="dev")
     (row,) = spending.page(subject=COACH_SUBJECT, role=Role.COACH).rows
     assert (row.username, row.cuts) == (USERNAME, 1), "the one that failed for nothing isn't counted"
+    counts = InMemoryUsageCounts()
+    counts.signed_in(SUBJECT, USERNAME, NOW.date())
+    [used] = (
+        SiteUsage(counts=counts, audit=sink, clock=lambda: NOW)
+        .page(subject=COACH_SUBJECT, role=Role.COACH)
+        .debaters
+    )
+    assert used.username == USERNAME
     opened = students.cut(job_id, subject=COACH_SUBJECT, role=Role.COACH)
     assert opened is not None and (opened.student, opened.sentence) == (USERNAME, CARD_TEXT)
 
@@ -440,7 +452,7 @@ def test_audit_every_actions_record_meets_the_schema_and_holds_no_forbidden_valu
 
 
 def test_audit_the_access_records_carry_exactly_their_fields() -> None:
-    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-13:]}
+    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-14:]}
 
     common = {"format_version", "time", "action", "actor_role", "actor_subject"}
     assert shapes == {
@@ -458,6 +470,7 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
         "student-cut-viewed": common | {"cut_job"},
         "one-students-cuts-listed": common | {"account_subject"},
         "cut-spending-viewed": common,
+        "usage-counts-viewed": common,
     }
     assert json.loads(EVERY_ACTION["landscape-viewed"].to_json())["page"] == "school"
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)
@@ -552,6 +565,9 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         ),
         pytest.param("one-students-cuts-listed", {"cut_job": "0" * 32}, id="one student's list naming a cut"),
         pytest.param("one-students-cuts-listed", {"actor_role": "student"}, id="a student listing another's"),
+        pytest.param("usage-counts-viewed", {"actor_role": "student"}, id="a student opening the counts"),
+        pytest.param("usage-counts-viewed", {"count": 42}, id="the counts with a count"),
+        pytest.param("usage-counts-viewed", {"account_subject": SUBJECT}, id="the counts naming a student"),
         pytest.param("cut-spending-viewed", {"actor_role": "student"}, id="a student opening the spending"),
         pytest.param("cut-spending-viewed", {"count": 42}, id="the spending with a figure"),
         pytest.param("cut-spending-viewed", {"account_subject": SUBJECT}, id="the spending naming a student"),

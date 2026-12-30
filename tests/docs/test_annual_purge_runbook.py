@@ -545,6 +545,7 @@ RETENTION_ROWS: Final = {
     "Team files built from disclosed cards": "Team files built from disclosed cards",
     "The student search pilot's index": "The student search pilot's index",
     "The student search pilot's access audit": "The pilot's access audit",
+    "The student search pilot's usage counts (E39)": "How the site is used",
     "A student's web cut (E42)": "A student's web cut on the tub",
     "The article fetched for a web cut (E42)": "The article fetched for a web cut",
     "What a web cut sends to Anthropic": "What a web cut sends to Anthropic",

@@ -97,8 +97,10 @@ def test_the_container_wires_these_integrations() -> None:
     # the live-mode hint of a refusal under the replay default (v1-e06-t09).
     # Since v1-e05-t23 the three model router factories import `claude_platform`, whose `real_routers`
     # builds Bedrock's factory too, in place of `bedrock`, so `bedrock` is no longer imported directly.
-    # `cut_jobs` is inside the coach's cutting factories and under TYPE_CHECKING (v1-e42-t09), and
-    # `cost_explorer` inside the factory of `usage --month --aws`'s bill (v1-e05-t27).
+    # `cut_jobs` is inside the coach's cutting factories and under TYPE_CHECKING (v1-e42-t09), with
+    # `cut_jobs.tub_activity` in the one of an account's removal (v1-e42-t30), and
+    # `cost_explorer` inside the factory of `usage --month --aws`'s bill (v1-e05-t27), and
+    # `page_pdf` inside the batch cutting factory, for how short a page's text is an abstract's (v1-e43-t13).
     assert wired_integrations() == (
         "debate_core.integrations.cite_pages",
         "debate_core.integrations.claude_platform",
@@ -107,6 +109,7 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.cost_explorer",
         "debate_core.integrations.crossref_doi",
         "debate_core.integrations.cut_jobs",
+        "debate_core.integrations.cut_jobs.tub_activity",
         "debate_core.integrations.discovery.crossref",
         "debate_core.integrations.discovery.crs_reports",
         "debate_core.integrations.discovery.federal_register",
@@ -149,6 +152,7 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.opencaselist",
         "debate_core.integrations.page_blocks",
         "debate_core.integrations.page_metadata",
+        "debate_core.integrations.page_pdf",
         "debate_core.integrations.pdf_extractor",
         "debate_core.integrations.s3",
         "debate_core.integrations.s3.fencing",
@@ -295,7 +299,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 56
+    assert len(report["imported"]) == len(report["wired"]) == 58
 
 
 # ---------------------------------------------------------------------------------------------
@@ -405,6 +409,7 @@ def test_dropping_the_aws_extra_leaves_the_s3_adapter_without_boto3() -> None:
         "debate_core.integrations.cloudwatch_audit": {"boto3", "botocore"},
         "debate_core.integrations.cost_explorer": {"boto3", "botocore"},
         "debate_core.integrations.cut_jobs": {"boto3", "botocore"},
+        "debate_core.integrations.cut_jobs.tub_activity": {"botocore"},
         "debate_core.integrations.secrets_manager": {"boto3", "botocore"},
         "debate_core.integrations.sns": {"boto3", "botocore"},
         # The bucket's run lock (v1-e40-t04) reads a conditional write's refusal off botocore's error.

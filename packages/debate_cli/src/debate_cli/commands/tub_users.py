@@ -25,7 +25,8 @@ command's own output, and nowhere else: not in `--verbose`, not in an error. `li
 usernames, roles and who may cut cards, and nothing else. Each change is written to the audit log's
 `tub-users` stream, with the account's pool subject and no name.
 
-`remove` also deletes the account's cuts, the account last (:mod:`debate_core.application.tub.removal`).
+`remove` also deletes the account's cuts and the counts of how it used the site, the account last
+(:mod:`debate_core.application.tub.removal`).
 While a cut may be running it stops before deleting anything and prints the command to run again and from
 when. Meanwhile the account can neither sign in nor cut.
 
@@ -174,7 +175,7 @@ def remove(
     pool_id: PoolOption,
     profile: ProfileOption = None,
 ) -> None:
-    """Delete the account's cuts and then the account, with its email if it had one, for good."""
+    """Delete the account's cuts and counts and then the account, with its email if it had one, for good."""
     cli = cli_context(ctx)
     removal = cli.services.tub_account_removal(environment.value, pool_id, profile)
     try:
@@ -184,7 +185,12 @@ def remove(
         when = f"After {stopped.run_again_after}, run" if stopped.run_again_after else "Then run it again"
         stopped.hint = f"{stopped.hint}. {when}: {again}" if stopped.hint else f"{when}: {again}"
         raise
-    _done(ctx, summary, "Removed", "Its cuts are deleted. Any open session ends within five minutes.")
+    _done(
+        ctx,
+        summary,
+        "Removed",
+        "Its cuts and its counts are deleted. Any open session ends within five minutes.",
+    )
 
 
 def cutting(

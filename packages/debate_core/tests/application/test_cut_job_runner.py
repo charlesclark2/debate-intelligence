@@ -250,6 +250,8 @@ class Stage:
     passages: PassageChecker | None = None
     off_after: int | None = None
     """How many articles are fetched before the coach turns cutting off."""
+    kept: int | None = None
+    """How many of `pages` the search keeps: the rest are its `further_ranked`. None keeps them all."""
 
     def turn_off_after(self, fetched: int) -> None:
         if self.off_after == fetched:
@@ -360,7 +362,8 @@ class Stage:
             candidates=(),
             results=(),
             provider_health=(),
-            ranked_candidates=ranked,
+            ranked_candidates=ranked[: self.kept],
+            further_ranked=ranked[self.kept :] if self.kept is not None else (),
         )
 
     async def retrieve(self, url: str) -> FetchReport:
@@ -392,6 +395,16 @@ class Stage:
 # ------------------------------------------------------------------------------------------------
 # A verified card
 # ------------------------------------------------------------------------------------------------
+
+
+async def test_a_web_cut_never_goes_on_to_the_results_past_the_ones_its_search_keeps() -> None:
+    """v1-e43-t13 is `find`'s: a web cut tries what the search kept, inside its own limits, as before."""
+    stage = Stage({"a": Refused(), "b": Refused(), "news": VERIFYING}, kept=2)
+
+    job = await stage.run()
+
+    assert stage.fetched == [url("a"), url("b")]
+    assert job.failure is CutFailure.ARTICLE_NOT_READABLE
 
 
 async def test_a_cut_job_from_a_sentence_ends_with_a_verified_card() -> None:

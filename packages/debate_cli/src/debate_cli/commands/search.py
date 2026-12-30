@@ -122,7 +122,13 @@ def search(
         typer.Option("--until", formats=[DATE_FORMAT], help="Only sources published on or before this date."),
     ] = None,
     max_results: Annotated[
-        int, typer.Option("--max-results", min=1, max=200, help="The most results to show, 1 to 200.")
+        int,
+        typer.Option(
+            "--max-results",
+            min=1,
+            max=200,
+            help="The most results to show, 1 to 200. With --auto-cut, also the most articles to read.",
+        ),
     ] = DEFAULT_MAX_RESULTS,
     argument: Annotated[
         str | None,
@@ -258,7 +264,9 @@ def search(
     in their saved rank with the file's date and how many of how many were kept.
 
     With --auto-cut N, the results are then cut in rank order, skipping any that are paywalled,
-    blocked or robots-disallowed, until N cards are VERIFIED. Verified cards go under one block
+    blocked or robots-disallowed, until N cards are VERIFIED or --max-results articles were read. One that
+    can't be read does not count: the next result is tried, up to twice --max-results in all, and past the
+    first --max-results none is started after 10 minutes. Verified cards go under one block
     heading in --output; UNVERIFIED cards only in its separate "UNVERIFIED — not finished cards"
     section, and never count toward N. A table and the report say what became of each result.
 
@@ -270,7 +278,7 @@ def search(
     3  no provider answered: each failed, timed out or was skipped
     6  partial: results from the providers that answered; the footer names each one that did not
     7  every provider answered, and nothing matched; with --within, no saved result holds the words
-    8  auto-cut short: every result was tried, and fewer than N cards are VERIFIED
+    8  auto-cut short: the results or a limit ran out, and fewer than N cards are VERIFIED
     9  budget exceeded: the budget guard stopped --auto-cut short of N cards
     """
     cli = cli_context(ctx)

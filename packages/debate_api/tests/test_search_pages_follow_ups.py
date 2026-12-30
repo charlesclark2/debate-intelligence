@@ -57,11 +57,16 @@ def count_line(page: str) -> str | None:
 
 
 def back_link(page: str) -> tuple[str, str]:
-    """The card page's way back: its address, as the browser reads it, and its words."""
+    """The card page's way back: its address, as the browser reads it, and its words.
+
+    A way back to results ends in the mark that keeps a search from being counted twice (`v1-e42-t30`),
+    held here for every one of them and left out of the address returned."""
     [(href, words)] = re.findall(
         r'<nav class="back-link" aria-label="Back"><a href="([^"]*)">([^<]*)</a></nav>', page
     )
-    return html.unescape(href), words
+    href = html.unescape(href)
+    assert href.endswith("&again=1") == (words == "Back to results")
+    return href.removesuffix("&again=1"), words
 
 
 def next_link(page: str) -> str:

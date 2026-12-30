@@ -281,6 +281,22 @@
     }
   }
 
+  // Tell the pilot that a card was added, and not which one (v1-e42-t30): the request has no body, and this is
+  // the hash of nothing. The cart is there already, so no answer is waited for and a failure says nothing.
+  function countAdded() {
+    fetch("/cart/added", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error",
+      keepalive: true,
+      headers: {
+        "X-CSRF-Token": csrfToken(),
+        "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      },
+    }).catch(() => {});
+  }
+
   function addToCart(button) {
     const card = button.getAttribute("data-tub-cart-add");
     const cards = readCart();
@@ -302,6 +318,7 @@
       return;
     }
     tell(where, "Added to the cart.", []);
+    countAdded();
   }
 
   document.addEventListener("click", (event) => {

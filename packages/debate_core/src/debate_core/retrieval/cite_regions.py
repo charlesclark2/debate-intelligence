@@ -41,6 +41,7 @@ __all__ = [
     "MAX_REGION_CHARS",
     "MENTION_RADIUS",
     "CiteRegion",
+    "LinkedPage",
     "RegionKind",
     "cite_regions",
     "surname_of",
@@ -69,6 +70,13 @@ class RegionKind(StrEnum):
     CLOSING = "closing"
 
 
+class LinkedPage(StrEnum):
+    """What a page beyond the source is, which says when a role read on it was held (`v1-e09-t52`)."""
+
+    AUTHORS_OWN = "the author's own page"
+    FULL_TEXT = "the paper's full text"
+
+
 @dataclass(frozen=True, slots=True)
 class CiteRegion:
     """One region: the part of the source it is, and its text, every whitespace run one space."""
@@ -79,6 +87,10 @@ class CiteRegion:
     """The one author an `ABOUT` region is about, as the cite or the page names them."""
     page: str | None = None
     """The address the text was read from, when that is not the source itself."""
+    linked: LinkedPage | None = None
+    """What :attr:`page` is. Never shown to the model."""
+    hidden: bool = False
+    """Whether an `ABOUT` region is the page's JSON-LD, which no reader sees. Never shown to the model."""
 
 
 def surname_of(name: str) -> str | None:

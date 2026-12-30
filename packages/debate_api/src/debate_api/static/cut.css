@@ -72,6 +72,18 @@ textarea { width: 100%; }
 
 .debaters tbody th { min-width: 6.5rem; overflow-wrap: anywhere; }
 
+/* How the site is used (v1-e42-t30). Eight columns are wider than a phone, so the table scrolls inside the page
+   and the names stay in view. */
+.wide-table { overflow-x: auto; }
+
+.wide-table th:first-child { position: sticky; left: 0; background: var(--white); }
+
+.wide-table thead th:first-child { background: var(--tint); }
+
+.wide-table tbody th { min-width: 9rem; }
+
+.wide-table td { white-space: nowrap; }
+
 @media (min-width: 48rem) {
   .debaters th, .debaters td { padding: 0.5rem 0.75rem; }
 

@@ -1,5 +1,6 @@
 """The runbook's blocks that apply the coach's cutting permissions and the cut worker's third key, and check
-them (`v1-e42-t09`, ac8; `v1-e42-t14`, ac5; prod's one plan with `v1-e42-t23`'s in it, ac6).
+them (`v1-e42-t09`, ac8; `v1-e42-t14`, ac5; prod's one plan with `v1-e42-t23`'s in it, ac6, and
+`v1-e42-t30`'s).
 
 The functions are read out of `docs/runbooks/cut-worker.md` and run as the operator pastes them, with
 `terraform`, `aws` and `date` stubbed and `/tmp` a folder of the test's own. A saved plan holds secrets in
@@ -26,6 +27,7 @@ USER_POOL = Path("infrastructure/modules/evidence_search/user_pool.tf")
 PARAMETERS = Path("infrastructure/modules/evidence_search/parameters.tf")
 THE_WORKERS_KEYS = Path("infrastructure/modules/tub_cut/parameters.tf")
 THE_TUBS_STATEMENTS = Path("infrastructure/modules/evidence_search/main.tf")
+THE_ACTIVITY_TABLE = Path("infrastructure/modules/evidence_search/activity_table.tf")
 SPENDING = Path("packages/debate_core/src/debate_core/application/cut_jobs/spending.py")
 THE_TUBS_NAMES = 'evidence_search_deployer_user_names = ["x"]\nevidence_search_accounts_user_names = ["x"]\n'
 THE_WORKERS_IMAGE = f'tub_cut_image_digest = "sha256:{"ab" * 32}"\n'
@@ -70,7 +72,12 @@ THE_NINETY_DAYS = {
         "after": {"rule": 2},
     }
 }
-ALL_OF_PRODS = THE_COACHS_PERMISSIONS | THE_KEY | THE_NINETY_DAYS
+THE_TABLE_OF_USE = {
+    _MODULE + "aws_dynamodb_table.activity": {"actions": ["create"], "before": None, "after": {"name": "x"}}
+}
+"""All that `v1-e42-t30` adds to the nine: its other four changes, and `v1-e42-t29`'s two, are to resources
+that are among them."""
+ALL_OF_PRODS = THE_COACHS_PERMISSIONS | THE_KEY | THE_NINETY_DAYS | THE_TABLE_OF_USE
 COOKIE_KEYS = {"actions": ["update"], "before": {"value_wo_version": None}, "after": {"value_wo_version": 1}}
 
 TERRAFORM = r"""
@@ -112,7 +119,7 @@ class World:
         envs = self.checkout / "infrastructure" / "envs"
         for directory in (self.stubs, self.tmp, envs / "dev", envs / "prod"):
             directory.mkdir(parents=True)
-        for file in (USER_POOL, THE_TUBS_STATEMENTS, THE_WORKERS_KEYS):
+        for file in (USER_POOL, THE_TUBS_STATEMENTS, THE_ACTIVITY_TABLE, THE_WORKERS_KEYS):
             (self.checkout / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO_ROOT / file, self.checkout / file)
         (self.checkout / PARAMETERS).write_text("  value_wo_version = 1\n")
@@ -193,13 +200,13 @@ def without(changes: dict[str, dict[str, object]], address: str) -> dict[str, di
     return {name: change for name, change in changes.items() if name != address}
 
 
-def test_prods_one_plan_is_kept_when_it_holds_all_three_tasks_changes(world: World) -> None:
+def test_prods_one_plan_is_kept_when_it_holds_the_changes_of_every_task_since(world: World) -> None:
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=world.checkout, check=True)
     world.plan(ALL_OF_PRODS)
 
     said = world.run("cutting_access_plan prod")
 
-    assert "OK: the nine changes expected and no other." in said
+    assert "OK: the ten changes expected and no other." in said
     assert world.saved_for_prod.exists()
     assert not world.saved.exists()
 
@@ -212,6 +219,14 @@ def test_prod_is_not_planned_from_a_main_whose_tub_may_still_delete_a_cut(world:
     said = world.run("cutting_access_plan prod")
 
     assert "STOP: this main does not hold v1-e42-t23" in said
+    assert world.calls == []
+
+
+def test_an_older_main_without_the_table_of_use_is_sent_to_its_own_copy_of_the_plan(world: World) -> None:
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=world.checkout, check=True)
+    (world.checkout / THE_ACTIVITY_TABLE).unlink()
+
+    assert "STOP: this main does not hold v1-e42-t30" in world.run("cutting_access_plan prod")
     assert world.calls == []
 
 
@@ -238,6 +253,7 @@ THE_TUB_REDEPLOYED = {
         ("prod", ALL_OF_PRODS | {_MODULE + "aws_ssm_parameter.cookie_keys": COOKIE_KEYS}),
         ("prod", ALL_OF_PRODS | THE_TUB_REDEPLOYED),
         ("prod", THE_COACHS_PERMISSIONS | THE_KEY),
+        ("prod", THE_COACHS_PERMISSIONS | THE_KEY | THE_NINETY_DAYS),
         ("prod", THE_KEY),
         ("prod", THE_COACHS_PERMISSIONS),
         ("prod", {}),
@@ -248,10 +264,11 @@ THE_TUB_REDEPLOYED = {
         "dev-with-prods-list",
         "dev-the-key-and-the-ninety-days",
         "dev-nothing",
-        "prod-one-of-nine-missing",
+        "prod-one-of-ten-missing",
         "prod-one-extra",
         "prod-the-tubs-image-too",
         "prod-without-the-ninety-days",
+        "prod-the-nine-before-the-table-of-use",
         "prod-the-key-alone",
         "prod-the-coachs-permissions-alone",
         "prod-nothing",

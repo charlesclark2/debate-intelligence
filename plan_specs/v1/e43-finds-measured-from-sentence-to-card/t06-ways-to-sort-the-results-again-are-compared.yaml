@@ -31,6 +31,11 @@ spec:
     tuning sentences scored, a ranking that is no better would pass +0.05 about 1 time in 6. The
     proposal gives the odds for the number of sentences that were really scored, and the PM may
     raise the bar before the recording if they are fewer.
+    (PM, 2026-12-30.) **One free way is added: today's ranking without age.** A find is ranked
+    as a typed search, so a result's age counts in it, with a half-life of 90 days
+    (`recency_counts`). That lifts last month's papers for a sentence on philosophy or on an
+    impact, where age means little. The proposal says for which sentences age should count. This
+    way meets the same bar as the others, and the odds above are given again with one more way.
     **The new rows are graded first.** A way can bring articles into its top results that nobody
     has graded. The coach grades those, in a second sitting of about 15 minutes on v1-e43-t01's
     page, which takes added rows and shows only those. The rule is read only after that. Recall is

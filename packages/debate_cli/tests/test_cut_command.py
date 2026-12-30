@@ -29,7 +29,7 @@ import io
 import json
 import re
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -201,8 +201,10 @@ def out(tmp_path: Path) -> Path:
 class LeavesTheCiteAsItIs(CountingRouter):
     """The committed answers, and for `cite.choose`, which has none, an answer that changes nothing."""
 
+    cite: Mapping[str, Any] = {}
+
     async def generate_structured(self, task_class: Any, prompt: Any, schema: Any, params: Any = None) -> Any:
-        inner = ScriptedModelRouter([{}]) if prompt.prompt_id == "cite.choose" else self.inner
+        inner = ScriptedModelRouter([self.cite]) if prompt.prompt_id == "cite.choose" else self.inner
         return await inner.generate_structured(task_class, prompt, schema, params)
 
 
@@ -467,11 +469,15 @@ not put it in the text, so the passage goes past it."""
 def news_with_a_promotion() -> Iterator[Cassette]:
     after = b'</p>\n    <div class="ad-slot ad-inline">'
     box = f'</p><aside class="promo"><p>{PROMOTION}</p></aside><div class="ad-slot ad-inline">'.encode()
+    return news_with(after, box)
+
+
+def news_with(before: bytes, after: bytes) -> Iterator[Cassette]:
     for name in cassette_names():
         cassette = load_cassette(name)
         if name == "news-article":
-            assert cassette.page is not None and cassette.page.body.count(after) == 1
-            page = replace(cassette.page, body=cassette.page.body.replace(after, box))
+            assert cassette.page is not None and before in cassette.page.body
+            page = replace(cassette.page, body=cassette.page.body.replace(before, after))
             answers = (page if answer is cassette.page else answer for answer in cassette.interactions)
             cassette = replace(cassette, interactions=tuple(answers))
         yield cassette
@@ -479,6 +485,35 @@ def news_with_a_promotion() -> Iterator[Cassette]:
 
 def shown(result: Result) -> str:
     return " ".join(re.sub(r"[│┃|]", " ", result.stdout).split())
+
+
+class NamesTheReportersRole(LeavesTheCiteAsItIs):
+    cite: Mapping[str, Any] = {"quals": [{"author": 1, "quals": "Science Correspondent", "regions": [1]}]}
+
+
+def test_an_old_role_has_its_year_in_the_word_file_and_a_line_that_asks_for_a_check(
+    seams: Seams, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DEBATE_MODELS__CITE_CHOOSE_VERSION", "1.1.0")
+    seams.router = NamesTheReportersRole(FakeModelRouter(MODEL_OUTPUTS))
+    recent = cut_news(tmp_path / "recent.docx")
+    assert "as of" not in recent.stdout
+
+    monkeypatch.setenv("DEBATE_STORAGE__DATA_DIR", str(tmp_path / "another"))
+    seams.transport = ReplayTransport(news_with(b"2026-09-14T", b"2018-03-04T"))
+    person = cut_news(tmp_path / "person.docx")
+    script = cut_news(tmp_path / "script.docx", json_output=True)
+
+    assert "Dana Whitfield's role is as of 2018. Check whether it is current." in shown(person)
+    # The address still says 2026, so the date is not verified, and neither is the card.
+    data = envelope(script)["error"]["details"]
+    assert data["credentials_as_of"] == [{"author": "Dana Whitfield", "year": 2018}]
+    assert "credentials_undated" not in data
+    document = "\n".join(paragraph.text for paragraph in read_paragraphs(tmp_path / "person.docx"))
+    assert "[Dana Whitfield, Science Correspondent (as of 2018); " in document
+    assert "Check whether" not in document
+    (card,) = embedded_manifest(tmp_path / "person.docx")["cards"]
+    assert card["citation"]["author_credentials"]["value"] == "Science Correspondent"
 
 
 def test_a_card_that_leaves_out_part_of_its_article_says_so_beside_its_credentials_row_and_never_in_the_docx(

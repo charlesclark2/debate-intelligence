@@ -1058,3 +1058,27 @@ def test_download_one_card_and_a_cart_by_keyboard_dropping_a_refused_card(pilot:
     assert pilot.foreign == []
     actions = [record.action.value for record in world.audit.records]
     assert actions.count("cards-downloaded") == 2, actions
+
+
+def test_adding_to_the_cart_sends_one_request_that_says_nothing_and_works_without_its_answer(
+    chromebook: Pilot,
+) -> None:
+    """`v1-e42-t30`: the count of cards added. The cart is the browser's, and holds the card either way."""
+    page = chromebook.page
+    sent: list[tuple[str, bytes | None]] = []
+    page.on("request", lambda one: sent.append((one.url, one.post_data_buffer)))
+    page.goto(chromebook.origin + chromebook.world.card_path("download"))
+    add, count = page.locator("button[data-tub-cart-add]"), page.locator("[data-tub-cart-count]")
+    address = chromebook.origin + "/cart/added"
+
+    for answered in (True, False):
+        if not answered:
+            page.route(address, lambda route: route.abort())
+        sent.clear()
+        with page.expect_request(address):
+            add.click()
+        expect(count).to_have_text("1 card")
+        add.click()
+        expect(page.locator("[data-tub-cart]")).to_be_hidden()
+        assert sent == [(address, None)], "nothing is sent when a card is taken out"
+    assert [one.status for one in chromebook.exchanges if one.url == address] == [204]

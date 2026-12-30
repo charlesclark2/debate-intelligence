@@ -5,7 +5,8 @@ configuration, the cookie keys, the two sign-in use cases, the search index hold
 the access audit (`v1-e39-t07`), the card download (`v1-e39-t08`), the landscape bundles
 (`v1-e39-t17`), each camp's OpenEv word for the card page's camp link (`v1-e39-t28`), the clock, and
 the backfile seasons' indexes (`v1-e39-t18`), none unless the composition root offers some, and web
-cutting (`v1-e42-t02`), None on a function that was not given its table, bucket and worker.
+cutting (`v1-e42-t02`), None on a function that was not given its table, bucket and worker, and the counts of
+how the site is used (`v1-e42-t30`), None on one that was not given theirs.
 `debate_api.container` builds it from the function's environment; a test builds it from fakes.
 :class:`PilotState` adds what the app derives from it once, and lives on `app.state.pilot` for the
 gate and the routes.
@@ -50,11 +51,21 @@ from debate_core.application.tub.sessions import (
     SignInTransaction,
 )
 from debate_core.application.tub.sign_in import SignInService
+from debate_core.application.tub.usage_counting import UsageCounting
+from debate_core.application.tub.usage_page import SiteUsage
 
 if TYPE_CHECKING:
     from debate_api.cutting import Cutting
 
-__all__ = ["PilotServices", "PilotState", "pilot_state"]
+__all__ = ["PilotServices", "PilotState", "UsageServices", "pilot_state"]
+
+
+@dataclass(frozen=True, slots=True)
+class UsageServices:
+    """What counts how the site is used, and what shows the coach the counts (`v1-e42-t30`)."""
+
+    counting: UsageCounting
+    page: SiteUsage
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +87,8 @@ class PilotServices:
     """The backfile seasons' own indexes, one held at a time; `search_index` never reaches them."""
     cutting: Cutting | None = None
     """Web cutting, or None while it is closed: then no path under `/cut` exists for anyone."""
+    usage: UsageServices | None = None
+    """None on a function that was given no table to count in: it counts nothing and says nothing of it."""
 
 
 @dataclass(frozen=True, slots=True)

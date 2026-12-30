@@ -26,6 +26,8 @@
 # v1-e42-t09's ac7: what TubAccounts gains for the coach's cutting commands, statement by statement, and
 # that the tub function's role deletes nothing (v1-e42-t23).
 #
+# v1-e42-t30's ac7: the table of counts, and every statement that names it.
+#
 # No real student name, username or email appears here (task spec: forbidden). The account id,
 # user names and addresses below are invented.
 
@@ -240,10 +242,11 @@ variables {
       "arn:aws:s3:::debate-dev-tub-cuts-a7508de8/jobs/*",
     ]
     # ADR-0021's permissions table, the tub function's column, with ruling 4's index: v1-e42-t08.
-    "dynamodb:GetItem"      = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
-    "dynamodb:PutItem"      = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
-    "dynamodb:UpdateItem"   = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
-    "dynamodb:Query"        = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"]
+    "dynamodb:GetItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
+    "dynamodb:PutItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
+    # The second of each is the counts of how the site is used: v1-e42-t30.
+    "dynamodb:UpdateItem"   = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut", "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"]
+    "dynamodb:Query"        = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at", "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"]
     "lambda:InvokeFunction" = ["arn:aws:lambda:us-east-1:111122223333:function:debate-dev-tub-cut"]
     # The check of the coach's switch inside a submission's transaction: v1-e42-t09.
     "dynamodb:ConditionCheckItem" = ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut"]
@@ -453,16 +456,17 @@ run "function_role_deletes_nothing" {
 }
 
 run "function_role_queries_the_owner_index_and_nothing_else" {
-  # v1-e42-t08 ac6: Query on the index's own ARN, in a statement of its own.
+  # v1-e42-t08 ac6: Query on the index's own ARN, in a statement of its own. The counts of use, in a table
+  # of their own, are the_counts_of_use_..'s below (v1-e42-t30).
   assert {
     condition = [
       for statement in jsondecode(aws_iam_role_policy.function.policy).Statement :
       [flatten([statement.Action]), flatten([statement.Resource])]
-      if anytrue([for action in flatten([statement.Action]) : contains(["dynamodb:Query", "dynamodb:Scan", "dynamodb:*", "*"], action)])
+      if statement.Sid != "CountHowTheSiteIsUsedAndReadTheCounts" && anytrue([for action in flatten([statement.Action]) : contains(["dynamodb:Query", "dynamodb:Scan", "dynamodb:*", "*"], action)])
       ] == [
       [["dynamodb:Query"], ["arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-cut/index/owner-created-at"]],
     ]
-    error_message = "Exactly one statement grants Query, alone, on the owner index's own ARN: never the table, index/* or a wildcard."
+    error_message = "Exactly one statement grants Query on the table of cuts, alone, on the owner index's own ARN: never the table, index/* or a wildcard."
   }
 }
 
@@ -1173,6 +1177,89 @@ run "prod_protects_its_pool_and_is_not_marked_noindex" {
   }
 }
 
+run "the_counts_of_use_are_added_to_and_read_by_the_tub_and_erased_by_the_coachs_command" {
+  # v1-e42-t30. Every statement on the table, in each policy there is, whole: the function's, the
+  # accounts' and the deployer's. The cut worker's role is in ../../tub_cut, which is given no name of it.
+  variables {
+    identity_center_instance_arn = "arn:aws:sso:::instance/ssoins-mock"
+    identity_store_id            = "d-mock000000"
+    accounts_user_names          = ["maintainer"]
+    deployer_user_names          = ["maintainer"]
+  }
+
+  assert {
+    condition = jsonencode([
+      for statement in concat(
+        jsondecode(aws_iam_role_policy.function.policy).Statement,
+        jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement,
+        jsondecode(aws_ssoadmin_permission_set_inline_policy.deployer[0].inline_policy).Statement,
+      ) : statement if strcontains(jsonencode(statement), "-activity")
+      ]) == jsonencode([
+      {
+        Sid      = "CountHowTheSiteIsUsedAndReadTheCounts"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem", "dynamodb:Query"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["USAGE#DAYS", "USAGE#DEBATERS", "USAGE#TEAM"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+        }
+      },
+      {
+        Sid      = "EraseARemovedAccountsCountsOfUse"
+        Effect   = "Allow"
+        Action   = ["dynamodb:DeleteItem", "dynamodb:UpdateItem"]
+        Resource = "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity"
+        Condition = {
+          "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["USAGE#DAYS", "USAGE#DEBATERS"] }
+          Null                        = { "dynamodb:LeadingKeys" = "false" }
+          StringEqualsIfExists        = { "dynamodb:ReturnValues" = "NONE" }
+        }
+      },
+    ])
+    error_message = "The tub adds to the counts and queries them, by their three partition keys: no scan, no delete. The coach's command deletes and marks a debater's, and is told nothing of what was there. Nobody else has the table."
+  }
+
+  assert {
+    condition = (
+      aws_dynamodb_table.activity.name == "debate-dev-tub-activity" &&
+      aws_lambda_function.pilot.environment[0].variables["TUB_ACTIVITY_TABLE"] == "debate-dev-tub-activity"
+    )
+    error_message = "The function is told the table, whose name `tub users remove` derives on its own."
+  }
+
+  assert {
+    condition = (
+      aws_dynamodb_table.activity.billing_mode == "PAY_PER_REQUEST" &&
+      [aws_dynamodb_table.activity.hash_key, aws_dynamodb_table.activity.range_key] == ["pk", "sk"] &&
+      aws_dynamodb_table.activity.ttl[0].attribute_name == "expires_at" &&
+      aws_dynamodb_table.activity.ttl[0].enabled &&
+      !aws_dynamodb_table.activity.point_in_time_recovery[0].enabled &&
+      try(aws_dynamodb_table.activity.stream_enabled, null) != true &&
+      length(aws_dynamodb_table.activity.global_secondary_index) == 0
+    )
+    error_message = "A count ends by its expiry and is copied nowhere: no recovery, no stream, no index."
+  }
+}
+
+run "the_plan_that_makes_the_table_shows_who_may_use_it" {
+  # Before the table is there, as the PM reads it. An unknown value here is one the plan could not show.
+  command = plan
+
+  assert {
+    condition = [
+      local.function_activity_statement.Resource,
+      local.accounts_activity_statement.Resource,
+      aws_lambda_function.pilot.environment[0].variables["TUB_ACTIVITY_TABLE"],
+      ] == [
+      "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity",
+      "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity",
+      "debate-dev-tub-activity",
+    ]
+    error_message = "Both statements and the function's setting name the table in the plan itself."
+  }
+}
+
 run "prod_is_refused_devs_cut_worker" {
   command = plan
 
@@ -1295,10 +1382,11 @@ run "deployer_can_push_and_update_its_own_function_and_nothing_else" {
           var.cut_worker.job_table_arn,
           var.cut_worker.owner_index_arn,
           var.cut_worker.job_objects_arn,
+          "arn:aws:dynamodb:us-east-1:111122223333:table/debate-dev-tub-activity",
         ], resource)
       ])
     ])
-    error_message = "TubAccounts acts on its own pool, its own audit stream, and its own environment's job table, owner index and cut results only."
+    error_message = "TubAccounts acts on its own pool, its own audit stream, and its own environment's job table, owner index, cut results and counts of use only."
   }
 
   assert {
@@ -1369,8 +1457,9 @@ run "accounts_reaches_the_cut_jobs_by_the_keys_its_commands_use" {
       "FindAnAccountsCutJobsByTheOwnerIndex",
       "DeleteARemovedAccountsCutJobs",
       "DeleteARemovedAccountsCutResults",
+      "EraseARemovedAccountsCountsOfUse",
     ]
-    error_message = "TubAccounts holds its two statements and the five for cutting, and no other."
+    error_message = "TubAccounts holds its two statements, the five for cutting and the one for a removed account's counts, and no other."
   }
 
   assert {
@@ -1427,7 +1516,7 @@ run "accounts_reaches_the_cut_jobs_by_the_keys_its_commands_use" {
     condition = jsonencode([
       for statement in jsondecode(aws_ssoadmin_permission_set_inline_policy.accounts[0].inline_policy).Statement :
       statement
-      if anytrue([for action in flatten([statement.Action]) : strcontains(action, "Delete") && !startswith(action, "cognito-idp:")])
+      if statement.Sid != "EraseARemovedAccountsCountsOfUse" && anytrue([for action in flatten([statement.Action]) : strcontains(action, "Delete") && !startswith(action, "cognito-idp:")])
       ]) == jsonencode([
       {
         Sid      = "DeleteARemovedAccountsCutJobs"

@@ -6,27 +6,138 @@
 | Spec | [`plan_specs/v1/e09-v1-quality-pilot/t52-credentials-found-by-a-search-for-the-author.yaml`](../../plan_specs/v1/e09-v1-quality-pilot/t52-credentials-found-by-a-search-for-the-author.yaml) |
 | Epic / release | `v1-e09-v1-quality-pilot` / `v1.5` |
 | Branch | `task/v1-e09-t52-credentials-found-by-a-search-for-the-author` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling; no code |
+| Session status | COMPLETE: parts 4 and 5 are built, and every criterion still in the spec passes. The search by name is dropped |
 
 ## Summary
 
-**I recommend not building a search by name now.** Of 238 stored sources, 41 state a credential in the source, or on a linked page that
-is stored, and the tool misses it (counted). Fixing those needs no request. A search by name could help 38 at most (counted), and the
-store already holds two different people with the same name.
+**An old role now has its year in the cite, and a bio cut off by "Read more" sends the tool to the author's own page.** The rules are
+the PM's of 2026-12-30.
 
-* **The coach's 40 cuts of 2026-12-26:** 34 cards have no credential. For 14 of them the source, or a stored linked page, states one. For
-  10 more the source links to a page that isn't stored. Only 10 could need a search (all counted).
-* **Old credentials:** the year is worth showing, but "as of 2018" would sometimes be false. A web page's bio is often updated after the
-  article. I recommend "as listed with the 2018 article", from two years on.
-* **Two stored cards may carry a wrong credential,** `3TRMG9` and `DY1DSF`. Please have the coach check them
-  ([where the tool accepts too much](#where-the-tool-accepts-too-much-today)).
-* **One operator command is ready:** about 2 minutes, $0. It saves the 40 linked pages that aren't stored
-  ([the operator block](#operator-follow-ups)).
+* **The saved pages (step 1):** of the 30 sources, 21 state a credential for the author, 3 give only past posts, 3 state none and 3
+  refused.
+* **Question 4, an author's page on another site: yes,** as a small task after v1-e09-t103. Of 7 pages, 4 state a post and none is
+  another person's. Only 3 of the coach's 9 cards on these sources would gain.
+* **The 238 stored sources, before and after:** 40 cites change. 34 gain a year, 5 roles are now "former", and one credential is dropped.
+* **The eval cards:** the model is shown the same text for every one, so no recording is needed. The cite scores are the same as before.
+* **Not built: reading the linked page for a past job.** No saved page gives the present one (0 of 5).
 
-No code, live request or model call was made. The Goal stays `InProgress`. The [eight questions](#questions-for-the-pm) are at the end of
-the proposal.
+Three things to know before the merge:
 
-## The proposal
+* **An older build can't read a card cut by this one** when the card has a dated role ([Risks](#risks)).
+* **The terminal doesn't print a cite,** and never did. It shows only the line that asks for a check.
+* **CI has to run the whole test selection,** because the change reaches every test file.
+
+## Step 1: what the saved pages say
+
+I read all 37 saved pages by hand. Everything here is counted.
+
+| Group | Sources | State a credential | Only past posts | State none | Refused |
+|---|---|---|---|---|---|
+| Author's page on the article's own site | 17 | 14 | 0 | 2: `KSJD7D` `FE970J` | 1: `R31YNQ` |
+| Cut-off bio or past job | 6 | 3: `GG4EFG` `7B7RE3` `Q40VJ8` | 3: `F2E37Q` `0QRKJ7` `PXMAPF` | 0 | 0 |
+| Another site | 7 | 4: `SJ4GQG` `6FBTJS` `DY1DSF` `343HCR` | 0 | 1: `RJDWNR` | 2: `TAEDKX` `AEQ08H` |
+| **Total** | **30** | **21** | **3** | **3** | **3** |
+
+The 14 on the same site: `8KAAQN` `V04V11` `K8QXQS` `JM2H2H` `7GE8MZ` `0B5E0Y` `51XRAK` `3JK0PS` `4PCHFR` `06S8W9` `QPVWYV` `646TX5` `Z1CXC9`
+`Z96FSM`.
+
+**A correction to the proposal.** I said that the look covered every source that was "not known". It didn't. `HBYWBH` links only a list of
+works, so I left it out, and it is still not known. `JGSTTM` shares `Z1CXC9`'s page. Three of the 30 (`8KAAQN` `QPVWYV` `K8QXQS`) weren't in
+the "not known" group. Of the 23 that were, 16 state a credential, 3 state none, 3 refused and 1 wasn't asked.
+
+**The 7 on other sites:**
+
+* **State a post:** 4. `6FBTJS`'s page does so for one of its two authors.
+* **Name the author in full:** 4 of the 5 saved. The fifth, `RJDWNR`, is the site's own "not found" page.
+* **Another person's page:** none.
+* **Refused:** `TAEDKX` by robots.txt, and `AEQ08H` because the address no longer exists.
+
+**The cut-off bios:** the linked page gives the whole bio for all 3 sources, on 4 pages. For `Q40VJ8`, that is one of its two authors.
+
+**The past jobs:** no linked page gives a present job. That is 0 of 5: the three pages, `T5YMRH` (which shares `0QRKJ7`'s page) and
+`Q40VJ8`'s second author.
+
+### Question 4: read an author's page on another site?
+
+**I recommend yes, as a small task after v1-e09-t103,** and only when the link's text is the author's name and the page names the author
+in full. The tie held on every page. The gain is small: `SJ4GQG`'s 3 cards, of the coach's 9 on these sources. `RJDWNR`'s 4 cards would get
+nothing, and `TAEDKX`'s and `AEQ08H`'s pages refused. I built nothing for it.
+
+## Step 2: the year on an old role (part 5)
+
+One author reads as the coach worded it: "Mara Quell, senior fellow at the Harbor Institute (as of 2018)". Several authors keep today's
+shape, with the year after each old role: "Mara Quell and Tobin Asher (Mara Quell, senior fellow at the Harbor Institute (as of 2018);
+Tobin Asher, editor at Tide News)".
+
+| Where | What it shows |
+|---|---|
+| Word file | The cite with the year |
+| Web card | The same cite, written by the same code |
+| Terminal | No cite. The Credentials row says "Mara Quell's role is as of 2018. Check whether it is current." |
+| `--json` | `credentials_as_of`, with each author and year; `credentials_undated`, with names |
+
+* **The year is decided when the cite is written.** The stored credential never holds it. The card stores one small note beside it:
+  whose role it is, and the bio's own year when it has one.
+* **The age is counted to the day the article was fetched,** so a cite doesn't change from one day to the next.
+* **Cards stored before this print as they did.** So does a credential that somebody edits.
+
+## Step 3: cut-off bios and past jobs (part 4)
+
+* **A cut-off bio** ends in "..." or in the page's own "Read more". Then the author's page is read, under today's limits: the article's own
+  site, 3 pages and 15 seconds a cut. When that page fails, the cut keeps what the bio says.
+* **A past role is marked "former"** by code, when the page's sentences say it is over. The author's own page wins when it states the role
+  as present. The bio a reader sees wins over the page's hidden data. When the two can't be told apart, there is no credential.
+
+## Before and after on the 238 sources
+
+The model couldn't be called. In its place a script answered with the stored card's own credential for 61 sources, and with one made by a
+simple rule for the rest. So the counts show what the new rules do to a credential, not what the model would write.
+
+| | Counted |
+|---|---|
+| Sources with a credential, before and after | 91, 90 |
+| Cites that changed | 40 |
+| Cites with a year | 34, of which 18 are behind stored cards |
+| Credentials changed | 6 |
+| Sources where the model is shown more text | 4: `YZXJ3S` `Q40VJ8` `GG4EFG` `7B7RE3` |
+| Eval cards where the model is shown other text | 0 |
+| New pages that would be asked for | 0 beyond those already saved |
+
+I read each changed source by hand.
+
+* **The six credentials:** `HNYYG7` `7GE8MZ` `0QRKJ7` `0B5E0Y` `ZGBKBJ` now say "former" for a job their page gives as over. `N7H9YV` has none
+  now, because its credential put a past job at the author's present workplace.
+* **The 34 years:** 29 are the web article's year, 4 are a PDF's (`3TRMG9` `4JQQ3J` `5ZM47G` `9VZT68`), and one is a later year from the bio
+  itself (`RKM77Z`). No stored page prints a date for a bio, so rule (c) is held by tests alone.
+* **No year, and `cut` says why:** `VGW5ZK` has no date. In `6930PF` only the hidden data gives the role, and the bio on the page gives
+  another, so nobody can tell which is older.
+* **The other web cites with a year:** `14H3N8` `1Q9SAM` `34FA9A` `3YER68` `405Q8W` `4CCZ3T` `6W4A0F` `81K7PN` `8AXSNN` `8TYMM4` `8WNT09` `AFQ3CX`
+  `BDB0ZD` `BWJ2AX` `BXBQKQ` `C9B35Y` `CH8ZYK` `HWE3EN` `KTV6W3` `PWN2X8` `QR0MQ6` `RS0Z7A` `TE678K` `W7RMHN` `XN7D57` `Y9AQRQ` `YN9SN1` `YWSE5S`
+  `YZXJ3S`.
+
+**The cite eval,** replayed offline on the code before and after:
+
+| Set | Cards | Before | After |
+|---|---|---|---|
+| Golden cards | 30 | 0.880 (quals 0.731) | 0.880 (quals 0.731) |
+| arXiv papers and reports | 13 | 0.931 (quals 0.769) | 0.931 (quals 0.769) |
+
+Every answer came from a recording, so no eval card's prompt changed.
+
+## The PM's rulings on the eight questions, 2026-12-30
+
+1. The live look was run: 37 of 40 pages saved.
+2. The search by name is dropped, with ac2, ac3 and ac4. ac1 ends with the ruling.
+3. The build order is accepted. Parts 1, 2 and 3 are v1-e09-t101, t102 and t103. Parts 4 and 5 are built here.
+4. Decided after step 1; my recommendation is above.
+5. Two years, to the day. A date known only by its year is old after two full calendar years.
+6. The coach's wording: "(as of 2018)", in the cite.
+7. The PM has checked the three stored cards.
+8. `debate_core.retrieval` may change.
+
+## The proposal, as accepted at 48c9d3d
+
+It is kept as the PM ruled on it. Where step 1 or a ruling changes it, the sections above count.
 
 **How to read the figures.** "Counted" means counted on the stored sources. "Estimated" means worked out from something else, and the text
 says what. A source is named by the last six characters of its article id; all 238 are distinct.
@@ -284,76 +395,93 @@ The "Helps" figures are counted, and say what the source states. How many cards 
 
 | Node | Status | Notes |
 |---|---|---|
-| `credentials-found-by-a-search-for-the-a` | NOT RUN | The spec stops at a proposal until the PM rules |
+| `credentials-found-by-a-search-for-the-a` | DONE | `uv run pytest packages/debate_core/tests -k "cite or credential"` -> 1,732 passed, 2 expected failures that were there before |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command -> result) |
 |---|---|---|
-| ac1 | NOT RUN | The proposal is written, but the criterion also asks for a ruling. The rule on same names is proposed and not tested, since I recommend not building the search |
-| ac2 | NOT RUN | No code before the ruling |
-| ac3 | NOT RUN | No code before the ruling; it also needs an operator recording |
-| ac4 | NOT RUN | No code before the ruling |
-| ac5 | NOT RUN | No code before the ruling; the coach chooses the wording |
-| ac6 | NOT RUN | No code before the ruling |
-| Author search checks pass | NOT RUN | No code or test was changed |
+| ac1 | PASS | Met by the PM's ruling of 2026-12-30 |
+| ac2, ac3, ac4 | DROPPED | Dropped by the PM's ruling of 2026-12-30, and no longer in the spec |
+| ac5 | PASS | `test_credential_years.py`, `test_credential_dates.py`, `test_author_sources.py`: one day under two years, exactly two, over; year-only and month-only dates; no date; rules (a) to (f); a year after the fetch; two authors with one old role; the unverified mark. `test_cut_command.py` cuts a 2018 article and checks the terminal, the JSON and the Word file. `test_finished_web_card.py` checks the web card |
+| ac6 | PASS | `test_author_sources.py`: a bio ending in "...", or in "Read more" inside or after its paragraph, has the author's page read; a page that refuses leaves the cut going. The tests that hold v1-e09-t42's limits are unchanged and pass |
+| Author search checks pass | PASS | The node's command above |
+
+**Shown failing first.** With the new functions switched off, 40 of the new tests failed, each at its own assertion. Tests that say something
+must *not* happen pass on such code, so I also broke 21 rules one at a time. Four breaks weren't caught at first. I added or sharpened a
+case for each, and all are caught now. One of those cases found a real gap: "Read more" inside the bio's own paragraph wasn't seen.
 
 **Checks run:**
 
 | Check | Result |
 |---|---|
-| Today's code over the stored sources, network blocked | 242 stored copies of 238 articles read, 0 errors, 13 held-out sources skipped |
-| Each source given one kind | 238 of 238, none twice |
-| Dry run of the operator's script with a made-up transport | 40 of 40 saved, 65 requests counting robots.txt, 37 seconds |
-| `uv run scripts/validate_specs.py` | OK: 912 files, 845 tasks |
-| `scripts/check_links.py` | OK: 5,646 links and anchors |
-| `scripts/check_command_blocks.py --base origin/dev` | OK: no `#` comments in 947 blocks |
+| `uv run scripts/affected_tests.py` | The whole selection, 1,009 test files, so it was not run (working agreement 10) |
+| Every test file that names a changed module, the card's schema or the digest guide, outside `tests/smoke` and `bucket_mode` | 2,188 passed in 31 s |
+| `ruff check .`, `ruff format --check .` | Clean |
+| `pyright`, whole project | 0 errors |
+| `lint-imports`; `scripts/check_thin_handlers.py` | 24 contracts kept; OK |
+| `uv run scripts/export_schemas.py --check` | 10 schemas up to date |
+| `scripts/validate_specs.py`, `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | OK |
 
-No test, ruff, pyright or import check was run, because no code changed.
+**Left to the pull request's CI:** the whole selection, with `tests/smoke`, `bucket_mode` and the slow tests. It must be green before the
+merge.
 
 ## Files changed
 
-* `docs/session-reports/`: this report.
+* `application/credential_years.py` (new): which year a role is as of, and when it is printed.
+* `retrieval/credential_dates.py` (new): whether a page gives a role as past, and the year a bio tells.
+* `application/`: `cite_choice.py`, `citation_service.py` and `author_sources.py` use them.
+* `retrieval/`: `author_notes.py` and `cite_regions.py` say when a bio is cut off, and which page a text came from.
+* `domain/citation.py`, `evidence/edit_policy.py` and `packages/debate_core/schemas/`: the note stored beside a credential.
+* `packages/debate_cli/`: `presenters/card_notes.py` and the README.
+* `docs/guides/daily-digests.md`: one row.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 66 | 0 | about 3 |
+
+It is over 25 because the PM listed the cases one by one, and a wrong "former" or a wrong year is a false claim in a round. Most are rows
+of six tables, and 45 of them take 0.2 seconds together.
 
 ## Deviations from the spec
 
-* **The rule on same names has no count of wrong matches,** which ac1 asks for. The test needs authors chosen by the PM and saved pages.
-  I recommend not building the search, so I didn't prepare it.
-* **The spec's packages leave out `debate_core.retrieval`** (question 8).
+* **ac2, ac3 and ac4 aren't built:** dropped by the PM's ruling of 2026-12-30.
+* **A past job alone doesn't send the reader to the author's page,** though the spec's description names it. No saved page helps, and the
+  spec says to build only what the pages show to help.
+* **Files outside the spec's packages:** `debate_core.evidence` (one line, so that an edit can't change a role's year),
+  `packages/debate_core/schemas` (generated), `card_notes.py` and `docs/guides/daily-digests.md`. `debate_core.retrieval` was allowed by the
+  ruling, and the spec lists it now.
+* **The proposal said that no new stored field was needed. There is one,** `credentials_dated`. The rules depend on the page, which isn't
+  at hand when the Word file or the web card is written.
 
 ## Decisions and assumptions
 
-* When an article was stored more than once, the latest copy was read.
-* A source where any author's credential is missed counts once, under the first kind that applies.
-* The count was made on a copy of the store, in a temporary folder outside the repository. The store itself wasn't changed.
+* **A date known only by its month** is old once two years have passed since that month's end.
+* **A book that the bio calls forthcoming** doesn't date the bio. `YWSE5S` would have read 2022, the year of a book still to come.
+* **A role that only the hidden data gives,** when the page shows another bio, has no year (`6930PF`). You asked for none where a case can't
+  be told apart. I dropped the year and kept the role, and `cut` says to check it.
+* **A pinned file hash in `test_export_service.py` was measured again.** Only the new note in the file's hidden data differs.
+
+## Risks
+
+* **Older builds.** A card with a dated role can't be read by a build from before this one, because its card format refuses keys it doesn't
+  know. Update every machine that shares a store before cutting there.
+* **`3TRMG9` and `3YER68`** would now print a year after a role that isn't the author's. Refusing that role is v1-e09-t101's.
+* **Whether a role is past is read from English sentences by rule.** An unusual wording is left as it is, not guessed.
 
 ## Operator follow-ups
 
-**The live look, if the PM says yes to question 1.** It saves 40 linked pages for 30 sources, from 25 sites: 26 author pages or full texts
-on the article's own site, 7 on other sites, 4 for cut-off bios and 3 for past jobs.
-
-* **Cost:** $0, no model. About 65 requests, counting robots.txt, in about 2 minutes (estimated from the dry run).
-* **What it runs:** v1-e09-t42's script, unchanged. It obeys robots.txt and waits two seconds between requests to one site. I copied it
-  with a new address list to `~/.debate-intelligence/author-pages-for-t52/`, outside the repository.
-
-```bash
-cd /Users/charlesclark/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e09-t52-credentials-found-by-a-search-for-the-author
-.venv/bin/python ~/.debate-intelligence/author-pages-for-t52/save_author_pages.py; echo "save exit=$?"
-```
-
-**Success** is a last line of `saved 40 of 40` and `save exit=0`. Fewer is still useful: a site that refuses is an answer too. What it
-prints names sources by id only and is safe to paste. Don't paste `failures.txt` or `addresses.json`, which hold the links.
+None. The live look has been run.
 
 ## Follow-up work
 
-* **v1-e42-t10:** what students' web cuts need is at the end of section 4.
-* **Stored cards that may be wrong:** `3TRMG9`, `DY1DSF` and `HNYYG7` (question 7).
+* **An author's page on another site,** if the PM rules yes on question 4.
+* **`V04V11`:** its author's page states a post, but the bio starts without the author's name, so the tool still misses it. It is one of
+  v1-e09-t103's shapes.
+* **v1-e42-t10:** what students' web cuts need is at the end of section 4. The web worker has no model step for cites, so only a
+  credential from a page's own data gets a year there.
 
 ## PM review
 

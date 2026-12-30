@@ -8,9 +8,13 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from typing import Final
+from io import BytesIO
+from types import SimpleNamespace
+from typing import Any, Final
 
 import pytest
+from pypdf import PdfReader
+from pypdf.generic import IndirectObject, NameObject
 from tests.fixtures.extraction.build_pdf_fixtures import (
     LEFT_MARGIN,
     Drawn,
@@ -23,6 +27,7 @@ from tests.fixtures.extraction.build_pdf_fixtures import (
 )
 
 from debate_core.integrations.pdf_extractor import PdfExtractor, PdfMetadataReader
+from debate_core.integrations.pdf_letter_widths import LetterWidths, ShownText, Spacing
 from debate_core.integrations.pdf_passage import marks_a_card_lacks
 from debate_core.retrieval.extraction import ExtractedContent
 from debate_core.retrieval.fetch_types import FetchResult
@@ -103,7 +108,22 @@ def test_words_that_only_their_places_set_apart_are_read_with_those_spaces_and_n
 
 def test_a_power_and_a_notes_number_are_read_as_before_with_the_space_after_them() -> None:
     line = PlacedWords(
-        ("They", 0.25, "saw", 0.25, "10", SetOff("8"), 0.3, "eggs", SetOff("1"), 0.3, "that", 0.25, "year."),
+        (
+            "They",
+            0.25,
+            "saw",
+            0.25,
+            "10",
+            0.2,
+            SetOff("8"),
+            0.3,
+            "eggs",
+            SetOff("1"),
+            0.3,
+            "that",
+            0.25,
+            "year.",
+        ),
         LEFT_MARGIN,
         600.0,
         SIZE,
@@ -128,6 +148,7 @@ def test_a_power_and_a_notes_number_are_read_as_before_with_the_space_after_them
             "It holds when 5\u00d7k=|.5| (a,b) in spring.",
             id="a formula in a sentence",
         ),
+        pytest.param(placed("1984 40% 12.5 1987", 600.0), "198440%12.51987", id="a row of figures"),
         pytest.param(
             PlacedWords(("North", 0.25, "ridge", 3.0, "12", 0.9, "14"), LEFT_MARGIN, 600.0, SIZE),
             "Northridge 1214",
@@ -181,3 +202,37 @@ def test_a_cites_title_has_the_spaces_too() -> None:
     found = PdfMetadataReader().read(raw, content_type=None, retrieved_url=URL, retrieved_at=WHEN)
 
     assert [one.value for one in found.title] == ["Counting Herons in Ostrand"]
+
+
+def test_the_width_of_text_comes_from_its_fonts_table_and_the_pages_spacing() -> None:
+    # Two bytes a letter, as macOS writes a font: 1 and 2 are 500 and 250, 7 to 9 are 100, the rest 1000.
+    letters = b"<< /Type /Font /Subtype /CIDFontType2 /DW 1000 /W [1 [500 250] 7 9 100] >>"
+    font = b"<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /DescendantFonts [%s] >>" % letters
+    two_bytes, one_byte = stored(font), stored(font_with_widths())
+    other_codes = stored(font.replace(b"Identity-H", b"Other-H"))
+    inner = two_bytes["/DescendantFonts"][0]
+    table = inner["/W"]
+
+    def followed(_: IndirectObject) -> Any:
+        return table
+
+    elsewhere: Any = SimpleNamespace(get_object=followed)
+    inner[NameObject("/W")] = IndirectObject(1, 0, elsewhere)
+    plain = spaced = Spacing()
+    for operator, value in ((b"Tc", 0.5), (b"Tw", 3.0), (b"Tz", 200.0)):
+        spaced = spaced.after(operator, [value])
+
+    def width(font: Any, text: object, spacing: Spacing) -> float | None:
+        return LetterWidths().of([ShownText([text], spacing, after_a_move=True)], font, 10.0)
+
+    # The number moves the pen back by 50.
+    assert width(two_bytes, [b"\0\1\0\2", 50, b"\0\10\0\5"], plain) == pytest.approx(18.0)
+    # "a" and a space with no width: half a point after each, 3 after the space, and all twice as wide.
+    assert width(one_byte, b"a ", spaced) == pytest.approx(2 * (5.56 + 2 * 0.5 + 3))
+    assert width(other_codes, b"\0\1", plain) is None
+
+
+def stored(font: bytes) -> Any:
+    """`font` as pypdf reads it from a file."""
+    page: Any = PdfReader(BytesIO(pdf_bytes([[]], font=font))).pages[0]
+    return page["/Resources"]["/Font"]["/F1"].get_object()

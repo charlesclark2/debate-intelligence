@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import batched
-from typing import Any, ClassVar, Final
+from typing import Any, ClassVar, Final, cast
 
 __all__ = ["LetterWidths", "ShownText", "Spacing"]
 
@@ -70,12 +70,12 @@ class LetterWidths:
 
 def _advance(shown: ShownText, letter_bytes: int, width_of: Callable[[int], float], size: float) -> float:
     spacing, width = shown.spacing, 0.0
-    parts = shown.operands[0]
-    for part in parts if isinstance(parts, list) else [parts]:
+    text = shown.operands[0]
+    for part in cast(list[Any], text) if isinstance(text, list) else [text]:
         if isinstance(part, int | float):
             width -= float(part) / 1000 * size
             continue
-        raw = part if isinstance(part, bytes) else part.original_bytes
+        raw: bytes = getattr(part, "original_bytes", part)
         for letter in batched(raw, letter_bytes):
             code = int.from_bytes(bytes(letter))
             width += width_of(code) / 1000 * size + spacing.letter
@@ -119,7 +119,8 @@ def _listed(table: Sequence[Any]) -> Iterator[tuple[int, float]]:
     while at < len(table):
         first, second = int(table[at]), table[at + 1].get_object()
         if isinstance(second, list):
-            yield from ((first + number, float(width)) for number, width in enumerate(second))
+            widths = cast(list[Any], second)
+            yield from ((first + number, float(width)) for number, width in enumerate(widths))
             at += 2
         else:
             yield from ((code, float(table[at + 2])) for code in range(first, int(second) + 1))

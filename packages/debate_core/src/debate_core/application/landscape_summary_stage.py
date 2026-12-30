@@ -82,6 +82,7 @@ from debate_core.domain.landscape_summaries import (
 from debate_core.domain.model_contracts import ModelPrompt, TaskClass
 
 __all__ = [
+    "POSITION_SUMMARY_MODEL_ID",
     "POSITION_SUMMARY_PROMPT_ID",
     "POSITION_SUMMARY_VERSION",
     "REPORT_CAP_USD",
@@ -100,6 +101,8 @@ logger = logging.getLogger(__name__)
 
 POSITION_SUMMARY_PROMPT_ID: Final = "landscape.position_summary"
 POSITION_SUMMARY_VERSION: Final = "1.0.0"
+POSITION_SUMMARY_MODEL_ID: Final = "anthropic.claude-sonnet-4-6"
+"""The one model that writes positions' summaries (the PM's ruling of 2026-12-30)."""
 SUMMARY_TASK_CLASS: Final = TaskClass.COMPLEX_REASONING
 SUMMARY_POLICY: Final = ValidationPolicy(fail_closed=False)
 """A summary writes no evidence, so it is not an evidence-integrity action."""

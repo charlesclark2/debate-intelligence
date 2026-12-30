@@ -55,6 +55,7 @@ from debate_core.domain.caselist import Event
 
 __all__ = [
     "SUMMARY_TEST_DIRECTORY",
+    "SUMMARY_TEST_RUN_ID",
     "TEST_CAP_USD",
     "LandscapeRunner",
     "SummaryTest",
@@ -66,6 +67,9 @@ __all__ = [
 SUMMARY_TEST_DIRECTORY: Final = "position_summary_test"
 TEST_CAP_USD: Final = 1.00
 """The most the whole test may cost, however many times it is run (the PM's ruling of 2026-12-30)."""
+
+SUMMARY_TEST_RUN_ID: Final = "position-summary-test-2026-12-30"
+"""The one budget run every recording of the test counts as, so its cap holds over all of them."""
 
 DRAW_FILE: Final = "draw.json"
 DRAWN_FILE: Final = "drawn.json"

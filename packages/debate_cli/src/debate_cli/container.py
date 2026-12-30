@@ -156,7 +156,6 @@ from typing import TYPE_CHECKING, Any, Final, Self, cast
 
 from debate_cli.build_info import bundled_config_root, current_build_info
 from debate_cli.exit_codes import codes_exit_as_a_retrieval_failure
-from debate_cli.options.budget import with_max_cost
 from debate_core.application.aff_assignment import AffAssignmentService
 from debate_core.application.analytic_texts import AnalyticTextService
 from debate_core.application.article_fetch import ArticleFetch, Closeable
@@ -285,6 +284,7 @@ from debate_core.application.landscape_model_stage import (
 from debate_core.application.landscape_run import LandscapeModelMode, LandscapeRunService
 from debate_core.application.landscape_scan import ScanAcceptanceLog
 from debate_core.application.landscape_summary_stage import (
+    POSITION_SUMMARY_MODEL_ID,
     POSITION_SUMMARY_PROMPT_ID,
     REPORT_CAP_USD,
     PositionSummaryStage,
@@ -292,6 +292,7 @@ from debate_core.application.landscape_summary_stage import (
 )
 from debate_core.application.landscape_summary_test import (
     SUMMARY_TEST_DIRECTORY,
+    SUMMARY_TEST_RUN_ID,
     TEST_CAP_USD,
     SummaryTest,
 )
@@ -1045,12 +1046,6 @@ is one directory."""
 SCAN_ACCEPTANCES_DIRECTORY: Final = "scan-acceptances"
 """Beside the classification cache: the scan hits the operator accepted, per caselist (`v1-e32-t05`)."""
 
-POSITION_SUMMARY_MODEL_ID: Final = "anthropic.claude-sonnet-4-6"
-"""The one model that writes positions' summaries (the PM's ruling of 2026-12-30)."""
-
-SUMMARY_TEST_RUN_ID: Final = "position-summary-test-2026-12-30"
-"""The one budget run every recording of the coach's test counts as, so its cap holds over all of them."""
-
 MODEL_CASSETTES_DIRECTORY: Final = "model-cassettes"
 """Beside the classification cache: cassettes of the landscape model stage's calls on real cards
 (`v1-e32-t07`). They hold scrubbed excerpts of real evidence, so they are derived corpus data: kept under
@@ -1383,6 +1378,7 @@ class ServiceContainer:
         Its calls are held to `cap_usd` as `run`, apart from the command's other model calls. In `record` mode
         the stage also reads back each cassette a call writes, a retry's among them.
         """
+        from debate_cli.options.budget import with_max_cost
         from debate_core.integrations.models.model_mode import ModelMode
         from debate_core.integrations.models.routing_policy import RoutingPolicy
         from debate_core.integrations.models.usage import PRICING_FILE_NAME, ModelPricing

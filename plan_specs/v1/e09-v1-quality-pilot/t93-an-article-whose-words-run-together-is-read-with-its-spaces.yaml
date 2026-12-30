@@ -75,7 +75,7 @@ spec:
         No other stored source's text changes, or each change is listed by id with its reason,
         and no golden snapshot is remade.
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

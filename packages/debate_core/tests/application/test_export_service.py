@@ -628,12 +628,13 @@ def test_bundle_refuses_cards_whose_format_profile_is_not_the_bundles_in_either_
     assert bundle_world.renderer.calls == []
 
 
-TODAYS_MATCHING_BUNDLE_SHA256 = "fcdb3de700a0aea615699e10844b6a4a971751ddb154f907f61875ecfc365ac0"
+TODAYS_MATCHING_BUNDLE_SHA256 = "93287b753fd87a3c5d7f6ddd06ac5c02f5e7d87ddd818fc019787005635a925a"
 """SHA-256 of `export_docx_bundle`'s bytes for three VERIFIED cards and one UNVERIFIED card, span ids
 fixed, every card naming team-default and rendered in it. Measured in v1-e06-t11 on the service as it was
 before the profile check (commit bb6059a), and committed before the check was written. Measured again in
 v1-e09-t55: only the manifest's card.markup version and the item id derived from it differ. And in
-v1-e09-t59: only two short cites (both of two authors), one title without its site's name, and the item id."""
+v1-e09-t59: only two short cites (both of two authors), one title without its site's name, and the item id. And in
+v1-e09-t52: only the manifest's `credentials_dated` for two of the cards, and the item id."""
 
 
 def test_bundle_of_cards_in_the_rendering_profile_writes_todays_bytes(bundle_world: BundleWorld) -> None:

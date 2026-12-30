@@ -125,10 +125,12 @@ class DatedCredential(DomainModel):
         default=None,
         ge=1000,
         le=9999,
+        exclude_if=lambda year: year is None,
         description="The year the bio itself tells; None when it is the cite's publication date.",
     )
     undated: bool = Field(
         default=False,
+        exclude_if=lambda undated: not undated,
         description=(
             "True when nobody can say what year it is as of: only the page's hidden data states it, and the "
             "bio the page shows says something else."

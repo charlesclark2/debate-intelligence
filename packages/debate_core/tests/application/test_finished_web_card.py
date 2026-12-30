@@ -15,7 +15,14 @@ from debate_core.application.cut_jobs.finished_card import (
     READ_HALF_POINTS,
     FinishedCard,
 )
-from debate_core.domain import CardOmission, Citation, CitationField, Interpolation, SpanStyle
+from debate_core.domain import (
+    CardOmission,
+    Citation,
+    CitationField,
+    DatedCredential,
+    Interpolation,
+    SpanStyle,
+)
 from debate_core.domain.enums import CitationFieldSource, DatePrecision
 from debate_core.domain.evidence_search import CardRun
 from debate_core.domain.style_profile import RunEmphasis
@@ -98,6 +105,19 @@ def test_a_web_cards_look_is_the_team_formats() -> None:
 
 def stated[ValueT](value: ValueT) -> CitationField[ValueT]:
     return CitationField[ValueT](value=value, source=CitationFieldSource.META_TAG, verified=True)
+
+
+def test_a_web_card_gives_an_old_role_its_year() -> None:
+    citation = Citation(
+        authors=stated(("Ada Quarry",)),
+        author_credentials=stated("mason"),
+        credentials_dated=(DatedCredential(credentials="mason", author="Ada Quarry"),),
+        published_at=stated(datetime(2018, 3, 4, tzinfo=UTC)),
+        accessed_at=stated(datetime(2026, 12, 30, tzinfo=UTC)),
+    )
+    assert (
+        "[Ada Quarry, mason (as of 2018); " in FinishedCard.of(build_card(citation=citation), SNAPSHOT).cite
+    )
 
 
 def test_a_web_card_says_which_article_it_came_from() -> None:

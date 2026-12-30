@@ -6,8 +6,9 @@ The commands' own tests show the warnings end to end.
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import pytest
 
@@ -21,7 +22,8 @@ from debate_core.application.batch_cut_service import (
     BatchStopReason,
 )
 from debate_core.application.card_types import CutResult, NeedShortfall
-from debate_core.domain import AccessStatus
+from debate_core.domain import AccessStatus, Citation, CitationField, DatedCredential
+from debate_core.domain.enums import CitationFieldSource
 from debate_core.evidence.selection_contract import NeedAlignment
 
 from .cards_with_warnings import EVERY_WARNING, WARNING_LINES, unverified_cut
@@ -115,3 +117,49 @@ def test_batch_report_keeps_a_name_a_need_and_a_tag_with_a_line_break_and_a_colo
     assert need.endswith(f"You asked for: \u201c{name}\u201d. The card's tag: \u201c{name}\u201d.")
     assert credentials.startswith(f"  Credentials: none were found for {name}: no page")
     assert entry_json(entry)["authors_without_credentials"] == [raw]
+
+
+@pytest.mark.parametrize(
+    ("dated", "published", "said", "fields"),
+    [
+        pytest.param(
+            {"author": "Mara Quell"},
+            None,
+            "Mara Quell's role has no year, because the article gives no date. Check whether it is current.",
+            {"credentials_undated": ["Mara Quell"]},
+            id="no date",
+        ),
+        pytest.param(
+            {"author": "Mara Quell", "undated": True},
+            2018,
+            "Mara Quell's role has no year, because the article's page shows a different bio. Check whether "
+            "it is current.",
+            {"credentials_undated": ["Mara Quell"]},
+            id="another bio on the page",
+        ),
+        pytest.param(
+            {},
+            2018,
+            "The authors' roles are as of 2018. Check whether they are current.",
+            {"credentials_as_of": [{"author": None, "year": 2018}]},
+            id="several authors",
+        ),
+    ],
+)
+def test_a_role_nobody_can_date_says_why_and_several_authors_share_one_line(
+    dated: dict[str, Any], published: int | None, said: str, fields: dict[str, Any]
+) -> None:
+    source = CitationFieldSource.META_TAG
+    citation = Citation(
+        author_credentials=CitationField(value="editor", source=source),
+        credentials_dated=(DatedCredential(credentials="editor", **dated),),
+        published_at=CitationField(value=datetime(published, 1, 2, tzinfo=UTC), source=source)
+        if published
+        else CitationField(),
+        accessed_at=CitationField(value=datetime(2026, 12, 30, tzinfo=UTC), source=source),
+    )
+    result = unverified_cut("Short.")
+    result = replace(result, card=result.card.evolve(citation=citation))
+
+    assert [(note.label, note.words) for note in card_notes.card_warnings(result)] == [("Credentials", said)]
+    assert card_notes.card_warning_fields(result) == fields

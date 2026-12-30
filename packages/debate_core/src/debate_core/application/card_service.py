@@ -75,6 +75,7 @@ from debate_core.application.card_types import (
 )
 from debate_core.application.citation_service import CitationService
 from debate_core.application.evidence_verifier import EvidenceVerifier
+from debate_core.application.find_meter import Work, working_on
 from debate_core.application.model_errors import ModelOutputError
 from debate_core.application.ports.passage_check import PassageChecker
 from debate_core.application.ports.persistence import ArticleRepository, CardRepository
@@ -169,7 +170,8 @@ class CardService:
                 cut.generated.append(selected.selected_again.metadata)
             cut.card = cut.card.evolve(tag=selected.selection.tag.text)
             await self._extract_and_mark(cut, loaded, selected, request.research_need)
-        resolution = await self._citations.resolve(article, loaded)
+        with working_on(Work.CITE):
+            resolution = await self._citations.resolve(article, loaded)
         card = cut.card.evolve(citation=resolution.citation, generated_by=tuple(cut.generated))
         recorded, verification = await self._verifier.verify_and_record(card)
         saved = await self._cards.create(recorded)

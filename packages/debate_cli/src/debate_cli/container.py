@@ -148,6 +148,7 @@ from __future__ import annotations
 import functools
 import os
 import sys
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -272,6 +273,7 @@ from debate_core.application.file_build_service import FileBuildService
 from debate_core.application.file_publish_service import FilePublishService
 from debate_core.application.file_quality_service import FileQualityService
 from debate_core.application.file_suggest_service import FileSuggestService
+from debate_core.application.find_meter import MeasuredModel, cost_of_a_call
 from debate_core.application.landscape_block_stage import CLASSIFY_BLOCK_PROMPT_ID, BlockClassificationStage
 from debate_core.application.landscape_copy import LandscapeCopySave, LandscapeCopyUpload
 from debate_core.application.landscape_model_evaluation import LandscapeModelEvaluationService
@@ -566,7 +568,8 @@ class BatchCutting:
         self.service = service
         self.matching = matching
         """Matches a result past the ones the search keeps to its Article, when the walk reaches it."""
-        self._short_text_characters = short_text_characters
+        self.short_text_characters = short_text_characters
+        """A page whose saved text is shorter is not a whole article (v1-e43-t13)."""
         self.export = cutting.export
         self.profiles = cutting.profiles
         """The format profiles a bundle can be written in, by name."""
@@ -575,7 +578,7 @@ class BatchCutting:
 
     def limits(self, articles_read: int) -> ReadingLimits:
         """`find`'s and `search --auto-cut`'s limits, for a search that keeps `articles_read` results."""
-        return ReadingLimits(articles_read=articles_read, short_text_characters=self._short_text_characters)
+        return ReadingLimits(articles_read=articles_read, short_text_characters=self.short_text_characters)
 
     async def __aenter__(self) -> Self:
         return self
@@ -1595,12 +1598,13 @@ class ServiceContainer:
         container = self
 
         class _TallyingUsageLog(UsageLog):
-            """The usage log, which also tells the spend tally what each call it records cost."""
+            """The usage log, which also tells the spend tally, and a find's meter, what each call cost."""
 
             def append(self, record: UsageRecord) -> Path:
                 container._paid_call_made = True
                 written = super().append(record)
                 tally.record(record.estimated_cost_usd)
+                cost_of_a_call(record.estimated_cost_usd)
                 return written
 
         return _TallyingUsageLog.for_data_dir(self.settings.storage.data_dir)
@@ -2125,7 +2129,7 @@ class ServiceContainer:
             # A test's mock transport, or None: the network. `Any`, for the reason the fetcher's is.
             transport=cast(Any, self._instances.get("crossref_transport")),
         )
-        guard = StructuredOutputGuard(self._card_model_router(registry), registry)
+        guard = StructuredOutputGuard(MeasuredModel(self._card_model_router(registry)), registry)
         markup_version = _card_markup_version(settings, registry)
         cards = CardService(
             articles=articles,
@@ -2158,6 +2162,10 @@ class ServiceContainer:
         )
         export = ExportService(articles=articles, clock=clock, render_docx=render_cards_docx)
         return CardCutting(cards=cards, export=export, profiles=profiles, connection=doi_client)
+
+    def find_seconds(self) -> Callable[[], float]:
+        """The clock a find's parts are timed on (v1-e43-t02). A test puts its own under `"find_seconds"`."""
+        return self.singleton("find_seconds", lambda: time.monotonic)
 
     def batch_cutting(self) -> BatchCutting:
         """What `search --auto-cut` runs after the search (`v1-e08-t06`): :class:`BatchCutService` over
@@ -2482,7 +2490,7 @@ class ServiceContainer:
         guard = None
         if model_expansion:
             registry = PromptRegistry.load(_committed_prompts())
-            guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+            guard = StructuredOutputGuard(MeasuredModel(self._search_model_router(registry)), registry)
         providers = self.discovery_providers()
         return FederatedSearching(service=self._federated_search_over(providers, guard), providers=providers)
 
@@ -2502,7 +2510,7 @@ class ServiceContainer:
         from debate_core.integrations.models.prompt_registry import PromptRegistry
 
         registry = PromptRegistry.load(_committed_prompts())
-        guard = StructuredOutputGuard(self._search_model_router(registry), registry)
+        guard = StructuredOutputGuard(MeasuredModel(self._search_model_router(registry)), registry)
         return ClaimReader(self.argument_taxonomy(), guard=guard)
 
     def _search_topics(self) -> SearchTopics:

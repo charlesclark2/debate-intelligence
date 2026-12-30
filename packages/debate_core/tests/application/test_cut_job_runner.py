@@ -321,6 +321,7 @@ class Stage:
                 profile=PROFILE,
                 spend=self,
                 card_types=self.card_types,
+                short_text_characters=2500,
             )
         finally:
             self.closed += 1

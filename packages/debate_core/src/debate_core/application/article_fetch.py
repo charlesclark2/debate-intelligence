@@ -53,6 +53,7 @@ from debate_core.domain import AccessStatus, ArticleIdentifiers, Citation, Prove
 from debate_core.domain.enums import DatePrecision
 from debate_core.domain.schema_export import JSON_SCHEMA_DIALECT
 from debate_core.retrieval.access import AccessEvidence
+from debate_core.retrieval.extraction import DocumentKind
 
 __all__ = [
     "FETCH_RESULT_SCHEMA_FILENAME",
@@ -227,6 +228,9 @@ class FetchReport(BaseModel):
     text_characters: int | None = Field(default=None, exclude=True)
     """How long the snapshot's saved text is, which a find's walk reads (v1-e43-t13). None with no
     snapshot. Never in the JSON."""
+    unreadable_document: DocumentKind | None = Field(default=None, exclude=True)
+    """What the document was when the extractor could not read it, which a find counts (v1-e43-t02). Never in
+    the JSON."""
 
 
 class ArticleFetch:
@@ -338,6 +342,7 @@ class ArticleFetch:
             snapshot=summary,
             pdf_address=outcome.pdf_address,
             text_characters=text_characters,
+            unreadable_document=outcome.unreadable_document,
         )
 
 

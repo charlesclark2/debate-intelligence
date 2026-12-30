@@ -516,6 +516,10 @@ fail.
    has found one that passes the promotion gate. `card.select` 1.1.1 failed it on 2026-12-25 (`v1-e09-t49`), and the
    coach chose that day to wait for a better version, with no date. No cap refuses a long card. Until then the coach
    alone may try it in dev, on a worker build that has `v1-e09-t43`, as a check and not for cards to use.
+   *(Amended 2026-12-29, the coach's choice:)* **LD debaters start on `card.select` 1.1.0.** The two sentences above that
+   say no student gets web cutting on it, and that the coach waits for a better version, no longer hold. The rules built
+   since then stay: a joined card can't be saved (`v1-e42-t22`), and a long card says so (`v1-e42-t15`). Another version
+   needs the coach's word.
 2. **Why dev does not use dev's routes.** Dev's `card.select` runs on Anthropic's own API, with Sonnet 5.5.
    Using it would put a second provider's key in AWS and send a sentence outside the retention setting in
    (5). It would also make the dev journey test something students will not get.

@@ -115,6 +115,20 @@ spec:
     **v1-e42-t37 goes to prod in the same promotion as the first group's build.** Without it, a
     debater who sets up the authenticator on the site's own page may not see Cut a card for up
     to five minutes. Signing out and in again cures it, so it is no condition of a grant.
+    (The coach, 2026-12-29.) **LD debaters start on card.select 1.1.0.** This replaces "No date"
+    above: nothing here waits for a newer version. The site can't hold an account to one event.
+    So cutting is given to the LD debaters first, the coach tells them to cut LD cards only, and
+    Policy waits for the coach's word. The review after the first week also counts how many cuts
+    came back joined.
+    (PM record, 2026-12-29.) **The school has answered.** The coach reports a text message that
+    day saying to move forward with the plans for the tool, and that the yes covers IT too. No
+    condition was reported. It answers the message of 2026-12-28, so the first grant no longer
+    waits for the school.
+    **Still left before the first grant,** beside the tasks this one names: the build and its permissions on prod, the
+    landscape report on prod (ac6), the page on students and AI published (v1-e37-t20), and the
+    policy's E42 gate recorded item by item. Item 6 of that gate needs the coach's word first: it
+    asks the page to say that an outside company may keep a request for up to 30 days, and with
+    this version nothing goes to that company, so the page rightly says that Amazon keeps nothing.
   priority: 2
   constraints:
     packages:
@@ -155,7 +169,7 @@ spec:
     - kind: TaskRef
       name: v1-e09-t44-boxed-text-in-an-article-is-kept-or-named
       relation: dependsOn
-    # PM ruling, 2026-12-25: no student gets web cutting while the worker selects with card.select 1.1.0.
+    # The coach, 2026-12-29: LD debaters start on card.select 1.1.0, and this task puts it on prod.
     - kind: TaskRef
       name: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt
       relation: dependsOn
@@ -225,7 +239,7 @@ spec:
       description: >-
         Before the first grant to a student, v1-e42-t05's journey is run again in dev by a
         granted synthetic student, on the card.select version v1-e42-t11 gave the worker, and
-        its costs and times replace the earlier ones (operator).
+        its costs and times replace the earlier ones (operator). (Met 2026-12-29, on 1.1.0.)
     # The coach's condition, 2026-12-26.
     - id: ac6
       description: >-

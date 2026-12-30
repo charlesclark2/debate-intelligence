@@ -415,19 +415,16 @@ spec:
         - v1-e42-t10-a-students-card-carries-the-authors-credentials
     - id: t11
       kind: Task
-      name: 'The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod'
+      name: 'The cut worker is deployed in dev and prod with the version the coach chose for LD debaters'
       description: >-
-        The cut worker refuses the old card.select version and is deployed with the newer
-        one, which students' web cutting waits for.
+        The cut worker is deployed in dev and prod with the card.select version the coach chose
+        for LD debaters, and the runbook's check says so.
       inputs:
         specRef: plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml
         goalRef: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt
       dependsOn:
       - t08
       - ext-v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
-      - ext-v1-e09-t78-the-next-candidate-passes-for-students
-      - t14
-      - t13
       - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
       - ext-v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
       acceptanceCriteria:
@@ -1153,5 +1150,26 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t39-the-dev-journey-knows-the-authenticator-page
+    - id: t40
+      kind: Task
+      name: 'The cut worker refuses an older card.select version once a newer one is pinned'
+      description: >-
+        Once a newer selection is pinned for students, the cut worker doesn't start with an
+        older one, or with only a part of what was pinned.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t40-the-cut-worker-refuses-an-older-pin.yaml
+        goalRef: v1-e42-t40-the-cut-worker-refuses-an-older-pin
+      dependsOn:
+      - t11
+      - t13
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t40-the-cut-worker-refuses-an-older-pin reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t40-the-cut-worker-refuses-an-older-pin
 status:
   phase: Pending

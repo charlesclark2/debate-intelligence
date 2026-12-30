@@ -32,6 +32,10 @@ spec:
     **When.** Any time. It is no condition of v1-e42-t06, because signing out and in again cures
     it. It goes to prod in the same promotion as the first group's build. It removes the
     paragraph "If a new debater doesn't see *Cut a card*" from the accounts guide.
+    (PM amendment, 2026-12-29.) **One old sentence goes too.** `tub cutting on` without its flag
+    still says that the worker must never select with card.select 1.1.0. The coach chose that
+    version for LD debaters on 2026-12-29. The sentence now says that in prod, or before any
+    student has cutting, the runbook's check must end in OK.
   priority: 2
   constraints:
     packages:
@@ -40,6 +44,8 @@ spec:
       - debate_api
       - packages/debate_api/tests
       - docs/guides
+      - debate_cli
+      - packages/debate_cli/tests
     forbidden:
       - "A right to cut given by anything but the account's group"
       - "A longer time between two checks of an account"
@@ -66,6 +72,10 @@ spec:
     - id: ac4
       description: >-
         The accounts guide no longer has the paragraph on waiting or signing in again.
+    - id: ac5
+      description: >-
+        `tub cutting on` without its flag names no card.select version, asks for the runbook's
+        check to end in OK, and still changes nothing, by a test shown failing first.
 status:
   phase: Pending
 ---

@@ -45,6 +45,9 @@ spec:
     for older records. So the operator's cut in dev (ac4) can no longer meet this message on a
     page that lacks only an author or a date. The PM closes ac4 from v1-e42-t26's operator
     check, which cuts from such a page.
+    (PM record, 2026-12-29.) **ac4 is met as amended.** On dev, two cuts of the made-up student's
+    journey lacked parts of the cite. Both gave the card with each gap marked, and neither could
+    be saved until it was filled in. The tub was deployed before the worker.
   priority: 2
   constraints:
     packages:
@@ -87,7 +90,7 @@ spec:
         The runbook says to deploy the tub before the worker, and one cut in dev that fails on
         its cite alone shows the new words (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

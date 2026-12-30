@@ -30,6 +30,7 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_cli.commands import find as find_command
 from debate_cli.commands.find import default_output
+from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.claim_reading import CLAIM_PROMPT_ID
@@ -396,6 +397,14 @@ def test_a_wrong_command_line_exits_2_before_any_model_call_or_search(
     assert finding.router.calls == []
     assert finding.providers.requests == []
     assert list(tmp_path.glob("*.json")) == []
+
+
+def test_find_and_search_take_every_topic_of_the_taxonomy_whatever_the_tubs_form_offers() -> None:
+    """`v1-e42-t36`: a topic that is over leaves the tub's form alone. Both commands check `--topic` here."""
+    services = ServiceContainer()
+
+    for topic in services.argument_taxonomy().topics:
+        services.search_topics().check(topic.id)
 
 
 def test_find_help_documents_its_options_and_exit_codes() -> None:

@@ -10,7 +10,7 @@
 #
 # The build context is a staging directory the script fills, not the repository: requirements.txt
 # (exported from uv.lock with hashes), wheels/ (debate-core and debate-api, built by uv) and files/
-# (the committed prompts and three config files that the Cut a card form follows, v1-e42-t04). So
+# (the committed prompts and four config files that the Cut a card form follows, v1-e42-t04). So
 # nothing else in the checkout, and no evidence, can end up in the image (ADR-0019 (c) 4).
 #
 # --provenance=false matters: with provenance attestations buildx pushes a manifest list, and

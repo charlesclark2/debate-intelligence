@@ -913,7 +913,7 @@ def test_exposure_a_whole_journey_logs_no_query_school_team_code_or_card_text(
             page.locator(".result-tag a").first.click()
             expect(page.locator(".card-label")).to_have_text("Disclosed evidence, not platform-verified")
             page.get_by_role("link", name="Back to results").click()
-            page.wait_for_url(second_page)
+            page.wait_for_url(f"{second_page}&again=1")
             expect(page.locator(".result")).to_have_count(3)
             page.goto(pilot.origin + world.card_path("featured"))
             expect(page.locator(".provenance").first).to_have_text(FEATURED_LINE)

@@ -36,6 +36,7 @@ from .test_cut_job_routes import SENTENCE, OpenCutting, as_answered
 LIST: Final = "/coach/cuts"
 DEBATERS: Final = "/coach/debaters"
 SPENDING: Final = "/coach/spending"
+USAGE: Final = "/coach/usage"
 JOINED: Final = "Joined card: the student can't copy or download it."
 REMOVED: Final = "Removed from the student's list."
 HOSTILE: Final = "<script>alert(1)</script> is a sentence"
@@ -101,6 +102,7 @@ def remove(cutting: OpenCutting, job_id: str, username: str = "debater.one") -> 
         f"{DEBATERS}/<own>",
         DEBATERS,
         SPENDING,
+        USAGE,
     ],
 )
 def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_own_cut(
@@ -122,7 +124,7 @@ def test_a_student_is_refused_on_every_path_of_the_coachs_part_even_for_their_ow
 def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCutting) -> None:
     routes = RouteAccess()
     one, ones = f"{LIST}/{{job_id}}", f"{DEBATERS}/{{account}}"
-    for path in ("/coach", LIST, one, ones, SPENDING, "/coach/anything"):
+    for path in ("/coach", LIST, one, ones, SPENDING, USAGE, "/coach/anything"):
         assert routes.access_of(path) is Access.COACH
         with pytest.raises(ValueError, match="cannot be"):
             routes.register(path, Access.SIGNED_IN)
@@ -133,7 +135,7 @@ def test_no_path_of_the_coachs_part_can_be_given_to_anyone_else(cutting: OpenCut
 
     served = [route for route in cutting.world.app.routes if isinstance(route, APIRoute)]
     methods = {route.path: route.methods for route in served if route.path.startswith("/coach")}
-    assert methods == dict.fromkeys(("/coach", LIST, one, ones, SPENDING), {"GET"}), "read only"
+    assert methods == dict.fromkeys(("/coach", LIST, one, ones, SPENDING, USAGE), {"GET"}), "read only"
 
 
 def test_while_cutting_is_closed_the_coach_finds_no_page_of_cuts_and_no_link_to_one(auth_world: Any) -> None:

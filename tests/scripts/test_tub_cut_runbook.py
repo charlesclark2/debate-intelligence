@@ -77,7 +77,7 @@ def test_no_block_applies_without_a_plan_somebody_has_read() -> None:
     assert len(applies) == 7
     for block in applies:
         assert re.search(
-            r"apply -input=false (cut-worker(-function)?|cutting-access|ninety-days|read-of-dev)\.tfplan",
+            r"apply -input=false (cut-worker(-function)?|cutting-access|ninety-days|site-use)\.tfplan",
             block,
         )
         assert " plan -" not in block
@@ -138,14 +138,14 @@ class Pasted:
         return completed.stdout + completed.stderr
 
 
-DEFINES_AN_APPLY = ("cutting_access_apply() (", "ninety_days_apply() (", "read_of_dev_apply() (")
+DEFINES_AN_APPLY = ("cutting_access_apply() (", "ninety_days_apply() (", "site_use_apply() (")
 
 
 def changing_blocks() -> list[str]:
     """The blocks that apply, or point the function at another image, without the deploy script's refusal.
 
     The three that only define a function are tested by running it: `cutting_access_apply` in
-    `tests/docs/test_cutting_access_runbook.py`, and `ninety_days_apply` and `read_of_dev_apply` below.
+    `tests/docs/test_cutting_access_runbook.py`, and `ninety_days_apply` and `site_use_apply` below.
     """
     return [
         block
@@ -314,8 +314,11 @@ def keeping(pasted: Pasted) -> Pasted:
 
 
 def will_change(pasted: Pasted, attributes: dict[str, str]) -> None:
+    """Each address with the one attribute that changes, or with none for a resource to be made."""
     changes = [
         {"address": address, "change": {"actions": ["update"], "before": {name: 1}, "after": {name: 2}}}
+        if name
+        else {"address": address, "change": {"actions": ["create"], "before": None, "after": {"name": 1}}}
         for address, name in attributes.items()
     ]
     (pasted.checkout / "plan.json").write_text(json.dumps({"resource_changes": changes}), encoding="utf-8")
@@ -401,72 +404,90 @@ def test_the_ninety_days_blocks_stop_on_a_wednesday(keeping: Pasted, step: str) 
     assert ("STOP: it is Wednesday" in said, keeping.calls) == (True, [])
 
 
-# Prod's read of dev's month (`v1-e42-t29`, ac6) ----------------------------------------------------
+# The table of how the site is used (`v1-e42-t30`, ac7), and prod's read of dev (`v1-e42-t29`) with it ---
 
-THE_FUNCTIONS_SETTINGS = "module.evidence_search.aws_lambda_function.pilot"
-THE_READ_OF_DEV = {THE_FUNCTIONS_ROLE: "policy", THE_FUNCTIONS_SETTINGS: "environment"}
+THE_ACTIVITY_TABLE = Path("infrastructure/modules/evidence_search/activity_table.tf")
+THE_TABLE = "module.evidence_search.aws_dynamodb_table.activity"
+THE_ACCOUNTS = "module.evidence_search.aws_ssoadmin_permission_set"
+THE_SITES_USE = {
+    THE_TABLE: "",
+    THE_FUNCTIONS_ROLE: "policy",
+    "module.evidence_search.aws_lambda_function.pilot": "environment",
+    f"{THE_ACCOUNTS}.accounts[0]": "description",
+    f"{THE_ACCOUNTS}_inline_policy.accounts[0]": "inline_policy",
+}
+"""What is left in dev, and in prod once its nine changes are applied. What is left in prod before that is
+`tests/docs/test_cutting_access_runbook.py`'s."""
 
 
 @pytest.fixture
 def main_checkout(keeping: Pasted) -> Pasted:
-    """The same checkout on `main`, with prod's settings and the plan prod expects."""
+    """The same checkout on `main`, with prod's settings and the plan either environment expects."""
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=keeping.checkout, check=True)
     shutil.copy(keeping.tfvars("dev"), keeping.tfvars("prod"))
-    will_change(keeping, THE_READ_OF_DEV)
+    shutil.copy(REPO_ROOT / THE_ACTIVITY_TABLE, keeping.checkout / THE_ACTIVITY_TABLE)
+    will_change(keeping, THE_SITES_USE)
     return keeping
 
 
-def run_read_of_dev(pasted: Pasted, step: str, **settings: str) -> tuple[str, bool]:
+def run_site_use(pasted: Pasted, step: str, environment: str, **settings: str) -> tuple[str, bool]:
     """What one of the two functions says, and whether a saved plan is left."""
-    name = f"read_of_dev_{step}"
-    said = pasted.run(f"{function(name)}\n{name}".replace("/tmp/", f"{pasted.checkout}/"), **settings)
-    return said, (pasted.checkout / "infrastructure/envs/prod/read-of-dev.tfplan").exists()
+    name = f"site_use_{step}"
+    command = f"{function(name)}\n{name} {environment}".replace("/tmp/", f"{pasted.checkout}/")
+    said = pasted.run(command, **settings)
+    return said, (pasted.checkout / f"infrastructure/envs/{environment}/site-use.tfplan").exists()
 
 
-def test_the_read_of_dev_is_planned_and_applied_once_in_prod(main_checkout: Pasted) -> None:
-    said, saved = run_read_of_dev(main_checkout, "plan")
-    assert ("OK: the two changes expected and no other." in said, saved) == (True, True), said
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+def test_the_table_of_use_is_planned_and_applied_once_in_each_environment(
+    main_checkout: Pasted, environment: str
+) -> None:
+    said, saved = run_site_use(main_checkout, "plan", environment)
+    assert ("OK: the five changes expected and no other." in said, saved) == (True, True), said
 
-    said, saved = run_read_of_dev(main_checkout, "apply")
+    said, saved = run_site_use(main_checkout, "apply", environment)
     assert ("OK: applied." in said, saved) == (True, False), said
-    assert main_checkout.calls == [
-        ["terraform", "-chdir=infrastructure/envs/prod", "apply", "-input=false", "read-of-dev.tfplan"]
-    ]
-    assert "STOP: there is no saved plan" in run_read_of_dev(main_checkout, "apply")[0]
+    root = f"-chdir=infrastructure/envs/{environment}"
+    assert main_checkout.calls == [["terraform", root, "apply", "-input=false", "site-use.tfplan"]]
+    assert "STOP: there is no saved plan" in run_site_use(main_checkout, "apply", environment)[0]
 
 
 @pytest.mark.parametrize(
     "attributes",
-    [THE_READ_OF_DEV | {"module.tub_cut.x": "policy"}, {THE_FUNCTIONS_ROLE: "policy"}],
-    ids=["one-too-many", "one-missing"],
+    [
+        THE_SITES_USE | {"module.tub_cut.aws_iam_role_policy.worker": "policy"},
+        {address: name for address, name in THE_SITES_USE.items() if address != THE_TABLE},
+        {THE_FUNCTIONS_ROLE: "policy", "module.evidence_search.aws_lambda_function.pilot": "environment"},
+    ],
+    ids=["the-cut-workers-role-too", "without-the-table", "the-read-of-dev-alone"],
 )
-def test_any_other_plan_for_the_read_of_dev_is_not_kept(
+def test_any_other_plan_for_the_table_of_use_is_not_kept(
     main_checkout: Pasted, attributes: dict[str, str]
 ) -> None:
     will_change(main_checkout, attributes)
 
-    said, saved = run_read_of_dev(main_checkout, "plan")
+    said, saved = run_site_use(main_checkout, "plan", "prod")
 
     assert ("STOP: this is not the plan expected" in said, "OK:" in said, saved) == (True, False, False)
 
 
 @pytest.mark.parametrize("step", ["plan", "apply"])
-def test_the_read_of_dev_reaches_no_terraform_when_it_should_not(main_checkout: Pasted, step: str) -> None:
-    (main_checkout.checkout / "infrastructure/envs/prod/read-of-dev.tfplan").touch()
+def test_the_table_of_use_reaches_no_terraform_when_it_should_not(main_checkout: Pasted, step: str) -> None:
+    (main_checkout.checkout / "infrastructure/envs/prod/site-use.tfplan").touch()
 
-    assert "STOP: it is Wednesday" in run_read_of_dev(main_checkout, step, weekday=WEDNESDAY)[0]
+    assert "STOP: it is Wednesday" in run_site_use(main_checkout, step, "prod", weekday=WEDNESDAY)[0]
     assert main_checkout.calls == []
-    assert "Terraform override" in run_read_of_dev(main_checkout, step, TF_VAR_environment="dev")[0]
+    assert "Terraform override" in run_site_use(main_checkout, step, "prod", TF_VAR_environment="dev")[0]
     assert main_checkout.calls == []
     subprocess.run(["git", "checkout", "-q", "-b", "dev"], cwd=main_checkout.checkout, check=True)
-    assert "from a main worktree" in run_read_of_dev(main_checkout, step)[0]
+    assert "from a main worktree" in run_site_use(main_checkout, step, "prod")[0]
     assert main_checkout.calls == []
 
 
-def test_a_main_without_the_read_of_dev_is_refused_before_a_plan(main_checkout: Pasted) -> None:
-    (main_checkout.checkout / THE_TUBS_ROLE).write_text('sid = "ReadCutJobs"', encoding="utf-8")
+def test_a_checkout_without_the_table_of_use_is_refused_before_a_plan(main_checkout: Pasted) -> None:
+    (main_checkout.checkout / THE_ACTIVITY_TABLE).unlink()
 
-    assert "STOP: this checkout does not hold v1-e42-t29" in run_read_of_dev(main_checkout, "plan")[0]
+    assert "STOP: this checkout does not hold v1-e42-t30" in run_site_use(main_checkout, "plan", "dev")[0]
     assert main_checkout.calls == []
 
 

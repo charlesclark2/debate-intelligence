@@ -697,6 +697,25 @@ listing limited to that prefix. It was applied in dev on 2026-10-25, after the P
 (`0 to add, 1 to change, 0 to destroy`), and `simulate-principal-policy` showed every other listing,
 `parsed/`, versions and writes still denied.
 
+**Amended 2026-12-30 (PM, `v1-e42-t30`, data-use policy 1.35): how the site is used.** The tub counts each
+student's sign-ins, searches, and cards opened, added to the cart, copied and downloaded, and the coach has a
+page of the counts. They are in a table of their own, `debate-<env>-tub-activity`: numbers by day for each
+account, a username with the day of the last sign-in, and the team's by month with no name. The role gained
+`dynamodb:UpdateItem` and `dynamodb:Query` on that table, limited to the partitions `USAGE#DAYS`,
+`USAGE#DEBATERS` and `USAGE#TEAM`. It may not scan it or delete from it, and it still may not read the audit
+log, which names cards. `TubAccounts` gained `dynamodb:DeleteItem` and `dynamodb:UpdateItem` on the first two
+partitions, answering with nothing, for `tub users remove`. The cut worker, which can read all of the table of
+cuts (ADR-0021), gets nothing here.
+
+- **A count is written before the page is sent,** because Lambda may freeze the function once it has answered.
+  A page waits at most 0.25 seconds for it and a sign-in 1 second. After an error, or two slow writes in a
+  row, nothing is counted for a minute.
+- **The coach opening the page is an audited view:** `usage-counts-viewed`, written before the page is sent,
+  with the coach's subject and role and nothing more.
+- **Kept:** a student's counts for 90 days, the team's for 400, each ended by the table's own expiry. There is
+  no backup, stream or index of the table. Removing an account erases its counts at once. A mark with its
+  opaque id and no count stays for two days, so that a session still open can't start counting it again.
+
 It holds no Cognito permission: the self-service calls are authorized by the user's access token,
 and the token endpoint by the client secret. The evidence buckets' Block Public Access settings and
 bucket policies are not touched (gate item 3).

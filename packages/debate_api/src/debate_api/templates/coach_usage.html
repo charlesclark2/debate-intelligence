@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}How the site is used · Team evidence search{% endblock %}
+{% block page_assets %}
+<link rel="stylesheet" href="{{ cut_css }}">{% endblock %}
+{% macro counts_heads() %}<th scope="col">Searches</th><th scope="col">Cards opened</th><th scope="col">Added to the cart</th><th scope="col">Copied</th><th scope="col">Downloaded</th>{% endmacro %}
+{% block main %}
+<nav class="back-link" aria-label="Back"><a href="/coach">Back to Coach</a></nav>
+<h1 id="how-the-site-is-used">How the site is used</h1>
+<p>The last 30 days. This page shows counts, not which cards or what anyone searched for. Opening the same card twice counts twice. A debater who hasn't signed in for 90 days is not listed.</p>
+{% if counting_since %}<p>Counting started {{ counting_since }}.</p>
+{% endif %}{% if debaters %}<div class="wide-table" role="region" aria-labelledby="how-the-site-is-used" tabindex="0">
+<table class="debaters" aria-labelledby="how-the-site-is-used">
+<thead><tr><th scope="col">Debater</th><th scope="col">Sign-ins</th><th scope="col">Last sign-in</th>{{ counts_heads() }}</tr></thead>
+<tbody>
+{% for name, last, numbers in debaters %}<tr><th scope="row">{{ name }}</th><td>{{ numbers[0] }}</td><td>{{ last }}</td>{% for number in numbers[1:] %}<td>{{ number }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+</div>
+{% else %}<p>No debater to list.</p>
+{% endif %}{% if months %}<h2 id="team-totals">Team totals by month</h2>
+<div class="wide-table" role="region" aria-labelledby="team-totals" tabindex="0">
+<table class="debaters" aria-labelledby="team-totals">
+<thead><tr><th scope="col">Month</th><th scope="col">Sign-ins</th>{{ counts_heads() }}</tr></thead>
+<tbody>
+{% for month, numbers in months %}<tr><th scope="row">{{ month }}</th>{% for number in numbers %}<td>{{ number }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}{% endblock %}

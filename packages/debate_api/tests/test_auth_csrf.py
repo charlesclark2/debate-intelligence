@@ -18,6 +18,7 @@ STATE_CHANGING = [
     ("/account/email", {"email": "debater.one@example.test"}),
     ("/account/email/verify", {"code": "135790"}),
     ("/account/email/remove", {}),
+    ("/cart/added", {}),
 ]
 PATHS = [path for path, _ in STATE_CHANGING]
 

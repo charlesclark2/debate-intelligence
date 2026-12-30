@@ -171,6 +171,7 @@ locals {
         Action   = "s3:DeleteObject"
         Resource = var.cut_worker.job_objects_arn
       },
+      local.accounts_activity_statement,
     ]
   })
 }
@@ -198,7 +199,7 @@ resource "aws_ssoadmin_permission_set" "accounts" {
   count = local.create_permission_sets ? 1 : 0
 
   name             = local.accounts_permission_set_name
-  description      = "The coach's tub users commands for the ${var.environment} pilot: manage accounts in its pool and record each change in its audit log (ADR-0019). For web cutting: set the switch, read the spend, and delete a removed account's cuts; it can change no counter. Its commands never read a cut, but a delete written by hand could return one (ADR-0021)."
+  description      = "The coach's tub users commands for the ${var.environment} pilot: manage accounts in its pool and record each change in its audit log (ADR-0019). For web cutting: set the switch, read the spend, and delete a removed account's cuts and counts of use; it can change no spend counter. Its commands never read a cut, but a delete written by hand could return one (ADR-0021)."
   instance_arn     = var.identity_center_instance_arn
   session_duration = "PT1H"
 }

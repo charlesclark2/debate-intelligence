@@ -3664,7 +3664,8 @@ class ServiceContainer:
         )
 
     def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
-        """`tub users remove`: the account, and its cuts in the job table and the bucket (`v1-e42-t09`).
+        """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), and the
+        counts of how it used the site (`v1-e42-t30`).
 
         Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
         in an environment whose apply has not given `TubAccounts` the job table yet.
@@ -3673,6 +3674,10 @@ class ServiceContainer:
         def build() -> AccountRemoval:
             from debate_core.integrations.cognito import PILOT_REGION
             from debate_core.integrations.cut_jobs import S3CutResultStore, build_result_bucket_client
+            from debate_core.integrations.cut_jobs.tub_activity import (
+                DynamoDbUsageCounts,
+                build_activity_eraser_client,
+            )
 
             accounts_profile = _tub_accounts_profile(environment, profile)
             return AccountRemoval(
@@ -3681,6 +3686,11 @@ class ServiceContainer:
                 results=S3CutResultStore(
                     build_result_bucket_client(region=PILOT_REGION, profile=accounts_profile),
                     bucket=f"debate-{environment}-tub-cuts-{EVIDENCE_BUCKET_SUFFIX}",
+                    profile=accounts_profile,
+                ),
+                counts=DynamoDbUsageCounts(
+                    lambda: build_activity_eraser_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=f"debate-{environment}-tub-activity",
                     profile=accounts_profile,
                 ),
                 audit=self._tub_audit(environment, accounts_profile),

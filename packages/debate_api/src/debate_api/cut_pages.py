@@ -58,6 +58,7 @@ from debate_api.cutting import open_cutting
 from debate_api.download import DOCX_MEDIA_TYPE
 from debate_api.not_found import not_found
 from debate_api.state import pilot_state
+from debate_api.usage_counts import count_use
 from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cut_jobs.choices import card_type_name, what_a_card_type_shows
 from debate_core.application.cut_jobs.finished_card import FinishedCard
@@ -93,6 +94,7 @@ from debate_core.application.cut_jobs.spending import CutRefusal, refusal_messag
 from debate_core.application.errors import StoreError
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
+from debate_core.application.tub.usage import UsageCount
 from debate_core.domain.search_card_html import render_card_html
 
 __all__ = [
@@ -224,6 +226,7 @@ def cut_card_copy(job_id: str, request: Request) -> JSONResponse:
         return JSONResponse({"message": _CARD_UNREADABLE}, status_code=503)
     if card is None:
         return not_found()
+    count_use(request, UsageCount.COPIED)
     copied = copied_card(card)
     return JSONResponse({"html": copied.html, "text": copied.text})
 
@@ -242,6 +245,7 @@ def cut_card_file(job_id: str, request: Request) -> Response:
         return _unreachable(request, _CARD_UNREADABLE)
     if document is None:
         return not_found()
+    count_use(request, UsageCount.DOWNLOADED)
     return Response(
         document,
         media_type=DOCX_MEDIA_TYPE,

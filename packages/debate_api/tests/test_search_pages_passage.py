@@ -139,7 +139,7 @@ def test_a_passage_search_pages_counts_and_comes_back_in_passage_mode(student: A
     assert parse_qs(urlsplit(href).query)["mode"] == ["passage"]
     card = student.browser.get(href).text
     back = back_link(card)
-    assert back == following, "Back to results is the passage page it came from"
+    assert back == f"{following}&again=1", "Back to results is the passage page it came from"
     assert student.browser.get(back).status_code == 200
 
 

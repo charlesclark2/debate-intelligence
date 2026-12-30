@@ -26,6 +26,13 @@ Every one is a `GET` and none changes anything, so none needs a CSRF token (ADR-
   page, a refused form, a search with no search terms and an unavailable index write nothing, and a
   failed write leaves the search answering.
 
+## What is counted (`v1-e42-t30`)
+
+A search beside its `searched` record, and a card's page and a copy once theirs is written, each by one and
+with nothing of what it was (:mod:`debate_api.usage_counts`). *Back to results* and *First page* ask for a
+search the student has had, so their links carry `again=1` and it is not counted a second time. The audit's
+own record has always counted both, and still does.
+
 Every lease applies the suppression list the holder last read, so a removed card is gone from
 results, its page and its copy within five minutes (:class:`~debate_core.application.
 search_index_holder.ScreenedSearch`).
@@ -105,6 +112,7 @@ from starlette.datastructures import QueryParams
 
 from debate_api.copy_card import copied_card
 from debate_api.state import PilotState, pilot_state
+from debate_api.usage_counts import count_use
 from debate_core.application.search_index_holder import (
     CardHalfUnavailable,
     ScreenedSearch,
@@ -113,6 +121,7 @@ from debate_core.application.search_index_holder import (
 from debate_core.application.season_indexes import is_season, season_label
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
+from debate_core.application.tub.usage import UsageCount
 from debate_core.domain.caselist import Event, Side
 from debate_core.domain.evidence_search import (
     MAX_QUERY_CHARACTERS,
@@ -163,6 +172,9 @@ _FRESH_SEARCH: Final = "/search"
 _BACK_TO_RESULTS: Final = "Back to results"
 _NEW_SEARCH: Final = "New search"
 _PASSAGE_MODE: Final = "passage"
+_SEEN_BEFORE: Final = "&again=1"
+"""On the links back to a page of results the student has had, *Back to results* and *First page*: following
+one is not a new search, so it is not counted as one (`v1-e42-t30`)."""
 _NOT_SEARCHED: Final = frozenset(
     {SearchNotice.NO_SEARCH_TERMS, SearchNotice.PREFIX_TOO_SHORT, SearchNotice.PASSAGE_UNAVAILABLE}
 )
@@ -345,7 +357,7 @@ def _render_search(
         count_words=_count_words(page.count) if page is not None else None,
         results=[_result(hit, form) for hit in page.hits] if page is not None else [],
         next_link=form.page_link(page.next_cursor) if page is not None and page.next_cursor else None,
-        first_link=form.page_link(None) if form.cursor else None,
+        first_link=form.page_link(None) + _SEEN_BEFORE if form.cursor else None,
         partial=page.partial if page is not None else False,
         query_shortened=SearchNotice.QUERY_SHORTENED in notices,
         no_search_terms=SearchNotice.NO_SEARCH_TERMS in notices,
@@ -425,6 +437,8 @@ def search_page(request: Request) -> HTMLResponse:
         )
     if form.cursor is None and _NOT_SEARCHED.isdisjoint(page.notices):
         state.services.access_audit.searched(_session(request), len(page.hits))
+        if "again" not in request.query_params:
+            count_use(request, UsageCount.SEARCHES)
     return _render_search(request, form, page=page)
 
 
@@ -457,7 +471,7 @@ def _back_link(params: QueryParams, search: ScreenedSearch) -> str | None:
             search.check_cursor(form.query, filters, form.cursor, passage=form.passage)
         except InvalidSearchCursor:
             return None
-    return form.page_link(form.cursor)
+    return form.page_link(form.cursor) + _SEEN_BEFORE
 
 
 def card_page(caselist: str, cluster_id: str, request: Request) -> HTMLResponse:
@@ -486,6 +500,7 @@ def card_page(caselist: str, cluster_id: str, request: Request) -> HTMLResponse:
         )
     except AccessNotRecorded:
         return _refused(request, 503, _UNAVAILABLE_HEADING, _UNAVAILABLE)
+    count_use(request, UsageCount.CARDS_OPENED)
     words = len(card.text.split())
     unattributed = sum(1 for one in card.occurrences if one.provenance_line is None)
     representative = card.occurrences[0] if card.occurrences else None
@@ -529,5 +544,6 @@ def card_copy(caselist: str, cluster_id: str, request: Request) -> Response:
         )
     except AccessNotRecorded:
         return JSONResponse({"message": _UNAVAILABLE}, status_code=503)
+    count_use(request, UsageCount.COPIED)
     copied = copied_card(card)
     return JSONResponse({"html": copied.html, "text": copied.text})

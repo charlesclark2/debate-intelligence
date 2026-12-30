@@ -37,8 +37,10 @@ from urllib.parse import parse_qs
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from debate_api.state import pilot_state
+from debate_api.usage_counts import count_use
 from debate_core.application.card_download import (
     DOWNLOAD_POCKET_DEFAULT,
     DOWNLOAD_POCKET_MAX_LENGTH,
@@ -51,6 +53,7 @@ from debate_core.application.card_download import (
 from debate_core.application.search_index_holder import CardHalfUnavailable, SearchIndexUnavailable
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
+from debate_core.application.tub.usage import UsageCount
 
 __all__ = ["DOCX_MEDIA_TYPE", "card_download", "download_file_name", "refusal_answer"]
 
@@ -177,6 +180,7 @@ async def card_download(request: Request) -> Response:
         return JSONResponse({"message": _CARDS_UNAVAILABLE}, status_code=503)
     if not isinstance(result, DownloadedFile):
         return refusal_answer(result)
+    await run_in_threadpool(count_use, request, UsageCount.DOWNLOADED, len(result.cards))
     return Response(
         result.docx,
         media_type=DOCX_MEDIA_TYPE,

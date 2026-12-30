@@ -13,6 +13,7 @@
 #   user_pool.tf        the user pool, its groups, domain and app client, and the SES identity
 #   parameters.tf       the client secret and the cookie keys, in Parameter Store
 #   budget.tf           the pilot's own monthly budget
+#   activity_table.tf   the counts of how the site is used, and who may touch them
 #   pilot_access.tf     the TubDeployer and TubAccounts permission sets
 #
 # The function's role is ADR-0019's role table and what ADR-0021 adds to it for a cut job
@@ -284,6 +285,7 @@ locals {
         Action   = "lambda:InvokeFunction"
         Resource = var.cut_worker.function_arn
       },
+      local.function_activity_statement,
       # No delete of a job or its files (v1-e42-t23): a student's removal is an update of the record, and
       # what is kept is erased by its 90 days, or by the coach's `tub users remove` as TubAccounts.
       ], local.dev_cut_table_arn == null ? [] : [
@@ -371,6 +373,7 @@ resource "aws_lambda_function" "pilot" {
   # The three TUB_CUT_ names (v1-e42-t09) let the app serve web cutting; without all three it answers
   # every cut page "not found". They open nothing: the coach's switch and the card-cutting group do.
   # TUB_CUT_DEV_TABLE (v1-e42-t29) is set in prod alone, beside the role's one read of dev.
+  # TUB_ACTIVITY_TABLE (v1-e42-t30): without it the app counts nothing and says nothing of counting.
   environment {
     variables = merge({
       TUB_ENVIRONMENT              = var.environment
@@ -385,6 +388,7 @@ resource "aws_lambda_function" "pilot" {
       TUB_CUT_TABLE                = local.cut_table_name
       TUB_CUT_RESULT_BUCKET        = local.cut_result_bucket_name
       TUB_CUT_WORKER_FUNCTION      = local.cut_worker_function_name
+      TUB_ACTIVITY_TABLE           = aws_dynamodb_table.activity.name
       AWS_LWA_PORT                 = tostring(local.lambda_web_adapter_port)
       AWS_LWA_READINESS_CHECK_PATH = local.lambda_web_adapter_readiness
       }, length(var.earlier_seasons) > 0 ? {

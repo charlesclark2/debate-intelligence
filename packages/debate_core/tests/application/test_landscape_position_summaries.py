@@ -338,8 +338,12 @@ async def test_a_name_in_a_prompt_stops_the_stage_before_its_first_call_and_the_
         tmp_path / "named", planted_tags={("neg-two", 0): f"At {TOURNAMENT}, lenders leave"}
     )
     plant_positions_to_summarize(planted)
-    # A scrub that takes nothing out: what the scan of the prompts is there to catch.
-    monkeypatch.setattr(stage_module, "card_tag", lambda text, *_: tag_words(text))
+
+    def takes_nothing_out(text: str, *_: object) -> str:
+        return tag_words(text)
+
+    # What the scan of the prompts is there to catch.
+    monkeypatch.setattr(stage_module, "card_tag", takes_nothing_out)
     router = ScriptedModelRouter(model_id=MODEL)
 
     result = await run(planted, stage_over(planted, prompts, router), SummaryMode.LIVE)

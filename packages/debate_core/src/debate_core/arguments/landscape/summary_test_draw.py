@@ -5,8 +5,9 @@ over the positions a report would ask about, :data:`STRATA` says how many of eac
 order is fixed by the seed and the position's id alone (:func:`fixed_order`), never by anything a model
 answered. Where a kind gives two or more, the order starts with one from the half read by fewer teams and
 alternates between the halves. A position the model gives no summary is passed over for the next in its
-kind's order, and counted. The draw is saved before the first call and never drawn again
-(:mod:`debate_core.application.landscape_summary_test`).
+kind's order, and counted. When a kind has no next, its place goes to the same event's other kinds, one from
+each in :data:`STRATA`'s order and round again (:func:`spares`). The draw is saved before the first call and
+never drawn again (:mod:`debate_core.application.landscape_summary_test`).
 
 **What passes** (:func:`judged`): all 20 read, none saying something no input says, none naming a person, a
 school or a team, and 18 marked right. Unclear counts as not right.
@@ -34,6 +35,7 @@ __all__ = [
     "Verdict",
     "fixed_order",
     "judged",
+    "spares",
 ]
 
 DRAW_SEED: Final = "v1-e32-t70 position summaries, 2026-12-30"
@@ -83,6 +85,13 @@ def fixed_order(teams: Mapping[str, int], stratum: Stratum, seed: str = DRAW_SEE
     while any(halves):
         order += [half.pop(0) for half in halves if half]
     return tuple(order)
+
+
+def spares[T](left: Sequence[Sequence[T]]) -> tuple[T, ...]:
+    """What takes the place of a kind that ran out: one from each of the event's kinds in turn, `left` being
+    what each has not been asked about, in its order."""
+    longest = max(map(len, left), default=0)
+    return tuple(one[at] for at in range(longest) for one in left if at < len(one))
 
 
 class Verdict(StrEnum):

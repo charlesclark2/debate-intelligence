@@ -59,6 +59,8 @@ GOOD: dict[str, Any] = {
     ]
 }
 NOTHING: dict[str, Any] = {"sentences": []}
+EARLIER = ("aff", "advantage", "da", "cp")
+"""The LD kinds the draw takes before its kritik."""
 
 
 def position(event: Event, kind: PositionKind, number: int, tag: str = "budget shifts") -> PositionInputs:
@@ -181,6 +183,24 @@ async def test_a_stopped_recording_goes_on_with_the_first_draw_and_passes_over_a
 
 
 @pytest.mark.anyio
+async def test_a_kind_with_no_position_left_is_made_up_from_the_events_other_kinds(
+    rehearsal: Rehearsal,
+) -> None:
+    ld = rehearsal.reports.positions[Event.LD]
+    ld[:] = [one for one in ld if one.kind is not PositionKind.K or one.position_id.endswith("1")]
+    policy = sum(one.take for one in STRATA if one.event is Event.POLICY)
+    before_k = policy + sum(one.take for one in STRATA if one.event is Event.LD and one.kind.value in EARLIER)
+    test, _ = rehearsal.test([*[GOOD] * before_k, NOTHING, *[GOOD] * (TEST_SIZE - before_k)])
+
+    assert (await test.plan([*CASELISTS])).would_send == TEST_SIZE
+    recorded = await test.record([*CASELISTS])
+
+    assert (recorded.ready, recorded.passed_over) == (TEST_SIZE, 1)
+    of_ld = [one.split("-")[1] for one in rehearsal.drawn() if one.startswith("ld-")]
+    assert "k" not in of_ld and of_ld[-1] == "aff" and of_ld.count("aff") == 3
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("why", ["a prompt names someone", "over its cap", "too few positions"])
 async def test_the_recording_refuses_before_its_first_call(rehearsal: Rehearsal, why: str) -> None:
     policy = rehearsal.reports.positions[Event.POLICY]
@@ -188,7 +208,7 @@ async def test_the_recording_refuses_before_its_first_call(rehearsal: Rehearsal,
         # In a position the draw does not reach first: it could be drawn in another's place.
         policy.append(position(Event.POLICY, PositionKind.T, 9, tag="quillmere academy says budgets"))
     elif why == "too few positions":
-        policy[:] = [one for one in policy if one.kind is not PositionKind.T]
+        policy[:] = policy[:10]
     test, router = rehearsal.test([GOOD] * TEST_SIZE, cap_usd=0.05 if why == "over its cap" else 1.0)
 
     with pytest.raises(SummaryTestRefused):
@@ -219,7 +239,7 @@ def test_what_passes(
     rehearsal: Rehearsal, not_right: dict[int, dict[str, Any]], read: int, passed: bool, can_still_pass: bool
 ) -> None:
     drawn = [f"p{number}" for number in range(TEST_SIZE)]
-    plain = {"verdict": Verdict.RIGHT, "invented": False, "names_someone": False}
+    plain: dict[str, Any] = {"verdict": Verdict.RIGHT, "invented": False, "names_someone": False}
     marks = [Mark(position_id=drawn[n], **(plain | not_right.get(n, {}))) for n in range(read)]
     # Through the file the page saves, as the coach's marks come back.
     rehearsal.directory.mkdir()

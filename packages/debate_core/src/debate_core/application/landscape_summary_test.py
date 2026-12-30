@@ -48,6 +48,7 @@ from debate_core.arguments.landscape.summary_test_draw import (
     Verdict,
     fixed_order,
     judged,
+    spares,
 )
 from debate_core.arguments.landscape.summary_test_page import MARKS_COLUMNS, PageItem, summary_test_page
 from debate_core.domain.caselist import Event
@@ -100,7 +101,7 @@ class SummaryTestRecording:
     calls: int
     outcomes: Mapping[str, int]
     passed_over: int
-    """Positions drawn that got no summary, each replaced by the next in its kind's order."""
+    """Positions drawn that got no summary, each replaced by the next in the draw."""
     stopped_by: StopReason | None
     page: Path | None
     """None until all are ready."""
@@ -111,6 +112,36 @@ class _Drawn:
     stratum: Stratum
     material: SummaryMaterial = field(repr=False)
     order: tuple[PositionInputs, ...] = field(repr=False)
+
+
+class _Asking:
+    """The recording's calls so far, one position at a time."""
+
+    def __init__(self, stage: PositionSummaryStage, writer: SummaryWriter) -> None:
+        self._stage = stage
+        self._basis = writer.basis
+        self.outcomes: Counter[str] = Counter()
+        self.calls = self.passed_over = 0
+        self.stopped: StopReason | None = None
+
+    async def until(
+        self, wanted: int, order: Sequence[PositionInputs], material: SummaryMaterial, event: Event
+    ) -> tuple[list[PageItem], tuple[PositionInputs, ...]]:
+        """The first `wanted` summaries in `order`, and the positions it did not come to."""
+        found: list[PageItem] = []
+        for at, held in enumerate(order):
+            if len(found) >= wanted or self.stopped is not None:
+                return found, tuple(order[at:])
+            counts = await self._stage.ask(material, [held])
+            self.calls += counts.calls
+            self.outcomes.update(counts.outcomes)
+            self.stopped = counts.stopped_by
+            answers = await self._stage.answers(material, self._basis)
+            if held.position_id in answers:
+                found.append(PageItem(event.value, held, answers[held.position_id]))
+            elif self.stopped is None:
+                self.passed_over += 1
+        return found, ()
 
 
 class SummaryTest:
@@ -153,33 +184,27 @@ class SummaryTest:
                 "nothing was asked"
             )
         self._save_draw(drawn)
-        outcomes: Counter[str] = Counter()
-        calls = passed_over = 0
-        stopped: StopReason | None = None
+        asking = _Asking(self._stage, self._writer)
         items: list[PageItem] = []
-        for one in drawn:
-            taken = 0
-            for held in one.order:
-                if taken == one.stratum.take or stopped is not None:
-                    break
-                counts = await self._stage.ask(one.material, [held])
-                calls += counts.calls
-                outcomes.update(counts.outcomes)
-                stopped = counts.stopped_by
-                answers = await self._stage.answers(one.material, self._writer.basis)
-                if held.position_id in answers:
-                    items.append(PageItem(one.stratum.event.value, held, answers[held.position_id]))
-                    taken += 1
-                elif stopped is None:
-                    passed_over += 1
+        for event in dict.fromkeys(one.stratum.event for one in drawn):
+            kinds = [one for one in drawn if one.stratum.event is event]
+            wanted = sum(one.stratum.take for one in kinds)
+            left: list[tuple[PositionInputs, ...]] = []
+            answered: list[PageItem] = []
+            for one in kinds:
+                found, rest = await asking.until(one.stratum.take, one.order, one.material, event)
+                answered += found
+                left.append(rest)
+            more, _ = await asking.until(wanted - len(answered), spares(left), kinds[0].material, event)
+            items += answered + more
         page = self._write_page(items) if len(items) == TEST_SIZE else None
         return SummaryTestRecording(
             ready=len(items),
-            asked=outcomes.total(),
-            calls=calls,
-            outcomes=dict(sorted(outcomes.items())),
-            passed_over=passed_over,
-            stopped_by=stopped,
+            asked=asking.outcomes.total(),
+            calls=asking.calls,
+            outcomes=dict(sorted(asking.outcomes.items())),
+            passed_over=asking.passed_over,
+            stopped_by=asking.stopped,
             page=page,
         )
 
@@ -225,7 +250,12 @@ class SummaryTest:
         return found
 
     def _plan(self, materials: Mapping[Event, SummaryMaterial], drawn: Sequence[_Drawn]) -> SummaryTestPlan:
-        first = [held for one in drawn for held in one.order[: one.stratum.take]]
+        first: list[PositionInputs] = []
+        for event in dict.fromkeys(one.stratum.event for one in drawn):
+            kinds = [one for one in drawn if one.stratum.event is event]
+            taken = [held for one in kinds for held in one.order[: one.stratum.take]]
+            short = sum(one.stratum.take for one in kinds) - len(taken)
+            first += taken + list(spares([one.order[one.stratum.take :] for one in kinds])[:short])
         return SummaryTestPlan(
             positions_over_the_minimum={
                 event.value: len(material.positions) for event, material in sorted(materials.items())

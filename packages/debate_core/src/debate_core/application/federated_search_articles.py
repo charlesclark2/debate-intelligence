@@ -50,6 +50,13 @@ the search then shows that Article's measured access.
   result's URL gives way only to one holding a retrieval, as it would for a `fetch` of a URL that
   states the DOI (a `doi.org` link).
 
+## A result past the search's `max_results` (v1-e43-t13)
+
+This stage never sees one: it stores no result, and no Article until the walk of `find` or `search
+--auto-cut` reaches it. Then :meth:`ArticleMatchingStage.article_for` does for that one result what the
+stage did for the kept ones. An earlier refusal is found, so the page is not asked for again, and a new
+Article has the provider's DOI and title, which its cite is resolved from.
+
 ## A canonical URL is the platform's, not an owner's
 
 The lookups, by canonical URL and by DOI, ignore whoever saved the Article, and a discovery-only Article is
@@ -123,7 +130,9 @@ class ArticleMatchingStage:
         results: list[SearchResult] = []
         articles: list[Article] = []
         for ranked in state.ranked_candidates:
-            article = await self._article_for(ranked, state)
+            article = await self.article_for(
+                ranked, owner_id=state.request.owner_id, organization_id=state.request.organization_id
+            )
             if article is None or any(placed.article_id == article.article_id for placed in articles):
                 continue
             articles.append(article)
@@ -132,7 +141,11 @@ class ArticleMatchingStage:
             )
         return state.evolve(results=tuple(results), articles=tuple(articles))
 
-    async def _article_for(self, ranked: RankedCandidate, state: SearchState) -> Article | None:
+    async def article_for(
+        self, ranked: RankedCandidate, *, owner_id: str | None, organization_id: str | None
+    ) -> Article | None:
+        """The Article `ranked` belongs to, a discovery-only one saved now when none exists; None for a
+        candidate with no canonical form."""
         canonical_url = ranked.candidate.canonical_url
         if canonical_url is None:
             return None
@@ -145,8 +158,8 @@ class ArticleMatchingStage:
             ranked,
             canonical_url=canonical_url,
             article_id=self._ids.new_id(),
-            owner_id=state.request.owner_id,
-            organization_id=state.request.organization_id,
+            owner_id=owner_id,
+            organization_id=organization_id,
             clock=self._clock,
         )
         return await self._articles.save(article)

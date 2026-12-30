@@ -45,6 +45,7 @@ from debate_core.domain import (
     Card,
     Citation,
     CitationField,
+    DatedCredential,
     ProvenanceMode,
     VerificationStatus,
 )
@@ -1060,13 +1061,17 @@ async def test_what_an_edit_says_it_cleared_is_not_read(world: CitationWorld) ->
     """Only emptying a field clears it: not a claim about a field the edit keeps, nor one never filled."""
     card = await card_with_derived_cite(world, "news-article")
     assert not card.citation.author_credentials.is_present  # the news page states none
-    claims = EditCite(card.citation.evolve(cleared_by_student=("author_credentials", "title")))
+    dated = (DatedCredential(credentials="hydrologist", bio_year=1999),)
+    claims = EditCite(
+        card.citation.evolve(cleared_by_student=("author_credentials", "title"), credentials_dated=dated)
+    )
 
     card = (
         await world.edits.edit(card.card_id, claims, expected_revision=card.revision, actor_id=STUDENT)
     ).card
 
     assert card.citation.cleared_by_student == ()
+    assert card.citation.credentials_dated == (), "nor what year it says a credential is as of"
     resolution = await world.service.re_resolve(card)
     assert (resolution.citation.title, resolution.student_fields) == (card.citation.title, ())
 

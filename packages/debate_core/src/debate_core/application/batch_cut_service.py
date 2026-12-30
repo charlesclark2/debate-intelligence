@@ -29,6 +29,31 @@ the snapshot (`v1-e06-t02`). What is here is the walk:
    code: an unpriced call is never let past `--max-cost` as though it were free, and the next cut's
    would be refused too.
 
+## Going on past the articles that can't be read (v1-e43-t13)
+
+`find` and `search --auto-cut` give the walk :class:`ReadingLimits`, and the search's next results
+(:func:`further_candidates`) after the ones it keeps. The walk then ends on the articles it **read**, not
+on the results it was given. `daily --auto-cut` and the web's cut give no limits, and walk as above.
+
+* **What takes no place** (:attr:`BatchEntry.took_a_place`): a result with no snapshot, whatever the reason,
+  and a page that does not support the need and whose saved text is under
+  :attr:`ReadingLimits.short_text_characters`, which is mostly a catalog entry or an abstract. A short page
+  that gives a card, VERIFIED or not, takes one.
+* **The limits.** At most `articles_read` articles take a place, and at most twice as many results are
+  tried. Past the first `articles_read` tried, none starts once the walk has run :data:`WALK_SECONDS`. The
+  budget guard ends the walk as before.
+* **The same articles whatever ends first.** A cut still running may yet take a place, so it is counted as
+  if it will: a result starts only while the places taken and the cuts running are together fewer than
+  `articles_read`. So result *k* is tried exactly when fewer than `articles_read` of the ones before it took
+  a place, fewer than N of them verified and fewer than twice `articles_read` were tried. Only the clock and
+  the budget can make two runs differ. The first `articles_read` results never wait for this.
+* **A further result is matched to its Article when the walk reaches it** (:class:`Matching`), as the search
+  matched the ones it keeps: a refusal recorded earlier is not asked for again, and the cite has the
+  provider's DOI. One the walk never reaches leaves nothing stored.
+
+A limit is the reason a walk ended only when it kept a result from being tried. A walk that ran out of
+results says CANDIDATES_EXHAUSTED, as before.
+
 ## What counts
 
 Only the evidence verifier sets VERIFIED
@@ -64,20 +89,23 @@ which hold none either.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Generator, Sequence
+import time
+from collections.abc import Awaitable, Callable, Generator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from functools import partial
 from typing import Final, Protocol
 
 from debate_core.application.article_fetch import SOURCE_NOT_ACCESSIBLE_CODE, FetchReport
 from debate_core.application.budget import BudgetExceededError, UnpricedModelError
 from debate_core.application.card_type_choice import search_card_type
-from debate_core.application.card_types import CutRequest, CutResult
+from debate_core.application.card_types import CutRequest, CutResult, EvidenceDoesNotSupportNeed
 from debate_core.application.errors import DomainError, error_code_of, reported_error_message
+from debate_core.application.federated_ranking import RankedCandidate
 from debate_core.application.federated_search_types import SearchOutcome
-from debate_core.domain import AccessStatus, Ulid, VerificationStatus
+from debate_core.domain import AccessStatus, Article, Ulid, VerificationStatus
 from debate_core.domain.argument_taxonomy import ArgumentTaxonomy
 from debate_core.domain.card import DEFAULT_FORMAT_PROFILE
 from debate_core.domain.search import SearchExpansion
@@ -86,6 +114,7 @@ from debate_core.evidence.card_types import CardType
 __all__ = [
     "BUDGET_EXCEEDED_CODE",
     "KNOWN_INACCESSIBLE",
+    "WALK_SECONDS",
     "BatchCandidate",
     "BatchCutRequest",
     "BatchCutService",
@@ -96,11 +125,14 @@ __all__ = [
     "BatchStopReason",
     "CommandSpend",
     "Cutting",
+    "Matching",
+    "ReadingLimits",
     "Retrieving",
     "SpendReading",
     "SpendTally",
     "batch_candidates",
     "batch_need",
+    "further_candidates",
     "typed_batch_need",
 ]
 
@@ -117,6 +149,27 @@ KNOWN_INACCESSIBLE: Final = frozenset(
 
 BUDGET_EXCEEDED_CODE: Final = "BUDGET_EXCEEDED"
 """The code of an entry whose model call the budget guard refused, and of the stop it caused."""
+
+
+WALK_SECONDS: Final = 600.0
+"""How long a walk with :class:`ReadingLimits` runs before it starts nothing past its first results."""
+
+_TRIED_FOR_EACH_READ: Final = 2
+
+
+@dataclass(frozen=True, slots=True)
+class ReadingLimits:
+    """How many articles a walk reads, and with it how many it tries (see the module docstring)."""
+
+    articles_read: int
+    """The most articles that take a place: the search's `max_results`."""
+    short_text_characters: int
+    """A page that supports nothing takes no place when its saved text is shorter than this."""
+
+    @property
+    def results_tried(self) -> int:
+        """The most results the walk tries, read or not."""
+        return _TRIED_FOR_EACH_READ * self.articles_read
 
 
 class BatchEntryStatus(StrEnum):
@@ -149,6 +202,12 @@ class BatchStopReason(StrEnum):
     """Every candidate was tried, fewer than N cards are VERIFIED, and every other one was SKIPPED."""
     BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
     """The budget guard refused a model call before N cards were VERIFIED."""
+    READ_LIMIT_REACHED = "READ_LIMIT_REACHED"
+    """As many articles as :class:`ReadingLimits` allows were read, and there were more results."""
+    TRIED_LIMIT_REACHED = "TRIED_LIMIT_REACHED"
+    """As many results as :class:`ReadingLimits` allows were tried, and there were more."""
+    TIME_LIMIT_REACHED = "TIME_LIMIT_REACHED"
+    """The walk had run :data:`WALK_SECONDS`, and there were more results."""
 
 
 class Retrieving(Protocol):
@@ -163,6 +222,14 @@ class Cutting(Protocol):
     async def cut_card(self, request: CutRequest) -> CutResult: ...
 
 
+class Matching(Protocol):
+    """Matches one ranked result to its Article: `ArticleMatchingStage`."""
+
+    async def article_for(
+        self, ranked: RankedCandidate, *, owner_id: str | None, organization_id: str | None
+    ) -> Article | None: ...
+
+
 @dataclass(frozen=True, slots=True)
 class BatchCandidate:
     """One ranked result a batch may cut: its rank, its URL, and what an earlier retrieval recorded."""
@@ -175,6 +242,11 @@ class BatchCandidate:
     need: BatchNeed | None = None
     """What this candidate's card is cut for, when it is not the request's: a daily digest's results
     come from searches for different arguments and needs (v1-e08-t07). None takes the request's."""
+    look_up_access: Callable[[], Awaitable[AccessStatus]] | None = field(
+        default=None, repr=False, compare=False
+    )
+    """Reads what an earlier retrieval recorded, when the walk reaches this result, in place of
+    `known_access`: a further result's, which the search matched to no Article (v1-e43-t13)."""
 
 
 def batch_candidates(outcome: SearchOutcome) -> tuple[BatchCandidate, ...]:
@@ -195,6 +267,28 @@ def batch_candidates(outcome: SearchOutcome) -> tuple[BatchCandidate, ...]:
         )
         for ranked in sorted(outcome.ranked_candidates, key=lambda ranked: ranked.rank)
     )
+
+
+def further_candidates(outcome: SearchOutcome, matching: Matching) -> tuple[BatchCandidate, ...]:
+    """What the search ranked past its `max_results`, in rank order, each matched when it is reached."""
+    return tuple(
+        BatchCandidate(
+            rank=ranked.rank,
+            url=ranked.candidate.url,
+            title=ranked.candidate.title,
+            look_up_access=partial(_recorded_access, ranked, outcome, matching),
+        )
+        for ranked in outcome.further_ranked
+    )
+
+
+async def _recorded_access(
+    ranked: RankedCandidate, outcome: SearchOutcome, matching: Matching
+) -> AccessStatus:
+    article = await matching.article_for(
+        ranked, owner_id=outcome.search.owner_id, organization_id=outcome.search.organization_id
+    )
+    return article.access_status if article is not None else AccessStatus.UNKNOWN
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,6 +339,9 @@ class BatchCutRequest:
     owner_id: Ulid
     concurrency: int = 1
     format_profile: str = DEFAULT_FORMAT_PROFILE
+    limits: ReadingLimits | None = None
+    """`find`'s and `search --auto-cut`'s limits. None, for `daily` and the web's cut, tries `candidates`
+    and nothing else ends the walk but N cards and the budget."""
 
     def __post_init__(self) -> None:
         if self.wanted < 1:
@@ -278,6 +375,14 @@ class BatchEntry:
     """What its model calls cost at the pricing file's prices; None when one of them is not priced."""
     result: CutResult | None = field(default=None, repr=False, compare=False)
     """The cut, for a CUT entry: what the bundle is rendered from."""
+    only_a_short_text: bool = False
+    """Whether it was read, does not support the need and is shorter than the walk's
+    :attr:`ReadingLimits.short_text_characters`. Always False in a walk with no limits."""
+
+    @property
+    def took_a_place(self) -> bool:
+        """Whether it counts toward :attr:`ReadingLimits.articles_read`: its article was read."""
+        return self.snapshot_id is not None and not self.only_a_short_text
 
     @property
     def verdict(self) -> str:
@@ -304,6 +409,23 @@ class BatchReport:
     :attr:`cost_usd`. None when the service was given no run to read, when the run's spend could not
     be read, or when :attr:`cost_usd` is None: the cuts are part of the command, so a cut whose cost is
     unknown makes the command's unknown too."""
+    limits: ReadingLimits | None = None
+    """The request's: None for a walk that had none."""
+
+    @property
+    def articles_read(self) -> int:
+        """How many entries took a place."""
+        return sum(1 for entry in self.entries if entry.took_a_place)
+
+    @property
+    def short_texts(self) -> int:
+        """How many entries were read and took no place, being short and no support for the need."""
+        return sum(1 for entry in self.entries if entry.only_a_short_text)
+
+    @property
+    def could_not_be_read(self) -> int:
+        """How many entries gave no text at all."""
+        return len(self.entries) - self.articles_read - self.short_texts
 
     @property
     def verified(self) -> tuple[CutResult, ...]:
@@ -401,37 +523,42 @@ class BatchCutService:
         cutting: Cutting,
         spend: SpendTally | None = None,
         command_spend: CommandSpend | None = None,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         """`spend` tallies each cut's own calls; `command_spend` is the command's budget run, read for
-        :attr:`BatchReport.command_cost_usd` once the walk is over."""
+        :attr:`BatchReport.command_cost_usd` once the walk is over. `monotonic` counts the seconds a walk
+        with :class:`ReadingLimits` has run."""
         self._fetching = fetching
         self._cutting = cutting
         self._spend = spend or SpendTally()
         self._command_spend = command_spend
+        self._monotonic = monotonic
 
     async def cut(self, request: BatchCutRequest) -> BatchReport:
         """Walk `request.candidates`; see the module docstring. Raises only what is not a DomainError."""
-        walk = _Walk(request)
+        walk = _Walk(request, self._monotonic)
         async with asyncio.TaskGroup() as group:
-            for candidate in request.candidates:
-                if not await walk.room_for_another():
+            for place, candidate in enumerate(request.candidates, start=1):
+                if not await walk.room_for(place):
                     break
                 if candidate.known_access in KNOWN_INACCESSIBLE:
                     walk.add(_known_inaccessible(candidate))
                     continue
                 walk.started()
-                group.create_task(self._attempt(candidate, request, walk))
+                group.create_task(self._attempt(place, candidate, request, walk))
         report = walk.report()
         if self._command_spend is None or report.cost_usd is None:
             return report
         return replace(report, command_cost_usd=self._command_spend.usd())
 
-    async def _attempt(self, candidate: BatchCandidate, request: BatchCutRequest, walk: _Walk) -> None:
+    async def _attempt(
+        self, place: int, candidate: BatchCandidate, request: BatchCutRequest, walk: _Walk
+    ) -> None:
         """Fetch and cut one candidate under the semaphore, and add its entry; never raises a DomainError."""
         entry: BatchEntry | None = None
         try:
             async with walk.semaphore:
-                if walk.stopped:
+                if walk.stopped or walk.out_of_time_for(place):
                     return
                 with self._spend.measuring() as reading:
                     entry = await self._fetch_and_cut(candidate, request, reading)
@@ -444,6 +571,10 @@ class BatchCutService:
         report: FetchReport | None = None
         need = candidate.need or request.need
         try:
+            if candidate.look_up_access is not None:
+                recorded = await candidate.look_up_access()
+                if recorded in KNOWN_INACCESSIBLE:
+                    return _known_inaccessible(replace(candidate, known_access=recorded))
             report = await self._fetching.retrieve(candidate.url)
             # ArticleFetch gives a snapshot only for an ACCESSIBLE retrieval, and CardService refuses any
             # other snapshot, so the status itself needs no second check here.
@@ -479,7 +610,7 @@ class BatchCutService:
                 details=(str(refused),),
             )
         except DomainError as failed:
-            return _entry(
+            entry = _entry(
                 candidate,
                 BatchEntryStatus.FAILED,
                 report,
@@ -487,6 +618,10 @@ class BatchCutService:
                 reasons=(error_code_of(failed),),
                 details=(reported_error_message(failed),),
             )
+            if isinstance(failed, EvidenceDoesNotSupportNeed) and _is_short(report, request.limits):
+                short = "Its saved text is too short to be a whole article, so it was not counted as read."
+                return replace(entry, only_a_short_text=True, details=(*entry.details, short))
+            return entry
         return _entry(
             candidate,
             BatchEntryStatus.CUT,
@@ -498,36 +633,75 @@ class BatchCutService:
         )
 
 
-class _Walk:
-    """One batch in progress: how many cards are VERIFIED, how many cuts are running, and the entries."""
+def _is_short(report: FetchReport | None, limits: ReadingLimits | None) -> bool:
+    if report is None or report.text_characters is None or limits is None:
+        return False
+    return report.text_characters < limits.short_text_characters
 
-    def __init__(self, request: BatchCutRequest) -> None:
+
+class _Walk:
+    """One batch in progress: how many cards are VERIFIED, how many articles were read, how many cuts are
+    running, and the entries."""
+
+    def __init__(self, request: BatchCutRequest, monotonic: Callable[[], float]) -> None:
         self.wanted = request.wanted
+        self._limits = request.limits
+        self._monotonic = monotonic
+        self._began = monotonic()
+        self._out_of_time = False
+        self._held_back = False
+        """Set when a limit kept a result from being tried."""
         self.semaphore = asyncio.Semaphore(request.concurrency)
         self.stopped = False
         """Set when the budget guard refused a call: nothing more is started."""
         self._verified = 0
+        self._read = 0
         self._running = 0
         self._entries: list[BatchEntry] = []
         self._changed = asyncio.Condition()
 
-    async def room_for_another(self) -> bool:
-        """Wait until another candidate may start, or the run is over; True when it may start."""
+    async def room_for(self, place: int) -> bool:
+        """Wait until the `place`-th candidate may start, or the run is over; True when it may start."""
+        if self._limits is not None and place > self._limits.results_tried:
+            self._held_back = True
+            return False
         async with self._changed:
-            await self._changed.wait_for(
-                lambda: (
-                    self.stopped
-                    or self._verified >= self.wanted
-                    or self._verified + self._running < self.wanted
-                )
-            )
-        return not self.stopped and self._verified < self.wanted
+            await self._changed.wait_for(lambda: self._is_over() or self._has_room())
+        if self.stopped or self._verified >= self.wanted:
+            return False
+        if self._every_place_is_taken():
+            self._held_back = True
+            return False
+        return not self.out_of_time_for(place)
+
+    def _is_over(self) -> bool:
+        return self.stopped or self._verified >= self.wanted or self._every_place_is_taken()
+
+    def _has_room(self) -> bool:
+        """Whether another could start even if every cut still running verifies and takes a place."""
+        if self._verified + self._running >= self.wanted:
+            return False
+        return self._limits is None or self._read + self._running < self._limits.articles_read
+
+    def _every_place_is_taken(self) -> bool:
+        return self._limits is not None and self._read >= self._limits.articles_read
+
+    def out_of_time_for(self, place: int) -> bool:
+        """Whether the walk has run too long to start the `place`-th candidate, which ends it if so."""
+        if self._limits is None or place <= self._limits.articles_read:
+            return False
+        if self._monotonic() - self._began < WALK_SECONDS:
+            return False
+        self._out_of_time = self._held_back = True
+        return True
 
     def started(self) -> None:
         self._running += 1
 
     def add(self, entry: BatchEntry) -> None:
         self._entries.append(entry)
+        if entry.took_a_place:
+            self._read += 1
         if entry.is_verified:
             self._verified += 1
         elif entry.status is BatchEntryStatus.BUDGET_EXCEEDED:
@@ -548,6 +722,8 @@ class _Walk:
             reason = BatchStopReason.COMPLETE
         elif self.stopped:
             reason = BatchStopReason.BUDGET_EXCEEDED
+        elif self._held_back:
+            reason = self._limit_reached()
         elif (
             entries
             and all(entry.status is BatchEntryStatus.SKIPPED for entry in entries if not entry.is_verified)
@@ -556,7 +732,15 @@ class _Walk:
             reason = BatchStopReason.ALL_REMAINING_INACCESSIBLE
         else:
             reason = BatchStopReason.CANDIDATES_EXHAUSTED
-        return BatchReport(wanted=self.wanted, entries=entries, stop_reason=reason)
+        return BatchReport(wanted=self.wanted, entries=entries, stop_reason=reason, limits=self._limits)
+
+    def _limit_reached(self) -> BatchStopReason:
+        """Which limit ended the walk, judged once every cut is over."""
+        if self._every_place_is_taken():
+            return BatchStopReason.READ_LIMIT_REACHED
+        if self._out_of_time:
+            return BatchStopReason.TIME_LIMIT_REACHED
+        return BatchStopReason.TRIED_LIMIT_REACHED
 
 
 def _known_inaccessible(candidate: BatchCandidate) -> BatchEntry:

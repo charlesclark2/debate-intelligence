@@ -33,7 +33,9 @@ from debate_api.cite_form import fill_in_cite
 from debate_api.coach_cut_pages import (
     debater_cuts_page,
     debaters_page,
+    give_cutting_back,
     spending_page,
+    stop_cutting,
     student_cut_page,
 )
 from debate_api.cookies import ALL_COOKIES, ENROLMENT_COOKIE, SESSION_COOKIE, SIGN_IN_COOKIE
@@ -94,6 +96,8 @@ ROUTE_ACCESS: Final = {
     "/coach": Access.COACH,
     "/coach/cuts": Access.COACH,
     "/coach/cuts/{job_id}": Access.COACH,
+    "/coach/cuts/{job_id}/stop": Access.COACH,
+    "/coach/cuts/{job_id}/give-back": Access.COACH,
     "/coach/debaters/{account}": Access.COACH,
     "/coach/spending": Access.COACH,
     "/coach/usage": Access.COACH,
@@ -214,6 +218,10 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route("/coach", coach, methods=["GET"], include_in_schema=False)
     app.add_api_route("/coach/cuts", debaters_page, methods=["GET"], include_in_schema=False)
     app.add_api_route("/coach/cuts/{job_id}", student_cut_page, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/coach/cuts/{job_id}/stop", stop_cutting, methods=["POST"], include_in_schema=False)
+    app.add_api_route(
+        "/coach/cuts/{job_id}/give-back", give_cutting_back, methods=["POST"], include_in_schema=False
+    )
     app.add_api_route(
         "/coach/debaters/{account}", debater_cuts_page, methods=["GET"], include_in_schema=False
     )

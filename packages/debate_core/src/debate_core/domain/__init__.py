@@ -34,7 +34,7 @@ from debate_core.domain.card import (
     InterpolatedText,
     Interpolation,
 )
-from debate_core.domain.citation import REQUIRED_CITATION_FIELDS, Citation, CitationField
+from debate_core.domain.citation import REQUIRED_CITATION_FIELDS, Citation, CitationField, DatedCredential
 from debate_core.domain.enums import (
     AccessStatus,
     CitationFieldSource,
@@ -130,6 +130,7 @@ __all__ = [
     "CharacterStyleRule",
     "Citation",
     "CitationField",
+    "DatedCredential",
     "CitationFieldSource",
     "CiteConvention",
     "DomainEntity",

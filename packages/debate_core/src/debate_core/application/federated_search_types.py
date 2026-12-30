@@ -207,6 +207,10 @@ class SearchState:
     ranked_candidates: tuple[RankedCandidate, ...] = ()
     """`merged_candidates` in rank order, each with its features and explanation, by the rank stage."""
 
+    further_ranked: tuple[RankedCandidate, ...] = ()
+    """The ranking past the request's `max_results`, numbered on from `ranked_candidates` (v1-e43-t13).
+    Nothing matches these to Articles, stores them or shows them."""
+
     results: tuple[SearchResult, ...] = ()
     """The ranking as stored with the search: one SearchResult per ranked candidate that has an
     Article. Empty until a stage registers ranked candidates as Articles (v1-e08-t05)."""
@@ -237,6 +241,7 @@ class SearchState:
         candidates: tuple[CandidateResult, ...] | None = None,
         merged_candidates: tuple[MergedCandidate, ...] | None = None,
         ranked_candidates: tuple[RankedCandidate, ...] | None = None,
+        further_ranked: tuple[RankedCandidate, ...] | None = None,
         results: tuple[SearchResult, ...] | None = None,
         articles: tuple[Article, ...] | None = None,
     ) -> SearchState:
@@ -250,6 +255,7 @@ class SearchState:
             candidates=self.candidates if candidates is None else candidates,
             merged_candidates=self.merged_candidates if merged_candidates is None else merged_candidates,
             ranked_candidates=self.ranked_candidates if ranked_candidates is None else ranked_candidates,
+            further_ranked=self.further_ranked if further_ranked is None else further_ranked,
             results=self.results if results is None else results,
             articles=self.articles if articles is None else articles,
         )
@@ -349,6 +355,10 @@ class SearchOutcome:
     provider_health: tuple[ProviderHealth, ...]
     ranked_candidates: tuple[RankedCandidate, ...] = ()
     articles: tuple[Article, ...] = ()
+    further_ranked: tuple[RankedCandidate, ...] = ()
+    """What the search found and ranked past its `max_results`: neither stored nor shown. Only the walk of
+    `find` and `search --auto-cut` reads it, to go on past articles that can't be read
+    (:func:`~debate_core.application.batch_cut_service.further_candidates`, v1-e43-t13)."""
     uncounted: tuple[str, ...] = ()
     """The providers left out of the status, missing only configuration, that no person named: enabled
     but unbuilt, a key or the email missing (v1-e07-t15), or a preset's provider settings do not enable

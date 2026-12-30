@@ -142,6 +142,9 @@ from the files teams disclosed and are not checked by the search, as their pages
 **Cutting a card.** Your coach can see everything you cut on the site: your sentence, your link and the card. Your coach
 can see it for 90 days, even if you take it off your list. Other students can't see it. Use it for debate work only.
 
+**If the page says your coach has stopped card cutting for your account,** you can't start a new cut until your coach gives it back. A
+cut that was already running finishes. You can still search, and open the cuts on your list. Talk to your coach.
+
 **When the cite is not finished.** Sometimes the site can check every word of a card but can't confirm its author, title,
 publication or date. You still get the card, and your list says *Card ready, cite not finished*. You can't copy or download
 it until you finish the cite on its page:
@@ -186,6 +189,7 @@ pilot's audit log, naming the account by its internal identifier and never by us
 | Delete an account, its cuts and everything on it | `tub users remove` |
 | Let a student with no phone use email | `tub users email-second-factor --allow` |
 | Let one student cut cards on the web, or take it back | `tub users cutting <username> on`, `off` |
+| Stop one student's web cutting at once, or give it back | On the site: [the buttons on a cut's page](#stopping-one-student) |
 | Turn web cutting on or off for everyone, or see which | `tub cutting on`, `off`, `status` |
 | See what web cuts cost | `tub cutting usage` |
 
@@ -318,15 +322,17 @@ Do not run `enable` in between. If you change your mind, `enable` lets the stude
 start no web cut for up to a day.
 
 If it says *the audit log could not record it*, the account is gone. There is nothing to run again: write down
-the account id it prints, and the time.
+the account id it prints, and the time. If it says *the mark that a coach had stopped its cutting may still be in the job table*,
+the account is gone too and that is recorded. What may be left names nobody, and there is nothing to run again.
 
 At the end of the season, run `tub users list --env prod` and remove everyone who has graduated or
 left the team.
 
 ### Web cutting: the switch, the spend and who may cut
 
-A student can cut a card on the web only when **both** are true: cutting is on, and you gave it to that student.
-Nobody has it until you give it. You need no grant yourself, and your own web cuts have a student's limits.
+A student can cut a card on the web only when cutting is on **and** you gave it to that student **and** no coach has
+[stopped that student](#stopping-one-student) on the site. Nobody has it until you give it. You need no grant yourself, and your own web
+cuts have a student's limits.
 
 **In dev you can go past your own limits, one cut at a time.** Once you reach your cuts a day, your $1.50 a day or your 6 requests
 an hour, the form says which one, with your cuts and their cost so far. Tick *Cut one more card past my limit* to start that one cut.
@@ -357,7 +363,35 @@ uv run debate-research tub users cutting "$STUDENT" on --env prod
 
 Use `off` to take it back. Either takes effect within five minutes, and a cut that is already running finishes.
 For a new account, `tub users add` takes `--cutting`. In `tub users list`, the *Cutting* column says `yes`, `no`,
-or `as coach`.
+`as coach`, or `stopped` for a student you gave cutting whom a coach has stopped on the site. `yes, unless stopped` means that
+the site's stops could not be read just then.
+
+### Stopping one student
+
+**On the site, it holds from the student's next request.** Sign in and open **Coach**, then **What debaters cut**, the debater, and
+any of their cuts. Under *This student's cutting*, press *Stop cutting*, and *OK* when it asks. A cut that is running finishes. The
+student can still search, and is told that their coach has stopped cutting for their account and to talk to their coach.
+
+**It lasts until a coach gives it back.** Press *Give cutting back* in the same place, on any of that student's cuts. If the
+student has no cut from the last 90 days, there is no page to press it on, and the command below does it.
+
+**The stop and `tub users cutting` are two separate things,** and either one is enough to keep a student from cutting:
+
+| | What it does to the grant | What it does to a stop |
+|---|---|---|
+| *Stop cutting* on the site | Nothing | Makes it |
+| *Give cutting back* on the site | Nothing: a student whose grant you took back still can't cut | Ends it |
+| `tub users cutting <username> off` | Takes it back, within five minutes | Nothing |
+| `tub users cutting <username> on` | Gives it, within five minutes | Nothing. If a stop stands, it says that the student still can't cut, and since when |
+| `tub users cutting <username> on --end-stop` | Gives it | Ends it |
+
+```bash
+STUDENT='debater.2027'
+uv run debate-research tub users cutting "$STUDENT" on --end-stop --env prod
+```
+
+Success looks like `Gave cutting to debater.2027. The stop a coach made on the site is ended too. It takes effect within five
+minutes.` and more. When no stop stood, the sentence about it isn't there.
 
 **What it cost:**
 
@@ -388,9 +422,9 @@ there, and out of dev's $30 and $239 in dev
 
 **Seeing what debaters cut.** Sign in and open **Coach**, then **What debaters cut**. It lists every debater with a cut from
 the last 90 days. Choose a debater to see their cuts, newest first, and choose a cut to see its card. Nothing alerts you, so
-look at it regularly. To stop one student, run `tub users cutting <username> off`. It takes up to five minutes, and a cut that is
-already running finishes. To stop everyone at once, run `tub cutting off`. Don't run `remove` until you have saved what
-you need, because it erases the student's cuts from your page too.
+look at it regularly. To stop one student at once, press *Stop cutting* on one of their cuts ([how](#stopping-one-student)). To stop
+everyone at once, run `tub cutting off`. Don't run `remove` until you have saved what you need, because it erases the student's cuts
+from your page too.
 
 **The figures beside each debater.** They are for the last 30 days, today included, in Chicago's days. *Cuts in the last 30
 days* is every cut the debater asked for, whatever became of it. *Counted toward the daily limit* and the cost are the same

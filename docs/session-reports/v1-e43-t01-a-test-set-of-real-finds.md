@@ -550,7 +550,7 @@ tests.
 
 1. Done on 2026-12-29: the coach tried the made-up page in Safari and in Chrome, and the grades were kept.
 2. Done on 2026-12-29: block 1, `20 sentences: 10 LD, 10 Policy`, `14 for tuning, 6 held out`.
-3. Run [block 2](#block-2-check-the-sources).
+3. Done on 2026-12-29: block 2, seven sources ready for each topic, `0 of 20 sentences saved`, $0.
 4. Run [block 3](#block-3-record) after the PM has read it, and not on a Wednesday.
 5. Then blocks 4 to 6, with the grading between 4 and 5.
 

@@ -181,7 +181,7 @@ rather than writing an integer.
 | 4 | `CARD_UNVERIFIED` | `cut` made a card and the evidence verifier did not pass it: the card was saved and written `UNVERIFIED`, with its banner, and each reason was printed. Never `0`, and not `1`, so a script can tell a card that needs a person's look from a cut that could not run (`v1-e06-t06`). |
 | 6 | `SEARCH_PARTIAL` | `search` returned what it found while at least one provider it asked did not answer in full: it failed, timed out, was rate-limited, had its breaker open, was not configured or answered only partly. The footer names each one. A partial search with no rows is a `6` too (`v1-e08-t05`). A provider the profile enables without its key, which `search` did not name with `--providers`, is named but not counted (`v1-e07-t15`). `daily` exits `6` the same way, with its digest written (`v1-e08-t07`). |
 | 7 | `NO_RESULTS` | `search` asked every provider, every one answered in full, and nothing matched. |
-| 8 | `AUTO_CUT_SHORT` | `search --auto-cut N` (or `daily --auto-cut N`, or `find --cards N`) made fewer than N VERIFIED cards: every result was tried, and the rest were inaccessible, not verified or could not be cut. What was cut is written (`v1-e08-t06`). |
+| 8 | `AUTO_CUT_SHORT` | `search --auto-cut N` (or `daily --auto-cut N`, or `find --cards N`) made fewer than N VERIFIED cards: every result was tried, and the rest were inaccessible, not verified or could not be cut, or a limit on the articles read, the results tried or the time ended it (`v1-e43-t13`). What was cut is written (`v1-e08-t06`). |
 | 9 | `BUDGET_EXCEEDED` | `search --auto-cut N` (or `daily --auto-cut N`, or `find`) stopped short of N VERIFIED cards because the budget guard refused a model call (`--max-cost`, a daily or monthly limit, or a model with no price while a limit is set). The cards already cut are written. |
 | 70 | `INTERNAL_ERROR` | A bug: an exception the CLI does not model. It is reported by its class, never its message (below). 70 is `EX_SOFTWARE` from `sysexits.h`. |
 
@@ -926,7 +926,13 @@ every card is cut for the sentence itself: the research need is the sentence, wi
 bundle's block heading is the sentence. The inferred argument and need change nothing cut until
 `v1-e09-t17` wires cutting by argument type. The report and the JSON's `data` carry `claim`: the
 sentence, the queries, the argument and need, `fell_open`, the warning and the prompt. An unknown
-`--topic` exits `2` before the model is asked. The coach's account is
+`--topic` exits `2` before the model is asked.
+
+**An article that can't be read takes no place** (`v1-e43-t13`). `find` and `search --auto-cut` go on in rank
+order, past the results the search keeps and stores, until `--max-results` articles were read (20 for `find`).
+They try at most twice as many, and past the first `--max-results` start none after 10 minutes. The report's
+`articles` has the counts. `ReadingLimits` in `batch_cut_service.py` says which article takes a place; `daily
+--auto-cut` and the web's cut give none, and try what they are given. The coach's account is
 [`docs/guides/find-the-card.md`](../../docs/guides/find-the-card.md).
 
 ```console

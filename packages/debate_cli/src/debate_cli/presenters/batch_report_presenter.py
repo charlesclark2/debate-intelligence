@@ -187,7 +187,7 @@ def _article_counts(report: BatchReport, limits: ReadingLimits) -> dict[str, Jso
         "tried": len(report.entries),
         "read": report.articles_read,
         "could_not_be_read": report.could_not_be_read,
-        "too_short_and_no_support": report.short_texts,
+        "held_too_little_text": report.short_texts,
         "most_read": limits.articles_read,
         "most_tried": limits.results_tried,
     }
@@ -200,7 +200,7 @@ def _articles_line(report: BatchReport) -> str:
         f"{report.could_not_be_read} could not be read"
     )
     if report.short_texts:
-        counts += f", {report.short_texts} too short to count and no support"
+        counts += f", {report.short_texts} held too little text to count"
     return f"Articles: {counts}. Stopped: {_STOP_WORDS[report.stop_reason]}."
 
 

@@ -15,6 +15,15 @@ metadata:
     debate/title: "The Coach page shows how often debaters use the site"
 spec:
   # Filed by the PM, 2026-12-28. The coach approved the plan and every word that day.
+  #
+  # Amended 2026-12-30 (the PM's ruling on this task's proposal). How "waits for a counter" below is read:
+  # Lambda may freeze the function once it has answered, so a count is written before the page goes out. A
+  # page, the cart, a copy or a download may wait for all of its counts together up to 0.25 seconds, and a
+  # sign-in up to 1 second. Then it goes out without them. A wait past that limit is what is forbidden.
+  #
+  # The same ruling: the counts are in a table of their own, which v1-e42-t31 shares and the cut worker can't
+  # reach. A card added to the cart counts up to 200 times a day for each debater. The page also says
+  # "Counting started <date>." until it has 30 full days: words the coach approved on 2026-12-29.
   description: >-
     **Why.** On 2026-12-28 the coach asked for a report of who signs in and how many cards they
     view, add to a cart and download, to decide what to build next.
@@ -126,7 +135,7 @@ spec:
         The coach has seen the page and the debaters' sentence, made from made-up counts, before
         the merge (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

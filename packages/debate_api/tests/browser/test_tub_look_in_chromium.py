@@ -23,6 +23,7 @@ from debate_api.cookies import ENROLMENT_COOKIE
 from debate_core.application.cut_jobs.choices import CutChoices
 from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.ports.cut_jobs import CutCreation
+from debate_core.application.tub.usage import UsageCount
 from debate_core.evidence.card_types import CardType
 from debate_core.retrieval.passage_check import MissingCount, PassageCounts, TextKind
 from debate_core.testing.contracts.cut_job_store import ROOMY_CAPS, a_cut_job
@@ -31,6 +32,7 @@ from ..test_cut_job_routes import TOPICS, OpenCutting
 from ..test_cut_page import card_of, finished
 from ..test_landscape_pages_split_positions import BUNDLE, POSITION, many_schools
 from ..test_landscape_pages_split_positions import Position as MadeUpPosition
+from ..test_usage_counts import count_use_of
 from .test_search_pages_in_chromium import VIEWPORTS, Pilot
 
 pytestmark = pytest.mark.slow
@@ -221,6 +223,9 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
     auth_world: Any, chromium: Browser, viewport: str
 ) -> None:
     world = auth_world
+    counts = count_use_of(world)
+    counts.signed_in("subject-9", "w" * 60, world.clock().date())
+    counts.count_month(world.clock().date(), UsageCount.SEARCHES, 12_345)
     cutting = OpenCutting(world)
     pilot = Pilot(world, chromium, VIEWPORTS[viewport])
     pilot.sign_in_as_student("debater.one", "card-cutting")
@@ -294,9 +299,9 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         assert cutting.jobs.create(named, caps=ROOMY_CAPS) == CutCreation()
         look("/coach/cuts")
         assert page.locator(".debaters tbody tr").count() == 2
-        # From the landing page to a page and back up, by keyboard alone (v1-e42-t28, v1-e42-t29).
+        # From the landing page to a page and back up, by keyboard alone (v1-e42-t28, t29 and t30).
         look("/coach")
-        for path in ("/coach/spending", "/coach"):
+        for path in ("/coach/spending", "/coach", "/coach/usage", "/coach"):
             pilot.tab_to(f'main a[href="{path}"]')
             page.keyboard.press("Enter")
             page.wait_for_url(pilot.origin + path)

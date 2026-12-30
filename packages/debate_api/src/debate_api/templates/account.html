@@ -46,4 +46,5 @@ It is optional.</p>
 Ask your coach.</p>
 {% endif %}
 {% endif %}
-{% endblock %}
+{% if is_counted %}<p class="help">Your coach can see how often you sign in and search, and how many cards you open, add to the cart, copy and download. Your coach sees the counts here, not which cards or what you searched for.</p>
+{% endif %}{% endblock %}

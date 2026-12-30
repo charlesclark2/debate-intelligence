@@ -913,7 +913,7 @@ def test_exposure_a_whole_journey_logs_no_query_school_team_code_or_card_text(
             page.locator(".result-tag a").first.click()
             expect(page.locator(".card-label")).to_have_text("Disclosed evidence, not platform-verified")
             page.get_by_role("link", name="Back to results").click()
-            page.wait_for_url(second_page)
+            page.wait_for_url(f"{second_page}&again=1")
             expect(page.locator(".result")).to_have_count(3)
             page.goto(pilot.origin + world.card_path("featured"))
             expect(page.locator(".provenance").first).to_have_text(FEATURED_LINE)
@@ -1058,3 +1058,27 @@ def test_download_one_card_and_a_cart_by_keyboard_dropping_a_refused_card(pilot:
     assert pilot.foreign == []
     actions = [record.action.value for record in world.audit.records]
     assert actions.count("cards-downloaded") == 2, actions
+
+
+def test_adding_to_the_cart_sends_one_request_that_says_nothing_and_works_without_its_answer(
+    chromebook: Pilot,
+) -> None:
+    """`v1-e42-t30`: the count of cards added. The cart is the browser's, and holds the card either way."""
+    page = chromebook.page
+    sent: list[tuple[str, bytes | None]] = []
+    page.on("request", lambda one: sent.append((one.url, one.post_data_buffer)))
+    page.goto(chromebook.origin + chromebook.world.card_path("download"))
+    add, count = page.locator("button[data-tub-cart-add]"), page.locator("[data-tub-cart-count]")
+    address = chromebook.origin + "/cart/added"
+
+    for answered in (True, False):
+        if not answered:
+            page.route(address, lambda route: route.abort())
+        sent.clear()
+        with page.expect_request(address):
+            add.click()
+        expect(count).to_have_text("1 card")
+        add.click()
+        expect(page.locator("[data-tub-cart]")).to_be_hidden()
+        assert sent == [(address, None)], "nothing is sent when a card is taken out"
+    assert [one.status for one in chromebook.exchanges if one.url == address] == [204]

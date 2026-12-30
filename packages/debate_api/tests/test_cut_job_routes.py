@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import queue
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -343,6 +344,27 @@ def test_prods_spending_page_reads_devs_cut_jobs_only_once_it_is_told_their_tabl
 
     assert services.cutting is not None
     assert made == ([] if name is None else [name])
+
+
+@pytest.mark.parametrize("name", [None, "debate-dev-tub-activity"], ids=["before-its-apply", "after-it"])
+def test_the_function_counts_how_the_site_is_used_only_once_it_is_told_the_table(
+    deployed: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch, name: str | None
+) -> None:
+    """`v1-e42-t30`. Its first connection is asked for while it starts, by a read it is allowed anyway."""
+    asked: queue.Queue[str] = queue.Queue()
+
+    class Client:
+        def query(self, *, TableName: str, **_named: object) -> dict[str, object]:  # noqa: N803
+            asked.put(TableName)
+            return {}
+
+    monkeypatch.setattr(container, "build_activity_client", lambda **_named: Client())
+
+    services = deployed(**({} if name is None else {"TUB_ACTIVITY_TABLE": name}))
+
+    assert (services.usage is not None) is (name is not None)
+    if name is not None:
+        assert asked.get(timeout=30) == name
 
 
 def test_the_cut_form_follows_the_files_the_image_was_built_with(

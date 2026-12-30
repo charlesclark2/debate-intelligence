@@ -1,9 +1,10 @@
-"""`tub users remove`: an account and everything its cuts left behind, for good (`v1-e42-t09`, ADR-0021 (1)).
+"""`tub users remove`: an account, its cuts and the counts of its use, for good (`v1-e42-t09`, ADR-0021 (1)).
 
 In this order, and each step waits for the one before:
 
-1. Read the account, and ask the job table for its jobs. Nothing is changed yet, so an environment whose
-   apply has not given `TubAccounts` the job table refuses here and leaves the account as it was.
+1. Read the account, ask the job table for its jobs, and delete its day of use from 100 days ago, which is
+   past its end already. Nothing is changed yet, so an environment whose apply has not given `TubAccounts`
+   both tables refuses here and leaves the account as it was.
 2. Sign it out everywhere and disable it, so that it cannot sign in again. Recorded as `account-disabled`.
 3. Keep it from cutting, in one step on the table. A session that is still open for its last five minutes
    can then ask for nothing.
@@ -11,11 +12,14 @@ In this order, and each step waits for the one before:
    still write a result nobody would then find.
 5. For each of its jobs, one its student took off their list too, delete the two files and then the record,
    since the record is what finds them. The coach's pages lose them with it (`v1-e42-t23`).
-6. Delete the account. It goes last, because without it nobody can say whose jobs are whose.
-7. Record `account-removed`.
+6. Erase the counts of how it used the site (`v1-e42-t30`): today's, tomorrow's and its line with the username
+   become an empty mark, which a session still open can't count past, and the days before them are deleted.
+   The team's months name nobody, and stay.
+7. Delete the account. It goes last, because without it nobody can say whose jobs are whose.
+8. Record `account-removed`.
 
 **Every failure is answered by running the command again.** Each step does nothing when it was already
-done, and what is left is found afresh. Only step 7 cannot be repeated, because by then there is no account
+done, and what is left is found afresh. Only step 8 cannot be repeated, because by then there is no account
 to name: :class:`AccountRemovedUnrecorded` says that the removal itself is complete.
 
 What the account spent stays counted for 400 days under its subject, and so does the audit log (ADR-0021
@@ -26,13 +30,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Final
 
-from debate_core.application.budget import BUDGET_MONTH_ZONE
-from debate_core.application.errors import DomainError, NotFound, StoreError
+from debate_core.application.budget import BUDGET_MONTH_ZONE, budget_day
+from debate_core.application.errors import DomainError, NotFound, StoreAccessDenied, StoreError
 from debate_core.application.ports.cut_jobs import AccountCutRemover, CutResultRemover
 from debate_core.application.ports.tub import AccountDirectory, AuditSink, DirectoryAccount
+from debate_core.application.ports.tub_usage import UsageEraser
 from debate_core.application.tub.accounts import AccountSummary, account_change, summary_of
 from debate_core.application.tub.audit import AuditAction
 from debate_core.application.tub.identity import parse_username
@@ -43,11 +48,24 @@ KEPT_FROM_CUTTING: Final = timedelta(days=1)
 """How long a removal keeps the account from cutting. Longer than any session or cut lasts, and not for
 ever: an account whose removal was given up and that was enabled again can cut the next day."""
 
+COUNTS_MARKED_FOR: Final = timedelta(days=2)
+"""How long an account's counts stay refused after a removal: past tomorrow, and so past any open session. An
+account whose removal was given up and that was enabled again is counted once the table deleted the marks."""
+
+_OLDEST_COUNTS: Final = 100
+"""Days back to where no count can be left: it is kept for 90, and the table deletes it within a few more."""
+
+COUNTS_NEED_THEIR_APPLY: Final = (
+    "tub users remove also erases the counts of how the account used the site, and may not reach them here "
+    'yet. Their permission comes with v1-e42-t30\'s apply in this environment: "How the site is used" in '
+    "docs/runbooks/cut-worker.md. tub users disable works without it"
+)
+
 _NOTHING_CHANGED: Final = "the account was not removed, and nothing was changed"
 _NOTHING_DELETED: Final = "the removal is not finished, and nothing is deleted yet"
 _PARTLY_DELETED: Final = (
     "the removal is not finished: the account can neither sign in nor cut, but it and some of its cuts "
-    "are still there"
+    "or counts are still there"
 )
 
 
@@ -67,13 +85,14 @@ class AccountRemovalNotFinished(DomainError):
 
 
 class AccountRemovedUnrecorded(DomainError):
-    """The account and its cuts are gone; only the audit record of it could not be written."""
+    """The account, its cuts and its counts are gone; only the audit record of it could not be written."""
 
     def __init__(self, account_subject: str) -> None:
         self.account_subject = account_subject
         super().__init__(
-            "the account and its cuts are deleted, but the audit log could not record it. Do not run the "
-            "command again: there is no account left to remove. Note the account id and the time by hand"
+            "the account, its cuts and its counts are deleted, but the audit log could not record it. Do "
+            "not run the command again: there is no account left to remove. Note the account id and the time "
+            "by hand"
         )
 
 
@@ -86,20 +105,30 @@ class AccountRemoval:
         directory: AccountDirectory,
         jobs: AccountCutRemover,
         results: CutResultRemover,
+        counts: UsageEraser,
         audit: AuditSink,
         clock: Callable[[], datetime],
     ) -> None:
         self._directory = directory
         self._jobs = jobs
         self._results = results
+        self._counts = counts
         self._audit = audit
         self._clock = clock
 
     def remove(self, username: str) -> AccountSummary:
-        """Delete the account and its cuts, or say how far it got: :class:`AccountRemovalNotFinished`."""
+        """Delete the account, its cuts and its counts; :class:`AccountRemovalNotFinished` if it can't."""
         account = self._directory.get(parse_username(username))
         with _stopping(_NOTHING_CHANGED):
             self._jobs.jobs_of(account.subject)
+        try:
+            self._counts.delete_day(account.subject, self._days_ago(_OLDEST_COUNTS))
+        except StoreAccessDenied as refused:
+            raise AccountRemovalNotFinished(
+                _NOTHING_CHANGED, str(refused), hint=COUNTS_NEED_THEIR_APPLY
+            ) from refused
+        except StoreError as stopped:
+            raise _stopped(_NOTHING_CHANGED, stopped) from stopped
         with _stopping(_NOTHING_DELETED):
             self._shut_out(account)
             now = self._clock()
@@ -118,6 +147,7 @@ class AccountRemoval:
             for job_id in self._jobs.jobs_of(account.subject):
                 self._results.delete(job_id)
                 self._jobs.delete_job(job_id)
+            self._erase_counts(account.subject)
             self._delete(account)
         try:
             self._record(AuditAction.ACCOUNT_REMOVED, account)
@@ -132,6 +162,17 @@ class AccountRemoval:
         self._directory.sign_out_everywhere(account.username)
         self._directory.disable(account.username)
         self._record(AuditAction.ACCOUNT_DISABLED, account)
+
+    def _erase_counts(self, account: str) -> None:
+        """The marks go first: after them no count is added, so none is left behind by a day deleted early."""
+        self._counts.mark_removed(
+            account, (self._days_ago(0), self._days_ago(-1)), until=self._clock() + COUNTS_MARKED_FOR
+        )
+        for number in range(1, _OLDEST_COUNTS + 1):
+            self._counts.delete_day(account, self._days_ago(number))
+
+    def _days_ago(self, number: int) -> date:
+        return budget_day(self._clock()) - timedelta(days=number)
 
     def _delete(self, account: DirectoryAccount) -> None:
         """A second try after a lost answer finds no account, which is what was asked for."""
@@ -150,8 +191,11 @@ def _stopping(how_far: str) -> Generator[None]:
     try:
         yield
     except StoreError as stopped:
-        hint = getattr(stopped, "hint", None)
-        raise AccountRemovalNotFinished(how_far, str(stopped), hint=hint) from stopped
+        raise _stopped(how_far, stopped) from stopped
+
+
+def _stopped(how_far: str, why: StoreError) -> AccountRemovalNotFinished:
+    return AccountRemovalNotFinished(how_far, str(why), hint=getattr(why, "hint", None))
 
 
 def _clock_time(moment: datetime) -> str:

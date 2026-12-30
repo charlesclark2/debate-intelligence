@@ -122,7 +122,7 @@ def test_a_search_answers_twenty_results_and_a_link_to_the_next_five(student: An
     assert second.status_code == 200
     assert len(results_of(second.text)) == 5
     assert 'rel="next"' not in second.text
-    assert '<a href="/search?q=zephyr">First page</a>' in second.text
+    assert '<a href="/search?q=zephyr&amp;again=1">First page</a>' in second.text
     assert set(results_of(first.text)).isdisjoint(results_of(second.text))
     assert len(set(results_of(first.text) + results_of(second.text))) == 25
 

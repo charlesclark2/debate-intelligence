@@ -23,14 +23,17 @@ from typer.testing import CliRunner, Result
 import debate_core.integrations.cloudwatch_audit as cloudwatch_audit
 import debate_core.integrations.cognito as cognito
 import debate_core.integrations.cut_jobs as cut_jobs
+import debate_core.integrations.cut_jobs.tub_activity as tub_activity
 from debate_cli.app import create_app
 from debate_cli.exit_codes import ExitCode
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd
 from debate_core.application.errors import NotFound, StoreAccessDenied, StoreUnavailable
 from debate_core.application.ports.tub import DirectoryAccount
 from debate_core.application.tub.audit import AuditRecord
+from debate_core.application.tub.removal import COUNTS_NEED_THEIR_APPLY
 from debate_core.testing.contracts.cut_job_store import ACCOUNT, OTHER_ACCOUNT, a_cut_job, reserve
 from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
+from debate_core.testing.fakes.tub_usage import InMemoryUsageCounts
 
 POOL = "us-east-1_SyntheticPool"
 NAME = "debater.one"
@@ -85,6 +88,7 @@ class Pilot:
     def __init__(self) -> None:
         self.pool = Pool()
         self.jobs, self.results = InMemoryCutJobStore(), InMemoryCutResultStore()
+        self.counts = InMemoryUsageCounts()
         self.records: list[AuditRecord] = []
         self.reached: list[dict[str, Any]] = []
 
@@ -131,6 +135,7 @@ def pilot(monkeypatch: pytest.MonkeyPatch) -> Pilot:
     monkeypatch.setattr(cloudwatch_audit, "CloudWatchAuditSink", reached(made))
     monkeypatch.setattr(cut_jobs, "DynamoDbCutJobStore", reached(made.jobs))
     monkeypatch.setattr(cut_jobs, "S3CutResultStore", reached(made.results))
+    monkeypatch.setattr(tub_activity, "DynamoDbUsageCounts", reached(made.counts))
     monkeypatch.delenv("TUB_USER_POOL_ID", raising=False)
     return made
 
@@ -311,13 +316,19 @@ REMOVE = ("users", "remove", NAME, "--env", "dev", "--pool-id", POOL)
 def test_removing_an_account_deletes_its_cutting_too(pilot: Pilot) -> None:
     pilot.cut("a" * 32)
     pilot.cut("b" * 32, owner=OTHER_ACCOUNT)
+    pilot.counts.signed_in(ACCOUNT, NAME, datetime.now(UTC).date())
 
     assert data(tub(*REMOVE)) == {"username": NAME, "role": "student"}
 
+    assert pilot.counts.by_account == {}
     assert (list(pilot.jobs.jobs), list(pilot.results.manifests)) == (["b" * 32], ["b" * 32])
     assert pilot.pool.changes == ["sign-out", "disable", "delete"]
-    named = {name: value for reached in pilot.reached for name, value in reached.items()}
-    assert (named["table"], named["bucket"]) == ("debate-dev-tub-cut", "debate-dev-tub-cuts-a7508de8")
+    tables = {reached["table"] for reached in pilot.reached if "table" in reached}
+    [bucket] = [reached["bucket"] for reached in pilot.reached if "bucket" in reached]
+    assert (tables, bucket) == (
+        {"debate-dev-tub-cut", "debate-dev-tub-activity"},
+        "debate-dev-tub-cuts-a7508de8",
+    )
     assert {reached["profile"] for reached in pilot.reached} == {"debate-dev-tub-accounts"}
 
 
@@ -339,23 +350,37 @@ def test_removing_an_account_whose_cutting_is_running_prints_the_command_to_run_
     assert list(pilot.jobs.jobs) == ["a" * 32]
 
 
-def test_before_the_apply_remove_changes_nothing_and_disable_needs_nothing_of_cutting(
-    pilot: Pilot, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("store", "call", "hint"),
+    [
+        ("jobs", "jobs_of", "the apply comes first. Then run it again: debate-research tub users"),
+        ("counts", "delete_day", f"{COUNTS_NEED_THEIR_APPLY}. Then run it again: debate-research tub users"),
+    ],
+)
+def test_before_an_apply_remove_changes_nothing_and_disable_needs_nothing_of_cutting_or_counts(
+    pilot: Pilot, monkeypatch: pytest.MonkeyPatch, store: str, call: str, hint: str
 ) -> None:
-    def refused(_account: str) -> tuple[str, ...]:
+    def refused(*_: object) -> tuple[str, ...]:
         raise StoreAccessDenied("Query", "debate-dev-tub-cut", hint="the apply comes first")
 
-    monkeypatch.setattr(pilot.jobs, "jobs_of", refused)
+    monkeypatch.setattr(getattr(pilot, store), call, refused)
 
     result = tub(*REMOVE)
 
     assert result.exit_code == ExitCode.RETRIEVAL_FAILURE
     error = json.loads(result.stdout)["error"]
     assert "nothing was changed" in error["message"]
-    assert error["hint"].startswith("the apply comes first. Then run it again: debate-research tub users")
+    assert error["hint"].startswith(hint)
     assert (pilot.pool.changes, pilot.records) == ([], [])
 
     monkeypatch.delattr(cut_jobs, "build_dynamodb_client")
     monkeypatch.delattr(cut_jobs, "build_result_bucket_client")
+    monkeypatch.delattr(tub_activity, "DynamoDbUsageCounts")
     assert tub("users", "disable", NAME, "--env", "dev", "--pool-id", POOL).exit_code == ExitCode.OK
     assert pilot.pool.changes == ["sign-out", "disable"]
+
+
+def test_the_section_a_refused_remove_names_is_in_the_runbook() -> None:
+    [section] = re.findall(r'"([^"]+)" in docs/runbooks/cut-worker\.md', COUNTS_NEED_THEIR_APPLY)
+
+    assert f"\n## {section}" in (REPO_ROOT / "docs/runbooks/cut-worker.md").read_text(encoding="utf-8")

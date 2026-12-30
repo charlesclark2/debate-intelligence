@@ -22,7 +22,8 @@ model call was made. I did not open the coach's sentences. The Goal stays `InPro
 **No package's source changed**, so a live search or a find can't behave differently.
 
 **What happens next:**
-1. The operator runs [block 1](#block-1-take-the-sentences-in), and I commit the `split.json` it writes.
+1. Done on 2026-12-29: the operator ran [block 1](#block-1-take-the-sentences-in) with 20 sentences, and the
+   `split.json` it wrote is committed.
 2. The PM reads [block 3](#block-3-record), the only one that costs money. The coach runs it after that.
 3. The coach grades. The baseline comes last.
 
@@ -39,7 +40,7 @@ model call was made. I did not open the coach's sentences. The Goal stays `InPro
 | Ruling | How it is met |
 |---|---|
 | LD and Policy alone, three held out from each, 20 sentences or 15 | One rule gives both of the PM's lists. A test holds each list |
-| The digests and the random value come from the first block | Block 1 writes them. `split.json` can't be written before it, so it is not committed yet |
+| The digests and the random value come from the first block | Block 1 wrote them on 2026-12-29, and `split.json` is committed, before any search |
 | Nothing is searched before the split is committed | The recorder reads `split.json` from the last commit. It refuses a missing or changed one, and any sentence whose digest differs, by number |
 | Failed calls: up to three more tries, spaced, waiting as asked up to a minute | At least 5, 15 and 30 seconds apart. OpenAlex and the feeds are asked again in one call, as the search asked them |
 | Two rounds, never above 450 rows | Cut from rank 20 upwards when the pool is made. The page does the same when a doubtful sentence's other rows open |
@@ -481,9 +482,9 @@ are free.
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
 | ac1: the proposal gives how the sentences are shared out, how results are pooled, the grading page, the split and the storage, and the PM rules before any code | PASS | The proposal was committed at `306fa82` with no code. The PM ruled on 2026-12-29, and the first code commit, `16d8f50`, came after |
-| ac2: the coach has written and graded the set, and the split was committed before any score was read (coach, operator) | NOT RUN | Needs blocks 1 to 5 and the coach's grading. The recorder refuses to search before the split is committed |
+| ac2: the coach has written and graded the set, and the split was committed before any score was read (coach, operator) | NOT RUN | The split is committed, before any search. The recording and the coach's grading are still to come |
 | ac3: the replay runs with no network, gives the same figures twice, and its baseline is in docs/data by event, tuning and held-out apart | NOT RUN | Needs the grades. On invented data the replay gives the same figures twice with no network, by test. [The set's page](../data/find-test-set.md) says there are no scores yet |
-| ac4: no sentence, title, link, snippet or grade tied to an article is in the repository, by test | NOT RUN | The test exists and passes: only the named files may be in the set's folder, and `split.json` may hold only numbers, digests and the like. But the real `split.json` and the baseline aren't here yet, and block 6 has to run on the real words |
+| ac4: no sentence, title, link, snippet or grade tied to an article is in the repository, by test | NOT RUN | The test exists and passes: only the named files may be in the set's folder, and `split.json` may hold only numbers, digests and the like. The real `split.json` passes it, and `check-private-words` with the real sentences ended `CLEAN: 0 private words in the branch`. The baseline isn't here yet, and block 6 has to run again on the real titles and snippets |
 | Node: `uv run pytest tests/evals -k find` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals -k find -q` → `16 passed in 3.35s` |
 
 ## Files changed
@@ -535,7 +536,6 @@ tests.
 - **Two test files are outside the task's listed packages.** The recorder's test is in `packages/debate_cli/tests`,
   because it compares the recorder's calls with those of `find`. The page's test is in
   `packages/debate_api/tests/browser`, the one folder for which CI installs a browser.
-- **`split.json` is not committed yet.** It can only come from block 1, as ruled.
 
 ## Decisions and assumptions
 
@@ -543,19 +543,19 @@ tests.
   three tries. The recorder says which, and the search is kept.
 - **The recorder stops before cutting,** so no page is opened and no card is made.
 - **The estimates of rows and time still rest on five saved finds,** none of them the coach's sentences.
-- **I did not open the coach's sentences, a held-out card or a golden folder's INDEX.md.** The real private folder
-  doesn't exist yet. The one thing I made outside the repository, apart from scratch files, is the made-up page.
+- **I did not open the coach's sentences, a held-out card or a golden folder's INDEX.md.** Block 1 made the
+  real private folder. The one thing I made outside the repository, apart from scratch files, is the made-up page.
 
 ## Operator follow-ups
 
 1. Done on 2026-12-29: the coach tried the made-up page in Safari and in Chrome, and the grades were kept.
-2. Run [block 1](#block-1-take-the-sentences-in), once the private file holds the sentences the coach has approved.
-3. Wait for this session's commit of `split.json`, then run [block 2](#block-2-check-the-sources).
+2. Done on 2026-12-29: block 1, `20 sentences: 10 LD, 10 Policy`, `14 for tuning, 6 held out`.
+3. Run [block 2](#block-2-check-the-sources).
 4. Run [block 3](#block-3-record) after the PM has read it, and not on a Wednesday.
 5. Then blocks 4 to 6, with the grading between 4 and 5.
 
-**All the sentences should be in the file before the recording.** Until then block 1 can be pasted again with a new
-file, and I commit the new `split.json`. Once one search is saved, block 1 refuses any other sentences.
+**The sentences can still change until the first search is saved:** paste block 1 again, and I commit the new
+`split.json`. After that, block 1 refuses any other sentences.
 
 ## Follow-up work
 

@@ -43,6 +43,9 @@ page names them.
 **Every word underlined** (`v1-e42-t15`). It keeps too whether every word of the card is underlined, judged
 on the finished card. Whether the model was asked to choose again (`v1-e09-t58`) does not matter.
 
+**The search's calls** (`v1-e43-t12`). The log has one line for each search, with how many calls each source
+answered, refused or never got, and nothing of the sentence, a query or an address.
+
 **Two distant parts** (`v1-e42-t22`). It keeps whether the card joins two distant parts of the article, as the
 card service measured it. The card and its Word file are made and kept all the same: who may take them away is
 :func:`~debate_core.application.cut_jobs.record.kept_back`'s to say.
@@ -102,6 +105,7 @@ from debate_core.application.ports.cut_jobs import CutJobStore, CutResultStore
 from debate_core.application.ports.model_router import ModelRouter
 from debate_core.application.ports.tub import AuditSink
 from debate_core.application.query_expansion import UnknownExpansionChoice
+from debate_core.application.skipped_queries import calls_by_kind
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.domain import AccessStatus, SearchStatus, Ulid
 from debate_core.evidence.card_types import CardType
@@ -338,6 +342,9 @@ class _Attempt:
             await self._report(CutStage.SEARCHING)
             found = await pipeline.searching.search(
                 SearchRequest(query=reading.sentence, queries=reading.queries, topic_id=job.topic_id)
+            )
+            logger.info(
+                "cut job %s: the search's calls: %s", job.job_id, calls_by_kind(found.provider_statuses)
             )
             candidates = batch_candidates(found) if found.status is not SearchStatus.FAILED else ()
             if not candidates:

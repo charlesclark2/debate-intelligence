@@ -669,7 +669,8 @@ each enabled provider, whether its key or the email is set and what a search doe
 
 * Crossref without `DEBATE_PROVIDERS__CONTACT_EMAIL` uses its public pool, which takes one query a
   second instead of three. A search of one query looks the same either way. An expanded search sends
-  its queries one a second, and any it cannot send before its timeout come back not asked. The footer
+  its queries one a second, and any whose answer could not come before the search's 15 seconds are over
+  come back not asked. The footer
   then says, for example, `crossref: partial, 9 results from 12 queries: not asked: the public pool
   allows 1 query a second; set a contact email for the polite pool`, and the search exits `6`.
 * **A long expanded search is partial on Crossref even with an email** (`v1-e08-t16`). Crossref is the
@@ -678,11 +679,12 @@ each enabled provider, whether its key or the email is set and what a search doe
   Federal Register and GovInfo are asked every query at once. Crossref's pace sends a query only while
   its answer can still come back in time. The NHI politics DA link search (`--argument politics-da
   --need link --topic policy-2026-27-nhi`) asks 37 queries, 42 with `--agenda`. On the polite pool
-  Crossref sends at most 28 of them (18 when it answers in 1.5 seconds), and on the public pool at most
-  9. That search is therefore partial and exits `6`. Its footer names Crossref and says the rest were not
+  Crossref is asked one query at a time (`v1-e43-t12`), so it gets about 24 of them when it answers in 0.6
+  seconds and 9 when it answers in 1.5; the public pool gets at most 14. That search is therefore partial
+  and exits `6`. Its footer names Crossref and says the rest were not
   asked. The queries Crossref skips are the last ones, the crossed mechanism queries. The agenda item's
-  five queries come eighth to twelfth, so the polite pool asks them. The results from every other
-  provider are complete.
+  five queries come eighth to twelfth, so a slow Crossref misses some of them. The results from every other
+  provider except Semantic Scholar, below, are complete.
 * GovInfo without `DEBATE_PROVIDERS__API_DATA_GOV_KEY` is `not configured` on a topic that lists it,
   as below. The footer names it with its cure, and it does not make the search partial.
 * Semantic Scholar without `DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY` is `not configured` on every
@@ -690,9 +692,9 @@ each enabled provider, whether its key or the email is set and what a search doe
   key"), so each student needs their own. The footer says `semantic_scholar: not configured: not
   counted as partial: no Semantic Scholar key (DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_KEY); request one
   through the form on Semantic Scholar's API page, semanticscholar.org/product/api`, and the search is
-  complete without it. With a key it is asked over HTTPS at one request every 1.1 seconds, a tenth of a
-  second under the key's published one a second (`v1-e07-t25`), so an expanded search's later queries can
-  come back `not asked: the pace is 1 query every 1.1 seconds`, and the search is then partial and exits
+  complete without it. With a key it is asked over HTTPS at one request every 2 seconds, half the key's
+  published one a second (`v1-e43-t12`), so an expanded search asks it at most 7 queries and the later ones
+  come back `not asked: the pace is 1 query every 2 seconds`, and the search is then partial and exits
   `6`.
 
 **`DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_INSECURE_HTTP` is refused** (`v1-e07-t26`). The setting is
@@ -703,7 +705,10 @@ unset.
 shows the message.
 
 **A provider that answers `429` is held** (`v1-e07-t22`). It is asking us to slow down, so a search
-holds it back: its queries still waiting for their turn are skipped, never sent, the footer names it
+holds it back. Queries already waiting for Crossref or Semantic Scholar wait the hold out when there is
+time, and the refused query is asked once more, last (`v1-e43-t12`). The footer then says it was `answered
+on its second try`, and the search is complete. After two `429`s in a row that source is left alone for the
+rest of the search. A query still unanswered is skipped, the footer names the provider
 `rate limited`, and the search is partial and exits `6` (`3` when no other provider answered). The
 hold lasts as long as the provider's `Retry-After` says, or else 2 seconds, doubling with each `429`
 in a row up to a minute, and a search a little later asks it again. A provider whose circuit breaker

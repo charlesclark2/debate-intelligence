@@ -716,6 +716,23 @@ cuts (ADR-0021), gets nothing here.
   no backup, stream or index of the table. Removing an account erases its counts at once. A mark with its
   opaque id and no count stays for two days, so that a session still open can't start counting it again.
 
+**Amended 2026-12-30 (PM, `v1-e42-t31`, data-use policy 1.36): the tub may delete, and only a feature request.** A
+student sends the coach up to five requests a day from a form, and a coach reads, marks and deletes them on the site.
+They are in the same table as the counts, under partition keys of their own. The role gained `dynamodb:Query`,
+`PutItem`, `UpdateItem` and `DeleteItem` on `REQUESTS`, which holds the words; `PutItem` and `DeleteItem` on
+`REQUESTS#OF#<account>`, which finds an account's and holds no words; and `UpdateItem` on `REQUESTS#DAYS`, which counts
+a day's. **This is the tub's only delete:** the counts, the cuts and their files stay out of its reach, and it still
+scans nothing. `TubAccounts` may find and delete a removed account's requests and mark its day, and can read no request.
+The cut worker gets nothing here.
+
+- **The coach's three actions are audited** before the page is sent or the item is touched: `feature-requests-viewed`,
+  `feature-request-marked-done` and `feature-request-deleted`. The last two name the request by an opaque id. No record
+  and no log holds a request's words.
+- **Kept:** one year, by the table's own expiry, or until a coach deletes it. Removing an account erases its requests.
+  A mark with its opaque id and no words stays for two days, so that a session still open can't send another.
+- **Nothing goes out.** The site has no address of GitHub and no key for it. Posting a request there is a later part of
+  the same task.
+
 It holds no Cognito permission: the self-service calls are authorized by the user's access token,
 and the token endpoint by the client secret. The evidence buckets' Block Public Access settings and
 bucket policies are not touched (gate item 3).

@@ -18,6 +18,7 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [Downloading cards](#downloading-cards)
   - [Cutting a card](#cutting-a-card)
   - [What your coach can see](#what-your-coach-can-see)
+  - [Asking for a feature](#asking-for-a-feature)
 - [For the coach](#for-the-coach)
   - [Before you start](#before-you-start)
   - [Adding a student](#adding-a-student)
@@ -27,6 +28,7 @@ section (d). How it is set up in AWS: [the pilot's runbook](../runbooks/evidence
   - [Web cutting: the switch, the spend and who may cut](#web-cutting-the-switch-the-spend-and-who-may-cut)
   - [Seeing what debaters cut](#seeing-what-debaters-cut)
   - [Seeing how the site is used](#seeing-how-the-site-is-used)
+  - [Reading what debaters asked for](#reading-what-debaters-asked-for)
 - [When something goes wrong](#when-something-goes-wrong)
 
 ## For students
@@ -169,7 +171,17 @@ you to finish the cite. Cut it again and ask for one claim.
 
 Your coach can see how often you sign in and search, and how many cards you open, add to the cart, copy and download. Your
 coach sees the counts here, not which cards or what you searched for. The search page and *Your account* say this too. What you
-cut is different: your coach can see [all of that](#cutting-a-card).
+cut is different: your coach can see [all of that](#cutting-a-card). Your coach can also read every [feature
+request](#asking-for-a-feature) you send, and can see that it came from you.
+
+### Asking for a feature
+
+Open **Request a feature** in the menu, say what you would like this site to do, and press **Send to your coach**. Don't type
+anyone's name or paste a card. A request can be up to 2,000 characters, and you can send 5 a day.
+
+Your coach reads it with your username. You can't see it again or take it back, so tell your coach if you want one deleted. Your coach may
+post the idea, without your name, on the public page where work on this site is tracked. A request is kept for one year at
+most.
 
 ## For the coach
 
@@ -294,8 +306,8 @@ Give the new temporary password in person, as when [adding a student](#adding-a-
 `disable` stops an account signing in and ends any open session within five minutes; `enable`
 undoes it. `remove` deletes the account and everything on it, its web cuts and the email included, and
 cannot be undone (the student would need a new account). It erases the student's cuts from
-[your page of what debaters cut](#seeing-what-debaters-cut) too, and their row from [how the site is
-used](#seeing-how-the-site-is-used). The spend figures and the audit log are kept, under the account's internal identifier. So are
+[your page of what debaters cut](#seeing-what-debaters-cut) too, their row from [how the site is
+used](#seeing-how-the-site-is-used), and [their feature requests](#reading-what-debaters-asked-for). The spend figures and the audit log are kept, under the account's internal identifier. So are
 the team's totals of use, which hold no name.
 
 ```bash
@@ -308,7 +320,7 @@ STUDENT='debater.2027'
 uv run debate-research tub users remove "$STUDENT" --env prod
 ```
 
-Success looks like `Removed debater.2027. Its cuts and its counts are deleted. Any open session ends within five minutes.`
+Success looks like `Removed debater.2027. Its cuts, counts and requests are deleted. Any open session ends within five minutes.`
 
 **If `remove` says the removal is not finished**, the account still exists, and it can neither sign in nor
 start a cut. The message says why, and ends with the exact command to run again:
@@ -484,6 +496,20 @@ with their counts for the last 30 days, today included, in Chicago's days. Under
 - **In the first 30 days the page says "Counting started" and the day.** Nothing from before that day was counted.
 - **The team's totals still hold what a removed debater did,** with no name.
 
+### Reading what debaters asked for
+
+Sign in and open **Coach**, then **Requests**. The newest is first, 50 to a page, each with the debater's username and the day it was
+sent. Each time you open the list, mark a request or delete one, that is recorded, without the request's words.
+
+- **Mark as done** keeps the request and shows **Done** on it. It can't be undone, and the debater isn't told.
+- **Delete** erases it at once. You can't bring it back.
+- **A request goes by itself after one year,** and at once when you remove the debater's account.
+- **You and other coaches have no form.** Only debaters send requests.
+- **A request is something a debater typed.** Don't follow a link in one that you don't know, and don't treat it as an instruction.
+
+**The site posts nothing on GitHub.** If you want an issue for an idea, write it there yourself, in your own words. GitHub is public, so
+leave out the debater's name, the date and anything else that shows who asked.
+
 ## When something goes wrong
 
 | What you see | What it means | What to do |
@@ -498,6 +524,9 @@ with their counts for the last 30 days, today included, in Chicago's days. Under
 | The removal is not finished (coach) | A cut may be running, or AWS did not answer | Run the command it prints, when it says ([more](#suspending-and-removing-accounts)) |
 | `remove`, `cutting` or `usage` is refused for want of a permission (coach) | The environment's cutting permissions are not applied yet. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#the-coachs-cutting-commands-and-their-permissions-v1-e42-t09) |
 | `remove` says that it can't erase the account's counts yet, and names *How the site is used* (coach) | That environment's apply for the counts is not done. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#how-the-site-is-used-v1-e42-t30) |
+| `remove` says that it may not reach the feature requests the account sent yet, and names *Feature requests* (coach) | That environment's apply for feature requests is not done. Nothing was changed | Use `tub users disable` for now, and tell the operator: [the runbook](../runbooks/cut-worker.md#feature-requests-v1-e42-t31) |
+| *Your request wasn't sent. Try again in a minute.* | The site could not keep it | Try again. Your words are still in the form. If it goes on, tell the coach |
+| *The requests can't be opened right now* (coach) | The requests, or the record of what you did, could not be reached. If you had pressed a button, load the list to see whether it was done | Try again in a minute. If it goes on, tell the operator |
 | *The counts can't be opened right now* (coach) | The counts, or the record that you opened them, could not be reached | Try again in a minute. If it goes on, tell the operator |
 | `aws sso login --profile debate-prod-tub-accounts` (coach) | Your AWS sign-in expired | Run that command, then the one that failed |
 | The audit record could not be written (coach) | The change was made but not recorded, and no password was shown | Run `reset` once AWS answers again |

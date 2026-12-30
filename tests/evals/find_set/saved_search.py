@@ -1,7 +1,7 @@
 """One of the test set's searches as it is kept, and its replay with no network (v1-e43-t01).
 
 A saved search holds every source's whole answer to every query, as the search ran, and the answer each
-failed call gave when it was asked again. The replay hands them to the search's own dedupe and ranking
+unanswered call gave when it was asked again. The replay hands them to the search's own dedupe and ranking
 stages, at the time the search was made, so an article's age never changes a score.
 """
 
@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -28,31 +29,42 @@ from debate_core.application.federated_ranking import (
 )
 from debate_core.application.federated_ranking_features import bm25_scores, document_tokens, query_terms
 from debate_core.application.federated_search_types import SearchRequest, SearchState
-from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
+from debate_core.application.skipped_queries import SkipReason, skipped_queries
+from debate_core.domain.discovery import ProviderStatus
 from debate_core.domain.search import SearchFilters
 
 __all__ = [
+    "REPLAY_ID",
     "AskedAgain",
     "Rankings",
     "SavedReading",
     "SavedSearch",
     "Version",
+    "calls_missing",
     "key_of",
     "load_searches",
     "ranking_config",
     "replayed",
     "search_name",
+    "why_unanswered",
 ]
 
-_REPLAY_ID: Final = "01JF1NDSETREP1AY0000000000"
+REPLAY_ID: Final = "01JF1NDSETREP1AY0000000000"
+"""The id a search of the set's goes by where nothing is stored: its replay, and its calls asked again."""
 
 
 class Version(StrEnum):
     """Which of a saved search's two forms is replayed."""
 
     COMPLETED = "completed"
-    """With the answers the failed calls gave when asked again: the main score."""
+    """With the answers the unanswered calls gave when asked again: the main score."""
     AS_IT_RAN = "as it ran"
+
+
+def why_unanswered(status: ProviderStatus) -> SkipReason | None:
+    """Why a call got no answer, or None: the application's own rule, so a call that was never sent is
+    unanswered although its status is `ok`, and an answer that is partial for another reason is an answer."""
+    return next((provider.skipped[0][0] for provider in skipped_queries((status,))), None)
 
 
 class _Kept(BaseModel):
@@ -70,11 +82,16 @@ class SavedReading(_Kept):
 
 
 class AskedAgain(_Kept):
-    """A call that failed: its place in the search's statuses, how each further try ended, and the last."""
+    """A call that got no answer in the search, and what asking it again gave."""
 
     place: int
-    tries: tuple[ProviderOutcome, ...]
+    """Its place in the search's statuses."""
+    tries: tuple[SkipReason | None, ...]
+    """Why each further try got no answer; None for the one that did."""
     status: ProviderStatus
+    """The answer, or how the last try ended."""
+    at: AwareDatetime
+    """When `status` came."""
 
 
 class SavedSearch(_Kept):
@@ -102,11 +119,19 @@ class SavedSearch(_Kept):
 
     def missing(self) -> dict[str, int]:
         """The sources that still gave no answer to some query, and to how many."""
-        counts: dict[str, int] = {}
-        for status in self.answers(Version.COMPLETED):
-            if status.outcome not in (ProviderOutcome.OK, ProviderOutcome.NOT_CONFIGURED):
-                counts[status.provider] = counts.get(status.provider, 0) + 1
-        return counts
+        unanswered = (one for one in self.answers(Version.COMPLETED) if why_unanswered(one) is not None)
+        return dict(Counter(status.provider for status in unanswered))
+
+
+def calls_missing(searches: Iterable[SavedSearch]) -> str:
+    """The line that says, for each source, how many of its calls over `searches` still have no answer."""
+    asked: Counter[str] = Counter()
+    missing: Counter[str] = Counter()
+    for saved in searches:
+        asked.update(status.provider for status in saved.statuses)
+        missing.update(saved.missing())
+    counts = ", ".join(f"{name} {missing[name]} of {asked[name]}" for name in sorted(asked))
+    return f"calls still missing: {counts or 'nothing is saved yet'}"
 
 
 def search_name(number: int) -> str:
@@ -170,7 +195,7 @@ async def _ranked(saved: SavedSearch, config: FederatedRankingConfig, version: V
     request = SearchRequest(
         query=saved.sentence, queries=saved.reading.queries, filters=saved.filters, topic_id=saved.topic_id
     )
-    state = SearchState.start(_REPLAY_ID, request).evolve(
+    state = SearchState.start(REPLAY_ID, request).evolve(
         provider_statuses=statuses,
         asked_together=frozenset(saved.asked_together),
         candidates=tuple(one for status in statuses if status.response for one in status.response.results),

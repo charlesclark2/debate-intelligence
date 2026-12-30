@@ -11,6 +11,7 @@ from typing import Any, Final
 from tests.evals.find_set.saved_search import AskedAgain, SavedReading, SavedSearch
 from tests.evals.find_set.split import DOUBTFUL, event_of, topic_of
 
+from debate_core.application.skipped_queries import SkipReason
 from debate_core.domain.discovery import (
     CandidateResult,
     ProviderOutcome,
@@ -65,8 +66,9 @@ def answered(provider: str, query: str, results: Sequence[CandidateResult]) -> P
     )
 
 
-def saved_search(number: int, *, results: int = 30) -> SavedSearch:
-    """Sentence `number`'s search: OpenAlex answered, Crossref failed and answered when asked again."""
+def saved_search(number: int, *, results: int = 30, still_missing: bool = False) -> SavedSearch:
+    """Sentence `number`'s search: OpenAlex answered, Crossref failed and answered when asked again, unless it
+    is `still_missing`."""
     query = f"zqquery kettles winter {number}"
     failed = ProviderStatus(
         provider="crossref",
@@ -91,7 +93,14 @@ def saved_search(number: int, *, results: int = 30) -> SavedSearch:
             failed,
         ),
         asked_together=(),
-        asked_again=(AskedAgain(place=1, tries=(ProviderOutcome.OK,), status=answer),),
+        asked_again=(
+            AskedAgain(
+                place=1,
+                tries=(SkipReason.RATE_LIMITED if still_missing else None,),
+                status=failed if still_missing else answer,
+                at=SEARCHED_AT,
+            ),
+        ),
         commit="0" * 40,
         ranking_sha256="0" * 64,
     )

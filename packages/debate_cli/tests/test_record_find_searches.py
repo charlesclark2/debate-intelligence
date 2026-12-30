@@ -12,18 +12,21 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
+from unittest.mock import MagicMock
 
 import pytest
 from tests.evals.find_set import recorder as recorders
 from tests.evals.find_set.private_folder import PrivateFolder
 from tests.evals.find_set.recorder import Recorder, refuse_to_start
-from tests.evals.find_set.saved_search import Version, load_searches
+from tests.evals.find_set.saved_search import Version, load_searches, search_name
 from tests.evals.find_set.split import Sentence
 from tests.evals.find_set.stopping import Stop
 
 from debate_cli.commands import search as search_command
 from debate_core.application.settings import load_settings
+from debate_core.application.skipped_queries import NOT_ASKED_REASON, SkipReason
 from debate_core.domain.discovery import ProviderOutcome
+from debate_core.integrations.discovery import semantic_scholar
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
 from debate_core.testing.virtual_time import run_in_virtual_time
 
@@ -156,6 +159,92 @@ def test_a_failed_call_is_asked_again_after_the_wait_the_source_asked_for_up_to_
         assert [one.outcome for one in saved.answers(Version.COMPLETED)] == [ProviderOutcome.OK] * 8
 
 
+@pytest.mark.parametrize(
+    ("too_late", "reason", "tries", "missing"),
+    [
+        (4, NOT_ASKED_REASON, [(None,)] * 4, {}),
+        (99, NOT_ASKED_REASON, [(SkipReason.NOT_ASKED,) * 3] * 4, {"semantic_scholar": 4}),
+        (99, "1 of 9 feeds did not answer", [], {}),
+    ],
+    ids=["then sent", "never sent", "answered in part"],
+)
+def test_a_call_never_sent_is_asked_again_and_named_and_an_answer_in_part_is_left(
+    paced: PacedProviders,
+    folder: PrivateFolder,
+    monkeypatch: pytest.MonkeyPatch,
+    too_late: int,
+    reason: str,
+    tries: list[tuple[SkipReason | None, ...]],
+    missing: dict[str, int],
+) -> None:
+    """The adapter answers a call whose turn comes too late "ok", partial, with a reason. Semantic Scholar's
+    first `too_late` calls get such an answer."""
+    provider = semantic_scholar.SemanticScholarProvider
+    in_time = provider._send_within  # pyright: ignore[reportPrivateUsage]
+    turns: list[int] = []
+
+    def send_within(self: semantic_scholar.SemanticScholarProvider) -> float:
+        turns.append(1)
+        return -1.0 if len(turns) <= too_late else in_time(self)
+
+    monkeypatch.setattr(provider, "_send_within", send_within)
+    monkeypatch.setattr(semantic_scholar, "NOT_ASKED_REASON", reason)
+
+    recorder(folder, []).record([ONE], commit="c")
+
+    [saved] = load_searches(folder, [1])
+    assert {one.outcome for one in saved.statuses} == {ProviderOutcome.OK}
+    assert ([one.tries for one in saved.asked_again], saved.missing()) == (tries, missing)
+
+
+def test_a_later_paste_fills_what_is_missing_and_changes_nothing_else(
+    paced: PacedProviders, finding: Seams, folder: PrivateFolder
+) -> None:
+    """The reading is scripted once, so a second model call would fail the test. Crossref fails once and
+    answers when asked again, in the first paste; Semantic Scholar refuses until the last."""
+    said: list[str] = []
+    later = thursday() + timedelta(hours=3)
+
+    def paste(**changed: Any) -> tuple[bytes, int]:
+        """The saved file after one more paste, and how many requests the paste sent."""
+        paced.sent = []
+        assert recorder(folder, said, **changed).record([ONE], commit="c") == []
+        return folder.read_bytes("searches/01.json") or b"", len(paced.sent)
+
+    async def stopped(_: float) -> None:
+        raise RuntimeError("stopped")
+
+    paced.crossref_statuses, paced.semantic_scholar_statuses = [500], [429] * 99
+    first, _ = paste()
+    [ran] = load_searches(folder, [1])
+    assert ran.missing() == {"semantic_scholar": 4}
+    refused, sent = paste(now=lambda: later)
+    assert sent > 0 and refused == first, "asked again, still refused: the file is as it was"
+
+    paced.semantic_scholar_statuses = []
+    with pytest.raises(ExceptionGroup):
+        paste(sleep=stopped)
+    assert folder.read_bytes("searches/01.json") == first
+    folder.write_json("pool.json", {})
+    with pytest.raises(Stop, match="nothing is searched again"):
+        paste()
+    assert paced.sent == [], "the page is built"
+    (folder.path / "pool.json").unlink()
+
+    filled, sent = paste(now=lambda: later)
+    assert sent == 4 and paced.times("crossref") == [], "the missing calls alone"
+    [now] = load_searches(folder, [1])
+    assert now.missing() == {}
+    before_the_new_answers = first.partition(b'"asked_again"')[0]
+    assert len(before_the_new_answers) > 1000 and filled.startswith(before_the_new_answers)
+    assert now.model_copy(update={"asked_again": ran.asked_again}) == ran
+    assert now.asked_again[0] == ran.asked_again[0], "Crossref's answer, already there"
+    assert {one.at for one in now.asked_again[1:]} == {later}, "when each new answer came"
+    assert said[-1] == "sentence 1: 4 of 4 missing calls answered; calls still missing: none"
+
+    assert paste() == (filled, 0), "nothing is missing, so nobody is asked"
+
+
 def test_a_sentence_openalex_never_answered_is_not_saved_and_its_reading_is_not_paid_for_twice(
     finding: Seams, folder: PrivateFolder
 ) -> None:
@@ -228,7 +317,7 @@ def test_the_script_searches_nothing_before_the_split_is_committed_and_the_sente
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from tests.evals.find_set import split
-    from tests.evals.find_set.invented_set import sentences_file
+    from tests.evals.find_set.invented_set import saved_search, sentences_file
 
     for name in [name for name in recorders.os.environ if name.startswith("DEBATE_")]:
         monkeypatch.delenv(name)
@@ -262,3 +351,16 @@ def test_the_script_searches_nothing_before_the_split_is_committed_and_the_sente
     said = refusal()
     assert "not the committed ones: 4" in said and "zqsentence" not in said.casefold()
     assert asked == []
+
+    folder.write_bytes("sentences.json", sentences_file(15))
+    for number in range(1, 16):
+        saved = saved_search(number, still_missing=number == 7)
+        folder.write_bytes(search_name(number), saved.model_dump_json().encode())
+    monkeypatch.setattr(script, "Recorder", lambda *_, **__: MagicMock())
+    monkeypatch.setattr(script, "load_settings", lambda **_: load_settings())
+    monkeypatch.setenv(script.MODEL_MODE_VARIABLE, "")  # the script sets it, and this puts it back
+    assert script.main(["--set", str(folder.path)]) == 0
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        "calls still missing: crossref 1 of 15, openalex 0 of 15",
+        "RECORDED: every sentence is saved",
+    ]

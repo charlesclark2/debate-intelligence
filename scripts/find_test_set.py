@@ -43,6 +43,7 @@ from tests.evals.find_set.saved_search import (  # noqa: E402
     Rankings,
     SavedSearch,
     Version,
+    calls_missing,
     load_searches,
     ranking_config,
     replayed,
@@ -129,6 +130,7 @@ def build_page(arguments: argparse.Namespace) -> int:
     with folder.only_one_command():
         sentences, secret, _ = _set(folder)
         searches = _searches(folder, sentences)
+        print(calls_missing(saved for saved, _ in searches))
         pool = folder.read_json(POOL)
         if pool is None:
             pool = make_pool(searches, frozenset(one.number for one in sentences if one.doubtful), secret)

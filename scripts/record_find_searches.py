@@ -7,13 +7,16 @@
 
 `--check` asks nobody anything: it names the sources each topic will ask, what is saved and what the set has
 cost. Without it, every sentence that is not saved yet is recorded, so a second paste carries on from a stop.
+The calls still missing in the sentences an earlier paste saved are then asked again, with no model call,
+until the grading page is built. The line above the last says how many are missing for each source.
 
 **It refuses** a Wednesday in Chicago, any `DEBATE_` variable, a `split.json` that is not the last commit's,
 a sentence whose digest is not the committed one, a source whose key is missing, a private folder inside a
 git folder, a second copy of itself, and more than $0.25 for the whole set, earlier runs counted.
 
 **A stop leaves** the sentences finished so far, each whole. The one under way is searched again next time;
-its reading, once paid for, is kept. What it prints is numbers, sources and counts.
+its reading, once paid for, is kept. A saved sentence whose missing calls were being asked again is as it was,
+or has the new answers. What it prints is numbers, sources and counts.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from tests.evals.find_set.private_folder import SET_FOLDER, PrivateFolder  # noqa: E402
 from tests.evals.find_set.recorder import MOST_USD, Recorder, refuse_to_start, spent_usd  # noqa: E402
-from tests.evals.find_set.saved_search import search_name  # noqa: E402
+from tests.evals.find_set.saved_search import calls_missing, load_searches, search_name  # noqa: E402
 from tests.evals.find_set.split import check_digests, committed_split, read_sentences  # noqa: E402
 from tests.evals.find_set.stopping import Stop, run_without_private_words  # noqa: E402
 
@@ -71,13 +74,15 @@ def run(arguments: argparse.Namespace) -> int:
             os.environ[MODEL_MODE_VARIABLE] = ModelMode.LIVE.value
             chosen = [one for one in sentences if not arguments.only or one.number in arguments.only]
             recorder.record(chosen, commit=current_build_info().commit or "unknown")
-        saved = sum(folder.read_bytes(search_name(number)) is not None for number in numbers)
+        saved = [number for number in numbers if folder.read_bytes(search_name(number)) is not None]
+        missing = calls_missing(load_searches(folder, saved))
         spent = spent_usd(folder, UsageLog.for_data_dir(settings.storage.data_dir))
-    print(f"{saved} of {len(numbers)} sentences saved; the set has cost ${spent:.4f} of ${MOST_USD:.2f}")
+    print(f"{len(saved)} of {len(numbers)} sentences saved; the set has cost ${spent:.4f} of ${MOST_USD:.2f}")
+    print(missing)
     if arguments.check:
         print("CHECKED: nobody was asked anything")
         return 0
-    if saved < len(numbers):
+    if len(saved) < len(numbers):
         print("NOT DONE: paste the same block again")
         return 1
     print("RECORDED: every sentence is saved")

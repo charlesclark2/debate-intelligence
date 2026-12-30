@@ -86,12 +86,13 @@ def test_the_set_from_its_sentences_to_its_scores(world: World, tmp_path: Path) 
     for number in range(1, 15):
         saved = world.folder / "searches" / f"{number:02d}.json"
         saved.parent.mkdir(exist_ok=True)
-        saved.write_text(saved_search(number).model_dump_json())
+        saved.write_text(saved_search(number, still_missing=number == 14).model_dump_json())
     code, printed = world.run("build-page")
     assert code == 2 and "no search is saved for sentences 15" in printed
     (world.folder / "searches/15.json").write_text(saved_search(15).model_dump_json())
     code, printed = world.run("build-page")
     assert code == 0 and printed.splitlines()[-1].startswith("BUILT: ")
+    assert printed.splitlines()[0] == "calls still missing: crossref 1 of 15, openalex 0 of 15"
     page = (world.folder / "grading-page.html").read_bytes()
     assert world.run("build-page")[0] == 0
     assert (world.folder / "grading-page.html").read_bytes() == page, "pasted twice"

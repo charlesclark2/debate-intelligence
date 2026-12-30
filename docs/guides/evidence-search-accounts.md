@@ -350,9 +350,6 @@ Use `off` to take it back. Either takes effect within five minutes, and a cut th
 For a new account, `tub users add` takes `--cutting`. In `tub users list`, the *Cutting* column says `yes`, `no`,
 or `as coach`.
 
-**If a new debater doesn't see *Cut a card*:** after the search's own *Set up your authenticator app* page, it can take up to
-five minutes to appear. Signing out and in again shows it at once.
-
 **What it cost:**
 
 ```bash

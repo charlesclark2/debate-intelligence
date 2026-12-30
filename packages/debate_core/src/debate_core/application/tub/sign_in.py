@@ -20,7 +20,8 @@ An account in neither `coach` nor `student` gets nothing.
 minutes it redeems the refresh token again and re-reads the account, so a coach's disable, reset or
 removal, which signs the account out everywhere, ends the session within five minutes, and so does
 losing the last second factor or the role. Being given web cutting, or losing it, takes effect then
-too; a session that starts at the authenticator page learns of it at its first re-read.
+too. A session that starts at the authenticator page has it from the groups read as that page was
+finished; the pending enrolment and its cookie never hold it (`v1-e42-t37`).
 
 A session ended for want of a second factor is written to the audit log as
 `session-ended-no-second-factor`; if that record cannot be written, the session ends anyway and the
@@ -238,8 +239,11 @@ class SignInService:
             raise SessionEnded("the enrolment took longer than fifteen minutes")
         return enrolment
 
-    def finish_enrolment(self, enrolment: PendingEnrolment) -> Session:
-        """The session an enrolment becomes once its authenticator is confirmed."""
+    def finish_enrolment(self, enrolment: PendingEnrolment, *, groups: frozenset[str]) -> Session:
+        """The session an enrolment becomes once its authenticator is confirmed.
+
+        `groups` are the account's, as :meth:`AccountPageService.confirm_authenticator` just read them.
+        """
         now = self._clock()
         return Session(
             subject=enrolment.subject,
@@ -251,6 +255,7 @@ class SignInService:
             revalidated_at=now,
             csrf_token=new_csrf_token(),
             refresh_token=enrolment.refresh_token,
+            card_cutting=CARD_CUTTING_GROUP in groups,
         )
 
     def sign_out(self, refresh_token: str | None) -> str:

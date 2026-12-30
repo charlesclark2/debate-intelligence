@@ -68,6 +68,7 @@ from debate_core.domain import (
     SpanStyle,
     VerificationStatus,
 )
+from debate_core.domain.discovery import ProviderOutcome, ProviderQuery, ProviderStatus
 from debate_core.domain.enums import CitationFieldSource
 from debate_core.domain.model_contracts import (
     ModelParams,
@@ -89,7 +90,7 @@ from debate_core.retrieval.passage_check import (
     PassageCounts,
     TextKind,
 )
-from debate_core.testing.builders import build_candidate_result, build_search
+from debate_core.testing.builders import build_candidate_result, build_provider_status, build_search
 from debate_core.testing.contracts.cut_job_store import CREATED_AT, DAY, JOB_ID, a_cut_job, reserve
 from debate_core.testing.fakes.cut_jobs import InMemoryCutJobStore, InMemoryCutResultStore
 from debate_core.testing.fakes.model_router import ScriptedModelRouter
@@ -224,6 +225,9 @@ class Stage:
     card_types: frozenset[CardType] = frozenset()
     now: datetime = CREATED_AT + timedelta(seconds=3)
     each_fetch_takes: timedelta = timedelta(0)
+    search_takes: timedelta = timedelta(0)
+    calls: tuple[ProviderStatus, ...] = ()
+    """What the search records of its sources' calls."""
     open_error: Exception | None = None
     search_error: Exception | None = None
     failing_for: Sequence[Sequence[CardFailureReason]] | None = None
@@ -341,6 +345,7 @@ class Stage:
 
     async def search(self, request: SearchRequest) -> SearchOutcome:
         self.searches.append(request)
+        self.now += self.search_takes
         if self.search_error is not None:
             raise self.search_error
         ranked = tuple(
@@ -351,7 +356,7 @@ class Stage:
         )
         return SearchOutcome(
             search=build_search(status=self.search_status),
-            provider_statuses=(),
+            provider_statuses=self.calls,
             candidates=(),
             results=(),
             provider_health=(),
@@ -1140,6 +1145,20 @@ async def test_a_cut_job_starts_no_article_after_minute_eight() -> None:
     assert stage.fetched == [url("a"), url("b")]
 
 
+async def test_a_search_that_took_all_its_seconds_leaves_minute_eight_where_it_was() -> None:
+    """The third article would start at 7:50 of the articles' own time, and at 8:05 of the job's."""
+    stage = Stage(
+        {"a": Refused(), "b": Refused(), "c": VERIFYING},
+        search_takes=timedelta(seconds=15),
+        each_fetch_takes=timedelta(minutes=3, seconds=55),
+    )
+
+    job = await stage.run()
+
+    assert job.failure is CutFailure.TOOK_TOO_LONG
+    assert stage.fetched == [url("a"), url("b")]
+
+
 # ------------------------------------------------------------------------------------------------
 # The coach's switch
 # ------------------------------------------------------------------------------------------------
@@ -1235,6 +1254,28 @@ async def test_no_cut_job_log_line_or_audit_record_holds_the_sentence_the_link_t
         "another query",
     ):
         assert words not in said
+
+
+async def test_a_cut_job_logs_one_line_of_its_search_with_counts_and_none_of_its_words(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="debate_core.application.cut_jobs")
+    query = ProviderQuery(query="autonomous weapons threshold")
+    answered = build_provider_status(provider="openalex", query=query)
+    refused = build_provider_status(
+        provider="crossref",
+        query=query,
+        outcome=ProviderOutcome.RATE_LIMITED,
+        error="crossref: HTTP 429 (no other request open, the first one sent, stated no limits)",
+    )
+    stage = Stage(calls=(answered, refused))
+
+    await stage.run()
+
+    said = [record.getMessage() for record in caplog.records if "search" in record.getMessage().lower()]
+    assert f"cut job {JOB_ID}: the search's calls: openalex 1 answered; crossref 1 rate_limited" in said
+    assert sum("the search's calls" in line for line in said) == 1
+    assert "weapons" not in caplog.text
 
 
 async def test_a_cut_job_logs_the_status_of_each_article_that_gave_no_text_and_of_no_other(

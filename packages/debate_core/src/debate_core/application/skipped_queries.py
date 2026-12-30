@@ -17,6 +17,9 @@ A query is skipped when it was asked and got no answer, or an answer that says i
 
 A provider missing only configuration is not skipped here: the footer names it with its cure. An answer
 that is partial for another reason (some of a provider's feeds failed) is not a skipped query either.
+
+A query answered on its second try, after a 429 (v1-e43-t12), is answered, not skipped. Its answer's note
+says so (:func:`second_try_note`), and :func:`calls_by_kind` counts it apart.
 """
 
 from __future__ import annotations
@@ -26,13 +29,17 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
 
+from debate_core.application.errors import ProviderRateLimited
 from debate_core.domain.discovery import ProviderOutcome, ProviderStatus
 
 __all__ = [
     "NOT_ASKED_REASON",
     "RATE_LIMIT_HOLD_REASON",
+    "SECOND_TRY_REASON",
     "SkipReason",
     "SkippedProvider",
+    "calls_by_kind",
+    "second_try_note",
     "skipped_queries",
 ]
 
@@ -41,6 +48,9 @@ RATE_LIMIT_HOLD_REASON: Final = "holding off as the provider asked"
 
 NOT_ASKED_REASON: Final = "not asked"
 """What a paced adapter's answer to a query its pace never sent begins with, after the provider's name."""
+
+SECOND_TRY_REASON: Final = "answered on its second try, after"
+"""What the note on an answer to a query asked again after a 429 begins with."""
 
 
 class SkipReason(StrEnum):
@@ -127,3 +137,46 @@ def _reason(status: ProviderStatus, error: str | None) -> str | None:
         return None
     text = error.removeprefix(f"{status.provider}: ")
     return text.split(":", 1)[0].split(" (", 1)[0]
+
+
+def second_try_note(refusal: ProviderRateLimited) -> str:
+    """The note an answer carries when its query was first answered 429, naming that `refusal`.
+
+    `answered on its second try, after HTTP 429 (…)`. Without it the saved search would show no
+    sign of a 429 that the second try made good.
+    """
+    return f"{SECOND_TRY_REASON} {str(refusal).removeprefix(f'{refusal.provider}: ')}"
+
+
+def calls_by_kind(statuses: Iterable[ProviderStatus]) -> str:
+    """How each source's calls ended, in counts alone: `openalex 2 answered; crossref 1 answered, 1 held`.
+
+    A call is `answered`, `answered on a second try`, `not_configured`, or skipped for a
+    :class:`SkipReason`. Nothing of a query, an address or a source's own text is in it, so the web cut
+    worker may log it (v1-e43-t12).
+    """
+    counts: dict[str, dict[str, int]] = {}
+    for status in statuses:
+        kinds = counts.setdefault(status.provider, {})
+        kind = _kind(status)
+        kinds[kind] = kinds.get(kind, 0) + 1
+    clauses = [
+        f"{provider} {', '.join(f'{kinds[kind]} {kind}' for kind in _KINDS if kind in kinds)}"
+        for provider, kinds in counts.items()
+    ]
+    return "; ".join(clauses) or "none"
+
+
+_ANSWERED: Final = "answered"
+_SECOND_TRY: Final = "answered on a second try"
+_KINDS: Final = (_ANSWERED, _SECOND_TRY, *_ORDER, ProviderOutcome.NOT_CONFIGURED.value)
+
+
+def _kind(status: ProviderStatus) -> str:
+    reason = _skip_reason(status)
+    if reason is not None:
+        return reason
+    if status.outcome is ProviderOutcome.NOT_CONFIGURED or status.response is None:
+        return ProviderOutcome.NOT_CONFIGURED.value
+    again = any(note.startswith(SECOND_TRY_REASON) for note in status.response.notes)
+    return _SECOND_TRY if again else _ANSWERED

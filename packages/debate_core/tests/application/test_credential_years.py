@@ -131,6 +131,7 @@ def test_an_older_or_an_edited_cite_prints_no_year() -> None:
     assert "credentials_dated" not in older.model_dump()
     assert f"[Mara Quell ({FELLOW}); " in cite(older)
     assert "[Mara Quell (director of tides); " in cite(edited)
+    assert undated_or_old_credentials(edited) == ()
 
 
 BIO: Final = f"Mara Quell is a {FELLOW}. Their book Silt came out in 2022."

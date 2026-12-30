@@ -25,7 +25,12 @@ from tests.fixtures.extraction.build_pdf_fixtures import (
 
 from debate_core.application import author_sources
 from debate_core.application.author_sources import authors_without_credentials
-from debate_core.application.citation_service import CitationResolution, CitationService, format_cite
+from debate_core.application.citation_service import (
+    CitationResolution,
+    CitationService,
+    format_cite,
+    undated_or_old_credentials,
+)
 from debate_core.application.cite_choice import CiteChooser
 from debate_core.application.errors import ProviderUnavailable
 from debate_core.application.structured_output import StructuredOutputGuard
@@ -435,6 +440,20 @@ def test_the_bio_a_reader_sees_wins_over_a_job_the_hidden_data_gives_as_present(
     assert "as of" not in printed(resolution)
 
 
+@pytest.mark.parametrize("chooser", [True, False])
+def test_a_job_only_the_hidden_data_gives_has_no_year_when_the_page_shows_another(
+    tmp_path: Path, chooser: bool
+) -> None:
+    raw = dated("<p>Mara Quell is a diver at Port Authority.</p>", head=JOB)
+    answer = {"quals": [{"author": 1, "quals": "Hydrologist", "regions": [1, 2]}]}
+
+    resolution, _ = cite(tmp_path, None, raw, answer, chooser=chooser)
+
+    assert "Hydrologist" in (resolution.citation.author_credentials.value or "")
+    assert "as of" not in printed(resolution)
+    assert [old.the_shown_bio_differs for old in undated_or_old_credentials(resolution.citation)] == [True]
+
+
 CUT_OFF: Final = "Mara Quell is a hydrologist who studies how silt moves through the harbor"
 
 
@@ -442,7 +461,7 @@ CUT_OFF: Final = "Mara Quell is a hydrologist who studies how silt moves through
     "body",
     [
         pytest.param(f"<p>{CUT_OFF}\u2026</p>", id="an ellipsis"),
-        pytest.param(f"<p>{CUT_OFF} and ... <a href='#more'>Read more</a></p>", id="read more"),
+        pytest.param(f"<p>{CUT_OFF} and <a href='#more'>Read more</a></p>", id="read more"),
     ],
 )
 def test_a_bio_its_page_cuts_off_is_read_whole_on_the_page_it_links(tmp_path: Path, body: str) -> None:

@@ -64,6 +64,13 @@ IS = "Mara Quell is a researcher at the Harbor Institute."
             id="a past job elsewhere, put at the place the author works now",
         ),
         pytest.param(
+            "researcher",
+            Said("Mara Quell. Researcher\nMara Quell was a researcher at Saltmarsh College."),
+            None,
+            None,
+            id="a title that names no place, and a past job at one",
+        ),
+        pytest.param(
             "head of tides at Tide News, researcher at the Harbor Institute",
             Said(f"Mara Quell is head of tides at Tide News. {WAS}"),
             None,
@@ -91,7 +98,7 @@ def test_a_role_the_page_gives_as_past_is_marked_former_and_one_nobody_can_tell_
 def test_only_a_credential_with_no_present_role_stays_true_in_any_year(
     credentials: str, only_past: bool
 ) -> None:
-    assert names_only_past_roles(credentials, Said(credentials)) is only_past
+    assert names_only_past_roles(credentials, Said()) is only_past
 
 
 BIO = "Mara Quell is a senior fellow at the Harbor Institute."

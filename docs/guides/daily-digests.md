@@ -95,7 +95,7 @@ under the table each of those cards is named by its rank and title, with what to
 | `Need` | The model that chose the evidence says it proves only part of what you asked for. Compare the need with the tag. |
 | `Long cut` | The card is over 750 words, or much of it lies between the passages the model chose. A shorter cut may do. It is not a limit. |
 | `Underlining` | Every word is underlined, so nothing says what to read. Choose what you will read. |
-| `Credentials` | No page states a credential for the author it names. Look them up. |
+| `Credentials` | No page states a credential for the author it names. Look them up. Or the author's role is two years old or more, as the "(as of 2018)" in the cite says. Check whether it is current. |
 | `Left out` or `Not checked` | The card may lack part of its article, or could not be compared with it. Check it against the article first. |
 
 They are the warnings `debate-research cut` gives, in the same words, and `search --auto-cut` and `find` show

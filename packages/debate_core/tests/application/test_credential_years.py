@@ -27,18 +27,14 @@ def of(value: Any, source: CitationFieldSource = CitationFieldSource.META_TAG) -
 
 
 def citation(published: str | None = "2018-03-04", **fields: Any) -> Citation:
-    return Citation(
-        **{
-            "authors": of(("Quell, Mara",)),
-            "author_credentials": of(FELLOW, CitationFieldSource.MODEL),
-            "credentials_dated": (MARAS,),
-            "published_at": of(datetime.fromisoformat(f"{published}T00:00:00Z"))
-            if published
-            else CitationField(),
-            "accessed_at": of(FETCHED),
-            **fields,
-        }
+    plain = Citation(
+        authors=of(("Quell, Mara",)),
+        author_credentials=of(FELLOW, CitationFieldSource.MODEL),
+        credentials_dated=(MARAS,),
+        published_at=of(datetime.fromisoformat(f"{published}T00:00:00Z")) if published else CitationField(),
+        accessed_at=of(FETCHED),
     )
+    return plain.evolve(**fields)
 
 
 def cite(found: Citation) -> str:

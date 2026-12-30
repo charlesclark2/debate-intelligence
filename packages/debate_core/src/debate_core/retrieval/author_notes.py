@@ -322,8 +322,8 @@ def author_notes(
 
 def _is_cut_off(blocks: Sequence[str], note: str) -> bool:
     """Whether the page shows only the start of the passage `note`: it ends in an ellipsis or the page's own
-    "Read more", or that stands right after it. A note this module cut itself has the rest of the bio after it."""
-    if _ELLIPSIS.search(note) is not None or _ENDS_IN_READ_MORE.search(note) is not None:
+    "Read more", or that stands right after it. After a note this module cut itself comes the rest of the bio."""
+    if any(ending.search(note) is not None for ending in (_ELLIPSIS, _ENDS_IN_READ_MORE)):
         return True
     end = note[-_NOTE_END:]
     for index, block in enumerate(blocks):

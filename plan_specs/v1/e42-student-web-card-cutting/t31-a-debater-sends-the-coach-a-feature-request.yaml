@@ -154,7 +154,7 @@ spec:
         the coach posts one issue from prod and finds it on GitHub with no name on it
         (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

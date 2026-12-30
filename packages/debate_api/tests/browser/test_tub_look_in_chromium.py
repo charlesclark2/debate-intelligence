@@ -163,6 +163,33 @@ def test_a_middle_page_of_a_long_position_is_axe_clean_and_turned_by_keyboard(
         world.services.search_index.close()
 
 
+@pytest.mark.parametrize("viewport", list(VIEWPORTS))
+def test_an_earlier_topics_part_reads_from_the_line_that_it_has_ended_down_to_its_text(
+    make_landscape_world: Any,
+    landscape_store: Any,
+    earlier_topic_files: Any,
+    chromium: Browser,
+    viewport: str,
+) -> None:
+    """`v1-e39-t39`: on a wide screen the line took a row of the part's grid, and the heading fell below the
+    text."""
+    world = make_landscape_world(landscape_objects=landscape_store(earlier_topic_files()))
+    pilot = Pilot(world, chromium, VIEWPORTS[viewport])
+    pilot.sign_in_as_student()
+    tops = """() => [".notice", ".back-link", ".landscape-parts", "h1", ".landscape-body"]
+        .map((one) => document.querySelector("main > " + one).getBoundingClientRect().top)"""
+    try:
+        pilot.page.goto(
+            f"{pilot.origin}/landscape/synthld26/topics/ld-2026-nov-dec-comets/report/affirmative"
+        )
+        pilot.check_page()
+        found = pilot.page.evaluate(tops)
+        assert found == sorted(set(found))
+    finally:
+        pilot.close()
+        world.services.search_index.close()
+
+
 def test_a_date_in_a_table_stays_on_one_line_on_a_chromebook(landscape: Any, chromium: Browser) -> None:
     """Chrome breaks a date after a hyphen when a table is short of room, as beside the section list."""
     lines = """() => Array.from(document.querySelectorAll(".landscape-body td"))

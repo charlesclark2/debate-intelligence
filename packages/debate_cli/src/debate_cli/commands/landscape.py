@@ -131,6 +131,16 @@ publishing nothing), a live run the data-use policy does not yet allow, a publis
   back over the limit exits `1` after caching what it asked, so the next run asks about the rest.
   `--json`'s `classification.model` counts what was asked, held back, refused and spent in tokens.
 
+## `--position-summaries`
+
+The one or two sentences a model wrote of a position, printed in `schools.md` alone, above the position's
+table (`v1-e32-t70`). `saved`, the default, prints the summaries this machine saved that still pass today's
+checks, and calls no model. `live` first asks Claude Sonnet 4.6 on Amazon Bedrock for the ones missing, for
+at most $1.50 a report. It is refused until `config/landscape/position_summaries.yaml` accepts the prompt
+version and model, which the coach's reading of 20 decides (`landscape summary-test`). Whatever stops the
+asking, the report is made with the summaries it has. `--json`'s `position_summaries` counts what was asked,
+dropped and printed, never a sentence.
+
 ## `landscape evaluate`
 
 ::
@@ -290,6 +300,7 @@ from debate_core.application.landscape_run import (
     PublishRefusal,
 )
 from debate_core.application.landscape_staleness import FailedSyncRun
+from debate_core.application.landscape_summary_stage import REPORT_CAP_USD, SummaryMode, SummaryRun
 from debate_core.application.plan_texts import PlanTextCounts
 from debate_core.application.settings import Environment, Settings, find_repository_root
 from debate_core.arguments.landscape.evaluation_breakdown import (
@@ -331,12 +342,15 @@ __all__ = [
     "SCAN_NOTICE",
     "SCHOOL_VIEW",
     "EvaluationMode",
+    "ReportSummaries",
     "breakdown_summary",
     "evaluate",
     "evaluation_summary",
+    "policy_refusal",
     "report",
     "run_summary",
     "sample_check_summary",
+    "summaries_summary",
 ]
 
 POLICY_FILE: Final = Path("docs") / "policies" / "caselist-data-use.md"
@@ -365,6 +379,13 @@ REPORT_HELP: Final = (
     f"School view, naming schools and team codes: {', '.join(SCHOOL_VIEW_FILES)}."
 )
 """`--help`'s text, from t04's lists; :func:`report`'s docstring is set to it."""
+
+
+class ReportSummaries(StrEnum):
+    """`--position-summaries` for `landscape report` (`v1-e32-t70`)."""
+
+    SAVED = "saved"
+    LIVE = "live"
 
 
 def report(
@@ -441,6 +462,15 @@ def report(
             "landscape's own state stays in the data directory. Required to publish in bucket mode.",
         ),
     ] = None,
+    position_summaries: Annotated[
+        ReportSummaries,
+        typer.Option(
+            "--position-summaries",
+            help="saved: print the positions' saved AI summaries that still pass, and call no model. live: "
+            f"first ask a model for the ones missing, for at most ${REPORT_CAP_USD:.2f} (refused until the "
+            "coach's reading has passed).",
+        ),
+    ] = ReportSummaries.SAVED,
     json_output: Annotated[
         bool, typer.Option("--json", help="Write one machine-readable JSON object to stdout.")
     ] = False,
@@ -453,8 +483,9 @@ def report(
     refusal = _environment_refusal(
         settings, publish=publish, writing=publish and not dry_run, confirmed=confirm_prod
     ) or _copy_refusal(settings, copy, publish=publish, dry_run=dry_run)
-    if refusal is None and model_mode is LandscapeModelMode.LIVE and not dry_run:
-        refusal = _policy_refusal()
+    asking = position_summaries is ReportSummaries.LIVE
+    if refusal is None and (model_mode is LandscapeModelMode.LIVE or asking) and not dry_run:
+        refusal = policy_refusal()
     if refusal is not None:
         _end(cli, ctx, refusal)
     request = LandscapeRunRequest(
@@ -466,9 +497,14 @@ def report(
         accept_scan_hits=accept_scan_hits,
         model_mode=model_mode,
         max_model_items=max_model_items,
+        position_summaries=SummaryMode(position_summaries.value),
     )
     service = cli.services.landscape_hand_report(
-        config_dir=landscape_config_dir(config_dir), with_bucket=publish, restored_copy=copy
+        config_dir=landscape_config_dir(config_dir),
+        with_bucket=publish,
+        restored_copy=copy,
+        ask_for_summaries=asking,
+        dry_run=dry_run,
     )
     try:
         result = (
@@ -670,7 +706,7 @@ def _evaluate_first_sample(
     refusal = (
         (_BREAKDOWN_RECORDS_NOTHING if breakdown and recording else None)
         or _route_refusal(route)
-        or (_policy_refusal() if recording else None)
+        or (policy_refusal() if recording else None)
     )
     if refusal is not None:
         _end(cli, ctx, refusal)
@@ -728,7 +764,7 @@ def _evaluate_blocks(
     refusal = (
         (None if alone else _BLOCKS_FIRST_SAMPLE_ALONE)
         or _route_refusal(route)
-        or (_policy_refusal() if recording else None)
+        or (policy_refusal() if recording else None)
     )
     if refusal is not None:
         _end(cli, ctx, refusal)
@@ -1411,7 +1447,7 @@ def _end(cli: CliContext, ctx: typer.Context, failure: CommandFailure) -> NoRetu
     raise typer.Exit(code=failure.exit_code)
 
 
-def _policy_refusal() -> CommandFailure | None:
+def policy_refusal() -> CommandFailure | None:
     """A live model run waits on the data-use policy's open question 4: refused while it is open."""
     root = find_repository_root()
     policy = root / POLICY_FILE if root is not None else None
@@ -1573,7 +1609,12 @@ def _publish_failure(
         f"Read each hit's line above. If none names a team, run again with --accept-scan-hits "
         f"{scan.digest}; the report is written locally at {result.directory}."
     )
-    if result.dry_run:
+    if any(hit.never_accepted for hit in scan.pending):
+        hint = (
+            "A hit is in a position's AI summary, which no digest accepts. Tell the PM a summary was held, "
+            "without the line."
+        )
+    elif result.dry_run:
         command = _publish_command(ctx, scan.digest)
         details = {**payload, "publish_command": command}
         hint = (
@@ -1761,6 +1802,7 @@ def run_summary(
                 {"file": one.file, "term": one.term, "lines": one.lines} for one in result.scan.exempted
             ],
         },
+        "position_summaries": summaries_summary(result.summaries),
         "pages": _pages_json(result.pages),
         "publish": None
         if publish is None
@@ -1875,6 +1917,7 @@ def _display(result: LandscapeRunResult, settings: Settings) -> str:
         f"{len(result.schools.rows)} row(s).",
         _staleness_line(result),
         *_pages_lines(result.pages),
+        *_summaries_lines(result.summaries),
         *_bundle_lines(result),
     ]
     scan = result.scan
@@ -1913,6 +1956,44 @@ def _display(result: LandscapeRunResult, settings: Settings) -> str:
             else "Nothing uploaded."
         )
     return "\n".join(lines)
+
+
+def summaries_summary(summaries: SummaryRun | None) -> dict[str, JsonValue] | None:
+    """The position summaries' counts (`v1-e32-t70`): numbers only, never a position or a sentence."""
+    if summaries is None:
+        return None
+    counts, material = summaries.counts, summaries.material
+    return {
+        "printed": counts.printed,
+        "dropped_for_a_name": counts.dropped_for_a_name,
+        "to_ask": counts.to_ask,
+        "prompts_naming_someone": counts.prompts_naming_someone,
+        "asked": counts.asked,
+        "calls": counts.calls,
+        "outcomes": dict(counts.outcomes),
+        "stopped_by": counts.stopped_by.value if counts.stopped_by is not None else None,
+        "positions": None
+        if material is None
+        else {
+            "read": material.read,
+            "left_out": material.left_out,
+            "under_the_minimum": material.under_minimum,
+            "over_the_minimum": len(material.positions),
+        },
+        "words_taken_out": material.words_taken_out if material is not None else None,
+    }
+
+
+def _summaries_lines(summaries: SummaryRun | None) -> list[str]:
+    """One line when the run printed, dropped or asked for a summary; none otherwise."""
+    if summaries is None or summaries.material is None:
+        return []
+    counts = summaries.counts
+    stopped = f"; asking stopped: {counts.stopped_by.value}" if counts.stopped_by is not None else ""
+    return [
+        f"Position summaries: {counts.printed} printed, {counts.to_ask} to ask, {counts.asked} asked "
+        f"({counts.calls} model calls), {counts.dropped_for_a_name} dropped for a name{stopped}."
+    ]
 
 
 def _pages_json(sizes: SchoolViewPageSizes) -> dict[str, JsonValue]:

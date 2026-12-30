@@ -129,9 +129,19 @@ PM next edits that spec. They do no harm if they stay.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, complete at 4556901. The PM read the whole change. The right to cut comes only from the groups in the
+verified answer that finishing the page already asks for. The pending enrolment and its cookie never hold it, and the next
+check stays five minutes after the page. On the branch, which holds today's dev (7f46909), 4,502 tests of the tub, the
+accounts, web cutting, the documents and the specs pass, and ruff is clean. The PM planted six faults, and the tests catch
+all six. The branch also joins v1-e43-t12's with no clash, so the two merge in either order.
+
+Rulings:
+1. **Reading the groups again, not carrying them:** right. It is fresher and needs no new permission.
+2. **The role and `email_second_factor` as they were at sign-in:** left as they are. The five-minute check corrects both.
+3. **v1-e42-t23 still in progress:** no obstacle. Its code is on dev, and only the operator's steps are open.
+4. **v1-e42-t39's words "sign out and in again":** they go at the next PM batch.

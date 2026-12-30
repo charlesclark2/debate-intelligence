@@ -6,23 +6,103 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t02-each-find-reports-its-stages.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t02-each-find-reports-its-stages` |
-| Session status | PARTIAL: stopped at the proposal, for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: part 1 is built, part 2 waits for v1-e43-t01 <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-This is the proposal the spec asks for. No code is written, nothing was recorded, and no live request or model call was
-made. The Goal stays `InProgress`.
+**Part 1 of the PM's two parts is built. Part 2 is not started,** as ruled: the run on the test sentences, the hand check
+and ac4 wait for v1-e43-t01. So this merges as partial, and the Goal stays `InProgress`.
 
-- **What gets counted.** Every article a find tries ends in exactly one of 19 stages, and the stages add up to the
-  articles tried ([part 2](#2-the-stages)).
-- **Where it is kept.** `find` and `search --auto-cut` add a block to their report and one line of counts to a new
-  file. The web's cut writes one line to the worker's log. Its record and result don't change, so no older tub can break
-  and only the worker is deployed ([part 4](#4-the-webs-cut)).
-- **The run can use v1-e43-t01's saved searches,** so it doesn't search again.
-- **Look at this first: $2 probably won't finish the 20 sentences.** I estimate $2.10 to $2.30 for all 20, even with the
-  web's limits on each find. Question 6 asks for $3.
+- **`find` and `search --auto-cut`** put a `stages` block in their report and add the same line to a file in the data
+  folder. The line says where each article ended, the seconds and dollars of each part, and why the find ended.
+- **The web's cut** writes that line to the worker's log. The job's record and the card's files are unchanged, and only
+  the worker needs a deploy.
+- **`scripts/add_up_finds.py`** adds many finds up, with the command line and the web in two columns.
+- **No find changes.** Measured or not, and with the measuring broken, the same made-up finds give the same entries,
+  cards and model calls.
+- **Two questions for the PM** are [below](#questions-after-the-build). Neither stops the merge.
 
-Each figure is marked **counted** (read from saved files or code) or **estimated**. Every example is made up.
+I made no live request or model call, and opened none of the coach's reports or sentences.
+
+## The PM's rulings, 2026-12-30
+
+The PM accepted the proposal at `30a8eb2` with these changes. Where the proposal below differs, these hold.
+
+- **Two parts.** Part 1 now: the stages, the seconds and dollars, the report's block, the file of lines, the worker's
+  line, the adding script and the runbook's steps. Part 2 after v1-e43-t01 is on dev: the run's script and the
+  hand-check page.
+- **Short pages are counted apart.** Each stage of a page that was read has two counts, whole and short, by
+  v1-e43-t13's own test. "Opened in full" is the whole ones alone.
+- **"Found" is every ranked result handed to the walk,** because v1-e43-t13 lets a find go on past the 20th. Articles
+  tried past the 20th are counted beside the stages.
+- **The counts agree with the figures v1-e43-t13 prints,** and use its meaning of "tried" and its stop reasons.
+- **The questions:**
+  - 1, 2: yes, with the short pages and with every reason for "no usable answer" counted by its HTTP code.
+  - 3: yes. Each line also has the date, the command, the topic's id and the versions of the tool, prompts and models. A
+    failed write only warns.
+  - 4: yes, the log alone. The line also has the job's own outcome. The dev journey's script must read a log that holds
+    the line. The runbook says how to save the lines.
+  - 5: a script.
+  - 6: the run's limit is the coach's to choose, in part 2.
+  - 7, 8, 9: yes, in part 2, after the coach's grading.
+  - 10: yes to both. `daily` writes no line.
+  - 11: after v1-e43-t13, and before v1-e42-t34, v1-e43-t05 and v1-e43-t07. One list of stages, and a test fails if an
+    ending has none.
+- **The conditions** are the rows of [What the tests show](#what-the-tests-show).
+
+## What was built
+
+| Where | What |
+|---|---|
+| `application/find_stages.py` | **The one list of 19 stages,** the one place that reads an entry's stage, and the line. A line whose counts don't add up can't be made |
+| `application/find_meter.py` | The seconds and dollars of each part. It does nothing in `cut` and `daily` |
+| `application/finds_added_up.py`, `scripts/add_up_finds.py` | Adding many finds up |
+| `debate_cli/find_count.py` | The report's block, and one line a find in `<data dir>/find-stages/<month>.jsonl`, readable by its owner alone |
+| `cut_jobs/runner.py`, the worker's `container.py` | The log line, `cut job <id>: stages: {…}` |
+| `batch_cut_service.py`, `cut_jobs/limits.py` | Each entry keeps what its fetch said, and whether anyone was asked for the article |
+| `article_service.py`, `article_fetch.py` | Whether a file nobody could read was a PDF or a web page. It is in no command's JSON |
+| `docs/runbooks/cut-worker.md` | [How to save the web's lines and add finds up](../runbooks/cut-worker.md#where-finds-end-and-what-they-take-v1-e43-t02) |
+
+**What an operator does after the merge:** deploy the worker in the runbook's usual order, then save its lines at least every
+four weeks. The log keeps them for 30 days.
+
+### What the tests show
+
+| The PM's condition | Shown by |
+|---|---|
+| The 19 stages, whole and short, add up and agree with v1-e43-t13's figures | `test_find_stages.py`, over one made-up walk with every stage |
+| An ending with no stage fails a test | The same file, over every access status, refusal and failure in the code |
+| The web's endings and limits: 10 articles, 3 cuts, the clock, the switch, the model, the money | `test_cut_job_runner.py` |
+| A failed search, nothing found, an unexpected error, an interrupted find | `test_find_counts_its_articles.py`, for both commands |
+| Seconds add up with two cuts at once, on a test clock | `test_find_stages.py` |
+| Dollars are the command's own, and one unknown price makes the total unknown | `test_find_counts_its_articles.py`, `test_cut_job_worker.py`, `test_find_stages.py` |
+| Measured, not measured or measuring broken: the same find | `test_find_stages.py`, over real cuts. `test_cut_job_runner.py` for a web job |
+| A line that can't be written only warns | `test_find_counts_its_articles.py` |
+| The record keeps its fields, and the card's file has nothing of the counts | `test_cut_job_runner.py` |
+| No word of a find or a job in the line, the log or what the script prints | `test_find_counts_its_articles.py`, `test_cut_job_worker.py` |
+| An older report opens, and what it lacks is "not recorded" | `test_add_up_finds.py` |
+| The dev journey's record is the same with the new line in the log | `test_web_cut_dev_journey_record.py` |
+| `daily` writes no line and its report is as it was | `test_daily_command.py` |
+| `search --auto-cut --max-results 5` reads 5 articles | `test_find_counts_its_articles.py` |
+
+**Each was shown failing.** I broke the code in 33 ways, one at a time, and ran the tests of that behavior. 29 breaks made a
+test fail. The other four:
+
+- **Two showed a gap in a test, now closed.** A clock that fails once and then recovers, and an article's title written to
+  the worker's log. Each break now makes a test fail.
+- **Two change nothing that anyone sees.** One was a mistake of mine: it put the block where `daily` doesn't build its
+  report. The same break in the right place fails `daily`'s test. In the other, the dev journey's script can take the new
+  line for a stage of the job. Its figures stay the same, because it counts only the stages it knows.
+
+## Questions after the build
+
+1. **A card whose underlining the model got wrong is saved as `UNVERIFIED`. Is that "card made, not verified" (row 18), or
+   "model failed" (row 13)?** *Recommendation: row 18, as built. A card was made, and the counts then agree with the
+   report's own count of unverified cards. Row 13 is a model failure that left no card.*
+2. **"Tried past the 20th result" means the 21st place and later, whatever `--max-results` says. Is that right?**
+   *Recommendation: yes. The spec says the 20th, and a fixed place lets finds with different limits be compared.*
+
+# The proposal, as accepted
 
 ## 1. What is known today
 
@@ -322,7 +402,7 @@ them, except where it says counted.
 | v1-e04-t12 | An unreachable robots file would no longer count as a robots rule | No shared file. It moves articles from row 4 to row 7, so the baseline should say which came first |
 | v1-e09-t83, t89, t96 | The report or the cut's messages | Small. The second one syncs |
 
-## Questions for the PM
+## The proposal's questions, ruled on 2026-12-30
 
 1. **Are the 19 stages right?** *Recommendation: yes, with row 7's reasons also counted one by one.*
 2. **Does an article passed over as known closed count as tried?** *Recommendation: yes, in its own row. The find did
@@ -351,56 +431,79 @@ them, except where it says counted.
 
 | Node | Status | Notes |
 |---|---|---|
-| `each-find-reports-its-stages` | Not started | Waits for the PM's ruling on this proposal |
+| `each-find-reports-its-stages` | Part 1 done, part 2 open | The run and the hand check wait for v1-e43-t01 |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the proposal, and the PM's ruling | NOT RUN | The proposal is above. The ruling is the PM's |
-| ac2: made-up finds add up, by tests shown failing first | NOT RUN | No code before the ruling |
-| ac3: no private words in a log or the figures, and an older record opens | NOT RUN | No code before the ruling |
-| ac4: the run and the hand check in `docs/data` | NOT RUN | The operator's, after the build and v1-e43-t01's recording |
-| Node: find stages checks pass | NOT RUN | No code before the ruling |
+| ac1: the proposal, and the PM's ruling before any code | PASS | Proposal at `30a8eb2`, ruled on 2026-12-30. The first code is `ddca221` |
+| ac2: made-up finds that cover every ending add up, by tests shown failing first | PASS | `pytest test_find_stages.py test_find_counts_its_articles.py test_cut_job_runner.py test_cut_job_worker.py` → all pass. The breaks are [above](#what-the-tests-show) |
+| ac3: no private words in a log or the figures, and an older record opens | PASS | `pytest test_find_counts_its_articles.py test_cut_job_worker.py test_add_up_finds.py` → all pass |
+| ac4: the run and the hand check in `docs/data` | NOT RUN | Part 2. The operator's and the coach's, after v1-e43-t01 is on dev |
+| Node: find stages checks pass (`uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "batch or find"`) | NOT RUN | It collects two whole test folders. The files that test a find, a batch cut or a web job were run by name instead, [below](#tests-added-and-removed) |
 
 ## Files changed
 
-- `docs/session-reports/v1-e43-t02-each-find-reports-its-stages.md`: this proposal.
+- **New:** `find_stages.py`, `find_meter.py` and `finds_added_up.py` in `debate_core.application`; `debate_cli/find_count.py`;
+  `scripts/add_up_finds.py`.
+- **Changed in `debate_core.application`:** `batch_cut_service.py`, `card_service.py`, `article_service.py`,
+  `article_fetch.py`, `cut_jobs/runner.py`, `cut_jobs/limits.py`.
+- **Changed in `debate_cli` and `debate_workers`:** `commands/find.py`, `commands/search.py`, `search_auto_cut.py`,
+  `search_run.py`, `container.py`, `presenters/batch_report_presenter.py`; the worker's `container.py`.
+- **Documents:** `docs/runbooks/cut-worker.md` and this report.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 20 tests, 41 cases, and one more case of the dev journey's record | 0 | About 10, in one process |
 
-No code changed, so I ran no tests, ruff, pyright or import checks.
+No behavior was replaced, so no test was removed. Three tests that list a report's keys now list `stages` too.
 
 | Check | Result |
 |---|---|
-| `uv run scripts/validate_specs.py` | OK: 912 files, 845 tasks |
-| `.venv/bin/python scripts/check_links.py` | OK: 5647 links and anchors |
-| `.venv/bin/python scripts/check_command_blocks.py --base origin/dev` | OK: no `#` comments |
+| `scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, once | **Not finished.** Stopped at its 600-second limit with about 90% of its tests done, on a busy machine. One test had failed, `test_verified_is_set_only_by_the_evidence_verifier`. It is fixed and passes. I didn't run the set again |
+| The 37 test files that cover the changed code, by name, after the last change | 1,197 passed in 62 s |
+| `ruff check .` and `ruff format --check .` | OK |
+| `pyright`, whole project | 0 errors |
+| `lint-imports` | 24 kept, 0 broken |
+| `scripts/check_thin_handlers.py`, `scripts/export_schemas.py --check` | OK |
+| `scripts/validate_specs.py`, `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | OK |
+
+**Left to the pull request's CI, which must be green before the merge:** the tests the stopped run didn't reach,
+`tests/smoke` and the CLI's `bucket_mode` tests. I changed no file in the last two.
 
 ## Deviations from the spec
 
-- **v1-e43-t01 isn't on dev yet,** and the spec depends on it. The PM's instructions had this session write the proposal
-  anyway, reading that task's report and code in its own worktree. The build should wait for its merge.
-- **The $2 limit in the spec probably won't cover all 20 sentences.** Question 6.
+- **v1-e43-t01 isn't on dev,** and the spec depends on it. The PM split the work so that part 1 needs nothing of it.
+- **`card_service.py` has one changed statement.** The proposal said the code that cuts a card wouldn't be touched. The cite
+  is looked up inside it, and nothing outside can tell that time from the rest of the cut. The change only says "this is the
+  cite" to the meter.
 
 ## Decisions and assumptions
 
-- The counted figures come from the dev usage log and the dev database, opened read-only. I printed only counts, times
-  and costs. I opened no saved report and none of the coach's sentences.
-- The number of articles asked for in the six finds is approximate. It uses each article's status today, and an article
-  asked for again later would show its newer status.
+- **`stages` is "not recorded" as a whole when its counts don't add up.** A wrong count is never written.
+- **A usage error leaves no line,** such as an unknown topic or a missing option. It isn't a find.
+- **The script compares an older report's status, and doesn't match on it.** The check that only the verifier may set
+  `VERIFIED` took the first form for code that sets it. The affected run found this, and that check is unchanged.
+- **An interrupted find leaves a line** that says `INTERRUPTED`. The PM's list didn't name it.
+- **The seconds in a report end just before the report is written,** because the report holds them.
+- **A find that ends on an unexpected error** has its seconds and dollars, and its articles are "not recorded".
+- The proposal's counted figures came from the dev usage log and database, opened read-only, as counts, times and costs.
 
 ## Operator follow-ups
 
-None now. The run in [part 6](#6-the-one-run) comes after the build.
+After the merge, on the PM's word:
+
+1. Deploy dev's worker, in [the usual order](../runbooks/cut-worker.md#the-order-of-the-deploys).
+2. [Save the web's lines](../runbooks/cut-worker.md#save-the-webs-lines) at least every four weeks.
 
 ## Follow-up work
 
-None.
+- **Part 2 of this task,** after v1-e43-t01: `scripts/run_find_test_set.py`, the hand-check page and the baseline in
+  `docs/data`.
+- **v1-e42-t34, v1-e43-t05 and v1-e43-t07** each add their ending to `ArticleStage` in `find_stages.py`.
 
 ## PM review
 

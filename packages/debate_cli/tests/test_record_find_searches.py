@@ -240,6 +240,7 @@ def test_a_later_paste_fills_what_is_missing_and_changes_nothing_else(
     assert now.model_copy(update={"asked_again": ran.asked_again}) == ran
     assert now.asked_again[0] == ran.asked_again[0], "Crossref's answer, already there"
     assert {one.at for one in now.asked_again[1:]} == {later}, "when each new answer came"
+    assert [len(one.tries) for one in now.asked_again] == [1, 4, 4, 4, 4], "the first paste's tries are kept"
     assert said[-1] == "sentence 1: 4 of 4 missing calls answered; calls still missing: none"
 
     assert paste() == (filled, 0), "nothing is missing, so nobody is asked"

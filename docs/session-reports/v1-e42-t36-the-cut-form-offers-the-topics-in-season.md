@@ -152,9 +152,16 @@ None for the merge. The form changes at the next tub deploy, by
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, complete. All five criteria pass and the six conditions are met.
+
+- **What the PM read:** the rule, the form's choices, the files' reader, the deploy script, the comment in `topics.yaml`, the runbook's change and the report. The image has every library the new reader needs.
+- **Tried by the PM:** from only the files the deploy script lists, the form offers national health insurance and military AI today, and also on 2027-01-30 and 2027-07-01.
+- **Tests, on dev at 79ca843, which the branch already holds:** 2,830 passed: 1,770 of the API's and 1,060 of the cut jobs', the configuration's, `find`'s, the worker's and the specs'. 8 faults planted in the rule and the reader, 8 caught.
+- **Not checked by the PM:** the deploy script's own tests don't run in the PM's container, with or without this change. They run on the Mac in the pull request's block, and in CI. The rest of the affected set is CI's, which must be green before the merge.
+
+**Rulings.** 1. Before an event's first topic is near, that first topic is offered: accepted. It is the only way to keep "no event without a topic", and it doesn't arise this season. 2. The two test files outside the package list are accepted, because ac3 and ac4 are about the worker, `find` and `search`. 3. The follow-ups go to the next PM batch: the March and April topic, due on dev and deployed by 2027-01-30 if it starts on 2027-03-01, and one sentence in `docs/guides/landscape-taxonomy.md` that its dates also decide the form.

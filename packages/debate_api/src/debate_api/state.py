@@ -69,6 +69,8 @@ class PilotServices:
     landscape: LandscapeShelf[RenderedBundle]
     openev_camp_words: Mapping[str, str]
     """The alias table's `openev` section: a canonical camp to OpenEv's word for its page."""
+    landscape_topic_names: Callable[[], Mapping[str, str]]
+    """What the landscape pages call each topic, by its id: read when first asked for, then kept."""
     clock: Callable[[], datetime]
     seasons: SeasonIndexes = field(default_factory=SeasonIndexes.none)
     """The backfile seasons' own indexes, one held at a time; `search_index` never reaches them."""

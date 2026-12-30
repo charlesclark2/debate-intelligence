@@ -205,6 +205,7 @@ def test_every_link_of_an_earlier_topic_stays_on_it_and_every_page_is_inside_the
     }
     assert all(text.count(ENDED) == 1 for text in seen.values())
     part = seen[f"{COMETS}/report/affirmative"]
+    assert part.count('aria-label="In this part">') == 1
     assert links_in(part.split('aria-label="In this part">')[1].split("</nav>")[0]) == [
         ("#affirmative-positions", "Affirmative positions"),
         ("#overviews", "Overviews"),

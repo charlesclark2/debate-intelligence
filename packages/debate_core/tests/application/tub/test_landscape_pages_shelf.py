@@ -250,12 +250,12 @@ async def test_an_earlier_school_view_deleted_after_a_check_is_not_shown_five_mi
     assert second is not None and second.prepared.school_view_markdown is None
 
 
-async def test_an_earlier_report_that_was_replaced_is_shown_as_it_is_now_at_the_next_check() -> None:
+async def test_an_earlier_report_replaced_a_minute_after_it_was_read_is_shown_anew_at_the_next_check() -> (
+    None
+):
     bucket = comets_then_lanterns()
     shelf = shelf_over(bucket)
-    bucket.now += timedelta(minutes=4)
     await shelf.bundles()
-    await shelf.last_report("synthld26", "comets")
     bucket.now += timedelta(minutes=4)
     await shelf.last_report("synthld26", "comets")
     bucket.put(key("2026-12-01"), report("comets") + b"Replaced.\n")

@@ -198,21 +198,20 @@ grant shouldn't undo it unseen. The command says that the stop stands and how to
 
 ## Operator follow-ups
 
-**The tub alone is deployed. There is no Terraform apply, and no worker.** The coach approves the words before the merge. After it, in this order, never on a Wednesday:
+**This task needs the tub alone: no Terraform apply of its own, and no worker.** The coach approves the words before the merge. After the merge, in this order, never on a Wednesday:
 
-1. **Dev's command line and tub, from one pull.** The first command is what updates the command line. If the same pull brings a task that needs the worker, follow
-   [the order of the deploys](../runbooks/cut-worker.md#the-order-of-the-deploys) instead.
+1. **Dev's command line and tub, from one commit.** This task needs the tub alone, but the next deploy of dev carries more than this task. Dev's tub and worker were last
+   recorded as deployed from `f7016e6`, on 2026-12-29, and `dev` has since gained `v1-e42-t30`, whose apply goes before the tub, and tasks that change the worker's code. So follow
+   [the order of the deploys](../runbooks/cut-worker.md#the-order-of-the-deploys), with [`v1-e42-t30`'s plan and apply](../runbooks/cut-worker.md#dev-the-plan-before-the-new-tub)
+   between its steps 1 and 2. This block brings the worktree and its command line up to date first. It deploys nothing. `WT` is a worktree used for dev's deploys, on no branch.
 
-   **Operator command** (expected runtime ~4 min)
-   Where: `$WT`, the `dev` worktree, not on a Wednesday
+   **Operator command** (expected runtime ~1 min)
+   Where: `$WT`, not on a Wednesday
    ```bash
-   cd "$WT"
-   git pull --ff-only
-   uv sync --all-packages
-   aws sso login --sso-session debate
-   scripts/tub_deploy.sh dev
+   WT=/path/to/your/dev/deploy/worktree
+   cd "$WT" && git fetch origin && git switch --detach origin/dev && uv sync --all-packages && git log --oneline -1 --grep "v1-e42-t24-"
    ```
-   Success looks like `{"status":"ok"}`, and then `Deployed <sha> to dev: https://tub.dev.wfbdebate.com/`.
+   Success looks like one last line that names this task. No such line means that it isn't merged yet: stop there.
 
 2. **The coach's try in dev (ac4),** about ten minutes and one trial cut: [the runbook's eight steps](../runbooks/cut-worker.md#dev-the-check-with-a-made-up-student).
 3. **Prod, after the promotion to `main`:** the same from `MAIN_WT`.
@@ -220,13 +219,14 @@ grant shouldn't undo it unseen. The command says that the stop stands and how to
    **Operator command** (expected runtime ~4 min)
    Where: `$MAIN_WT`, the `main` worktree, not on a Wednesday
    ```bash
+   MAIN_WT=/path/to/your/main/worktree
    cd "$MAIN_WT"
    git pull --ff-only
    uv sync --all-packages
    aws sso login --sso-session debate
    scripts/tub_deploy.sh prod
    ```
-   Success looks like dev's, with `prod` and `https://tub.wfbdebate.com/`.
+   Success looks like `{"status":"ok"}`, and then `Deployed <sha> to prod: https://tub.wfbdebate.com/`.
 
    Prod's tub waits for whatever the promotion's other tasks need first. `v1-e42-t30`'s apply is one, and [the runbook](../runbooks/cut-worker.md#which-plan) says which plan it is.
 

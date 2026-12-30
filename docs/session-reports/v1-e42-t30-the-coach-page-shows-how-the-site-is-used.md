@@ -427,9 +427,13 @@ search page and *Your account*, on a computer and on a phone.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, partial. The code and the report were read against rulings A to I, and all nine are met. Joined with dev at d3e9054, the PM ran every fast test of the API, the tub, the cut jobs, the command line's commands and the docs: 3,435 passed and one failed, an IPv6 test that fails in the PM's container on dev too. Of the API's slow tests 93 passed, and three keyboard tests failed that fail there without this change. The PM planted 22 faults in the counting, the page, the table, the removal and the cart's request, and the tests caught all 22. Terraform's tests were not run by the PM: the pull request's CI runs them.
+
+Rulings. (1) The coach's yes to the last three new sentences and the two policy texts comes before the merge. The PM changes none of the five. (2) The three timing lines stay in the app's log after dev's check: they name nobody and no action, and prod's first slow write would otherwise leave no figure.
+
+It merges with `--partial`. What is left is the operator's: the apply, the tub and the check in dev, and then prod's. The merge holds nothing up. The small dev deploy of 2026-12-31 takes the commit before this one, because this one needs its apply first.

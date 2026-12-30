@@ -66,11 +66,11 @@ class FeatureRequestsContract:
         assert store.request(a_request(4).key) is None
 
     def test_five_a_day_each_and_the_same_form_is_kept_once(self, store: FeatureRequests) -> None:
+        pressed_again = a_request(1, sent_at=SENT_AT + timedelta(hours=1))
         for number in range(REQUESTS_A_DAY):
             assert sent(store, a_request(number)) is RequestSent.SENT
-
-        pressed_again = a_request(1, sent_at=SENT_AT + timedelta(hours=1))
-        assert sent(store, pressed_again) is RequestSent.SENT
+            if number:
+                assert sent(store, pressed_again) is RequestSent.SENT, "with room for more, and with none"
         assert sent(store, a_request(6)) is RequestSent.NO_MORE_TODAY
         store.delete(a_request(0))
         assert sent(store, a_request(6)) is RequestSent.NO_MORE_TODAY, "a delete gives no send back"

@@ -344,19 +344,18 @@ def test_a_coachs_stop_is_one_item_that_no_time_ends(dynamodb_store: DynamoDbCut
     assert dynamodb_store.stopped_since(ACCOUNT) == CREATED_AT, "it stands until it is erased"
 
 
-def test_a_stop_also_shuts_the_place_of_a_student_whose_cut_is_over_without_an_end(
+def test_a_second_stop_shuts_the_place_that_the_first_one_gave_back_without_an_end(
     dynamodb_store: DynamoDbCutJobStore, table: Any
 ) -> None:
-    """The place an ended cut leaves has an `expires_at`. Erased with the stop still standing, it would be
-    open again to a tub from before `v1-e42-t24`."""
-    job = reserve(dynamodb_store, a_cut_job())
-    dynamodb_store.claim(job.job_id, claim_id="claim", now=CREATED_AT)
-    assert dynamodb_store.finish(job, claim_id="claim", end=DONE)
+    """Giving cutting back leaves the place with an `expires_at` and no cut in it. Erased with a new stop
+    still standing, it would be open again to a tub from before `v1-e42-t24`."""
 
     def place() -> dict[str, Any]:
         return table.get_item(Key={"pk": f"HOLD#{ACCOUNT}", "sk": "RUNNING"})["Item"]
 
-    assert "expires_at" in place()
+    dynamodb_store.stop_cutting(ACCOUNT, at=CREATED_AT)
+    dynamodb_store.give_cutting_back(ACCOUNT, at=DONE.at)
+    assert "expires_at" in place() and "held_by" not in place()
 
     dynamodb_store.stop_cutting(ACCOUNT, at=DONE.at)
 

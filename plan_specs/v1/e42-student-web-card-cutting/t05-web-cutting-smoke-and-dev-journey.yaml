@@ -69,6 +69,10 @@ spec:
     whose value is too long or has a character the site can't take: "That is too long, or has a
     character this site can't use. Type it again." It says today to reload the page. No other
     word and no rule on what is refused changes.
+    (PM record, 2026-12-29.) **The journey ran on dev and every step passed,** so ac2 and ac3 are
+    met. A made-up student made three cuts, for $0.2327 in all. No card of the run joined two
+    distant parts, so v1-e42-t22's steps are still to be seen on dev. The figures are in
+    docs/data/web-cutting-dev-journey.md.
   priority: 2
   constraints:
     packages:
@@ -107,7 +111,7 @@ spec:
         The record gives the cost per job and the number of articles refused to the worker's AWS
         address, beside ADR-0021's estimate (operator).
 status:
-  phase: InProgress
+  phase: Succeeded
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

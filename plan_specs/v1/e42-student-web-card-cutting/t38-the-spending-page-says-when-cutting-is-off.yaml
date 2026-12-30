@@ -1,0 +1,94 @@
+# TASK v1-e42-t38-the-spending-page-says-when-cutting-is-off - The spending page says when cutting is off
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t38-the-spending-page-says-when-cutting-is-off
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The spending page says when cutting is off"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e42-t29.
+  description: >-
+    **Why.** *Cuts left today* is a number also when cutting is off, or when the coach has taken
+    cutting from that debater. It can say 2 while the debater can start none. The accounts guide
+    says so, and the page doesn't.
+    **What is built.** One sentence under the table when the switch is off. It costs one read of
+    the switch. If the switch can't be read, the page shows no sentence and the figures as
+    today. **The other case** is only reported: the session says what it would cost to know, for
+    each row, whether that debater may cut, and builds nothing for it.
+    **The words.** The coach approves them before the merge. The PM's draft: "Cutting is turned
+    off right now, so nobody can start a cut, whatever this table says is left."
+    **When.** After v1-e42-t29. No student's access waits for it. It never runs beside another
+    task that changes the coach's pages: v1-e42-t24, t30, t31, t32 or t35.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+    forbidden:
+      - "A figure of the page changed"
+      - "The switch changed from this page"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t29-the-coach-page-shows-spending-and-cards-cut
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With the switch off the page shows the approved sentence, and with it on it doesn't, by
+        tests shown failing first.
+    - id: ac2
+      description: >-
+        With a switch that can't be read, the page opens with its figures and without the
+        sentence, by test.
+    - id: ac3
+      description: >-
+        The figures, the audit record and who may open the page are unchanged, by test.
+    - id: ac4
+      description: >-
+        The coach has approved the sentence before the merge.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t38-the-spending-page-says-when-cutting-is-off-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The coach's Spending and cards page says that cutting is turned off, so that nobody reads
+    Cuts left today as cuts a debater can start.
+  goalRef:
+    name: v1-e42-t38-the-spending-page-says-when-cutting-is-off
+  graph:
+    nodes:
+      - id: the-spending-page-says-when-cutting-is-off
+        kind: Task
+        name: Cutting is off is said
+        description: >-
+          The coach's Spending and cards page says that cutting is turned off, so that nobody
+          reads Cuts left today as cuts a debater can start.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cutting is off is said checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, spending]
+status:
+  phase: Pending

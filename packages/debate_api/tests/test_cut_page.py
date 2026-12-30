@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any, Final
 
@@ -305,6 +306,34 @@ def test_the_cut_page_is_linked_only_for_someone_who_may_cut(cutting: OpenCuttin
     assert link in cutting.world.browser.get("/account").text
     cutting.student("debater.two", granted=False)
     assert link not in cutting.world.browser.get("/account").text
+
+
+def test_cuts_on_a_topic_the_cut_page_no_longer_offers_go_on_as_before_and_an_open_form_is_accepted(
+    cutting: OpenCutting,
+) -> None:
+    """`v1-e42-t36`: a topic leaves the form by its dates, and nothing else about it changes."""
+    leaving, staying = TOPICS
+    done = finished(cutting)
+    session = cutting.world.session_cookie()
+    waiting = cutting.submitted(session, token="synthetic-token-0002", topic=leaving.topic_id)
+
+    cutting.choices = replace(UNTYPED, topics=(staying,))
+
+    form = markup(cutting, "/cut")
+    assert set(re.findall(r'href="(/cut/[0-9a-f]{32})"', form)) == {f"/cut/{waiting}", done}
+    assert 'class="card-text"' in markup(cutting, done)
+    for path in (f"{done}/copy", f"{done}/card.docx"):
+        assert cutting.world.browser.get(path).status_code == 200
+    assert "data-tub-cut-status" in markup(cutting, f"/cut/{waiting}")
+    cutting.end(waiting, card=verified())
+    assert 'class="card-text"' in markup(cutting, f"/cut/{waiting}")
+
+    another = cutting.student("debater.two")
+    assert re.findall(r'<option value="([^"]+)"', markup(cutting, "/cut")) == [staying.topic_id]
+    sent = cutting.submit(another, token="synthetic-token-0003", topic=leaving.topic_id)
+    assert sent.status_code == 202
+    started = cutting.jobs.jobs[sent.json()["location"].removeprefix("/cut/")]
+    assert started.topic_id == leaving.topic_id
 
 
 @pytest.mark.parametrize("broken", ["choices", "table"])

@@ -19,6 +19,12 @@
 # as "Other topic". label is the topic's name in the report's sentences.
 #
 # A resolution is written exactly as the coach gave it, and only when the coach has given it.
+#
+# These dates also decide which topics the tub's Cut a card form offers (v1-e42-t36): a topic of
+# config/argument_taxonomy.yaml is offered from 30 days before its first caselist range begins until its
+# last one ends, by the day in Chicago. Tournament entries don't count. An event with no topic offered keeps
+# the one that ended last. So a new topic must be here, and in config/argument_taxonomy.yaml, and deployed
+# 30 days before its range begins, or it shows late.
 schema_version: 1
 topics:
   - id: policy-2026-27-nhi

@@ -321,8 +321,8 @@ provider, key or policy, and they reach the command line and web cutting togethe
    passed the gate on all 30 cards, the coach accepted the underlining and the PM ruled for the pin. **On `main` since
    2026-12-26** (#1169). It reaches the coach's prod command line at the next stable build, and the cut worker at its
    next deploy in dev or prod.
-4. **A card.select that cuts one passage and passes on Sonnet 4.6** is looked for (`v1-e09-t56`). The cut worker, and so
-   students' web cutting, waits for it (`v1-e42-t11`).
+4. **A card.select that cuts one passage and passes on Sonnet 4.6** is looked for (`v1-e09-t56`). LD debaters
+   don't wait for it: the coach chose on 2026-12-29 that they start on 1.1.0 (`v1-e42-t11`).
 5. **card.mark_again 1.0.0 is pinned beside them** (`v1-e09-t68`, 2026-12-28), the second question about a card that comes
    back with every word underlined. It passed the gate on one sample, and the pass is narrow: 3 of 40 cards were asked
    about, and held-out underline recall fell 1.3 of the 2 points it may, all of it on `policy-022`. It reaches `main` in

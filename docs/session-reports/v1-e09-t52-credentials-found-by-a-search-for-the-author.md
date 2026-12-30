@@ -488,9 +488,15 @@ None. The live look has been run.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted. The code and the report were read against the rulings of 2026-12-30, and they are met: two years, the six dating rules, "former" added by code, bios that are cut off, and no year inside the stored credential. Joined with dev at 4dae05f, the PM ran the fast tests of the core, the workers, the API, the command line, the evals, the docs and the scripts: 30,587 passed. Of the 109 that failed, 105 are in files that fail in the PM's container without this change too, and the other 4 ran out of disk there and pass when run again. The slow tests and `tests/smoke` were not run by the PM. The affected set was never run whole on this branch, so the pull request's CI must be green, with no required check skipped.
+
+The PM planted 23 faults, and the tests chosen for them caught 20. The other three are gaps in the tests, not in the code, which was read and does what the rulings say: two on a revised encyclopedia entry, which shows its revision's year, and one on a year printed beside a bio that is later than the day the page was read. `v1-e09-t101` adds a test for each.
+
+Correction on older builds: the report says that they can't read a new card that has a dated role. The PM tried it, and it is wider: dev's build of today refuses a new cite whose credential was read from the article, from a 2018 article and from a 2026 one alike. So every machine that shares a store is updated before anything is cut there with this build, and on the site the tub goes before the worker. Cards already saved are not affected.
+
+Question 4: yes, as a small task after `v1-e09-t103`. A linked page on another site is read only when the link's text is the author's name and the page names the author in full. Profile and social sites stay out, and the limits stay at 3 pages and 15 seconds.

@@ -82,8 +82,8 @@ anyone but a coach.
 * `feature-request-marked-done` and `feature-request-deleted`: a coach did that to one, which is named by its
   random id, and not whose it is or what it says.
 
-Each is written before the page goes out or anything is changed, and one that cannot be written stops that. None
-can be built for anyone but a coach. A debater's sending is not recorded.
+Each is written before the page goes out or anything is changed, and one that cannot be written stops that.
+None can be built for anyone but a coach. A debater's sending is not recorded.
 
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.

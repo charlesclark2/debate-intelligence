@@ -36,6 +36,7 @@ from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.errors import StoreUnavailable
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
+from debate_core.application.tub.usage_counting import UsageCounting
 from debate_core.domain import Card, SourceSnapshot, VerificationStatus
 from debate_core.evidence.manifest import (
     MANIFEST_VERSION,
@@ -372,6 +373,28 @@ def test_the_function_counts_how_the_site_is_used_only_once_it_is_told_the_table
     assert (services.usage is not None) is (name is not None)
     if name is not None:
         assert asked.get(timeout=30) == name
+
+
+@pytest.mark.parametrize(
+    ("given", "keeps"),
+    [
+        ({}, False),
+        ({"TUB_ACTIVITY_TABLE": "debate-dev-tub-activity"}, False),
+        ({"TUB_FEATURE_REQUESTS": "on"}, False),
+        ({"TUB_ACTIVITY_TABLE": "debate-dev-tub-activity", "TUB_FEATURE_REQUESTS": "on"}, True),
+    ],
+    ids=["before-both-applies", "before-its-own", "with-no-table", "after-it"],
+)
+def test_the_function_keeps_feature_requests_only_once_its_own_apply_says_so(
+    deployed: Callable[..., PilotServices],
+    monkeypatch: pytest.MonkeyPatch,
+    given: dict[str, str],
+    keeps: bool,
+) -> None:
+    """`v1-e42-t31`. The table is there after `v1-e42-t30`'s apply, without the permission for requests."""
+    monkeypatch.setattr(UsageCounting, "connect", lambda _counting: None)
+
+    assert (deployed(**given).requests is not None) is keeps
 
 
 def test_the_cut_form_follows_the_files_the_image_was_built_with(

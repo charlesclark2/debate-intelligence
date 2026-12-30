@@ -96,7 +96,10 @@ def test_two_sends_at_once_cannot_pass_five_and_the_one_that_collided_is_sent_ag
                 assert sent(store, a_request(5)) is RequestSent.SENT, "the other window's, which came first"
                 reasons = [{"Code": "TransactionConflict"}, {"Code": "None"}, {"Code": "None"}]
                 raise ClientError(
-                    cast(Any, {"Error": {"Code": "TransactionCanceledException"}, "CancellationReasons": reasons}),
+                    cast(
+                        Any,
+                        {"Error": {"Code": "TransactionCanceledException"}, "CancellationReasons": reasons},
+                    ),
                     "TransactWriteItems",
                 )
             return passing_on.transact_write_items(**request)
@@ -156,7 +159,9 @@ def test_a_refused_request_says_nothing_of_its_words_or_sender_in_its_error_or_a
     caplog.set_level(logging.DEBUG)
     one = a_request(1)
     sent(requests_on(client), one)
-    denied = ClientError({"Error": {"Code": "AccessDeniedException", "Message": one.words}}, "TransactWriteItems")
+    denied = ClientError(
+        {"Error": {"Code": "AccessDeniedException", "Message": one.words}}, "TransactWriteItems"
+    )
 
     with pytest.raises(StoreAccessDenied) as said:
         sent(requests_on(Asked(answers=[denied])), one)

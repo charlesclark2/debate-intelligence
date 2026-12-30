@@ -5,10 +5,10 @@ A debater tells the coach what they would like the site to do. The words are kep
 year, or until a coach deletes them, and only a coach can read them. The site posts them nowhere and sends
 them to no model.
 
-**A request's key** is the moment it was sent and an id: `20261230T180503123456Z-<32 hex>`. It is the request's
-place in the list, newest last, and its address in the coach's pages, so it says when and never whose. The id
-comes from the form it was sent with, the account and the words, so one form pressed twice sends one request.
-A form that was changed in between sends the second one too: it says something else.
+**A request's key** is the moment it was sent and an id: `20261230T180503123456Z-<32 hex>`. It is the
+request's place in the list, newest last, and its address in the coach's pages, so it says when and never
+whose. The id comes from the form it was sent with, the account and the words, so one form pressed twice sends
+one request. A form that was changed in between sends the second one too: it says something else.
 
 **No sentence here has a limit typed into it.** Each is written from the constant that holds it.
 """

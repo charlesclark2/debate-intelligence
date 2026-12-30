@@ -305,6 +305,11 @@ is on one topic or none. LD and PF change topic during a season: a new topic is 
 its own range, and the old one keeps its range so that earlier snapshots still resolve. A topic with
 no `taxonomy_version` has no taxonomy file, and a report on it says so.
 
+**A topic's name on the site** is its preset's in
+[`config/argument_taxonomy.yaml`](../../config/argument_taxonomy.yaml), so a new topic needs that too. The
+landscape pages show a topic without one by its id, and a test fails while a topic with a
+`taxonomy_version` has none.
+
 These date ranges also decide which topics the tub's **Cut a card** form offers: each one from 30
 days before its first range begins until its last one ends (`v1-e42-t36`).
 

@@ -498,7 +498,7 @@ with their counts for the last 30 days, today included, in Chicago's days. Under
 
 ### Reading what debaters asked for
 
-Sign in and open **Coach**, then **Requests**. The newest is first, 50 to a page, each with the debater's username and the day it was
+Sign in and open **Coach**, then **Requests**. The newest is first, 50 to a page, each with the debater's username and when it was
 sent. Each time you open the list, mark a request or delete one, that is recorded, without the request's words.
 
 - **Mark as done** keeps the request and shows **Done** on it. It can't be undone, and the debater isn't told.

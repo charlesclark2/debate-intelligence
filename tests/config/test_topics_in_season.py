@@ -7,6 +7,7 @@ from pathlib import Path
 
 from debate_core.application.cut_jobs.topics_in_season import topics_in_season
 from debate_core.application.query_expansion import load_argument_taxonomy
+from debate_core.application.tub.landscape_topic_names import landscape_topic_names
 from debate_core.integrations.landscape.yaml_taxonomy_repository import load_topic_map
 
 CONFIG = Path(__file__).resolve().parents[2] / "config"
@@ -19,6 +20,15 @@ def test_every_topic_of_the_argument_taxonomy_has_its_dates_in_topics_yaml() -> 
     dated = {topic.id: topic.event for topic in DATES.topics}
 
     assert {topic.id: topic.format for topic in TOPICS}.items() <= dated.items()
+
+
+def test_every_topic_that_can_have_a_landscape_report_has_a_name_for_the_landscape_pages() -> None:
+    """`v1-e39-t39`. A topic with a `taxonomy_version` can have a report; without a preset it shows its id."""
+    names = landscape_topic_names(CONFIG / "argument_taxonomy.yaml")
+
+    assert {topic.id for topic in DATES.topics if topic.taxonomy_version is not None} <= names.keys()
+    assert names["policy-2026-27-nhi"] == "Policy: National health insurance"
+    assert names["ld-2026-nov-dec-de-extinction"] == "LD: De-extinction"
 
 
 def test_every_event_with_a_topic_has_one_on_the_cut_form_every_day() -> None:

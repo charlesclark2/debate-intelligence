@@ -749,7 +749,7 @@ LONG: Final = "Invented " * 18
 """A heading of 162 characters: three times the longest school name a real page is likely to carry."""
 
 
-def _long_headings_view() -> str:
+def long_headings_view() -> str:
     return f"""# Positions by school: {LONG}through 2026-09-15
 
 ## By school
@@ -783,7 +783,7 @@ def test_every_school_view_pages_frame_with_a_long_heading_is_within_the_allowan
     """The PM's ruling of 2026-11-07, Q4: what a page sends besides the body the report measures, its
     header, chrome and headings and the pilot's script and stylesheet, is at most the allowance, so the
     check never measures a page smaller than the pilot sends it."""
-    markdown = _long_headings_view()
+    markdown = long_headings_view()
     world = make_world(
         landscape_objects=landscape_store(
             {

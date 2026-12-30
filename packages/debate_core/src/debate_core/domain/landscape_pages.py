@@ -14,6 +14,12 @@ view `schools.md`, to signed-in members. What is decided here holds whatever ren
   `reports/landscape/<caselist>/<snapshot>/<file>`, and `v1-e32-t03`'s run uploads `report.md` last,
   so a snapshot holding it is complete. The newest such snapshot is the one shown; a school view that
   a removal (`v1-e32-t13`) deleted from it is gone, and no older snapshot's is shown instead.
+* **Which topic a report is on** (:func:`report_topic`, `v1-e39-t39`): the `Topic` row of the report's own
+  table of facts, read from its first :data:`TOPIC_ROW_BYTES`. A caselist's newest report is on its current
+  topic; every other topic is an earlier one, and so is every topic of a past season's caselist
+  (:func:`past_seasons`).
+* **Where a report's pages are** (:func:`landscape_address`): under its caselist for the newest report, and
+  under `/topics/<topic id>` for an earlier topic's last one.
 * **A heading's anchor** (:func:`heading_anchor`, :class:`Anchors`): GitHub's rule, as the report's own
   contents list writes it (:mod:`debate_core.arguments.landscape.render`), with `-2`, `-3` for a
   repeat on one page. A school's page is addressed by its heading's anchor, a position's by its id.
@@ -26,15 +32,17 @@ view `schools.md`, to signed-in members. What is decided here holds whatever ren
 from __future__ import annotations
 
 import re
-from collections.abc import Container
+from collections.abc import Container, Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
+from itertools import dropwhile, takewhile
 from typing import Final
 
 from debate_core.domain.caselist import CASELIST_SLUG_PATTERN
 from debate_core.domain.landscape import POSITION_ID_PATTERN
 from debate_core.domain.search_source_links import OPENCASELIST_ORIGIN, team_page_url
+from debate_core.domain.season import SEASON_SLUG_PATTERN
 
 __all__ = [
     "LANDSCAPE_HOLD",
@@ -44,6 +52,7 @@ __all__ = [
     "LANDSCAPE_PREFIX",
     "REPORT_FILE",
     "SCHOOL_VIEW_FILE",
+    "TOPIC_ROW_BYTES",
     "Anchors",
     "BundleFile",
     "LandscapeLink",
@@ -53,7 +62,10 @@ __all__ = [
     "bundle_file",
     "heading_anchor",
     "is_position_id",
+    "landscape_address",
     "landscape_link",
+    "past_seasons",
+    "report_topic",
 ]
 
 LANDSCAPE_HOLD: Final = timedelta(minutes=5)
@@ -79,9 +91,16 @@ page kind, with a long heading, at or under it, and fails first when the assets 
 REPORT_FILE: Final = "report.md"
 SCHOOL_VIEW_FILE: Final = "schools.md"
 
+TOPIC_ROW_BYTES: Final = 8 * 1024
+"""How much of a `report.md` is read for its `Topic` row (`v1-e39-t39`): with every notice present and long,
+the row of a made-up report starts at byte 2,480."""
+
 _CASELIST: Final = re.compile(CASELIST_SLUG_PATTERN)
 _POSITION_ID: Final = re.compile(POSITION_ID_PATTERN)
 _SNAPSHOT: Final = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+_ABOUT_REPORT: Final = "## About this report"
+"""The heading over a report's table of facts, as :mod:`debate_core.arguments.landscape.render` writes it."""
+_TOPIC_ROW: Final = re.compile(r"\| Topic \| ([a-z0-9]+(?:-[a-z0-9]+)*) \|")
 _NOT_IN_ANCHOR: Final = re.compile(r"[^\w\- ]")
 _FRAGMENT: Final = re.compile(r"^#([\w-]+)$")
 _TEAM_PAGE_PREFIX: Final = f"{OPENCASELIST_ORIGIN}/"
@@ -169,6 +188,34 @@ def bundle_file(key: str) -> BundleFile | None:
         return BundleFile(caselist=caselist, snapshot=date.fromisoformat(snapshot), name=name)
     except ValueError:
         return None
+
+
+def report_topic(start: bytes) -> str | None:
+    """The topic id in a `report.md`'s own table of facts, from the file's first bytes; `None` if unread.
+
+    `start` may end in the middle of a character or a row. Only a line that ends inside it is read, so a row
+    that is cut off names no topic, and never a shorter one. A `Topic` row in any other table is not read.
+    """
+    lines = start.rpartition(b"\n")[0].decode("utf-8", errors="replace").split("\n")
+    if _ABOUT_REPORT not in lines:
+        return None
+    below = dropwhile(lambda line: not line, lines[lines.index(_ABOUT_REPORT) + 1 :])
+    rows = (_TOPIC_ROW.fullmatch(line) for line in takewhile(lambda line: line.startswith("|"), below))
+    return next((row[1] for row in rows if row is not None), None)
+
+
+def past_seasons(caselists: Iterable[str]) -> frozenset[str]:
+    """Those of `caselists` with a later season's beside them, by the same letters: `hsld26` by `hsld27`."""
+    latest: dict[str, str] = {}
+    seasons = sorted(slug for slug in caselists if SEASON_SLUG_PATTERN.match(slug) is not None)
+    for slug in seasons:
+        latest[slug[:-2]] = slug
+    return frozenset(slug for slug in seasons if latest[slug[:-2]] != slug)
+
+
+def landscape_address(caselist: str, topic: str | None = None) -> str:
+    """Where a report's pages are: `caselist`'s newest report, or with `topic` that topic's last one."""
+    return f"/landscape/{caselist}" if topic is None else f"/landscape/{caselist}/topics/{topic}"
 
 
 def heading_anchor(text: str) -> str:

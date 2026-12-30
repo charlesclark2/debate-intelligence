@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block main %}
+{% if bundle.ended_topic is not none %}<p class="notice">This topic has ended. This is the last report on it, through {{ bundle.snapshot.isoformat() }}.</p>
+{% endif %}{% block landscape_page %}{% endblock %}{% endblock %}

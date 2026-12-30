@@ -33,16 +33,16 @@ from debate_core.evidence.selection_contract import CARD_MARKUP_PROMPT_ID, CARD_
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 from debate_core.integrations.models.routing_policy import RoutingPolicy
 
-__all__ = ["CUT_CHOICE_FILES", "CutChoiceFiles"]
+__all__ = ["ARGUMENT_TAXONOMY_FILE", "CUT_CHOICE_FILES", "CutChoiceFiles"]
 
 logger = logging.getLogger(__name__)
 
 _WORKER_SETTINGS: Final = Path("config/cut_worker.toml")
-_TAXONOMY: Final = Path("config/argument_taxonomy.yaml")
+ARGUMENT_TAXONOMY_FILE: Final = Path("config/argument_taxonomy.yaml")
 _TOPIC_DATES: Final = Path("config/landscape/topics.yaml")
 _PROMPTS: Final = Path("prompts")
 
-CUT_CHOICE_FILES: Final = (_WORKER_SETTINGS, _TAXONOMY, _TOPIC_DATES)
+CUT_CHOICE_FILES: Final = (_WORKER_SETTINGS, ARGUMENT_TAXONOMY_FILE, _TOPIC_DATES)
 """What is read besides `prompts/` and the routing file the first of these names."""
 
 _ARTICLE_PROMPTS: Final = (CARD_SELECT_PROMPT_ID, CARD_MARKUP_PROMPT_ID)
@@ -94,7 +94,7 @@ class CutChoiceFiles:
         settings = tomllib.loads((self._root / _WORKER_SETTINGS).read_text(encoding="utf-8"))
         prompts = PromptRegistry.load(self._root / _PROMPTS)
         routes = RoutingPolicy.load(self._root / settings["models"]["routing_file"])
-        taxonomy = load_argument_taxonomy(self._root / _TAXONOMY)
+        taxonomy = load_argument_taxonomy(self._root / ARGUMENT_TAXONOMY_FILE)
         dates = load_topic_map(self._root / _TOPIC_DATES)
         undated = topics_without_dates(taxonomy.topics, dates)
         if undated:

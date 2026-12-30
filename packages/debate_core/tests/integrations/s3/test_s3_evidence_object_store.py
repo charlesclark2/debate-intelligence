@@ -8,7 +8,10 @@ somebody else put there is reported honestly rather than guessed at.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -150,3 +153,48 @@ class TestWhenTheBucketIsNotThere:
         with pytest.raises(NotFound) as refused:
             await store.head(MANIFEST_KEY)
         assert refused.value.entity == "evidence bucket"
+
+
+class TestTheFirstBytesOfAnObject:
+    """`v1-e39-t39`: the landscape pages read a report's `Topic` row, not the report."""
+
+    async def test_only_what_was_asked_for_is_read_and_a_shorter_object_is_read_whole(
+        self, store: S3EvidenceObjectStore, manifest_file: Path
+    ) -> None:
+        await store.put_file(MANIFEST_KEY, manifest_file)
+
+        assert await store.first_bytes(MANIFEST_KEY, 8) == MANIFEST_ROW[:8]
+        assert await store.first_bytes(MANIFEST_KEY, 8192) == MANIFEST_ROW
+
+    async def test_an_object_that_is_not_there_is_not_found(self, store: S3EvidenceObjectStore) -> None:
+        with pytest.raises(NotFound):
+            await store.first_bytes(MANIFEST_KEY, 8)
+
+    async def test_reads_that_hang_on_a_stores_own_threads_leave_the_shared_ones_free(
+        self,
+        store: S3EvidenceObjectStore,
+        evidence_bucket: str,
+        s3_client: S3Client,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The function's shared pool has six threads, and six rows are read at once."""
+        s3_client.put_object(Bucket=evidence_bucket, Key=MANIFEST_KEY, Body=MANIFEST_ROW)
+        let_go, get_object = threading.Event(), s3_client.get_object
+
+        def hung(**asked: object) -> object:
+            assert let_go.wait(10)
+            return get_object(**asked)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(s3_client, "get_object", hung)
+        with ThreadPoolExecutor(1) as shared, ThreadPoolExecutor(1) as own:
+            asyncio.get_running_loop().set_default_executor(shared)
+            apart = S3EvidenceObjectStore(bucket=evidence_bucket, client=s3_client, threads=own)
+            reading = asyncio.create_task(apart.first_bytes(MANIFEST_KEY, 8))
+            await asyncio.sleep(0.01)
+            try:
+                listed = await asyncio.wait_for(store.list_objects("manifests/"), 5)
+                assert not reading.done()
+            finally:
+                let_go.set()
+            assert await reading == MANIFEST_ROW[:8]
+        assert [one.key for one in listed] == [MANIFEST_KEY]

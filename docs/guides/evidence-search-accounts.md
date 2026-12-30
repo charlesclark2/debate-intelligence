@@ -435,7 +435,7 @@ with their counts for the last 30 days, today included, in Chicago's days. Under
 | *Sign-ins* | Each time a debater signs in, with the password and the code. Coming back while still signed in adds nothing |
 | *Last sign-in* | The day of the last one. The site keeps no time |
 | *Searches* | Each new search, one that finds nothing included. **Changing a filter is a new search and counts.** The next page of results doesn't, and neither do **Back to results** and **First page** |
-| *Cards opened* | Each time a card's page opens, from a search, a landscape page or a link. The same card twice counts twice |
+| *Cards opened* | Each time a card's page opens, from a search or a link. The same card twice counts twice |
 | *Added to the cart* | Each card put in the cart, up to 200 a day for one debater. Taking one out changes nothing |
 | *Copied* | Each **Copy card**, of a card from the search or of one the debater cut |
 | *Downloaded* | Every card in each file. A cart of eight adds 8. A cut's own Word file adds 1 |

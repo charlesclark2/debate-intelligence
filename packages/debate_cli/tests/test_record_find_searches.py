@@ -98,12 +98,13 @@ def test_find_and_auto_cut_ask_the_calls_they_did_and_the_recorder_asks_a_finds(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Written by hand, from each source's pace: Crossref is asked one query a second and Semantic Scholar
-    one every 1.1 s, a find its reading's four and `search --auto-cut` the coach's seven link templates."""
+    """Written by hand, from each source's pace since v1-e43-t12: Crossref is asked one query a second and
+    Semantic Scholar one every 2 s, a find its reading's four and `search --auto-cut` the coach's seven link
+    templates."""
     monkeypatch.setattr(search_command, "_run", run_in_virtual_time)
 
     def at_their_paces(queries: Sequence[str]) -> list[tuple[str, str, float]]:
-        paces = (("crossref", 1.0), ("semantic_scholar", 1.1))
+        paces = (("crossref", 1.0), ("semantic_scholar", 2.0))
         return [(name, query, round(pace * i, 6)) for name, pace in paces for i, query in enumerate(queries)]
 
     def asked() -> list[tuple[str, str, float]]:
@@ -127,13 +128,18 @@ def test_find_and_auto_cut_ask_the_calls_they_did_and_the_recorder_asks_a_finds(
 # ------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("asked_for", "waited"), [("2", 5.0), ("20", 20.0), ("600", 60.0)])
+@pytest.mark.parametrize(
+    ("asked_for", "statuses", "waited"),
+    [("2", [429, 200, 200, 200, 429], 5.0), ("20", [429], 20.0), ("600", [429], 60.0)],
+)
 def test_a_failed_call_is_asked_again_after_the_wait_the_source_asked_for_up_to_a_minute(
-    paced: PacedProviders, folder: PrivateFolder, asked_for: str, waited: float
+    paced: PacedProviders, folder: PrivateFolder, asked_for: str, statuses: list[int], waited: float
 ) -> None:
-    """Crossref refuses its first request at 0.25 s and asks for a wait. The recorder's first further try
-    comes five seconds after the search ended, or when the wait is over, or a minute later at most."""
-    paced.crossref_statuses, paced.retry_after = [429], asked_for
+    """Crossref refuses its first request at 0.25 s and asks for a wait. A wait of 2 s leaves the search time
+    for its own second try (v1-e43-t12), last in line and here refused too; a longer one leaves none. The
+    recorder's first further try comes five seconds after the search ended, or when the wait is over, or a
+    minute later at most."""
+    paced.crossref_statuses, paced.retry_after = list(statuses), asked_for
     waits: list[float] = []
 
     async def noted(seconds: float) -> None:
@@ -160,11 +166,11 @@ def test_a_failed_call_is_asked_again_after_the_wait_the_source_asked_for_up_to_
 
 
 @pytest.mark.parametrize(
-    ("too_late", "reason", "tries", "missing"),
+    ("sent_later", "reason", "tries", "missing"),
     [
-        (4, NOT_ASKED_REASON, [(None,)] * 4, {}),
-        (99, NOT_ASKED_REASON, [(SkipReason.NOT_ASKED,) * 3] * 4, {"semantic_scholar": 4}),
-        (99, "1 of 9 feeds did not answer", [], {}),
+        (True, NOT_ASKED_REASON, [(None,)] * 4, {}),
+        (False, NOT_ASKED_REASON, [(SkipReason.NOT_ASKED,) * 3] * 4, {"semantic_scholar": 4}),
+        (False, "1 of 9 feeds did not answer", [], {}),
     ],
     ids=["then sent", "never sent", "answered in part"],
 )
@@ -172,25 +178,29 @@ def test_a_call_never_sent_is_asked_again_and_named_and_an_answer_in_part_is_lef
     paced: PacedProviders,
     folder: PrivateFolder,
     monkeypatch: pytest.MonkeyPatch,
-    too_late: int,
+    sent_later: bool,
     reason: str,
     tries: list[tuple[SkipReason | None, ...]],
     missing: dict[str, int],
 ) -> None:
-    """The adapter answers a call whose turn comes too late "ok", partial, with a reason. Semantic Scholar's
-    first `too_late` calls get such an answer."""
+    """The adapter answers a call whose turn comes too late "ok", partial, with a reason. Every one of
+    Semantic Scholar's calls in the search gets such an answer, and those of the recorder's further tries too
+    unless they are `sent_later`."""
     provider = semantic_scholar.SemanticScholarProvider
     in_time = provider._send_within  # pyright: ignore[reportPrivateUsage]
-    turns: list[int] = []
+    waits: list[float] = []
 
     def send_within(self: semantic_scholar.SemanticScholarProvider) -> float:
-        turns.append(1)
-        return -1.0 if len(turns) <= too_late else in_time(self)
+        return in_time(self) if sent_later and waits else -1.0
+
+    async def noted(seconds: float) -> None:
+        waits.append(seconds)  # the recorder waits first before a further try, so the search is over
+        await recorders.asyncio.sleep(seconds)
 
     monkeypatch.setattr(provider, "_send_within", send_within)
     monkeypatch.setattr(semantic_scholar, "NOT_ASKED_REASON", reason)
 
-    recorder(folder, []).record([ONE], commit="c")
+    recorder(folder, [], sleep=noted).record([ONE], commit="c")
 
     [saved] = load_searches(folder, [1])
     assert {one.outcome for one in saved.statuses} == {ProviderOutcome.OK}

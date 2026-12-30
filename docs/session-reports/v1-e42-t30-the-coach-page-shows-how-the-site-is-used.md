@@ -6,7 +6,7 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t30-the-coach-page-shows-how-the-site-is-used` |
-| Session status | PARTIAL: ac1 to ac7 pass; ac8 is the coach's look before the merge <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ac1 to ac8 pass; the applies and the check on dev are the operator's, after the merge <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
@@ -14,10 +14,10 @@
 downloaded, and the Coach page has *How the site is used*. The counts are in a new table, `debate-<env>-tub-activity`, that the cut worker
 can't reach. Nothing is deployed or applied, and no AWS call or real plan was made.
 
-**ac1 to ac7 pass. ac8, the coach's look, is NOT RUN,** and the applies and the check on dev are the operator's. So the Goal stays `InProgress`
-and the task merges `--partial`.
+**ac1 to ac8 pass.** The coach approved the look of each [sample page](#sample-pages) on 2026-12-30. The applies and the check on dev are the operator's, after the
+merge, so the Goal stays `InProgress` and the task merges `--partial`, as the PM ruled.
 
-**Before the merge the coach looks at** the [sample pages](#sample-pages), [every new sentence](#every-new-sentence-for-the-coach) and
+**Still for the coach before the merge:** [the new words that no sample page shows](#every-new-sentence-for-the-coach) and
 [the two policy texts](#the-two-policy-texts-for-the-coach). **After it,** each environment needs [one apply and then its tub](#the-plans-and-the-operators-steps).
 
 ## Sample pages
@@ -41,7 +41,8 @@ On a phone the tables are wider than the screen. They scroll sideways, and the n
 **Approved already, and unchanged:** the section's heading and text, the text at the top of the page, the eight column names, the debaters' sentence, the
 policy's "Usage counts" paragraph, "The tool also counts how often each debater uses it. The coach can see this.", and the form of "Counting started January 12, 2027."
 
-**New, for the coach to approve:**
+**New.** The coach approved the look of the sample pages on 2026-12-30, and the first three are on them. The last three are on no sample page, so they still need the
+coach's word:
 
 | Words | Where |
 |---|---|
@@ -107,7 +108,7 @@ update module.tub_cut.aws_s3_bucket_lifecycle_configuration.results: rule
 
 **The steps, in order. None is on a Wednesday.**
 
-1. The coach looks at the pages and the words above (ac8). Then the merge, `--partial`.
+1. The coach has approved the pages (ac8), and says yes to the last three new sentences and the two policy texts. Then the merge, `--partial`.
 2. Dev: `site_use_plan dev`. The PM reads the lines and the file, the same day.
 3. Dev: `site_use_apply dev`, and then dev's tub from the same commit.
 4. Dev: the runbook's check with a made-up debater, about ten minutes. It measures a cold write and a warm one.
@@ -152,7 +153,7 @@ answer cut off at 1 MB takes one more for each further part.
 
 | Node | Status | Notes |
 |---|---|---|
-| `the-coach-page-shows-usage` | Done but for ac8 | Its acceptance command: `pytest packages/debate_core/tests packages/debate_api/tests -k "usage or coach or tub"`, less slow and live → 1,226 passed |
+| `the-coach-page-shows-usage` | Done | Its acceptance command: `pytest packages/debate_core/tests packages/debate_api/tests -k "usage or coach or tub"`, less slow and live → 1,226 passed |
 
 ## Acceptance criteria
 
@@ -165,7 +166,7 @@ answer cut off at 1 MB takes one more for each further part.
 | ac5: only a coach, and audited first | PASS | `test_exposure.py`, `test_coach_cut_pages.py` (both list the page); `test_the_page_of_usage_is_recorded_first_and_the_record_holds_no_count_and_no_debater`; without the record there is no page |
 | ac6: 90 and 400 days, and `tub users remove` | PASS | `test_each_usage_item_holds_a_number_or_a_day_and_ends_90_or_400_days_after_it_began`; `test_a_removal_erases_the_accounts_counts_alone_and_an_open_session_cant_bring_them_back` |
 | ac7: the policy, the guide and the draft page | PASS | All in this branch. They say from when it holds. "Requests" and "reviews" are left for `v1-e42-t31` and `v1-e42-t32` |
-| ac8: the coach has seen the page and the sentence | NOT RUN | The coach's, before the merge. The [samples](#sample-pages) are ready |
+| ac8: the coach has seen the page and the sentence | PASS | The coach, in this session on 2026-12-30, of the [samples](#sample-pages): "I approve the look of each of the pages as the coach." |
 
 ## Checks
 
@@ -228,7 +229,7 @@ The [steps above](#the-plans-and-the-operators-steps), from the runbook. Nothing
 
 ## Questions for the PM
 
-1. **Does the coach approve the [new sentences](#every-new-sentence-for-the-coach) and [the two policy texts](#the-two-policy-texts-for-the-coach) as they are?** I recommend yes. Each is
+1. **Does the coach approve the [last three new sentences](#every-new-sentence-for-the-coach) and [the two policy texts](#the-two-policy-texts-for-the-coach) as they are?** The pages' look is approved. I recommend yes. Each is
    short, and says only what the code does.
 2. **May the three timing lines stay in the app's log after dev's check?** I recommend yes. They cost three lines for each new copy of the function, and prod's first slow
    write would otherwise leave no figure.

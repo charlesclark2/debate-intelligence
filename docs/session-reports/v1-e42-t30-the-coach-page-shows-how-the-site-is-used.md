@@ -6,21 +6,237 @@
 | Spec | [`plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml`](../../plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml) |
 | Epic / release | `v1-e42-student-web-card-cutting` / `v1.9` |
 | Branch | `task/v1-e42-t30-the-coach-page-shows-how-the-site-is-used` |
-| Session status | IN PROGRESS: the proposal waits for the PM's ruling, and nothing is built <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: ac1 to ac7 pass; ac8 is the coach's look before the merge <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-**This is a proposal. Nothing is built.** It was written on 2026-12-29 from reading the code alone: no test, plan or AWS call was run
-for it. Building waits for the PM's ruling and for `v1-e42-t29` to be merged.
+**Built as the PM ruled on 2026-12-30.** The site counts each debater's sign-ins, searches, and cards opened, added to the cart, copied and
+downloaded, and the Coach page has *How the site is used*. The counts are in a new table, `debate-<env>-tub-activity`, that the cut worker
+can't reach. Nothing is deployed or applied, and no AWS call or real plan was made.
 
-**In short:** the counters go in a new table that the cut worker can't reach, and `v1-e42-t31` puts its requests in the same table later.
-The coach's page takes three reads. Each count is written before the page is sent, because Lambda may lose it otherwise, and a page waits
-a quarter of a second for it at the most. It costs about 10 cents a month. Each environment needs one Terraform apply, before the tub's deploy.
+**ac1 to ac7 pass. ac8, the coach's look, is NOT RUN,** and the applies and the check on dev are the operator's. So the Goal stays `InProgress`
+and the task merges `--partial`.
 
-**Look first at** [question 2](#questions-for-the-pm), because the spec forbids a page that waits for a counter, and at the
-[approved words that are not quite true](#approved-words-that-are-not-quite-true).
+**Before the merge the coach looks at** the [sample pages](#sample-pages), [every new sentence](#every-new-sentence-for-the-coach) and
+[the two policy texts](#the-two-policy-texts-for-the-coach). **After it,** each environment needs [one apply and then its tub](#the-plans-and-the-operators-steps).
 
-## Proposal
+## Sample pages
+
+In `~/.debate-intelligence/t30-how-the-site-is-used/` on the operator's Mac, outside the repository. Every name and count is made up. Each page is one
+`.html` file that opens in a browser, with a picture at a computer's size (`-computer.png`, 1366 by 768) and one at a phone's (`-phone.png`, 390 by 844).
+
+| File | What it shows |
+|---|---|
+| `1-coach` | The Coach page, with its new section |
+| `2-usage-with-15-debaters` | The page with 15 debaters and two months |
+| `3-usage-in-its-first-month` | 12 days after counting started, with "Counting started December 18, 2026." |
+| `4-usage-with-no-debater` | Nobody has signed in yet |
+| `5-search-page-of-a-debater` | The debaters' sentence, under the filters |
+| `6-your-account-of-a-debater` | The debaters' sentence, at the bottom |
+
+On a phone the tables are wider than the screen. They scroll sideways, and the names stay in view.
+
+## Every new sentence, for the coach
+
+**Approved already, and unchanged:** the section's heading and text, the text at the top of the page, the eight column names, the debaters' sentence, the
+policy's "Usage counts" paragraph, "The tool also counts how often each debater uses it. The coach can see this.", and the form of "Counting started January 12, 2027."
+
+**New, for the coach to approve:**
+
+| Words | Where |
+|---|---|
+| "Team totals by month" | The usage page, over the second table |
+| "Month" | That table's first column |
+| "No debater to list." | The usage page, in place of the first table |
+| "The counts can't be opened right now. Try again in a minute." | The usage page, when the counts can't be read or its opening can't be recorded |
+| "Removed debater.2027. Its cuts and its counts are deleted. Any open session ends within five minutes." | What `tub users remove` prints. It said "Its cuts are deleted." |
+| "`tub users remove` also erases the counts of how the account used the site, and may not reach them here yet. Their permission comes with v1-e42-t30's apply in this environment: "How the site is used" in docs/runbooks/cut-worker.md. `tub users disable` works without it" | What `tub users remove` adds when it is refused before the apply |
+
+The guide, [`evidence-search-accounts.md`](../guides/evidence-search-accounts.md), also has new text: "What your coach can see" for students, "Seeing how the site is used" for the
+coach, and two rows of troubles. The coach may read them there. The Students and AI page is still a draft. Its two sentences follow the paragraph that begins
+"We keep a student's request".
+
+## The two policy texts, for the coach
+
+Policy 1.35 has the approved paragraph word for word, and two texts nobody has approved yet.
+
+**From when,** right after the paragraph:
+
+> **From when (version 1.35).** The rule on usage counts, and their row in Retention, hold in an environment from the day the tub with `v1-e42-t30` is
+> deployed there. Nothing is counted there before that day.
+
+**The row in Retention:**
+
+> **The student search pilot's usage counts (E39).** A student's counts for a day: 90 days from that day. The student's username, with the day of their last
+> sign-in: 90 days from that sign-in. The team's totals for a month, with no name: 400 days from the first of that month. After that nobody can see them, and
+> they are erased within days. Removing the student's account erases that student's counts and username sooner. *How it ends:* Expiry, automatically;
+> `tub users remove`.
+
+The policy's change note says that Charlie approves these two by the merge of the pull request.
+
+## The plans, and the operator's steps
+
+The lines below come from the Terraform code and its offline tests, not from a real plan. The runbook's functions stop at any other list.
+Everything is in [How the site is used](../runbooks/cut-worker.md#how-the-site-is-used-v1-e42-t30).
+
+**Dev, and prod once its nine changes are applied:** `Plan: 1 to add, 4 to change, 0 to destroy.`
+
+```text
+create module.evidence_search.aws_dynamodb_table.activity
+update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
+```
+
+**Prod with nothing applied since:** `Plan: 3 to add, 7 to change, 0 to destroy.` Those nine, this task's and `v1-e42-t29`'s make ten lines, because they share
+three:
+
+```text
+create module.evidence_search.aws_cognito_user_group.card_cutting
+create module.evidence_search.aws_dynamodb_table.activity
+create module.tub_cut.aws_ssm_parameter.provider_key["anthropic-key"]
+update module.evidence_search.aws_iam_role_policy.function: policy
+update module.evidence_search.aws_lambda_function.pilot: environment
+update module.evidence_search.aws_ssoadmin_permission_set.accounts[0]: description
+update module.evidence_search.aws_ssoadmin_permission_set_inline_policy.accounts[0]: inline_policy
+update module.tub_cut.aws_iam_role_policy.worker: policy
+update module.tub_cut.aws_lambda_function.worker[0]: environment
+update module.tub_cut.aws_s3_bucket_lifecycle_configuration.results: rule
+```
+
+**The steps, in order. None is on a Wednesday.**
+
+1. The coach looks at the pages and the words above (ac8). Then the merge, `--partial`.
+2. Dev: `site_use_plan dev`. The PM reads the lines and the file, the same day.
+3. Dev: `site_use_apply dev`, and then dev's tub from the same commit.
+4. Dev: the runbook's check with a made-up debater, about ten minutes. It measures a cold write and a warm one.
+5. The promotion to `main`. Turn prod's cutting off.
+6. Prod: `cutting_access_plan prod` (ten lines) if the nine were never applied, or `site_use_plan prod` (five) if they were. The PM reads it, the same day.
+7. Prod: that plan's own apply, and then prod's tub.
+
+The worker isn't deployed for this task. Until an environment's apply, `tub users remove` refuses there and changes nothing, and `disable` works.
+
+## Reads and writes, from the tests
+
+**The page makes 3 reads** for 15 debaters, 30 days and the team's months: `test_the_page_makes_three_reads_for_15_debaters_and_30_days_and_no_scan`. An
+answer cut off at 1 MB takes one more for each further part.
+
+**Writes,** from `test_what_an_action_counts_and_how_many_writes_it_makes`:
+
+| Action | Writes |
+|---|---|
+| A sign-in, or a first sign-in with the authenticator | 3 |
+| A search, one that finds nothing, a page loaded again, or a changed filter | 2 each |
+| A card opened | 2 |
+| A card's copy, or a cut's | 2 |
+| A card added to the cart | 2 |
+| A download of any number of cards, or a cut's file | 2 |
+| The next page, *First page*, *Back to results*, a page fetched ahead, a search with no words, a refused download, a card that isn't there, a cut's page, a landscape page | 0 |
+
+## How each ruling was met
+
+| Ruling | What was built | What holds it |
+|---|---|---|
+| **A.** Waits | A page waits up to 0.25 seconds and a sign-in up to 1. An error, or two slow writes in a row, stops the counting for 60 seconds. The connection opens on a thread of its own as the function starts, with no call to AWS's API and no new permission | `test_usage_counting.py`; dev's check, step 5 |
+| **B.** A write given up on | It is sent once, and its error stays on its own thread. **There are 4 threads and no queue:** when all 4 are busy, the next count is dropped at once. Each write has 1 second to connect, 1 to answer, and one try | `test_a_count_that_was_given_up_on…`, `test_counts_that_hang_do_not_pile_up` |
+| **C.** The day first | The month is written only when the day took the count. The guide and the module's docstring say the two may differ | `test_a_cart_past_its_day_and_a_removed_accounts_session…` |
+| **D.** Marks and expired items | Neither is a row | `test_a_row_is_a_debater_of_the_last_90_days…`, the contract test of a removed account |
+| **E.** A changed filter | It counts, and the guide says so by the Back button | "a changed filter" in the table of actions |
+| **F.** A cut-off answer | The reads follow DynamoDB's next page | `test_a_read_of_usage_counts_that_was_cut_off_goes_on_from_there` |
+| **G.** Prod's plans | Two exact lists. `v1-e42-t29`'s own two functions are gone, because its two changes ride in either plan | `test_cutting_access_runbook.py`, `test_tub_cut_runbook.py` |
+| **H.** Before the apply | `remove` refuses, changes nothing and names the runbook's section. `disable` works | `test_before_an_apply_remove_changes_nothing…`, `test_the_section_a_refused_remove_names_is_in_the_runbook` |
+| **I.** Not saying more than is true | Without `TUB_ACTIVITY_TABLE` there is no section and no sentence, and the page is not found | `test_the_section_and_the_debaters_sentence_are_there_only_while_the_function_counts` |
+
+## Plan nodes
+
+| Node | Status | Notes |
+|---|---|---|
+| `the-coach-page-shows-usage` | Done but for ac8 | Its acceptance command: `pytest packages/debate_core/tests packages/debate_api/tests -k "usage or coach or tub"`, less slow and live → 1,226 passed |
+
+## Acceptance criteria
+
+| Criterion | Status | Evidence (command → result) |
+|---|---|---|
+| ac1: each count goes up by the right number | PASS | `pytest packages/debate_api/tests/test_usage_counts.py` → 33 passed, 23 of them the actions above. Red first |
+| ac2: a count that can't be written stops nothing | PASS | `test_when_the_counts_cannot_be_written_every_answer_is_the_same`, with a store that refuses and one that hangs; in Chromium, the cart works when its request fails |
+| ac3: no card, search or article in a counter, request, log or audit record | PASS | `test_nothing_a_debater_does_puts_a_card_or_a_search_in_the_counts_the_audit_or_the_log`; `test_adding_to_the_cart_sends_one_request_that_says_nothing_and_works_without_its_answer` |
+| ac4: the page's rows and months, with no coach in them | PASS | `test_usage_page.py` → 7 passed; `test_the_page_has_a_row_for_each_debater_and_the_teams_months` |
+| ac5: only a coach, and audited first | PASS | `test_exposure.py`, `test_coach_cut_pages.py` (both list the page); `test_the_page_of_usage_is_recorded_first_and_the_record_holds_no_count_and_no_debater`; without the record there is no page |
+| ac6: 90 and 400 days, and `tub users remove` | PASS | `test_each_usage_item_holds_a_number_or_a_day_and_ends_90_or_400_days_after_it_began`; `test_a_removal_erases_the_accounts_counts_alone_and_an_open_session_cant_bring_them_back` |
+| ac7: the policy, the guide and the draft page | PASS | All in this branch. They say from when it holds. "Requests" and "reviews" are left for `v1-e42-t31` and `v1-e42-t32` |
+| ac8: the coach has seen the page and the sentence | NOT RUN | The coach's, before the merge. The [samples](#sample-pages) are ready |
+
+## Checks
+
+- **The affected set, once:** `scripts/affected_tests.py --run --slow` under `hard_stop.py 600` ran to its end: 324 test files, 9,989 passed and 1 failed, then 107 slow
+  tests passed and 1 failed. **Both failures were old tests that this task had to change,** and they are fixed:
+  - `test_the_matrix_covers_every_route_the_app_serves` wanted rows for the two new routes. It has them now, so each is asked for with every kind of session.
+  - The Chromium journey expected *Back to results* without its new mark, `again=1`.
+
+  Then, by name: the matrix file → 727 passed, the journey and the cart test → 2 passed, and every file with a new test but the one in Chromium → 1,305 passed. Only tests changed after
+  the affected run, so it was not run again.
+- **Left to the pull request's CI:** 63 test files with 597 tests, in `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. No file there changed.
+- **Static:** `ruff check`, `ruff format --check`, `pyright` (whole project, 0 errors), `lint-imports` (24 kept), `check_thin_handlers.py` (101 handlers),
+  `validate_specs.py`, `check_links.py` and `check_command_blocks.py` all pass.
+- **Terraform, offline:** `terraform test` in `evidence_search` → 31 passed; `fmt`, `validate` for dev and prod, and `tflint` pass.
+- **In Chromium:** the usage page is in the walk of every page at three screen sizes, with a 60-letter username → 20 passed. The new cart test passes.
+
+**Shown failing first.** With hollow versions of the new code, the tests failed on their assertions: 23 of 35 in the API, 19 of 21 for counting and the page, 4 of 11 for the
+table, and 44 of 60 for the removal and its command. **Mutants:** 21 in Python and 4 in the Terraform (no `Null` test, a scan, the team's
+months for `remove`, no `ReturnValues`), and all 25 were caught. One of the 21 first crashed instead of misbehaving, and was redone.
+
+## Files changed
+
+- **`debate_core`:** what a count is, the counting and its limits, the page's rows, the table's adapter, the removal, and the new audit action. A fake and a contract suite for the store.
+- **`debate_api`:** the calls that count, `POST /cart/added`, `/coach/usage`, the section and the sentence, and the setting `TUB_ACTIVITY_TABLE`.
+- **`debate_cli`:** `tub users remove` erases the counts.
+- **`infrastructure/modules/evidence_search`:** the table and two statements.
+- **Docs:** the runbook for the cut worker, two other runbooks, ADR-0019, policy 1.35, the guide, the draft site page, the audit record's schema and the dated amendment in this task's spec.
+
+## Tests added and removed
+
+| Tests added | Tests removed | Seconds added |
+|---|---|---|
+| 167 cases, 131 more than before | 36 cases: 26 are one removal test whose steps have new numbers, and 10 were replaced | About 10 seconds of test time, and 2 in Chromium. Run together, 4 at a time, the files take 14 seconds |
+
+More than 25, because removals and access control keep thorough tests. 28 are the access matrix for the two new routes, 12 are the CSRF refusals that every form of the
+site gets, and most of the removal's are the same removal stopped at each of its steps. 23 are the one table of actions above. I wrote 32 new test functions.
+
+## Deviations from the spec
+
+- **Files outside the listed packages:** `docs/data/tub-audit-record.schema.json` (ruling 7), and `tests/docs` and `tests/scripts`, which test the runbook (ruling G).
+- **"Waits for a counter"** is read as the PM ruled. The amendment is in the spec, dated 2026-12-30.
+
+## Decisions and assumptions
+
+- **The app's log gets three new lines for each new copy of the function:** how long the connection, the first write and the second took. They name nobody and no
+  action. Dev's check reads them, and they stay on afterwards, so prod can be checked in the same way.
+- **A removed account leaves a mark for two days:** its opaque id and an expiry, with no count and no username. Without it, an open session could start the counts again.
+- **A connection unused for 20 seconds is not used again,** because the other end may have closed it while Lambda had the function frozen. The number is my choice.
+- **The cart's answer sets no cookie.** It could otherwise arrive after *Sign out* and sign the browser in again.
+- **Not measured:** whether opening the connection slows a cold start, and how long a real write takes. Dev's check gives the second.
+- **The cost, about $0.11 a month,** is the proposal's estimate, from a list price I did not look up.
+
+## Operator follow-ups
+
+The [steps above](#the-plans-and-the-operators-steps), from the runbook. Nothing is to be applied before the merge.
+
+## Follow-up work
+
+- **For the PM:** `v1-e42-t31`'s spec says "a table of their own". Its requests go in this table, under partitions of their own, and it adds its own statements.
+
+## Questions for the PM
+
+1. **Does the coach approve the [new sentences](#every-new-sentence-for-the-coach) and [the two policy texts](#the-two-policy-texts-for-the-coach) as they are?** I recommend yes. Each is
+   short, and says only what the code does.
+2. **May the three timing lines stay in the app's log after dev's check?** I recommend yes. They cost three lines for each new copy of the function, and prod's first slow
+   write would otherwise leave no figure.
+
+## The proposal of 2026-12-29
+
+**The PM accepted this at `7c461dc`, with rulings A to I.** It is kept as it was written, before any code. Where it differs from the sections above, they are right: its line
+numbers, its wait for a sign-in and its rule for the 60 seconds are out of date.
 
 ### 1. Where the counters live
 
@@ -191,7 +407,7 @@ About 30 test cases, shown failing first:
 **The coach looks at,** made from made-up counts: the Coach page's new section; the usage page with 15 debaters, and with none; and the debaters' sentence on the
 search page and *Your account*, on a computer and on a phone.
 
-## Questions for the PM
+### The questions, all answered on 2026-12-30
 
 1. **Do the counters share a table with `v1-e42-t31`, with this task built first?** I recommend yes. The PM would amend "a table of their own" in that spec.
 2. **May a page wait up to 0.25 seconds for a count, and then go out without it?** I recommend yes, and reading "waits for a counter" in the spec as "waits longer than
@@ -204,57 +420,6 @@ search page and *Your account*, on a computer and on a phone.
 7. **May this task's pull request add a "from when" sentence and a Retention row to the policy, and change `docs/data/tub-audit-record.schema.json`?** I recommend yes. I
    would bring the two policy texts with the build. The schema is outside the listed packages, but a test holds it to the code, and opening the page needs a new audit record.
 8. **Is 200 a day the right stop for the cart's count?** I recommend yes: it is 25 full carts.
-
-## Plan nodes
-
-<!-- One row per Plan graph node, in the order they were completed. -->
-
-| Node | Status | Notes |
-|---|---|---|
-| | | |
-
-## Acceptance criteria
-
-<!-- Goal criteria (ac1…) and every node criterion. Status: PASS / FAIL / NOT RUN. -->
-
-| Criterion | Status | Evidence (command → result) |
-|---|---|---|
-| | | |
-
-## Files changed
-
-<!-- Group by package or directory; one line on why each group changed. -->
-
-## Tests added and removed
-
-<!-- Working agreement 12. More than 25 added tests, or more than 10 seconds, needs a sentence saying
-why. Evidence text, removals, access control and spending limits keep their thorough tests. -->
-
-| Tests added | Tests removed | Seconds added |
-|---|---|---|
-| | | |
-
-## Deviations from the spec
-
-None.
-
-## Decisions and assumptions
-
-<!-- Choices the spec left open, with the reasoning. -->
-
-## Operator follow-ups
-
-<!-- Commands the operator must run (anything over ~2 minutes), with where to run them, the exact
-command, expected runtime and what success looks like. Also GitHub/AWS settings to change. -->
-
-None.
-
-## Follow-up work
-
-<!-- Bugs, gaps or ideas outside this task's scope, each with the task or epic it belongs to.
-The PM decides whether they become spec changes or new tasks. -->
-
-None.
 
 ## PM review
 

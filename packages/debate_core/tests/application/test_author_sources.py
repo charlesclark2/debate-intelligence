@@ -20,6 +20,7 @@ from tests.fixtures.extraction.build_pdf_fixtures import (
     PiecedLine,
     SetOff,
     pdf_bytes,
+    with_joined_letters,
 )
 
 from debate_core.application import author_sources
@@ -300,10 +301,13 @@ def test_only_the_authors_with_no_credentials_are_named() -> None:
     assert authors_without_credentials(Citation()) == ()
 
 
+@pytest.mark.parametrize(("drawn", "stored"), [("rivers", "rivers"), ("{sh", "\ufb01sh"), ("{sh", "fish")])
 def test_an_authors_note_a_pdfs_text_leaves_out_is_read_and_an_older_text_is_read_as_before(
-    tmp_path: Path,
+    tmp_path: Path, drawn: str, stored: str
 ) -> None:
-    note = "Ada Quillfeather is a professor of rivers at Northmere College."
+    """A text saved before v1-e09-t95 holds "fi" as one character, and is no other note for that."""
+    older = f"Ada Quillfeather is a professor of {stored} at Northmere College."
+    note = older.replace("\ufb01", "fi")
     body = [
         "The herd was counted each spring from the ridge.",
         "Nobody has asked to end the count since then.",
@@ -315,12 +319,15 @@ def test_an_authors_note_a_pdfs_text_leaves_out_is_read_and_an_older_text_is_rea
                 DrawnLine("By Ada Quillfeather", LEFT_MARGIN, 710.0, 11.0),
                 DrawnLine(body[0], LEFT_MARGIN, 680.0, 11.0),
                 PiecedLine((body[1], SetOff("1")), LEFT_MARGIN, 666.0, 11.0),
-                PiecedLine((SetOff("1", up=3.0, size=5.0), note), LEFT_MARGIN, 90.0, 8.0),
+                PiecedLine(
+                    (SetOff("1", up=3.0, size=5.0), older.replace(stored, drawn)), LEFT_MARGIN, 90.0, 8.0
+                ),
             ]
         ]
     )
+    raw = with_joined_letters(raw)
     text = "\n\n".join(["On the Counting of Herds", "By Ada Quillfeather", " ".join(body)])
     _, shown = cite(tmp_path, None, raw, pdf_text=text)
     assert [line for line in shown.splitlines() if note in line] == [f"[1] about Ada Quillfeather: {note}"]
-    _, shown = cite(tmp_path, None, raw, pdf_text=f"{text}\n\n1{note}")
-    assert shown.count(note) == 1  # as the text's last paragraph
+    _, shown = cite(tmp_path, None, raw, pdf_text=f"{text}\n\n1{older}")
+    assert shown.count("Ada Quillfeather is a professor of") == 1  # as the text's last paragraph

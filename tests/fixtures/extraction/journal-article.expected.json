@@ -10,7 +10,7 @@
     "2. Methods",
     "We compared funding records for revival programs with records for habitat protection in the same regions. Where the two drew on the same donors, we counted a dollar for revival as a dollar withdrawn from protection, which overstates the competition; a long-term view would also count donors who give only because revival is exciting. Agencies that relied on co-operation with private funders reported the sharpest declines, and the biodiversity they protect is concentrated in small populations that cannot wait for a revived species to arrive.",
     "3. Results",
-    "Protecting habitat remained the cost-effective choice in every region we studied. The populations that recovered fastest were those whose habitat was protected before decline set in, and the cooperation of landowners mattered more than any single grant. Some agencies describe their partnerships as co-operation between equals; others call it dependence. Either way, the resur-rection of a lost species does nothing for the environmental conditions that caused its loss.",
+    "Protecting habitat remained the cost-effective choice in every region we studied. The populations that recovered fastest were those whose habitat was protected before decline set in, and the cooperation of landowners mattered more than any single grant. Some agencies describe their partnerships as co-operation between equals; others call it dependence. Either way, the resurrection of a lost species does nothing for the environmental conditions that caused its loss.",
     "4. Conclusion",
     "De-extinction is not a substitute for conservation. The long-term health of living populations depends on environmental protection that is funded before a species is lost, not after. A well-funded revival program is no answer to an extinction that cheaper protection could have prevented.",
     "Acknowledgments",
@@ -28,7 +28,7 @@
     {"paragraph_index": 8, "page_number": 2, "before": "and the bio", "after": "diversity they", "character": "­", "hyphen_kept": false, "decision": "soft_hyphen", "hyphenated_form_count": 0, "joined_form_count": 0},
     {"paragraph_index": 8, "page_number": 2, "before": "in small popu", "after": "lations that", "character": "-", "hyphen_kept": false, "decision": "joined_form_in_document", "hyphenated_form_count": 0, "joined_form_count": 3},
     {"paragraph_index": 10, "page_number": 2, "before": "remained the cost", "after": "-effective choice", "character": "-", "hyphen_kept": true, "decision": "hyphenated_form_in_document", "hyphenated_form_count": 1, "joined_form_count": 0},
-    {"paragraph_index": 10, "page_number": 2, "before": "Either way, the resur", "after": "-rection of", "character": "-", "hyphen_kept": true, "decision": "undetermined", "hyphenated_form_count": 0, "joined_form_count": 0},
+    {"paragraph_index": 10, "page_number": 2, "before": "Either way, the resur", "after": "rection of", "character": "-", "hyphen_kept": false, "decision": "word_list", "hyphenated_form_count": 0, "joined_form_count": 0},
     {"paragraph_index": 10, "page_number": 2, "before": "nothing for the envi", "after": "ronmental conditions", "character": "-", "hyphen_kept": false, "decision": "joined_form_in_document", "hyphenated_form_count": 0, "joined_form_count": 1},
     {"paragraph_index": 14, "page_number": 3, "before": "colleagues of Okonkwo", "after": "-Hale at", "character": "-", "hyphen_kept": true, "decision": "hyphenated_form_in_document", "hyphenated_form_count": 1, "joined_form_count": 0}
   ],

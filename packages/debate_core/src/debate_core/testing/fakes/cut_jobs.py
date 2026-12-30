@@ -27,7 +27,7 @@ from debate_core.application.cut_jobs.spending import (
     team_refusal,
 )
 from debate_core.application.errors import StoreUnavailable
-from debate_core.application.ports.cut_jobs import CutCreation, CutWorkerNotStarted
+from debate_core.application.ports.cut_jobs import CardsCounted, CutCreation, CutWorkerNotStarted
 
 __all__ = ["InMemoryCutJobStore", "InMemoryCutResultStore", "RecordingCutWorkerStarter"]
 
@@ -60,6 +60,8 @@ class InMemoryCutJobStore(_MayFail):
         self.last_cut_until: dict[str, datetime] = {}
         """Of an account kept from cutting, until when a cut it asked for before may still be running."""
         self.submissions: dict[tuple[str, datetime], int] = {}
+        self.cards: CardsCounted | None = None
+        """The site's count of cards."""
         self.stages: list[CutStage] = []
         """Every stage written, in order."""
         self._lock = threading.Lock()
@@ -73,11 +75,21 @@ class InMemoryCutJobStore(_MayFail):
         self.on = on
 
     def account_day(self, account: str, day: date) -> Tally:
+        self.calls.append("account_day")
         return self.tallies.get((account, day), Tally())
 
     def team_day(self, day: date) -> tuple[Tally, frozenset[str]]:
+        self.calls.append("team_day")
         accounts = frozenset(who for who, when in self.tallies if when == day and who is not None)
         return self.tallies.get((None, day), Tally()), accounts
+
+    def team_month(self, month: CalendarMonth) -> Tally:
+        self._called("team_month")
+        return self.tallies.get((None, month), Tally())
+
+    def cards_counted(self) -> CardsCounted | None:
+        self._called("cards_counted")
+        return self.cards
 
     def submissions_in_hour(self, account: str, now: datetime) -> int:
         self._called("submissions_in_hour")
@@ -201,6 +213,9 @@ class InMemoryCutJobStore(_MayFail):
                 self.tallies[key] = self.tallies.get(key, Tally()).settled(settlement)
             if self.places.get(job.owner, (None,))[0] == job.job_id:
                 self.places[job.owner] = (job.job_id, end.at)
+            if end.gives_a_card_to(job.owner_role):
+                counted = self.cards or CardsCounted(0, job_day(end.at))
+                self.cards = replace(counted, cards=counted.cards + 1)
         return True
 
     def _changed(

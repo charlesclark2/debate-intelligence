@@ -34,6 +34,7 @@ from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
 from debate_core.application.cut_jobs.service import CutJobService, CutRequest
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
+from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.ports.tub import DirectoryAccount
 from debate_core.application.tub.access_audit import AccessAuditService
 from debate_core.application.tub.accounts import AccountAdministration
@@ -98,6 +99,7 @@ ACTIONS: Final = (
     "student-cuts-listed",
     "student-cut-viewed",
     "one-students-cuts-listed",
+    "cut-spending-viewed",
 )
 FIELDS: Final = {
     "format_version",
@@ -390,6 +392,9 @@ def cut_job_records(sink: Sink) -> None:
     (debater,) = students.debaters(subject=COACH_SUBJECT, role=Role.COACH)
     page = students.page(debater.account, subject=COACH_SUBJECT, role=Role.COACH)
     assert debater.username == USERNAME and page is not None and len(page.cuts) == 2
+    spending = TeamSpending(jobs=jobs, audit=sink, clock=lambda: NOW, environment="dev")
+    (row,) = spending.page(subject=COACH_SUBJECT, role=Role.COACH).rows
+    assert (row.username, row.cuts) == (USERNAME, 1), "the one that failed for nothing isn't counted"
     opened = students.cut(job_id, subject=COACH_SUBJECT, role=Role.COACH)
     assert opened is not None and (opened.student, opened.sentence) == (USERNAME, CARD_TEXT)
 
@@ -435,7 +440,7 @@ def test_audit_every_actions_record_meets_the_schema_and_holds_no_forbidden_valu
 
 
 def test_audit_the_access_records_carry_exactly_their_fields() -> None:
-    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-12:]}
+    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-13:]}
 
     common = {"format_version", "time", "action", "actor_role", "actor_subject"}
     assert shapes == {
@@ -452,6 +457,7 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
         "student-cuts-listed": common,
         "student-cut-viewed": common | {"cut_job"},
         "one-students-cuts-listed": common | {"account_subject"},
+        "cut-spending-viewed": common,
     }
     assert json.loads(EVERY_ACTION["landscape-viewed"].to_json())["page"] == "school"
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)
@@ -546,6 +552,9 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         ),
         pytest.param("one-students-cuts-listed", {"cut_job": "0" * 32}, id="one student's list naming a cut"),
         pytest.param("one-students-cuts-listed", {"actor_role": "student"}, id="a student listing another's"),
+        pytest.param("cut-spending-viewed", {"actor_role": "student"}, id="a student opening the spending"),
+        pytest.param("cut-spending-viewed", {"count": 42}, id="the spending with a figure"),
+        pytest.param("cut-spending-viewed", {"account_subject": SUBJECT}, id="the spending naming a student"),
         pytest.param("student-cut-viewed", {"actor_role": "student"}, id="a student opening one"),
         pytest.param("student-cut-viewed", {"account_subject": SUBJECT}, id="a view naming the student"),
         pytest.param("student-cut-viewed", {"cut_input": "link"}, id="a view saying what was asked"),

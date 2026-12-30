@@ -53,6 +53,10 @@ spec:
     worker that is running uses the pins and the file in its own build, so it changes only when
     it is deployed. After the promotion no worker is deployed from a build that lacks
     v1-e42-t14, and cutting stays off until v1-e42-t11's check.
+    (PM amendment, 2026-12-29.) **LD debaters start before this promotion,** on card.select 1.1.0,
+    by the coach's choice. So v1-e42-t11 no longer waits for this task. Where this text names it
+    for the deploy of the new pins, read v1-e42-t40, which also builds the refusal of an older
+    version. Cutting is off for that deploy.
     (PM ruling, 2026-12-27.) **Only cuts that name a card type move.** Cuts with no type stay on
     prod's present state, so v1-e42-t17 comes first and this promotion changes the typed part
     alone, with the typed report. Where the text above asks for an untyped report made with the

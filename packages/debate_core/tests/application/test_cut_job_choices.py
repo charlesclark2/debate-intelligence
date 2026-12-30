@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
+from datetime import date
+
 import pytest
 from tests.fixtures.card.card_world import REPOSITORY_ROOT
 
@@ -16,18 +19,25 @@ from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.query_expansion import load_argument_taxonomy
 from debate_core.domain.model_contracts import ModelProvider
 from debate_core.evidence.card_types import CardType
+from debate_core.integrations.landscape.yaml_taxonomy_repository import load_topic_map
 from debate_core.integrations.models.prompt_registry import PromptRegistry
 
 TAXONOMY = load_argument_taxonomy(REPOSITORY_ROOT / "config" / "argument_taxonomy.yaml")
 PROMPTS = PromptRegistry.load(REPOSITORY_ROOT / "prompts")
+DATES = load_topic_map(REPOSITORY_ROOT / "config" / "landscape" / "topics.yaml")
 
 
-def test_the_cut_form_offers_every_topic_the_worker_searches_by_a_name_a_student_reads() -> None:
-    choices = CutChoices.of(TAXONOMY, PROMPTS, [ModelProvider.BEDROCK])
+def choices_from(providers: Collection[ModelProvider], day: date = date(2026, 12, 1)) -> CutChoices:
+    return CutChoices.of(TAXONOMY, PROMPTS, providers, dates=DATES, day=day)
 
-    assert [topic.topic_id for topic in choices.topics] == [topic.id for topic in TAXONOMY.topics]
-    assert TopicChoice("ld-2026-nov-dec-de-extinction", "LD: de-extinction") in choices.topics
-    assert TopicChoice("policy-2026-27-nhi", "Policy: national health insurance") in choices.topics
+
+def test_the_cut_form_offers_the_topics_in_season_by_a_name_a_student_reads() -> None:
+    choices = choices_from([ModelProvider.BEDROCK], date(2026, 11, 20))
+
+    assert choices.topics == (
+        TopicChoice("policy-2026-27-nhi", "Policy: national health insurance"),
+        TopicChoice("ld-2026-nov-dec-de-extinction", "LD: de-extinction"),
+    )
 
 
 @pytest.mark.parametrize(
@@ -56,7 +66,7 @@ def test_the_cut_form_offers_the_card_types_the_pinned_version_guides_and_no_oth
 ) -> None:
     monkeypatch.setattr(card_selection, "CARD_SELECT_TYPED_VERSION", pinned)
 
-    choices = CutChoices.of(TAXONOMY, PROMPTS, [ModelProvider.BEDROCK])
+    choices = choices_from([ModelProvider.BEDROCK])
 
     assert (choices.card_types, choices.types_not_offered) == (offered, not_yet)
 
@@ -80,7 +90,7 @@ def test_every_card_type_has_a_name_and_a_plain_line_of_its_own() -> None:
 def test_a_web_cuts_text_goes_to_the_company_that_keeps_it_longest(
     providers: list[ModelProvider], company: ModelCompany
 ) -> None:
-    assert CutChoices.of(TAXONOMY, PROMPTS, providers).sent_to is company
+    assert choices_from(providers).sent_to is company
 
 
 @pytest.mark.parametrize("providers", [[], [ModelProvider.FAKE], [ModelProvider.BEDROCK, ModelProvider.FAKE]])
@@ -88,4 +98,4 @@ def test_a_provider_no_one_has_written_words_for_is_refused_and_never_called_ama
     providers: list[ModelProvider],
 ) -> None:
     with pytest.raises(ValueError, match="no company"):
-        CutChoices.of(TAXONOMY, PROMPTS, providers)
+        choices_from(providers)

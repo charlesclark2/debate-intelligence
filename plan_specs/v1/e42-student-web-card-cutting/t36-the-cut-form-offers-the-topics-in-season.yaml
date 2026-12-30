@@ -1,0 +1,116 @@
+# TASK v1-e42-t36-the-cut-form-offers-the-topics-in-season - The cut form offers only the topics in season
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t36-the-cut-form-offers-the-topics-in-season
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The cut form offers only the topics in season"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e43-t01's proposal.
+  description: >-
+    **Why.** The form offers every topic in `config/argument_taxonomy.yaml`, and a topic is
+    required. So de-extinction is still offered, although it is over for LD.
+    **What is built.** The form offers a topic by the dates in `config/landscape/topics.yaml`. A
+    topic is offered from 30 days before the first day of its earliest caselist range until the
+    last day of its last one, both days included. LD and PF topics are announced about a month
+    ahead, and debaters start cutting then. So two topics of one event may show side by side in
+    that month, the newer one first. The day is the day in Chicago. No date and no topic id is
+    written in code.
+    **An event is never left without its topic.** If none of an event's topics is offered on a
+    day, because one is over and the next is not close or not in the config yet, the one that
+    ended last stays until another is. **This does not cover PF.** No PF topic was ever in
+    `config/argument_taxonomy.yaml`, so there is none to keep, and no PF topic is offered. That
+    is right for now: on 2026-12-29 the coach said that the team has no PF debaters. A PF topic
+    gets a task of its own only if that changes. A topic that has no dates in `topics.yaml` is
+    offered, and a test on the committed config fails, so that somebody adds them.
+    **A cut that was asked for on a topic no longer offered** opens, downloads and is listed as
+    before. A cut that waits or runs when its topic leaves the form is finished. A form opened
+    before that and sent after it is accepted, as today: the worker still knows every topic.
+    **`find`, `search` and the coach's command line keep every topic.** So do the worker and the
+    landscape pages.
+    **When.** After v1-e42-t02. No student's access waits for it. The tub's image must hold
+    `topics.yaml`; the report says whether it does today. It never runs beside v1-e42-t21, t24,
+    t29, t30, t31, t32, t34 or t35, which change the same pages.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - tests/config
+      - config/landscape/topics.yaml
+    forbidden:
+      - "A topic or its arguments removed from the config"
+      - "A topic id, a date or a resolution in Python code"
+      - "A saved cut hidden, changed or refused because of its topic"
+      - "A deploy, a Terraform apply or a live model call by a session"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t02-cut-jobs-api-and-runner
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        With a set clock, the form offers the right topics on the first and last day of a range,
+        the day before and after, 30 and 31 days before a range, in a month with two topics of
+        one event, newer first, and in a gap between two topics, by tests shown failing first.
+        One test stands at midnight in Chicago and shows that the form changes then, and not at
+        midnight UTC.
+    - id: ac2
+      description: >-
+        No event that has a topic in the config is ever without one on the form, by a test over
+        every day of a season.
+    - id: ac3
+      description: >-
+        A finished, a waiting and a running cut on a topic no longer offered behave as before,
+        and a form opened earlier is accepted, by tests.
+    - id: ac4
+      description: >-
+        `find`, `search` and the worker accept every topic in the config as before, by test.
+    - id: ac5
+      description: >-
+        Every topic in the committed argument taxonomy has dates in topics.yaml, by test.
+status:
+  phase: Succeeded
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t36-the-cut-form-offers-the-topics-in-season-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A debater chooses among the topics being debated now, or about to be, and a topic that is
+    over leaves the form by its date.
+  goalRef:
+    name: v1-e42-t36-the-cut-form-offers-the-topics-in-season
+  graph:
+    nodes:
+      - id: the-cut-form-offers-topics-in-season
+        kind: Task
+        name: Topics in season
+        description: >-
+          A debater chooses among the topics being debated now, or about to be, and a topic that
+          is over leaves the form by its date.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Topics in season checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, tests/config, -k, topic or choices or cut_page]
+status:
+  phase: Pending

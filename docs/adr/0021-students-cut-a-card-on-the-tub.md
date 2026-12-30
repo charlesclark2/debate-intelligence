@@ -178,6 +178,9 @@ included, to someone who holds the coach's credentials. No permission changes fo
 record, and no page deletes a job. The coach's pages need no new permission. In dev the deletes go after the new tub is
 deployed, because the old one still uses them. `TubAccounts` keeps its own two for `tub users remove`.
 
+*Amended 2026-12-29 (`v1-e42-t29`).* In prod the tub's role may also read the team's totals in dev's job table, and nothing else
+in dev ([ADR-0013](0013-two-environments-and-dev-main-promotion.md)). The worker's role is unchanged.
+
 *Added by the PM, 2026-12-23 (ruling 7 on the same proposal).* `tub users remove` on an account whose cut is
 running signs the account out, keeps it from signing in or asking for another cut, and says plainly that the
 removal is not finished, with the exact command to run again once the cut must be over (27 minutes at most).
@@ -307,6 +310,18 @@ were, with no dollar figure. `tub cutting usage` counts the cuts that went past,
 the team a month, under keys of their own. A tally counts what ended jobs cost and the whole $0.75 of every
 other job, so a job that dies needs nothing to notice it. The dollars and counts are kept 400 days, as (5) says.
 
+*Amended 2026-12-29 (`v1-e42-t29`, the coach's decision of 2026-12-28).* The table also holds **one count of the cards cut on the
+site**, in a partition of its own. The tallies can't give it: they count cuts that made no card, and leave out joined ones. The
+worker adds one in the transaction that ends a job, when the job has a card its owner can save. So a worker that runs twice
+counts it once. A student's joined card isn't counted, and a coach's is. A card with a gap in its cite is counted when the job
+ends, because its owner can fill it in. The first card writes the day the count starts from. The count never expires and never
+goes down, also when a cut is removed or an account erased.
+
+**The coach's page of spending** shows the month's tally and what is left of the month's cap, on prod's page for dev too. It has
+a row for each debater who cut this month, made of their days' tallies, one row for the coaches, and one for the accounts that
+were removed, whose tallies stay and no longer have a name. The rows add up to the month. *Cuts left today* is the smallest of
+what the debater's two limits, the team's day and the team's month still cover, in whole $0.75 reservations.
+
 **The coach's switch** is one item in the job table, set with `tub cutting on|off` and shown by
 `tub cutting status`. The submission's transaction checks it, and the worker checks it again before it
 starts and before each article. Switching off therefore stops new jobs at once, and a running job ends
@@ -384,6 +399,9 @@ and role, and the second the job's id. Neither holds whose cut it was or anythin
 holds the coach's subject and role and that debater's opaque subject, never a username, and names no cut. It is written
 before the page is sent, as the other two are. `student-cuts-listed` now stands for the list of debaters.
 
+*Amended 2026-12-29 (`v1-e42-t29`).* It also gains `cut-spending-viewed`: a coach opened the page of spending. It is written before the
+page is sent, and holds the coach's subject and role, with no figure and no other account.
+
 ### (5) Data: what is sent, what is kept, for how long
 
 | Goes to | What | Why |
@@ -411,6 +429,7 @@ Who asked is not sent there either.
 | The fetched article, and an arXiv paper's abstract page | Not kept. Each exists in the worker's temporary folder while the job runs, and is deleted at the end |
 | The article's address, its SHA-256 and the retrieval date | With the card |
 | Spend counters per account | 400 days, as dollars and counts |
+| The count of cards cut on the site, and the day it starts from (`v1-e42-t29`) | No end. It names no account |
 | Audit records | 400 days, as ADR-0019 (e) |
 
 DynamoDB deletes an expired item "within a few days", so the app also refuses any job past its time.
@@ -497,6 +516,10 @@ fail.
    has found one that passes the promotion gate. `card.select` 1.1.1 failed it on 2026-12-25 (`v1-e09-t49`), and the
    coach chose that day to wait for a better version, with no date. No cap refuses a long card. Until then the coach
    alone may try it in dev, on a worker build that has `v1-e09-t43`, as a check and not for cards to use.
+   *(Amended 2026-12-29, the coach's choice:)* **LD debaters start on `card.select` 1.1.0.** The two sentences above that
+   say no student gets web cutting on it, and that the coach waits for a better version, no longer hold. The rules built
+   since then stay: a joined card can't be saved (`v1-e42-t22`), and a long card says so (`v1-e42-t15`). Another version
+   needs the coach's word.
 2. **Why dev does not use dev's routes.** Dev's `card.select` runs on Anthropic's own API, with Sonnet 5.5.
    Using it would put a second provider's key in AWS and send a sentence outside the retention setting in
    (5). It would also make the dev journey test something students will not get.

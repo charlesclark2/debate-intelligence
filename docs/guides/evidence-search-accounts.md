@@ -350,6 +350,9 @@ Use `off` to take it back. Either takes effect within five minutes, and a cut th
 For a new account, `tub users add` takes `--cutting`. In `tub users list`, the *Cutting* column says `yes`, `no`,
 or `as coach`.
 
+**If a new debater doesn't see *Cut a card*:** after the search's own *Set up your authenticator app* page, it can take up to
+five minutes to appear. Signing out and in again shows it at once.
+
 **What it cost:**
 
 ```bash
@@ -387,6 +390,22 @@ you need, because it erases the student's cuts from your page too.
 days* is every cut the debater asked for, whatever became of it. *Counted toward the daily limit* and the cost are the same
 figures as `tub cutting usage` gives for those days, with the cost rounded up to a cent. A debater whose last cut was 31 to 90
 days ago is still listed, with zeros. *Username not recorded* means that the cut is from before the site kept usernames.
+
+**What cuts cost.** Open **Coach**, then **Spending and cards**. At the top is what web cuts cost this month and what is left of the
+month's limit. In prod it shows dev's month too, or says that dev's figures can't be read, and then prod's are still right. The
+table has a row for each debater who cut this month, in Chicago's days:
+
+- *Cuts this month* and *Cost this month* are the figures `tub cutting usage` gives. So the first leaves out the same three
+  kinds of cut, and can be lower than the number a debater asked for. The command prints four decimals. The page rounds the total up
+  to a cent and shares the cents out so that the rows add up to it, so a row can be a cent less than on *What debaters cut*.
+- *Cuts left today* is how many more cuts the site is sure to let that debater start today: whichever is smallest of their own
+  two limits, the team's day and the team's month. It shows a number also when cutting is off, or when you have taken cutting
+  away from that debater, so check `tub cutting status` and `tub users list` for that.
+- *Coaches* is all of the coaches' own cuts together. *Removed accounts* is what accounts you have removed this month had cut:
+  their names are gone, and their dollars still count.
+
+The count of cards is of those cut on the site since the day it names, with yours. It leaves out a card that a debater can't save
+because it joins two parts of an article. It never goes down, so it still has the cards of cuts that were erased.
 
 **A gap in a cite.** When the site could not confirm a card's author, title, publication or date, the student must type in
 each missing part, or say that the article gives no author or no date, before they can copy or download the card ([what the

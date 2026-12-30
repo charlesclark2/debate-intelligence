@@ -56,7 +56,15 @@ from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.audit import ACCOUNT_SUBJECT_PATTERN, AuditAction, AuditRecord
 from debate_core.application.tub.identity import Role
 
-__all__ = ["COUNTED_DAYS", "CUTS_ON_A_PAGE", "Debater", "StudentCut", "StudentCuts", "StudentCutsPage"]
+__all__ = [
+    "COUNTED_DAYS",
+    "CUTS_ON_A_PAGE",
+    "Debater",
+    "StudentCut",
+    "StudentCuts",
+    "StudentCutsPage",
+    "still_there",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -212,9 +220,9 @@ class StudentCuts:
         account whose cuts are all gone."""
         counted_from, _ = day_bounds(first_counted)
         _, until = day_bounds(job_day(now))
-        asked, newest = self._still_there(account, since=counted_from, before=until)
+        asked, newest = still_there(self._jobs, account, since=counted_from, before=until)
         if newest is None:
-            _, newest = self._still_there(account, since=now - JOB_LIFETIME, before=counted_from)
+            _, newest = still_there(self._jobs, account, since=now - JOB_LIFETIME, before=counted_from)
         if newest is None or newest.owner_role is not Role.STUDENT or standing(newest, now) is None:
             return None
         tallies = [self._jobs.account_day(account, day) for day in cut_on]
@@ -226,17 +234,6 @@ class StudentCuts:
             cost_microusd=sum(tally.committed_microusd for tally in tallies),
             last_cut=newest.created_at,
         )
-
-    def _still_there(self, account: str, *, since: datetime, before: datetime) -> tuple[int, CutJob | None]:
-        """How many jobs the account asked for between the two, and the newest. The index may name one for a
-        moment after its account was removed: such a job is left out."""
-        job_ids = list(self._jobs.jobs_of(account, since=since, before=before))
-        while job_ids:
-            newest = self._jobs.read(job_ids[-1])
-            if newest is not None:
-                return len(job_ids), newest
-            job_ids.pop()
-        return 0, None
 
     def _students(self, job_id: str, now: datetime) -> CutJob | None:
         """The job as it stands, when a student asked for it and its 90 days are not over."""
@@ -287,6 +284,20 @@ class StudentCuts:
         except StoreError as problem:
             logger.warning("tub audit: a %s record was not written, so the page was not sent", action.value)
             raise AccessNotRecorded(action) from problem
+
+
+def still_there(
+    jobs: CoachCutJobs, account: str, *, since: datetime, before: datetime
+) -> tuple[int, CutJob | None]:
+    """How many jobs the account asked for between the two, and the newest. The index may name one for a
+    moment after its account was removed: such a job is left out."""
+    job_ids = list(jobs.jobs_of(account, since=since, before=before))
+    while job_ids:
+        newest = jobs.read(job_ids[-1])
+        if newest is not None:
+            return len(job_ids), newest
+        job_ids.pop()
+    return 0, None
 
 
 def _by_username(debater: Debater) -> tuple[bool, str, str]:

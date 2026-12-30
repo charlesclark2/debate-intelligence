@@ -18,15 +18,19 @@ spec:
   description: >-
     **Stop at a proposal; the PM rules before any code or recording.** The only test of search
     is three saved searches on one Policy topic
-    (docs/data/federated-ranking-labelled-searches.md). Nothing covers LD or PF, or a sentence
+    (docs/data/federated-ranking-labelled-searches.md). Nothing covers LD, or a sentence
     that has no good evidence. So no change to search can be shown to help.
-    **The set.** The coach writes about 20 sentences across LD, PF and Policy, 5 of them with no
+    **The set.** The coach writes about 20 sentences across LD and Policy, 4 of them with no
     good evidence to find. Each is searched once with every source the command line has, and the
     results are saved. The top results of each way of ranking that the proposal names are
     pooled, and the coach grades each from 0 to 3, with no rank and no source shown, as the
     earlier sheets were made. 14 sentences are for tuning and 6 are held out. Each part holds
-    all three events and at least one sentence with nothing to find. The split is fixed before a
+    both events and at least one sentence with nothing to find. Three sentences of each event are
+    held out. The split is fixed before a
     score is read.
+    (PM ruling, 2026-12-29.) **PF left the set.** The coach said that day that the team has no PF
+    debaters. Five more Policy sentences take the place of the five for PF once the coach approves
+    them. Without them the set has 15 sentences, nine for tuning and six held out.
     **The score.** A command replays the saved results with no network and gives recall in the
     top 20 and nDCG@10, by event and in all. For the sentences with nothing to find it counts
     how often a find rightly ends with no card, once finds have been run on them. A result
@@ -90,7 +94,7 @@ metadata:
 spec:
   description: >-
     About 20 of the coach's sentences, with their search results saved and graded, give today's
-    search its first score on all three events.
+    search its first score on LD and Policy.
   goalRef:
     name: v1-e43-t01-a-test-set-of-real-finds
   graph:
@@ -100,7 +104,7 @@ spec:
         name: Find test set
         description: >-
           About 20 of the coach's sentences, with their search results saved and graded, give
-          today's search its first score on all three events.
+          today's search its first score on LD and Policy.
         estimatedEffort: 6h
         acceptanceCriteria:
           - type: test_passes

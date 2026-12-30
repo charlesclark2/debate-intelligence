@@ -29,7 +29,12 @@ from starlette.concurrency import run_in_threadpool
 
 from debate_api.access import Access, RouteAccess
 from debate_api.cite_form import fill_in_cite
-from debate_api.coach_cut_pages import debater_cuts_page, debaters_page, student_cut_page
+from debate_api.coach_cut_pages import (
+    debater_cuts_page,
+    debaters_page,
+    spending_page,
+    student_cut_page,
+)
 from debate_api.cookies import ALL_COOKIES, ENROLMENT_COOKIE, SESSION_COOKIE, SIGN_IN_COOKIE
 from debate_api.cut_pages import cut_card_copy, cut_card_file, cut_form, cut_job_page
 from debate_api.cutting import cut_status, remove_cut, start_cut
@@ -80,6 +85,7 @@ ROUTE_ACCESS: Final = {
     "/coach/cuts": Access.COACH,
     "/coach/cuts/{job_id}": Access.COACH,
     "/coach/debaters/{account}": Access.COACH,
+    "/coach/spending": Access.COACH,
     "/cut": Access.CUTTING,
     "/cut/{job_id}": Access.CUTTING,
     "/cut/{job_id}/status": Access.CUTTING,
@@ -157,6 +163,7 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
     app.add_api_route(
         "/coach/debaters/{account}", debater_cuts_page, methods=["GET"], include_in_schema=False
     )
+    app.add_api_route("/coach/spending", spending_page, methods=["GET"], include_in_schema=False)
     app.add_api_route("/cut", cut_form, methods=["GET"], include_in_schema=False)
     app.add_api_route("/cut", start_cut, methods=["POST"], include_in_schema=False)
     app.add_api_route("/cut/{job_id}", cut_job_page, methods=["GET"], include_in_schema=False)

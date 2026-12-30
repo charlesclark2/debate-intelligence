@@ -535,11 +535,12 @@ dev was applied: check `owner.auto.tfvars` and re-apply.
 
 This is the deploy every later change uses: no override, the deployer profile.
 
-The image also holds the committed files that *Cut a card* follows (`v1-e42-t04`): `prompts/`, the topics, the cut
-worker's settings and the routing file they name. The script refuses to build without them. So when a pinned prompt
-or the web cuts' route changes, turn cutting off, deploy the tub and then
-[the cut worker](cut-worker.md#a-new-image-later), and only then turn it on again. Between the two, the form could offer types the worker does not cut, or name the
-wrong company.
+The image also holds the committed files that *Cut a card* follows (`v1-e42-t04`): `prompts/`, the topics, the days each
+topic is debated on (`config/landscape/topics.yaml`, `v1-e42-t36`), the cut worker's settings and the routing file they
+name. The script refuses to build without them. So when a pinned prompt, the web cuts' route or the list of topics in
+`config/argument_taxonomy.yaml` changes, turn cutting off, deploy the tub and then
+[the cut worker](cut-worker.md#a-new-image-later), and only then turn it on again. Between the two, the form could offer
+types or a topic the worker does not cut, or name the wrong company. A change to a topic's days alone needs only the tub.
 
 **Operator command** (expected runtime ~3 min)
 Where: `$WT`
@@ -3523,7 +3524,8 @@ loaded for a download*), and never a search (`v1-e39-t35`).
 | `the suppression list was not read, so no search is answered until it is: <error type>` | The list could not be read (`StoreAccessDenied` when it does not exist, see above), or holds a line this build cannot read (`ValueError`). Every search and card page answers `503`, and every request tries again | Create the list if it is missing; otherwise read the list with the operator profile and find the line, as the removal runbook's residue section does |
 | `tub audit: a card-viewed record was not written, so the card was not sent` (or `card-copied`, `cards-downloaded`, `cut-copied`, `cut-downloaded`) | The audit log refused a write; the card was not sent (gate item 4, and for a student's own cut the E42 gate's item 8) | Check the audit group exists and the role may write to it (step 9) |
 | `tub audit: a searched record was not written` | A search count was lost; the search was answered | Nothing if it does not repeat |
-| `tub audit: a landscape-viewed record was not written, so the page was not sent` (or `student-cuts-listed`, `one-students-cuts-listed`, `student-cut-viewed`) | The audit log refused a write; the landscape page, or the coach's page of what debaters cut, of one debater's cuts or of one cut, was not sent (gate items 4 and 11, and the E42 gate's item 8) | As for a card view |
+| `tub audit: a landscape-viewed record was not written, so the page was not sent` (or `student-cuts-listed`, `one-students-cuts-listed`, `student-cut-viewed`, `cut-spending-viewed`) | The audit log refused a write; the landscape page, or the coach's page of what debaters cut, of one debater's cuts, of one cut or of spending, was not sent (gate items 4 and 11, and the E42 gate's item 8) | As for a card view |
+| `dev's spending on cuts was not read: <error type>` (or `this function has no name for its table`) | On prod: the coach's page of spending was sent without dev's month, and says so | Nothing if it does not repeat. `StoreAccessDenied`, or no name for the table, means that [prod's apply](cut-worker.md#what-cuts-cost-and-how-many-cards-v1-e42-t29) is not done |
 
 A refused index leaves the last loaded one serving in an environment that has one. An environment
 with none, a new one, answers `503` to every search until an index loads, and tries again on every

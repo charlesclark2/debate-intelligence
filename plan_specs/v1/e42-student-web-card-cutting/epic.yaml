@@ -415,19 +415,16 @@ spec:
         - v1-e42-t10-a-students-card-carries-the-authors-credentials
     - id: t11
       kind: Task
-      name: 'The cut worker refuses card.select 1.1.0 and runs the newer version in dev and prod'
+      name: 'The cut worker is deployed in dev and prod with the version the coach chose for LD debaters'
       description: >-
-        The cut worker refuses the old card.select version and is deployed with the newer
-        one, which students' web cutting waits for.
+        The cut worker is deployed in dev and prod with the card.select version the coach chose
+        for LD debaters, and the runbook's check says so.
       inputs:
         specRef: plan_specs/v1/e42-student-web-card-cutting/t11-the-cut-worker-selects-with-a-newer-prompt.yaml
         goalRef: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt
       dependsOn:
       - t08
       - ext-v1-e09-t43-a-cut-never-leaves-text-out-of-its-middle
-      - ext-v1-e09-t78-the-next-candidate-passes-for-students
-      - t14
-      - t13
       - ext-v1-e09-t70-a-page-with-no-article-text-is-refused-before-a-model-is-asked
       - ext-v1-e09-t71-a-name-from-elsewhere-on-the-page-is-not-its-author
       acceptanceCriteria:
@@ -974,6 +971,7 @@ spec:
         goalRef: v1-e42-t31-a-debater-sends-the-coach-a-feature-request
       dependsOn:
       - t28
+      - t30
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t31-a-debater-sends-the-coach-a-feature-request reports phase Succeeded
@@ -1072,5 +1070,106 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t35-the-coach-reads-messages-written-for-the-coach
+    - id: t36
+      kind: Task
+      name: 'The cut form offers only the topics in season'
+      description: >-
+        A debater chooses among the topics being debated now, or about to be, and a topic that
+        is over leaves the form by its date.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t36-the-cut-form-offers-the-topics-in-season.yaml
+        goalRef: v1-e42-t36-the-cut-form-offers-the-topics-in-season
+      dependsOn:
+      - t02
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t36-the-cut-form-offers-the-topics-in-season reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t36-the-cut-form-offers-the-topics-in-season
+    - id: t37
+      kind: Task
+      name: 'A debater who has just set up the authenticator sees Cut a card at once'
+      description: >-
+        A debater with cutting who finishes the site's own authenticator page can cut a card
+        straight away, and not only up to five minutes later.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t37-a-new-debater-sees-cut-a-card-at-once.yaml
+        goalRef: v1-e42-t37-a-new-debater-sees-cut-a-card-at-once
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t37-a-new-debater-sees-cut-a-card-at-once reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t37-a-new-debater-sees-cut-a-card-at-once
+    - id: t38
+      kind: Task
+      name: 'The spending page says when cutting is off'
+      description: >-
+        The coach's Spending and cards page says that cutting is turned off, so that nobody
+        reads Cuts left today as cuts a debater can start.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t38-the-spending-page-says-when-cutting-is-off.yaml
+        goalRef: v1-e42-t38-the-spending-page-says-when-cutting-is-off
+      dependsOn:
+      - t29
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t38-the-spending-page-says-when-cutting-is-off reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t38-the-spending-page-says-when-cutting-is-off
+    - id: t39
+      kind: Task
+      name: 'The dev journey says plainly when it meets a page it doesn''t expect'
+      description: >-
+        The web-cutting journey's script knows the site's own authenticator page, stops with a
+        plain line on any other page, and asks for a card type only when the form has one.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t39-the-dev-journey-knows-the-authenticator-page.yaml
+        goalRef: v1-e42-t39-the-dev-journey-knows-the-authenticator-page
+      dependsOn:
+      - t05
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t39-the-dev-journey-knows-the-authenticator-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t39-the-dev-journey-knows-the-authenticator-page
+    - id: t40
+      kind: Task
+      name: 'The cut worker refuses an older card.select version once a newer one is pinned'
+      description: >-
+        Once a newer selection is pinned for students, the cut worker doesn't start with an
+        older one, or with only a part of what was pinned.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t40-the-cut-worker-refuses-an-older-pin.yaml
+        goalRef: v1-e42-t40-the-cut-worker-refuses-an-older-pin
+      dependsOn:
+      - t11
+      - t13
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t40-the-cut-worker-refuses-an-older-pin reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t40-the-cut-worker-refuses-an-older-pin
 status:
   phase: Pending

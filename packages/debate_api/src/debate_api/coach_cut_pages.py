@@ -1,5 +1,5 @@
-"""The coach's pages of students' web cuts: the debaters, one debater's cuts, and one cut (`v1-e42-t23`,
-`v1-e42-t28`, ADR-0021 (6)).
+"""The coach's pages of students' web cuts: the debaters, one debater's cuts, one cut, and what they all cost
+(`v1-e42-t23`, `v1-e42-t28`, `v1-e42-t29`, ADR-0021 (6)).
 
 `GET /coach/cuts` is every debater with a cut that is still kept, and their last 30 days: the cuts, how many
 count toward the daily limit, and the dollars.
@@ -7,6 +7,9 @@ count toward the daily limit, and the dollars.
 The address has the account's opaque id and never the username.
 `GET /coach/cuts/{job_id}` is one student's cut: who asked and when, the sentence and any link, and the card
 with the article it came from, or what the student was told when there was none.
+`GET /coach/spending` is the month's spending and what is left of its limit, a row for everyone who cut this
+month, and how many cards were cut on the site. Prod's page also has dev's month, or says that it can't be
+read.
 
 **Only to look at.** No page here has a form, a Copy card or a download, and no route changes or gives away
 anything. A debater's cuts and one cut's page say where a card joins two distant parts, and where the student
@@ -16,7 +19,8 @@ answered for it (`v1-e42-t27`), and one cut's own page shows what they typed.
 
 **Who, and what is kept.** Every path under `/coach` is the coach's alone (:mod:`debate_api.access`). Each
 opening is in the audit log before the page is sent, and a page that cannot be recorded is not sent: that is
-:class:`~debate_core.application.cut_jobs.student_cuts.StudentCuts`'s, which these pages only show. On a
+:class:`~debate_core.application.cut_jobs.student_cuts.StudentCuts`'s and
+:class:`~debate_core.application.cut_jobs.team_spending.TeamSpending`'s, which these pages only show. On a
 function without web cutting's settings no page here exists.
 """
 
@@ -33,15 +37,26 @@ from debate_api.state import pilot_state
 from debate_core.application.budget import BUDGET_MONTH_ZONE
 from debate_core.application.cut_jobs.page_words import coach_cite_gap_words, dollars
 from debate_core.application.cut_jobs.record import failure_message
+from debate_core.application.cut_jobs.spending_words import (
+    DEV_IS_UNREAD,
+    cards_words,
+    costs_that_add_up,
+    limits_words,
+    month_words,
+)
 from debate_core.application.cut_jobs.student_cuts import StudentCut
+from debate_core.application.cut_jobs.team_spending import RowKind, SpendingRow
 from debate_core.application.errors import StoreError
 from debate_core.application.tub.access_audit import AccessNotRecorded
 from debate_core.application.tub.sessions import Session
 from debate_core.domain.search_card_html import render_card_html
 
-__all__ = ["debater_cuts_page", "debaters_page", "student_cut_page"]
+__all__ = ["debater_cuts_page", "debaters_page", "spending_page", "student_cut_page"]
 
 _UNREACHABLE: Final = "Debaters' cuts can't be opened right now. Try again in a minute."
+_SPENDING_UNREACHABLE: Final = "Spending can't be opened right now. Try again in a minute."
+
+_SHARED_ROWS: Final = {RowKind.REMOVED: "Removed accounts", RowKind.COACHES: "Coaches"}
 
 
 def debaters_page(request: Request) -> Response:
@@ -121,6 +136,33 @@ def student_cut_page(job_id: str, request: Request) -> Response:
     )
 
 
+def spending_page(request: Request) -> Response:
+    """What cuts cost this month, what is left, and how many cards were cut."""
+    session, cutting = _session(request), pilot_state(request).services.cutting
+    if cutting is None:
+        return not_found()
+    try:
+        page = cutting.spending.page(subject=session.subject, role=session.role)
+    except (StoreError, AccessNotRecorded):
+        return _unreachable(request, "Spending and cards", _SPENDING_UNREACHABLE)
+    unread = (DEV_IS_UNREAD,) if page.dev_is_unread else ()
+    costs = costs_that_add_up([row.cost_microusd for row in page.rows])
+    return pilot_state(request).renderer.render(
+        "coach_spending.html",
+        holder=session,
+        lines=(*map(month_words, page.months), *unread, cards_words(page.cards)),
+        rows=[
+            (_row_name(row), row.cuts, cost, row.cuts_left)
+            for row, cost in zip(page.rows, costs, strict=True)
+        ],
+        limits=limits_words(page.caps),
+    )
+
+
+def _row_name(row: SpendingRow) -> str:
+    return _SHARED_ROWS.get(row.kind) or row.username or "Username not recorded"
+
+
 def _day(moment: datetime) -> str:
     """`Dec 22`, in Chicago."""
     local = moment.astimezone(BUDGET_MONTH_ZONE)
@@ -135,13 +177,15 @@ def _cite_gap(cut: StudentCut) -> tuple[str, ...]:
     return coach_cite_gap_words(cut.cite_gaps, cut.cite_answers, is_joined=cut.is_joined)
 
 
-def _unreachable(request: Request) -> Response:
+def _unreachable(
+    request: Request, heading: str = "What debaters cut", message: str = _UNREACHABLE
+) -> Response:
     return pilot_state(request).renderer.render(
         "refused.html",
         holder=_session(request),
         status_code=503,
-        heading="What debaters cut",
-        message=_UNREACHABLE,
+        heading=heading,
+        message=message,
     )
 
 

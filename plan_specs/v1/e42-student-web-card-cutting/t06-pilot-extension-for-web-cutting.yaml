@@ -109,6 +109,12 @@ spec:
     (PM ruling, 2026-12-28.) **v1-e09-t94 comes before the first grant too.** It keeps a place
     or a subject in a byline, such as "Hong Kong Correspondent", from reaching a debater as a
     confirmed author. The dev deploy and the dev journey don't wait for it either.
+    (PM record, 2026-12-29.) **The dev journey is passed** (ac5): every step, with a tub and a
+    worker both built from f7016e6, and card.select 1.1.0. If another version is to select in
+    prod, the PM says before the first grant whether the journey runs again.
+    **v1-e42-t37 goes to prod in the same promotion as the first group's build.** Without it, a
+    debater who sets up the authenticator on the site's own page may not see Cut a card for up
+    to five minutes. Signing out and in again cures it, so it is no condition of a grant.
   priority: 2
   constraints:
     packages:

@@ -2184,5 +2184,25 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e09-t99-a-covers-title-is-set-against-the-papers-own
+    - id: t100
+      kind: Task
+      name: 'Six more first halves keep their hyphen in a PDF'
+      description: >-
+        A word such as "petro-state" that a PDF breaks at its own hyphen keeps it, for six more
+        first halves, and no hook can change the word list's files.
+      inputs:
+        specRef: plan_specs/v1/e09-v1-quality-pilot/t100-six-more-first-halves-keep-their-hyphen.yaml
+        goalRef: v1-e09-t100-six-more-first-halves-keep-their-hyphen
+      dependsOn:
+      - t95
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e09-t100-six-more-first-halves-keep-their-hyphen reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e09-t100-six-more-first-halves-keep-their-hyphen
 status:
   phase: Pending

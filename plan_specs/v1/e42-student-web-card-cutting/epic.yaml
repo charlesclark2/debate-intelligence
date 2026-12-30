@@ -974,6 +974,7 @@ spec:
         goalRef: v1-e42-t31-a-debater-sends-the-coach-a-feature-request
       dependsOn:
       - t28
+      - t30
       acceptanceCriteria:
       - type: command_succeeds
         name: Task spec v1-e42-t31-a-debater-sends-the-coach-a-feature-request reports phase Succeeded
@@ -1092,5 +1093,65 @@ spec:
         - scripts/validate_specs.py
         - --require-succeeded
         - v1-e42-t36-the-cut-form-offers-the-topics-in-season
+    - id: t37
+      kind: Task
+      name: 'A debater who has just set up the authenticator sees Cut a card at once'
+      description: >-
+        A debater with cutting who finishes the site's own authenticator page can cut a card
+        straight away, and not only up to five minutes later.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t37-a-new-debater-sees-cut-a-card-at-once.yaml
+        goalRef: v1-e42-t37-a-new-debater-sees-cut-a-card-at-once
+      dependsOn:
+      - t23
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t37-a-new-debater-sees-cut-a-card-at-once reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t37-a-new-debater-sees-cut-a-card-at-once
+    - id: t38
+      kind: Task
+      name: 'The spending page says when cutting is off'
+      description: >-
+        The coach's Spending and cards page says that cutting is turned off, so that nobody
+        reads Cuts left today as cuts a debater can start.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t38-the-spending-page-says-when-cutting-is-off.yaml
+        goalRef: v1-e42-t38-the-spending-page-says-when-cutting-is-off
+      dependsOn:
+      - t29
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t38-the-spending-page-says-when-cutting-is-off reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t38-the-spending-page-says-when-cutting-is-off
+    - id: t39
+      kind: Task
+      name: 'The dev journey says plainly when it meets a page it doesn''t expect'
+      description: >-
+        The web-cutting journey's script knows the site's own authenticator page, stops with a
+        plain line on any other page, and asks for a card type only when the form has one.
+      inputs:
+        specRef: plan_specs/v1/e42-student-web-card-cutting/t39-the-dev-journey-knows-the-authenticator-page.yaml
+        goalRef: v1-e42-t39-the-dev-journey-knows-the-authenticator-page
+      dependsOn:
+      - t05
+      acceptanceCriteria:
+      - type: command_succeeds
+        name: Task spec v1-e42-t39-the-dev-journey-knows-the-authenticator-page reports phase Succeeded
+        command: uv
+        args:
+        - run
+        - scripts/validate_specs.py
+        - --require-succeeded
+        - v1-e42-t39-the-dev-journey-knows-the-authenticator-page
 status:
   phase: Pending

@@ -1,0 +1,103 @@
+# TASK v1-e42-t37-a-new-debater-sees-cut-a-card-at-once - A debater who has just set up the authenticator sees Cut a card at once
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t37-a-new-debater-sees-cut-a-card-at-once
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "A debater who has just set up the authenticator sees Cut a card at once"
+spec:
+  # Filed by the PM, 2026-12-29, from the web-cutting journey on dev that day.
+  description: >-
+    **What is wrong.** When an account has no authenticator yet, the site shows its own page to
+    set one up, and opens the session after it. That session doesn't carry the account's right
+    to cut cards. So Cut a card is missing, and its address answers "Not Found", until the site
+    reads the account again, up to five minutes later. It happened to the made-up student on dev
+    on 2026-12-29. Every debater who is given cutting before their first sign-in, and meets that
+    page, would see it on their first day.
+    **The cause.** `SignInService.finish_enrolment` builds the session without `card_cutting`,
+    and the pending enrolment and its cookie don't hold it. An ordinary sign-in and the
+    five-minute check both read it.
+    **What is built.** The session after that page has the same right to cut as the account has.
+    The session either carries the right through the pending enrolment and its cookie, or reads
+    the account's groups again when the page is finished; the session picks one and says why. A
+    cookie written before this task still opens the page, and gives no right by itself.
+    **When.** Any time. It is no condition of v1-e42-t06, because signing out and in again cures
+    it. It goes to prod in the same promotion as the first group's build. It removes the
+    paragraph "If a new debater doesn't see *Cut a card*" from the accounts guide.
+  priority: 2
+  constraints:
+    packages:
+      - debate_core.application
+      - packages/debate_core/tests
+      - debate_api
+      - packages/debate_api/tests
+      - docs/guides
+    forbidden:
+      - "A right to cut given by anything but the account's group"
+      - "A longer time between two checks of an account"
+      - "A group, a username or a code written to a log"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t23-the-coach-sees-every-students-web-cut
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        A student with cutting who finishes the authenticator page opens Cut a card with their
+        next request, by a test shown failing first.
+    - id: ac2
+      description: >-
+        A student without cutting, and one whose right was taken back before the five-minute
+        check, get no more than today, by tests. The report says what happens if the right is
+        taken back while the page is open.
+    - id: ac3
+      description: >-
+        A pending enrolment's cookie from before this task is still read and gives no right to
+        cut, by test, and a changed cookie is refused as today.
+    - id: ac4
+      description: >-
+        The accounts guide no longer has the paragraph on waiting or signing in again.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t37-a-new-debater-sees-cut-a-card-at-once-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    A debater with cutting who finishes the site's own authenticator page can cut a card
+    straight away, and not only up to five minutes later.
+  goalRef:
+    name: v1-e42-t37-a-new-debater-sees-cut-a-card-at-once
+  graph:
+    nodes:
+      - id: a-new-debater-sees-cut-a-card-at-once
+        kind: Task
+        name: Cut a card at once
+        description: >-
+          A debater with cutting who finishes the site's own authenticator page can cut a card
+          straight away, and not only up to five minutes later.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: Cut a card at once checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_api/tests, -k, sign_in or enrol or cookies or access]
+status:
+  phase: Pending

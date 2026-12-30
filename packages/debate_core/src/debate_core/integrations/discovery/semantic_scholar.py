@@ -49,32 +49,41 @@ first included, so it is not usable for the team. :func:`semantic_scholar_factor
 enabled it and the search did not name it, does not count it as partial (v1-e07-t15). The adapter
 itself still takes `api_key=None` and then sends no header, but no factory builds it so.
 
-**The pace** (PM rulings of 2026-11-09 and, for its margin, 2026-12-03 on v1-e07-t25). Semantic
+**The pace** (PM rulings of 2026-11-09, 2026-12-03 on v1-e07-t25 and 2026-12-29 on v1-e43-t12). Semantic
 Scholar's API page (semanticscholar.org/product/api, read by the PM 2026-11-09 and again 2026-12-02)
 gives a key 1 request a second on all endpoints, and keyless callers one shared pool of 1,000 a second
 among all of them, which may be throttled under heavy use; it publishes no stricter figure for one
 keyless caller. The pacer spaces sends on this machine's clock, so two requests sent exactly a second
 apart can reach Semantic Scholar less than a second apart when the first one's trip is the slower. On a
 key that is a 429 caused by timing alone, and the API licence (§5.1) allows a key that exceeds its rate
-to be suspended. So the adapter keeps one request every 1.1 seconds, one at a time, with a key and
-without (:data:`KEYED_PACE`, :data:`KEYLESS_PACE`): a tenth of a second of jitter is absorbed. It is
-never faster than one a second. The pace runs on the shared
+to be suspended. So v1-e07-t25 kept one request every 1.1 seconds. In the coach's five saved finds that
+pace still had 4 of 6 requests refused, and in the operator's check of 2026-12-29 2 of 3, against 2 of 6 sent
+2 seconds apart. So the adapter keeps one request every 2 seconds, one at a time, with a key and
+without (:data:`KEYED_PACE`, :data:`KEYLESS_PACE`). Those are few requests, one refusal at 2 seconds was a
+round's first request, and all four had the message for callers without a key, so why Semantic Scholar
+refuses is still open. The pace runs on the shared
 :class:`~debate_core.integrations.discovery.pace.Pacer` of v1-e07-t10. A query waits for its turn
-only while its answer could still come back within `providers.timeout_seconds` of when it was
-asked: until the timeout less the reserve, Crossref's rule
+only while its answer could still come before the search ends: until
+`providers.search_deadline_seconds` less the reserve, Crossref's rule
 (:class:`~debate_core.integrations.discovery.pace.AnswerTimes`). A query still waiting then is
 never sent. It is answered at its deadline with no results, marked partial, and an error naming the
 pace and, without a key, what a key would and would not do. The wrapper hears from the pacer that
 it was never sent and counts it "not asked", neither a failure nor a latency sample. A query whose
-turn comes while the wrapper holds Semantic Scholar after a 429, or after its breaker has opened, is
+turn comes while the wrapper holds Semantic Scholar after a first 429 waits the hold out (v1-e08-t32); one
+whose turn comes after two in a row, or after its breaker has opened, is
 refused at its turn and never sent (v1-e07-t22): on 2026-11-11 every keyless request was answered 429
 and the queries behind the first were sent anyway.
 
+**A second try** (v1-e43-t12). The wrapper asks a query answered 429 once more, last in line, because this
+adapter says so (:attr:`SemanticScholarProvider.second_try_within_seconds`).
+
 **Refusals** go through :func:`~debate_core.integrations.discovery.http_failures.provider_error_for_status`:
 a `429` is :class:`~debate_core.application.errors.ProviderRateLimited`, held for its `Retry-After`
-when one is sent and for the wrapper's exponential backoff when not (v1-e07-t22); a `403` (a key
+when one is sent and for the wrapper's exponential backoff when not (v1-e07-t22), and its message says
+what the request was sent beside, which limits the answer stated and whether it was the message for callers
+without a key (:func:`~debate_core.integrations.discovery.http_failures.rate_limit_facts`); a `403` (a key
 Semantic Scholar refuses) or any other `4xx` is a refusal; a `3xx` is a refusal naming only the host
-it points to. No request is ever retried here.
+it points to. None of those is asked again.
 
 **The mapping** (:func:`candidate_from_paper`):
 
@@ -124,7 +133,11 @@ from debate_core.application.skipped_queries import NOT_ASKED_REASON
 from debate_core.domain.article import ArticleIdentifiers
 from debate_core.domain.discovery import CandidateResult, DatePrecision, ProviderQuery, ProviderResponse
 from debate_core.domain.enums import SourceType
-from debate_core.integrations.discovery.http_failures import provider_error_for_status, redirect_failure
+from debate_core.integrations.discovery.http_failures import (
+    provider_error_for_status,
+    rate_limit_facts,
+    redirect_failure,
+)
 from debate_core.integrations.discovery.pace import AnswerTimes, Pace, Pacer, Sleep
 from debate_core.integrations.discovery.redaction import logger, protect_logs
 from debate_core.integrations.discovery.registry import ProviderNotConfigured
@@ -185,16 +198,18 @@ SEMANTIC_SCHOLAR_KEY_VARIABLE: Final = "DEBATE_PROVIDERS__SEMANTIC_SCHOLAR_API_K
 # semanticscholar.org/product/api, read by the PM 2026-11-09 and again 2026-12-02: an API key's
 # introductory rate is 1 request a second on all endpoints; unauthenticated callers share 1,000 a
 # second among all of them and may be throttled further, with no stricter per-caller figure published
-# (PM ruling 1). The 0.1 s margin is the PM's ruling of 2026-12-03 on v1-e07-t25.
-KEYED_PACE: Final = Pace(requests=1, interval_seconds=1.1, concurrency=1)
-"""One request every 1.1 seconds, one at a time: a key's one a second, with a tenth of a second of margin.
+# (PM ruling 1). Two seconds, half that rate, is the PM's ruling of 2026-12-29 on v1-e43-t12.
+KEYED_PACE: Final = Pace(requests=1, interval_seconds=2.0, concurrency=1)
+"""One request every 2 seconds, one at a time: half a key's one a second.
 
-The margin absorbs jitter between two sends, so they never reach Semantic Scholar inside one second.
-It composes with the wrapper's backoff unchanged: a 429's least hold, 2 s, is still longer than one
-spacing, so after a 429 the next query in line is refused at its turn (v1-e07-t22).
+At 1.1 seconds more than half of the requests seen were refused, at 2 seconds a third, on few requests
+(the module's docstring has the counts).
 """
 
-KEYLESS_PACE: Final = Pace(requests=1, interval_seconds=1.1, concurrency=1)
+KEYLESS_WORDS: Final = "apply for a key"
+"""What Semantic Scholar's 429 says, in lower case, to a caller it did not recognise a key from."""
+
+KEYLESS_PACE: Final = Pace(requests=1, interval_seconds=2.0, concurrency=1)
 """The same without a key: the shared pool publishes no per-caller figure, so the keyed one is kept."""
 
 SOURCE_TYPE_BY_PUBLICATION_TYPE: Final[Mapping[str, SourceType]] = MappingProxyType(
@@ -389,8 +404,8 @@ def _rate_phrase(pace: Pace) -> str:
 class SemanticScholarProvider:
     """Searches Semantic Scholar's papers; a :class:`~debate_core.application.ports.providers.SearchProvider`.
 
-    Sends at most one request per search, at its pace, and never retries it: the wrapper decides what
-    happens after a failure. Owns `client`; close it with :meth:`aclose`.
+    Sends at most one request per call, at its pace: the wrapper decides what happens after a failure.
+    Owns `client`; close it with :meth:`aclose`.
     """
 
     def __init__(
@@ -399,6 +414,7 @@ class SemanticScholarProvider:
         *,
         api_key: SecretStr | None,
         timeout_seconds: float,
+        search_deadline_seconds: float,
         clock: Clock,
         sleep: Sleep = asyncio.sleep,
     ) -> None:
@@ -409,7 +425,8 @@ class SemanticScholarProvider:
         if self._api_key is not None:
             protect_logs((self._api_key,))
         self._clock = clock
-        self._timeout_seconds = timeout_seconds
+        self._shortest_limit_seconds = min(timeout_seconds, search_deadline_seconds)
+        self._search_deadline_seconds = search_deadline_seconds
         self._pace = KEYED_PACE if self._api_key is not None else KEYLESS_PACE
         self._pacer = Pacer(self._pace, clock=clock, sleep=sleep)
         self._answer_times = AnswerTimes()
@@ -426,7 +443,12 @@ class SemanticScholarProvider:
     @property
     def reserve_seconds(self) -> float:
         """The time a query keeps back for its answer when deciding whether it is too late to send."""
-        return self._answer_times.reserve_seconds(self._timeout_seconds)
+        return self._answer_times.reserve_seconds(self._shortest_limit_seconds)
+
+    @property
+    def second_try_within_seconds(self) -> float:
+        """How long after a query was first asked the wrapper may ask it again after a 429 (v1-e43-t12)."""
+        return self._send_within()
 
     def __repr__(self) -> str:
         key = "configured" if self._api_key is not None else "none"
@@ -439,7 +461,8 @@ class SemanticScholarProvider:
     async def search(self, query: ProviderQuery) -> ProviderResponse:
         started = time.perf_counter()
         headers = {API_KEY_HEADER: self._api_key} if self._api_key is not None else {}
-        async with self._pacer.turn(within=self._send_within) as sent:
+        turn = self._pacer.turn(within=self._send_within)
+        async with turn as sent:
             if not sent:
                 return self._not_asked(started)
             sent_at = self._clock.now()
@@ -451,9 +474,21 @@ class SemanticScholarProvider:
                 raise ProviderUnavailable(self.name, "timed out") from error
             except httpx.HTTPError as error:
                 raise ProviderUnavailable(self.name, f"transport failure: {type(error).__name__}") from error
-            self._answer_times.answered((self._clock.now() - sent_at).total_seconds())
+            refused = response.status_code == 429
+            if not refused:
+                self._answer_times.answered((self._clock.now() - sent_at).total_seconds())
+        facts = (
+            rate_limit_facts(
+                response.headers,
+                others_open=turn.others_open,
+                seconds_since_last=turn.seconds_since_last,
+                keyless_message=KEYLESS_WORDS in response.text.lower(),
+            )
+            if refused
+            else None
+        )
         failure = provider_error_for_status(
-            self.name, response.status_code, response.headers, now=self._clock.now()
+            self.name, response.status_code, response.headers, now=self._clock.now(), facts=facts
         )
         if failure is not None:
             raise failure
@@ -464,8 +499,8 @@ class SemanticScholarProvider:
         return ProviderResponse(provider=self.name, results=results, elapsed_ms=elapsed_ms)
 
     def _send_within(self) -> float:
-        """How long after a query arrives it may still be sent: the timeout less the reserve."""
-        return self._timeout_seconds - self.reserve_seconds
+        """How long after a query was asked it may still be sent: the search's deadline less the reserve."""
+        return self._search_deadline_seconds - self.reserve_seconds
 
     def _not_asked(self, started: float) -> ProviderResponse:
         reason = f"{self.name}: {NOT_ASKED_REASON}: the pace is {_rate_phrase(self._pace)}"
@@ -512,9 +547,9 @@ def semantic_scholar_factory(
     nothing (v1-e07-t20). The client identifies the platform with the article fetcher's User-Agent,
     keeps no cookies, follows no redirect and reads nothing from the environment (no `~/.netrc`, no
     proxy). It asks :data:`PAPER_SEARCH_URL`, over HTTPS, and nothing else. Its own timeouts are the HTTP
-    settings'; the wrapper's `providers.timeout_seconds` bounds the whole call, and the pacer reads it to
-    know when a query is too late to send. `sleep` and `transport` are for tests, which pass virtual time
-    and a mock.
+    settings'; the wrapper's `providers.timeout_seconds` bounds the whole call, and the pacer reads
+    `providers.search_deadline_seconds` to know when a query is too late to send. `sleep` and `transport`
+    are for tests, which pass virtual time and a mock.
     """
 
     def build(settings: ProviderSettings) -> SemanticScholarProvider:
@@ -533,6 +568,7 @@ def semantic_scholar_factory(
             client,
             api_key=settings.semantic_scholar_api_key,
             timeout_seconds=settings.timeout_seconds,
+            search_deadline_seconds=settings.search_deadline_seconds,
             clock=clock,
             sleep=sleep,
         )

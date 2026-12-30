@@ -93,9 +93,9 @@ FIELDS: Final = (
     "title,authors,year,publicationDate,venue,externalIds,citationCount,influentialCitationCount,"
     "isOpenAccess,openAccessPdf,publicationTypes,abstract"
 )
-NOT_ASKED_WITH_A_KEY: Final = "semantic_scholar: not asked: the pace is 1 query every 1.1 seconds"
+NOT_ASKED_WITH_A_KEY: Final = "semantic_scholar: not asked: the pace is 1 query every 2 seconds"
 NOT_ASKED_WITHOUT_A_KEY: Final = (
-    "semantic_scholar: not asked: the pace is 1 query every 1.1 seconds; "
+    "semantic_scholar: not asked: the pace is 1 query every 2 seconds; "
     "an API key would identify this caller but raises nothing today"
 )
 
@@ -168,6 +168,7 @@ def keyless_adapter(
         client,
         api_key=settings.semantic_scholar_api_key,
         timeout_seconds=settings.timeout_seconds,
+        search_deadline_seconds=settings.search_deadline_seconds,
         clock=clock,
         sleep=sleep,
     )
@@ -891,19 +892,17 @@ def test_with_a_key_the_registry_builds_semantic_scholar_at_the_keyed_pace_and_a
 # --------------------------------------------------------------------------------------------
 
 
-def test_the_pace_with_a_key_and_without_one_keeps_a_margin_under_the_published_one_a_second() -> None:
+def test_the_pace_with_a_key_and_without_one_is_half_the_published_one_a_second() -> None:
     """A key's rate is 1 request a second across all endpoints (semanticscholar.org/product/api and its
-    tutorial, read 2026-12-02). The pace keeps one every 1.1 seconds, one at a time, so a tenth of a
-    second of jitter between two sends cannot land them inside one second at Semantic Scholar (the PM's
-    ruling of 2026-12-03 on v1-e07-t25). Without a key the same pace is kept. Never faster than one a
-    second."""
-    one_every_1_1_seconds_one_at_a_time = Pace(requests=1, interval_seconds=1.1, concurrency=1)
+    tutorial, read 2026-12-02). The pace keeps one every 2 seconds, one at a time (the PM's ruling of
+    2026-12-29 on v1-e43-t12). Without a key the same pace is kept. Never faster than one a second."""
+    one_every_two_seconds_one_at_a_time = Pace(requests=1, interval_seconds=2.0, concurrency=1)
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=papers()))
 
-    assert one_every_1_1_seconds_one_at_a_time == KEYED_PACE
-    assert one_every_1_1_seconds_one_at_a_time == KEYLESS_PACE
-    assert build_over(transport).pace == one_every_1_1_seconds_one_at_a_time
-    assert build_over(transport, api_key=None).pace == one_every_1_1_seconds_one_at_a_time
+    assert one_every_two_seconds_one_at_a_time == KEYED_PACE
+    assert one_every_two_seconds_one_at_a_time == KEYLESS_PACE
+    assert build_over(transport).pace == one_every_two_seconds_one_at_a_time
+    assert build_over(transport, api_key=None).pace == one_every_two_seconds_one_at_a_time
     assert KEYED_PACE.spacing > timedelta(seconds=1)
     assert KEYLESS_PACE.spacing > timedelta(seconds=1)
 
@@ -937,24 +936,23 @@ def started_at(
 @pytest.mark.parametrize("api_key", [API_KEY, None], ids=["with a key", "without a key"])
 @pytest.mark.parametrize(
     ("answer_seconds", "starts"),
-    [(0.2, [0.0, 1.1, 2.2, 3.3]), (1.5, [0.0, 1.5, 3.0, 4.5])],
-    ids=["fast answers: 1.1 s apart", "slow answers: one at a time"],
+    [(0.2, [0.0, 2.0, 4.0, 6.0]), (2.5, [0.0, 2.5, 5.0, 7.5])],
+    ids=["fast answers: 2 s apart", "slow answers: one at a time"],
 )
-def test_queries_with_a_key_or_without_are_sent_1_1_seconds_apart_and_one_at_a_time(
+def test_queries_with_a_key_or_without_are_sent_two_seconds_apart_and_one_at_a_time(
     api_key: str | None, answer_seconds: float, starts: list[float]
 ) -> None:
-    """Four queries at once: 1.1 s apart while answers are quick, and each after the one before is
+    """Four queries at once: 2 s apart while answers are quick, and each after the one before is
     answered while they are slow, so never two at once."""
     started = run_in_virtual_time(started_at(4, api_key=api_key, answer_seconds=answer_seconds))
     assert started == [(f"capture query {number}", start) for number, start in enumerate(starts, start=1)]
 
 
-def test_eleven_quick_queries_send_nine_1_1_seconds_apart_and_answer_two_not_asked() -> None:
+def test_eleven_quick_queries_send_seven_two_seconds_apart_and_answer_four_not_asked() -> None:
     """Written by hand. Answers take 0.2 s, so once the first is back the reserve is its least, 1 s,
-    and a query is sent only before 10 s less 1 s, 9 s. The queries go at 0, 1.1, 2.2, 3.3, 4.4, 5.5,
-    6.6, 7.7 and 8.8 s. The tenth's turn would be 9.9 s, so it waits until 9 s and is answered "not
-    asked" then, and the eleventh with it. At exactly one a second the same nine would go, at 0 to
-    8 s: the margin moves the sends and leaves how many fit."""
+    and a query is sent only before the search's 15 s less 1 s, 14 s. The queries go every 2 s from 0 to
+    12 s. The eighth's turn would be 14 s, so it is answered "not asked" then, and the last three with
+    it."""
 
     async def search() -> tuple[list[float], list[tuple[str | None, float]]]:
         clock = EventLoopClock(NOW)
@@ -976,9 +974,9 @@ def test_eleven_quick_queries_send_nine_1_1_seconds_apart_and_answer_two_not_ask
         return sent, ended
 
     sent, ended = run_in_virtual_time(search())
-    assert sent == [0.0, 1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7, 8.8]
-    assert ended[9:] == [(NOT_ASKED_WITH_A_KEY, 9.0)] * 2
-    assert [error for error, _ in ended[:9]] == [None] * 9
+    assert sent == [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0]
+    assert ended[7:] == [(NOT_ASKED_WITH_A_KEY, 14.0)] * 4
+    assert [error for error, _ in ended[:7]] == [None] * 7
 
 
 def paced_search(
@@ -1019,15 +1017,15 @@ def paced_search(
 def test_eleven_queries_send_what_fits_and_answer_the_rest_not_asked_with_the_breaker_closed(
     api_key: str | None, not_asked: str
 ) -> None:
-    """Written by hand. Answers take 1.5 s and only one query is out at a time, so the queries start
-    at 0, 1.5, 3, 4.5, 6 and 7.5 s and are answered 1.5 s later. A query is sent only while its answer
-    could come back within the 10 s timeout: before 10 s less the reserve, the median answer time
-    (1.5 s), so before 8.5 s. The seventh's turn would be 9 s, so it and the four after it are
-    answered "not asked" at 8.5 s, never sent, and counted apart from answers and failures."""
+    """Written by hand. Answers take 1.5 s, under the 2 s pace, so the queries start every 2 s from 0 to
+    12 s and are answered 1.5 s later. A query is sent only while its answer could come before the
+    search's 15 s are over: before 15 s less the reserve, the median answer time (1.5 s), so before
+    13.5 s. The eighth's turn would be 14 s, so it and the three after it are
+    answered "not asked" at 13.5 s, never sent, and counted apart from answers and failures."""
     asked: list[str] = []
     state, health = run_in_virtual_time(paced_search(api_key=api_key, answer_seconds=1.5, asked=asked))
 
-    assert asked == [f"capture query {number}" for number in range(1, 7)]
+    assert asked == [f"capture query {number}" for number in range(1, 8)]
     statuses = state.provider_statuses
     assert [(status.provider, status.outcome, status.error) for status in statuses] == [
         ("semantic_scholar", ProviderOutcome.OK, None)
@@ -1036,13 +1034,19 @@ def test_eleven_queries_send_what_fits_and_answer_the_rest_not_asked_with_the_br
         (response.partial, response.error, [result.provider_record_id for result in response.results])
         for status in statuses
         if (response := status.response) is not None
-    ] == [(False, None, [f"{number:040x}"]) for number in range(1, 7)] + [(True, not_asked, [])] * 5
-    assert [round(status.elapsed_ms) for status in statuses] == [1500, 3000, 4500, 6000, 7500, 9000] + [
-        8500
-    ] * 5
+    ] == [(False, None, [f"{number:040x}"]) for number in range(1, 8)] + [(True, not_asked, [])] * 4
+    assert [round(status.elapsed_ms) for status in statuses] == [
+        1500,
+        3500,
+        5500,
+        7500,
+        9500,
+        11500,
+        13500,
+    ] + [13500] * 4
     assert search_status(statuses) is SearchStatus.PARTIAL
     assert health.state is BreakerState.CLOSED
-    assert (health.success_count, health.not_asked_count, health.error_count) == (6, 5, 0)
+    assert (health.success_count, health.not_asked_count, health.error_count) == (7, 4, 0)
     assert (health.consecutive_failures, health.last_error) == (0, None)
 
 
@@ -1081,7 +1085,10 @@ async def test_a_429_with_retry_after_is_rate_limited_for_that_long() -> None:
     with pytest.raises(ProviderRateLimited) as caught:
         await replayed.provider.search(CARBON_CAPTURE)
     assert caught.value.retry_after_seconds == 30
-    assert str(caught.value) == "semantic_scholar: HTTP 429 (retry after 30.0s)"
+    assert str(caught.value) == (
+        "semantic_scholar: HTTP 429 (no other request open, the first one sent, stated no limits, not the "
+        "message for callers without a key) (retry after 30.0s)"
+    )
     assert len(replayed.sent()) == 1
 
 
@@ -1255,20 +1262,21 @@ def every_answer_refused(
 
 
 def test_the_nights_case_sends_two_requests_and_none_inside_the_second_hold() -> None:
-    """Written by hand. Eight queries at once at one every 1.1 s, every answer a 429 with no Retry-After
+    """Written by hand. Eight queries at once at one every 2 s, every answer a 429 with no Retry-After
     a quarter second after its request, the default 10 s timeout. The first is sent at 0 s and
     refused at 0.25 s: held 2 s lengthened by a quarter (draw 0.5), until 2.75 s. The second's turn
-    comes at 1.1 s, inside that first hold, which ends long before the call stops being worth sending:
+    comes at 2 s, inside that first hold, which ends long before the call stops being worth sending:
     it waits, keeping its place, and is sent at 2.75 s (v1-e08-t32; until then it was refused at its
-    turn). Its 429 at 3 s is the second in a row, held 4 s lengthened by a quarter, until 8 s. The
-    third's turn comes at 3.85 s, a pace after the second was sent, inside that hold: refused, never
-    sent, and the five behind it at once. Two failures, six skips, the breaker closed. On 2026-11-11 all
+    turn). Its 429 at 3 s is the second in a row, held 4 s lengthened by a quarter, until 8 s, so it has no
+    second try (v1-e43-t12). The third's turn comes at 4.75 s, a pace after the second was sent, inside that
+    hold: refused, never sent, and the five behind it at once, and the first's second try, last in line, is
+    given up with them. Two failures, six skips, the breaker closed. On 2026-11-11 all
     eight were sent, a second apart."""
     sent, ended, health = run_in_virtual_time(every_answer_refused(draw=lambda: 0.5))
     assert sent == [0.0, 2.75]
     assert (
         ended
-        == [("ProviderRateLimited", 0.25), ("ProviderRateLimited", 3.0)] + [("ProviderRateLimited", 3.85)] * 6
+        == [("ProviderRateLimited", 4.75), ("ProviderRateLimited", 3.0)] + [("ProviderRateLimited", 4.75)] * 6
     )
     assert (health.error_count, health.skipped_count, health.success_count) == (2, 6, 0)
     assert (health.consecutive_failures, health.state) == (2, BreakerState.CLOSED)
@@ -1277,31 +1285,31 @@ def test_the_nights_case_sends_two_requests_and_none_inside_the_second_hold() ->
 
 def test_the_nights_shape_of_failures_sends_nothing_once_the_breaker_opens() -> None:
     """Written by hand. The same eight queries, every answer a 503 a quarter second after its request,
-    so nothing is held. Requests go at 0, 1.1 and 2.2 s, and the third failure opens the breaker at
-    2.45 s. The fourth query's turn comes at 3.3 s with the breaker open: refused as the breaker
+    so nothing is held. Requests go at 0, 2 and 4 s, and the third failure opens the breaker at
+    4.25 s. The fourth query's turn comes at 6 s with the breaker open: refused as the breaker
     refuses a call, and the four behind it at once. On 2026-11-11 the four after the breaker opened
     were sent."""
     sent, ended, health = run_in_virtual_time(every_answer_refused(status=503, draw=no_draw))
-    assert sent == [0.0, 1.1, 2.2]
+    assert sent == [0.0, 2.0, 4.0]
     assert (
         ended
         == [
             ("ProviderUnavailable", 0.25),
-            ("ProviderUnavailable", 1.35),
-            ("ProviderUnavailable", 2.45),
+            ("ProviderUnavailable", 2.25),
+            ("ProviderUnavailable", 4.25),
         ]
-        + [("ProviderCircuitOpen", 3.3)] * 5
+        + [("ProviderCircuitOpen", 6.0)] * 5
     )
     assert (health.error_count, health.skipped_count, health.state) == (3, 5, BreakerState.OPEN)
-    assert health.open_until == NOW + timedelta(seconds=2.45 + 60)
+    assert health.open_until == NOW + timedelta(seconds=4.25 + 60)
 
 
 def test_a_retry_after_holds_semantic_scholar_for_its_seconds_and_its_queue_is_refused_meanwhile() -> None:
     """Written by hand. Retry-After: 30 on the first answer, at 0.25 s: held until 30.25 s whatever the
-    draw (none is drawn), so the seven queued queries are refused at 1.1 s and nothing more is sent."""
+    draw (none is drawn), so the seven queued queries are refused at 2 s and nothing more is sent."""
     sent, ended, health = run_in_virtual_time(every_answer_refused(retry_after="30", draw=no_draw))
     assert sent == [0.0]
-    assert ended == [("ProviderRateLimited", 0.25)] + [("ProviderRateLimited", 1.1)] * 7
+    assert ended == [("ProviderRateLimited", 0.25)] + [("ProviderRateLimited", 2.0)] * 7
     assert health.rate_limited_until == NOW + timedelta(seconds=30.25)
     assert (health.error_count, health.skipped_count) == (1, 7)
 
@@ -1310,7 +1318,7 @@ def test_the_nights_search_names_semantic_scholar_rate_limited_on_every_query() 
     """Through the registry and the fan-out, every answer a 429 with no Retry-After: two requests, the
     second sent once the first hold ended (v1-e08-t32), and every one of the eight queries is recorded
     `rate_limited`, so the footer names the provider rate limited and a search with no other provider
-    fails. The first hold is 2 to 3 s and the second at least 4 s, longer than the 1.1 s pace, so the
+    fails. The first hold is 2 to 3 s and the second at least 4 s, longer than the 2 s pace, so the
     count does not depend on the draw."""
 
     async def search() -> tuple[list[str], SearchState]:
@@ -1381,7 +1389,7 @@ async def test_no_key_reaches_a_log_line_an_error_a_repr_or_a_health_snapshot(
             )
         return httpx.Response(403, text=f"key {request.headers['x-api-key']} refused")
 
-    def refusing_registry(timeout_seconds: float) -> ProviderRegistry:
+    def refusing_registry(search_seconds: float) -> ProviderRegistry:
         factory = semantic_scholar_factory(
             HttpSettings(),
             version=VERSION,
@@ -1390,12 +1398,12 @@ async def test_no_key_reaches_a_log_line_an_error_a_repr_or_a_health_snapshot(
             transport=httpx.MockTransport(refuse),
         )
         return ProviderRegistry.from_settings(
-            provider_settings(timeout_seconds=timeout_seconds),
+            provider_settings(search_deadline_seconds=search_seconds),
             {SearchProviderName.SEMANTIC_SCHOLAR: factory},
             clock=clock,
         )
 
-    refusing = refusing_registry(10.0)
+    refusing = refusing_registry(15.0)
     for text in ("refused", "quoting"):
         with pytest.raises(ProviderUnavailable) as caught:
             await refusing.get("semantic_scholar").search(ProviderQuery(query=text))
@@ -1406,7 +1414,7 @@ async def test_no_key_reaches_a_log_line_an_error_a_repr_or_a_health_snapshot(
             repr(caught.value.__cause__),
         ]
     surfaces += [snapshot.model_dump_json() for snapshot in refusing.health()]
-    # A 1 s timeout keeps half a second for the answer, so a second query, due a second after the
+    # A 1 s search keeps half a second for the answer, so a second query, due two seconds after the
     # first, is never sent.
     hurried = refusing_registry(1.0)
     with pytest.raises(ProviderUnavailable):

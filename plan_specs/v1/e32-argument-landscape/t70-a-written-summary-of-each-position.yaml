@@ -120,7 +120,7 @@ spec:
         If a model passed, a report made by hand carries labelled summaries after a clean
         scan (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

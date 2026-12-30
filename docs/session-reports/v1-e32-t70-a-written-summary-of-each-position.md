@@ -6,30 +6,163 @@
 | Spec | [`plan_specs/v1/e32-argument-landscape/t70-a-written-summary-of-each-position.yaml`](../../plan_specs/v1/e32-argument-landscape/t70-a-written-summary-of-each-position.yaml) |
 | Epic / release | `v1-e32-argument-landscape` / `v1.2` |
 | Branch | `task/v1-e32-t70-a-written-summary-of-each-position` |
-| Session status | PARTIAL: a proposal, waiting for the PM's ruling |
+| Session status | PARTIAL: built and tested; the recording, the coach's reading and the report by hand are the operator's |
 
 ## Summary
 
-This session wrote a proposal and no code, and made no model call. It recommends going ahead, with
-summaries for 27 LD and 69 Policy positions on today's reports, on Sonnet 4.6 only, tested on 20
-positions rather than 40. The first full set costs about $0.32 for LD and $0.84 for Policy, and a
-normal Policy week about $0.13 (all three estimated).
+The stage is built as the PM ruled on 2026-12-30, and **nothing it writes can reach a debater yet**: a
+summary is printed only once `config/landscape/position_summaries.yaml` accepts the prompt version and
+model, and that entry is `null` until the coach's 20 pass. No model was called. No tag, name or summary
+from a real report is in the repository.
 
-Four things to look at first:
+Open, and not a session's to close: **ac5** (the recording and the coach's reading) and **ac6** (a report
+made by hand). The Goal stays `InProgress`.
 
-- **Policy affs get no summary.** 21 of 24 hold no tag, because their rounds are placed by plan
-  text, and the reports quote no plan text in either event (question 2).
-- **Summaries would print only on a position's own page.** Removals and the yearly purge already
-  delete the file behind that page. It is also the page that lists the teams, so the data-use
-  policy needs a sentence from the PM (question 3).
-- **The spec says a scan hit blocks the stage.** I recommend that a hit in a summary drops that one
-  summary instead (question 5).
-- **The checks can't tell a true sentence from a false one.** A reversed claim built from the right
-  words passes every check. The coach's reading is the only guard against that.
+What the PM should read first:
 
-The Goal stays `InProgress`. The twelve questions for the PM are [below](#questions-for-the-pm).
+1. [The two operator blocks](#the-operators-blocks). On the two newest reports saved on this Mac, the
+   test draws 20 positions and can cost **$0.81 at most**, under its $1 cap (computed from counted
+   characters at half a token each, every answer at full length and every one retried).
+2. [Four things the rulings didn't cover](#deviations-from-the-spec), which I decided. The one that
+   touches the coach's test: LD holds one counterplan and one kritik over the minimum, so an empty answer
+   there had no "next in the draw". The rule now says where the replacement comes from. It was committed
+   before anything was recorded.
+3. **The weekly run replaces a report with summaries by one without**, until `v1-e40-t57` gives the run
+   the saved file.
 
-## Proposal
+## What changed, by ruling
+
+| Ruling | What was built |
+|---|---|
+| 1. The minimum | Two teams, three different tags, one tag that two teams read. 27 LD and 69 Policy positions clear it on the saved reports (counted) |
+| 2. The list | `config/landscape/position_summaries.yaml` leaves out Policy's affs, `generic-k` and `generic-theory`. Every run reads it. A position on it is not sent, and its saved summary is not printed. It is no taxonomy, so a change bumps no version and sends no card again. A misspelled id is refused. [The guide](../guides/landscape-taxonomy.md#a-positions-ai-summary-and-how-to-take-one-down) says how the coach takes a summary down |
+| 3. Where it prints | `schools.md` only, under *What it argues* and above the table |
+| 4. The checks | A number passes only when the position's name or description has it; "one" always does. Capitals are compared without regard to case. The prompt's line on numbers says the same. A test reads the prompt's list of first words and runs each through every check |
+| 5. Names | A hit in a summary drops it, prints the fixed line alone and is counted. It gets no retry, and no digest accepts it. A hit in a prompt stops the stage before its first call, and one in a cassette before the next. The report is made each time. The bundle scan reads the summary's line for every kind of name |
+| 6. Reuse | The third rule: same description, prompt version and model, every cited input still held, and at least half of today's inputs seen before. Each run checks a saved summary again, for names, the checks and the list. With the stage off it prints those that pass and calls nothing |
+| 7. The model | Claude Sonnet 4.6 on Amazon Bedrock, on a route of its own in dev's routing file. Any other provider or model on that route is refused. Prod has no route |
+| 8. The caps | $1 for the test, counted over every recording of it, and $1.50 for one report. At the cap the calls stop and the report is made |
+| 9. Packages | As ruled |
+| 10. The saved file | `<data dir>/landscape/position_summaries/<caselist>.jsonl`, on the Mac alone. The copy of the landscape's state to the bucket names its files one by one, and this is not among them |
+| 11, 12 | Nothing to build |
+| The policy | Version 1.36, with Charlie's words in both places and no other rule changed |
+
+**The removal.** [Its runbook](../runbooks/caselist-removal.md#the-saved-summaries-of-positions-e32) has a
+new block for the saved file, an interrupted write's leftover and the coach's page. The cassette blocks
+there already reach the new prompt's, retries included, and `caselist remove` already deletes every
+`schools.md`. The block says to run before the report is published again.
+
+**The purge.** The deletion is in [Step 2](../runbooks/annual-purge.md#step-2--landscape-school-views), with
+the school views, and not in Step 4: a season that leaves the window becomes a backfile, and Step 4 never
+reaches one. It takes the saved file and the new prompt's cassettes of every caselist that is a backfile
+or has no bundle in the window. Other cassettes stay.
+
+**The test for the coach.** The seed is `v1-e32-t70 position summaries, 2026-12-30`, and the rule is in
+`summary_test_draw.py`. The draw is saved before the first call, and a second run goes on from it. I
+rehearsed the page on made-up positions in Chromium at a phone's width. Marks and a note were still there
+after the browser was closed. At the third summary not marked right it said the model could no longer
+pass, and let me finish. The saved file held 20 rows, and the counting command read them. The page made no
+request.
+
+**The page's size**, with a summary of 420 characters (the longest allowed) on every position that
+clears the minimum, through the real renderer over the saved reports. A summary adds 503 bytes to its page:
+
+| Report | Heaviest position page before | After | Position pages before | After |
+|---|---|---|---|---|
+| Policy, 2026-12-15 | 114,506 bytes | 114,506 (it is a position with no summary) | 104 | 104 |
+| LD, 2026-12-22 | 36,919 bytes | 37,422 | 43 | 43 |
+
+The limit is 115,200 bytes a page, and a page past it is cut in two (`v1-e32-t71`).
+
+## The operator's blocks
+
+**Written, not run.** For the PM to read. Both print counts only. I rehearsed them in zsh with stand-ins
+for `aws`, `uv` and `date`: each refused a Wednesday in Chicago and a set `DEBATE_` variable with no call
+made, and a name planted in a step's output was not printed.
+
+**1. The free dry run.** It restores one copy holding both caselists, parses it, and counts. It calls no
+model. It ends `READY to record.`, or `STOP` when a prompt names someone, the cost at most is over $1, or
+the reports hold too few positions.
+
+**Operator command** (expected runtime 15 to 60 min, estimated from the landscape runbook's own steps: the
+restore 3 to 10, a parse up to 20 when the bucket holds none, and up to 12 a caselist to read quoted texts)
+Where: your Mac, in a new terminal window
+```bash
+WORKTREE="$HOME/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e32-t70-a-written-summary-of-each-position"
+COPY="$HOME/.debate-research/landscape-copy-summaries"
+summaries_guard() {
+  if [ "$(TZ=America/Chicago date +%u)" = 3 ]; then echo "STOP: it is Wednesday in Chicago, the cloud run's day"; return 1; fi
+  if env | grep '^DEBATE_' > /dev/null; then echo "STOP: a DEBATE_ variable is set in this shell; open a new window"; return 1; fi
+  if pgrep -f 'debate-research( --json)? caselist pull' > /dev/null; then echo "STOP: a caselist pull is running on this Mac"; return 1; fi
+  cd "$WORKTREE" || return 1
+}
+summaries_quiet() {
+  if SAID=$("$@" 2>&1); then SAID=; echo "done: a step"; return 0; fi
+  echo "STOP: a step failed. Send the PM this code only: $(printf '%s' "$SAID" | grep -oE '"code": "[A-Z_]+"' | head -1)"
+  SAID=
+  return 1
+}
+if summaries_guard; then
+  if [ -e "$COPY" ]; then
+    echo "STOP: ${COPY} exists already; delete it with the last block first"
+  elif aws sso login --profile debate-dev-evidence \
+    && summaries_quiet caffeinate -i env DEBATE_ENV=dev uv run debate-research --json caselist restore-run-state --into "$COPY" --caselist hspolicy26 --caselist hsld26 --with-sources \
+    && summaries_quiet caffeinate -i env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" uv run debate-research --json caselist parse --caselist hspolicy26 \
+    && summaries_quiet caffeinate -i env DEBATE_ENV=dev DEBATE_STORAGE__DATA_DIR="$COPY" uv run debate-research --json caselist parse --caselist hsld26; then
+    caffeinate -i env DEBATE_ENV=dev uv run debate-research landscape summary-test plan --caselist hspolicy26 --caselist hsld26 --restored-copy "$COPY"
+  fi
+fi
+```
+Success is three `done: a step` lines and these six:
+
+```text
+Positions over the minimum: LD 27, POLICY 69.
+Positions that would be sent: 20 of 20.
+Words the scrub took out of them: <a count>.
+Prompts that name someone: 0.
+Cost at most: $0.81, with a cap of $1.00.
+READY to record.
+```
+
+The counts will differ on a newer week. `Prompts that name someone` counts every position over the
+minimum, not the 20 alone, since any of them may take another's place. **Send the PM the lines and wait.**
+
+**2. The recording**, only after the PM has read those lines.
+
+**Operator command** (expected runtime about 5 min, estimated at under 10 s a call, plus the few minutes the
+report takes to build again; costs about $0.24 and $1 at most)
+Where: your Mac, in the same window
+```bash
+if summaries_guard; then
+  if [ ! -d "$COPY" ]; then
+    echo "STOP: no copy at ${COPY}; run the dry run first"
+  elif aws sso login --profile debate-dev-bedrock; then
+    caffeinate -i env DEBATE_ENV=dev uv run debate-research landscape summary-test record --caselist hspolicy26 --caselist hsld26 --restored-copy "$COPY"
+  fi
+fi
+```
+Success is `Summaries ready: 20 of 20.` and the path of the coach's page. A `STOP:` line names one of four
+causes: a name in a prompt, a name in a cassette, the cap, or the provider. Send the PM the lines before
+running it again. Run again, it goes on from the saved draw and answers.
+
+**Then delete the copy** with the landscape runbook's
+[step 5](../runbooks/landscape-report-from-the-cloud-run.md#5-delete-the-copy), in the same window: `COPY` is
+set and has the name that block expects.
+
+**3. After the coach has read the page and pressed Save marks**, this counts the marks:
+
+**Operator command** (expected runtime a few seconds)
+Where: your Mac, in the same window, or any where `WORKTREE` is set as in the first block
+```bash
+cd "$WORKTREE" && env DEBATE_ENV=dev uv run debate-research landscape summary-test result --marks "$HOME/Downloads/position-summary-marks.csv"
+```
+It prints counts, then `PASS`, `FAIL` or `NOT FINISHED`.
+
+## The proposal of 2026-12-30, as the PM read it
+
+Kept as accepted at `451b140`. Where the sections above differ, they hold. One row of it was wrong: in
+item 4, step 7, a retry does **not** send the first answer back. It carries the prompt again and what was
+wrong, in words that quote nothing of the answer.
 
 **How to read the figures.** *Counted* means a script read it from the saved reports on this Mac.
 *Estimated* means a conversion or an assumption stands behind it, and the text says which. The newest
@@ -456,6 +589,8 @@ change: it copies the bundle whole and scans it again.
 
 ## Questions for the PM
 
+Part of the proposal, and all answered by the rulings of 2026-12-30 above.
+
 1. **Is the stricter minimum right?** It adds one tag shared by two teams, and leaves out `generic-k`
    and `generic-theory`. *Recommended: yes.* It gives 27 LD and 69 Policy summaries, not 34 and 77.
 2. **Do Policy affs go without?** *Recommended: yes, all 24, including `single-payer-aff`.* The other
@@ -490,62 +625,112 @@ change: it copies the bundle whole and scans it again.
 
 | Node | Status | Notes |
 |---|---|---|
-| `a-written-summary-of-each-position` | NOT STARTED | The spec stops the session at a proposal until the PM rules |
+| `a-written-summary-of-each-position` | PARTIAL | Built, with its checks passing. The recording, the coach's reading and the report by hand are the operator's |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1 | NOT RUN | The proposal above gives the inputs, prompt, minimum, reuse rule and cost. The ruling is open. Token figures are converted from counted characters |
-| ac2 | NOT RUN | No code before the ruling |
-| ac3 | NOT RUN | No code before the ruling; question 5 would change its wording |
-| ac4 | NOT RUN | No code before the ruling |
-| ac5 | NOT RUN | The operator records and the coach reads, after the build; question 7 would change its wording |
-| ac6 | NOT RUN | The operator's, after ac5 |
-| Node: Position summaries checks pass | NOT RUN | No tests written |
+| ac1 | PASS | The proposal at `451b140`, accepted by the PM with rulings on 2026-12-30 |
+| ac2 | PASS | `pytest packages/debate_core/tests/arguments/landscape/test_position_summaries.py` → 34 passed; 25 of its cases failed first against code that refuses nothing |
+| ac3 | PASS | `pytest packages/debate_core/tests/application/test_landscape_position_summaries.py packages/debate_core/tests/application/test_landscape_scan.py` → passed; a name in a tag, a scenario, a quoted text, a prompt, an answer, a retry, a cassette and a saved summary, each shown failing first |
+| ac4 | PASS | Same file: a second live run makes no call, another model's or another prompt version's summary is asked for again, and at the cap the report is made with what it has |
+| ac5 | NOT RUN | The operator records, after the PM has read the block, and the coach reads |
+| ac6 | NOT RUN | The operator's, after ac5 passes. To dev only |
+| Node: Position summaries checks pass | PASS | `pytest packages/debate_core/tests -k "landscape and (summary or scan)"` → 235 passed in 14.87 s |
 
 ## Files changed
 
-- `docs/session-reports/`: this report.
-- `plan_specs/`: the Goal's phase, set to `InProgress` when the task was started.
+- `packages/debate_core`: the checks, the draw and the coach's page (`arguments/landscape/`), the stage and
+  the test (`application/`), the saved file and the list's reader (`integrations/landscape/`), the bundle scan
+  and the page.
+- `packages/debate_cli`: `landscape report --position-summaries`, `landscape summary-test`, the container.
+- `prompts/landscape/position_summary.md` and its lock; `config/`: the list, dev's route, `promoted.yaml`.
+- `docs/`: the policy, the taxonomy guide, and the removal, purge and promotion runbooks.
+- `plan_specs/`: this task's amendment.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 83 | 0 | about 6, run one at a time |
 
-No test was run, since no code changed.
+That is over 25 tests. 61 of them are one rule or one kind of name each, in two files that take about a
+second together, and names, removals and the spending cap keep thorough tests by agreement 12. The slowest
+are the removal's and the purge's three, at 2.4 seconds: they run the runbooks' blocks in a shell. Lists
+that pin dev's routes, the container's parts and the prompts were updated in ten existing test files.
+
+**Shown failing first.** In a scratch copy with every rule switched off, 49 of the 87 cases the four core files
+then held failed. Several run-level failures there had one shared cause, so I then broke 19 rules one at a time, each
+in a scratch copy. 15 were caught at once, and one I had not finished writing. Three survived, each because
+of a weak test, and I fixed the tests:
+
+- a saved name was refused by the check on capitals before the scan saw it;
+- the stage-off run had nothing left to ask about, so it could not show that it asks nothing;
+- the changed report drew the same positions, so a second draw could not show.
+
+All 19 are caught now, and so is a twentieth, the comparison of prompt versions, whose case I added last. The byte-for-byte case is held by the golden `schools.md` as well as by a run with
+and without the stage.
+
+| Check | Result |
+|---|---|
+| Affected set, once: `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | **9 failed**, 13,582 passed in 518 s; its slow part, 32 passed. All nine came from this change and are fixed, below. I did not run the set again |
+| The files of those nine, and everything the fixes touch, by name | 362, 179 and 152 passed |
+| `ruff check`, `ruff format` | clean |
+| `pyright`, whole project | 0 errors |
+| `lint-imports` | 24 kept, 0 broken |
+| `check_thin_handlers.py` | OK, 104 handlers |
+| `check_command_blocks.py --base origin/dev`, `check_links.py`, `validate_specs.py` | OK |
+
+**The nine failures.** Two new modules had names ending in `_test`, so the wheel check took them for test
+files (3), and one command module imported another (1). I renamed both to `landscape_summary_trial.py` and moved
+the shared policy check to `debate_cli/options/model_use.py`. The command is still `landscape summary-test`.
+The other five pinned dev's list of prompt routes, which now has a third.
+
+**Left to CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. I changed no file in either.
 
 ## Deviations from the spec
 
-Nothing was built differently. These parts of the spec don't match what I found, and the PM may want to
-amend them:
-
-1. **"LD has no quoted texts today."** Both LD kritiks on military AI have quoted alternatives.
-2. **"The quoted plan ... texts."** Neither event's report quotes a plan text.
-3. **"A hit blocks the stage."** Question 5 recommends otherwise for a saved summary.
-4. **The packages** leave out `debate_core.integrations` and `docs/runbooks` (question 9).
-5. **The measured cost** is part counted and part estimated, as item 8 says.
+1. **A kind that runs out of positions.** Part 9 replaces a position the model says nothing about with the next in its
+   kind. LD's counterplan and kritik have none. The place now goes to the same event's other kinds, one from
+   each in the table's order. Without it, one empty answer would have ended the test at 19.
+2. **`landscape.position_summary` is on `evaluation_only`** in `config/promoted.yaml`. Every released prompt
+   must be pinned or listed there, and prod sends this one nowhere. The file says the PM rules on each name,
+   so this one needs your word. It comes off when a report made by the weekly run may ask.
+3. **The `accepted` entry.** No ruling named a switch. The entry holds the prompt version and model the coach
+   passed. `landscape report --position-summaries live` is refused while it is empty or names another.
+4. **The purge's step.** The deletion is in Step 2, not Step 4, for the reason above.
 
 ## Decisions and assumptions
 
-- I read tags for the LD counterplan and kritik check, which policy 1.22 allows. I printed no evidence
-  body, cite, school, team code, debater or kritik alternative.
-- I matched no tag against school or team names, not even for a count. That screen is the operator's.
-- The counting scripts read the saved reports in place. They are outside the repository and aren't
-  committed. The only network use was `git fetch`.
+- The cost at most counts half a token a character. 95 earlier landscape calls ran at 0.30 at the highest.
+- All of Policy's 69 at once would cost at most $2.80 by that count, over the $1.50 cap. I expect $0.84, so the
+  cap should not stop it. If it does, the report has the summaries made so far, and the next run asks
+  only for the rest.
+- The 20 answers stay in the saved file, so ac6's report asks for the others only.
+- A session may not screen real tags against school names, so I did not run the dry run on real reports.
+  The figures above come from character and position counts.
+- One command I tried was refused by a safety check, because its script ran `rm` on a temporary file. I
+  rewrote the block to keep a step's output in memory, so it now writes no file at all.
+
+**What the checks still can't catch** is a sentence made of the right words that reverses a claim, and a
+debater's name in small letters. The coach's page asks about both.
 
 ## Operator follow-ups
 
-None until the PM rules. After the build there are three: a dry run that counts the words the scrub
-takes out, the recording of 20 positions, and one report made by hand.
+1. The dry run, then the PM's reading, then the recording, then the coach's reading, as above.
+2. When the marks are counted, delete `~/.debate-research/dev/landscape/position_summary_test/` and
+   `position-summary-marks.csv` in Downloads. The page holds inputs from both caselists.
+3. On a pass, a pull request sets `accepted` in `config/landscape/position_summaries.yaml`. Then ac6: one
+   report by hand to dev with `--position-summaries live`, by the landscape runbook.
 
 ## Follow-up work
 
+- `v1-e40-t57`: the saved file's place in the bucket, and the removal's access to it. Until then a weekly
+  run replaces a report that has summaries with one that has none.
 - Placing LD counterplan texts on positions: 18 labelled, none placed (E32). It would give LD's
   counterplans the input they lack.
-- Quoting plan texts in the reports, if Policy affs should have summaries (E32).
+- Quoting plan texts in the reports, if Policy's affs should have summaries (E32).
 
 
 ## PM review

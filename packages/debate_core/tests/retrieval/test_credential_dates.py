@@ -117,6 +117,7 @@ BIO = "Mara Quell is a senior fellow at the Harbor Institute."
         ),
         pytest.param((f"{BIO} Their book Silt came out in 2015.",), None, id="a year before the article's"),
         pytest.param((f"{BIO} They hold a grant until 2031, won in 2020.",), 2020, id="after the fetch"),
+        pytest.param((BIO, "Bio updated May 2031"), None, id="a date printed for the bio, after the fetch"),
         pytest.param((f"{BIO} Their book Low Water is forthcoming in 2022.",), None, id="a book to come"),
         pytest.param((BIO, "Page updated May 2021"), None, id="a date printed for the page"),
         pytest.param((BIO, "Silt rose in 2022, the port says."), None, id="a year in the article"),

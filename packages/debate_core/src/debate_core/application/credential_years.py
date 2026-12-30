@@ -46,7 +46,7 @@ from debate_core.retrieval.cite_regions import LinkedPage
 from debate_core.retrieval.credential_dates import (
     Said,
     names_only_past_roles,
-    roles_as_the_page_dates_them,
+    without_former_jobs,
     year_of_the_bio,
 )
 from debate_core.retrieval.person_names import same_person
@@ -179,22 +179,19 @@ def _said_on(page: SourcePage | None, author: str | None, citation: Citation) ->
 
 
 def _as_the_visible_bio_has_them(citation: Citation, page: SourcePage) -> Citation:
-    """`citation` with a job its page's JSON-LD gives as present, and the bio it shows as past, as "former".
-
-    Without it when the two cannot be told apart. What is changed so is unverified: no source states it so."""
+    """`citation` with a job its page's JSON-LD gives as present, and the bio it shows calls former, as
+    "former" (:func:`~debate_core.retrieval.credential_dates.without_former_jobs`). What is changed so is
+    unverified: no source states it so."""
     kept: list[str] = []
     parts = _parts(citation)
+    names, here = citation.authors.value or (), citation.publication.value
     for credentials, author in parts:
-        stated = _without_name(credentials, author)
-        told = roles_as_the_page_dates_them(
-            stated, _said_on(page, author, citation), here=citation.publication.value
-        )
-        if told is not None:
-            kept.append(credentials.removesuffix(stated) + told)
+        if author is not None and without_former_jobs(page, author, names, here=here) is not page:
+            stated = _without_name(credentials, author)
+            credentials = f"{credentials.removesuffix(stated)}former {stated}"
+        kept.append(credentials)
     if kept == [credentials for credentials, _ in parts]:
         return citation
-    if not kept:
-        return citation.evolve(author_credentials=CitationField[str]())
     credentials = _JOINED.join(kept)
     raw = f"{citation.author_credentials.raw} (a former role, by the bio the page shows)"
     return citation.evolve(

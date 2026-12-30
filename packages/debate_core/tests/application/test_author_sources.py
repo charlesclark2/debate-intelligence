@@ -178,6 +178,48 @@ def test_an_institution_alone_is_not_a_full_credential_so_the_page_is_read(tmp_p
     assert fetcher.asked == [HERS]
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("<h3>Mara Quell</h3><p>More From This Expert</p>", id="a label of the page"),
+        pytest.param("<p>Mara Quell: So you asked the experts at Tide College?</p>", id="what they say"),
+        pytest.param("<div class='bio'><p>Mara Quell thanks the Harbor Institute.</p></div>", id="thanks"),
+    ],
+)
+def test_words_that_are_no_role_do_not_stop_the_authors_page_from_being_read(
+    tmp_path: Path, body: str
+) -> None:
+    fetcher = Fetcher({HERS: HER_PAGE})
+    resolution, regions = cite(tmp_path, fetcher, article(body), WRITTEN)
+
+    assert fetcher.asked == [HERS]
+    assert "xpert" not in regions.split("about Mara Quell, from")[0].partition("[2]")[0]
+    assert resolution.citation.author_credentials.value == "tides editor at Harbor News"
+
+
+def test_a_link_on_the_name_that_leads_back_to_the_article_is_not_fetched(tmp_path: Path) -> None:
+    fetcher = Fetcher()
+    raw = article().replace(b"/by/mara-quell", b"/2026/silt#mara")
+    cite(tmp_path, fetcher, raw, url=f"{URL}?error=no-cookies&code=7")
+    assert fetcher.asked == []
+
+
+def test_a_label_under_the_title_is_no_role_of_an_author_the_model_names(tmp_path: Path) -> None:
+    raw = (
+        b"<html><head><title>Silt</title></head><body><h1>Silt</h1><h2>Authors</h2><p>Mara Quell</p>"
+        b"<h2>Advisor</h2><p>Ines Reed</p><p>Silt rose.</p></body></html>"
+    )
+    answer = {
+        "author_names": [{"region": 1, "name": "Mara Quell"}],
+        "quals": [{"author": 1, "quals": "Advisor", "regions": [1]}],
+    }
+    resolution, regions = cite(tmp_path, None, raw, answer)
+
+    assert "[1] under the title: Authors / Mara Quell / Advisor / Ines Reed" in regions
+    assert resolution.citation.authors.value == ("Mara Quell",)
+    assert resolution.citation.author_credentials.value is None
+
+
 def test_nothing_is_asked_for_without_leave_or_a_model_or_for_a_users_own_text(tmp_path: Path) -> None:
     fetcher = Fetcher({HERS: HER_PAGE})
     cite(tmp_path, fetcher, article(), may_fetch=False)
@@ -452,6 +494,50 @@ def test_a_job_only_the_hidden_data_gives_has_no_year_when_the_page_shows_anothe
     assert "Hydrologist" in (resolution.citation.author_credentials.value or "")
     assert "as of" not in printed(resolution)
     assert [old.the_shown_bio_differs for old in undated_or_old_credentials(resolution.citation)] == [True]
+
+
+HERE: Final = '<meta property="og:site_name" content="Harbor Institute">'
+
+
+@pytest.mark.parametrize("chooser", [True, False])
+@pytest.mark.parametrize(
+    ("bio", "former"),
+    [
+        pytest.param(f"A former {HYDROLOGIST}, Mara Quell now writes books.", True, id="before the name"),
+        pytest.param("Mara Quell left Harbor Institute, where she was hydrologist.", True, id="a job left"),
+        pytest.param("Mara Quell was a scientist and hydrologist at Port College.", False, id="elsewhere"),
+        pytest.param(f"Mara Quell hired a former {HYDROLOGIST}, Dana Pike.", False, id="someone else's"),
+        pytest.param(f"Quell is a former {HYDROLOGIST}.", False, id="either of two authors of one surname"),
+    ],
+)
+def test_a_present_job_in_the_hidden_data_gives_way_only_to_the_same_authors_former_one(
+    tmp_path: Path, chooser: bool, bio: str, former: bool
+) -> None:
+    raw = dated(f"<p>{bio}</p>", head=JOB + HERE, authors=("Mara Quell", "Doran Quell"))
+    answer = {"quals": [{"author": 1, "quals": "Hydrologist, Harbor Institute", "regions": [1]}]}
+
+    resolution, regions = cite(tmp_path, None, raw, answer, chooser=chooser)
+
+    credentials = (resolution.citation.author_credentials.value or "").casefold()
+    assert ("hydrologist" in credentials.replace("former hydrologist", "")) is not former
+    assert ("former" in credentials) is former
+    assert not chooser or ("about Mara Quell: Mara Quell: Hydrologist" in regions) is not former
+
+
+REVISED: Final = "<p>First published Tue May 20, 2003; substantive revision Sun Mar 4, 2018</p>"
+
+
+@pytest.mark.parametrize("chooser", [True, False])
+def test_a_revised_entrys_role_is_as_of_the_revision_whoever_wrote_it(tmp_path: Path, chooser: bool) -> None:
+    """The model's, and the one read from the page: neither is as of the year its bio names."""
+    bio = f"<div class='author-bio'><p>{BIO} Their book Low Water came out in 2022.</p></div>"
+    raw = article(f"<h1>Silt</h1>{REVISED}{bio}")
+
+    resolution, _ = cite(tmp_path, None, raw, SAYS_SO, chooser=chooser)
+
+    source = resolution.citation.author_credentials.source
+    assert (source is CitationFieldSource.MODEL) is chooser
+    assert "(as of 2018)" in printed(resolution)
 
 
 CUT_OFF: Final = "Mara Quell is a hydrologist who studies how silt moves through the harbor"

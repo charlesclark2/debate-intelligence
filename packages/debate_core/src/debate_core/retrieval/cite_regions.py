@@ -91,6 +91,9 @@ class CiteRegion:
     """What :attr:`page` is. Never shown to the model."""
     hidden: bool = False
     """Whether an `ABOUT` region is the page's JSON-LD, which no reader sees. Never shown to the model."""
+    headings: tuple[tuple[str, int], ...] = ()
+    """The page's headings and their ranks, for an `UNDER_TITLE` region. Never shown to the model: they tell a
+    label under a name from a role (`v1-e09-t101`)."""
 
 
 def surname_of(name: str) -> str | None:

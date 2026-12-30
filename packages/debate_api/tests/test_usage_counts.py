@@ -19,7 +19,6 @@ from typing import Any, Final
 
 import pytest
 
-from debate_api.app import create_app
 from debate_api.cookies import SESSION_COOKIE
 from debate_api.state import UsageServices
 from debate_core.application.tub import usage_counting
@@ -48,18 +47,26 @@ TOLD: Final = (
 )
 
 
+def count_use_of(world: Any) -> InMemoryUsageCounts:
+    """Give `world`'s services counts in memory. The app made next counts in them."""
+    store = InMemoryUsageCounts()
+    world.services = replace(
+        world.services,
+        usage=UsageServices(
+            counting=UsageCounting(store=store, clock=world.clock),
+            page=SiteUsage(counts=store, audit=world.audit, clock=world.clock),
+        ),
+    )
+    return store
+
+
 class Site:
     """Every page of the tub over the fakes, cutting included, with its counts in memory."""
 
     def __init__(self, world: Any, *, counted: bool = True) -> None:
+        self.world = world
+        self.store = count_use_of(world) if counted else InMemoryUsageCounts()
         self.cutting = OpenCutting(world)
-        self.world, self.store = world, InMemoryUsageCounts()
-        self.counting = UsageCounting(store=self.store, clock=world.clock)
-        page = SiteUsage(counts=self.store, audit=world.audit, clock=world.clock)
-        if counted:
-            world.services = replace(world.services, usage=UsageServices(counting=self.counting, page=page))
-        world.app = create_app(world.services)
-        world.browser = world.new_browser()
         self.session: Session = self.cutting.student(DEBATER)
         self.cut = self.cutting.submitted(self.session)
         self.cutting.end(self.cut, card=verified())

@@ -80,6 +80,10 @@ textarea { width: 100%; }
 
 .wide-table thead th:first-child { background: var(--tint); }
 
+.wide-table tbody th { min-width: 9rem; }
+
+.wide-table td { white-space: nowrap; }
+
 @media (min-width: 48rem) {
   .debaters th, .debaters td { padding: 0.5rem 0.75rem; }
 

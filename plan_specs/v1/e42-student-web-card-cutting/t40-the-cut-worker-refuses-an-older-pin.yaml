@@ -1,0 +1,114 @@
+# TASK v1-e42-t40-the-cut-worker-refuses-an-older-pin - The cut worker refuses an older card.select version once a newer one is pinned
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t40-the-cut-worker-refuses-an-older-pin
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The cut worker refuses an older card.select version once a newer one is pinned"
+spec:
+  # Filed by the PM, 2026-12-29, from the coach's answer of that day on v1-e42-t11.
+  description: >-
+    **Where this is from.** It was ac1 and ac4 of v1-e42-t11. The coach chose on 2026-12-29 that
+    LD debaters start on card.select 1.1.0, so a refusal of 1.1.0 can't be built yet. It is due
+    when v1-e42-t13 pins a version that passed.
+    **The worker refuses anything less than what passed.** It does not start when all it could
+    select with is older than the state v1-e42-t13 pinned, or with only a part of that state,
+    such as a card.select version without a step pinned with it, and it says why. So an old pin
+    or an old build can't bring the older cards back unseen.
+    **If a typed version is what passes,** it is pinned beside 1.1.0, which stays the version
+    for a cut with no type. The worker then starts with that pair, and it refuses any job that
+    names no type, or one the pinned version does not guide, before a model is called. A refused
+    job gives back its count and its dollars as v1-e42-t03 rules. A type is never guessed. The
+    first pull request that pins a typed version also rewords the two texts in settings.py that
+    say prod selects with one version "whatever the card's type". v1-e09-t47 comes before any
+    pin that guides kritik.
+    **The deploys.** Dev's worker first, then prod's after the promotion that carries the pins,
+    by the runbook's order, with cutting off. The runbook's check then stops at card.select
+    1.1.0 alone again.
+    **When.** After v1-e42-t13, which is Blocked. LD debaters don't wait for it.
+  priority: 3
+  constraints:
+    packages:
+      - debate_workers
+      - packages/debate_workers/tests
+      - debate_core.application
+      - packages/debate_core/tests
+      - docs/adr
+      - docs/runbooks
+    forbidden:
+      - "A recording, or a prompt version, pin or route changed"
+      - "A cap that refuses or shortens a long card"
+      - "The budget of $0.75 a cut raised"
+      - "A card type guessed by the model"
+      - "A deploy by a session"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t11-the-cut-worker-selects-with-a-newer-prompt
+      relation: dependsOn
+    - kind: TaskRef
+      name: v1-e42-t13-the-coachs-prod-card-selection-moves-provider
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        The worker refuses to start with a card.select version older than the pinned state, and
+        with only a part of that state, and starts with all of it, by tests shown failing first.
+    - id: ac2
+      description: >-
+        Where a typed version is pinned, a job with no type, or with one it does not guide, is
+        refused before any model call and never cut with the untyped version, by tests shown
+        failing first. If an untyped version was pinned instead, the report says so and this is
+        not built.
+    - id: ac3
+      description: >-
+        The report shows, by the budget guard's worst case for each call, that a cut with the
+        pinned state stays inside the worker's $0.75, or names what would not and stops for the
+        PM.
+    - id: ac4
+      description: >-
+        The runbook's check stops at card.select 1.1.0 alone, by test, and each environment's
+        worker is deployed from a build with the pins and ends that check in OK (operator).
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t40-the-cut-worker-refuses-an-older-pin-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    Once a newer selection is pinned for students, the cut worker doesn't start with an older
+    one, or with only a part of what was pinned.
+  goalRef:
+    name: v1-e42-t40-the-cut-worker-refuses-an-older-pin
+  graph:
+    nodes:
+      - id: the-cut-worker-refuses-an-older-pin
+        kind: Task
+        name: The refusal of an older pin
+        description: >-
+          Once a newer selection is pinned for students, the cut worker doesn't start with an
+          older one, or with only a part of what was pinned.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The refusal of an older pin checks pass
+            command: uv
+            args: [run, pytest, packages/debate_workers/tests, -k, cut or settings]
+status:
+  phase: Pending

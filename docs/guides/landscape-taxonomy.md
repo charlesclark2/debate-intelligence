@@ -305,6 +305,9 @@ is on one topic or none. LD and PF change topic during a season: a new topic is 
 its own range, and the old one keeps its range so that earlier snapshots still resolve. A topic with
 no `taxonomy_version` has no taxonomy file, and a report on it says so.
 
+These date ranges also decide which topics the tub's **Cut a card** form offers: each one from 30
+days before its first range begins until its last one ends (`v1-e42-t36`).
+
 ### When a weekend holds two topics: tournament entries
 
 LD's topic follows the tournament (`v1-e32-t06`, the PM's ruling of 2026-11-05). The de-extinction

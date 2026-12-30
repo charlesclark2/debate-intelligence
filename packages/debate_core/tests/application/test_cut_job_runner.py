@@ -8,11 +8,12 @@ say what each test needs. The whole pipeline on recorded pages is the worker's o
 
 from __future__ import annotations
 
+import json
 import logging
 import zipfile
 from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import datetime, timedelta
 from io import BytesIO
 from typing import Any, Final
@@ -389,7 +390,9 @@ class Stage:
             reason="read",
             evidence=None,
             fetched=True,
-            snapshot=SnapshotSummary.model_construct(snapshot_id=snapshot.snapshot_id),
+            snapshot=SnapshotSummary.model_construct(
+                snapshot_id=snapshot.snapshot_id, extractor_version=snapshot.extractor_version
+            ),
         )
 
 
@@ -1318,6 +1321,140 @@ async def test_a_cut_job_logs_the_status_of_each_article_that_gave_no_text_and_o
         f"cut job {JOB_ID}: an article gave no text to cut: NOT_FOUND, HTTP 404",
         f"cut job {JOB_ID}: an article gave no text to cut: ROBOTS_DISALLOWED, HTTP none",
     ]
+
+
+# ------------------------------------------------------------------------------------------------
+# The line of counts (v1-e43-t02)
+# ------------------------------------------------------------------------------------------------
+
+
+def stages_of(caplog: pytest.LogCaptureFixture) -> dict[str, Any]:
+    """The job's line of counts, which is written once and before the line that says how the job ended."""
+    said = [line.getMessage() for line in caplog.records if line.name.endswith("cut_jobs.runner")]
+    (place,) = [number for number, line in enumerate(said) if ": stages: " in line]
+    assert "ended" in said[place + 1]
+    return json.loads(said[place].removeprefix(f"cut job {JOB_ID}: stages: "))
+
+
+TEN_REFUSED: Final = {f"wall-{number}": Refused() for number in range(12)}
+FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
+
+
+@pytest.mark.parametrize(
+    ("stage", "ended", "outcome", "counts"),
+    [
+        (Stage(kept=1), "COMPLETE", "DONE", (1, 1, {"card_verified": 1})),
+        (Stage({}), "NOTHING_FOUND", "NO_ARTICLE_FOUND", (0, 0, {})),
+        (
+            Stage({}, search_status=SearchStatus.FAILED),
+            "SEARCH_FAILED",
+            "SEARCH_UNAVAILABLE",
+            (0, 0, {}),
+        ),
+        (Stage(off_after=0), "NOT_STARTED", "CUTTING_OFF", (0, 0, {})),
+        (Stage(search_error=ValueError("x")), "UNEXPECTED_ERROR", "INTERNAL_ERROR", None),
+        (
+            Stage(TEN_REFUSED),
+            "ARTICLE_LIMIT_REACHED",
+            "ARTICLE_NOT_READABLE",
+            (12, 10, {"paywall": 10}),
+        ),
+        (
+            Stage(FIVE_GOOD, unconfirmed=[("title",), ("published_at",), ("authors",)]),
+            "ARTICLE_LIMIT_REACHED",
+            "DONE",
+            (5, 3, {"only_the_cite": 3}),
+        ),
+        (
+            Stage({"a": Refused(), "b": Refused(), "c": VERIFYING}, each_fetch_takes=timedelta(minutes=4)),
+            "CUT_TOOK_TOO_LONG",
+            "TOOK_TOO_LONG",
+            (3, 2, {"paywall": 2}),
+        ),
+        (
+            Stage({"wall": Refused(), "news": VERIFYING}, off_after=1),
+            "CUTTING_TURNED_OFF",
+            "CUTTING_OFF",
+            (2, 1, {"paywall": 1}),
+        ),
+        (
+            Stage(FIVE_GOOD, router=EveryPageRouter(refuse={1: DECLINED})),
+            "MODEL_ENDED_THE_CUT",
+            "MODEL_DECLINED",
+            (5, 1, {"model_failed": 1}),
+        ),
+    ],
+    ids=[
+        "a-card",
+        "nothing-found",
+        "search-failed",
+        "switched-off-first",
+        "unexpected-error",
+        "ten-articles",
+        "three-cuts-and-a-gap",
+        "minute-eight",
+        "switched-off",
+        "the-model-ended-it",
+    ],
+)
+async def test_a_cut_jobs_log_has_one_line_of_what_became_of_its_articles(
+    stage: Stage,
+    ended: str,
+    outcome: str,
+    counts: tuple[int, int, dict[str, int]] | None,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Whatever ends it, each limit of a web cut included: what a limit kept it from was not reached."""
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+
+    job = await stage.run()
+
+    line = stages_of(caplog)
+    assert (line["command"], line["ended"], line["outcome"]) == ("web", ended, outcome)
+    assert outcome == ("DONE" if job.failure is None else job.failure.value)
+    if counts is None:
+        assert line["articles"] == "not recorded"
+        return
+    articles = line["articles"]
+    every = articles["not_opened"] | {name: sum(pages.values()) for name, pages in articles["read"].items()}
+    tried = {name: count for name, count in every.items() if count}
+    assert (articles["found"], articles["tried"], tried) == counts
+    assert articles["not_reached"] == counts[0] - counts[1]
+    assert line["seconds"]["parts"]["opening"] == stage.each_fetch_takes.total_seconds() * len(stage.fetched)
+    assert line["seconds"]["command"] == (stage.now - CREATED_AT).total_seconds() - 3
+
+
+async def test_a_cut_job_whose_counting_breaks_ends_as_it_would_have(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """And what a job keeps of itself and of its card has no field of the counts."""
+    caplog.set_level(logging.INFO, logger="debate_core.application.cut_jobs")
+
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("made up")
+
+    counted = Stage()
+    as_ever = await counted.run()
+    monkeypatch.setattr(runner, "find_line", broken)
+    uncounted = Stage()
+
+    ended = await uncounted.run()
+
+    assert replace(ended, claim_id=as_ever.claim_id) == as_ever
+    assert f"cut job {JOB_ID}: stages: not recorded" in caplog.text
+    assert {kept.name for kept in fields(CutJobEnd)} == {
+        "at",
+        "cost",
+        "failure",
+        "passage",
+        "every_word_underlined",
+        "joins_distant_parts",
+        "cite_gaps",
+        "stopped_by",
+        "anthropic_cost",
+    }
+    assert counted.records == uncounted.records
+    assert "stages" not in counted.results.manifests[JOB_ID].decode()
 
 
 def _with_topic(topic: str) -> CutJob:

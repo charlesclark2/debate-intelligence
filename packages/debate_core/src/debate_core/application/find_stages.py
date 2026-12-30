@@ -21,6 +21,7 @@ could not be counted or measured says :data:`NOT_RECORDED`, never 0, and nothing
 from __future__ import annotations
 
 import datetime
+import re
 from collections import Counter
 from collections.abc import Sequence
 from enum import StrEnum
@@ -188,6 +189,9 @@ def _evidence_of(entry: BatchEntry) -> AccessEvidence:
     return entry.fetch.evidence
 
 
+_WORD_START: Final = re.compile(r"(?<!^)(?=[A-Z])")
+
+
 def why_no_usable_answer(entry: BatchEntry) -> str:
     """The code of why an entry has no usable answer: `http_503` for an HTTP status."""
     if entry.failure is not None:
@@ -196,7 +200,7 @@ def why_no_usable_answer(entry: BatchEntry) -> str:
         return "out_of_time" if issubclass(entry.failure, OutOfTimeError) else entry.reasons[0].lower()
     evidence = _evidence_of(entry)
     if evidence.extraction_refusal is not None:
-        return f"refused_{evidence.extraction_refusal.lower()}"
+        return f"refused_{_WORD_START.sub('_', evidence.extraction_refusal).lower()}"
     if evidence.extracted_characters == 0:
         return "empty"
     if evidence.fetch_error is not None and evidence.fetch_error != "http_status":

@@ -44,6 +44,11 @@ A word that a line's end broke is joined when the document or a word list has it
 :mod:`~debate_core.retrieval.broken_words`, and one character for "fi" is the two letters
 (:mod:`~debate_core.retrieval.joined_letters`). :func:`read_marked_pages` still gives the file's own text.
 
+## Spaces the page only shows (`v1-e09-t93`)
+
+A space that pypdf misses, and that the gap between two words shows, is read by
+:mod:`~debate_core.integrations.pdf_spaces`.
+
 ## Metadata hints
 
 The document information dictionary's `/Title` and `/Author`, as written there, unverified. A `/Title` that is
@@ -54,7 +59,7 @@ could rely on, so those stay empty.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from io import BytesIO
@@ -69,6 +74,7 @@ from debate_core.integrations.library_logs import silence
 from debate_core.integrations.pdf_lines import page_lines
 from debate_core.integrations.pdf_raised_numbers import DocumentMark, read_raised_numbers
 from debate_core.integrations.pdf_runs import DrawnBar, TextRun, page_runs, split_runs
+from debate_core.integrations.pdf_spaces import spaces_shown, with_spaces
 from debate_core.integrations.pdf_stacked_formulas import stacked_formula_marks
 from debate_core.retrieval.author_names import person_key
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested, harvest_url
@@ -110,10 +116,11 @@ __all__ = [
 silence("pypdf")
 
 EXTRACTOR_NAME: Final = "pypdf"
-LAYOUT_RULES_VERSION: Final = "pdf-layout-4"
+LAYOUT_RULES_VERSION: Final = "pdf-layout-5"
 """Bumped whenever a rule here or in `debate_core.retrieval.pdf_layout` changes what text a PDF produces.
 2 writes a power with "^" (v1-e09-t77). 3 leaves out footnotes, captions and more running lines
-(v1-e09-t53). 4 joins more words broken at a line's end, and writes joined letters plainly (v1-e09-t95)."""
+(v1-e09-t53). 4 joins more words broken at a line's end, and writes joined letters plainly (v1-e09-t95).
+5 reads the spaces that only the gaps between words show (v1-e09-t93)."""
 _RULES_IN_A_VERSION: Final = re.compile(r"(?:^|/)pdf-layout-(\d+)\b")
 
 DEFAULT_MAX_BYTES: Final = 50 * 1024 * 1024
@@ -197,10 +204,10 @@ class PdfExtractor:
             left_out=layout.left_out,
         )
 
-    def marked_pages(self, body: bytes) -> list[MarkedPage]:
+    def marked_pages(self, body: bytes, *, spaced: bool = True) -> list[MarkedPage]:
         """Each page's text as drawn, with its raised numbers and its stacked fractions marked."""
         with apply_configuration(**dict.fromkeys(_DECODE_LIMITS, self._max_stream_bytes)):
-            drawn, _ = self._read(body)
+            drawn, _ = self._read(body, spaced=spaced)
         found = read_raised_numbers([page.split for page in drawn])
         layout = lay_out_pages(
             [
@@ -236,7 +243,7 @@ class PdfExtractor:
             pages.append(MarkedPage(text, tuple(marks), left_out))
         return pages
 
-    def _read(self, body: bytes) -> tuple[list[_DrawnPage], UnverifiedMetadataHints]:
+    def _read(self, body: bytes, *, spaced: bool = True) -> tuple[list[_DrawnPage], UnverifiedMetadataHints]:
         try:
             reader = PdfReader(BytesIO(body), strict=False)
             if reader.is_encrypted:
@@ -244,11 +251,7 @@ class PdfExtractor:
             page_count = len(reader.pages)
             if page_count > self._max_pages:
                 raise TooManyPages(page_count, self._max_pages)
-            pages: list[_DrawnPage] = []
-            for page in reader.pages:
-                own = page_runs(page)
-                split, bars = split_runs(page, own)
-                pages.append(_DrawnPage(own, split, bars))
+            pages = _drawn_pages(reader.pages, spaced=spaced)
         except (EncryptedDocument, TooManyPages):
             raise
         except FileNotDecryptedError as error:
@@ -274,9 +277,12 @@ class MarkedPage:
     """The characters of the lines a snapshot made today leaves out."""
 
 
-def read_marked_pages(body: bytes) -> list[MarkedPage]:
-    """A stored PDF's pages with their marks. It refuses what :class:`PdfExtractor` does."""
-    return PdfExtractor().marked_pages(body)
+def read_marked_pages(body: bytes, *, spaced: bool = True) -> list[MarkedPage]:
+    """A stored PDF's pages with their marks. It refuses what :class:`PdfExtractor` does.
+
+    Without `spaced`, words that pypdf runs together stay so, as in a card cut before `pdf-layout-5`.
+    """
+    return PdfExtractor().marked_pages(body, spaced=spaced)
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,6 +292,17 @@ class _DrawnPage:
     split: list[TextRun]
     """The same text in runs that end at each move of the pen."""
     bars: frozenset[DrawnBar]
+
+
+def _drawn_pages(pages: Iterable[pypdf.PageObject], *, spaced: bool = True) -> list[_DrawnPage]:
+    """Each page, with the spaces that only its gaps show unless not `spaced`."""
+    drawn: list[_DrawnPage] = []
+    for page in pages:
+        own = page_runs(page)
+        split, bars = split_runs(page, own)
+        places = spaces_shown(split) if spaced else ()
+        drawn.append(_DrawnPage(with_spaces(own, places), with_spaces(split, places), bars))
+    return drawn
 
 
 def _powers_by_page(marks: Sequence[DocumentMark]) -> dict[int, list[DocumentMark]]:
@@ -443,10 +460,7 @@ class _FirstPage:
 
     @classmethod
     def read(cls, reader: PdfReader) -> _FirstPage:
-        drawn: list[_DrawnPage] = []
-        for page in reader.pages[:_PAGES_THAT_SHOW_THE_BODY]:
-            own = page_runs(page)
-            drawn.append(_DrawnPage(own, *split_runs(page, own)))
+        drawn = _drawn_pages(reader.pages[:_PAGES_THAT_SHOW_THE_BODY])
         if not drawn:
             return cls()
         texts = read_raised_numbers([page.split for page in drawn]).texts

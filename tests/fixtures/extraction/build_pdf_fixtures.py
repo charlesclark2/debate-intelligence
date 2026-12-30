@@ -155,7 +155,20 @@ class Bar:
     width: float
 
 
-type Drawn = DrawnLine | MovedText | PiecedLine | Bar
+@dataclass(frozen=True)
+class PlacedWords:
+    """One line whose pieces are each placed by themselves, as macOS writes a PDF (v1-e09-t93).
+
+    A number is a gap before the next piece, in parts of the type size. The PDF holds no space for it.
+    """
+
+    parts: tuple[str | float | SetOff, ...]
+    x: float
+    y: float
+    size: float
+
+
+type Drawn = DrawnLine | MovedText | PiecedLine | PlacedWords | Bar
 
 _HELVETICA: Final = dict(
     zip(
@@ -173,8 +186,11 @@ _HELVETICA: Final = dict(
 """How wide Helvetica's printable ASCII is, in thousandths of the type size (Adobe's font metrics)."""
 
 
+_HELVETICA_SIGNS: Final = {"\u2013": 556, "\u00d7": 584}
+
+
 def width_of(text: str, size: float) -> float:
-    return sum(_HELVETICA[character] for character in text) * size / 1000
+    return sum((_HELVETICA | _HELVETICA_SIGNS)[character] for character in text) * size / 1000
 
 
 # The page layout: (kind, text) in drawing order. `gap` lines are set apart by extra space; `indent`
@@ -396,6 +412,8 @@ def _drawn(line: Drawn) -> bytes:
     if isinstance(line, Bar):
         ends = _number(line.x + line.width)
         return b"%s %s m %s %s l S" % (_number(line.x), _number(line.y), ends, _number(line.y))
+    if isinstance(line, PlacedWords):
+        return b"\n".join(_placed_words(line))
     if isinstance(line, PiecedLine):
         pieces = b"BT " + b" ".join(_pieces(line)) + b" ET"
         turned = b"0 1 -1 0 %d 0 cm " % PAGE_WIDTH if line.turned else b""
@@ -422,12 +440,40 @@ def _pieces(line: PiecedLine) -> Iterator[bytes]:
         pen, up, size = pen + width_of(piece.text, piece.size), piece.up, piece.size
 
 
+def _placed_words(line: PlacedWords) -> Iterator[bytes]:
+    """Each piece in a text object of its own, whose type is set after its place, at size 1 and scaled."""
+    pen = line.x
+    for part in line.parts:
+        if isinstance(part, float | int):
+            pen += part * line.size
+            continue
+        piece = part if isinstance(part, SetOff) else SetOff(part, up=0.0, size=line.size)
+        size = _number(piece.size)
+        place = b"%s 0 0 %s %s %s Tm" % (size, size, _number(pen), _number(line.y + piece.up))
+        yield b"q BT " + place + b" /F1 1 Tf " + _pdf_string(piece.text) + b" Tj ET Q"
+        pen += width_of(piece.text, piece.size)
+
+
 def _content_stream(lines: Sequence[Drawn]) -> bytes:
     return b"\n".join(map(_drawn, lines)) + b"\n"
 
 
 def _number(value: float) -> bytes:
     return (f"{value:.2f}".rstrip("0").rstrip(".")).encode("ascii")
+
+
+_PLAIN_FONT: Final = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+
+
+def font_with_widths(*, fixed_width: bool = False, encoding: bytes = b"/WinAnsiEncoding") -> bytes:
+    """Helvetica with its letters' widths in the file. It has none for a space."""
+    known = {letter.encode("cp1252")[0]: width for letter, width in (_HELVETICA | _HELVETICA_SIGNS).items()}
+    widths = b" ".join(b"%d" % (known.get(code, 0) if code > 32 else 0) for code in range(32, 256))
+    flags = 33 if fixed_width else 32
+    return (
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding %s /FirstChar 32 /LastChar 255"
+        b" /Widths [%s] /FontDescriptor << /Type /FontDescriptor /FontName /Helvetica /Flags %d >> >>"
+    ) % (encoding, widths, flags)
 
 
 def with_joined_letters(pdf: bytes) -> bytes:
@@ -443,6 +489,7 @@ def pdf_bytes(
     encrypted: bool = False,
     compressed: bool = False,
     keep_compressed_bytes: int | None = None,
+    font: bytes = _PLAIN_FONT,
 ) -> bytes:
     """A PDF drawing each page's lines, deterministic for the same input.
 
@@ -456,7 +503,7 @@ def pdf_bytes(
     objects.append(b"<< /Type /Catalog /Pages 2 0 R >>")
     kids = b" ".join(b"%d 0 R" % page_id for page_id in page_ids)
     objects.append(b"<< /Type /Pages /Kids [" + kids + b"] /Count %d >>" % len(pages))
-    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+    objects.append(font)
     for page_id, lines in zip(page_ids, pages, strict=True):
         objects.append(
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] " % (PAGE_WIDTH, PAGE_HEIGHT)

@@ -407,7 +407,7 @@ The "Helps" figures are counted, and say what the source states. How many cards 
 | ac6 | PASS | `test_author_sources.py`: a bio ending in "...", or in "Read more" inside or after its paragraph, has the author's page read; a page that refuses leaves the cut going. The tests that hold v1-e09-t42's limits are unchanged and pass |
 | Author search checks pass | PASS | The node's command above |
 
-**Shown failing first.** With the new functions switched off, 40 of the new tests failed, each at its own assertion. Tests that say something
+**Shown failing first.** With the new functions switched off, 45 of the 66 new tests failed, each at its own assertion. Tests that say something
 must *not* happen pass on such code, so I also broke 21 rules one at a time. Four breaks weren't caught at first. I added or sharpened a
 case for each, and all are caught now. One of those cases found a real gap: "Read more" inside the bio's own paragraph wasn't seen.
 

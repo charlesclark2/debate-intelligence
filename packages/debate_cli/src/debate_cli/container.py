@@ -3695,8 +3695,8 @@ class ServiceContainer:
         )
 
     def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
-        """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), and the
-        counts of how it used the site (`v1-e42-t30`).
+        """`tub users remove`: the account, its cuts in the job table and the bucket (`v1-e42-t09`), the
+        counts of how it used the site (`v1-e42-t30`) and its feature requests (`v1-e42-t31`).
 
         Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
         in an environment whose apply has not given `TubAccounts` the job table yet. Of those, `list` and
@@ -3705,13 +3705,19 @@ class ServiceContainer:
 
         def build() -> AccountRemoval:
             from debate_core.integrations.cognito import PILOT_REGION
-            from debate_core.integrations.cut_jobs import S3CutResultStore, build_result_bucket_client
+            from debate_core.integrations.cut_jobs import (
+                S3CutResultStore,
+                build_dynamodb_client,
+                build_result_bucket_client,
+            )
+            from debate_core.integrations.cut_jobs.feature_requests import DynamoDbFeatureRequests
             from debate_core.integrations.cut_jobs.tub_activity import (
                 DynamoDbUsageCounts,
                 build_activity_eraser_client,
             )
 
             accounts_profile = _tub_accounts_profile(environment, profile)
+            activity_table = f"debate-{environment}-tub-activity"
             return AccountRemoval(
                 directory=self._tub_directory(user_pool_id, accounts_profile),
                 jobs=self._tub_cut_jobs(environment, accounts_profile),
@@ -3722,7 +3728,12 @@ class ServiceContainer:
                 ),
                 counts=DynamoDbUsageCounts(
                     lambda: build_activity_eraser_client(region=PILOT_REGION, profile=accounts_profile),
-                    table=f"debate-{environment}-tub-activity",
+                    table=activity_table,
+                    profile=accounts_profile,
+                ),
+                requests=DynamoDbFeatureRequests(
+                    lambda: build_dynamodb_client(region=PILOT_REGION, profile=accounts_profile),
+                    table=activity_table,
                     profile=accounts_profile,
                 ),
                 audit=self._tub_audit(environment, accounts_profile),

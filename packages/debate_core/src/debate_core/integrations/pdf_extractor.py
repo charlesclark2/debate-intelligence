@@ -38,6 +38,12 @@ A footnote comes out with the raised number that points at it, by the rules of
 says how much of each kind came out of each page, and where a line stayed that may be a footnote. An author's
 note on the first pages is a footnote too: :class:`PdfMetadataReader` still gives it to the credentials step.
 
+## Broken words and joined letters (`v1-e09-t95`)
+
+A word that a line's end broke is joined when the document or a word list has it whole, within the limits of
+:mod:`~debate_core.retrieval.broken_words`, and one character for "fi" is the two letters
+(:mod:`~debate_core.retrieval.joined_letters`). :func:`read_marked_pages` still gives the file's own text.
+
 ## Metadata hints
 
 The document information dictionary's `/Title` and `/Author`, as written there, unverified. A `/Title` that is
@@ -85,7 +91,8 @@ from debate_core.retrieval.fetch_types import FetchResult
 from debate_core.retrieval.file_properties import authors_field, is_a_file_name
 from debate_core.retrieval.first_page_dates import dates_on_the_lines, states_the_year
 from debate_core.retrieval.first_page_doi import PageDoi, own_lines, read_page_doi
-from debate_core.retrieval.pdf_layout import PdfPageText, PositionedLine, lay_out_pages
+from debate_core.retrieval.joined_letters import plain_letters
+from debate_core.retrieval.pdf_layout import PdfPageText, PositionedLine, lay_out_pages, plain_line
 from debate_core.retrieval.person_names import people_in_one_string
 from debate_core.retrieval.report_cover import read_cover
 
@@ -103,10 +110,10 @@ __all__ = [
 silence("pypdf")
 
 EXTRACTOR_NAME: Final = "pypdf"
-LAYOUT_RULES_VERSION: Final = "pdf-layout-3"
+LAYOUT_RULES_VERSION: Final = "pdf-layout-4"
 """Bumped whenever a rule here or in `debate_core.retrieval.pdf_layout` changes what text a PDF produces.
 2 writes a power with "^" (v1-e09-t77). 3 leaves out footnotes, captions and more running lines
-(v1-e09-t53)."""
+(v1-e09-t53). 4 joins more words broken at a line's end, and writes joined letters plainly (v1-e09-t95)."""
 _RULES_IN_A_VERSION: Final = re.compile(r"(?:^|/)pdf-layout-(\d+)\b")
 
 DEFAULT_MAX_BYTES: Final = 50 * 1024 * 1024
@@ -315,8 +322,8 @@ def _metadata_hints(reader: PdfReader) -> UnverifiedMetadataHints:
         # A hint is optional; a damaged information dictionary costs the hint, not the text.
         return UnverifiedMetadataHints()
     return UnverifiedMetadataHints(
-        title=(title.strip() or None) if title and not is_a_file_name(title) else None,
-        authors=(author.strip(),) if author and author.strip() else (),
+        title=(plain_letters(title).strip() or None) if title and not is_a_file_name(title) else None,
+        authors=(plain_letters(author).strip(),) if author and author.strip() else (),
     )
 
 
@@ -407,7 +414,7 @@ class PdfMetadataReader:
 
 
 def _one_line(text: str | None) -> str:
-    return " ".join(str(text).split()) if text else ""
+    return " ".join(plain_letters(str(text)).split()) if text else ""
 
 
 _PAGES_WITH_AN_AUTHORS_NOTE: Final = 3
@@ -453,7 +460,7 @@ class _FirstPage:
             index for (page, index), line in removed if page == 1 and line.reason is RemovalReason.FOOTNOTE
         )
         unclear = frozenset(index for page, index in layout.unclear_places if page == 1)
-        lines = pages[0].lines
+        lines = tuple(plain_line(line) for line in pages[0].lines)
         return cls(
             lines,
             tuple(own_lines(lines, footnotes).values()),

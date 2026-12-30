@@ -36,7 +36,21 @@ and the find still cuts from what the other providers found.
 ## What it cuts
 
 The results are cut in rank order, skipping any that are paywalled, blocked or closed to robots, until
-three cards are VERIFIED (`--cards N` for another number). **Every card is cut for your sentence**: the
+three cards are VERIFIED (`--cards N` for another number) or 20 articles were read.
+
+**An article that can't be read is not one of the 20.** The tool goes on to the next result in its place. A
+page that does not support your sentence and holds under 2,500 characters is not counted either: it is mostly
+a catalog entry or an abstract, and not the article. A find still ends:
+
+* after 40 articles were tried, read or not;
+* after 10 minutes of cutting. The first 20 results are tried however long they take, and none past them is
+  started after that;
+* when `--max-cost` is reached.
+
+One line under the table says how it went: `Articles: 33 tried, 20 read, 12 could not be read, 1 held too
+little text to count. Stopped: it read as many articles as one run may.`
+
+**Every card is cut for your sentence**: the
 model is asked for evidence that proves exactly what you wrote, never for the argument or need it
 guessed. A card that does not verify is still saved, but only in the bundle's separate "UNVERIFIED —
 not finished cards" section, and never counts toward the number you asked for.
@@ -54,7 +68,8 @@ Three files are written, as `search --auto-cut` writes them:
   named after the sentence's first six words, in the folder you run it from:
   `autonomous-weapons-lower-the-threshold-for.docx`;
 * its manifest, `<name>.manifest.json`, beside it;
-* its report, `<name>.report.json`, beside it: what happened to every result tried, the cost, and under
+* its report, `<name>.report.json`, beside it: what happened to every result tried, how many articles were
+  read (`articles`), why it stopped (`stop_reason`), the cost, and under
   `claim` how the sentence was read (the queries, the argument and need, and the warning if it fell
   back to the sentence).
 
@@ -62,7 +77,8 @@ Three files are written, as `search --auto-cut` writes them:
 
 ## What it costs
 
-A find makes one small model call to read the sentence and two for each card it cuts. `--max-cost USD`
+A find makes one small model call to read the sentence and two for each card it cuts. An article that is read
+and does not support your sentence costs one. A site that refuses the tool costs nothing. `--max-cost USD`
 is the most the whole command may spend, the reading's call and every cut's together: a call that
 could take it past that is refused before it is made, and the find stops there with what it has cut
 (exit `9`). The report's `command_cost_usd` is what the whole command spent; `cost_usd` is the cuts'
@@ -86,7 +102,7 @@ $ export DEBATE_MODEL_MODE=live
 | `0` | The number of cards you asked for are VERIFIED. |
 | `1`, `3`, `7` | The search gave nothing to cut, as `search` would say: no provider was set up to ask, none answered, or nothing matched. Nothing is written. |
 | `2` | Something on the command line was wrong, such as a topic the tool does not know (the known ones are listed). Nothing is asked. |
-| `8` | Every result was tried and fewer cards than you asked for are VERIFIED. |
+| `8` | Fewer cards than you asked for are VERIFIED: the results ran out, or one of the limits above ended it. |
 | `9` | The budget stopped it short. The cards already cut are written. |
 
 ## Check the cards you already have for text left out

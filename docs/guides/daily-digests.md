@@ -80,7 +80,9 @@ its report.
 
 `debate-research search --auto-cut N --output nhi.docx` names its files the same way, after the
 bundle: `nhi.manifest.json` and `nhi.report.json`. Two searches with different `--output` names into
-one folder keep both reports.
+one folder keep both reports. It also goes on past the articles it can't read, as `find` does
+([What it cuts](find-the-card.md#what-it-cuts)), with `--max-results` in place of 20. `daily --auto-cut` does
+not: it tries the digest's results, and no others.
 
 A file named just `report.json` in the folder is the last report from before the upgrade: this build
 never reads, replaces or deletes it, so keep it or delete it as you like.

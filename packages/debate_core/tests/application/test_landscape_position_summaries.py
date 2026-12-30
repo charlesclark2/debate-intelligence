@@ -1,8 +1,8 @@
 """A landscape run's summaries of positions, written by a scripted model (`v1-e32-t70`).
 
-The caselist is `synthetic26` (:mod:`debate_core.testing.landscape_run`), read under a taxonomy of this file's
-own so that two positions are over the minimum: `costs-advantage` and `spending-da`, each with three tags, one
-of them read by two teams. Every school, code, tournament, tag and summary is invented.
+The caselist is `synthetic26` (:mod:`debate_core.testing.landscape_run`), read under a taxonomy
+that puts two positions over the minimum: `costs-advantage` and `spending-da`, each with three tags, one of
+them read by two teams. Every school, code, tournament, tag and summary is invented.
 """
 
 from __future__ import annotations
@@ -70,6 +70,7 @@ from debate_core.testing.landscape_run import (
     SYNTHETIC_RUN_TODAY,
     SYNTHETIC_RUN_TOPIC,
     SyntheticRun,
+    plant_positions_to_summarize,
     plant_synthetic_run,
 )
 
@@ -78,27 +79,6 @@ pytestmark = pytest.mark.anyio
 REPOSITORY = Path(__file__).resolve().parents[4]
 MODEL = "scripted-model"
 ACCEPTED = SummaryRules(accepted=AcceptedSummaries(prompt_version=POSITION_SUMMARY_VERSION, model_id=MODEL))
-TAXONOMY = f"""\
-schema_version: 1
-topic_id: {SYNTHETIC_RUN_TOPIC}
-taxonomy_version: 1.0.0
-event: POLICY
-positions:
-  - {{id: single-payer-aff, label: Single payer, kind: aff, side: aff}}
-  - id: costs-advantage
-    label: Costs advantage
-    kind: advantage
-    side: aff
-    description: Says the plan makes care cheaper.
-    aliases: [costs advantage, solvency, single payer]
-  - id: spending-da
-    label: Spending DA
-    kind: da
-    side: neg
-    description: Says new spending hurts the economy.
-    aliases: [spending da, framing]
-  - {{id: states-cp, label: States CP, kind: cp, side: neg, aliases: [states cp]}}
-"""
 COSTS = "Teams say one public plan would slow the rise in what families pay."
 SPENDING = "Teams say more federal borrowing pushes private lenders out."
 SCHOOL, CODE, TOURNAMENT = "Harrowgate Prep", "PX", "Thistle Open"
@@ -113,7 +93,7 @@ def prompts() -> PromptRegistry:
 @pytest.fixture
 def world(tmp_path: Path) -> SyntheticRun:
     planted = plant_synthetic_run(tmp_path)
-    (planted.config_dir / "taxonomies" / f"{SYNTHETIC_RUN_TOPIC}.yaml").write_text(TAXONOMY, "utf-8")
+    plant_positions_to_summarize(planted)
     return planted
 
 
@@ -357,7 +337,7 @@ async def test_a_name_in_a_prompt_stops_the_stage_before_its_first_call_and_the_
     planted = plant_synthetic_run(
         tmp_path / "named", planted_tags={("neg-two", 0): f"At {TOURNAMENT}, lenders leave"}
     )
-    (planted.config_dir / "taxonomies" / f"{SYNTHETIC_RUN_TOPIC}.yaml").write_text(TAXONOMY, "utf-8")
+    plant_positions_to_summarize(planted)
     # A scrub that takes nothing out: what the scan of the prompts is there to catch.
     monkeypatch.setattr(stage_module, "card_tag", lambda text, *_: tag_words(text))
     router = ScriptedModelRouter(model_id=MODEL)

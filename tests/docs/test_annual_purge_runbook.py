@@ -541,6 +541,7 @@ RETENTION_ROWS: Final = {
     "Parsed cards, fingerprints and classifications": "Parsed cards, fingerprints and classifications",
     "OpenEv camp files": "OpenEv camp files",
     "Per-school landscape views": "Per-school landscape views",
+    "Saved summaries of positions": "Saved summaries of positions",
     "Circuit-wide landscape reports": "Circuit-wide landscape reports",
     "Team files built from disclosed cards": "Team files built from disclosed cards",
     "The student search pilot's index": "The student search pilot's index",

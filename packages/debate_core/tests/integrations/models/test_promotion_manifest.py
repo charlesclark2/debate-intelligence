@@ -345,12 +345,15 @@ def test_a_prompt_both_pinned_and_listed_for_evaluation_only_is_refused() -> Non
         parse(INVENTED + "evaluation_only: [search.expand]\n")
 
 
-def test_the_committed_list_is_the_three_steps_an_evaluation_records(committed: PromotionManifest) -> None:
+def test_the_committed_list_is_the_steps_an_evaluation_records_and_the_position_summaries(
+    committed: PromotionManifest,
+) -> None:
     """Each name here is a prompt no production call may send, so adding one is a ruling."""
     assert committed.evaluation_only == {
         "card.extend",
         "card.trim",
         "card.select_again",
+        "landscape.position_summary",
     }
 
 

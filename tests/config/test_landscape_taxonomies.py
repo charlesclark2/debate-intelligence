@@ -44,13 +44,18 @@ from typing import Any
 import pytest
 
 from debate_core.application.plan_mechanism_words import PlanMechanismWords
+from debate_core.application.ports.taxonomy_repository import TaxonomyConfigError
 from debate_core.arguments.landscape.analytic_texts import CounterplanActors
 from debate_core.arguments.landscape.headings import normalize_heading
 from debate_core.arguments.landscape.kritikal_aff import KritikalAffConfig, KritikalFamily
 from debate_core.arguments.landscape.plan_text import ResolutionalPlanWords
-from debate_core.domain.landscape import Position, Taxonomy
+from debate_core.domain.caselist import Event
+from debate_core.domain.landscape import Position, PositionKind, Taxonomy
 from debate_core.domain.landscape_classification import OverrideRules
-from debate_core.integrations.landscape.position_summary_rules import POSITION_SUMMARIES_FILE
+from debate_core.integrations.landscape.position_summary_rules import (
+    POSITION_SUMMARIES_FILE,
+    load_summary_rules,
+)
 from debate_core.integrations.landscape.released_ids import RELEASED_FILE
 from debate_core.integrations.landscape.yaml_taxonomy_repository import (
     ANALYTIC_TEXT_DIRECTORY,
@@ -364,6 +369,34 @@ def test_the_directory_holds_only_the_topic_map_taxonomies_overrides_plan_texts_
 # ------------------------------------------------------------------------------------------------
 # The check fails on what it is for (synthetic; every name and code is invented)
 # ------------------------------------------------------------------------------------------------
+
+
+def test_no_policy_aff_nor_a_generic_position_gets_an_ai_summary_and_a_misspelled_id_is_refused(
+    tmp_path: Path,
+) -> None:
+    """The PM's ruling of 2026-12-30 (`v1-e32-t70`), read from the committed list."""
+    taxonomies = YamlTaxonomyRepository.load(CONFIG)
+    rules = load_summary_rules(CONFIG, taxonomies)
+    everything = [
+        (taxonomy.topic_id, taxonomy.event, one)
+        for topic in taxonomies.topic_map().topics
+        if topic.taxonomy_version is not None
+        for taxonomy in [taxonomies.taxonomy(topic.id)]
+        for one in taxonomy.positions
+    ]
+    left_out = {
+        (event, one.kind if one.kind is PositionKind.AFF else one.id)
+        for topic, event, one in everything
+        if rules.leaves_out(topic, one.id, one.kind)
+    }
+    ruled = {PositionKind.AFF, "generic-k", "generic-theory"}
+    assert {what for event, what in left_out if event is Event.POLICY} >= ruled
+    assert (Event.LD, PositionKind.AFF) not in left_out
+
+    committed = (CONFIG / POSITION_SUMMARIES_FILE).read_text(encoding="utf-8")
+    (tmp_path / POSITION_SUMMARIES_FILE).write_text(committed.replace("generic-k", "generic-q"), "utf-8")
+    with pytest.raises(TaxonomyConfigError, match="generic-q"):
+        load_summary_rules(tmp_path, taxonomies)
 
 
 def one_position(**fields: Any) -> Taxonomy:

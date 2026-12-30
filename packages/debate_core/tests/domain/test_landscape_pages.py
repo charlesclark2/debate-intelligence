@@ -6,13 +6,22 @@ same rules through the app over a moto bucket.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from itertools import product
+from pathlib import Path
 
 import pytest
 
 from debate_core.application.ports.evidence_store import ObjectInfo
-from debate_core.application.tub.landscape_pages import newest_bundles
+from debate_core.application.tub.landscape_pages import (
+    PublishedBundle,
+    landscape_topics,
+    newest_bundles,
+    published_bundles,
+)
 from debate_core.domain.landscape_pages import (
+    REPORT_FILE,
+    SCHOOL_VIEW_FILE,
     Anchors,
     BundleFile,
     LandscapeLink,
@@ -21,6 +30,7 @@ from debate_core.domain.landscape_pages import (
     is_position_id,
     landscape_link,
 )
+from debate_core.domain.landscape_topics import TOPIC_ROW_BYTES, past_seasons, report_topic
 
 AT = datetime(2026, 10, 21, 6, 0, tzinfo=UTC)
 
@@ -152,3 +162,88 @@ def test_a_link_is_a_same_page_heading_a_checked_team_page_or_text(
     anchors.add("Overviews")
 
     assert landscape_link(href, caselist="hspolicy26", anchors=anchors, team_pages=team_pages) is expected
+
+
+# --------------------------------------------------------------------------------------------
+# Topics (`v1-e39-t39`)
+# --------------------------------------------------------------------------------------------
+
+GOLDEN_REPORT = (
+    Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "landscape" / "golden" / "report.md"
+)
+FACTS = "# A report\n\n## About this report\n\n| | |\n|---|---|\n| Caselist | synthld26 |\n"
+
+
+def test_a_reports_topic_is_read_from_the_table_of_facts_the_renderer_writes() -> None:
+    assert report_topic(GOLDEN_REPORT.read_bytes()[:TOPIC_ROW_BYTES]) == "synthetic-policy-topic"
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        pytest.param(f"{FACTS}| Topic | ld-comets |".encode(), id="cut before the row's line ends"),
+        pytest.param(f"{FACTS}| Topic | ld-com".encode(), id="cut inside the id"),
+        pytest.param(f"{FACTS}| Topic | ld-comets | caf\u00e9".encode()[:-1], id="cut inside a character"),
+        pytest.param(f"{FACTS}\n| Topic | ld-comets |\n".encode(), id="in a second table"),
+        pytest.param(
+            f"{FACTS}\nWords.\n\n# Negative\n\n| Topic | ld-comets |\n".encode(), id="further down the text"
+        ),
+        pytest.param(b"# A report\n\n| | |\n|---|---|\n| Topic | ld-comets |\n", id="in a table above it"),
+        pytest.param(f"{FACTS}| Topic | LD Comets |\n".encode(), id="not an id"),
+        pytest.param(b"", id="empty"),
+    ],
+)
+def test_a_row_that_is_cut_off_or_in_another_table_names_no_topic(start: bytes) -> None:
+    assert report_topic(start) is None
+
+
+def test_a_character_cut_in_half_after_the_row_does_not_lose_it() -> None:
+    start = f"{FACTS}| Topic | ld-comets |\n| Coach | caf\u00e9".encode()[:-1]
+
+    assert report_topic(start) == "ld-comets"
+
+
+def test_a_past_season_is_one_with_a_later_one_of_the_same_letters() -> None:
+    assert past_seasons(["hsld26", "hsld27", "hspolicy26", "openev"]) == {"hsld26"}
+    assert past_seasons(["hsld25", "hsld27", "hsld26"]) == {"hsld25", "hsld26"}
+
+
+def test_every_arrangement_of_four_weeks_gives_each_topics_latest_report_and_its_own_school_view() -> None:
+    """Each week is empty, an unfinished upload, or a report on A, B or no readable topic, with or without its
+    school view: 4,096 buckets, two topics each. An older week never stands in for a deleted school view."""
+    days = [date(2026, 11, 3) + timedelta(weeks=week) for week in range(4)]
+    reports = [(topic, view) for topic in ("a-topic", "b-topic", None) for view in (True, False)]
+    checks = 0
+    for weeks in product([None, "views alone", *reports], repeat=4):
+        listing: list[ObjectInfo] = []
+        stored: dict[date, tuple[str | None, bool]] = {}
+        for day, week in zip(days, weeks, strict=True):
+            if isinstance(week, tuple):
+                stored[day] = week
+                listing.append(info(f"synthld26/{day}/{REPORT_FILE}"))
+            if week == "views alone" or (isinstance(week, tuple) and week[1]):
+                listing.append(info(f"synthld26/{day}/{SCHOOL_VIEW_FILE}"))
+
+        def topic_of(
+            bundle: PublishedBundle, stored: dict[date, tuple[str | None, bool]] = stored
+        ) -> str | None:
+            return stored[bundle.snapshot][0]
+
+        found = landscape_topics(published_bundles(tuple(listing)), topic_of)
+        newest = max(stored, default=None)
+        now = None if newest is None else stored[newest][0]
+        assert [one.snapshot for one in found.current] == ([] if newest is None else [newest])
+        for topic in ("a-topic", "b-topic"):
+            last = max((day for day in stored if stored[day][0] == topic), default=None)
+            got = found.find("synthld26", topic)
+            checks += 1
+            if last is None or now is None:
+                assert got is None, weeks
+                continue
+            assert got is not None, weeks
+            assert (got.snapshot, got.ended, got.has_school_view) == (last, topic != now, stored[last][1]), (
+                weeks
+            )
+            view = got.published.school_view
+            assert view is None or view.key == f"reports/landscape/synthld26/{last}/{SCHOOL_VIEW_FILE}", weeks
+    assert checks == 8192

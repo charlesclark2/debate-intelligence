@@ -6,11 +6,13 @@ debate_core (`test_cut_job_runner.py`); here is what only the whole worker can s
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from typing import Any
@@ -42,6 +44,7 @@ from debate_core.evidence.manifest import CardManifest
 from debate_core.integrations.models.measured_input import MEASURED_REPAIR, MEASURED_TOKENS_PER_BYTE
 from debate_core.retrieval.passage_check import PassageCounts
 from debate_core.testing.contracts.cut_job_store import ACCOUNT, OTHER_ACCOUNT, a_cut_job
+from debate_core.testing.virtual_time import run_in_virtual_time
 from debate_workers.worker_logging import configure_worker_logging
 
 from .cut_worker_world import (
@@ -51,6 +54,7 @@ from .cut_worker_world import (
     EVERY_WORD,
     JOB_ID,
     NEWS_PAGE,
+    NOW,
     OPENALEX_KEY,
     OPENALEX_PARAMETER,
     PAYWALLED_PAGE,
@@ -451,6 +455,14 @@ def test_a_cut_job_asks_its_topics_providers_with_the_keys_from_parameter_store(
     assert "mailto" not in "".join(sent.values())
 
 
+def test_a_cut_job_on_a_topic_the_form_no_longer_offers_is_finished(cut_world: CutWorkerWorld) -> None:
+    """De-extinction's last day is 2026-12-21. The form follows the dates (`v1-e42-t36`), the worker none."""
+    cut_world.passed = datetime(2027, 1, 20, tzinfo=UTC) - NOW
+    cut_world.queue(topic_id="ld-2026-nov-dec-de-extinction")
+
+    assert cut_world.run().state is CutState.DONE
+
+
 def everything_in(request: httpx.Request) -> str:
     """A request's address and headers, with the ones httpx masks when it prints them."""
     return f"{request.url} {dict(request.headers.items())}"
@@ -475,6 +487,59 @@ def test_a_cut_job_goes_on_without_a_provider_key(
     sent = "".join(everything_in(request) for request in cut_world.providers.requests)
     assert not re.search("authorization|api[-_]key", sent)
     assert sum("provider key" in message for message in caplog.messages) == 2
+
+
+@pytest.mark.parametrize(
+    ("seconds", "refusals", "crossref_asked", "said"),
+    [
+        (6.0, 0, 2, "crossref 2 answered"),
+        (0.5, 1, 3, "crossref 1 answered, 1 answered on a second try"),
+        (3600.0, 0, 2, "crossref 2 timed_out"),
+    ],
+    ids=["slow answers", "one 429", "no answers"],
+)
+def test_a_web_cuts_search_waits_for_crossref_within_its_fifteen_seconds(
+    cut_world: CutWorkerWorld,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    seconds: float,
+    refusals: int,
+    crossref_asked: int,
+    said: str,
+) -> None:
+    """The deployed wiring, on virtual time: a web cut asks two queries, and Crossref has no contact
+    email, so one is open at a time. Slow answers get both (one before v1-e43-t12), a refused query is
+    asked again, and a silent Crossref costs the search its 15 seconds and no more."""
+    providers = cut_world.providers
+    providers.crossref_seconds, providers.crossref_refusals = seconds, refusals
+    started = cut_world.now
+    pages_read_at: list[float] = []
+
+    async def on_this_loop(call: Callable[..., Any], *arguments: Any, **named: Any) -> Any:
+        return call(*arguments, **named)
+
+    def clock() -> datetime:
+        try:
+            return started + timedelta(seconds=asyncio.get_running_loop().time())
+        except RuntimeError:
+            return started
+
+    async def page(request: httpx.Request) -> httpx.Response:
+        pages_read_at.append(asyncio.get_running_loop().time())
+        return await cut_world.pages.handle_async_request(request)
+
+    monkeypatch.setattr(asyncio, "to_thread", on_this_loop)
+    cut_world.queue()
+    worker = cut_world.worker(clock=clock, article_transport=httpx.MockTransport(page))
+    with caplog.at_level(logging.INFO, logger="debate_core.application.cut_jobs"):
+        run_in_virtual_time(worker.run(JOB_ID))
+
+    assert cut_world.stored().state is CutState.DONE
+    asked = [request for request in providers.requests if request.url.host == "api.crossref.org"]
+    assert len(asked) == crossref_asked
+    (line,) = [message for message in caplog.messages if "the search's calls" in message]
+    assert said in line
+    assert pages_read_at and pages_read_at[0] <= 15.0
 
 
 def test_a_cut_job_no_provider_answers_says_the_search_is_down(cut_world: CutWorkerWorld) -> None:

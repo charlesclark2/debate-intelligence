@@ -38,10 +38,27 @@ A federated search asks several providers at once and must not be held hostage b
   coach's first find, 2026-12-14, one 429 refused every query still queued for Crossref and Semantic
   Scholar. Now a queued call whose turn comes inside a hold that followed the first 429 in a row, and
   that ends before the call stops being worth sending (its pace's deadline: the timeout less the
-  answer reserve), is deferred to the hold's end, keeping its place in line, and then sent. The 429'd
-  query is never sent again, and the `Retry-After` is honoured. A hold after a second 429 in a row
-  refuses at the turn as before, so a provider that keeps refusing is sent at most two requests by
-  one search. A call asked while a hold is on, not queued, is refused at its start as before;
+  answer reserve), is deferred to the hold's end, keeping its place in line, and then sent. The
+  `Retry-After` is honoured. A hold after a second 429 in a row refuses at the turn as before. A call
+  asked while a hold is on, not queued, is refused at its start as before;
+* **asks a refused query once more, where the adapter says so** (v1-e43-t12, the PM's ruling of
+  2026-12-29, which replaces "the 429'd query is never sent again" of 2026-12-16). Only Crossref's and
+  Semantic Scholar's adapters do, with a `second_try_within_seconds`: how long after a query was first
+  asked it may still be sent. Such an adapter queues on a
+  :class:`~debate_core.integrations.discovery.pace.Pacer`. For them alone:
+
+  * a query answered 429 joins its adapter's line again, at the end, for one second try. It is sent once
+    the hold has ended, and only as long after the query was first asked as any other call; when the hold
+    ends later than that, it does not join the line at all. A second try that is never sent leaves the
+    first 429 as the answer; one that is sent and fails leaves its own failure. An answer to one carries
+    a note naming the 429 (:func:`~debate_core.application.skipped_queries.second_try_note`). A timeout and
+    every other failure are never tried again. A query a hold kept back was never sent, and still has
+    both its tries;
+  * a 429 counts as another in a row only when its request was sent after the 429 before it came. One to
+    a request already open then may lengthen the hold, and never shortens it. An answer clears the count
+    only when its request was sent after the last 429;
+  * after two in a row, every call asked before the second came is refused, even once the hold has ended:
+    the source is left alone for the rest of the search;
 * **classifies failures** into the port's error types. An adapter is supposed to translate its own
   library's exceptions; one that leaks something else is reported as
   :class:`~debate_core.application.errors.ProviderUnavailable` naming the exception's type;
@@ -62,10 +79,9 @@ A federated search asks several providers at once and must not be held hostage b
   in :class:`ResilientMultiQueryProvider`, whose `search_each` is one guarded call for every query
   of a search: one admission by the breaker, one timeout, and one success or failure in the health
   record, however many queries it carries;
-* **never retries.** One search is at most one call to the adapter. Retrying a non-idempotent
-  request could do the provider's work twice, and retrying a refused one ignores the provider's own
-  rate limit; an adapter that retries an idempotent `GET` after a transient error does so inside its
-  own call, under the same timeout.
+* **retries nothing else.** Otherwise one search is at most one call to the adapter. Retrying a
+  non-idempotent request could do the provider's work twice; an adapter that retries an idempotent
+  `GET` after a transient error does so inside its own call, under the same timeout.
 
 Every message this module records, logs or raises has the configured credentials and contact email
 removed first, in an adapter's exception and in each exception it was raised from, and the same
@@ -98,9 +114,9 @@ from debate_core.application.errors import (
     ProviderUnavailable,
 )
 from debate_core.application.ports.providers import Clock, MultiQuerySearchProvider, SearchProvider
-from debate_core.application.skipped_queries import RATE_LIMIT_HOLD_REASON
+from debate_core.application.skipped_queries import RATE_LIMIT_HOLD_REASON, second_try_note
 from debate_core.domain.discovery import BreakerState, ProviderHealth, ProviderQuery, ProviderResponse
-from debate_core.integrations.discovery.pace import TurnOutcome, listening
+from debate_core.integrations.discovery.pace import TurnOutcome, arrived_at, listening
 from debate_core.integrations.discovery.redaction import logger, protect_logs, redact_exception_chain
 
 __all__ = [
@@ -123,11 +139,10 @@ __all__ = [
 RATE_LIMIT_HOLD_BASE_SECONDS: Final = 2.0
 """The hold after the first 429 in a row that names no `Retry-After`.
 
-Two seconds is longer than the spacing of every pace an adapter keeps (1.1 seconds for Semantic
-Scholar since v1-e07-t25, one second on Crossref's public pool, a third of one on its polite pool), so
-after a 429 the call next in line is never sent on the very next turn. A 429 refuses every query of the search
-still waiting for its turn, so the base is kept short: a search asked a few seconds after one 429
-from a busy shared pool is sent again.
+Two seconds is at least the spacing of every pace an adapter keeps (two seconds for Semantic Scholar since
+v1-e43-t12, one second on Crossref's public pool, a third of one on its polite pool), and it is counted from
+the 429, not from the request. The base is kept short because every query of the search waits it out, and
+because a search asked a few seconds after one 429 from a busy shared pool should be sent.
 """
 
 RATE_LIMIT_HOLD_CAP_SECONDS: Final = 60.0
@@ -293,6 +308,19 @@ class CircuitBreaker:
         self._consecutive_failures = 0
 
 
+@dataclass(slots=True)
+class _Asked:
+    """One query's first or second try at the adapter."""
+
+    at: datetime
+    """When the query was first asked, for either try."""
+
+    second_try: bool = False
+    sent: bool = False
+    refusal: ProviderRateLimited | None = None
+    """The 429 the adapter answered it with."""
+
+
 class ResilientProvider:
     """A discovery adapter with a timeout, a circuit breaker, a rate-limit hold and a health record.
 
@@ -333,6 +361,8 @@ class ResilientProvider:
         self._random_fraction = random_fraction
         self._consecutive_rate_limits = 0
         """429s since the last answer: the backoff's doubling."""
+        self._last_rate_limited_at: datetime | None = None
+        self._asks_again = getattr(inner, "second_try_within_seconds", None) is not None
 
     @property
     def name(self) -> str:
@@ -348,22 +378,55 @@ class ResilientProvider:
         return f"ResilientProvider(name={self._name!r}, state={self._breaker.state.value!r})"
 
     async def search(self, query: ProviderQuery) -> ProviderResponse:
-        """Ask the wrapped adapter once, within the timeout, unless the breaker or a hold says not to."""
+        """Ask the wrapped adapter within the timeout, unless the breaker or a hold says not to: once, and
+        a second time after a 429 when the adapter asks refused queries again."""
+        asked = _Asked(self._clock.now())
 
         async def ask() -> tuple[ProviderResponse, ...]:
             return (await self._inner.search(query),)
 
-        (response,) = await self._guarded(ask, expected=1)
-        return response
+        try:
+            (response,) = await self._guarded(ask, expected=1, asked=asked)
+            return response
+        except ProviderRateLimited:
+            if asked.refusal is None or not self._may_ask_again(asked.at):
+                raise
+        return await self._second_try(ask, asked.at, asked.refusal)
+
+    async def _second_try(
+        self,
+        ask: Callable[[], Awaitable[Sequence[ProviderResponse]]],
+        at: datetime,
+        refusal: ProviderRateLimited,
+    ) -> ProviderResponse:
+        """Ask a query first asked `at` again, last in line. Never sent, `refusal`, its 429, stands."""
+        asked = _Asked(at, second_try=True)
+        try:
+            with arrived_at(at):
+                (response,) = await self._guarded(ask, expected=1, asked=asked)
+        except ProviderError:
+            if asked.sent:
+                raise
+            raise refusal from None
+        if not asked.sent:
+            raise refusal
+        return response.evolve(notes=(*response.notes, second_try_note(refusal)))
 
     async def _guarded(
-        self, ask: Callable[[], Awaitable[Sequence[ProviderResponse]]], *, expected: int
+        self, ask: Callable[[], Awaitable[Sequence[ProviderResponse]]], *, expected: int, asked: _Asked
     ) -> tuple[ProviderResponse, ...]:
-        """Make one call to the adapter under the hold, the breaker and the timeout; `expected` answers."""
-        self._refuse_while_rate_limited()
+        """Make one call to the adapter under the hold, the breaker and the timeout; `expected` answers.
+
+        A second try waits the hold out in its adapter's line, so it is not refused by it here, and one
+        that is never sent is counted nowhere: its first try already was.
+        """
+        if not asked.second_try:
+            self._refuse_while_rate_limited()
         try:
             permit = self._breaker.admit(self._name)
         except ProviderCircuitOpen:
+            if asked.second_try:
+                raise
             self._skipped_count += 1
             logger.debug("discovery provider %s skipped: circuit breaker open", self._name)
             raise
@@ -373,6 +436,8 @@ class ResilientProvider:
             hold or the breaker would refuse a new call."""
             nonlocal permit
             held = self._hold_refusal()
+            if self._left_alone(asked.at):
+                raise held or ProviderRateLimited(self._name, RATE_LIMIT_HOLD_REASON)
             if held is not None:
                 until = self._rate_limited_until
                 if self._consecutive_rate_limits == 1 and until is not None and until < deadline:
@@ -386,7 +451,7 @@ class ResilientProvider:
             return None
 
         deadline = asyncio.timeout(self._policy.timeout_seconds)
-        call = _CallTime(deadline, self._clock, at_turn)
+        call = _CallTime(deadline, self._clock, at_turn, asked)
         try:
             async with deadline:
                 with call.timing():
@@ -401,9 +466,11 @@ class ResilientProvider:
             raise failure from error
         except ProviderError as error:
             if call.refused_with(error):
-                self._skipped_at_turn(permit, error)
+                self._skipped_at_turn(permit, error, asked)
                 raise
             self._fail(permit, error, call)
+            if isinstance(error, ProviderRateLimited):
+                asked.refusal = error
             raise
         except Exception as error:
             failure = self._untranslated(error)
@@ -424,7 +491,7 @@ class ResilientProvider:
             self._fail(permit, failure, call)
             raise failure
         if call.not_asked:
-            self._not_asked(permit)
+            self._not_asked(permit, asked)
         else:
             self._succeed(permit, call)
         return responses
@@ -477,9 +544,32 @@ class ResilientProvider:
             return None
         return ProviderRateLimited(self._name, RATE_LIMIT_HOLD_REASON, retry_after_seconds=remaining)
 
-    def _skipped_at_turn(self, permit: BreakerPermit, refusal: ProviderError) -> None:
+    def _may_ask_again(self, asked_at: datetime) -> bool:
+        """The hold a 429 has just set ends while a query asked at `asked_at` may still be sent."""
+        within: float | None = getattr(self._inner, "second_try_within_seconds", None)
+        if within is None or self._left_alone(asked_at):
+            return False
+        held_until = self._rate_limited_until
+        return held_until is None or held_until < asked_at + timedelta(seconds=within)
+
+    def _left_alone(self, asked_at: datetime) -> bool:
+        """Two 429s in a row have come since the query was asked, from a source asked its queries again."""
+        last = self._last_rate_limited_at
+        return (
+            self._asks_again and self._consecutive_rate_limits >= 2 and last is not None and asked_at <= last
+        )
+
+    def _sent_before_the_last_429(self, call: _CallTime) -> bool:
+        """The call was already open when the last 429 came, so its end says nothing about the hold. Read
+        only for a source asked its queries again; every other counts as it did before v1-e43-t12."""
+        last, sent_at = self._last_rate_limited_at, call.sent_at
+        return self._asks_again and last is not None and sent_at is not None and sent_at < last
+
+    def _skipped_at_turn(self, permit: BreakerPermit, refusal: ProviderError, asked: _Asked) -> None:
         """A paced call refused when its turn came: a skip, as at its start; nothing was sent."""
         self._breaker.release(permit)
+        if asked.second_try:
+            return
         self._skipped_count += 1
         why = "rate-limit hold" if isinstance(refusal, ProviderRateLimited) else "circuit breaker open"
         logger.debug("discovery provider %s skipped at its turn: %s", self._name, why)
@@ -493,7 +583,8 @@ class ResilientProvider:
         was = self._breaker.state
         self._breaker.record_success(permit)
         self._success_count += 1
-        self._consecutive_rate_limits = 0
+        if not self._sent_before_the_last_429(call):
+            self._consecutive_rate_limits = 0
         self._latencies_ms.append(call.latency_ms())
         if was is not BreakerState.CLOSED and self._breaker.state is BreakerState.CLOSED:
             logger.info("discovery provider %s recovered: circuit breaker closed", self._name)
@@ -517,14 +608,20 @@ class ResilientProvider:
         self._last_error = str(failure)
         self._last_error_at = now
         if isinstance(failure, ProviderRateLimited):
-            self._consecutive_rate_limits += 1
+            if self._sent_before_the_last_429(call):
+                self._consecutive_rate_limits = max(self._consecutive_rate_limits, 1)
+            else:
+                self._consecutive_rate_limits += 1
             wait = failure.retry_after_seconds
             seconds = (
                 rate_limit_hold_seconds(self._consecutive_rate_limits, self._random_fraction())
                 if wait is None
                 else max(wait, 0.0)
             )
-            self._rate_limited_until = now + timedelta(seconds=seconds)
+            until = now + timedelta(seconds=seconds)
+            if self._asks_again and self._rate_limited_until is not None:
+                until = max(until, self._rate_limited_until)
+            self._rate_limited_until, self._last_rate_limited_at = until, now
         logger.warning("discovery provider %s failed: %s", self._name, self._last_error)
         if was is not BreakerState.OPEN and self._breaker.state is BreakerState.OPEN:
             logger.warning(
@@ -533,9 +630,11 @@ class ResilientProvider:
                 self._breaker.open_until,
             )
 
-    def _not_asked(self, permit: BreakerPermit) -> None:
+    def _not_asked(self, permit: BreakerPermit, asked: _Asked) -> None:
         """The adapter's own pace never sent the call: no verdict for the breaker, no latency."""
         self._breaker.release(permit)
+        if asked.second_try:
+            return
         self._not_asked_count += 1
         logger.debug("discovery provider %s answered not asked: its own pace never sent the call", self._name)
 
@@ -550,8 +649,15 @@ class _CallTime:
     """
 
     def __init__(
-        self, deadline: asyncio.Timeout, clock: Clock, at_turn: Callable[[datetime], datetime | None]
+        self,
+        deadline: asyncio.Timeout,
+        clock: Clock,
+        at_turn: Callable[[datetime], datetime | None],
+        asked: _Asked,
     ) -> None:
+        self._asked = asked
+        self.sent_at: datetime | None = None
+        """When the call's pace last released it; `None` for a call with no pace."""
         self._deadline = deadline
         self._clock = clock
         self._at_turn = at_turn
@@ -601,6 +707,8 @@ class _CallTime:
     def waited(self, outcome: TurnOutcome) -> None:
         if outcome is TurnOutcome.RELEASED:
             self._released += 1
+            self.sent_at = self._clock.now()
+            self._asked.sent = True
         elif outcome is TurnOutcome.NOT_ASKED:
             self._refused += 1
         self._waiting -= 1
@@ -655,7 +763,7 @@ class ResilientMultiQueryProvider(ResilientProvider):
         async def ask() -> tuple[ProviderResponse, ...]:
             return await self._each.search_each(asked)
 
-        return await self._guarded(ask, expected=len(asked))
+        return await self._guarded(ask, expected=len(asked), asked=_Asked(self._clock.now()))
 
 
 def resilient(

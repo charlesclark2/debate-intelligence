@@ -12,7 +12,9 @@ evidence bucket through an `S3SnapshotStore` per `raw/` prefix (`raw/caselist/<s
 file's `raw/openev/<year>`), on the same client; it writes nothing anywhere. The landscape pages
 (`v1-e39-t17`) read `reports/landscape/` through an `S3EvidenceObjectStore` on the same client, held
 by a :class:`~debate_core.application.tub.landscape_pages.LandscapeShelf` that renders each newest
-bundle once with :func:`~debate_api.landscape_markdown.render_bundle`. The backfile seasons the
+bundle once with :func:`~debate_api.landscape_markdown.render_bundle`. A second store, on threads of its
+own, reads the earlier topics' reports (`v1-e39-t39`), whose names come from the image's
+`config/argument_taxonomy.yaml` the first time `/landscape` is opened. The backfile seasons the
 configuration offers (`v1-e39-t18`) each get a holder of their own, built when a student first picks
 that season, reading the season's pointer under the same grant, into a directory of its own under
 `/tmp`, and re-reading the same suppression list; :class:`~debate_core.application.season_indexes.
@@ -43,8 +45,9 @@ import os
 import tempfile
 import uuid
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -60,6 +63,7 @@ from debate_core.application.caselist.camp_metadata import load_camp_aliases
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
+from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.evidence_search import EvidenceSearchService
 from debate_core.application.ports.persistence import SnapshotStore
 from debate_core.application.ports.tub import AuditSink
@@ -67,7 +71,8 @@ from debate_core.application.search_index_holder import SearchIndexHolder
 from debate_core.application.season_indexes import SeasonIndexes, season_pointer_key
 from debate_core.application.tub.access_audit import AccessAuditService
 from debate_core.application.tub.account_page import AccountPageService
-from debate_core.application.tub.landscape_pages import LandscapeShelf
+from debate_core.application.tub.landscape_pages import TOPIC_ROWS_AT_ONCE, LandscapeShelf
+from debate_core.application.tub.landscape_topic_names import landscape_topic_names
 from debate_core.application.tub.sign_in import SignInService
 from debate_core.integrations.cloudwatch_audit import CloudWatchAuditSink, build_logs_client
 from debate_core.integrations.cognito import (
@@ -81,13 +86,15 @@ from debate_core.integrations.cognito import (
 )
 from debate_core.integrations.cut_jobs import (
     DynamoDbCutJobStore,
+    DynamoDbTeamMonths,
     LambdaCutWorkerStarter,
     S3CutResultStore,
     build_dynamodb_client,
     build_lambda_client,
     build_result_bucket_client,
+    build_team_months_client,
 )
-from debate_core.integrations.cut_jobs.choice_files import CutChoiceFiles
+from debate_core.integrations.cut_jobs.choice_files import ARGUMENT_TAXONOMY_FILE, CutChoiceFiles
 from debate_core.integrations.docx_file_writer.base_template import load_base_template
 from debate_core.integrations.docx_file_writer.writer import DocxEvidenceFileWriter
 from debate_core.integrations.docx_parser.package import declared_document_bytes
@@ -101,6 +108,7 @@ from debate_core.integrations.s3 import (
     S3SnapshotStore,
     build_s3_client,
 )
+from debate_core.integrations.s3.earlier_reports import S3EarlierReports
 
 __all__ = [
     "INDEX_DIRECTORY_NAME",
@@ -238,6 +246,14 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
             S3EvidenceObjectStore(bucket=configuration.evidence_bucket, client=s3),
             prepare=render_bundle,
             clock=_now,
+            earlier=S3EarlierReports(
+                bucket=configuration.evidence_bucket,
+                client=s3,
+                threads=ThreadPoolExecutor(TOPIC_ROWS_AT_ONCE, thread_name_prefix="tub-earlier-topics"),
+            ),
+        ),
+        landscape_topic_names=cache(
+            partial(landscape_topic_names, configuration.cut_files / ARGUMENT_TAXONOMY_FILE)
         ),
         openev_camp_words=load_camp_aliases().openev_words,
         clock=_now,
@@ -251,7 +267,7 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
     names, caps = configuration.cut_jobs, WEB_CUT_CAPS.get(configuration.environment)
     if names is None or caps is None:
         return None
-    region, choices = configuration.region, CutChoiceFiles(configuration.cut_files)
+    region, choices = configuration.region, CutChoiceFiles(configuration.cut_files, clock=_now)
     jobs = DynamoDbCutJobStore(build_dynamodb_client(region=region), table=names.table)
     results = S3CutResultStore(build_result_bucket_client(region=region), bucket=names.result_bucket)
     service = CutJobService(
@@ -264,7 +280,13 @@ def _cutting(configuration: PilotConfiguration, audit: AuditSink) -> Cutting | N
         choices=choices,
     )
     students = StudentCuts(jobs=jobs, results=results, audit=audit, clock=_now)
-    return Cutting(jobs=service, may_cut=may_cut, students=students, choices=choices)
+    dev = None
+    if configuration.cut_dev_table is not None:
+        dev = DynamoDbTeamMonths(build_team_months_client(region=region), table=configuration.cut_dev_table)
+    spending = TeamSpending(
+        jobs=jobs, audit=audit, clock=_now, environment=configuration.environment, dev=dev
+    )
+    return Cutting(jobs=service, may_cut=may_cut, students=students, spending=spending, choices=choices)
 
 
 def _open_index(path: Path, index_id: str) -> SqliteSearchIndexReader:

@@ -1,8 +1,10 @@
-{% extends "base.html" %}
+{% extends "landscape_page.html" %}
 {% block title %}{{ bundle.caselist }} positions by school · Team evidence search{% endblock %}
-{% block main %}
-<nav class="back-link" aria-label="Back"><a href="/landscape">All landscape reports</a> · <a href="/landscape/{{ bundle.caselist }}">The report</a></nav>
-{% if view is none %}
+{% block landscape_page %}<nav class="back-link" aria-label="Back"><a href="/landscape">All landscape reports</a> · <a href="{{ bundle.address }}">The report</a></nav>
+{% if view is none and bundle.ended_topic is not none %}
+<h1>Positions by school are gone</h1>
+<p>The positions by school in this report, through {{ bundle.snapshot.isoformat() }}, have been deleted. Older weeks' positions are not shown in their place.</p>
+{% elif view is none %}
 <h1>No positions by school this week</h1>
 <p>The {{ bundle.caselist }} report through {{ bundle.snapshot.isoformat() }} has no per-school view: it has been removed. Older weeks' views are not shown.</p>
 {% else %}

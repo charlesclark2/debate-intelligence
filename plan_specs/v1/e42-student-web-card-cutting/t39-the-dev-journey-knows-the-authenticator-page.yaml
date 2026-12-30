@@ -1,0 +1,99 @@
+# TASK v1-e42-t39-the-dev-journey-knows-the-authenticator-page - The dev journey says plainly when it meets a page it doesn't expect
+# Epic: E42 — Students Cut a Card on the Tub | Release: v1.9 (Students cut a card on the tub) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e42-t39-the-dev-journey-knows-the-authenticator-page
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+  annotations:
+    debate/title: "The dev journey says plainly when it meets a page it doesn't expect"
+spec:
+  # Filed by the PM, 2026-12-29, from the web-cutting journey on dev that day.
+  description: >-
+    **Why.** On 2026-12-29 the journey's first try stopped with a bare TimeoutError. The student
+    had no authenticator on the site yet. The site's own *Set up your authenticator app* page
+    also says "Signed in as", so the script took it for a finished sign-in and then waited for a
+    notice that never came. In the second try it asked for "the kind of card", and the form had
+    no such choice, because no version for a card type is deployed.
+    **What is built in `scripts/web_cut_dev_journey.py`.** (1) After a sign-in, the
+    authenticator page is recognized. The script says in one line to finish it, sign out and in
+    again, and run the journey once more. (2) A page with neither the form nor a notice ends in
+    one FAIL line that names the kind of page and never its text. (3) The script asks for the
+    kind of card only when the form offers it.
+    **The runbook** (docs/runbooks/evidence-search.md). Step 2 says that the student has to
+    reach the search page with its search box, and not only the words "Signed in as". Step 6
+    asks for the kind of card only where the form offers it.
+    **When.** After v1-e42-t05. Nobody waits for it, unless the journey is to run again.
+  priority: 3
+  constraints:
+    packages:
+      - scripts/web_cut_dev_journey.py
+      - tests/scripts
+      - packages/debate_api/tests
+      - docs/runbooks
+    forbidden:
+      - "A sentence, a link, a name or an id printed by the script"
+      - "A secret, a code or a session stored"
+      - "The journey run by a session"
+      - "A live model call or a live request by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e42-t05-web-cutting-smoke-and-dev-journey
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        On a made-up authenticator page the script stops with its own line, and starts no cut,
+        by a test shown failing first.
+    - id: ac2
+      description: >-
+        On a page with neither a form nor a notice it stops with one FAIL line and no page text,
+        by a test shown failing first.
+    - id: ac3
+      description: >-
+        The line that asks for a cut names the kind of card only when the form has the choice,
+        by tests of both.
+    - id: ac4
+      description: >-
+        The runbook's steps 2 and 6 say the same, and its checks pass.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e42-t39-the-dev-journey-knows-the-authenticator-page-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.9
+    debate/epic: v1-e42-student-web-card-cutting
+spec:
+  description: >-
+    The web-cutting journey's script knows the site's own authenticator page, stops with a plain
+    line on any other page, and asks for a card type only when the form has one.
+  goalRef:
+    name: v1-e42-t39-the-dev-journey-knows-the-authenticator-page
+  graph:
+    nodes:
+      - id: the-dev-journey-knows-the-authenticator-page
+        kind: Task
+        name: The journey's plain stops
+        description: >-
+          The web-cutting journey's script knows the site's own authenticator page, stops with a
+          plain line on any other page, and asks for a card type only when the form has one.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: The journey's plain stops checks pass
+            command: uv
+            args: [run, pytest, packages/debate_api/tests, tests/scripts, -k, web_cut_dev_journey]
+status:
+  phase: Pending

@@ -24,9 +24,17 @@ spec:
     test set. It costs under $1. The open ranker is fetched and run by the operator, and adds no
     dependency to the installed tool.
     **The rule, committed before the recording.** A way wins only if nDCG@10 rises by at least
-    0.05 on the tuning sentences, does not fall on the held-out ones or on the three Policy
+    0.10 on the tuning sentences, does not fall on the held-out ones or on the three Policy
     searches already labelled, and adds under 3 seconds to a find. The held-out sentences are
     read once, for one way. If none wins, the task closes as a recorded miss.
+    (PM ruling, 2026-12-29, from v1-e43-t01's proposal.) **The bar was 0.05.** With about ten
+    tuning sentences scored, a ranking that is no better would pass +0.05 about 1 time in 6. The
+    proposal gives the odds for the number of sentences that were really scored, and the PM may
+    raise the bar before the recording if they are fewer.
+    **The new rows are graded first.** A way can bring articles into its top results that nobody
+    has graded. The coach grades those, in a second sitting of about 15 minutes on v1-e43-t01's
+    page, which takes added rows and shows only those. The rule is read only after that. Recall is
+    never compared between two ways while either has rows that nobody graded.
     **A win changes nothing yet.** The report names what a live version would need, and the PM
     files that as its own task.
   priority: 2
@@ -61,8 +69,9 @@ spec:
         figures twice with no network.
     - id: ac3
       description: >-
-        The recording is read once against its rule and the result is in docs/data, a miss
-        included (operator records).
+        The coach has graded every row that the ways bring in and nobody had graded. Only then is
+        the recording read, once, against its rule. The result is in docs/data, a miss included
+        (operator records).
     - id: ac4
       description: >-
         Live search ranks as before, by test.

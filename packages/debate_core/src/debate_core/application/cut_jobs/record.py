@@ -302,6 +302,11 @@ class CutJobEnd:
     def state(self) -> CutState:
         return CutState.DONE if self.failure is None else CutState.FAILED
 
+    def gives_a_card_to(self, role: Role) -> bool:
+        """Whether the job ended with a card that an owner of `role` can save (`v1-e42-t29`): what the site's
+        count of cards counts. A gap in its cite changes nothing, because its owner can fill it in."""
+        return self.state is CutState.DONE and kept_back(self.joins_distant_parts, role) is None
+
 
 @dataclass(frozen=True, slots=True)
 class CutJob:

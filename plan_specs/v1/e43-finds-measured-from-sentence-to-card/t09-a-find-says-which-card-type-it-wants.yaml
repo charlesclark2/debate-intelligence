@@ -25,7 +25,7 @@ spec:
     names no need, or its need gives no type, the cut is untyped as today.
     **The type has to be right first.** A wrong type could be worse than none. The coach says
     the type for each of the test sentences, and the inferred one must match on at least 85% of
-    them, 17 of 20. If it does not, nothing is turned on and the report shows where it goes
+    them, 17 of 20 or the same share of the set. If it does not, nothing is turned on and the report shows where it goes
     wrong.
     **Prod does not change** until a typed version of card.select has passed the promotion gate.
     Dev uses its own typed version, which is still 1.4.0 after v1-e09-t61 (2026-12-27). The web

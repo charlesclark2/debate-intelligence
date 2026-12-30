@@ -192,6 +192,9 @@ def test_a_join_must_name_a_paragraph_and_an_offset_inside_it() -> None:
     [
         (JoinDecision.SOFT_HYPHEN, "\u00ad", False),
         (JoinDecision.JOINED_FORM_IN_DOCUMENT, "-", False),
+        (JoinDecision.JOINED_FORM_IN_NOTES, "-", False),
+        (JoinDecision.WORD_LIST, "-", False),
+        (JoinDecision.RELATED_FORM_IN_DOCUMENT, "-", False),
         (JoinDecision.HYPHENATED_FORM_IN_DOCUMENT, "-", True),
         (JoinDecision.NOT_A_WORD_BREAK, "\u2013", True),
         (JoinDecision.UNDETERMINED, "-", True),

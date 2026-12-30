@@ -52,6 +52,13 @@ spec:
     2026-12-27, because the coach will see students' requests for 90 days. The words are in
     v1-e42-t23's spec, and its session puts them in the draft. The page is published only once
     that task is on prod.
+    (The coach, 2026-12-29.) **The whole page is approved again, for Amazon's service.** LD
+    debaters start on a version that sends nothing to Anthropic, so the page names Amazon, says
+    that nothing is kept or shared, with its one exception, and names the article searches. The
+    PM put the approved words in the draft on that day. The approval covers the words and not
+    publishing. Before the page goes public the operator reads the account's retention mode once
+    more, by the first command of step 8 in docs/runbooks/bedrock-access.md, and it says `none`
+    in all three regions.
   priority: 2
   constraints:
     packages:

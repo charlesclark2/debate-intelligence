@@ -1,0 +1,93 @@
+# TASK v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests - The S3 clients of one command share one botocore loader, and so do the other moto tests
+# Epic: E40 — Weekly Caselist Run in the Cloud | Release: v1.8 (Weekly caselist run in the cloud) | Major: V1
+---
+apiVersion: planspec.io/v1alpha1
+kind: Goal
+metadata:
+  name: v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+  annotations:
+    debate/title: "The S3 clients of one command share one botocore loader, and so do the other moto tests"
+spec:
+  # Filed by the PM, 2026-12-29, from the PM review of v1-e40-t54.
+  description: >-
+    **Why.** v1-e40-t54 made the `bucket_mode` tests share one botocore loader. Two things pay
+    the same cost still. **A real command:** five S3 clients built one after another took 395 to
+    477 ms of CPU with a loader each and 108 to 172 ms with one between them, about 0.3 seconds
+    a command. **Other tests:** fifteen CLI test files outside that folder and four in
+    `tests/smoke` open sessions the same way. Their saving isn't measured.
+    **What is built.** In the S3 client module, the clients of one process share a loader, by
+    botocore's public hooks only. The tests then use what the product does, and v1-e40-t54's
+    test helper goes if nothing needs it any more.
+    **Measure before and after,** one run at a time on a quiet machine: a command that opens a
+    bucket, and the test files. If the tests gain nothing that can be measured, they stay as
+    they are.
+    **When.** After v1-e40-t54. Nobody waits for it.
+  priority: 3
+  constraints:
+    packages:
+      - debate_core.integrations.s3
+      - packages/debate_core/tests
+      - packages/debate_cli/tests
+      - tests/smoke
+    forbidden:
+      - "A private name of botocore or boto3 used or patched"
+      - "Credentials, a region or a session shared between two clients"
+      - "A test skipped, or its assertion loosened"
+      - "A live AWS call by a session or a test"
+  context:
+    - kind: TaskRef
+      name: v1-e40-t54-bucket-mode-tests-reuse-botocore-sessions
+      relation: dependsOn
+  acceptanceCriteria:
+    - id: ac1
+      description: >-
+        Two S3 clients built in one process read botocore's service files once, by a test shown
+        failing first.
+    - id: ac2
+      description: >-
+        Two clients with different profiles, regions or endpoints keep their own credentials and
+        settings, and two threads can build clients at once, by tests.
+    - id: ac3
+      description: >-
+        The report gives the CPU time of a command and of the test files, before and after.
+status:
+  phase: Pending
+---
+apiVersion: planspec.io/v1alpha1
+kind: Plan
+metadata:
+  name: v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests-plan
+  namespace: debate-intelligence
+  labels:
+    planspec.io/kind: task
+    debate/major-version: v1
+    debate/release: v1.8
+    debate/epic: v1-e40-cloud-caselist-run
+spec:
+  description: >-
+    A command that builds several S3 clients reads AWS's service files once, and the moto tests
+    outside bucket_mode do too.
+  goalRef:
+    name: v1-e40-t58-one-botocore-loader-for-commands-and-moto-tests
+  graph:
+    nodes:
+      - id: one-botocore-loader-for-commands
+        kind: Task
+        name: One loader for commands
+        description: >-
+          A command that builds several S3 clients reads AWS's service files once, and the moto
+          tests outside bucket_mode do too.
+        estimatedEffort: 6h
+        acceptanceCriteria:
+          - type: test_passes
+            name: One loader for commands checks pass
+            command: uv
+            args: [run, pytest, packages/debate_core/tests, packages/debate_cli/tests, -k, s3]
+status:
+  phase: Pending

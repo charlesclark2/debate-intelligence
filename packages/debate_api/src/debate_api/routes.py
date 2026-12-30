@@ -29,7 +29,12 @@ from starlette.concurrency import run_in_threadpool
 
 from debate_api.access import Access, RouteAccess
 from debate_api.cite_form import fill_in_cite
-from debate_api.coach_cut_pages import debater_cuts_page, debaters_page, student_cut_page
+from debate_api.coach_cut_pages import (
+    debater_cuts_page,
+    debaters_page,
+    spending_page,
+    student_cut_page,
+)
 from debate_api.cookies import ALL_COOKIES, ENROLMENT_COOKIE, SESSION_COOKIE, SIGN_IN_COOKIE
 from debate_api.cut_pages import cut_card_copy, cut_card_file, cut_form, cut_job_page
 from debate_api.cutting import cut_status, remove_cut, start_cut
@@ -76,10 +81,18 @@ ROUTE_ACCESS: Final = {
     "/landscape/{caselist}/schools/{school}/{team}": Access.SIGNED_IN,
     "/landscape/{caselist}/positions/{position_id}": Access.SIGNED_IN,
     "/landscape/{caselist}/positions/{position_id}/{number}": Access.SIGNED_IN,
+    "/landscape/{caselist}/topics/{topic}": Access.SIGNED_IN,
+    "/landscape/{caselist}/topics/{topic}/report/{part}": Access.SIGNED_IN,
+    "/landscape/{caselist}/topics/{topic}/schools": Access.SIGNED_IN,
+    "/landscape/{caselist}/topics/{topic}/schools/{school}": Access.SIGNED_IN,
+    "/landscape/{caselist}/topics/{topic}/schools/{school}/{team}": Access.SIGNED_IN,
+    "/landscape/{caselist}/topics/{topic}/positions/{position_id}": Access.SIGNED_IN,
+    "/landscape/{caselist}/topics/{topic}/positions/{position_id}/{number}": Access.SIGNED_IN,
     "/coach": Access.COACH,
     "/coach/cuts": Access.COACH,
     "/coach/cuts/{job_id}": Access.COACH,
     "/coach/debaters/{account}": Access.COACH,
+    "/coach/spending": Access.COACH,
     "/cut": Access.CUTTING,
     "/cut/{job_id}": Access.CUTTING,
     "/cut/{job_id}/status": Access.CUTTING,
@@ -151,12 +164,55 @@ def register_routes(app: FastAPI, routes: RouteAccess) -> None:
         methods=["GET"],
         include_in_schema=False,
     )
+    app.add_api_route(
+        "/landscape/{caselist}/topics/{topic}",
+        landscape_report,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/landscape/{caselist}/topics/{topic}/report/{part}",
+        landscape_report_part,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/landscape/{caselist}/topics/{topic}/schools",
+        landscape_school_view,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/landscape/{caselist}/topics/{topic}/schools/{school}",
+        landscape_school,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/landscape/{caselist}/topics/{topic}/schools/{school}/{team}",
+        landscape_team,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/landscape/{caselist}/topics/{topic}/positions/{position_id}",
+        landscape_position,
+        methods=["GET"],
+        include_in_schema=False,
+    )
+    app.add_api_route(
+        "/landscape/{caselist}/topics/{topic}/positions/{position_id}/{number}",
+        landscape_position_page,
+        methods=["GET"],
+        include_in_schema=False,
+    )
     app.add_api_route("/coach", coach, methods=["GET"], include_in_schema=False)
     app.add_api_route("/coach/cuts", debaters_page, methods=["GET"], include_in_schema=False)
     app.add_api_route("/coach/cuts/{job_id}", student_cut_page, methods=["GET"], include_in_schema=False)
     app.add_api_route(
         "/coach/debaters/{account}", debater_cuts_page, methods=["GET"], include_in_schema=False
     )
+    app.add_api_route("/coach/spending", spending_page, methods=["GET"], include_in_schema=False)
     app.add_api_route("/cut", cut_form, methods=["GET"], include_in_schema=False)
     app.add_api_route("/cut", start_cut, methods=["POST"], include_in_schema=False)
     app.add_api_route("/cut/{job_id}", cut_job_page, methods=["GET"], include_in_schema=False)
@@ -286,8 +342,8 @@ async def confirm_authenticator(request: Request) -> JSONResponse:
     state = pilot_state(request)
     enrolment = _enrolment(request)
     code = (await _form(request)).get("code", "")
-    await run_in_threadpool(state.services.account_page.confirm_authenticator, enrolment, code)
-    session = state.services.sign_in.finish_enrolment(enrolment)
+    groups = await run_in_threadpool(state.services.account_page.confirm_authenticator, enrolment, code)
+    session = state.services.sign_in.finish_enrolment(enrolment, groups=groups)
     response = _go(enrolment.return_to)
     state.write_session(response, session)
     state.clear(response, ENROLMENT_COOKIE)

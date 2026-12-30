@@ -44,10 +44,18 @@ dropped, and the join is returned as a :class:`~debate_core.retrieval.extraction
 3. between letters, the body text elsewhere decides. Both spellings, `left-right` and `leftright`,
    are counted as whole words, case-insensitively, leaving out the fragments on either side of any
    line-end break (only spellings that are not themselves broken count). The hyphenated form alone
-   keeps the hyphen; the joined form alone drops it; neither or both keeps it, as UNDETERMINED.
+   keeps the hyphen; the joined form alone drops it;
+4. with neither or both, :mod:`~debate_core.retrieval.broken_words` asks the lines left out, a word list and
+   the word's other endings, within limits, and drops the hyphen when one of them has the word joined
+   (from `pdf-layout-4`, v1-e09-t95). Anything else keeps it, as UNDETERMINED.
 
-Keeping is the answer whenever the document cannot tell, because a kept hyphen loses no printed
+Keeping is the answer whenever nothing can tell, because a kept hyphen loses no printed
 character, and a dropped one can turn `cost-effective` into a word the author never wrote.
+
+## Joined letters
+
+A character that stands for "fi", "ffl" and the like becomes those letters (:func:`plain_line`) before
+anything here is decided, so a word broken beside one is judged by its letters (v1-e09-t95).
 
 ## Paragraphs
 
@@ -68,7 +76,9 @@ from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Final
 
+from debate_core.retrieval.broken_words import DocumentWords, breaks_an_address
 from debate_core.retrieval.extraction import (
+    DROPPING_DECISIONS,
     JoinDecision,
     LeftOut,
     LeftOutKind,
@@ -78,6 +88,7 @@ from debate_core.retrieval.extraction import (
     RemovalReason,
     RemovedLine,
 )
+from debate_core.retrieval.joined_letters import plain_letters
 from debate_core.retrieval.pdf_footnotes import NoteKind, RaisedPiece, find_footnotes
 
 __all__ = [
@@ -87,6 +98,7 @@ __all__ = [
     "PdfTextLayout",
     "PositionedLine",
     "lay_out_pages",
+    "plain_line",
     "repeated_lines",
 ]
 
@@ -194,7 +206,7 @@ class NoteMark:
     line_index: int
     """The line, by its place among all of its page's."""
     start: int
-    """Where the mark starts in :attr:`PositionedLine.text`."""
+    """Where the mark starts in :attr:`PositionedLine.text`, joined letters and all."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,7 +227,10 @@ class _Line:
 
 def lay_out_pages(pages: Sequence[PdfPageText]) -> PdfTextLayout:
     """Remove running lines, page numbers and footnotes, then build paragraphs from what is left."""
-    lines_by_page = _lines_by_page(pages)
+    drawn = {(page.page_number, index): line.text for page in pages for index, line in enumerate(page.lines)}
+    lines_by_page = _lines_by_page(
+        [replace(page, lines=tuple(plain_line(line) for line in page.lines)) for page in pages]
+    )
     removals, offsets = _repeated(lines_by_page)
     numbered, more_offsets = _numbered_running_lines(lines_by_page, removals)
     removals |= numbered
@@ -239,7 +254,12 @@ def lay_out_pages(pages: Sequence[PdfPageText]) -> PdfTextLayout:
                 unclear.append(line)
             pieces = notes.marks.get(at, ())
             note_marks += [
-                NoteMark(line.page_number, line.index, line.trimmed + piece.start) for piece in pieces
+                NoteMark(
+                    line.page_number,
+                    line.index,
+                    _place_as_drawn(drawn[line.page_number, line.index], line.trimmed + piece.start),
+                )
+                for piece in pieces
             ]
             text = _without(line.text, pieces)
             if text:
@@ -247,13 +267,19 @@ def lay_out_pages(pages: Sequence[PdfPageText]) -> PdfTextLayout:
     removed_lines = tuple(removals[key] for key in sorted(removals))
 
     evidence = _spellings(body)
+    words = DocumentWords(
+        evidence,
+        _spellings(
+            [line for page in lines_by_page for line in page if (line.page_number, line.index) in removals]
+        ),
+    )
     paragraphs: list[str] = []
     joins: list[LineJoin] = []
     for paragraph_lines in _paragraph_lines(body):
-        text, paragraph_joins = _join_lines(paragraph_lines, len(paragraphs), evidence)
+        text, paragraph_joins = _join_lines(paragraph_lines, len(paragraphs), evidence, words)
         paragraphs.append(text)
         joins += paragraph_joins
-    note_texts = _note_texts(lines_by_page, removals, unclear)
+    note_texts = _note_texts(lines_by_page, removals, unclear, words)
     return PdfTextLayout(
         paragraphs=tuple(paragraphs),
         line_joins=tuple(joins),
@@ -269,7 +295,10 @@ def lay_out_pages(pages: Sequence[PdfPageText]) -> PdfTextLayout:
 
 
 def _note_texts(
-    lines_by_page: Sequence[Sequence[_Line]], removals: dict[_LineKey, RemovedLine], unclear: Sequence[_Line]
+    lines_by_page: Sequence[Sequence[_Line]],
+    removals: dict[_LineKey, RemovedLine],
+    unclear: Sequence[_Line],
+    words: DocumentWords,
 ) -> tuple[tuple[int, str], ...]:
     """What the notes say, without the raised mark each opens with."""
     may_be = {(line.page_number, line.index) for line in unclear}
@@ -281,9 +310,10 @@ def _note_texts(
             if (key := (line.page_number, line.index)) in may_be
             or (key in removals and removals[key].reason is RemovalReason.FOOTNOTE)
         ]
-        words = _spellings(notes)
+        evidence = _spellings(notes)
         texts += [
-            (lines[0].page_number, _join_lines(lines, 0, words)[0]) for lines in _paragraph_lines(notes)
+            (lines[0].page_number, _join_lines(lines, 0, evidence, words)[0])
+            for lines in _paragraph_lines(notes)
         ]
     return tuple(texts)
 
@@ -312,6 +342,27 @@ def _repeated(lines_by_page: Sequence[Sequence[_Line]]) -> tuple[dict[_LineKey, 
 
 
 _REASONS: Final = {NoteKind.FOOTNOTE: RemovalReason.FOOTNOTE, NoteKind.CAPTION: RemovalReason.CAPTION}
+
+
+def plain_line(line: PositionedLine) -> PositionedLine:
+    """`line` with its joined letters written plainly, and what is raised in it moved along."""
+    text = plain_letters(line.text)
+    if text == line.text:
+        return line
+
+    def place(at: int) -> int:
+        return len(plain_letters(line.text[:at]))
+
+    raised = tuple(
+        replace(piece, start=place(piece.start), stop=place(piece.stop), text=plain_letters(piece.text))
+        for piece in line.raised
+    )
+    return replace(line, text=text, raised=raised)
+
+
+def _place_as_drawn(drawn: str, at: int) -> int:
+    """The place in a line's own text of the one `at` in its plain letters."""
+    return next(place for place in range(len(drawn) + 1) if len(plain_letters(drawn[:place])) >= at)
 
 
 def _line(page_number: int, index: int, line: PositionedLine) -> _Line:
@@ -615,7 +666,17 @@ def _ends_in_join(text: str) -> bool:
 
 
 def _spelling(word: str) -> str:
-    return word.casefold().replace("\u2010", "-").replace("\u2011", "-")
+    return _with_plain_hyphens(word).casefold()
+
+
+def _with_plain_hyphens(word: str) -> str:
+    return word.replace("\u2010", "-").replace("\u2011", "-")
+
+
+def _halves(above: str, below: str) -> tuple[str, str]:
+    """The word that ends the line `above`, before its hyphen, and the one that starts `below`."""
+    left, right = _WORD_AT_END.search(above[:-1]), _WORD.match(below)
+    return _with_plain_hyphens(left[0]) if left else "", _with_plain_hyphens(right[0]) if right else ""
 
 
 def _spellings(body: Sequence[_Line]) -> Counter[str]:
@@ -635,7 +696,7 @@ def _spellings(body: Sequence[_Line]) -> Counter[str]:
 
 
 def _join_lines(
-    lines: Sequence[_Line], paragraph_index: int, evidence: Counter[str]
+    lines: Sequence[_Line], paragraph_index: int, evidence: Counter[str], words: DocumentWords
 ) -> tuple[str, list[LineJoin]]:
     text = lines[0].text
     joins: list[LineJoin] = []
@@ -645,7 +706,10 @@ def _join_lines(
             continue
         character = _JOINING_CHARACTERS[above.text[-1]]
         decision, hyphenated, joined = _decide(above.text, below.text, evidence)
-        kept = decision not in {JoinDecision.SOFT_HYPHEN, JoinDecision.JOINED_FORM_IN_DOCUMENT}
+        if decision is JoinDecision.UNDETERMINED and not breaks_an_address(text, below.text):
+            left, right = _halves(above.text, below.text)
+            decision, joined = words.settle(left, right) or (decision, joined)
+        kept = decision not in DROPPING_DECISIONS
         offset = len(text) - 1
         text = text[:offset] + (character if kept else "") + below.text
         joins.append(
@@ -668,12 +732,11 @@ def _decide(above: str, below: str, evidence: Counter[str]) -> tuple[JoinDecisio
     character = above[-1]
     if character == "\u00ad":
         return JoinDecision.SOFT_HYPHEN, 0, 0
-    left = _WORD_AT_END.search(above[:-1])
-    right = _WORD.match(below)
-    if character in _DASHES or left is None or right is None:
+    left, right = _halves(above, below)
+    if character in _DASHES or not left or not right:
         return JoinDecision.NOT_A_WORD_BREAK, 0, 0
-    hyphenated = evidence[_spelling(f"{left[0]}-{right[0]}")]
-    joined = evidence[_spelling(f"{left[0]}{right[0]}")]
+    hyphenated = evidence[f"{left}-{right}".casefold()]
+    joined = evidence[f"{left}{right}".casefold()]
     if hyphenated and not joined:
         return JoinDecision.HYPHENATED_FORM_IN_DOCUMENT, hyphenated, joined
     if joined and not hyphenated:

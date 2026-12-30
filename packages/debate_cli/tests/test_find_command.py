@@ -30,6 +30,7 @@ from typer.testing import CliRunner, Result
 from debate_cli.app import create_app
 from debate_cli.commands import find as find_command
 from debate_cli.commands.find import default_output
+from debate_cli.container import ServiceContainer
 from debate_cli.exit_codes import ExitCode
 from debate_core.application.budget import BudgetExceededError
 from debate_core.application.claim_reading import CLAIM_PROMPT_ID
@@ -398,6 +399,14 @@ def test_a_wrong_command_line_exits_2_before_any_model_call_or_search(
     assert list(tmp_path.glob("*.json")) == []
 
 
+def test_find_and_search_take_every_topic_of_the_taxonomy_whatever_the_tubs_form_offers() -> None:
+    """`v1-e42-t36`: a topic that is over leaves the tub's form alone. Both commands check `--topic` here."""
+    services = ServiceContainer()
+
+    for topic in services.argument_taxonomy().topics:
+        services.search_topics().check(topic.id)
+
+
 def test_find_help_documents_its_options_and_exit_codes() -> None:
     result = runner.invoke(create_app(), ["find", "--help"], env={"COLUMNS": "200"})
 
@@ -565,38 +574,38 @@ def test_a_find_of_four_queries_asks_crossref_and_semantic_scholar_no_faster_tha
 ) -> None:
     """Written by hand. A find is one search, and each provider's pacer spans all of its queries:
     Crossref's public pool one a second, one at a time, so its four requests go at 0, 1, 2 and 3 s, each
-    answered 0.25 s later; Semantic Scholar one every 1.1 s, at 0, 1.1, 2.2 and 3.3 s. Each query is
+    answered 0.25 s later; Semantic Scholar one every 2 s, at 0, 2, 4 and 6 s. Each query is
     asked of each once, in the reading's order. Both answer with nothing, so nothing is skipped and
     nothing matched (exit 7)."""
     result = find_into(tmp_path / "find.docx")
 
     assert result.exit_code == ExitCode.NO_RESULTS, result.output
     assert paced.times("crossref") == [0.0, 1.0, 2.0, 3.0]
-    assert paced.times("semantic_scholar") == [0.0, 1.1, 2.2, 3.3]
+    assert paced.times("semantic_scholar") == [0.0, 2.0, 4.0, 6.0]
     assert paced.queries("crossref") == list(FOUR_QUERIES)
     assert paced.queries("semantic_scholar") == list(FOUR_QUERIES)
     assert "Skipped" not in result.stderr
 
 
-def test_a_find_whose_crossref_answers_one_429_sends_its_other_queries_once_the_hold_ends(
+def test_a_find_whose_crossref_answers_one_429_asks_that_query_again_and_misses_nothing(
     paced: PacedProviders, tmp_path: Path
 ) -> None:
-    """Written by hand (the PM's ruling Q2). Crossref answers its first request, sent at 0 s, at 0.25 s
-    with a 429 and Retry-After: 2, so it is held until 2.25 s. The second query's turn comes at 1 s,
-    inside that first hold, which ends long before the query stops being worth sending (8 s: the 10 s
-    timeout less the 2 s reserve): it waits, and is sent at 2.25 s; the third and fourth follow at the
-    pace, at 3.25 and 4.25 s. The 429'd query is not sent again. Semantic Scholar is untouched. The line
-    after `Ranked` names the one query Crossref refused; the search is partial with no results, so
-    nothing is cut (exit 8)."""
+    """Written by hand (the PM's rulings of 2026-12-16 and 2026-12-29). Crossref answers its first
+    request, sent at 0 s, at 0.25 s with a 429 and Retry-After: 2, so it is held until 2.25 s. The second
+    query's turn comes at 1 s, inside that first hold, which ends long before the query stops being worth
+    sending (13 s: the search's 15 s less the 2 s reserve): it waits, and is sent at 2.25 s; the third and
+    fourth follow at the pace, at 3.25 and 4.25 s, and the refused query is asked once more, last, at 5.25 s.
+    Semantic Scholar is untouched. Every query was answered, so nothing is skipped and nothing matched
+    (exit 7)."""
     paced.crossref_statuses = [429]
 
     result = find_into(tmp_path / "find.docx")
 
-    assert result.exit_code == ExitCode.AUTO_CUT_SHORT, result.output
-    assert paced.times("crossref") == [0.0, 2.25, 3.25, 4.25]
-    assert paced.queries("crossref") == list(FOUR_QUERIES)
-    assert paced.times("semantic_scholar") == [0.0, 1.1, 2.2, 3.3]
-    assert "Skipped: crossref: 1 of 4 queries answered HTTP 429" in result.stderr.splitlines()
+    assert result.exit_code == ExitCode.NO_RESULTS, result.output
+    assert paced.times("crossref") == [0.0, 2.25, 3.25, 4.25, 5.25]
+    assert paced.queries("crossref") == [*FOUR_QUERIES, FOUR_QUERIES[0]]
+    assert paced.times("semantic_scholar") == [0.0, 2.0, 4.0, 6.0]
+    assert "Skipped" not in result.stderr
 
 
 def test_a_find_whose_semantic_scholar_keeps_answering_429_sends_it_two_requests_and_says_so(
@@ -605,7 +614,7 @@ def test_a_find_whose_semantic_scholar_keeps_answering_429_sends_it_two_requests
     """Written by hand (Q2: at most two requests per provider per find). Semantic Scholar answers every
     request 0.25 s after it with a 429 and Retry-After: 2. The first query, sent at 0 s, is held until
     2.25 s; the second waits it out and is sent at 2.25 s, and its 429 at 2.5 s is the second in a row,
-    held until 4.5 s. The third's turn comes at 3.35 s, a pace after the second, inside that hold:
+    held until 4.5 s. The third's turn comes at 4.25 s, a pace after the second, inside that hold:
     refused, never sent, and the fourth at once. Two requests; the line says two were answered 429 and
     two not sent."""
     paced.semantic_scholar_statuses = [429, 429, 429, 429]

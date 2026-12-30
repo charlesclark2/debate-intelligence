@@ -129,6 +129,8 @@ spec:
     `cut` on the page that caused this. It was refused with the PDF reason and exit code 3,
     before any model call. What is left of ac5 is the deploys, the tub before the worker, in dev
     and then in prod.
+    (PM record, 2026-12-29.) **Dev is deployed,** the tub and then the worker, from f7016e6.
+    Only prod's deploys are left.
   priority: 2
   constraints:
     packages:

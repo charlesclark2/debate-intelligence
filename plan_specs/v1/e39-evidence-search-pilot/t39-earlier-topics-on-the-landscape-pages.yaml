@@ -17,6 +17,10 @@ spec:
   # Filed by the PM, 2026-12-26, from the coach's request of that day about the tub's landscape
   # section. The coach approved it and data-use policy 1.28 that day. The policy must be on dev
   # first: today's gate item 11 allows only the newest bundle.
+  # PM amendment, 2026-12-30 (UTC), accepting the session's proposal at c6efb87: debate_core.arguments
+  # and debate_core.integrations join constraints.packages. The first holds the renderer that writes
+  # the pages' links, the second the S3 read of a report's first bytes. The rulings and the coach's
+  # approved words are in docs/session-reports/v1-e39-t39-earlier-topics-on-the-landscape-pages.md.
   description: >-
     /landscape shows each caselist's newest bundle only, so a topic's reports vanish from the
     site when the next topic's first report is published. The older bundles are still in the
@@ -53,7 +57,9 @@ spec:
       - debate_api
       - packages/debate_api/tests
       - debate_core.application
+      - debate_core.arguments
       - debate_core.domain
+      - debate_core.integrations
       - packages/debate_core/tests
       - docs/runbooks
       - docs/guides
@@ -92,7 +98,7 @@ spec:
         In dev, a signed-in coach opens an earlier topic's last report after the operator's
         deploy (operator).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

@@ -31,6 +31,9 @@ from debate_api.routes import ROUTE_ACCESS
 REPOSITORY: Final = Path(__file__).resolve().parents[3]
 FEATURED: Final = f"/cards/hsld26/{1:064x}"
 
+TOPIC_ROUTE: Final = "/landscape/{caselist}/topics/{topic}"
+EARLIER_TOPIC: Final = "/landscape/madeupld26/topics/ld-2026-nov-dec-comets"
+
 CONCRETE_PATHS: Final = {
     "/healthz": ["/healthz"],
     "/static/{digest}/{name}": ["/static/0000000000000000/app.js"],
@@ -69,10 +72,23 @@ CONCRETE_PATHS: Final = {
     "/landscape/{caselist}/positions/{position_id}/{number}": [
         "/landscape/synthpolicy26/positions/invented-da/2",
     ],
+    TOPIC_ROUTE: [
+        EARLIER_TOPIC,
+        "/landscape/madeupld26/topics/no-such-topic",
+        "/landscape/madeupld26/topics/Not%20An%20Id",
+        "/landscape/nocaselist26/topics/ld-2026-nov-dec-comets",
+    ],
+    f"{TOPIC_ROUTE}/report/{{part}}": [f"{EARLIER_TOPIC}/report/affirmative"],
+    f"{TOPIC_ROUTE}/schools": [f"{EARLIER_TOPIC}/schools"],
+    f"{TOPIC_ROUTE}/schools/{{school}}": [f"{EARLIER_TOPIC}/schools/larkspur"],
+    f"{TOPIC_ROUTE}/schools/{{school}}/{{team}}": [f"{EARLIER_TOPIC}/schools/larkspur/qx"],
+    f"{TOPIC_ROUTE}/positions/{{position_id}}": [f"{EARLIER_TOPIC}/positions/comet-aff"],
+    f"{TOPIC_ROUTE}/positions/{{position_id}}/{{number}}": [f"{EARLIER_TOPIC}/positions/comet-aff/2"],
     "/coach": ["/coach"],
     "/coach/cuts": ["/coach/cuts"],
     "/coach/cuts/{job_id}": ["/coach/cuts/0123456789abcdef0123456789abcdef"],
     "/coach/debaters/{account}": ["/coach/debaters/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"],
+    "/coach/spending": ["/coach/spending"],
     "/cut": ["/cut"],
     "/cut/{job_id}": ["/cut/0123456789abcdef0123456789abcdef"],
     "/cut/{job_id}/status": ["/cut/0123456789abcdef0123456789abcdef/status"],

@@ -20,7 +20,7 @@ from fastapi.routing import APIRoute
 import debate_api.container as container
 from debate_api.access import Access, RouteAccess
 from debate_api.app import PRIVATE_NO_STORE, create_app
-from debate_api.cookies import SESSION_COOKIE, session_payload
+from debate_api.cookies import ENROLMENT_COOKIE, SESSION_COOKIE, session_payload
 from debate_api.cutting import Cutting, may_cut
 from debate_api.routes import ROUTE_ACCESS
 from debate_api.state import PilotServices
@@ -30,6 +30,7 @@ from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobE
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, CutCaps
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
+from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.errors import StoreUnavailable
 from debate_core.application.tub.identity import Role
 from debate_core.application.tub.sessions import Session
@@ -95,9 +96,11 @@ class OpenCutting:
     caps: CutCaps = WEB_CUT_CAPS["prod"]
     document: bytes = WORD_FILE
     """The Word file the worker writes with a card."""
+    environment: str = "prod"
+    """Whose page of spending the coach has. Prod's reads `dev` too."""
 
     def __post_init__(self) -> None:
-        self.jobs = InMemoryCutJobStore()
+        self.jobs, self.dev = InMemoryCutJobStore(), InMemoryCutJobStore()
         self.jobs.on = True
         self.results = InMemoryCutResultStore()
         self.starter = RecordingCutWorkerStarter()
@@ -113,7 +116,16 @@ class OpenCutting:
         students = StudentCuts(
             jobs=self.jobs, results=self.results, audit=self.world.audit, clock=self.world.clock
         )
-        cutting = Cutting(jobs=service, may_cut=may_cut, students=students, choices=self._choices)
+        spending = TeamSpending(
+            jobs=self.jobs,
+            audit=self.world.audit,
+            clock=self.world.clock,
+            environment=self.environment,
+            dev=self.dev,
+        )
+        cutting = Cutting(
+            jobs=service, may_cut=may_cut, students=students, spending=spending, choices=self._choices
+        )
         self.world.services = replace(self.world.services, cutting=cutting)
         self.world.app = create_app(self.world.services)
         self.world.browser = self.world.new_browser()
@@ -241,7 +253,12 @@ RESOURCES: Final = {
     "TUB_CUT_RESULT_BUCKET": "debate-test-tub-cut-results",
     "TUB_CUT_WORKER_FUNCTION": "debate-test-tub-cut-worker",
 }
-CUT_CLIENTS: Final = ("build_dynamodb_client", "build_result_bucket_client", "build_lambda_client")
+CUT_CLIENTS: Final = (
+    "build_dynamodb_client",
+    "build_team_months_client",
+    "build_result_bucket_client",
+    "build_lambda_client",
+)
 
 
 @pytest.fixture
@@ -311,6 +328,21 @@ def test_a_web_cut_needs_all_three_settings_and_one_missing_stops_nothing_else(
     assert [record.getMessage() for record in caplog.records if record.name.startswith("debate_api")] == (
         [] if unset is None else [f"web cutting stays closed: {unset} not set"]
     )
+
+
+@pytest.mark.parametrize("name", [None, "debate-dev-tub-cut"], ids=["before-its-apply", "after-it"])
+def test_prods_spending_page_reads_devs_cut_jobs_only_once_it_is_told_their_table(
+    deployed: Callable[..., PilotServices], monkeypatch: pytest.MonkeyPatch, name: str | None
+) -> None:
+    """`v1-e42-t29`. Without the name prod's cutting is open as it was, and no client is made for dev."""
+    made: list[str] = []
+    monkeypatch.setattr(container, "DynamoDbTeamMonths", lambda _client, table: made.append(table))
+    given = {} if name is None else {"TUB_CUT_DEV_TABLE": name}
+
+    services = deployed(**{**RESOURCES, "TUB_ENVIRONMENT": "prod", **given})
+
+    assert services.cutting is not None
+    assert made == ([] if name is None else [name])
 
 
 def test_the_cut_form_follows_the_files_the_image_was_built_with(
@@ -545,6 +577,88 @@ def test_a_web_cut_given_or_taken_away_takes_effect_within_five_minutes(cutting:
     assert finds_the_page()
     groups.discard("card-cutting")
     assert not finds_the_page()
+
+
+def on_the_authenticator_page(cutting: OpenCutting, *, granted: bool) -> set[str]:
+    """A new debater signed in as far as the site's own authenticator page. Returns the account's groups."""
+    groups = ["student", *(["card-cutting"] if granted else [])]
+    account = cutting.world.login.add_account("debater.new", *groups, has_authenticator=False)
+    cutting.world.sign_in("debater.new")
+    assert cutting.world.browser.get("/account/authenticator").status_code == 200
+    return cast(set[str], account.groups)
+
+
+def finish_the_authenticator_page(cutting: OpenCutting) -> None:
+    world = cutting.world
+    enrolment = world.sealer.open(ENROLMENT_COOKIE, world.browser.cookies.get(ENROLMENT_COOKIE))
+    code = {"code": world.good_authenticator_code}
+    answer = world.post("/account/authenticator", code, csrf_token=enrolment["csrf_token"])
+    assert answer.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("at_sign_in", "at_the_end"),
+    [(True, True), (False, False), (True, False), (False, True)],
+    ids=["given", "never-given", "taken-back-on-the-page", "given-on-the-page"],
+)
+def test_an_enrolment_ends_with_the_web_cuts_the_account_has_then(
+    cutting: OpenCutting, at_sign_in: bool, at_the_end: bool
+) -> None:
+    groups = on_the_authenticator_page(cutting, granted=at_sign_in)
+    (groups.add if at_the_end else groups.discard)("card-cutting")
+    asked_before = len(cutting.world.login.token_requests)
+
+    finish_the_authenticator_page(cutting)
+
+    # The right is read from the one answer that finishing the page always asked for.
+    assert len(cutting.world.login.token_requests) == asked_before + 1
+    assert cutting.world.browser.get("/cut").status_code == (200 if at_the_end else 404)
+    assert ('href="/cut"' in cutting.world.browser.get("/account").text) is at_the_end
+
+
+def test_web_cuts_taken_away_after_an_enrolment_are_gone_five_minutes_after_it(cutting: OpenCutting) -> None:
+    groups = on_the_authenticator_page(cutting, granted=True)
+    cutting.world.clock.advance(timedelta(minutes=10))
+    finish_the_authenticator_page(cutting)
+    groups.discard("card-cutting")
+
+    cutting.world.clock.advance(timedelta(minutes=4, seconds=59))
+    assert cutting.world.browser.get("/cut").status_code == 200
+    cutting.world.clock.advance(timedelta(seconds=1))
+    assert cutting.world.browser.get("/cut").status_code == 404
+
+
+@pytest.mark.parametrize("more", [{}, {"card_cutting": True}], ids=["from-before", "claiming-the-right"])
+def test_an_enrolment_cookie_opens_the_page_and_gives_no_web_cuts_by_itself(
+    cutting: OpenCutting, more: dict[str, object]
+) -> None:
+    world = cutting.world
+    account = world.login.add_account("debater.new", "student", has_authenticator=False)
+    # Written out, so that a field the app comes to need cannot slip in: what the cookie held before.
+    held = {
+        "subject": account.subject,
+        "username": "debater.new",
+        "role": "student",
+        "email_second_factor": False,
+        "started_at": world.clock().timestamp(),
+        "return_to": "/",
+        "csrf_token": "synthetic-csrf-token",
+        "refresh_token": world.login.issue_refresh_token("debater.new"),
+        **more,
+    }
+    sealed = world.sealer.seal(ENROLMENT_COOKIE, held)
+    changed = sealed[:-4] + ("A" if sealed[-4] != "A" else "B") + sealed[-3:]
+
+    world.browser.cookies.set(ENROLMENT_COOKIE, changed, domain="tub.example.test")
+    refused = world.browser.get("/account/authenticator")
+    assert refused.status_code == 302 and refused.headers["location"].startswith(world.authorize_url)
+
+    world.browser.cookies.clear()
+    world.browser.cookies.set(ENROLMENT_COOKIE, sealed, domain="tub.example.test")
+    assert world.browser.get("/account/authenticator").status_code == 200
+    finish_the_authenticator_page(cutting)
+    assert world.browser.get("/account").status_code == 200
+    assert world.browser.get("/cut").status_code == 404
 
 
 @pytest.mark.parametrize("granted", [True, False])

@@ -53,8 +53,8 @@ _CHECK_THE_WORKER: Final = (
     "cutting was not turned on, and nothing was changed. Check the deployed cut worker first: "
     "docs/runbooks/cut-worker.md, 'Which commit the deployed worker is from', has the command. Its build "
     "must hold v1-e42-t03, or this switch cannot stop a running cut, and v1-e09-t43, or a card can leave "
-    "text out of its middle. In prod, or before any student has cutting, it must also select as v1-e42-t11 "
-    "requires, never with card.select 1.1.0. When you have checked it, run:"
+    "text out of its middle. In prod, or before any student has cutting, that check must also end in OK. "
+    "When you have checked it, run:"
 )
 
 _MOST_DAYS: Final = 400

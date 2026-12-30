@@ -21,7 +21,7 @@ from typing import Final
 
 import pypdf
 import pytest
-from tests.fixtures.extraction.build_pdf_fixtures import DrawnLine, pdf_bytes
+from tests.fixtures.extraction.build_pdf_fixtures import DrawnLine, pdf_bytes, with_joined_letters
 
 from debate_core.application.ports.page_metadata import PageMetadataReader
 from debate_core.domain.enums import CitationFieldSource
@@ -194,6 +194,17 @@ def test_a_reports_title_and_authors_are_read_from_its_cover_above_the_files_pro
         (("Mara Quell", "Tobin Asher", "Ines Reed"), HEURISTIC)
     ]
     assert [c.value for c in found.published_months] == [datetime(2026, 3, 1, tzinfo=UTC)]
+
+
+def test_joined_letters_are_plain_in_a_pdfs_title_and_authors() -> None:
+    lines = [
+        DrawnLine("De{ning the Harbor", 72.0, 700.0, 40.0),
+        DrawnLine("By Mara Gri|n and Tobin Asher", 72.0, 640.0, 12.0),
+        DrawnLine("Silt is rising in the harbor channel.", 72.0, 600.0, 11.0),
+    ]
+    found = read_pdf(with_joined_letters(pdf_bytes([lines])))
+    assert [one.value for one in found.title] == ["Defining the Harbor"]
+    assert [one.value for one in found.authors] == [("Mara Griffin", "Tobin Asher")]
 
 
 def test_a_files_author_the_first_page_does_not_name_is_not_an_author() -> None:

@@ -430,6 +430,13 @@ def _number(value: float) -> bytes:
     return (f"{value:.2f}".rstrip("0").rstrip(".")).encode("ascii")
 
 
+def with_joined_letters(pdf: bytes) -> bytes:
+    """`pdf` with its font storing "fi" as one character where the text has "{", and "ffi" where "|"."""
+    plain = b"/Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding"
+    joined = b"/Subtype /Type1 /BaseFont /Helvetica /Encoding<</Differences[123/fi/ffi]>>"
+    return pdf.replace(plain, joined.ljust(len(plain)))  # the file's table of places counts its bytes
+
+
 def pdf_bytes(
     pages: Sequence[Sequence[Drawn]],
     *,

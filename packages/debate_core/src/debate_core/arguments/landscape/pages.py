@@ -75,6 +75,7 @@ from debate_core.domain.landscape_pages import (
     is_position_id,
     landscape_link,
 )
+from debate_core.domain.landscape_topics import landscape_address
 
 __all__ = [
     "ContentsEntry",
@@ -223,13 +224,17 @@ def render_markdown(markdown: str, *, caselist: str, team_pages: bool = False) -
 # --------------------------------------------------------------------------------------------
 
 
-def report_part_href(caselist: str, path: str) -> str:
-    """Where a part of `caselist`'s report is: under `report/`, so no part meets `schools`."""
-    return f"/landscape/{caselist}/report/{quote(path)}"
+def report_part_href(address: str, path: str) -> str:
+    """Where a part of the report at `address` is: under `report/`, so no part meets `schools`."""
+    return f"{address}/report/{quote(path)}"
 
 
-def render_report(markdown: str, caselist: str) -> RenderedReport:
-    """`report.md` as its pages: the front page with its contents list, and one page per `#` part."""
+def render_report(markdown: str, caselist: str, *, topic: str | None = None) -> RenderedReport:
+    """`report.md` as its pages: the front page with its contents list, and one page per `#` part.
+
+    Every link to another of its pages stays under the report's own address: `caselist`'s, or with `topic`
+    that earlier topic's (`v1-e39-t39`)."""
+    address = landscape_address(caselist, topic)
     preamble, sections = _split(_MARKDOWN.parse(markdown))
     title, sections = _title(sections)
     kept = _without_contents(sections)
@@ -245,7 +250,7 @@ def render_report(markdown: str, caselist: str) -> RenderedReport:
     paths = Anchors()
     for heading, below in _parts(kept[first_part:]):
         path, page = paths.add(heading.text), Anchors()
-        href = report_part_href(caselist, path)
+        href = report_part_href(address, path)
         entries: list[ContentsEntry] = []
         for section in below:
             anchor = _anchor(section, page)
@@ -275,8 +280,10 @@ def _parts(sections: Sequence[_Section]) -> list[tuple[_Section, list[_Section]]
     return parts
 
 
-def render_school_view(markdown: str, caselist: str) -> RenderedSchoolView:
-    """`schools.md` as its pages: the front page, and one page per school and per position."""
+def render_school_view(markdown: str, caselist: str, *, topic: str | None = None) -> RenderedSchoolView:
+    """`schools.md` as its pages: the front page, and one page per school and per position. Their links to
+    each other stay under the report's own address, as :func:`render_report`'s do."""
+    address = landscape_address(caselist, topic)
     preamble, sections = _split(_MARKDOWN.parse(markdown))
     in_file = _anchors_in_file(sections)
     title, sections = _title(sections)
@@ -313,10 +320,10 @@ def render_school_view(markdown: str, caselist: str) -> RenderedSchoolView:
             team_pages=True,
             anchors=front,
         ),
-        schools=_schools(schools, caselist, in_file),
+        schools=_schools(schools, caselist, address, in_file),
         by_position_anchor=by_position_anchor,
         by_position_lead_html=_render(by_position.body, caselist=caselist, team_pages=True, anchors=front),
-        kinds=_kinds(rest[:kinds_end], caselist, front),
+        kinds=_kinds(rest[:kinds_end], caselist, address, front),
         rest_html=_render(
             [token for one in rest[kinds_end:] for token in one.tokens],
             caselist=caselist,
@@ -324,10 +331,10 @@ def render_school_view(markdown: str, caselist: str) -> RenderedSchoolView:
             anchors=front,
         ),
     )
-    return dataclasses.replace(view, front_body_html=_front_body(view, caselist))
+    return dataclasses.replace(view, front_body_html=_front_body(view, address))
 
 
-def _front_body(view: RenderedSchoolView, caselist: str) -> str:
+def _front_body(view: RenderedSchoolView, address: str) -> str:
     """The school view's front page between its body's tags, byte for byte as its template wrote it
     before `v1-e32-t57` (the golden pages hold it): headings and addresses escaped as Jinja's
     autoescape and `urlencode` do."""
@@ -335,7 +342,7 @@ def _front_body(view: RenderedSchoolView, caselist: str) -> str:
     out.append(f'<h2 id="{_text(view.by_school_anchor)}">By school</h2>\n{view.by_school_lead_html}\n')
     out.append('<ul class="landscape-index">\n')
     out += [
-        f'<li><a href="/landscape/{_text(caselist)}/schools/{_text(quote(school.path))}">'
+        f'<li><a href="{_text(address)}/schools/{_text(quote(school.path))}">'
         f"{_text(school.heading)}</a></li>\n"
         for school in view.schools
     ]
@@ -345,7 +352,7 @@ def _front_body(view: RenderedSchoolView, caselist: str) -> str:
         out.append(f'<h3 id="{_text(kind.anchor)}">{_text(kind.heading)}</h3>\n{kind.lead_html}\n')
         out.append('<ul class="landscape-index">\n')
         out += [
-            f'<li><a href="{_text(position_href(caselist, position.path))}"><code>'
+            f'<li><a href="{_text(position_href(address, position.path))}"><code>'
             f"{_text(position.heading)}</code></a></li>\n"
             for position in kind.positions
         ]
@@ -395,7 +402,7 @@ def _cut_schools(sections: Sequence[_Section]) -> tuple[list[_Section], list[_Sc
 
 
 def _schools(
-    schools: Sequence[_School], caselist: str, in_file: Mapping[int, str]
+    schools: Sequence[_School], caselist: str, address: str, in_file: Mapping[int, str]
 ) -> tuple[LandscapePiece, ...]:
     paths = Anchors()
     pieces: list[LandscapePiece] = []
@@ -416,7 +423,7 @@ def _schools(
         )
         # A link to one of this school's team headings, by its anchor in the file, goes to its page.
         team_rounds = {
-            in_file[id(team)]: team_href(caselist, path, piece.path)
+            in_file[id(team)]: team_href(address, path, piece.path)
             for (team, _), piece in zip(school.teams, teams, strict=True)
         }
         pieces.append(
@@ -436,9 +443,9 @@ def _schools(
     return tuple(pieces)
 
 
-def team_href(caselist: str, school: str, team: str) -> str:
+def team_href(address: str, school: str, team: str) -> str:
     """Where a team's page is: under its school's (`v1-e32-t57`)."""
-    return f"/landscape/{caselist}/schools/{quote(school)}/{quote(team)}"
+    return f"{address}/schools/{quote(school)}/{quote(team)}"
 
 
 def _anchors_in_file(sections: Sequence[_Section]) -> dict[int, str]:
@@ -447,7 +454,9 @@ def _anchors_in_file(sections: Sequence[_Section]) -> dict[int, str]:
     return {id(section): anchors.add(section.text) for section in sections}
 
 
-def _kinds(sections: Sequence[_Section], caselist: str, front: Anchors) -> tuple[PositionKind, ...]:
+def _kinds(
+    sections: Sequence[_Section], caselist: str, address: str, front: Anchors
+) -> tuple[PositionKind, ...]:
     kinds: list[PositionKind] = []
     seen: set[str] = set()
     for section in sections:
@@ -470,7 +479,7 @@ def _kinds(sections: Sequence[_Section], caselist: str, front: Anchors) -> tuple
             body_html=_render(section.body, caselist=caselist, team_pages=True, anchors=Anchors()),
             kind=kind.heading,
         )
-        piece = _position_pages(piece, section.body, caselist)
+        piece = _position_pages(piece, section.body, address)
         kinds[-1] = PositionKind(kind.heading, kind.anchor, kind.lead_html, (*kind.positions, piece))
     return tuple(kinds)
 
@@ -489,7 +498,7 @@ class _Row:
     html: str
 
 
-def _position_pages(piece: LandscapePiece, tokens: Sequence[Token], caselist: str) -> LandscapePiece:
+def _position_pages(piece: LandscapePiece, tokens: Sequence[Token], address: str) -> LandscapePiece:
     """`piece`, a position's one page, or its first page with the later ones when it is past the limit.
 
     `tokens` are its body's, their links already checked by :func:`_render`."""
@@ -504,7 +513,7 @@ def _position_pages(piece: LandscapePiece, tokens: Sequence[Token], caselist: st
 
     # Every page is packed as if its number and the count had as many digits as they could need.
     widest = 10 ** len(str(len(rows))) - 1
-    above, below = _turns(piece, caselist, widest - 1, widest, teams)
+    above, below = _turns(piece, address, widest - 1, widest, teams)
     room -= _size(above + head + foot + below)
     pages = _packed(rows, first_room=room - _size(lead), room=room)
     if len(pages) == 1:
@@ -512,7 +521,7 @@ def _position_pages(piece: LandscapePiece, tokens: Sequence[Token], caselist: st
 
     cut: list[LandscapePiece] = []
     for number, held in enumerate(pages, start=1):
-        above, below = _turns(piece, caselist, number, len(pages), teams if number == 1 else None)
+        above, below = _turns(piece, address, number, len(pages), teams if number == 1 else None)
         if number == 1:
             above += lead
         elif held[0].school.casefold() == pages[number - 2][-1].school.casefold():
@@ -557,14 +566,14 @@ def _table(tokens: Sequence[Token]) -> tuple[str, list[_Row], str]:
 
 
 def _turns(
-    piece: LandscapePiece, caselist: str, number: int, count: int, teams: int | None
+    piece: LandscapePiece, address: str, number: int, count: int, teams: int | None
 ) -> tuple[str, str]:
     """Which page this is and its links to its neighbors, above its table, and the links again below it."""
     in_all = "" if teams is None else f" {teams:,} teams in all."
     links = ""
     for turn, rel, to in (("Previous", "prev", number - 1), ("Next", "next", number + 1)):
         if 1 <= to <= count:
-            href = position_href(caselist, piece.path, to)
+            href = position_href(address, piece.path, to)
             links += f'<li><a href="{_text(href)}" rel="{rel}">{turn}: page {to} of {count}</a></li>\n'
     pages = f'<nav class="pages" aria-label="Pages of {_text(piece.heading)}'
     return (
@@ -577,9 +586,9 @@ def _continued(school: str, page: int) -> str:
     return f"<p>{_text(school)}, continued from page {page}.</p>\n"
 
 
-def position_href(caselist: str, position: str, number: int = 1) -> str:
-    """Where a position's page is: its own address, then its number under it (`v1-e32-t71`)."""
-    first = f"/landscape/{caselist}/positions/{quote(position)}"
+def position_href(address: str, position: str, number: int = 1) -> str:
+    """Where a position's page is: its own address under the report's, then its number (`v1-e32-t71`)."""
+    first = f"{address}/positions/{quote(position)}"
     return first if number == 1 else f"{first}/{number}"
 
 

@@ -6,35 +6,117 @@
 | Spec | [`plan_specs/v1/e43-finds-measured-from-sentence-to-card/t12-two-sources-fail-over-half-their-calls-in-a-find.yaml`](../../plan_specs/v1/e43-finds-measured-from-sentence-to-card/t12-two-sources-fail-over-half-their-calls-in-a-find.yaml) |
 | Epic / release | `v1-e43-finds-measured-from-sentence-to-card` / `v1.10` |
 | Branch | `task/v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find` |
-| Session status | PARTIAL: the proposal is written and waits for the PM's ruling <!-- COMPLETE / PARTIAL / BLOCKED --> |
+| Session status | PARTIAL: built and tested. The five finds afterwards (ac5) are the operator's <!-- COMPLETE / PARTIAL / BLOCKED --> |
 
 ## Summary
 
-This is the proposal. No code, test or setting has changed. It waits for the PM's ruling.
+The PM ruled GO with changes on 2026-12-29, and the ruling is built. The Goal stays `InProgress`, because ac5 needs five
+finds from the operator after the build is installed.
 
-**What the five saved finds show:**
-- **The fault is still there after v1-e08-t32.** Finds 1 and 2 ran without it, finds 3 to 5 with it. Semantic Scholar
-  went from 6 of 8 calls failed to 6 of 12, and Crossref from 4 of 8 to 8 of 12.
-- **24 calls failed, not 23.** One Crossref call was never sent, and the store saves that as `ok`. So Crossref failed 12
-  of its 20 calls, as Semantic Scholar did.
-- **Crossref refuses when it is asked several things at once.** All six of its 429s went to a request sent while an
-  earlier one was still open. It refused none of the five sent alone. We send up to three at once, which is its
-  documented limit.
-- **Semantic Scholar's cause can't be known from what is saved.** It refused 4 of 6 requests sent about 1.1 seconds after
-  the last one, but also a first request of the night and one sent over 2 seconds later.
-- **v1-e08-t32 has a defect on Crossref,** which the test clock showed. An older request's answer cancels the wait it
-  added, so one 429 can still lose the rest of the queue ([part 4](#4-what-a-find-does-today)).
+**What changed, for Crossref and Semantic Scholar only:**
+- **Crossref** gets one query at a time. With a contact address, a second goes out only after 2 seconds without an answer.
+- **Semantic Scholar** gets one query every 2 seconds instead of every 1.1.
+- **A query answered 429** is asked once more, last in line, after the wait is over.
+- **A query may be sent for longer:** until its answer could no longer come within the search's 15 seconds.
+- **v1-e08-t32's defect is fixed.** An older request's answer no longer cancels the count of 429s.
+- **A saved 429 now says what was going on,** and the cut worker logs one line of counts for each search.
 
-**What I recommend:**
-- **Crossref:** one request at a time, and a second only after 3 seconds without an answer.
-- **Semantic Scholar:** one request every 2 seconds instead of 1.1.
-- **Both:** a refused query asked once more, at the end of the line. Fix the defect.
-- **First:** the free check in [part 7](#7-the-free-check). It takes about a minute.
+**What it does on the test clock:** on a slow night like the check's, Crossref answers about 3.7 of a find's 4 queries,
+up from 2.0. On a fast night it answers all 4, and its part of the search ends about a second later than before.
 
-**This won't make every find complete.** On these few numbers, Semantic Scholar would answer about 2.9 of 4 queries
-instead of 2.0, and about half of finds would still be partial because of it.
+**What stays open:** why Semantic Scholar refuses us. Its new pace rests on few requests, and only the five finds will
+show whether it helps.
 
-## The proposal
+**For the PM to look at first:** long searches now send some sources fewer queries
+([the cost](#what-it-costs-a-long-search)), and two sentences in `domain/` are out of date
+([deviations](#deviations-from-the-spec)).
+
+## The free check of 2026-12-29
+
+The operator ran the check of [part 7](#7-the-free-check) before the ruling.
+
+| Source | How the request was sent | Sent | Answered 429 |
+|---|---|---|---|
+| Crossref | Alone | 10 | 0 |
+| Crossref | With one other open | 2 | 0 |
+| Crossref | With two others open | 2 | 2 |
+| Semantic Scholar | In rounds at 1.1 seconds | 3 | 2 |
+| Semantic Scholar | In rounds at 2 seconds | 6 | 2 |
+
+- **Crossref** stated 3 a second and 3 at once throughout, and still refused a third open request. Twelve answers took
+  4.7 to 7.4 seconds. This supports the cause in [part 3](#3-the-cause): too many requests open at once.
+- **Semantic Scholar's cause is open.** All four refusals had the message for callers without a key, and one of them was
+  a round's first request. The operator checks the key separately, and nothing here was changed for it. The 2 seconds
+  rest on nine requests in the check and fourteen in the saved finds.
+
+## What a four-query find now sends, and when
+
+Seconds into the search, on the test clock. "Before" is this branch's code before the build. The web cut asks Crossref
+without a contact address, and doesn't ask Semantic Scholar.
+
+| What happens | Crossref in a find | Crossref in a web cut | Semantic Scholar in a find |
+|---|---|---|---|
+| Every answer takes 0.6 s | 0, 0.6, 1.2, 1.8. All 4, ends 2.4 (before: 1.6) | 0, 1, 2, 3. All 4, ends 3.6 (the same) | 0, 2, 4, 6. All 4, ends 6.6 (before: 3.9) |
+| Every answer takes 6 s | 0, 2, 6, 8. All 4, ends 14.0 (before: 3 if none was refused, ends 6.7) | 0, 6. 2 answered, ends 12.0 (before: 1, ends 6.0) | 0, 6. 2 answered, ends 12.0 (before: 1, ends 6.0) |
+| The 1st is refused and told to wait 2 s | 0, 2.2, 2.7, 3.2, and the 1st again at 3.7. All 4 | 0, 2.2, 3.2, 4.2, and again at 5.2. All 4 | 0, 2.2, 4.2, 6.2, and again at 8.2. All 4 |
+| Two refused in a row | 2 requests, then none | 2 requests, then none | 2 requests, then none |
+| It never answers | 0, 2, 10, 12. Ends 15.0 (before: 10.7) | 0, 10. Ends 15.0 (before: 10.0) | 0, 10. Ends 15.0 (before: 10.0) |
+
+In the third row a 429 takes 0.2 seconds and an answer 0.5.
+
+**My figures for changes A and B.** I ran 400 four-query searches. On the slow night, answers are spread evenly over
+the check's 4.7 to 7.4 seconds. Crossref refuses a third open request, as the check saw.
+
+| Case | Answers of 4, before | Answers of 4, now | Search ends (median), before | Now |
+|---|---|---|---|---|
+| Find, slow night | 2.0 | **3.7** | 6.7 s | 14.5 s, at worst 15.0 |
+| Find, fast night (0.4 to 0.8 s) | 3.3 | **4.0** | 1.5 s | 2.4 s |
+| Web cut, slow night | 1.1 | **2.0** | 6.3 s | 12.3 s |
+
+- **The PM's 3.9 is my 3.7.** I didn't have the check's twelve real times, so I spread the answers evenly. All four came
+  back in 66% of the searches.
+- **A fast night isn't quite unchanged.** One at a time costs a find about a second.
+- **A web cut on a slow night waits about 6 seconds longer,** not 5. No limit of it moved.
+
+### What it costs a long search
+
+A `search` that asks 42 queries now sends some sources fewer:
+
+| Source | Answers in 0.6 s: before, now | Answers in 1.5 s: before, now |
+|---|---|---|
+| Crossref with a contact address | 28, 24 | 18, **9** |
+| Crossref without one | 9, 14 | 6, 9 |
+| Semantic Scholar | 9, 7 | 6, 7 |
+
+The "before" numbers assume that Crossref refuses nothing, and the check shows that it does refuse a third open request.
+
+## What was built
+
+- **The pace** ([pace.py](../../packages/debate_core/src/debate_core/integrations/discovery/pace.py)). A source can hold
+  its second request back until the open one has been silent for a time. Crossref uses 2 seconds and never has three
+  open. It stays at one for good once an answer states a limit of one, and without a contact address.
+- **The second try**
+  ([resilience.py](../../packages/debate_core/src/debate_core/integrations/discovery/resilience.py)). A source has to
+  opt in, and only these two do. If the wait ends too late, the query isn't queued again and its 429 stands.
+- **The count of 429s** (the same file). An answer to a request sent before a 429 doesn't clear the count. A 429 to a
+  request already open then isn't a second one in a row, and can only lengthen the wait. After two in a row, nothing more
+  is sent in that search.
+- **The cutoff** ([crossref.py](../../packages/debate_core/src/debate_core/integrations/discovery/crossref.py),
+  [semantic_scholar.py](../../packages/debate_core/src/debate_core/integrations/discovery/semantic_scholar.py)). It is the
+  search's 15 seconds less the reserve. The reserve itself is worked out as before.
+- **The saved error** ([http_failures.py](../../packages/debate_core/src/debate_core/integrations/discovery/http_failures.py)).
+  For example: `crossref: HTTP 429 (1 other request open, 2.0 s after the last one was sent, stated limits of 3 a second
+  and 3 at once)`. Semantic Scholar's also says whether it was the message for callers without a key.
+- **The cut worker's line** ([runner.py](../../packages/debate_core/src/debate_core/application/cut_jobs/runner.py)). For
+  example: `cut job <id>: the search's calls: openalex 2 answered; crossref 1 answered, 1 rate_limited`.
+- **The documents.** The four docstrings are corrected, and crossref.py has the lookup of 2026-12-29 and the forum link.
+  [docs/data/find-source-failures.md](../data/find-source-failures.md) has the counts before, an empty column for after,
+  the mark and the operator's block. The credentials guide and the CLI's README gave the old pace and are corrected.
+
+## The proposal, as ruled on
+
+This is the proposal of `bc1df47`. The PM answered its questions on 2026-12-29 and changed answer 2 (2 seconds, not 3)
+and the cutoff. "Today" and "today's code" below mean the code before the build, and its part 7 has been run.
 
 ### 1. The failed calls
 
@@ -327,7 +409,7 @@ All on a test clock with made-up sources, each shown failing first:
 
 Tests 1 and 3 replace v1-e08-t32's tests of the old pace and of never asking again.
 
-## Questions for the PM
+## Questions for the PM (answered 2026-12-29)
 
 1. **Does the free check run before you rule?** I recommend yes. It could change the answer for either source.
 2. **Crossref: one at a time, and a second after 3 seconds without an answer?** I recommend yes.
@@ -348,53 +430,137 @@ Tests 1 and 3 replace v1-e08-t32's tests of the old pace and of never asking aga
 
 | Node | Status | Notes |
 |---|---|---|
-| `two-sources-fail-in-a-find` (Two failing sources) | Proposal written | Nothing is built. It waits for the ruling |
+| `two-sources-fail-in-a-find` (Two failing sources) | Built | ac5 is open: the operator's five finds |
 
 ## Acceptance criteria
 
 | Criterion | Status | Evidence (command → result) |
 |---|---|---|
-| ac1: the failed calls by source, kind and time, the cause or what is missing, and the PM's ruling before any code | NOT RUN | The counts and causes are in parts 1 to 3. The PM's ruling is still to come |
-| ac2: a find with four queries gets every answer the ruling says it should | NOT RUN | Waits for the ruling |
-| ac3: a search ends in time, and a web cut's limits are unchanged | NOT RUN | Waits for the ruling |
-| ac4: a wait is kept, and no source is asked faster than its limit | NOT RUN | Waits for the ruling |
-| ac5: the operator's finds after the build | NOT RUN | After the build (operator) |
-| Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "discovery or federated or find"` | NOT RUN | No code changed |
+| ac1: the failed calls by source, kind and time, the cause or what is missing, and the PM's ruling before any code | PASS | Parts 1 to 3 below the ruling. The PM ruled on 2026-12-29, before the first code commit (`7b96775`) |
+| ac2: a find with four queries gets every answer the ruling says it should | PASS | `test_four_crossref_queries_at_six_seconds_an_answer_are_all_sent_and_answered_in_the_search`, `test_a_refused_query_is_asked_again_once_after_the_wait_and_last_in_line`, `test_a_find_of_four_queries_asks_crossref_and_semantic_scholar_no_faster_than_their_paces`. Shown failing first ([how](#shown-failing-first)) |
+| ac3: a search ends in time, and a web cut's limits are unchanged | PASS | `test_a_search_whose_source_is_silent_or_keeps_refusing_ends_within_its_deadline`, `test_a_web_cuts_search_waits_for_crossref_within_its_fifteen_seconds`, `test_a_search_that_took_all_its_seconds_leaves_minute_eight_where_it_was` |
+| ac4: a wait is kept, and no source is asked faster than its limit | PASS | `test_a_hold_longer_than_the_time_left_means_no_second_try`, `test_a_late_429_that_asks_for_less_does_not_shorten_the_wait`, `test_the_polite_pool_sends_one_at_a_time_and_no_faster_than_three_a_second`, `test_crossref_without_a_contact_email_never_has_two_open_and_still_sends_later` |
+| ac5: the operator's finds after the build | NOT RUN | Needs the merged build installed and five live finds (operator) |
+| Node: `uv run pytest packages/debate_core/tests packages/debate_cli/tests -k "discovery or federated or find"` | PASS | 2280 passed in 55 s |
+
+## Checks
+
+| Command | Result |
+|---|---|
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 6854 passed in 6 min 38 s, then its 12 slow tests passed in 23 s |
+| `uv run ruff check .` and `uv run ruff format --check .` | Clean |
+| `uv run pyright` (whole project) | 0 errors |
+| `uv run lint-imports` and the thin-handler check | 24 contracts kept, 99 handlers OK |
+| `uv run scripts/validate_specs.py`, the link check and the command-block check | OK |
+
+**Left to the pull request's CI:** `tests/smoke` and `packages/debate_cli/tests/bucket_mode`. I changed no file in either,
+and I read the smoke tests that name these sources: none checks a text or number I changed.
+
+**An earlier affected run was stopped.** It had chosen 737 test files, because I had corrected one docstring in
+`domain/discovery.py`, which nearly every test imports. Without that edit it runs 176 of 997
+([deviations](#deviations-from-the-spec)).
 
 ## Files changed
 
-This report only.
+- **Code, `debate_core`:** `pace.py`, `resilience.py`, `crossref.py`, `semantic_scholar.py` and `http_failures.py` in
+  `integrations/discovery`; `skipped_queries.py`, `cut_jobs/runner.py` and `provider_credentials.py` in `application`.
+- **Documents:** `docs/data/find-source-failures.md` (new), `docs/guides/provider-credentials.md`,
+  `packages/debate_cli/README.md`, the Crossref fixtures' `README.md` and this report.
+- **Tests:** `test_refused_queries_asked_again.py` (new), `test_crossref.py`, `test_semantic_scholar.py`,
+  `test_skipped_queries.py`, `test_cut_job_runner.py`, `test_cut_job_worker.py` with `cut_worker_world.py`,
+  `test_find_command.py`, `test_search_command.py` and `test_doctor_providers.py`.
 
 ## Tests added and removed
 
 | Tests added | Tests removed | Seconds added |
 |---|---|---|
-| 0 | 0 | 0 |
+| 39 cases: 33 in the new file, 3 of a web cut's search, 2 of the cut job runner, 1 of the counts by kind | 3 cases, at 0.5 seconds an answer, from three Crossref tests | About 5 in one process, start-up included |
+
+### Shown failing first
+
+- **On the code from before the build:** 18 of the new file's then 32 cases failed, and 5 of the cases added to the other
+  files. The rest pass there because they describe what had to stay the same: no second try after a 403 or a 503, other
+  sources unchanged, minute 8.
+- **By planted breaks:** I broke 18 rules one at a time. The first run missed 2, so I added two tests. All 18 are now
+  caught. Those two tests were shown failing only this way.
+
+### Existing tests that changed
+
+No test was dropped whole. `test_pace.py` is unchanged, and v1-e08-t32's tests in it still pass.
+
+**`test_crossref.py`**
+- `test_the_polite_pool_sends_three_at_a_time_a_third_of_a_second_apart`, now
+  `test_the_polite_pool_sends_one_at_a_time_and_no_faster_than_three_a_second`
+- `test_eleven_queries_on_the_polite_pool_are_all_answered_at_one_and_a_half_seconds`, now `…_at_one_second`
+- `test_a_query_waiting_when_an_answer_moves_the_reserve_keeps_to_the_new_deadline`
+- `test_a_query_released_late_that_runs_slow_is_still_a_timeout_cut_off_by_the_searchs_deadline`
+- `test_a_429_holds_crossref_for_its_retry_after_and_one_without_for_the_first_backoff`
+- These three have new numbers and lost their 0.5-second case:
+  `test_eleven_queries_on_the_public_pool_send_what_fits_and_leave_the_breaker_closed`,
+  `test_the_public_pool_case_on_the_loops_virtual_time_keeps_its_results_footer_and_not_asked_answers`,
+  `test_the_public_pool_case_counts_not_asked_answers_apart_and_its_latency_from_answers_only`
+
+**`test_semantic_scholar.py`**
+- The test of the pace, now ending `…_is_half_the_published_one_a_second`
+- The test of queries sent 1.1 seconds apart, now `…_two_seconds_apart_and_one_at_a_time`
+- The test of eleven quick queries, now `…_send_seven_two_seconds_apart_and_answer_four_not_asked`
+- `test_eleven_queries_send_what_fits_and_answer_the_rest_not_asked_with_the_breaker_closed`
+- `test_a_429_with_retry_after_is_rate_limited_for_that_long`
+- `test_the_nights_case_sends_two_requests_and_none_inside_the_second_hold`
+- `test_the_nights_shape_of_failures_sends_nothing_once_the_breaker_opens`
+- `test_a_retry_after_holds_semantic_scholar_for_its_seconds_and_its_queue_is_refused_meanwhile`
+- `test_no_key_reaches_a_log_line_an_error_a_repr_or_a_health_snapshot`
+- `test_the_nights_search_names_semantic_scholar_rate_limited_on_every_query` (its docstring only)
+
+**The CLI's tests**
+- `test_a_find_whose_crossref_answers_one_429_sends_its_other_queries_once_the_hold_ends`, now
+  `test_a_find_whose_crossref_answers_one_429_asks_that_query_again_and_misses_nothing`
+- `test_a_find_of_four_queries_asks_crossref_and_semantic_scholar_no_faster_than_their_paces`
+- `test_a_find_whose_semantic_scholar_keeps_answering_429_sends_it_two_requests_and_says_so` (its docstring only)
+- `test_on_the_committed_profile_without_a_contact_email_crossref_names_the_public_pool_in_the_footer`, and the fixture
+  `crossref_refuses_once` in the same file
+- Two expected texts in `test_doctor_providers.py`
 
 ## Deviations from the spec
 
-None. The spec says that Crossref failed 11 of its 20 calls. It was 12, as part 1 explains.
+- **Two sentences in `domain/` are now out of date, and I left them.** That package isn't in this task's list.
+  - `domain/discovery.py` says that a provider's `notes` hold only a failing feed. They now also hold a second try.
+  - `domain/argument_taxonomy.py` says that Crossref's public pool and Semantic Scholar are asked at most 9 queries a
+    search. It is now up to 14 and 7.
+- **I changed one document outside the list,** `docs/guides/provider-credentials.md`, because it told the coach the old
+  pace.
+- **The spec says that Crossref failed 11 of its 20 calls.** It was 12, as part 1 explains.
+- **v1-e43-t01's tests weren't run.** Its branch wasn't on dev when I merged.
 
 ## Decisions and assumptions
 
-- **How I read the store.** I opened the database read-only, in the mode that writes no side files. Its size and time are
-  the same as before. I printed outcomes, times, error texts, ranks, source names and counts, and no query, title or link.
-  I did not open v1-e43-t01's sentences.
-- **I also read dev's usage log,** for times and prompt names. It shows a sixth sentence read on Dec 23 at 2:09 AM with no
-  saved search. I don't know why, and it is not counted here.
-- **An older search agrees.** One on Dec 10 with three queries also had its second Crossref request refused while the
-  first was open, and its first Semantic Scholar request refused. It was not a `find`, so it is not counted.
-- **What was run and what was estimated.** Part 4 and the replays ran the repository's own code on its test clock. Part
-  5's estimates come from a small simulator, which gave the same answers as the real code wherever I compared them.
-- The scratch scripts are not committed.
+- **A query answered on its second try is saved as answered, with a note.** Without the note, the 429 would be hidden
+  from the mark. The footer shows it as `answered on its second try` and not as partial, and the counting block counts it
+  under "queries that met a 429". A second try that gets no answer in time shows only as a timeout.
+- **The fix of the defect covers these two sources only,** so that the others behave exactly as before.
+- **A 429 no longer counts as an answer time.** Crossref's reserve comes from its usual answer time, and a quick refusal
+  made it look faster than it is.
+- **Crossref's "not asked" text still says that it allows 3 queries a second,** which is its documented limit.
+- **How I read the store.** I opened it read-only and printed only counts and times. The counting block gives the same
+  "before" counts as part 1. No store of ours has a second try yet, so I tested that part of it on a made-up one.
+- Nothing was asked of a live source or a model. The scratch scripts are not committed.
 
 ## Operator follow-ups
 
-The free check in [part 7](#7-the-free-check), if the PM agrees to question 1.
+After the merge, for ac5:
+1. Install the build that has this change, and note its version and the time.
+2. Run five ordinary finds that the coach wants anyway, at different hours. None may use a sentence of v1-e43-t01's.
+3. Run the block in
+   [docs/data/find-source-failures.md](../data/find-source-failures.md#counting-the-five-finds-after), and paste back what
+   it prints. It is read-only and takes about a second.
+
+The counts and the build's version then go into that page. The mark is at most 2 of 20 Crossref queries that met a 429,
+and at most 8 of 20 Semantic Scholar calls failed. A miss is recorded as a miss.
 
 ## Follow-up work
 
-None beyond the questions.
+- Correct the two sentences in `domain/`, in the next task that changes that package.
+- If Semantic Scholar misses the mark, the operator's check of its key comes before any new pace.
 
 ## PM review
 

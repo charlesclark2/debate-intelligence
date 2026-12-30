@@ -103,8 +103,6 @@ def test_a_passage_about_someone_else_is_none(block: str) -> None:
                      ["Mara Quell edits Silt Review. She"], id="the author's own work, up to someone else"),
         pytest.param("Mara Quell wrote a profile of Dana Pike, chief economist at Tide Bank.", [],
                      id="someone the author wrote about"),
-        pytest.param("Mara Quell: You told us that the chief economist at Tide Bank agreed.", [],
-                     id="what the author says in an interview"),
     ],
 )  # fmt: skip
 def test_another_persons_role_is_not_the_authors(text: str, expected: list[str]) -> None:

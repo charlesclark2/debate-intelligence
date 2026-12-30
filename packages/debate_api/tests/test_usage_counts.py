@@ -35,7 +35,6 @@ from .test_cut_job_routes import OpenCutting, as_answered
 
 DEBATER: Final = "debater.one"
 ZEPHYR: Final = "/search?q=zephyr&event=LD"
-ANOTHER_SITE: Final = "/search?q=granite+costs"
 SECTION: Final = (
     "How the site is used Sign-ins and searches, and cards opened, added to the cart, copied and downloaded."
 )
@@ -115,20 +114,26 @@ def set_up_the_authenticator(site: Site) -> Any:
     return world.post(page, {"code": world.good_authenticator_code}, csrf_token=token.group(1))
 
 
-def second_page_then(words_of_the_link: str) -> Callable[[Site], Any]:
-    """Follow a link found on the second page of results, or on a card opened from there."""
+def follow(link: str, *, after: Callable[[Site], str]) -> Callable[[Site], Any]:
+    """Follow the link of these words on the page that `after` gives, and count that request alone."""
 
     def act(site: Site) -> Any:
-        second = site.link(ZEPHYR, "Next results")
-        found = site.get(second).text
-        opened = re.search(r'<h3 class="result-tag"><a href="([^"]+)">', found)
-        assert opened is not None
-        on = second if words_of_the_link == "First page" else opened.group(1).replace("&amp;", "&")
-        link = site.link(on, words_of_the_link)
-        site.store.__init__()  # type: ignore[misc] - only the last request is this test's
-        return site.get(link)
+        address = site.link(after(site), link)
+        site.store.by_day.clear()
+        site.store.calls.clear()
+        return site.get(address)
 
     return act
+
+
+def second_page(site: Site) -> str:
+    return site.link(ZEPHYR, "Next results")
+
+
+def a_card_of_the_first_page(site: Site) -> str:
+    opened = re.search(r'<h3 class="result-tag"><a href="([^"]+)">', site.get(ZEPHYR).text)
+    assert opened is not None
+    return opened.group(1).replace("&amp;", "&")
 
 
 def card(name: str, end: str = "") -> Callable[[Site], Any]:
@@ -158,8 +163,8 @@ WHAT_COUNTS: Final[dict[str, tuple[Callable[[Site], Any], int, dict[str, int], i
         {"searches": 2},
         4,
     ),
-    "First page": (second_page_then("First page"), 200, {}, 0),
-    "Back to results": (second_page_then("Back to results"), 200, {}, 0),
+    "First page": (follow("First page", after=second_page), 200, {}, 0),
+    "Back to results": (follow("Back to results", after=a_card_of_the_first_page), 200, {}, 0),
     "a page the browser fetched ahead": (
         lambda site: site.get(ZEPHYR, **{"Sec-Purpose": "prefetch;prerender"}),
         200,

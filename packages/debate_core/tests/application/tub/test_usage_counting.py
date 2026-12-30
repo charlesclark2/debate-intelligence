@@ -178,7 +178,10 @@ def test_counts_that_hang_do_not_pile_up(world: World, caplog: pytest.LogCapture
     for _ in range(50):
         world.counting.count(a_session(), UsageCount.SEARCHES)
 
-    assert time.monotonic() - started < PAGE_WAIT, "with no thread free nothing is waited for"
+    # A busy machine has taken 0.6 s for the 50, so the limit is far above that and half of 50 waits.
+    assert time.monotonic() - started < 50 * PAGE_WAIT / 2, "with no thread free nothing is waited for"
+    refused = "a usage count was not written: earlier ones are not over yet"
+    assert [record.getMessage() for record in caplog.records] == [refused] * 50
     assert len(world.counting._threads._threads) == MOST_AT_ONCE  # pyright: ignore[reportPrivateUsage]
     world.store.go_on.set()
     world.counting._threads.shutdown(wait=True)  # pyright: ignore[reportPrivateUsage]

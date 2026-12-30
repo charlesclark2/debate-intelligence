@@ -374,7 +374,8 @@ async def test_a_name_in_an_answer_drops_that_summary_and_is_never_sent_back(
     assert again.calls == []
 
 
-@pytest.mark.parametrize("name", SCANNED_AS.values(), ids=SCANNED_AS)
+# In small letters where the scan reads any case, so the check on capitals does not refuse it first.
+@pytest.mark.parametrize("name", [SCHOOL.lower(), CODE, TOURNAMENT.lower()], ids=SCANNED_AS)
 async def test_a_saved_summary_that_names_someone_today_is_dropped_and_its_words_deleted(
     world: SyntheticRun, prompts: PromptRegistry, name: str
 ) -> None:
@@ -438,7 +439,10 @@ async def test_at_the_cap_or_a_model_error_the_report_is_made_with_the_summaries
     assert result.summaries is not None and result.written
     assert result.summaries.counts.stopped_by is stopped
     assert printed(result) == [COSTS]
-    # The next run asks only for the one that is missing.
+    # With the stage off the missing one is not asked for; the next live run asks only for it.
+    off = ScriptedModelRouter(model_id=MODEL)
+    assert printed(await run(world, stage_over(world, prompts, off))) == [COSTS]
+    assert off.calls == []
     router = ScriptedModelRouter([said(SPENDING)], model_id=MODEL)
     assert printed(await run(world, stage_over(world, prompts, router), SummaryMode.LIVE)) == [
         SPENDING,

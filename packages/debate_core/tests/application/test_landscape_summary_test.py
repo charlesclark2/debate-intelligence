@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -163,9 +164,7 @@ async def test_a_stopped_recording_goes_on_with_the_first_draw_and_passes_over_a
 
     # The next report counts teams differently, which would have drawn in another order.
     for event, held in rehearsal.reports.positions.items():
-        rehearsal.reports.positions[event] = [
-            position(event, one.kind, 5 - int(one.position_id[-1])) for one in held
-        ]
+        rehearsal.reports.positions[event] = [replace(one, teams=9 - one.teams) for one in held]
     second, router = rehearsal.test([GOOD] * (TEST_SIZE - 6))
     recorded = await second.record([*CASELISTS])
 

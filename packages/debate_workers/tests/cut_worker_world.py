@@ -286,6 +286,9 @@ class SearchProviders:
 
     requests: list[httpx.Request] = field(default_factory=list[httpx.Request])
     status: int = 200
+    crossref_seconds: float = 0.0
+    """How long each of Crossref's answers takes, and how many of its first ones are a 429."""
+    crossref_refusals: int = 0
     only_page: str | None = None
     """The one page OpenAlex finds; None for all of them."""
 
@@ -303,6 +306,10 @@ class SearchProviders:
                     assert len(works["results"]) == 1
                 return httpx.Response(200, json=works)
             case "api.crossref.org":
+                await asyncio.sleep(self.crossref_seconds)
+                if self.crossref_refusals > 0:
+                    self.crossref_refusals -= 1
+                    return httpx.Response(429, headers={"Retry-After": "2"})
                 empty: dict[str, Any] = {
                     "status": "ok",
                     "message-type": "work-list",

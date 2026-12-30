@@ -21,6 +21,8 @@ from debate_core.application.skipped_queries import (
     RATE_LIMIT_HOLD_REASON,
     SkippedProvider,
     SkipReason,
+    calls_by_kind,
+    second_try_note,
     skipped_queries,
 )
 from debate_core.domain.discovery import ProviderOutcome, ProviderQuery, ProviderResponse, ProviderStatus
@@ -133,3 +135,33 @@ def test_providers_are_named_in_the_order_the_search_first_asked_each() -> None:
         ),
         SkippedProvider(provider="crossref", queries=2, skipped=((SkipReason.RATE_LIMITED, 1),)),
     )
+
+
+def test_the_calls_by_kind_name_each_source_with_its_counts_and_no_query_or_error_text() -> None:
+    """What the cut worker logs of a search (v1-e43-t12). A query answered on its second try is told from
+    one answered on its first, by the note its answer carries."""
+    refusal = ProviderRateLimited("crossref", "HTTP 429 (no other request open)", retry_after_seconds=2.0)
+    second_try = ProviderStatus(
+        provider="crossref",
+        query=QUERIES[2],
+        outcome=ProviderOutcome.OK,
+        elapsed_ms=1.0,
+        response=ProviderResponse(provider="crossref", elapsed_ms=1.0, notes=(second_try_note(refusal),)),
+    )
+    statuses = [
+        answered("openalex", 0),
+        answered("crossref", 0),
+        answered("openalex", 1),
+        second_try,
+        answered_429("crossref", 3),
+        answered(
+            "crossref", 1, error=f"crossref: {NOT_ASKED_REASON}: the public pool allows 1 query a second"
+        ),
+        failed("govinfo", 0, ProviderOutcome.NOT_CONFIGURED, ProviderUnavailable("govinfo", "no key")),
+    ]
+
+    assert calls_by_kind(statuses) == (
+        "openalex 2 answered; crossref 1 answered, 1 answered on a second try, 1 rate_limited, 1 not_asked; "
+        "govinfo 1 not_configured"
+    )
+    assert calls_by_kind(()) == "none"

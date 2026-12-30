@@ -30,6 +30,7 @@ from debate_core.testing.contracts.cut_job_store import ROOMY_CAPS, a_cut_job
 
 from ..test_cut_job_routes import TOPICS, OpenCutting
 from ..test_cut_page import card_of, finished
+from ..test_feature_requests import take_requests_in
 from ..test_landscape_pages_split_positions import BUNDLE, POSITION, many_schools
 from ..test_landscape_pages_split_positions import Position as MadeUpPosition
 from ..test_usage_counts import count_use_of
@@ -226,6 +227,7 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
     counts = count_use_of(world)
     counts.signed_in("subject-9", "w" * 60, world.clock().date())
     counts.count_month(world.clock().date(), UsageCount.SEARCHES, 12_345)
+    requests = take_requests_in(world)
     cutting = OpenCutting(world)
     pilot = Pilot(world, chromium, VIEWPORTS[viewport])
     pilot.sign_in_as_student("debater.one", "card-cutting")
@@ -287,6 +289,11 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         fields_have_room(3)
         look("/coach", 403)
         look("/landscape/none26", 404)
+        look("/feature-request")
+        page.get_by_label("What would you like this site to do?").fill("w" * 300 + "\nand a second line")
+        page.get_by_role("button", name="Send to your coach").click()
+        page.wait_for_url(pilot.origin + "/feature-request/sent")
+        pilot.check_page()
 
         pilot.context.clear_cookies()
         pilot.sign_in_as_student("coach.one", "coach")
@@ -299,6 +306,14 @@ def test_the_cut_account_and_sign_in_pages_fit_the_screen_with_room_around_their
         assert cutting.jobs.create(named, caps=ROOMY_CAPS) == CutCreation()
         look("/coach/cuts")
         assert page.locator(".debaters tbody tr").count() == 2
+        look("/coach/requests")
+        page.get_by_role("button", name="Mark as done").click()
+        expect(page.get_by_text("Done", exact=True)).to_be_visible()
+        pilot.check_page()
+        page.once("dialog", lambda asked: asked.accept())
+        page.get_by_role("button", name="Delete").click()
+        expect(page.get_by_text("No requests yet.")).to_be_visible()
+        assert requests.kept == {}
         # From the landing page to a page and back up, by keyboard alone (v1-e42-t28, t29 and t30).
         look("/coach")
         for path in ("/coach/spending", "/coach", "/coach/usage", "/coach"):

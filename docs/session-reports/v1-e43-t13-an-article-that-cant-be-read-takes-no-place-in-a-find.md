@@ -115,9 +115,15 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, partial. The code and the report were read against the spec, and ac1 to ac5 are met: only an article that was read takes a place, the three limits hold, two cuts at once try the same articles, and the stored search, `daily`, a plain `search` and the web's cut get what they got. Joined with dev at 4dae05f and with v1-e09-t52, the PM ran the fast tests of the core's application layer, the workers, the command line without its bucket tests, and the evals: 12,730 passed, and the two that failed fail in the PM's container without this change too. The affected set did not finish on the Mac, so the pull request's CI must cover the rest of the suite, the slow tests, `tests/smoke` and the bucket tests, and be green before the merge.
+
+The PM planted 15 faults, and the tests chosen for them caught 14. The one they missed is a gap in the tests, not in the code: nothing there fails if `search --auto-cut` reads 20 articles whatever `--max-results` says. v1-e43-t02's first part adds that test, because it counts the same entries.
+
+The choices under "Decisions and assumptions" are accepted: the extra results in a field of their own, the Article matched only when the walk reaches it, and the three new stop reasons. That OpenAlex gives at most 20 works to a find stays as it is.
+
+It merges with `--partial`. ac6 is left: the coach runs the same sentence again after the build is installed, and only the counts are recorded.

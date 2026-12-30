@@ -588,10 +588,11 @@ stacked over a line, and for nothing else (`v1-e09-t77`): its `Not checked` row 
 **The commands that cut several cards show the same warnings** (`v1-e09-t57`): `search --auto-cut`,
 `daily --auto-cut` and `find`. The table's row for such a card says `see below` under `Check`, and under the
 table each one is named by its rank and title, with its `Long cut`, `Underlining` (every word underlined),
-`Credentials` (an author no page states a credential for) and `Left out` or `Not checked` lines in `cut`'s own
+`Credentials` (an author no page states a credential for, or a role two years old or more) and `Left out` or `Not checked` lines in `cut`'s own
 words. An UNVERIFIED card shows its warnings too, and a card with none adds nothing. In `--json` and the saved
 report the card's entry carries the keys `cut --json` has: `card_words`, `characters_joined`,
-`every_word_underlined`, `authors_without_credentials` and `passage_check`. They hold counts and names, never
+`every_word_underlined`, `authors_without_credentials`, `credentials_as_of`, `credentials_undated` and
+`passage_check`. They hold counts and names, never
 the article's words, and a key is absent when there is nothing to say, as all of them are in a report an older
 build wrote. No warning changes a status, an exit code, the ranking, the .docx or its manifest.
 
@@ -624,6 +625,14 @@ to one as HTML. That is at most 3 pages and 15 seconds a cut, each asked for onc
 address rules, and kept in `<data dir>/cite-pages/`. A page that fails or is refused never fails the cut. `cut`
 never searches for a name. When no page it read states a credential, the table's Credentials row names the
 author, and `--json` lists them in `authors_without_credentials`. The cite and the .docx say nothing about it.
+When the article shows only the start of an author's bio, ending in "Read more", `cut` reads the author's own page
+too, under the same limits (`v1-e09-t52`).
+**An old role has its year** (`v1-e09-t52`). When the role an article states is two years old or more on the day
+`cut` read the article, the cite says so: "Mara Quell, senior fellow at the Harbor Institute (as of 2018)". The
+year is the article's, or a later one that the bio itself gives. A role read on the author's own page, and one
+the cite calls "former", have none. The table's Credentials row asks you to check the role, and says why when
+nobody can tell its year. `--json` has `credentials_as_of` (each author and year) and `credentials_undated`
+(names). The year is in the .docx and on the web card, and never in the stored credential.
 Progress is one line per stage on stderr: `fetch`, `extract`, `select`, `verify`, `export`, as event
 objects under `--json`. A person then sees a table of the card id, status, file, source, snapshot,
 model calls and the manifest's SHA-256. `--json` prints one envelope: the card id and status, the file,

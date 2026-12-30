@@ -185,9 +185,24 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, partial at 8627ff5. Only ac5 is open: the coach's look on dev after its next tub deploy. The PM read
+the change against the seven rulings, A to G, and the seven approved wordings, and all are met. Joined with today's dev
+(80a6e91, no clash), 5,455 tests of the tub, the landscape, the domain, the documents and the specs pass. So do 92 of the
+API's 95 slow tests, which include the ones this task's own run did not reach. The other three are one search page test
+at three screen sizes, which also fails on dev in the PM's container and is left to CI. ruff, pyright on the changed files,
+the import contracts and the spec validation are clean. The coach looked at the four sample pages and says they look right.
+
+The PM planted 14 faults, and the tests catch 12. The other two leave a second guard standing, so no page shows anything
+wrong: without the shape check, a topic is still only looked up among the topics found; and a removed report that stays in
+memory is still never served, because its files must match the newest listing.
+
+Rulings on the deviations:
+1. **The two stylesheet rules:** fine. They mend a fault this task's own line would have caused.
+2. **A past season's report whose topic can't be read stays under Current topics by its caselist's name:** fine.
+3. **The weekly size check doesn't count the longer links of earlier addresses:** fine, because the pages are far below
+   the limit.

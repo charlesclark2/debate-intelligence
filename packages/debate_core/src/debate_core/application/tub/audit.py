@@ -76,6 +76,15 @@ No record has a field the sentence, the link, a title or a word of the card coul
 Each is written before the page goes out, and one that cannot be written stops the page. None can be built for
 anyone but a coach.
 
+## Debaters' feature requests (`v1-e42-t31`)
+
+* `feature-requests-viewed`: a coach opened the list. It holds the coach's subject, and nothing of the list.
+* `feature-request-marked-done` and `feature-request-deleted`: a coach did that to one, which is named by its
+  random id, and not whose it is or what it says.
+
+Each is written before the page goes out or anything is changed, and one that cannot be written stops that. None
+can be built for anyone but a coach. A debater's sending is not recorded.
+
 `docs/data/tub-audit-record.schema.json` is this shape as a JSON Schema; a test holds the two
 together.
 """
@@ -100,6 +109,7 @@ __all__ = [
     "CARD_REFERENCE_PATTERN",
     "CUT_JOB_ID_PATTERN",
     "CUT_OUTCOME_PATTERN",
+    "FEATURE_REQUEST_ID_PATTERN",
     "MAX_DOWNLOAD_CARDS",
     "AuditAction",
     "AuditRecord",
@@ -120,6 +130,9 @@ CUT_JOB_ID_PATTERN: Final = "^[0-9a-f]{32}$"
 
 CUT_OUTCOME_PATTERN: Final = "^[A-Z][A-Z_]{1,39}$"
 """How a cut ended: `DONE` for a card, also one with a gap in its cite, or the failure's code."""
+
+FEATURE_REQUEST_ID_PATTERN: Final = "^[0-9a-f]{32}$"
+"""A feature request's random id (`v1-e42-t31`), without the moment it was sent."""
 
 ACCOUNT_SUBJECT_PATTERN: Final = "^[0-9A-Za-z-]{1,128}$"
 """A pool subject: the opaque id Cognito gives an account."""
@@ -174,6 +187,9 @@ class AuditAction(StrEnum):
     USAGE_COUNTS_VIEWED = "usage-counts-viewed"
     STUDENT_CUTTING_STOPPED = "student-cutting-stopped"
     STUDENT_CUTTING_GIVEN_BACK = "student-cutting-given-back"
+    FEATURE_REQUESTS_VIEWED = "feature-requests-viewed"
+    FEATURE_REQUEST_MARKED_DONE = "feature-request-marked-done"
+    FEATURE_REQUEST_DELETED = "feature-request-deleted"
 
 
 _ONE_CARD: Final = frozenset({AuditAction.CARD_VIEWED, AuditAction.CARD_COPIED})
@@ -195,9 +211,13 @@ _COACHS_VIEWS: Final = frozenset(
     }
 )
 _STOPS: Final = frozenset({AuditAction.STUDENT_CUTTING_STOPPED, AuditAction.STUDENT_CUTTING_GIVEN_BACK})
+_ONE_REQUEST: Final = frozenset(
+    {AuditAction.FEATURE_REQUEST_MARKED_DONE, AuditAction.FEATURE_REQUEST_DELETED}
+)
 _JOB_ID: Final = re.compile(CUT_JOB_ID_PATTERN)
 _OUTCOME: Final = re.compile(CUT_OUTCOME_PATTERN)
 _SUBJECT: Final = re.compile(ACCOUNT_SUBJECT_PATTERN)
+_REQUEST_ID: Final = re.compile(FEATURE_REQUEST_ID_PATTERN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,6 +254,8 @@ class AuditRecord:
     """Whether a finished cut's cost could not be known: said outright, so it is never read as 0."""
     cut_past_limit: bool = False
     """Whether a coach chose the cut past their own daily or hourly limit (`v1-e42-t18`)."""
+    feature_request: str | None = None
+    """The random id of the feature request a coach marked or deleted."""
 
     def __post_init__(self) -> None:
         if self.count is not None and self.count < 0:
@@ -251,6 +273,7 @@ class AuditRecord:
             raise ValueError("a searched record carries its result count, and no account")
         if self.action in _STOPS:
             self._check_stop()
+        self._check_feature_request()
         self._check_landscape_fields()
         self._check_cut_fields()
 
@@ -263,6 +286,18 @@ class AuditRecord:
             raise ValueError("a stop names the student's account by its opaque id")
         if self.count is not None:
             raise ValueError("a stop counts nothing")
+
+    def _check_feature_request(self) -> None:
+        if (self.feature_request is not None) is not (self.action in _ONE_REQUEST):
+            raise ValueError("a change of one feature request names it, and no other record does")
+        if self.action not in _ONE_REQUEST | {AuditAction.FEATURE_REQUESTS_VIEWED}:
+            return
+        if self.actor_role is not Role.COACH or self.actor_subject is None:
+            raise ValueError(f"a {self.action.value} record names the coach")
+        if self.feature_request is not None and _REQUEST_ID.fullmatch(self.feature_request) is None:
+            raise ValueError("a feature request is named by its random id")
+        if self.count is not None or self.account_subject is not None:
+            raise ValueError("a feature request's record holds no count and no other account")
 
     def _check_cut_fields(self) -> None:
         if self.cut_past_limit and (
@@ -354,4 +389,6 @@ class AuditRecord:
             fields["cut_cost_unknown"] = True
         if self.cut_past_limit:
             fields["cut_past_limit"] = True
+        if self.feature_request is not None:
+            fields["feature_request"] = self.feature_request
         return json.dumps(fields, sort_keys=True, separators=(",", ":"))

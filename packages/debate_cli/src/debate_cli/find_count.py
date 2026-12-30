@@ -106,7 +106,7 @@ class FindCount:
 @contextmanager
 def counting(cli: CliContext, command: FindCommand) -> Generator[FindCount]:
     """Count what runs in the block as one find, and save its line however the find ends."""
-    with measuring(FindMeter(cli.services.find_seconds())) as meter:
+    with measuring(FindMeter()) as meter:
         count = FindCount(cli, command, meter)
         try:
             yield count

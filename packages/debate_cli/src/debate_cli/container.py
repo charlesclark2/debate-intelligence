@@ -148,7 +148,6 @@ from __future__ import annotations
 import functools
 import os
 import sys
-import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -2162,10 +2161,6 @@ class ServiceContainer:
         )
         export = ExportService(articles=articles, clock=clock, render_docx=render_cards_docx)
         return CardCutting(cards=cards, export=export, profiles=profiles, connection=doi_client)
-
-    def find_seconds(self) -> Callable[[], float]:
-        """The clock a find's parts are timed on (v1-e43-t02). A test puts its own under `"find_seconds"`."""
-        return self.singleton("find_seconds", lambda: time.monotonic)
 
     def batch_cutting(self) -> BatchCutting:
         """What `search --auto-cut` runs after the search (`v1-e08-t06`): :class:`BatchCutService` over

@@ -1337,6 +1337,7 @@ def stages_of(caplog: pytest.LogCaptureFixture) -> dict[str, Any]:
 
 
 TEN_REFUSED: Final = {f"wall-{number}": Refused() for number in range(12)}
+NOTHING: Final = (0, 0, dict[str, int]())
 FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
 
 
@@ -1344,14 +1345,14 @@ FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
     ("stage", "ended", "outcome", "counts"),
     [
         (Stage(kept=1), "COMPLETE", "DONE", (1, 1, {"card_verified": 1})),
-        (Stage({}), "NOTHING_FOUND", "NO_ARTICLE_FOUND", (0, 0, {})),
+        (Stage({}), "NOTHING_FOUND", "NO_ARTICLE_FOUND", NOTHING),
         (
             Stage({}, search_status=SearchStatus.FAILED),
             "SEARCH_FAILED",
             "SEARCH_UNAVAILABLE",
-            (0, 0, {}),
+            NOTHING,
         ),
-        (Stage(off_after=0), "NOT_STARTED", "CUTTING_OFF", (0, 0, {})),
+        (Stage(off_after=0), "NOT_STARTED", "CUTTING_OFF", NOTHING),
         (Stage(search_error=ValueError("x")), "UNEXPECTED_ERROR", "INTERNAL_ERROR", None),
         (
             Stage(TEN_REFUSED),

@@ -181,7 +181,7 @@ rather than writing an integer.
 | 4 | `CARD_UNVERIFIED` | `cut` made a card and the evidence verifier did not pass it: the card was saved and written `UNVERIFIED`, with its banner, and each reason was printed. Never `0`, and not `1`, so a script can tell a card that needs a person's look from a cut that could not run (`v1-e06-t06`). |
 | 6 | `SEARCH_PARTIAL` | `search` returned what it found while at least one provider it asked did not answer in full: it failed, timed out, was rate-limited, had its breaker open, was not configured or answered only partly. The footer names each one. A partial search with no rows is a `6` too (`v1-e08-t05`). A provider the profile enables without its key, which `search` did not name with `--providers`, is named but not counted (`v1-e07-t15`). `daily` exits `6` the same way, with its digest written (`v1-e08-t07`). |
 | 7 | `NO_RESULTS` | `search` asked every provider, every one answered in full, and nothing matched. |
-| 8 | `AUTO_CUT_SHORT` | `search --auto-cut N` (or `daily --auto-cut N`, or `find --cards N`) made fewer than N VERIFIED cards: every result was tried, and the rest were inaccessible, not verified or could not be cut. What was cut is written (`v1-e08-t06`). |
+| 8 | `AUTO_CUT_SHORT` | `search --auto-cut N` (or `daily --auto-cut N`, or `find --cards N`) made fewer than N VERIFIED cards: every result was tried, and the rest were inaccessible, not verified or could not be cut, or a limit on the articles read, the results tried or the time ended it (`v1-e43-t13`). What was cut is written (`v1-e08-t06`). |
 | 9 | `BUDGET_EXCEEDED` | `search --auto-cut N` (or `daily --auto-cut N`, or `find`) stopped short of N VERIFIED cards because the budget guard refused a model call (`--max-cost`, a daily or monthly limit, or a model with no price while a limit is set). The cards already cut are written. |
 | 70 | `INTERNAL_ERROR` | A bug: an exception the CLI does not model. It is reported by its class, never its message (below). 70 is `EX_SOFTWARE` from `sysexits.h`. |
 
@@ -588,10 +588,11 @@ stacked over a line, and for nothing else (`v1-e09-t77`): its `Not checked` row 
 **The commands that cut several cards show the same warnings** (`v1-e09-t57`): `search --auto-cut`,
 `daily --auto-cut` and `find`. The table's row for such a card says `see below` under `Check`, and under the
 table each one is named by its rank and title, with its `Long cut`, `Underlining` (every word underlined),
-`Credentials` (an author no page states a credential for) and `Left out` or `Not checked` lines in `cut`'s own
+`Credentials` (an author no page states a credential for, or a role two years old or more) and `Left out` or `Not checked` lines in `cut`'s own
 words. An UNVERIFIED card shows its warnings too, and a card with none adds nothing. In `--json` and the saved
 report the card's entry carries the keys `cut --json` has: `card_words`, `characters_joined`,
-`every_word_underlined`, `authors_without_credentials` and `passage_check`. They hold counts and names, never
+`every_word_underlined`, `authors_without_credentials`, `credentials_as_of`, `credentials_undated` and
+`passage_check`. They hold counts and names, never
 the article's words, and a key is absent when there is nothing to say, as all of them are in a report an older
 build wrote. No warning changes a status, an exit code, the ranking, the .docx or its manifest.
 
@@ -624,6 +625,14 @@ to one as HTML. That is at most 3 pages and 15 seconds a cut, each asked for onc
 address rules, and kept in `<data dir>/cite-pages/`. A page that fails or is refused never fails the cut. `cut`
 never searches for a name. When no page it read states a credential, the table's Credentials row names the
 author, and `--json` lists them in `authors_without_credentials`. The cite and the .docx say nothing about it.
+When the article shows only the start of an author's bio, ending in "Read more", `cut` reads the author's own page
+too, under the same limits (`v1-e09-t52`).
+**An old role has its year** (`v1-e09-t52`). When the role an article states is two years old or more on the day
+`cut` read the article, the cite says so: "Mara Quell, senior fellow at the Harbor Institute (as of 2018)". The
+year is the article's, or a later one that the bio itself gives. A role read on the author's own page, and one
+the cite calls "former", have none. The table's Credentials row asks you to check the role, and says why when
+nobody can tell its year. `--json` has `credentials_as_of` (each author and year) and `credentials_undated`
+(names). The year is in the .docx and on the web card, and never in the stored credential.
 Progress is one line per stage on stderr: `fetch`, `extract`, `select`, `verify`, `export`, as event
 objects under `--json`. A person then sees a table of the card id, status, file, source, snapshot,
 model calls and the manifest's SHA-256. `--json` prints one envelope: the card id and status, the file,
@@ -926,7 +935,13 @@ every card is cut for the sentence itself: the research need is the sentence, wi
 bundle's block heading is the sentence. The inferred argument and need change nothing cut until
 `v1-e09-t17` wires cutting by argument type. The report and the JSON's `data` carry `claim`: the
 sentence, the queries, the argument and need, `fell_open`, the warning and the prompt. An unknown
-`--topic` exits `2` before the model is asked. The coach's account is
+`--topic` exits `2` before the model is asked.
+
+**An article that can't be read takes no place** (`v1-e43-t13`). `find` and `search --auto-cut` go on in rank
+order, past the results the search keeps and stores, until `--max-results` articles were read (20 for `find`).
+They try at most twice as many, and past the first `--max-results` start none after 10 minutes. The report's
+`articles` has the counts. `ReadingLimits` in `batch_cut_service.py` says which article takes a place; `daily
+--auto-cut` and the web's cut give none, and try what they are given. The coach's account is
 [`docs/guides/find-the-card.md`](../../docs/guides/find-the-card.md).
 
 ```console

@@ -31,6 +31,11 @@ alone is given as just that. Small words and endings aside
 (:func:`~debate_core.retrieval.author_notes.unstated_words`). After the one repair, an author's quals that
 still break a rule are left out, and the rest of the answer is used.
 
+**A past role is written as one** (`v1-e09-t52`): a role the page's sentences give as past ("was a
+researcher at ...") is marked "former" by code, unless the author's own linked page states it as present.
+When a page gives it as both and they cannot be told apart, the author has no quals. No text shown to the
+model changes for this.
+
 ## Provenance
 
 A field the answer changes is recorded with the source `model` (``CitationFieldSource.MODEL``), which
@@ -86,7 +91,12 @@ from debate_core.retrieval.author_notes import (
     unstated_words,
 )
 from debate_core.retrieval.citation_harvest import CitationCandidates, parse_stated_date
-from debate_core.retrieval.cite_regions import LINE_BREAK, CiteRegion, RegionKind
+from debate_core.retrieval.cite_regions import LINE_BREAK, CiteRegion, LinkedPage, RegionKind
+from debate_core.retrieval.credential_dates import (
+    Said,
+    names_only_past_roles,
+    roles_as_the_page_dates_them,
+)
 from debate_core.retrieval.person_names import same_person
 
 __all__ = [
@@ -105,6 +115,7 @@ __all__ = [
     "CiteOffer",
     "DateOffer",
     "NameInRegion",
+    "WrittenQuals",
     "apply_choice",
     "choice_problems",
     "cite_offer",
@@ -203,6 +214,21 @@ class CiteOffer:
 
 
 @dataclass(frozen=True, slots=True)
+class WrittenQuals:
+    """The quals a checked answer wrote for one author, and where it read them (`v1-e09-t52`)."""
+
+    author: str
+    quals: str
+    passages: tuple[str, ...]
+    """What the regions say about this author."""
+    read_on: LinkedPage | None = None
+    """The page beyond the source that states them; None for the source itself."""
+    names_only_past_roles: bool = False
+    the_shown_bio_differs: bool = False
+    """Whether only the source's hidden data states them, and the bio it shows gives another role."""
+
+
+@dataclass(frozen=True, slots=True)
 class ChoiceOutcome:
     """The cite after the choice, the fields it changed, and why it fell open, when it did."""
 
@@ -211,6 +237,7 @@ class ChoiceOutcome:
     warning: str | None = None
     code: str | None = None
     model: GeneratedArtifactMetadata | None = None
+    quals: tuple[WrittenQuals, ...] = ()
 
 
 _MODEL: Final = CitationFieldSource.MODEL
@@ -417,15 +444,89 @@ def _quals_problems(answer: CiteChoice, offer: CiteOffer) -> list[OutputProblem]
 
 def _said_of(name: str, regions: Sequence[int], names: Sequence[str], offer: CiteOffer) -> str:
     """What the cited `regions` say about the author `name`, one of the cite's `names`."""
-    said: list[str] = []
-    for region in (offer.regions[number - 1] for number in regions):
-        if region.about is not None:
-            said += [region.text] if same_person(region.about, name) else []
-            continue
-        lines = SourcePage(tuple(region.text.split(LINE_BREAK)))
-        closing = (region.text,) if region.kind is RegionKind.CLOSING else ()
-        said += [note.text for note in author_notes(lines, name, names, closing=closing)]
-    return "\n".join(said)
+    return "\n".join(text for number in regions for text in _of(offer.regions[number - 1], name, names))
+
+
+def _of(region: CiteRegion, name: str, names: Sequence[str]) -> list[str]:
+    """What `region` says about the author `name`, one of the cite's `names`."""
+    if region.about is not None:
+        return [region.text] if same_person(region.about, name) else []
+    lines = SourcePage(tuple(region.text.split(LINE_BREAK)))
+    closing = (region.text,) if region.kind is RegionKind.CLOSING else ()
+    return [note.text for note in author_notes(lines, name, names, closing=closing)]
+
+
+def _said_by_page(name: str, names: Sequence[str], offer: CiteOffer) -> tuple[Said, Said, Said]:
+    """What is said about the author `name` by the source, by the author's own page, and by the full text."""
+    pages: list[Said] = []
+    for page in (None, LinkedPage.AUTHORS_OWN, LinkedPage.FULL_TEXT):
+        of_the_page = [region for region in offer.regions if region.linked is page]
+        seen, unseen = (
+            "\n".join(
+                text for region in of_the_page if region.hidden is hidden for text in _of(region, name, names)
+            )
+            for hidden in (False, True)
+        )
+        pages.append(Said(seen, unseen))
+    source, own, full_text = pages
+    return source, own, full_text
+
+
+def _with_past_roles_marked(answer: CiteChoice, offer: CiteOffer, here: str | None) -> CiteChoice:
+    """`answer` with each role its page gives as past marked "former" (`v1-e09-t52`).
+
+    An author whose page gives the role as past and as present both has no quals."""
+    chosen = _chosen_authors(answer, offer) if answer.quals else None
+    if chosen is None:
+        return answer
+    names = chosen[0]
+    kept: list[AuthorQuals] = []
+    for quals in answer.quals:
+        source, own, full_text = _said_by_page(names[quals.author - 1], names, offer)
+        article = Said(f"{source.visible}\n{full_text.visible}", f"{source.hidden}\n{full_text.hidden}")
+        told = roles_as_the_page_dates_them(_one_line(quals.quals), article, own, here=here)
+        if told is not None:
+            kept.append(quals.model_copy(update={"quals": told}))
+    return answer.model_copy(update={"quals": tuple(kept)})
+
+
+def _written(answer: CiteChoice, offer: CiteOffer) -> tuple[WrittenQuals, ...]:
+    """Each author's quals in a checked `answer`, with the page they were read on.
+
+    The author's own page counts when it states all of them, though the source may too: what it says is as of
+    the day it was fetched."""
+    chosen = _chosen_authors(answer, offer) if answer.quals else None
+    if chosen is None:
+        return ()
+    names = chosen[0]
+    written: list[WrittenQuals] = []
+    for quals in answer.quals:
+        name, text = names[quals.author - 1], _one_line(quals.quals)
+        source, own, full_text = _said_by_page(name, names, offer)
+        read_on = next(
+            (
+                page
+                for page, said in (
+                    (LinkedPage.AUTHORS_OWN, own),
+                    (None, source),
+                    (LinkedPage.FULL_TEXT, full_text),
+                )
+                if not unstated_words(text, f"{said.visible}\n{said.hidden}")
+            ),
+            LinkedPage.AUTHORS_OWN if own.visible or own.hidden else None,
+        )
+        article = Said(f"{source.visible}\n{full_text.visible}", f"{source.hidden}\n{full_text.hidden}")
+        written.append(
+            WrittenQuals(
+                author=name,
+                quals=text,
+                passages=source.passages_with(text),
+                read_on=read_on,
+                names_only_past_roles=names_only_past_roles(text, article, own),
+                the_shown_bio_differs=source.is_only_hidden(text),
+            )
+        )
+    return tuple(written)
 
 
 def _without_refused_quals(answer: CiteChoice, offer: CiteOffer) -> CiteChoice:
@@ -650,8 +751,11 @@ class CiteChooser:
         except DomainError as unavailable:
             return _fell_open(citation, "the model could not be asked", unavailable)
         answer = _without_refused_quals(result.output, offer)
+        answer = _with_past_roles_marked(answer, offer, citation.publication.value)
         chosen, fields = apply_choice(citation, answer, offer, prompt_version=self._prompt_version)
-        return ChoiceOutcome(citation=chosen, fields=fields, model=result.metadata)
+        return ChoiceOutcome(
+            citation=chosen, fields=fields, model=result.metadata, quals=_written(answer, offer)
+        )
 
 
 def _fell_open(citation: Citation, reason: str, error: BaseException) -> ChoiceOutcome:

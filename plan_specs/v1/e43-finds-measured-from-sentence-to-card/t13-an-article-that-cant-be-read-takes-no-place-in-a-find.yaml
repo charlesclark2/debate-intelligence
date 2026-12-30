@@ -96,7 +96,7 @@ spec:
         After the build is installed, the coach runs the same sentence again. docs/data records
         the articles tried, read and not read, the cards and the cost, in counts (coach).
 status:
-  phase: Pending
+  phase: InProgress
 ---
 apiVersion: planspec.io/v1alpha1
 kind: Plan

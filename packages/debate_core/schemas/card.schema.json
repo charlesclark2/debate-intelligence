@@ -86,6 +86,15 @@
           "$ref": "#/$defs/CitationField_str_",
           "description": "Author qualification as stated on the source or in Crossref/ORCID; never inferred."
         },
+        "credentials_dated": {
+          "default": [],
+          "description": "The parts of `author_credentials` a cite may print a year with (`v1-e09-t52`), and what that year is. Left out of the stored record when there is none, as in every older cite.",
+          "items": {
+            "$ref": "#/$defs/DatedCredential"
+          },
+          "title": "Credentials Dated",
+          "type": "array"
+        },
         "title": {
           "$ref": "#/$defs/CitationField_str_",
           "description": "Article title."
@@ -292,6 +301,58 @@
       ],
       "title": "DatePrecision",
       "type": "string"
+    },
+    "DatedCredential": {
+      "additionalProperties": false,
+      "description": "A part of `author_credentials` that is as of a year, and not of the day it was read (`v1-e09-t52`).\n\nIt holds what that year is, never the words a cite prints for it: a credential keeps exactly what its\nsource states. It counts only while `author_credentials` still holds :attr:`credentials` word for word, so\nan edited credential is a person's own and has no year.",
+      "properties": {
+        "credentials": {
+          "description": "The part, word for word as `author_credentials` holds it.",
+          "minLength": 1,
+          "title": "Credentials",
+          "type": "string"
+        },
+        "author": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whose it is, first name first; None when it is about several authors.",
+          "title": "Author"
+        },
+        "bio_year": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 1000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The year the bio itself tells; None when it is the cite's publication date.",
+          "title": "Bio Year"
+        },
+        "undated": {
+          "default": false,
+          "description": "True when nobody can say what year it is as of: only the page's hidden data states it, and the bio the page shows says something else.",
+          "title": "Undated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "credentials"
+      ],
+      "title": "DatedCredential",
+      "type": "object"
     },
     "Effort": {
       "description": "How much thinking and output a Claude model spends on a call: its quality lever.\n\nSent as Converse's `outputConfig.effort`. The current Claude models take no temperature but their\ndefault and always think, so effort is the one knob that trades quality against tokens on them\n(v1-e05-t01-model-router-port, Follow-up work). Unset sends none, and the model's own default\napplies; that default differs by model, so a route that cares names a level.",

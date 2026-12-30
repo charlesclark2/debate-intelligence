@@ -25,6 +25,9 @@ never in the document or its manifest:
   warning.
 * **An author with no credentials** (`v1-e09-t42`, `authors_without_credentials`): no page read for the
   cite states one, so the note names the author, for a person to look up.
+* **An old credential** (`v1-e09-t52`, `credentials_as_of`): the author's role is as of a year two years back
+  or more, so the note names the year the cite prints, for a person to check whether it is current. A role
+  whose year nobody can tell is named with the reason (`credentials_undated`).
 * **Text the card leaves out** (`v1-e09-t44`, `passage_check`): the article's page shows text between the
   card's first and last words that the card lacks, or nobody could tell. The words quote the start of that
   text, so a person can find the place; the JSON has kinds and counts only.
@@ -40,7 +43,9 @@ from typing import Final
 
 from debate_cli.output import JsonValue
 from debate_core.application.card_types import CutResult, NeedShortfall
+from debate_core.application.citation_service import undated_or_old_credentials
 from debate_core.application.cite_choice import MAX_AUTHORS_WITH_QUALS
+from debate_core.application.credential_years import CredentialYear
 from debate_core.evidence.card_length import LONG_CARD_WORDS, words_read
 from debate_core.retrieval.passage_check import MAY_BE_ONLY_AN_ABSTRACT, MissingText, PassageCheck, TextKind
 
@@ -106,6 +111,8 @@ def card_notes(result: CutResult) -> tuple[CardNote, ...]:
         )
     if result.authors_without_credentials:
         notes.append(CardNote("Credentials", _no_credentials(result.authors_without_credentials)))
+    if dated := undated_or_old_credentials(result.card.citation):
+        notes.append(CardNote("Credentials", " ".join(map(_age_of_a_role, dated))))
     if check := _passage_warning(result):
         notes.append(_passage_note(check))
     if _may_be_only_an_abstract(result):
@@ -119,12 +126,17 @@ def card_note_fields(result: CutResult) -> dict[str, JsonValue]:
     unnamed = result.authors_without_credentials
     authors = result.authors_past_the_credentials_limit
     short = result.need_shortfall
+    dated = undated_or_old_credentials(result.card.citation)
+    as_of: list[JsonValue] = [{"author": old.author, "year": old.year} for old in dated if old.year]
+    undated: list[JsonValue] = [old.author for old in dated if old.year is None]
     return {
         **({"need_support": {"alignment": short.alignment.value}} if short else {}),
         **({"card_words": words} if words else {}),
         **({"characters_joined": joined} if joined else {}),
         **({"every_word_underlined": True} if result.every_word_underlined else {}),
         **({"authors_without_credentials": list(unnamed)} if unnamed else {}),
+        **({"credentials_as_of": as_of} if as_of else {}),
+        **({"credentials_undated": undated} if undated else {}),
         **({"credentials_limit": {"authors": authors, "first": MAX_AUTHORS_WITH_QUALS}} if authors else {}),
         **({"passage_check": _counts(check)} if (check := _passage_warning(result)) else {}),
         **({"may_be_only_an_abstract": True} if _may_be_only_an_abstract(result) else {}),
@@ -196,6 +208,21 @@ def _no_credentials(authors: Sequence[str]) -> str:
         f"none were found for {named}: no page read for this cite states one. Look them up before you read "
         "the card."
     )
+
+
+def _age_of_a_role(dated: CredentialYear) -> str:
+    """That one author's role is as of an old year, or why nobody can say what year it is as of."""
+    several = dated.author is None
+    whose = "The authors' roles" if dated.author is None else f"{on_one_line(dated.author)}'s role"
+    check = f"Check whether {'they are' if several else 'it is'} current."
+    if dated.year is not None:
+        return f"{whose} {'are' if several else 'is'} as of {dated.year}. {check}"
+    why = (
+        "the article's page shows a different bio"
+        if dated.the_shown_bio_differs
+        else "the article gives no date"
+    )
+    return f"{whose} {'have' if several else 'has'} no year, because {why}. {check}"
 
 
 def _may_be_only_an_abstract(result: CutResult) -> bool:

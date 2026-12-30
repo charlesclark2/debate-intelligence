@@ -562,6 +562,19 @@ async def test_auto_cut_candidates_take_each_groups_first_then_each_ones_second(
     assert {c.known_access for c in candidates} == {AccessStatus.UNKNOWN}
 
 
+async def test_a_digest_and_its_auto_cut_have_nothing_past_the_presets_max_results(world: World) -> None:
+    """v1-e43-t13 hands `find` the results past a search's cap. A digest has what it had."""
+    preset = PRESET.model_copy(update={"max_results": 1})
+
+    digest = await world.service().run(DigestRequest(preset, SEPTEMBER_17, ONE_DAY), world.write)
+
+    assert [len(outcome.further_ranked) for outcome in digest.outcomes] == [1, 1]
+    assert [len(group.items) for group in digest.groups] == [1, 1]
+    assert [candidate.title for candidate in digest_batch_candidates(digest)] == [
+        outcome.ranked_candidates[0].candidate.title for outcome in digest.outcomes
+    ]
+
+
 async def test_an_empty_digest_has_no_auto_cut_candidates(world: World) -> None:
     world.provider.records = {}
 

@@ -16,6 +16,16 @@ from typing import Any
 
 import pytest
 
+from debate_core.application.article_fetch import FetchReport
+from debate_core.application.batch_cut_service import (
+    BatchCutRequest,
+    BatchCutService,
+    BatchNeed,
+    ReadingLimits,
+    batch_candidates,
+    further_candidates,
+)
+from debate_core.application.card_types import CutRequest, CutResult
 from debate_core.application.federated_dedupe import DedupeStage, merge_candidates
 from debate_core.application.federated_ranking import (
     FEDERATED_RANKING_CONFIG_PATH,
@@ -241,6 +251,89 @@ def test_the_service_stores_the_matched_results_and_returns_the_ranking_and_arti
     assert [result.article_id for result in outcome.results] == [
         article.article_id for article in outcome.articles
     ]
+
+
+def test_a_search_keeps_max_results_and_a_find_matches_the_next_ones_when_it_reaches_them() -> None:
+    """v1-e43-t13: the results past the cap are neither stored nor shown. One the walk reaches is matched as
+    a kept one is: a refusal recorded earlier is found, and a new Article has the provider's DOI."""
+    articles, searches, clock = InMemoryArticleRepository(), InMemorySearchRepository(), FixedClock(NOW)
+    other = STORY.model_copy(
+        update={
+            "provider": "google_news_rss",
+            "url": "https://news.example.org/other",
+            "title": "Another midterm story",
+        }
+    )
+    matching = ArticleMatchingStage(articles, clock=clock, ids=SequentialIdGenerator("ART"))
+    service = FederatedSearchService(
+        _Providers(
+            *(
+                FakeSearchProvider(name, default_results=[found])
+                for name, found in (("rss", STORY), ("google_news_rss", other), ("openalex", PAPER))
+            )
+        ),
+        searches,
+        clock=clock,
+        ids=SequentialIdGenerator("SRCH"),
+        normalize=DedupeStage(),
+        rank=StagesInOrder(FederatedRankStage(CONFIG, clock=clock), matching),
+    )
+
+    outcome = run(service.search(SearchRequest(query="midterm", filters=SearchFilters(max_results=1))))
+
+    [kept], further = outcome.ranked_candidates, outcome.further_ranked
+    assert [kept.rank, *(ranked.rank for ranked in further)] == [1, 2, 3]
+    assert [candidate.rank for candidate in batch_candidates(outcome)] == [1]
+    assert run(searches.list_results(outcome.search.search_id)) == outcome.results
+    assert (len(outcome.results), len(outcome.articles)) == (1, 1)
+    for ranked in further:
+        assert run(articles.find_by_canonical_url(ranked.candidate.canonical_url or "")) is None
+
+    refused, new = further
+    run(
+        articles.save(
+            Article(
+                article_id="0KNWN000000000000000000001",
+                canonical_url=refused.candidate.canonical_url or "",
+                title="Refused earlier",
+                access_status=AccessStatus.PAYWALLED,
+                created_at=NOW,
+                updated_at=NOW,
+            )
+        )
+    )
+    asked: list[str] = []
+
+    class NoPage:
+        async def retrieve(self, url: str) -> FetchReport:
+            asked.append(url)
+            return FetchReport.model_construct(
+                access_status=AccessStatus.BLOCKED, reason="refused", fetched=True, snapshot=None
+            )
+
+        async def cut_card(self, request: CutRequest) -> CutResult:
+            raise AssertionError("no page was read")
+
+    report = run(
+        BatchCutService(fetching=NoPage(), cutting=NoPage()).cut(
+            BatchCutRequest(
+                candidates=further_candidates(outcome, matching),
+                wanted=1,
+                need=BatchNeed(argument=None, need="a sentence", heading="a sentence"),
+                owner_id="0ST0DENT000000000000000001",
+                limits=ReadingLimits(articles_read=1, short_text_characters=2500),
+            )
+        )
+    )
+
+    assert [(entry.rank, entry.access_status, entry.fetched) for entry in report.entries] == [
+        (2, AccessStatus.PAYWALLED, False),
+        (3, AccessStatus.BLOCKED, True),
+    ]
+    assert asked == [new.candidate.url]
+    registered = run(articles.find_by_canonical_url(new.candidate.canonical_url or ""))
+    assert registered is not None
+    assert (registered.title, registered.identifiers) == (new.candidate.title, new.candidate.identifiers)
 
 
 @pytest.mark.parametrize(

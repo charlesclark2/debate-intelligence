@@ -99,7 +99,8 @@ def test_the_container_wires_these_integrations() -> None:
     # builds Bedrock's factory too, in place of `bedrock`, so `bedrock` is no longer imported directly.
     # `cut_jobs` is inside the coach's cutting factories and under TYPE_CHECKING (v1-e42-t09), with
     # `cut_jobs.tub_activity` in the one of an account's removal (v1-e42-t30), and
-    # `cost_explorer` inside the factory of `usage --month --aws`'s bill (v1-e05-t27).
+    # `cost_explorer` inside the factory of `usage --month --aws`'s bill (v1-e05-t27), and
+    # `page_pdf` inside the batch cutting factory, for how short a page's text is an abstract's (v1-e43-t13).
     assert wired_integrations() == (
         "debate_core.integrations.cite_pages",
         "debate_core.integrations.claude_platform",
@@ -151,6 +152,7 @@ def test_the_container_wires_these_integrations() -> None:
         "debate_core.integrations.opencaselist",
         "debate_core.integrations.page_blocks",
         "debate_core.integrations.page_metadata",
+        "debate_core.integrations.page_pdf",
         "debate_core.integrations.pdf_extractor",
         "debate_core.integrations.s3",
         "debate_core.integrations.s3.fencing",
@@ -297,7 +299,7 @@ def test_the_check_exits_zero_and_reports_json_for_this_checkout(capsys: pytest.
     report = json.loads(capsys.readouterr().out)
     assert report["complete"] is True
     assert report["covered"] is True
-    assert len(report["imported"]) == len(report["wired"]) == 57
+    assert len(report["imported"]) == len(report["wired"]) == 58
 
 
 # ---------------------------------------------------------------------------------------------

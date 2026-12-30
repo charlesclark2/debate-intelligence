@@ -20,7 +20,7 @@ from debate_core.arguments.landscape.pages import (
     render_report,
     render_school_view,
 )
-from debate_core.domain.landscape_pages import landscape_address
+from debate_core.domain.landscape_topics import landscape_address
 
 __all__ = ["RenderedBundle", "render_bundle"]
 

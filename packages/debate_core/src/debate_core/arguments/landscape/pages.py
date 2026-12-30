@@ -73,9 +73,9 @@ from debate_core.domain.landscape_pages import (
     Anchors,
     LandscapeLink,
     is_position_id,
-    landscape_address,
     landscape_link,
 )
+from debate_core.domain.landscape_topics import landscape_address
 
 __all__ = [
     "ContentsEntry",

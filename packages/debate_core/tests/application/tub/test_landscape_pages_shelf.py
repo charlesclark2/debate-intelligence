@@ -130,7 +130,7 @@ def comets_then_lanterns() -> Bucket:
 
 
 def shelf_over(bucket: Bucket, prepare: Prepared | None = None) -> LandscapeShelf[LandscapeBundle]:
-    return LandscapeShelf(bucket, prepare=prepare or Prepared(), clock=bucket.clock)
+    return LandscapeShelf(bucket, earlier=bucket, prepare=prepare or Prepared(), clock=bucket.clock)
 
 
 async def until_waiting(bucket: Bucket, count: int = 1) -> None:

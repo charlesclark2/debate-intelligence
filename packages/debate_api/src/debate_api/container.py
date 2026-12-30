@@ -108,6 +108,7 @@ from debate_core.integrations.s3 import (
     S3SnapshotStore,
     build_s3_client,
 )
+from debate_core.integrations.s3.earlier_reports import S3EarlierReports
 
 __all__ = [
     "INDEX_DIRECTORY_NAME",
@@ -245,7 +246,7 @@ def build_pilot_services(environ: Mapping[str, str]) -> PilotServices:
             S3EvidenceObjectStore(bucket=configuration.evidence_bucket, client=s3),
             prepare=render_bundle,
             clock=_now,
-            earlier=S3EvidenceObjectStore(
+            earlier=S3EarlierReports(
                 bucket=configuration.evidence_bucket,
                 client=s3,
                 threads=ThreadPoolExecutor(TOPIC_ROWS_AT_ONCE, thread_name_prefix="tub-earlier-topics"),

@@ -33,9 +33,11 @@ six reads that hang would otherwise fill the pool that the newest bundles are re
 ## What it reads, and how
 
 Through :class:`LandscapeObjects`, which :class:`~debate_core.integrations.s3.S3EvidenceObjectStore`
-already is: one listing of the prefix (the function's role may list `reports/landscape/` and nothing
-else), a report's first bytes, and each file it reads whole downloaded to a scratch directory that is gone
-when the read is. Nothing here logs a key, a topic, a school or a team code.
+already is, and :class:`EarlierReportObjects`, which
+:class:`~debate_core.integrations.s3.earlier_reports.S3EarlierReports` is: one listing of the prefix (the
+function's role may list `reports/landscape/` and nothing else), a report's first bytes, and each file read
+whole downloaded to a scratch directory that is gone when the read is. Nothing here logs a key, a topic, a
+school or a team code.
 """
 
 from __future__ import annotations
@@ -56,8 +58,10 @@ from debate_core.domain.landscape_pages import (
     LANDSCAPE_PREFIX,
     REPORT_FILE,
     SCHOOL_VIEW_FILE,
-    TOPIC_ROW_BYTES,
     bundle_file,
+)
+from debate_core.domain.landscape_topics import (
+    TOPIC_ROW_BYTES,
     landscape_address,
     past_seasons,
     report_topic,
@@ -66,6 +70,7 @@ from debate_core.domain.landscape_pages import (
 __all__ = [
     "EARLIER_REPORTS_HELD",
     "TOPIC_ROWS_AT_ONCE",
+    "EarlierReportObjects",
     "HeldBundle",
     "LandscapeBundle",
     "LandscapeObjects",
@@ -89,9 +94,15 @@ type _FileStamp = tuple[str, int, datetime | None]
 
 
 class LandscapeObjects(Protocol):
-    """The reads of the evidence bucket the landscape pages make."""
+    """The reads of the evidence bucket that the newest reports need."""
 
     async def list_objects(self, prefix: str) -> tuple[ObjectInfo, ...]: ...
+
+    async def get_file(self, key: ObjectKey, destination: Path) -> ObjectInfo: ...
+
+
+class EarlierReportObjects(Protocol):
+    """The reads of the same bucket that the earlier topics need."""
 
     async def get_file(self, key: ObjectKey, destination: Path) -> ObjectInfo: ...
 
@@ -243,14 +254,14 @@ class LandscapeShelf[PreparedT]:
         self,
         objects: LandscapeObjects,
         *,
+        earlier: EarlierReportObjects,
         prepare: Callable[[LandscapeBundle], PreparedT],
         clock: Callable[[], datetime],
-        earlier: LandscapeObjects | None = None,
     ) -> None:
         """`earlier` reads the `Topic` rows and the earlier reports from the same bucket: in the function
         through threads of its own, so that nothing hung there holds up a newest bundle."""
         self._objects = objects
-        self._earlier_objects = objects if earlier is None else earlier
+        self._earlier_objects = earlier
         self._prepare = prepare
         self._clock = clock
         self._published: Mapping[str, tuple[PublishedBundle, ...]] = {}
@@ -431,7 +442,7 @@ class LandscapeShelf[PreparedT]:
             topic=report_topic(bundle.report_markdown[:TOPIC_ROW_BYTES].encode()[:TOPIC_ROW_BYTES]),
         )
 
-    async def _text(self, objects: LandscapeObjects, info: ObjectInfo) -> str:
+    async def _text(self, objects: LandscapeObjects | EarlierReportObjects, info: ObjectInfo) -> str:
         with tempfile.TemporaryDirectory(prefix="tub-landscape-") as scratch:
             destination = Path(scratch) / "bundle-file"
             await objects.get_file(info.key, destination)

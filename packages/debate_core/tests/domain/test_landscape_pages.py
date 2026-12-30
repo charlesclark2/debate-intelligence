@@ -22,7 +22,6 @@ from debate_core.application.tub.landscape_pages import (
 from debate_core.domain.landscape_pages import (
     REPORT_FILE,
     SCHOOL_VIEW_FILE,
-    TOPIC_ROW_BYTES,
     Anchors,
     BundleFile,
     LandscapeLink,
@@ -30,9 +29,8 @@ from debate_core.domain.landscape_pages import (
     heading_anchor,
     is_position_id,
     landscape_link,
-    past_seasons,
-    report_topic,
 )
+from debate_core.domain.landscape_topics import TOPIC_ROW_BYTES, past_seasons, report_topic
 
 AT = datetime(2026, 10, 21, 6, 0, tzinfo=UTC)
 

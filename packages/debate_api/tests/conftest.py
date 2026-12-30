@@ -541,7 +541,7 @@ def earlier_topic_objects(
     }
 
 
-class InMemoryLandscapeObjects(LandscapeObjects):
+class InMemoryLandscapeObjects:
     """The bucket's `reports/landscape/` in memory: listed and read as `S3EvidenceObjectStore` does.
 
     `reads` counts each listing and each file read, `first_reads` each read of a file's first bytes, and
@@ -1184,6 +1184,11 @@ def _no_document_size(content: bytes) -> int | None:
 # --------------------------------------------------------------------------------------------
 
 
+def _landscape_shelf(objects: Any, clock: MutableClock) -> LandscapeShelf[RenderedBundle]:
+    """The shelf with one fake for both its reads of the bucket."""
+    return LandscapeShelf(objects, earlier=objects, prepare=render_bundle, clock=clock)
+
+
 class PilotWorld:
     """The app over the fakes, a browser for it, and helpers to sign in or plant a session.
 
@@ -1296,7 +1301,7 @@ class PilotWorld:
         )
 
     def _landscape(self) -> LandscapeShelf[RenderedBundle]:
-        return LandscapeShelf(InMemoryLandscapeObjects({}), prepare=render_bundle, clock=self.clock)
+        return _landscape_shelf(InMemoryLandscapeObjects({}), self.clock)
 
     # Browsers and accounts -------------------------------------------------------------------
 
@@ -1625,7 +1630,7 @@ class LandscapeWorld(PilotWorld):
         super().__init__(**rest)
 
     def _landscape(self) -> LandscapeShelf[RenderedBundle]:
-        return LandscapeShelf(self.landscape_objects, prepare=render_bundle, clock=self.clock)
+        return _landscape_shelf(self.landscape_objects, self.clock)
 
 
 class EverySurfaceWorld(DownloadWorld, LandscapeWorld):

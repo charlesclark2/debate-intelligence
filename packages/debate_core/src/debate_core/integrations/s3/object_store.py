@@ -29,17 +29,11 @@ As in the snapshot store, every S3 call runs in a worker thread through :func:`a
 a network round trip does not block the event loop. `list_objects` walks every page of the listing
 inside one such call: the caller asked for the whole listing, and paging it across threads would not
 make it arrive sooner.
-
-A store given `threads` runs its calls there instead of in the event loop's shared pool (`v1-e39-t39`), so
-that calls that hang take no thread from anything else.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
-from concurrent.futures import Executor
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -101,7 +95,6 @@ class S3EvidenceObjectStore:
             of inheriting the bucket's default encryption.
         multipart_threshold_bytes: Size above which a transfer is split into parts.
         multipart_part_size_bytes: Size of each part. Must be at least S3's 5 MiB minimum.
-        threads: Where the blocking calls run, or `None` for the event loop's shared pool.
     """
 
     def __init__(
@@ -116,14 +109,12 @@ class S3EvidenceObjectStore:
         kms_key_id: str | None = None,
         multipart_threshold_bytes: int = DEFAULT_MULTIPART_THRESHOLD_BYTES,
         multipart_part_size_bytes: int = DEFAULT_MULTIPART_PART_SIZE_BYTES,
-        threads: Executor | None = None,
     ) -> None:
         self._bucket = bucket
         self._profile = profile
         self._profile_setting = profile_setting
         self._login_hint = login_hint
         self._kms_key_id = kms_key_id
-        self._threads = threads
         self._transfer_config = build_transfer_config(
             multipart_threshold_bytes=multipart_threshold_bytes,
             multipart_part_size_bytes=multipart_part_size_bytes,
@@ -146,34 +137,19 @@ class S3EvidenceObjectStore:
         is cheap and is done anyway: the port promises the order, and a caller must not have to know
         which implementation happens to provide it for free.
         """
-        return await self._in_thread(self._list_objects, prefix)
+        return await asyncio.to_thread(self._list_objects, prefix)
 
     async def head(self, key: ObjectKey) -> ObjectInfo:
         """What the store knows about one object. `NotFound` when there is none."""
-        return await self._in_thread(self._head_or_raise, validate_object_key(key))
+        return await asyncio.to_thread(self._head_or_raise, validate_object_key(key))
 
     async def put_file(self, key: ObjectKey, source: Path) -> ObjectInfo:
         """Upload `source` to `key`, in parts when it is large, and return the stored object."""
-        return await self._in_thread(self._put_file, validate_object_key(key), source)
+        return await asyncio.to_thread(self._put_file, validate_object_key(key), source)
 
     async def get_file(self, key: ObjectKey, destination: Path) -> ObjectInfo:
         """Download `key` to `destination` atomically, verifying any digest the store recorded."""
-        return await self._in_thread(self._get_file, validate_object_key(key), destination)
-
-    async def first_bytes(self, key: ObjectKey, count: int) -> bytes:
-        """The object's first `count` bytes, or all of a shorter one, in one request (`v1-e39-t39`).
-
-        Not in the port: only the landscape pages read part of an object. Part of one has no digest to check.
-        An empty object has no first byte, and S3 refuses the range (`StoreUnavailable`).
-        """
-        return await self._in_thread(self._first_bytes, validate_object_key(key), count)
-
-    async def _in_thread[**P, ResultT](
-        self, call: Callable[P, ResultT], *args: P.args, **kwargs: P.kwargs
-    ) -> ResultT:
-        if self._threads is None:
-            return await asyncio.to_thread(call, *args, **kwargs)
-        return await asyncio.get_running_loop().run_in_executor(self._threads, partial(call, *args, **kwargs))
+        return await asyncio.to_thread(self._get_file, validate_object_key(key), destination)
 
     # ------------------------------------------------------------------------------------------
     # The blocking implementations, each run in a worker thread by the methods above
@@ -258,11 +234,6 @@ class S3EvidenceObjectStore:
                 raise BlobIntegrityError(key, landed)
             size = incoming.stat().st_size
         return ObjectInfo(key=key, size=size, sha256=landed, version_id=recorded.version_id)
-
-    def _first_bytes(self, key: ObjectKey, count: int) -> bytes:
-        with mapped_s3_errors(self._call("GetObject", key)):
-            found = self._client.get_object(Bucket=self._bucket, Key=key, Range=f"bytes=0-{count - 1}")
-            return found["Body"].read()
 
     # ------------------------------------------------------------------------------------------
     # Shared pieces

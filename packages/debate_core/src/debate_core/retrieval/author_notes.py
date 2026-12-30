@@ -64,6 +64,8 @@ __all__ = [
     "names_in_full",
     "read_page",
     "says_author_at",
+    "sentences",
+    "states_role",
     "under_the_title",
     "unstated_words",
 ]
@@ -173,6 +175,14 @@ _MONTH_AFTER: Final = re.compile(
     re.IGNORECASE,
 )
 _FIRST_PERSON: Final = re.compile(r"I(?:['’]m| am) (?:an?|the|currently)\b")
+_ELLIPSIS: Final = re.compile(r"(?:…|\.\.\.)[\s\])]*$")
+_READ_MORE: Final = re.compile(
+    r"\W*(?:(?:read|see|show|view|learn)\s+(?:more|(?:the\s+)?full\s+bio(?:graphy)?)|full\s+bio(?:graphy)?|more)"
+    r"(?:\s+about\s+(?:the\s+author|\w+(?:\s+[\w.'’-]+){0,3}))?\W*",
+    re.IGNORECASE,
+)
+"""A page's own words for "the rest is elsewhere", and nothing else."""
+_NOTE_END: Final = 60
 _JOINED: Final = re.compile(r"\s*(?:,\s*and|,|and|&)\s+(?:Dr\.?\s+)?|\s*&\s*")
 
 
@@ -185,6 +195,10 @@ class AuthorNote:
     text: str
     states_role: bool
     """Whether it holds a role or the work they do: more than a name, a place or an institution."""
+    is_cut_off: bool = False
+    """Whether the page itself stops it short, at an ellipsis or its own "Read more" (v1-e09-t52)."""
+    is_hidden: bool = False
+    """Whether it comes from the page's JSON-LD, which its reader never sees (v1-e09-t52)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -295,14 +309,31 @@ def author_notes(
                 beside.append(said)
     if not rest:
         subject += [text for text in closing if _FIRST_PERSON.match(text)]
-    ordered = (*entries, *sorted(subject, key=lambda said: not _states_role(said)), *beside)
+    ordered = (*entries, *sorted(subject, key=lambda said: not states_role(said)), *beside)
     texts = list(dict.fromkeys(_cut(_without_author_at(" ".join(text.split()))) for text in ordered))
     texts = [text for text in texts if text][:_NOTES_KEPT]
+    hidden = {_cut(_without_author_at(" ".join(text.split()))) for text in entries}
     return tuple(
-        AuthorNote(name, text, _states_role(text))
+        AuthorNote(name, text, states_role(text), _is_cut_off(page.blocks, text), text in hidden)
         for text in texts
         if not any(text != other and text in other for other in texts)
     )
+
+
+def _is_cut_off(blocks: Sequence[str], note: str) -> bool:
+    """Whether the page shows only the start of the passage `note`: it ends in an ellipsis, or the page's own
+    "Read more" stands right after it. A note this module cut itself has the rest of the bio after it."""
+    if _ELLIPSIS.search(note) is not None:
+        return True
+    end = note[-_NOTE_END:]
+    for index, block in enumerate(blocks):
+        text = " ".join(block.split())
+        if (at := text.rfind(end)) < 0:
+            continue
+        after = text[at + len(end) :].strip() or next(iter(blocks[index + 1 : index + 2]), "")
+        if _READ_MORE.fullmatch(after.strip()) is not None:
+            return True
+    return False
 
 
 def says_author_at(text: str) -> bool:
@@ -315,10 +346,11 @@ def _without_author_at(note: str) -> str:
     """`note` without a sentence that says "author at" a site and no role besides."""
     if not says_author_at(note):
         return note
-    return " ".join(said for said in _sentences(note) if not says_author_at(said) or _states_role(said))
+    return " ".join(said for said in sentences(note) if not says_author_at(said) or states_role(said))
 
 
-def _states_role(text: str) -> bool:
+def states_role(text: str) -> bool:
+    """Whether `text` holds a role, or the work somebody does."""
     return _ROLE_WORD.search(text) is not None or _WORK.search(text) is not None
 
 
@@ -333,10 +365,10 @@ def _sentences_about(
         start = joint
     elif re.match(_DOES, block[span[1] : span[1] + _READ_AHEAD]) is None:
         return None
-    first, *after = _sentences(block[start : start + _READ_AHEAD])
+    first, *after = sentences(block[start : start + _READ_AHEAD])
     if (turns := _turns_to_another(first, name)) is not None:
         first = first[:turns].rstrip(" ,;:—–-")
-        return first if CREDENTIAL.search(first) or _states_role(first) else None
+        return first if CREDENTIAL.search(first) or states_role(first) else None
     kept = [first]
     for sentence in (*after, *blocks[index + 1 : index + 3]):
         if sum(map(len, kept)) + len(sentence) > MAX_NOTE_CHARS:
@@ -369,7 +401,7 @@ def _turns_to_another(sentence: str, name: str) -> int | None:
 def _names_only_another(sentences: Sequence[str], name: str) -> bool:
     """Whether the last of `sentences` names somebody besides `name`, and none of them gives `name` a role,
     so that "She" after them may be either of the two."""
-    return not any(map(_states_role, sentences)) and any(
+    return not any(map(states_role, sentences)) and any(
         _is_another(match, name) for match in _NAMED.finditer(sentences[-1])
     )
 
@@ -418,7 +450,7 @@ def _set_beside(
     if lead and not titled:
         return None
     stated = re.match(r"\s*[,/|(–—:-]\s*(?P<beside>\S.*)", after)
-    beside = _sentences(stated["beside"][:_READ_AHEAD])[0] if stated is not None else ""
+    beside = sentences(stated["beside"][:_READ_AHEAD])[0] if stated is not None else ""
     beside = beside[: _turns_to_another(beside, written)]
     beside = re.sub(r"[\s,;&]*(?:\band)?[\s,;&]*$", "", beside)
     if beside:
@@ -476,7 +508,8 @@ def _labelled(
     return "; ".join(kept) or None
 
 
-def _sentences(text: str) -> list[str]:
+def sentences(text: str) -> list[str]:
+    """`text` cut at each sentence end; an initial or a title's dot ("Dr.") ends none."""
     parts: list[str] = []
     start = 0
     for end in _SENTENCE_END.finditer(text):
@@ -524,7 +557,7 @@ def is_a_bio(paragraph: str) -> bool:
     return (
         subject is not None
         and CREDENTIAL.search(subject["name"]) is None
-        and CREDENTIAL.search(_sentences(paragraph)[0]) is not None
+        and CREDENTIAL.search(sentences(paragraph)[0]) is not None
     )
 
 
@@ -543,7 +576,7 @@ def bylined_names(
         opening = block[:_LONGEST_SUBJECT]
         if (byline := _BYLINE.match(block)) is not None:
             names += re.split(r"\s*(?:,\s*and\b|,|\band\b|&)\s*", byline["names"])
-        elif unnamed and (subject := _SUBJECT.match(opening)) and CREDENTIAL.search(_sentences(block)[0]):
+        elif unnamed and (subject := _SUBJECT.match(opening)) and CREDENTIAL.search(sentences(block)[0]):
             names.append(subject["name"])
     for index, block in enumerate(page.blocks):
         if (heading := _ABOUT_HEADING.match(block)) is None:

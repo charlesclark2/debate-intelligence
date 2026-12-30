@@ -243,9 +243,15 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, partial. The code and the report were read against the spec, and ac1 to ac3 are met. The stop is a condition of the one write that starts a cut, it is read consistently, no time ends it, and a stop that can't be read starts no cut. Joined with dev at 73a2b6f, the PM ran the fast tests of the core, the site, the workers and the command line without its bucket tests, and the docs, spec, infrastructure and script tests: 28,821 passed. The 104 that failed are all in nine files that fail in the PM's container without this change too. The affected set did not finish on the Mac, so the pull request's CI must be green before the merge.
+
+The PM planted 18 faults, and the tests chosen for them caught 17. The one they missed is a gap in the tests, not in the code: nothing there fails if the account's running place keeps its old expiry when a stop shuts it. Only a tub rolled back to before this task would then let the student cut, after a day. v1-e42-t31 adds that check, because it changes the same table's tests.
+
+**The question:** `tub users cutting <username> on` leaves a stop standing, as built. The command says so and how to end it, and a coach's decision about one student is not undone unseen. `--end-stop` and the changed audit schema are accepted.
+
+It merges with `--partial`. ac4 is left: the coach tries the buttons in dev, with a made-up student, once dev's tub and worker are deployed from one commit that holds this task. No apply of its own is needed, and it goes to dev with v1-e42-t30's tub.

@@ -3,9 +3,13 @@
 The deciding is `debate_core`'s:
 :class:`~debate_core.application.batch_cut_service.BatchCutService` walks the ranked results, skips
 the inaccessible ones, cuts at most `--concurrency` at a time through `fetch`'s and `cut`'s services,
-and stops at N VERIFIED cards, when the results run out, or when the budget guard refuses a call;
+and stops at N VERIFIED cards, when the results run out, when it has read as many articles as the search
+keeps results (`--max-results`), at one of its other limits, or when the budget guard refuses a call;
 :class:`~debate_core.application.export_service.ExportService` writes the bundle. What is here is the
 command-line surface: which options go together, the files, and the exit code.
+
+An article that can't be read takes no place (v1-e43-t13): the walk goes on to what the search ranked past
+the results it keeps (`SearchOutcome.further_ranked`). `daily --auto-cut` gives no such results and no limits.
 
 ## Options
 
@@ -33,7 +37,7 @@ written in one step, a file beside it renamed into place.
 0 when N cards are VERIFIED, whatever the search's own status (a partial search's providers are named
 in the footer and in the report's `partial_providers`; one the search left out of its status, missing
 only configuration, is in the footer but not in `partial_providers`, `v1-e07-t23`). 8
-(`AUTO_CUT_SHORT`) when every result was tried and fewer were VERIFIED, 9 (`BUDGET_EXCEEDED`) when the
+(`AUTO_CUT_SHORT`) when the results or a limit ran out and fewer were VERIFIED, 9 (`BUDGET_EXCEEDED`) when the
 budget stopped it short. A search that could not give results ends as `search` does, with nothing cut:
 1, 3 or 7.
 """
@@ -69,7 +73,9 @@ from debate_core.application.batch_cut_service import (
     BatchCutRequest,
     BatchNeed,
     BatchReport,
+    ReadingLimits,
     batch_candidates,
+    further_candidates,
     typed_batch_need,
 )
 from debate_core.application.federated_search_types import SearchOutcome
@@ -186,9 +192,10 @@ def auto_cut(
         expansion = outcome.search.expansion
         assert expansion is not None, "--auto-cut is refused without --argument and --need"
         need = typed_batch_need(cli.services.argument_taxonomy(), expansion, outcome.search.query)
-    report, files = _run(
-        cut_and_write(cli.services.batch_cutting(), batch_candidates(outcome), need, options)
-    )
+    batch = cli.services.batch_cutting()
+    candidates = (*batch_candidates(outcome), *further_candidates(outcome, batch.matching))
+    limits = batch.limits(outcome.search.filters.max_results)
+    report, files = _run(cut_and_write(batch, candidates, need, options, limits=limits))
     payload = report_payload(
         report,
         outcome,
@@ -212,12 +219,17 @@ def auto_cut(
 
 
 async def cut_and_write(
-    batch: BatchCutting, candidates: Sequence[BatchCandidate], need: BatchNeed, options: AutoCutOptions
+    batch: BatchCutting,
+    candidates: Sequence[BatchCandidate],
+    need: BatchNeed,
+    options: AutoCutOptions,
+    *,
+    limits: ReadingLimits | None = None,
 ) -> tuple[BatchReport, AutoCutFiles]:
     """Run the batch over `candidates`, then write the bundle and its manifest when a card was cut.
 
     The bundle's block heading is `need`'s. `search --auto-cut` gives its ranked results; `daily
-    --auto-cut` its digest's new results, each with its own need (v1-e08-t07).
+    --auto-cut` its digest's new results, each with its own need (v1-e08-t07), and no `limits`.
     """
     async with batch:
         report = await batch.service.cut(
@@ -228,6 +240,7 @@ async def cut_and_write(
                 owner_id=LOCAL_OWNER_ID,
                 concurrency=options.concurrency,
                 format_profile=options.card_format,
+                limits=limits,
             )
         )
         if not (report.verified or report.unverified):

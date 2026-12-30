@@ -14,6 +14,10 @@ search is never silent, even when N cards were verified), then where the bundle,
 the report were written, and what the model calls cost: the cuts' and, when it is more, the whole
 command's, which `--max-cost` limits (v1-e08-t22).
 
+Under `find`'s and `search --auto-cut`'s table the first line says how many articles were tried, read and
+not read, and why the run stopped (v1-e43-t13). `daily --auto-cut` reads no more than its digest's results,
+and keeps its caption, `Stopped: ...`.
+
 ## The report
 
 `<bundle stem>.report.json` beside the bundle (v1-e08-t18), the path `AutoCutFiles.report` is given.
@@ -23,7 +27,8 @@ the cuts' cost (`cost_usd`) and beside it the whole command's (`command_cost_usd
 v1-e08-t22), the files, and every entry with its `section`, `verified` or `unverified`, which is
 where its card is in the bundle, and each warning of its card under the key `cut --json` has for it,
 absent when there is nothing to say, as in a report an older build wrote. It is also the `auto_cut`
-object of the `--json` output. It holds ranks, URLs, titles, statuses, codes, ids, costs and the
+object of the `--json` output. `articles` counts what the first line under the table does; a report an
+older build wrote has none. It holds ranks, URLs, titles, statuses, codes, ids, costs and the
 warnings' counts and authors' names: never evidence text, an article's missing words, a tag or a
 cite, which are the bundle's.
 """
@@ -43,6 +48,7 @@ from debate_core.application.batch_cut_service import (
     BatchNeed,
     BatchReport,
     BatchStopReason,
+    ReadingLimits,
 )
 from debate_core.application.federated_search import partial_providers
 from debate_core.application.federated_search_types import SearchOutcome
@@ -70,6 +76,9 @@ _STOP_WORDS = {
     BatchStopReason.CANDIDATES_EXHAUSTED: "every result was tried",
     BatchStopReason.ALL_REMAINING_INACCESSIBLE: "every other result was inaccessible",
     BatchStopReason.BUDGET_EXCEEDED: "the budget guard refused a model call",
+    BatchStopReason.READ_LIMIT_REACHED: "it read as many articles as one run may",
+    BatchStopReason.TRIED_LIMIT_REACHED: "it tried as many articles as one run may",
+    BatchStopReason.TIME_LIMIT_REACHED: "it had run for 10 minutes",
 }
 
 
@@ -168,8 +177,31 @@ def report_payload(
         "bundle": str(files.bundle) if files.bundle is not None else None,
         "manifest": str(files.manifest) if files.manifest is not None else None,
         "report": str(files.report),
+        **({"articles": _article_counts(report, report.limits)} if report.limits is not None else {}),
         "entries": [entry_json(entry) for entry in report.entries],
     }
+
+
+def _article_counts(report: BatchReport, limits: ReadingLimits) -> dict[str, JsonValue]:
+    return {
+        "tried": len(report.entries),
+        "read": report.articles_read,
+        "could_not_be_read": report.could_not_be_read,
+        "too_short_and_no_support": report.short_texts,
+        "most_read": limits.articles_read,
+        "most_tried": limits.results_tried,
+    }
+
+
+def _articles_line(report: BatchReport) -> str:
+    """How many articles were tried, read and not read, and what ended the run, in one line."""
+    counts = (
+        f"{len(report.entries)} tried, {report.articles_read} read, "
+        f"{report.could_not_be_read} could not be read"
+    )
+    if report.short_texts:
+        counts += f", {report.short_texts} too short to count and no support"
+    return f"Articles: {counts}. Stopped: {_STOP_WORDS[report.stop_reason]}."
 
 
 def _title(report: BatchReport, heading: str) -> str:
@@ -224,7 +256,8 @@ def batch_report_table(
             (*row, "see below" if entry.rank in warned else "")
             for row, entry in zip(rows, report.entries, strict=True)
         ]
-    below = [*(line for lines in warned.values() for line in lines), *footer]
+    articles = [_articles_line(report)] if report.limits is not None else []
+    below = [*articles, *(line for lines in warned.values() for line in lines), *footer]
     if report.unverified:
         below.append(
             f"{len(report.unverified)} UNVERIFIED card(s) are in the bundle's own section, "
@@ -244,7 +277,7 @@ def batch_report_table(
         columns=columns,
         rows=rows,
         title=_title(report, heading),
-        caption=f"Stopped: {_STOP_WORDS[report.stop_reason]}.",
+        caption=None if articles else f"Stopped: {_STOP_WORDS[report.stop_reason]}.",
         lines_below=below,
     )
 

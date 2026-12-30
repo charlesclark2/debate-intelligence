@@ -33,6 +33,7 @@ from debate_core.application.cut_jobs.record import CutCost, CutJobEnd
 from debate_core.application.cut_jobs.runner import CutJobRunner, CutPipeline
 from debate_core.application.cut_jobs.service import CutJobService, CutRequest
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS
+from debate_core.application.cut_jobs.stops import CutStops
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.ports.tub import DirectoryAccount
@@ -103,6 +104,8 @@ ACTIONS: Final = (
     "one-students-cuts-listed",
     "cut-spending-viewed",
     "usage-counts-viewed",
+    "student-cutting-stopped",
+    "student-cutting-given-back",
 )
 FIELDS: Final = {
     "format_version",
@@ -285,6 +288,7 @@ def every_action() -> dict[str, AuditRecord]:
         directory=Directory(),
         audit=sink,
         clock=lambda: NOW,
+        stops=InMemoryCutJobStore,
         new_password=lambda: TemporaryPassword("Synthetic-pass-1"),
     )
     accounts.add(USERNAME, Role.STUDENT)
@@ -302,8 +306,8 @@ def every_action() -> dict[str, AuditRecord]:
     ).remove(USERNAME)
     accounts.set_email_second_factor(USERNAME, allowed=True)
     accounts.set_email_second_factor(USERNAME, allowed=False)
-    accounts.set_cutting(USERNAME, allowed=True)
-    accounts.set_cutting(USERNAME, allowed=False)
+    accounts.give_cutting(USERNAME)
+    accounts.take_cutting_back(USERNAME)
     switch = CuttingControl(switch=InMemoryCutJobStore(), audit=sink, clock=lambda: NOW)
     switch.turn(on=True)
     switch.turn(on=False)
@@ -409,6 +413,9 @@ def cut_job_records(sink: Sink) -> None:
     assert used.username == USERNAME
     opened = students.cut(job_id, subject=COACH_SUBJECT, role=Role.COACH)
     assert opened is not None and (opened.student, opened.sentence) == (USERNAME, CARD_TEXT)
+    stops = CutStops(jobs=jobs, audit=sink, clock=lambda: NOW)
+    assert stops.stop(job_id, subject=COACH_SUBJECT, role=Role.COACH)
+    assert stops.give_back(job_id, subject=COACH_SUBJECT, role=Role.COACH)
 
 
 EVERY_ACTION: Final = every_action()
@@ -427,6 +434,11 @@ OPENED: Final[dict[str, Any]] = {
     "action": AuditAction.STUDENT_CUT_VIEWED,
     "actor_role": Role.COACH,
     "cut_job": "0" * 32,
+}
+STOP: Final[dict[str, Any]] = {
+    "action": AuditAction.STUDENT_CUTTING_GIVEN_BACK,
+    "actor_role": Role.COACH,
+    "account_subject": SUBJECT,
 }
 LISTED: Final[dict[str, Any]] = {
     "action": AuditAction.ONE_STUDENTS_CUTS_LISTED,
@@ -452,7 +464,7 @@ def test_audit_every_actions_record_meets_the_schema_and_holds_no_forbidden_valu
 
 
 def test_audit_the_access_records_carry_exactly_their_fields() -> None:
-    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-14:]}
+    shapes = {action: set(json.loads(EVERY_ACTION[action].to_json())) for action in ACTIONS[-16:]}
 
     common = {"format_version", "time", "action", "actor_role", "actor_subject"}
     assert shapes == {
@@ -471,6 +483,8 @@ def test_audit_the_access_records_carry_exactly_their_fields() -> None:
         "one-students-cuts-listed": common | {"account_subject"},
         "cut-spending-viewed": common,
         "usage-counts-viewed": common,
+        "student-cutting-stopped": common | {"account_subject"},
+        "student-cutting-given-back": common | {"account_subject"},
     }
     assert json.loads(EVERY_ACTION["landscape-viewed"].to_json())["page"] == "school"
     assert json.loads(EVERY_ACTION["cards-downloaded"].to_json())["cards"] == list(CARDS)
@@ -572,6 +586,9 @@ def test_audit_schema_refuses_a_record_with_a_forbidden_field(field: str) -> Non
         pytest.param("cut-spending-viewed", {"count": 42}, id="the spending with a figure"),
         pytest.param("cut-spending-viewed", {"account_subject": SUBJECT}, id="the spending naming a student"),
         pytest.param("student-cut-viewed", {"actor_role": "student"}, id="a student opening one"),
+        pytest.param("student-cutting-stopped", {"actor_role": "student"}, id="a student stopping another"),
+        pytest.param("student-cutting-stopped", {"cut_job": "0" * 32}, id="a stop naming a cut"),
+        pytest.param("student-cutting-given-back", {"account_subject": USERNAME}, id="a stop by username"),
         pytest.param("student-cut-viewed", {"account_subject": SUBJECT}, id="a view naming the student"),
         pytest.param("student-cut-viewed", {"cut_input": "link"}, id="a view saying what was asked"),
     ],
@@ -637,6 +654,15 @@ def test_audit_schema_refuses_a_record_out_of_shape(action: str, change: dict[st
         pytest.param(
             {**FINISHED, "actor_role": Role.COACH, "cut_past_limit": True}, id="a finished cut past the limit"
         ),
+        pytest.param({**STOP, "actor_role": Role.STUDENT}, id="a student stopping another"),
+        pytest.param({**STOP, "account_subject": USERNAME}, id="a stop by username"),
+        pytest.param({**STOP, "account_subject": None}, id="a stop of nobody"),
+        pytest.param(
+            {**STOP, "action": AuditAction.STUDENT_CUTTING_STOPPED, "actor_subject": None},
+            id="a stop by nobody named",
+        ),
+        pytest.param({**STOP, "cut_job": "0" * 32}, id="a stop naming a cut"),
+        pytest.param({**STOP, "count": 1}, id="a stop with a count"),
         pytest.param({**FINISHED, "cut_outcome": None}, id="a finished cut with no outcome"),
         pytest.param({**FINISHED, "cut_outcome": CARD_TEXT}, id="an outcome in words"),
         pytest.param({**FINISHED, "cut_cost_microusd": None}, id="an unknown cost not said to be"),

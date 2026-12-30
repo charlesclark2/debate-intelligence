@@ -15,12 +15,15 @@ In this order, and each step waits for the one before:
 6. Erase the counts of how it used the site (`v1-e42-t30`): today's, tomorrow's and its line with the username
    become an empty mark, which a session still open can't count past, and the days before them are deleted.
    The team's months name nobody, and stay.
-7. Delete the account. It goes last, because without it nobody can say whose jobs are whose.
-8. Record `account-removed`.
+7. Delete the account. It goes after those, because without it nobody can say whose jobs are whose.
+8. Have the job table erase a coach's stop of the account's cutting (`v1-e42-t24`), a day on. It waits for the
+   account to be gone, so that a removal that is given up never leaves a stop that ends by itself.
+9. Record `account-removed`.
 
-**Every failure is answered by running the command again.** Each step does nothing when it was already
-done, and what is left is found afresh. Only step 8 cannot be repeated, because by then there is no account
-to name: :class:`AccountRemovedUnrecorded` says that the removal itself is complete.
+**A failure up to step 7 is answered by running the command again.** Each step does nothing when it was
+already done, and what is left is found afresh. Steps 8 and 9 cannot be repeated, because by then there is no
+account to name. :class:`AccountRemovedUnrecorded` says that the removal itself is complete, and
+:class:`AccountRemovedStopLeft` that only the stop may stay: an opaque id, a yes and a date.
 
 What the account spent stays counted for 400 days under its subject, and so does the audit log (ADR-0021
 (5)). A result whose record has already expired is erased by the bucket's own 90-day rule.
@@ -28,6 +31,7 @@ What the account spent stays counted for 400 days under its subject, and so does
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
@@ -42,7 +46,15 @@ from debate_core.application.tub.accounts import AccountSummary, account_change,
 from debate_core.application.tub.audit import AuditAction
 from debate_core.application.tub.identity import parse_username
 
-__all__ = ["KEPT_FROM_CUTTING", "AccountRemoval", "AccountRemovalNotFinished", "AccountRemovedUnrecorded"]
+__all__ = [
+    "KEPT_FROM_CUTTING",
+    "AccountRemoval",
+    "AccountRemovalNotFinished",
+    "AccountRemovedStopLeft",
+    "AccountRemovedUnrecorded",
+]
+
+logger = logging.getLogger(__name__)
 
 KEPT_FROM_CUTTING: Final = timedelta(days=1)
 """How long a removal keeps the account from cutting. Longer than any session or cut lasts, and not for
@@ -93,6 +105,17 @@ class AccountRemovedUnrecorded(DomainError):
             "the account, its cuts and its counts are deleted, but the audit log could not record it. Do "
             "not run the command again: there is no account left to remove. Note the account id and the time "
             "by hand"
+        )
+
+
+class AccountRemovedStopLeft(DomainError):
+    """The account, its cuts and its counts are gone; the stop of its cutting may still be there."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "the account, its cuts and its counts are deleted, but the mark that a coach had stopped its "
+            "cutting may still be in the job table. It holds an account id that names nobody any more, that "
+            "it was stopped and when. Do not run the command again: there is no account left to remove"
         )
 
 
@@ -149,11 +172,23 @@ class AccountRemoval:
                 self._jobs.delete_job(job_id)
             self._erase_counts(account.subject)
             self._delete(account)
+        stop_left = self._stop_left(account.subject)
         try:
             self._record(AuditAction.ACCOUNT_REMOVED, account)
         except StoreError as unrecorded:
             raise AccountRemovedUnrecorded(account.subject) from unrecorded
+        if stop_left:
+            raise AccountRemovedStopLeft
         return summary_of(account)
+
+    def _stop_left(self, account: str) -> bool:
+        """Have the stop erased, and say whether it may have been left. The removal is recorded either way."""
+        try:
+            self._jobs.forget_stop(account, until=self._clock() + KEPT_FROM_CUTTING)
+        except StoreError as problem:
+            logger.warning("a removed account's stop may be left: %s", type(problem).__name__)
+            return True
+        return False
 
     def _shut_out(self, account: DirectoryAccount) -> None:
         """An account that is already disabled was signed out before it was, and is left as it is."""

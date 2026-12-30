@@ -359,6 +359,25 @@ def test_a_web_cut_is_refused_while_the_coach_has_cutting_off(world: World) -> N
     assert world.jobs.submissions == {}
 
 
+def test_a_stopped_students_web_cut_is_refused_whatever_the_form_says_and_uses_up_nothing(
+    world: World,
+) -> None:
+    """`v1-e42-t24`. Every other account goes on, and the switch's own sentence comes first."""
+    world.jobs.stop_cutting(STUDENT, at=world.now)
+
+    expected = (
+        CutRefusal.STOPPED,
+        "Your coach has stopped card cutting for your account. You can still search. Talk to your coach.",
+    )
+    assert refused(world) == refused(world, sentence="", link="no link") == expected
+    assert world.jobs.submissions == {}
+    assert world.service.desk(subject=STUDENT).is_stopped
+    assert not world.service.desk(subject=OTHER).is_stopped
+    assert world.submit(subject=OTHER) in world.worker.started
+    world.jobs.on = False
+    assert refused(world)[0] is CutRefusal.TURNED_OFF
+
+
 def test_a_web_cut_is_asked_for_six_times_an_hour_and_only_a_forms_own_mistake_is_free(world: World) -> None:
     for mistake in ({"sentence": "two\nwhole lines of it"}, {"topic_id": ""}, {"card_type": "link"}):
         with pytest.raises(InvalidCutRequest):

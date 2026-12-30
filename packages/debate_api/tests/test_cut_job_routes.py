@@ -30,6 +30,7 @@ from debate_core.application.cut_jobs.model_company import ModelCompany
 from debate_core.application.cut_jobs.record import CutCost, CutFailure, CutJobEnd, CutStage, CutState
 from debate_core.application.cut_jobs.service import CutJobService
 from debate_core.application.cut_jobs.spending import WEB_CUT_CAPS, CutCaps
+from debate_core.application.cut_jobs.stops import CutStops
 from debate_core.application.cut_jobs.student_cuts import StudentCuts
 from debate_core.application.cut_jobs.team_spending import TeamSpending
 from debate_core.application.errors import StoreUnavailable
@@ -117,6 +118,7 @@ class OpenCutting:
         students = StudentCuts(
             jobs=self.jobs, results=self.results, audit=self.world.audit, clock=self.world.clock
         )
+        stops = CutStops(jobs=self.jobs, audit=self.world.audit, clock=self.world.clock)
         spending = TeamSpending(
             jobs=self.jobs,
             audit=self.world.audit,
@@ -125,7 +127,12 @@ class OpenCutting:
             dev=self.dev,
         )
         cutting = Cutting(
-            jobs=service, may_cut=may_cut, students=students, spending=spending, choices=self._choices
+            jobs=service,
+            may_cut=may_cut,
+            students=students,
+            stops=stops,
+            spending=spending,
+            choices=self._choices,
         )
         self.world.services = replace(self.world.services, cutting=cutting)
         self.world.app = create_app(self.world.services)

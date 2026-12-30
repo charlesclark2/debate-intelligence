@@ -3661,6 +3661,7 @@ class ServiceContainer:
             directory=self._tub_directory(user_pool_id, accounts_profile),
             audit=self._tub_audit(environment, accounts_profile),
             clock=self.clock(),
+            stops=lambda: self._tub_cut_jobs(environment, accounts_profile),
         )
 
     def tub_account_removal(self, environment: str, user_pool_id: str, profile: str | None) -> AccountRemoval:
@@ -3668,7 +3669,8 @@ class ServiceContainer:
         counts of how it used the site (`v1-e42-t30`).
 
         Apart from the other account commands, so that `disable` needs nothing of web cutting: it works
-        in an environment whose apply has not given `TubAccounts` the job table yet.
+        in an environment whose apply has not given `TubAccounts` the job table yet. Of those, `list` and
+        `cutting on` alone open that table, for a coach's stop (`v1-e42-t24`).
         """
 
         def build() -> AccountRemoval:

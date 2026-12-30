@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}A debater's cut · Team evidence search{% endblock %}
 {% block page_assets %}
-<link rel="stylesheet" href="{{ cut_css }}">{% endblock %}
+<link rel="stylesheet" href="{{ cut_css }}">
+<script src="{{ cut_js }}" defer></script>{% endblock %}
 {% block main %}
 <nav class="back-link" aria-label="Back"><a href="/coach/debaters/{{ cut.account }}">Back to this debater's cuts</a></nav>
 <h1>A debater's cut</h1>
@@ -15,7 +16,19 @@
 <div><dt>Link given</dt><dd>{{ cut.link or "None" }}</dd></div>
 <div><dt>State</dt><dd>{{ state }}</dd></div>
 </dl>
-{% if card %}<article class="card" aria-labelledby="card-tag">
+<h2>This student's cutting</h2>
+{% if stopped %}<p class="notice">A coach stopped this student's cutting on {{ stopped }}. They can't start a cut until a coach gives it back. A cut that was already running finishes, and they can still search.</p>
+<p>Giving it back ends this stop and nothing else. They can then cut again if their account still has cutting and cutting is on for the team.</p>
+<form method="post" action="/coach/cuts/{{ cut.job_id }}/give-back">
+<button type="submit" class="secondary">Give cutting back</button>
+<p data-tub-message role="status"></p>
+</form>
+{% else %}<p>If you stop it, their next request to cut is refused, until a coach gives it back. A cut that is running finishes, and they can still search.</p>
+<form method="post" action="/coach/cuts/{{ cut.job_id }}/stop" data-tub-confirm="Stop this student&#39;s cutting? They can&#39;t start another cut until a coach gives it back.">
+<button type="submit" class="secondary">Stop cutting</button>
+<p data-tub-message role="status"></p>
+</form>
+{% endif %}{% if card %}<article class="card" aria-labelledby="card-tag">
 <h2 id="card-tag" class="card-tag">{{ card.tag }}</h2>
 <p class="card-cite-line">{{ card.cite }}</p>
 <h3>The article it came from</h3>

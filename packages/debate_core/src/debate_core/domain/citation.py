@@ -26,6 +26,7 @@ __all__ = [
     "STATED_CITATION_FIELDS",
     "Citation",
     "CitationField",
+    "DatedCredential",
     "period_start",
 ]
 
@@ -108,6 +109,35 @@ class CitationField[CitationValueT](DomainModel):
         return self.value is not None
 
 
+class DatedCredential(DomainModel):
+    """A part of `author_credentials` that is as of a year, and not of the day it was read (`v1-e09-t52`).
+
+    It holds what that year is, never the words a cite prints for it: a credential keeps exactly what its
+    source states. It counts only while `author_credentials` still holds :attr:`credentials` word for word, so
+    an edited credential is a person's own and has no year.
+    """
+
+    credentials: NonEmptyText = Field(description="The part, word for word as `author_credentials` holds it.")
+    author: NonEmptyText | None = Field(
+        default=None, description="Whose it is, first name first; None when it is about several authors."
+    )
+    bio_year: int | None = Field(
+        default=None,
+        ge=1000,
+        le=9999,
+        exclude_if=lambda year: year is None,
+        description="The year the bio itself tells; None when it is the cite's publication date.",
+    )
+    undated: bool = Field(
+        default=False,
+        exclude_if=lambda undated: not undated,
+        description=(
+            "True when nobody can say what year it is as of: only the page's hidden data states it, and the "
+            "bio the page shows says something else."
+        ),
+    )
+
+
 class Citation(DomainModel):
     """The cite for one card, with per-field provenance.
 
@@ -124,6 +154,14 @@ class Citation(DomainModel):
     author_credentials: CitationField[str] = Field(
         default_factory=CitationField[str],
         description="Author qualification as stated on the source or in Crossref/ORCID; never inferred.",
+    )
+    credentials_dated: tuple[DatedCredential, ...] = Field(
+        default=(),
+        exclude_if=lambda dated: not dated,
+        description=(
+            "The parts of `author_credentials` a cite may print a year with (`v1-e09-t52`), and what that "
+            "year is. Left out of the stored record when there is none, as in every older cite."
+        ),
     )
     title: CitationField[str] = Field(default_factory=CitationField[str], description="Article title.")
     publication: CitationField[str] = Field(

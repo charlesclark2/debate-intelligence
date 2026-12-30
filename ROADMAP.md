@@ -65,12 +65,12 @@ v2.3's extension work.
 | [v1.2](plan_specs/releases/v1.2.yaml) | Argument landscape & file building | 3 | 116 | 95 | 434 |
 | [v1.3](plan_specs/releases/v1.3.yaml) | URL → verified card | 2 | 29 | 25 | 134 |
 | [v1.4](plan_specs/releases/v1.4.yaml) | Federated research from the CLI | 2 | 69 | 57 | 203 |
-| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 100 | 73 | 499 |
+| [v1.5](plan_specs/releases/v1.5.yaml) | V1 quality gate & team pilot | 1 | 103 | 74 | 517 |
 | [v1.6](plan_specs/releases/v1.6.yaml) | Public team website | 3 | 37 | 31 | 183 |
 | [v1.7](plan_specs/releases/v1.7.yaml) | Team evidence search pilot | 1 | 41 | 33 | 137 |
 | [v1.8](plan_specs/releases/v1.8.yaml) | Weekly caselist run in the cloud | 2 | 104 | 68 | 218 |
 | [v1.9](plan_specs/releases/v1.9.yaml) | Students cut a card on the tub | 1 | 40 | 17 | 232 |
-| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 12 | 0 | 72 |
+| [v1.10](plan_specs/releases/v1.10.yaml) | Finds measured from sentence to card | 1 | 13 | 0 | 78 |
 | [v2.0](plan_specs/releases/v2.0.yaml) | Cloud platform foundation | 3 | 17 | 0 | 164 |
 | [v2.1](plan_specs/releases/v2.1.yaml) | Web app, debate tub & async jobs | 3 | 18 | 0 | 198 |
 | [v2.2](plan_specs/releases/v2.2.yaml) | Research workspace | 2 | 12 | 0 | 117 |
@@ -599,6 +599,9 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [The next card.select and card.markup versions cut what the coach cuts, tuned on the dev split](plan_specs/v1/e09-v1-quality-pilot/t09-card-prompts-cut-what-the-coach-cuts.yaml) `v1-e09-t09-card-prompts-cut-what-the-coach-cuts` | Succeeded | 1 | 4.0 |
 | [Model markup spans are snapped to whole words and same-style overlaps merged before the guard, so no card is refused](plan_specs/v1/e09-v1-quality-pilot/t10-overlapping-underlines-merged-before-the-guard.yaml) `v1-e09-t10-overlapping-underlines-merged-before-the-guard` | Succeeded | 2 | 3.0 |
 | [Six more first halves keep their hyphen in a PDF](plan_specs/v1/e09-v1-quality-pilot/t100-six-more-first-halves-keep-their-hyphen.yaml) `v1-e09-t100-six-more-first-halves-keep-their-hyphen` | Pending | 1 | 6.0 |
+| [A role that isn't the author's is refused](plan_specs/v1/e09-v1-quality-pilot/t101-a-role-that-is-not-the-authors-is-refused.yaml) `v1-e09-t101-a-role-that-is-not-the-authors-is-refused` | Pending | 2 | 6.0 |
+| [Credentials printed in papers and PDFs are read](plan_specs/v1/e09-v1-quality-pilot/t102-credentials-printed-in-papers-and-pdfs-are-read.yaml) `v1-e09-t102-credentials-printed-in-papers-and-pdfs-are-read` | Pending | 1 | 6.0 |
+| [Credentials on web pages are read](plan_specs/v1/e09-v1-quality-pilot/t103-credentials-on-web-pages-are-read.yaml) `v1-e09-t103-credentials-on-web-pages-are-read` | Pending | 1 | 6.0 |
 | [card.select and card.markup 1.1.0 are the promoted versions, so the coach's auto-cuts use them](plan_specs/v1/e09-v1-quality-pilot/t11-card-prompts-1-1-0-promoted.yaml) `v1-e09-t11-card-prompts-1-1-0-promoted` | Succeeded | 2 | 2.0 |
 | [Sonnet 5.5 is measured on the golden cards, and dev's card cutting moves to it if it clears main's thresholds](plan_specs/v1/e09-v1-quality-pilot/t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate.yaml) `v1-e09-t12-sonnet-5-5-cuts-cards-if-it-passes-the-gate` | Succeeded | 2 | 3.0 |
 | [A card.markup version written for Sonnet 5.5 underlines as a coach would, or markup stays on Sonnet 4.6](plan_specs/v1/e09-v1-quality-pilot/t13-card-markup-for-sonnet-5-5.yaml) `v1-e09-t13-card-markup-for-sonnet-5-5` | Succeeded | 2 | 4.0 |
@@ -640,7 +643,7 @@ Golden-card and LLM evaluations gate prompt/model changes; the CLI is packaged a
 | [card.select 1.1.1, which cuts one passage, is measured with card.markup 2.0.0 on prod's model](plan_specs/v1/e09-v1-quality-pilot/t49-card-select-1-1-1-measured-with-markup-2-0-0.yaml) `v1-e09-t49-card-select-1-1-1-measured-with-markup-2-0-0` | Succeeded | 4 | 6.0 |
 | [Prod's own settings file may hold a Claude API key, and only the card prompts may use it](plan_specs/v1/e09-v1-quality-pilot/t50-prods-settings-file-allows-the-claude-key.yaml) `v1-e09-t50-prods-settings-file-allows-the-claude-key` | Succeeded | 3 | 4.0 |
 | [The kritik guidance is tested on new kritik cards that it was not drafted from](plan_specs/v1/e09-v1-quality-pilot/t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from.yaml) `v1-e09-t51-kritik-guidance-tested-on-cards-it-was-not-drafted-from` | Pending | 3 | 4.0 |
-| [An author's credentials are looked for by name when no linked page states them](plan_specs/v1/e09-v1-quality-pilot/t52-credentials-found-by-a-search-for-the-author.yaml) `v1-e09-t52-credentials-found-by-a-search-for-the-author` | Pending | 1 | 5.0 |
+| [An author's credentials are looked for by name when no linked page states them](plan_specs/v1/e09-v1-quality-pilot/t52-credentials-found-by-a-search-for-the-author.yaml) `v1-e09-t52-credentials-found-by-a-search-for-the-author` | Succeeded | 1 | 5.0 |
 | [Footnotes and running lines come out of a PDF's passages, and nothing the author wrote in the body is lost](plan_specs/v1/e09-v1-quality-pilot/t53-footnotes-come-out-of-pdf-passages.yaml) `v1-e09-t53-footnotes-come-out-of-pdf-passages` | Succeeded | 2 | 6.0 |
 | [The next card.markup never underlines a whole cut, and finds more of the coach's underlining on longer cards](plan_specs/v1/e09-v1-quality-pilot/t54-the-next-card-markup-chooses-on-every-card.yaml) `v1-e09-t54-the-next-card-markup-chooses-on-every-card` | Succeeded | 5 | 6.0 |
 | [card.markup 2.0.0 is measured on the cuts prod makes today, and the coach reads the underlining before any pin](plan_specs/v1/e09-v1-quality-pilot/t55-card-markup-2-0-0-measured-on-prods-own-cuts.yaml) `v1-e09-t55-card-markup-2-0-0-measured-on-prods-own-cuts` | Succeeded | 1 | 3.0 |
@@ -954,7 +957,7 @@ Debaters cut their own cards on the tub: a signed-in student pastes an argument 
 | [A cite's missing parts are filled in before a card can be saved](plan_specs/v1/e42-student-web-card-cutting/t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved.yaml) `v1-e42-t27-a-cites-missing-parts-are-filled-in-before-a-card-is-saved` | Succeeded | 1 | 6.0 |
 | [The Coach page lists what was cut by debater](plan_specs/v1/e42-student-web-card-cutting/t28-the-coach-page-lists-cuts-by-debater.yaml) `v1-e42-t28-the-coach-page-lists-cuts-by-debater` | Succeeded | 1 | 6.0 |
 | [The Coach page shows what cuts cost and how many cards the team has cut](plan_specs/v1/e42-student-web-card-cutting/t29-the-coach-page-shows-spending-and-cards-cut.yaml) `v1-e42-t29-the-coach-page-shows-spending-and-cards-cut` | InProgress | 1 | 6.0 |
-| [The Coach page shows how often debaters use the site](plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml) `v1-e42-t30-the-coach-page-shows-how-the-site-is-used` | Pending | 1 | 6.0 |
+| [The Coach page shows how often debaters use the site](plan_specs/v1/e42-student-web-card-cutting/t30-the-coach-page-shows-how-the-site-is-used.yaml) `v1-e42-t30-the-coach-page-shows-how-the-site-is-used` | InProgress | 1 | 6.0 |
 | [A debater can send the coach a feature request, and the coach can post it on GitHub](plan_specs/v1/e42-student-web-card-cutting/t31-a-debater-sends-the-coach-a-feature-request.yaml) `v1-e42-t31-a-debater-sends-the-coach-a-feature-request` | Pending | 2 | 6.0 |
 | [A debater is asked now and then how well the site works for them](plan_specs/v1/e42-student-web-card-cutting/t32-a-debater-is-asked-to-review-the-site.yaml) `v1-e42-t32-a-debater-is-asked-to-review-the-site` | Pending | 1 | 6.0 |
 | [The web reads an arXiv paper's abstract page, as the command line does](plan_specs/v1/e42-student-web-card-cutting/t33-the-web-reads-an-arxiv-papers-abstract-page.yaml) `v1-e42-t33-the-web-reads-an-arxiv-papers-abstract-page` | InProgress | 2 | 6.0 |
@@ -987,6 +990,7 @@ The path from a sentence to a card is measured: whether the right article is fou
 | [A student's cut can find news](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t10-students-cuts-can-find-news.yaml) `v1-e43-t10-students-cuts-can-find-news` | Pending | 2 | 6.0 |
 | [A find's sentence is read into its claim, warrants and conditions](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t11-the-sentence-is-read-into-its-parts.yaml) `v1-e43-t11-the-sentence-is-read-into-its-parts` | Pending | 2 | 6.0 |
 | [Why Semantic Scholar and Crossref fail over half their calls in a find is found and stopped](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t12-two-sources-fail-over-half-their-calls-in-a-find.yaml) `v1-e43-t12-two-sources-fail-over-half-their-calls-in-a-find` | InProgress | 1 | 6.0 |
+| [An article that can't be read takes no place in a find](plan_specs/v1/e43-finds-measured-from-sentence-to-card/t13-an-article-that-cant-be-read-takes-no-place-in-a-find.yaml) `v1-e43-t13-an-article-that-cant-be-read-takes-no-place-in-a-find` | InProgress | 1 | 6.0 |
 
 
 ## V2

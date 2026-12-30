@@ -224,6 +224,9 @@ class FetchReport(BaseModel):
     )
     pdf_address: str | None = Field(default=None, exclude=True)
     """The page's own address for its PDF, which `cut` alone prints (v1-e09-t70). Never in the JSON."""
+    text_characters: int | None = Field(default=None, exclude=True)
+    """How long the snapshot's saved text is, which a find's walk reads (v1-e43-t13). None with no
+    snapshot. Never in the JSON."""
 
 
 class ArticleFetch:
@@ -299,8 +302,10 @@ class ArticleFetch:
     async def _report(self, outcome: RetrievalOutcome) -> FetchReport:
         snapshot = outcome.snapshot
         summary = None
+        text_characters = None
         if snapshot is not None:
             loaded = await self._snapshots.load(snapshot)
+            text_characters = len(loaded.normalized.text)
             summary = SnapshotSummary(
                 snapshot_id=snapshot.snapshot_id,
                 provenance_mode=snapshot.provenance_mode,
@@ -332,6 +337,7 @@ class ArticleFetch:
             provenance_mode=snapshot.provenance_mode if snapshot is not None else None,
             snapshot=summary,
             pdf_address=outcome.pdf_address,
+            text_characters=text_characters,
         )
 
 

@@ -49,7 +49,9 @@ are fixed here rather than at each `raise`:
     `search --auto-cut N` made fewer than N VERIFIED cards because the candidates ran out: every
     result was tried, and too few were accessible and verified (`v1-e08-t06`). The JSON says whether
     every other result was inaccessible (`ALL_REMAINING_INACCESSIBLE`) or some were cut and not
-    verified, or could not be cut (`CANDIDATES_EXHAUSTED`). What was cut is written all the same.
+    verified, or could not be cut (`CANDIDATES_EXHAUSTED`), or which limit on the articles read, the
+    results tried or the time ended it first (`READ_LIMIT_REACHED`, `TRIED_LIMIT_REACHED`,
+    `TIME_LIMIT_REACHED`, `v1-e43-t13`). What was cut is written all the same.
 
 `9` — `BUDGET_EXCEEDED`
     `search --auto-cut N` stopped short of N VERIFIED cards because the budget guard refused a model

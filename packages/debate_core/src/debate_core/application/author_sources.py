@@ -7,10 +7,11 @@
    (:func:`~debate_core.retrieval.author_notes.author_notes`), for the authors its metadata names and the
    ones it shows its reader. Most missing credentials are here, in an author bio. A PDF's first footnotes are
    read with it when the snapshot leaves them out (`v1-e09-t53`): an author's note is one of them.
-2. **One page it links to, only when no passage above states an author's role** and no metadata states a
-   credential. That page is the author's, when the source links the author's own name to it on its own
-   site; or the paper's full text, when the source is a paper's abstract page. Nothing else is ever read:
-   no search for a name, and no page about anyone but the authors the source publishes.
+2. **One page it links to, only when no passage above states an author's role**, or the only one that does is
+   a bio the page cuts off at its own "Read more" (`v1-e09-t52`), and no metadata states a credential. That
+   page is the author's, when the source links the author's own name to it on its own site; or the paper's
+   full text, when the source is a paper's abstract page. Nothing else is ever read: no search for a name,
+   and no page about anyone but the authors the source publishes.
 
 ## The limits on the second read (the PM's rulings, 2026-12-25)
 
@@ -45,7 +46,7 @@ from debate_core.retrieval.author_notes import (
     under_the_title,
 )
 from debate_core.retrieval.citation_harvest import CitationCandidates, Harvested
-from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, CiteRegion, RegionKind
+from debate_core.retrieval.cite_regions import EDGE_PARAGRAPHS, CiteRegion, LinkedPage, RegionKind
 from debate_core.retrieval.joined_letters import plain_letters
 from debate_core.retrieval.person_names import same_person
 from debate_core.retrieval.writers_page import on_the_same_site
@@ -125,7 +126,7 @@ class AuthorSources:
             regions.insert(0, CiteRegion(RegionKind.UNDER_TITLE, lines))
         if html is not None and not citation.author_credentials.is_present:
             published = _published(cited, bylined, people)
-            silent = [name for name in published if not any(note.states_role for note in notes.get(name, ()))]
+            silent = [name for name in published if not _says_what_they_do(notes.get(name, ()))]
             regions += await self._linked(html, url, silent, everyone, may_fetch=may_fetch)
         return FoundAuthors(_with_byline(candidates, cited, bylined), tuple(regions))
 
@@ -135,6 +136,7 @@ class AuthorSources:
         """What the author pages, or the full text, `page` links to say about its `silent` authors, who
         are at most :data:`MAX_LINKED_PAGES` (`_published`), so at most that many pages are asked for."""
         regions: list[CiteRegion] = []
+        kind = LinkedPage.FULL_TEXT if full_text_link(page, url) is not None else LinkedPage.AUTHORS_OWN
         if self._cite_pages is None or not silent:
             return regions
         full_text = full_text_link(page, url)
@@ -155,7 +157,7 @@ class AuthorSources:
                     each = _NOTES_FOR_ONE if len(names) == 1 else _NOTES_FOR_EACH
                     for name in names:
                         notes = author_notes(read, name, everyone, their_own_page=full_text is None)
-                        regions += [_region(note, page=address) for note in notes[:each]]
+                        regions += [_region(note, page=address, linked=kind) for note in notes[:each]]
         except TimeoutError:
             _left_out("it took too long")
         return regions
@@ -183,6 +185,13 @@ class AuthorSources:
         return read
 
 
+def _says_what_they_do(notes: Sequence[AuthorNote]) -> bool:
+    """Whether the source itself states an author's role, in a passage it shows whole. A bio that stops at the
+    page's own "Read more" is not the whole bio, so the author's page is read as well (`v1-e09-t52`)."""
+    stated = [note for note in notes if note.states_role]
+    return bool(stated) and not any(note.is_cut_off for note in stated)
+
+
 def _not_in(text: str, footnotes: Sequence[str]) -> list[str]:
     """The footnotes `text` does not hold, by their letters and digits: an older snapshot has them all, and
     may have a joined letter where a footnote read today has its plain ones (v1-e09-t95)."""
@@ -208,8 +217,10 @@ def _believed(page: CitePage, names: Sequence[str], site: str) -> SourcePage | N
     return read if any(names_in_full(name, said) for name in names) else None
 
 
-def _region(note: AuthorNote, *, page: str | None = None) -> CiteRegion:
-    return CiteRegion(RegionKind.ABOUT, note.text, about=note.about, page=page)
+def _region(note: AuthorNote, *, page: str | None = None, linked: LinkedPage | None = None) -> CiteRegion:
+    return CiteRegion(
+        RegionKind.ABOUT, note.text, about=note.about, page=page, linked=linked, hidden=note.is_hidden
+    )
 
 
 def _distinct(names: Iterable[str]) -> tuple[str, ...]:

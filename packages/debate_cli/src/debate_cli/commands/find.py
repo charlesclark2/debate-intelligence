@@ -13,11 +13,12 @@ searches and cuts the card. `search --auto-cut` needs a query, a taxonomy `--arg
    store (:func:`~debate_cli.search_run.run_search`), asking the reading's queries; the stored search's
    query is the sentence.
 3. **Cut.** `search --auto-cut`'s batch (:func:`~debate_cli.search_auto_cut.auto_cut`) cuts the ranked
-   results in order until `--cards` cards are VERIFIED, the results run out, or the budget guard
-   refuses a call, into one .docx bundle with its manifest and report. Every card is cut for the
-   coach's sentence itself: the research need the model is told is the sentence, with no argument, and
-   the bundle's block heading is the sentence. The inferred argument and need are printed and kept in
-   the report's `claim`, and change nothing cut (until v1-e09-t17 wires cutting by argument type).
+   results in order until `--cards` cards are VERIFIED, 20 articles were read, the results or another
+   limit run out (v1-e43-t13), or the budget guard refuses a call, into one .docx bundle with its
+   manifest and report. Every card is cut for the coach's sentence itself: the research need the model
+   is told is the sentence, with no argument, and the bundle's block heading is the sentence. The
+   inferred argument and need are printed and kept in the report's `claim`, and change nothing cut
+   (until v1-e09-t17 wires cutting by argument type).
 
 `--max-cost` is one limit for the whole command, the reading's call and every cut's: the budget guard
 puts each call to it before the call is made. A reading the guard refuses falls open, and the first
@@ -33,8 +34,8 @@ the warning when the reading fell open.
 
 ## Exit codes
 
-As `search --auto-cut`'s: 0 when `--cards` cards are VERIFIED, 8 when every result was tried and fewer
-were, 9 when the budget guard stopped it short. A search that could not give results ends as `search`
+As `search --auto-cut`'s: 0 when `--cards` cards are VERIFIED, 8 when the results or a limit ran out and
+fewer were, 9 when the budget guard stopped it short. A search that could not give results ends as `search`
 does, with nothing cut: 1, 3 or 7, with the reading in the details. 2 for a usage error, an unknown
 `--topic` among them, before any model call.
 """
@@ -126,10 +127,12 @@ def find(
     A model turns the sentence into 2 to 4 search queries and, where one fits, the argument and need on
     the topic it is part of; both are printed before the search. If the model cannot be used, the
     sentence alone is searched, and a warning says so. The results are then cut in rank order, skipping
-    any that are paywalled, blocked or robots-disallowed, until N cards are VERIFIED. Every card is cut
-    for the sentence itself. Verified cards go under one block heading, the sentence, in the bundle;
-    UNVERIFIED cards only in its separate "UNVERIFIED — not finished cards" section, and never count
-    toward N. A table and the report say what became of each result.
+    any that are paywalled, blocked or robots-disallowed, until N cards are VERIFIED or 20 articles were
+    read. An article that can't be read is not one of the 20: the next result is tried, up to 40 in all,
+    and past the first 20 none is started after 10 minutes. Every card is cut for the sentence itself.
+    Verified cards go under one block heading, the sentence, in the bundle; UNVERIFIED cards only in its
+    separate "UNVERIFIED — not finished cards" section, and never count toward N. A table and the report
+    say what became of each result.
 
     Exit codes:
     0  N cards are VERIFIED
@@ -137,7 +140,7 @@ def find(
     2  usage error, for example an unknown --topic (the valid ones are listed)
     3  no provider answered: each failed, timed out or was skipped
     7  every provider answered, and nothing matched
-    8  short: every result was tried, and fewer than N cards are VERIFIED
+    8  short: the results or a limit ran out, and fewer than N cards are VERIFIED
     9  budget exceeded: the budget guard stopped it short of N cards
     """
     cli = cli_context(ctx)

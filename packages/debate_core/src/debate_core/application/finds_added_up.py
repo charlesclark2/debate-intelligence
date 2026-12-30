@@ -20,11 +20,11 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from debate_core.application.batch_cut_service import BatchStopReason
+from debate_core.application.batch_cut_service import BatchEntryStatus, BatchStopReason
 from debate_core.application.card_types import CardFailureReason, EvidenceDoesNotSupportNeed
 from debate_core.application.errors import error_code_of_class
 from debate_core.application.find_stages import NOT_RECORDED, READ_STAGES, ArticleStage, FindLine
-from debate_core.domain import AccessStatus
+from debate_core.domain import AccessStatus, VerificationStatus
 
 __all__ = [
     "PAGES_READ",
@@ -118,7 +118,8 @@ def find_of_line(line: FindLine) -> Find:
 
 
 class _OlderEntry(BaseModel):
-    status: Literal["VERIFIED", "UNVERIFIED", "SKIPPED", "FAILED", "BUDGET_EXCEEDED"]
+    status: BatchEntryStatus | VerificationStatus
+    """A card's own status, or what became of an article that gave none."""
     access_status: AccessStatus | None
     fetched: bool
     reasons: tuple[str, ...]
@@ -175,16 +176,14 @@ def _older_stage(entry: _OlderEntry) -> ArticleStage | None:
     if entry.snapshot_id is None:
         closed = None if entry.access_status is None else _CLOSED.get(entry.access_status)
         return closed if closed is None or entry.fetched else ArticleStage.KNOWN_CLOSED
-    match entry.status:
-        case "VERIFIED":
-            return ArticleStage.CARD_VERIFIED
-        case "UNVERIFIED":
-            only_the_cite = entry.reasons == (CardFailureReason.CITATION_UNVERIFIED.value,)
-            return ArticleStage.ONLY_THE_CITE if only_the_cite else ArticleStage.CARD_NOT_VERIFIED
-        case "BUDGET_EXCEEDED":
-            return ArticleStage.MONEY_REFUSED
-        case "FAILED" | "SKIPPED":
-            return ArticleStage.DOES_NOT_SUPPORT if _DOES_NOT_SUPPORT in entry.reasons else None
+    if entry.status == VerificationStatus.VERIFIED:
+        return ArticleStage.CARD_VERIFIED
+    if entry.status == VerificationStatus.UNVERIFIED:
+        only_the_cite = entry.reasons == (CardFailureReason.CITATION_UNVERIFIED.value,)
+        return ArticleStage.ONLY_THE_CITE if only_the_cite else ArticleStage.CARD_NOT_VERIFIED
+    if entry.status == BatchEntryStatus.BUDGET_EXCEEDED:
+        return ArticleStage.MONEY_REFUSED
+    return ArticleStage.DOES_NOT_SUPPORT if _DOES_NOT_SUPPORT in entry.reasons else None
 
 
 # ------------------------------------------------------------------------------------------------

@@ -1384,6 +1384,12 @@ FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
             "MODEL_DECLINED",
             (5, 1, {"model_failed": 1}),
         ),
+        (
+            Stage(FIVE_GOOD, router=EveryPageRouter(refuse={1: OVER})),
+            "BUDGET_EXCEEDED",
+            "LIMIT_REACHED",
+            (5, 1, {"money_refused": 1}),
+        ),
     ],
     ids=[
         "a-card",
@@ -1396,6 +1402,7 @@ FIVE_GOOD: Final = {name: VERIFYING for name in ("a", "b", "c", "d", "e")}
         "minute-eight",
         "switched-off",
         "the-model-ended-it",
+        "the-jobs-money",
     ],
 )
 async def test_a_cut_jobs_log_has_one_line_of_what_became_of_its_articles(

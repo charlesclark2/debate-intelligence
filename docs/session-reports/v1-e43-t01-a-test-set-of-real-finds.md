@@ -27,8 +27,9 @@ model call was made. I did not open the coach's sentences. The Goal stays `InPro
 3. The coach grades. The baseline comes last.
 
 **For the PM to know:**
-- **The page is not tested in Safari.** This Mac has Playwright's Chromium only. The coach's try of the made-up
-  page is the Safari check: grade three rows, close the window, open it again.
+- **The page keeps its grades in Safari and in Chrome.** The coach tried the made-up page in both on 2026-12-29:
+  the grades were still there after closing the window and opening it again. The other checks of the page, such as
+  using it by keyboard alone, ran in Chromium only.
 - **The recording may take 45 minutes, not 15.** A source that failed three times is left alone for a minute
   before it is asked again, and Crossref and Semantic Scholar failed more than half their calls in the saved finds.
 - **About 440 rows are likely with 20 sentences,** close to the limit of 450, so round two may lose a few rows.
@@ -547,7 +548,7 @@ tests.
 
 ## Operator follow-ups
 
-1. Try the made-up page in Safari and in Chrome.
+1. Done on 2026-12-29: the coach tried the made-up page in Safari and in Chrome, and the grades were kept.
 2. Run [block 1](#block-1-take-the-sentences-in), once the private file holds the sentences the coach has approved.
 3. Wait for this session's commit of `split.json`, then run [block 2](#block-2-check-the-sources).
 4. Run [block 3](#block-3-record) after the PM has read it, and not on a Wednesday.

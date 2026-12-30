@@ -189,9 +189,25 @@ None.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-30
 
-**Notes:**
+**Notes:** Accepted, complete at c34bf5a. The PM read the whole change. A space goes in only where the font's own widths and
+the places of the words show a gap, and no word list or model is asked. Joined with today's dev (80a6e91, no clash), 12,163
+tests of the extractors, the retrieval, the evidence code, the worker, the evals, the documents and the specs pass. One more
+fails, on a file's read-only mode, and it fails on dev too in the PM's container. ruff, the import contracts and the spec
+validation are clean. The PM planted 15 faults, and the tests catch 14. The one they miss: letter spacing that a page saves
+and restores around a drawing. The code handles it, but no test holds it. The counts over the stored articles, and the reading
+of the six footnotes that now come out of `7575`, are the session's. The PM could not repeat them.
+
+Rulings:
+1. **The refusal stays unbuilt:** yes. The spec says so, and no stored article would meet it. The share, code and sentence
+   in this report are the starting point if one turns up. The coach approves the sentence then.
+2. **The seven lines on page 32 stay as they are:** yes. Putting spaces into a table is the worse fault.
+3. **The six footnotes and the power of ten in `7575`:** right. Both follow from rules already accepted.
+4. **The test helper outside the spec's packages:** fine.
+
+Known limit, accepted: two single letters side by side, as in "Was I a warden", stay together in a PDF with this fault. Before
+this task all of its words did.

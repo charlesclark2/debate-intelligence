@@ -187,6 +187,23 @@ def test_counts_that_hang_do_not_pile_up(world: World, caplog: pytest.LogCapture
     assert SUBJECT not in caplog.text and "searches" not in caplog.text and "debater" not in caplog.text
 
 
+def test_the_log_says_how_long_a_copy_of_the_functions_first_two_writes_took_and_no_more(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    """What the runbook's check on dev reads: a cold write and a warm one."""
+    caplog.set_level(logging.INFO)
+    world.counting.connect()
+    for _ in range(3):
+        world.counting.signed_in(a_session())
+    world.counting._threads.shutdown(wait=True)  # pyright: ignore[reportPrivateUsage]
+
+    assert sorted(record.getMessage() for record in caplog.records) == [
+        "the connection for the counts of use took 0 ms",
+        "the first write of the counts of use took 0 ms",
+        "the second write of the counts of use took 0 ms",
+    ]
+
+
 def test_a_cart_past_its_day_and_a_removed_accounts_session_raise_neither_the_day_nor_the_month(
     world: World,
 ) -> None:

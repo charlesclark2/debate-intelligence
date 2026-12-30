@@ -21,7 +21,9 @@ down costs each debater one wait and not one on every page. One slow write alone
 its limit and a session of a removed account raise neither. When the second write is lost, the month is one
 count lower than the days: the two can differ by a few.
 
-The log gets a line that a count was not written, and never whose, of what, or how many.
+The log gets a line that a count was not written, and never whose, of what, or how many. It also gets how long
+the connection and the first two writes of each copy of the function took, a cold and a warm one: the
+runbook's check of the limits reads those (`docs/runbooks/cut-worker.md`).
 """
 
 from __future__ import annotations
@@ -72,11 +74,18 @@ class UsageCounting:
         self._lock = threading.Lock()
         self._slow_in_a_row = 0
         self._paused_until = float("-inf")
+        self._untimed = iter(("first", "second"))
 
     def connect(self) -> None:
         """Open the store's connection on a thread of its own, and wait for nothing. A failure is left for the
         first count to meet."""
-        self._start(self._store.connect)
+
+        def connect() -> None:
+            started = self._monotonic()
+            self._store.connect()
+            logger.info("the connection for the counts of use took %d ms", self._since(started))
+
+        self._start(connect)
 
     def signed_in(self, session: Session) -> None:
         """Count a sign-in, and keep the username and the day."""
@@ -95,11 +104,13 @@ class UsageCounting:
         most = CART_COUNTS_A_DAY if what is UsageCount.ADDED_TO_CART else None
 
         def write() -> None:
-            if not self._store.count_day(account, day, what, by, most=most):
-                return
-            if username is not None:
-                self._store.signed_in(account, username, day)
-            self._store.count_month(day, what, by)
+            began = self._monotonic()
+            if self._store.count_day(account, day, what, by, most=most):
+                if username is not None:
+                    self._store.signed_in(account, username, day)
+                self._store.count_month(day, what, by)
+            if which := next(self._untimed, None):
+                logger.info("the %s write of the counts of use took %d ms", which, self._since(began))
 
         started = self._start(write)
         if started is None:
@@ -114,6 +125,9 @@ class UsageCounting:
             self._slow_in_a_row = 0
         else:
             self._pause(type(problem).__name__)
+
+    def _since(self, started: float) -> float:
+        return (self._monotonic() - started) * 1000
 
     def _start(self, write: Callable[[], None]) -> Future[Exception | None] | None:
         """Make `write` on another thread, whose result is what went wrong; None when no thread is free."""

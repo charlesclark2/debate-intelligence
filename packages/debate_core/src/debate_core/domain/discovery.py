@@ -192,9 +192,8 @@ class ProviderResponse(DomainModel):
     :attr:`~debate_core.domain.SearchStatus.PARTIAL`; it never fails the search. That is only
     possible if a partial answer is representable, which is what `partial` and `error` are for.
 
-    A shortfall that should be reported but not make the answer partial goes in `notes`: a feed that
-    has failed on every read for days, which a retry will not fix (PM ruling 2026-11-05), and a query
-    answered only on its second try, after a 429 (v1-e43-t12).
+    A shortfall that should be reported but not make the answer partial goes in `notes`: today, only
+    a feed that has failed on every read for days, which a retry will not fix (PM ruling 2026-11-05).
     A search record stored before `notes` existed reads with none.
 
     Every result names the provider that answered. A response carrying another provider's result
@@ -215,8 +214,7 @@ class ProviderResponse(DomainModel):
         default=(),
         description=(
             "Shortfalls reported without making the answer partial: a feed that has failed on every "
-            "read for days, named with when it started failing (v1-e07-t14), or a first try answered "
-            "HTTP 429 (v1-e43-t12)."
+            "read for days, named with when it started failing (v1-e07-t14)."
         ),
     )
 

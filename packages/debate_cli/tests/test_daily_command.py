@@ -1178,6 +1178,8 @@ def test_auto_cut_with_no_new_results_is_short_and_writes_no_bundle(cutting: Sea
     report = json.loads((tmp_path / DIGESTS / "politics-2026-09-18.report.json").read_text(encoding="utf-8"))
     assert report["entries"] == []
     assert "articles" not in report, "a digest's cut has no reading limits (v1-e43-t13)"
+    assert "stages" not in report, "and is not counted (v1-e43-t02)"
+    assert not (tmp_path / "data" / "find-stages").exists()
     assert "Articles:" not in result.stdout
 
 

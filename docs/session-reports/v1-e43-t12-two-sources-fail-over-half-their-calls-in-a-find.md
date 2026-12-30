@@ -567,9 +567,25 @@ and at most 8 of 20 Semantic Scholar calls failed. A miss is recorded as a miss.
 <!-- Completed by the PM only. scripts/task pr refuses to open a PR unless the last Verdict in
 this report is ACCEPTED. A later review is appended after this one; this one is never edited. -->
 
-**Verdict:** PENDING
+**Verdict:** ACCEPTED
 <!-- ACCEPTED / CHANGES_REQUESTED -->
 
-**Reviewed by / date:**
+**Reviewed by / date:** PM (Claude), 2026-12-29
 
-**Notes:**
+**Notes:** Accepted, partial at 42e2561: ac1 to ac4 pass, and ac5 is the operator's five finds after the merged build is
+installed. The PM read the code against the ruling of 2026-12-29 and joined the branch with dev at 7f46909. One import line
+of `test_cut_job_worker.py` clashed, and the joined version keeps dev's line, which holds both names. On the join, 2,352
+tests of the discovery adapters, `find`, `search`, the cut worker, the documents and the specs pass, and ruff, pyright and
+the import contracts are clean. Of 16 faults the PM planted, the discovery tests and the cut and search tests catch 14.
+
+Rulings:
+1. **Fewer answers in a long search:** accepted, no change. A `find` and a web cut ask four queries, and those are what this
+   task is for. The higher figure for Crossref assumed that it refuses nothing, and it does refuse.
+2. **A query answered on its second try** counts toward the Crossref mark as one that met a 429, and doesn't count as a
+   failed call. Both are as built.
+3. **The two sentences in `domain/`:** right to leave them. The next task that changes that package corrects them.
+4. **Two rules no test holds,** for the next task that changes these files: a 429's quick answer stays out of Crossref's
+   usual answer time, and a late answer or late 429 of a source that doesn't ask again counts as it did before this task.
+   The code does both today.
+5. **v1-e43-t01:** its branch meets this one with no clash, but three of its tests hold the old pace and the old single try.
+   This task merges first. v1-e43-t01 then merges dev and corrects those three before its recording.

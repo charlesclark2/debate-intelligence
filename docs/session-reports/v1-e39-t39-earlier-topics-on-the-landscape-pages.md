@@ -220,7 +220,12 @@ deleted because no link would lead to the page that says so.
 
 | Command | Result |
 |---|---|
-@@CHECKS@@
+| `hard_stop.py 600 uv run scripts/affected_tests.py --run --slow`, once | 57 test files: 1,811 passed in 331 s. Its 2 files of slow tests had none to run. Exit 0 |
+| `ruff check .`, `ruff format --check .`, `lint-imports` | Passed; 24 kept, 0 broken |
+| `validate_specs.py`, `check_links.py`, `check_command_blocks.py --base origin/dev` | OK |
+| `pyright` | Not run: no Python file changed |
+
+**Left to the pull request's CI:** `tests/smoke` and the CLI's `bucket_mode` tests. No file in either changed.
 
 The measuring scripts were scratch files and are not committed. No live request, AWS call or model call was made.
 

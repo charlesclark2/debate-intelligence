@@ -246,7 +246,7 @@ Each row is one session. Every test is shown failing first, and none makes a liv
 
 | Order | Part | Helps | Tests that hold it |
 |---|---|---|---|
-| 1 | **Refuse what isn't the author's role:** page labels, quoted people, thank-you notes, and links back to the article | 9 sources | Author notes, author sources and cite choice: another person's role is refused in each shape |
+| 1 | **Refuse what isn't the author's role:** page labels, quoted people, thank-you notes, and links back to the article | 10 sources | Author notes, author sources and cite choice: another person's role is refused in each shape |
 | 2 | **Papers and PDFs:** marked notes, lines under the name, headings | 21 sources; 8 of the coach's 34 cards | Author notes and the PDF cite tests, with made-up PDFs. A note goes only to the name with its mark |
 | 3 | **Web pages:** lines under the name, tags, encyclopedia block, first-person bios, full first names | 20 sources; 5 of the 34 cards | Author notes and cite choice. A neighbor's role on the next line is refused |
 | 4 | **Cut-off bios and past jobs:** read the linked page (ac6) | 7 sources at most | Author sources: the page is read, the limits hold, a failed page doesn't fail the cut |

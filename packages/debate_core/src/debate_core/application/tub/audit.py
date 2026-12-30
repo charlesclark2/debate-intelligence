@@ -53,6 +53,10 @@ account no longer had a second factor it may sign in with (PM ruling, 2026-10-20
   took it back, with the account's subject.
 * `cutting-turned-on` and `cutting-turned-off` (`v1-e42-t09`): the coach's switch, which is every account's,
   so the record names none.
+* `student-cutting-stopped` and `student-cutting-given-back` (`v1-e42-t24`): a coach stopped one student's
+  cutting on the site, or ended that stop. Each names the coach's account and the student's, by their opaque
+  ids, and no cut. A stop ended on the coach's command line has no actor subject, as its other commands have
+  none.
 
 The four records of a cut name the job by its id and say whether it was asked with a sentence or a link.
 No record has a field the sentence, the link, a title or a word of the card could go into.
@@ -168,6 +172,8 @@ class AuditAction(StrEnum):
     ONE_STUDENTS_CUTS_LISTED = "one-students-cuts-listed"
     CUT_SPENDING_VIEWED = "cut-spending-viewed"
     USAGE_COUNTS_VIEWED = "usage-counts-viewed"
+    STUDENT_CUTTING_STOPPED = "student-cutting-stopped"
+    STUDENT_CUTTING_GIVEN_BACK = "student-cutting-given-back"
 
 
 _ONE_CARD: Final = frozenset({AuditAction.CARD_VIEWED, AuditAction.CARD_COPIED})
@@ -188,6 +194,7 @@ _COACHS_VIEWS: Final = frozenset(
         AuditAction.USAGE_COUNTS_VIEWED,
     }
 )
+_STOPS: Final = frozenset({AuditAction.STUDENT_CUTTING_STOPPED, AuditAction.STUDENT_CUTTING_GIVEN_BACK})
 _JOB_ID: Final = re.compile(CUT_JOB_ID_PATTERN)
 _OUTCOME: Final = re.compile(CUT_OUTCOME_PATTERN)
 _SUBJECT: Final = re.compile(ACCOUNT_SUBJECT_PATTERN)
@@ -242,8 +249,20 @@ class AuditRecord:
             raise ValueError(f"a {self.action.value} record names no card")
         if self.action is AuditAction.SEARCHED and (self.count is None or self.account_subject is not None):
             raise ValueError("a searched record carries its result count, and no account")
+        if self.action in _STOPS:
+            self._check_stop()
         self._check_landscape_fields()
         self._check_cut_fields()
+
+    def _check_stop(self) -> None:
+        if self.actor_role is not Role.COACH:
+            raise ValueError("only a coach stops a student's cutting or gives it back")
+        if self.actor_subject is None and self.action is AuditAction.STUDENT_CUTTING_STOPPED:
+            raise ValueError("a stop names the coach who made it")
+        if self.account_subject is None or _SUBJECT.fullmatch(self.account_subject) is None:
+            raise ValueError("a stop names the student's account by its opaque id")
+        if self.count is not None:
+            raise ValueError("a stop counts nothing")
 
     def _check_cut_fields(self) -> None:
         if self.cut_past_limit and (

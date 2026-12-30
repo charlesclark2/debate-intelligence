@@ -9,13 +9,17 @@
 * `enable`: enable. `account-enabled`.
 * `cutting`: add to or remove from `card-cutting`, which is what lets a student cut cards on the tub
   (ADR-0021 (3)). `card-cutting-allowed` or `card-cutting-withdrawn`. `add` can do it too.
+  A coach's stop on the site (`v1-e42-t24`) is apart from that grant, and a student cuts only with the one
+  and without the other. Giving the grant reads the stop first and says if one stands. It ends it only when
+  asked to, with `student-cutting-given-back`; taking the grant back does not touch it. `list` says it too.
 * `email-second-factor`: add to or remove from that group. `email-second-factor-allowed` or
   `email-second-factor-withdrawn`.
 
 `remove` is :mod:`debate_core.application.tub.removal`'s, since it also deletes the account's cuts.
 
 Every command checks the username first, so an email-shaped name is refused before the pool is
-asked anything. Each writes one audit record (`add` with cutting writes two), after the change it
+asked anything. Each writes one audit record (`add` with cutting writes two, and so does `cutting` that also
+ends a stop), after the change it
 records, holding the account's subject and no name. A temporary password is generated here, handed to
 the directory and returned once in an :class:`IssuedPassword` for the command to print; it is in no
 record and no error.
@@ -26,10 +30,13 @@ fails its next revalidation and ends within five minutes (ADR-0019 (d), Revalida
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
+from debate_core.application.errors import StoreError
+from debate_core.application.ports.cut_jobs import CoachCutGiver
 from debate_core.application.ports.tub import AccountDirectory, AuditSink, DirectoryAccount, GroupNotFound
 from debate_core.application.tub.audit import AuditAction, AuditRecord
 from debate_core.application.tub.identity import (
@@ -44,6 +51,8 @@ from debate_core.application.tub.identity import (
 
 __all__ = ["AccountAdministration", "AccountSummary", "IssuedPassword", "account_change", "summary_of"]
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True, slots=True)
 class AccountSummary:
@@ -53,6 +62,10 @@ class AccountSummary:
     role: Role | None
     cutting: bool = False
     """Whether the coach gave the account cutting. A coach's own account needs no grant."""
+    stop_known: bool = False
+    """Whether it was looked up if a coach stopped the account's cutting on the site (`v1-e42-t24`)."""
+    stopped_since: datetime | None = None
+    """Since when such a stop stands; None when none does, or when that was not looked up."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,11 +86,15 @@ class AccountAdministration:
         directory: AccountDirectory,
         audit: AuditSink,
         clock: Callable[[], datetime],
+        stops: Callable[[], CoachCutGiver],
         new_password: Callable[[], TemporaryPassword] = generate_temporary_password,
     ) -> None:
+        """`stops` opens the job table, and is asked only by :meth:`list` and by giving cutting: the other
+        commands need nothing of it."""
         self._directory = directory
         self._audit = audit
         self._clock = clock
+        self._stops = stops
         self._new_password = new_password
 
     def add(
@@ -104,11 +121,29 @@ class AccountAdministration:
         return IssuedPassword(username=name, role=role, temporary_password=password)
 
     def list(self) -> list[AccountSummary]:
-        """Every account's username and role, by username."""
+        """Every account's username and role, by username, and whether one that has cutting is stopped.
+
+        When the stops can't be read the list is given all the same, with none of them known.
+        """
         accounts = self._directory.list_accounts()
         self._record(AuditAction.ACCOUNTS_LISTED, count=len(accounts))
+        given = [account for account in accounts if CARD_CUTTING_GROUP in account.groups]
+        since: dict[str, datetime | None] = {}
+        try:
+            if given:
+                stops = self._stops()
+                since = {account.username: stops.stopped_since(account.subject) for account in given}
+        except StoreError as problem:
+            logger.warning("whether cutting is stopped could not be read: %s", type(problem).__name__)
         return sorted(
-            (summary_of(account) for account in accounts),
+            (
+                replace(
+                    summary_of(account),
+                    stop_known=account.username in since,
+                    stopped_since=since.get(account.username),
+                )
+                for account in accounts
+            ),
             key=lambda summary: summary.username,
         )
 
@@ -139,16 +174,27 @@ class AccountAdministration:
         self._record(AuditAction.ACCOUNT_ENABLED, account_subject=account.subject)
         return summary_of(account)
 
-    def set_cutting(self, username: str, *, allowed: bool) -> AccountSummary:
-        """Let the account cut cards on the tub, or take that back. The tub learns it within five minutes."""
+    def give_cutting(self, username: str, *, end_stop: bool = False) -> AccountSummary:
+        """Let the account cut cards on the tub. The tub learns it within five minutes.
+
+        The summary says whether a stop a coach made on the site stood before this. It stands after it too,
+        and the account can't cut, unless `end_stop` ends it. When that can't be read nothing is changed.
+        """
         account = self._account(username)
-        if allowed:
-            self._directory.add_to_group(account.username, CARD_CUTTING_GROUP)
-            action = AuditAction.CARD_CUTTING_ALLOWED
-        else:
-            self._directory.remove_from_group(account.username, CARD_CUTTING_GROUP)
-            action = AuditAction.CARD_CUTTING_WITHDRAWN
-        self._record(action, account_subject=account.subject)
+        stops = self._stops()
+        since = stops.stopped_since(account.subject)
+        self._directory.add_to_group(account.username, CARD_CUTTING_GROUP)
+        self._record(AuditAction.CARD_CUTTING_ALLOWED, account_subject=account.subject)
+        if end_stop and since is not None:
+            self._record(AuditAction.STUDENT_CUTTING_GIVEN_BACK, account_subject=account.subject)
+            stops.give_cutting_back(account.subject, at=self._clock())
+        return replace(summary_of(account), stop_known=True, stopped_since=since)
+
+    def take_cutting_back(self, username: str) -> AccountSummary:
+        """Take the grant back, which the tub learns within five minutes. A stop is left as it is."""
+        account = self._account(username)
+        self._directory.remove_from_group(account.username, CARD_CUTTING_GROUP)
+        self._record(AuditAction.CARD_CUTTING_WITHDRAWN, account_subject=account.subject)
         return summary_of(account)
 
     def set_email_second_factor(self, username: str, *, allowed: bool) -> AccountSummary:

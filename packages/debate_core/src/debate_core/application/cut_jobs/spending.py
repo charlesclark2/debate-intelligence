@@ -160,6 +160,8 @@ class CutRefusal(StrEnum):
     """Why no job was made from a well-formed request."""
 
     TURNED_OFF = "turned-off"
+    STOPPED = "stopped"
+    """A coach stopped this account's cutting (`v1-e42-t24`), and has not given it back."""
     TOO_MANY_THIS_HOUR = "too-many-this-hour"
     ALREADY_RUNNING = "already-running"
     ACCOUNT_DAY = "account-day"
@@ -171,6 +173,9 @@ class CutRefusal(StrEnum):
 
 _MESSAGES: Final = {
     CutRefusal.TURNED_OFF: "Your coach has turned off card cutting for now.",
+    CutRefusal.STOPPED: (
+        "Your coach has stopped card cutting for your account. You can still search. Talk to your coach."
+    ),
     CutRefusal.ALREADY_RUNNING: "You already have a cut running. Wait for it to finish.",
     CutRefusal.ACCOUNT_DAY: "You've used today's cuts. You can cut again tomorrow.",
     CutRefusal.TEAM_DAY: ("The team has used its cuts for today. Ask your coach if you need a card cut."),

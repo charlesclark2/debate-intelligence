@@ -329,7 +329,8 @@ def test_only_who_asked_for_a_cut_may_fill_in_its_cite(cutting: OpenCutting) -> 
     assert cutting.jobs.jobs[path.removeprefix("/cut/")].cite_answers is None
     cutting.student("debater.one")
     assert "data-tub-cite-form" in markup(cutting, path)
-    assert "<form" not in seen_by_the_coach(cutting, path)[0].split('<main id="main">')[1].split("</main>")[0]
+    to_the_coach = seen_by_the_coach(cutting, path)[0].split('<main id="main">')[1].split("</main>")[0]
+    assert not re.search(r"data-tub-cite-form|<input|<textarea|<select", to_the_coach)
 
 
 @pytest.mark.parametrize("role", ["student", "coach"])

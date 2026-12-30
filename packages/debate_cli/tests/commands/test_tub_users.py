@@ -15,6 +15,7 @@ import logging
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import boto3
@@ -129,9 +130,12 @@ def pilot(monkeypatch: pytest.MonkeyPatch, clients: tuple[Any, Any]) -> Iterator
 
     monkeypatch.setattr(cognito, "build_cognito_admin_client", admin_client)
     monkeypatch.setattr(cloudwatch_audit, "build_logs_client", logs_client)
-    # `remove` alone opens the job table and the bucket too. No test here gets as far as calling them.
-    for client in ("build_dynamodb_client", "build_result_bucket_client"):
-        monkeypatch.setattr(cut_jobs, client, lambda **_: object())
+    # `remove` opens the bucket too, and no test here gets as far as calling it. `list` and `cutting on` ask
+    # the job table for a coach's stop, and there is none: `test_tub_cutting.py` has the ones with one.
+    monkeypatch.setattr(
+        cut_jobs, "build_dynamodb_client", lambda **_: SimpleNamespace(get_item=lambda **_: {})
+    )
+    monkeypatch.setattr(cut_jobs, "build_result_bucket_client", lambda **_: object())
     monkeypatch.setenv("TUB_USER_POOL_ID", POOL)
     try:
         with stubbed.users, stubbed.audit_log:
@@ -323,10 +327,10 @@ def test_list_shows_usernames_roles_and_cutting_only(pilot: StubbedPilot) -> Non
     assert result.exit_code == ExitCode.OK, result.output
     assert json.loads(result.stdout)["data"] == {
         "accounts": [
-            {"username": "coach.one", "role": "coach", "cutting": False},
-            {"username": "debater.one", "role": "student", "cutting": True},
-            {"username": "debater.two", "role": "student", "cutting": False},
-            {"username": "left.over", "role": "none", "cutting": False},
+            {"username": "coach.one", "role": "coach", "cutting": False, "cutting_stopped": None},
+            {"username": "debater.one", "role": "student", "cutting": True, "cutting_stopped": False},
+            {"username": "debater.two", "role": "student", "cutting": False, "cutting_stopped": None},
+            {"username": "left.over", "role": "none", "cutting": False, "cutting_stopped": None},
         ]
     }
     assert "@example.test" not in result.output

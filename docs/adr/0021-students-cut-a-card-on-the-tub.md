@@ -343,7 +343,8 @@ lookup fails the figures still print.
    `tub users add`. `tub users list` shows who has it. The coach's `TubAccounts` permission set already
    allows the group calls.
 3. **The grant reaches the session within five minutes,** because the app re-reads the groups when it
-   revalidates. Taking it away works the same way. For an immediate stop, use the switch.
+   revalidates. Taking it away works the same way. For an immediate stop, use the switch, or for one student
+   the coach's stop below.
 4. **Without the group,** the navigation shows no Cut a card link, and every cutting route answers 404.
    The check is an access level on the route, beside the existing ones, so the authorization matrix
    covers it.
@@ -352,6 +353,21 @@ lookup fails the figures still print.
    proposal.)* *Amended 2026-12-29 (`v1-e42-t18`):* where the environment allows it, which is dev, the coach may choose one more
    cut past the cuts and dollars a day and the six submissions an hour, and never past the team's caps. The role is the signed-in
    session's. The same choice from a student's account, or in prod, is refused and reserves nothing.
+
+*Amended 2026-12-30 (`v1-e42-t24`).* **A coach can stop one student's cutting at once, from a cut's page on the site.** The stop is an
+item of its own in the job table, `HOLD#<account>` / `STOP`: a yes or a no, and when it was set. The transaction that starts a cut
+checks it, so it holds from the student's next request and no session has to be renewed.
+
+- **It is apart from the grant.** A student cuts only with the switch on, the grant given and no stop. The site makes and ends stops
+  and never touches the grant. `tub users cutting on` gives the grant, leaves a stop standing and says so. With `--end-stop` it ends
+  the stop too. `off` takes the grant back and leaves a stop as it is.
+- **It has no end.** Only a coach's giving back ends it. The item has no `expires_at`, and neither has the account's running place while
+  the stop stands. Only the removal of the account gives the stop an expiry, once the account is gone. A cut that is running finishes.
+- **It shuts the account's running place in the same transaction,** because a tub from before this change asks nothing else. So such a
+  tub refuses a stopped student too, with the sentence for a cut that is already running.
+- **It names a student only by one of their cuts,** so a coach's own account can't be stopped. If it can't be read, no cut starts.
+- **No permission changed.** The tub may already read, check and write any item of the table and delete none, and `TubAccounts` may read
+  and update `HOLD#` items. So a stop that ended stays as an item that says no.
 
 ### (4) Limits against abuse
 
@@ -401,6 +417,10 @@ before the page is sent, as the other two are. `student-cuts-listed` now stands 
 
 *Amended 2026-12-29 (`v1-e42-t29`).* It also gains `cut-spending-viewed`: a coach opened the page of spending. It is written before the
 page is sent, and holds the coach's subject and role, with no figure and no other account.
+
+*Amended 2026-12-30 (`v1-e42-t24`).* It also gains `student-cutting-stopped` and `student-cutting-given-back`. Each holds the coach's
+subject and role and the student's opaque subject, and names no cut. A stop is made first and recorded second. Giving back is
+recorded first and done second. One ended with `tub users cutting on --end-stop` has no coach's subject, as no command's record has.
 
 ### (5) Data: what is sent, what is kept, for how long
 

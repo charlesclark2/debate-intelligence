@@ -263,6 +263,9 @@ def _why_closed(desk: CutDesk, now: datetime) -> str | None:
     """Why the form is not shown: a cut asked for now would only be refused."""
     if not desk.is_on:
         return refusal_message(CutRefusal.TURNED_OFF, now)
+    if desk.is_stopped:
+        stopped = refusal_message(CutRefusal.STOPPED, now)
+        return f"{stopped} Your cut that is running will finish." if desk.running else stopped
     if desk.running is not None:
         return "You have a cut running. Wait for it to finish before you start another."
     if desk.cuts_left == 0 and desk.own_limits is None:

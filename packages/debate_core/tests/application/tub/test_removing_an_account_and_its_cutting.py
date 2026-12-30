@@ -30,6 +30,7 @@ from debate_core.application.tub.removal import (
     COUNTS_NEED_THEIR_APPLY,
     AccountRemoval,
     AccountRemovalNotFinished,
+    AccountRemovedStopLeft,
     AccountRemovedUnrecorded,
 )
 from debate_core.application.tub.usage import UsageCount
@@ -125,6 +126,8 @@ class World:
         ):
             self.finish(self.start(job_id, owner, CREATED_AT + timedelta(minutes=30 * number)))
         self.spent = self.jobs.team_day(DAY)
+        for owner in (ACCOUNT, OTHER_ACCOUNT):
+            self.jobs.stop_cutting(owner, at=CREATED_AT)
         self.counts = InMemoryUsageCounts()
         for owner in (ACCOUNT, OTHER_ACCOUNT):
             for days_ago in (0, 1, 30):
@@ -177,6 +180,8 @@ class World:
         return [cut.job_id for page in pages if page for cut in page.cuts]
 
     def asks_for_a_cut(self) -> CutCreation:
+        """Whether the removal alone keeps the account from cutting: its stop is set aside."""
+        self.jobs.stops.pop(ACCOUNT, None)
         return self.jobs.create(a_cut_job("d" * 32, created_at=self.now), caps=ROOMY_CAPS)
 
     def recorded(self) -> list[tuple[str, str | None]]:
@@ -199,6 +204,7 @@ def test_removing_an_account_deletes_its_cuts_first_and_keeps_the_spend_and_ever
     world.remove()
 
     assert world.coach_sees() == [OTHERS]
+    assert world.jobs.stops_erased_at == {ACCOUNT: world.now + timedelta(days=1)}, "a coach's stop goes too"
 
     assert (world.directory.account, world.cuts_left()) == (None, [])
     assert world.asks_for_a_cut() == CutCreation(CutRefusal.ALREADY_RUNNING), (
@@ -226,14 +232,15 @@ CALLS_OF_A_REMOVAL = [
     "mark_removed",
     *["delete_day"] * 100,
     "delete",
+    "forget_stop",
     "record",
 ]
 """In order. The first two only read, and the third deletes a day past its end; the third `delete` is the
 account's, and the others a result's."""
 
 RECORD = len(CALLS_OF_A_REMOVAL)
-THE_ACCOUNT = RECORD - 1
-FAILED_ONE_BY_ONE = [*range(1, 16), THE_ACCOUNT - 1, THE_ACCOUNT, RECORD]
+THE_STOP, THE_ACCOUNT = RECORD - 1, RECORD - 2
+FAILED_ONE_BY_ONE = [*range(1, 16), THE_ACCOUNT - 1, THE_ACCOUNT, THE_STOP, RECORD]
 """Every call but 98 of the hundred days, which are one call made over and over."""
 
 
@@ -255,12 +262,20 @@ def test_a_removal_that_fails_partway_is_finished_by_running_it_again(
 ) -> None:
     world.calls.fail_at, world.calls.answer_lost = fail_at, answer_lost
 
-    with pytest.raises((StoreUnavailable, AccountRemovalNotFinished, AccountRemovedUnrecorded)) as stopped:
+    problems = (AccountRemovalNotFinished, AccountRemovedUnrecorded, AccountRemovedStopLeft)
+    with pytest.raises((StoreUnavailable, *problems)) as stopped:
         world.remove()
 
     account_gone = world.directory.account is None
-    assert account_gone is (fail_at == RECORD or (fail_at == THE_ACCOUNT and answer_lost))
+    assert account_gone is (fail_at >= THE_STOP or (fail_at == THE_ACCOUNT and answer_lost))
     assert isinstance(stopped.value, AccountRemovedUnrecorded) is (fail_at == RECORD)
+    assert isinstance(stopped.value, AccountRemovedStopLeft) is (fail_at == THE_STOP)
+    assert (world.recorded()[-1:] == [("account-removed", ACCOUNT)]) is (
+        fail_at == THE_STOP or (fail_at == RECORD and answer_lost)
+    )
+    assert bool(world.jobs.stops_erased_at) is (fail_at == RECORD or (fail_at == THE_STOP and answer_lost)), (
+        "a removal that is given up leaves a stop that never ends by itself"
+    )
     if fail_at <= 8:
         assert world.cuts_left() == [FIRST, SECOND]
         assert len(world.counts_left()) == 4
@@ -289,6 +304,7 @@ def test_a_removal_that_fails_partway_is_finished_by_running_it_again(
 
 def test_an_account_whose_cut_is_running_loses_nothing_until_the_cut_must_be_over(world: World) -> None:
     started = world.now - timedelta(minutes=2)
+    world.jobs.give_cutting_back(ACCOUNT, at=started)
     running = world.start("e" * 32, ACCOUNT, started)
 
     with pytest.raises(AccountRemovalNotFinished) as stopped:

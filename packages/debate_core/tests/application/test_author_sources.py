@@ -444,7 +444,7 @@ def test_the_bio_a_reader_sees_wins_over_a_job_the_hidden_data_gives_as_present(
 def test_a_job_only_the_hidden_data_gives_has_no_year_when_the_page_shows_another(
     tmp_path: Path, chooser: bool
 ) -> None:
-    raw = dated("<p>Mara Quell is a diver at Port Authority.</p>", head=JOB)
+    raw = dated("<p>Mara Quell is an editor at Tide News.</p>", head=JOB)
     answer = {"quals": [{"author": 1, "quals": "Hydrologist", "regions": [1, 2]}]}
 
     resolution, _ = cite(tmp_path, None, raw, answer, chooser=chooser)
@@ -461,7 +461,8 @@ CUT_OFF: Final = "Mara Quell is a hydrologist who studies how silt moves through
     "body",
     [
         pytest.param(f"<p>{CUT_OFF}\u2026</p>", id="an ellipsis"),
-        pytest.param(f"<p>{CUT_OFF} and <a href='#more'>Read more</a></p>", id="read more"),
+        pytest.param(f"<p>{CUT_OFF} and <a href='#more'>Read more</a></p>", id="read more, in its paragraph"),
+        pytest.param(f"<p>{CUT_OFF} and</p><p><a href='#more'>Read more</a></p>", id="read more, after it"),
     ],
 )
 def test_a_bio_its_page_cuts_off_is_read_whole_on_the_page_it_links(tmp_path: Path, body: str) -> None:

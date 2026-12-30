@@ -176,12 +176,12 @@ _MONTH_AFTER: Final = re.compile(
 )
 _FIRST_PERSON: Final = re.compile(r"I(?:['’]m| am) (?:an?|the|currently)\b")
 _ELLIPSIS: Final = re.compile(r"(?:…|\.\.\.)[\s\])]*$")
-_READ_MORE: Final = re.compile(
-    r"\W*(?:(?:read|see|show|view|learn)\s+(?:more|(?:the\s+)?full\s+bio(?:graphy)?)|full\s+bio(?:graphy)?|more)"
-    r"(?:\s+about\s+(?:the\s+author|\w+(?:\s+[\w.'’-]+){0,3}))?\W*",
-    re.IGNORECASE,
-)
+_MORE: Final = r"(?:read|see|show|view|learn)\s+(?:more|(?:the\s+)?full\s+bio(?:graphy)?)"
+_ABOUT_WHOM: Final = r"(?:\s+about\s+(?:the\s+author|\w+(?:\s+[\w.'’-]+){0,3}))?\W*"
+_READ_MORE: Final = re.compile(rf"\W*(?:{_MORE}|full\s+bio(?:graphy)?|more){_ABOUT_WHOM}", re.IGNORECASE)
 """A page's own words for "the rest is elsewhere", and nothing else."""
+_ENDS_IN_READ_MORE: Final = re.compile(rf"\s{_MORE}{_ABOUT_WHOM}$", re.IGNORECASE)
+"""The same words as the last of a bio's own paragraph."""
 _NOTE_END: Final = 60
 _JOINED: Final = re.compile(r"\s*(?:,\s*and|,|and|&)\s+(?:Dr\.?\s+)?|\s*&\s*")
 
@@ -321,9 +321,9 @@ def author_notes(
 
 
 def _is_cut_off(blocks: Sequence[str], note: str) -> bool:
-    """Whether the page shows only the start of the passage `note`: it ends in an ellipsis, or the page's own
-    "Read more" stands right after it. A note this module cut itself has the rest of the bio after it."""
-    if _ELLIPSIS.search(note) is not None:
+    """Whether the page shows only the start of the passage `note`: it ends in an ellipsis or the page's own
+    "Read more", or that stands right after it. A note this module cut itself has the rest of the bio after it."""
+    if _ELLIPSIS.search(note) is not None or _ENDS_IN_READ_MORE.search(note) is not None:
         return True
     end = note[-_NOTE_END:]
     for index, block in enumerate(blocks):

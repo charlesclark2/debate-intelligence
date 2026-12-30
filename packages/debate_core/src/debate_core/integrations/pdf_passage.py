@@ -7,6 +7,7 @@ a card cut under the older rules is told of them too. :mod:`~debate_core.integra
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Final
 
@@ -21,12 +22,13 @@ _LEAST_LINED_UP: Final = 0.5
 """The share of a passage's words the PDF must show, in order, before a place in it can be told. A line's end
 breaks a word in the PDF that the card has whole, so it is less than a web page's."""
 _WORDS_BESIDE: Final = 4
+_LONG_RUN: Final = re.compile(r"[^\W\d_]{20,}")
 
 
 def marks_a_card_lacks(raw: bytes, *, text: str, start: int, end: int) -> tuple[MissingText, ...]:
     """In the PDF's order; none when it cannot be read, or its text cannot be lined up with the card's."""
     try:
-        pages = read_marked_pages(raw)
+        pages = read_marked_pages(raw, spaced=not _runs_together(text))
     except ExtractionError:
         return ()
     if not any(page.marks for page in pages):
@@ -54,6 +56,11 @@ def marks_a_card_lacks(raw: bytes, *, text: str, start: int, end: int) -> tuple[
         first_word += len(words)
         text_before = f"{text_before} {page.text}"[-LONGEST_OPENING:]
     return tuple(missing)
+
+
+def _runs_together(text: str) -> bool:
+    """Whether most of an article's text has lost its spaces, as one cut before `pdf-layout-5` may have."""
+    return 2 * sum(len(piece) for piece in text.split() if _LONG_RUN.search(piece)) > len(text)
 
 
 def _is_held(matched: Mapping[int, int], word: int) -> bool:

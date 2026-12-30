@@ -30,6 +30,9 @@ recorded or scored unless the private sentences match it, as the last commit hol
 `scripts/record_find_searches.py` reads each sentence with `find`'s own reader, asks every source through
 `find`'s own search, and stops there: no page is opened and nothing is cut.
 
+- **The search is the one finds have had since v1-e43-t12** (2026-12-29): one Crossref query at a time (a second only
+  after 2 seconds without an answer), a Semantic Scholar query every 2 seconds, and a second try inside the search
+  for a query that was answered 429.
 - **The search as it ran** is kept whole, with every source's full answer.
 - **The completed search** is the same with each unanswered call asked up to three more times. It gives the main
   score, so the set does not measure which source was busy that minute.

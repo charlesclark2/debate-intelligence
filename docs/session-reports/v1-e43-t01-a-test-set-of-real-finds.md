@@ -24,8 +24,7 @@ model call was made. I did not open the coach's sentences. The Goal stays `InPro
 **What happens next:**
 1. Done on 2026-12-29: the operator ran [block 1](#block-1-take-the-sentences-in) with 20 sentences, and the
    `split.json` it wrote is committed.
-2. The PM read [block 3](#block-3-record) and named two gaps. Both are closed, and the PM reads it again before
-   the coach runs it.
+2. The PM accepted [block 3](#block-3-record) at `e36d743`. The coach runs it from Thursday, December 31.
 3. The coach grades. The baseline comes last.
 
 **The two gaps, closed:**
@@ -33,13 +32,22 @@ model call was made. I did not open the coach's sentences. The Goal stays `InPro
   sent. The recorder and the count of missing calls both use the rule in `skipped_queries.py`, through one function.
 - **A later paste of block 3 fills what is still missing** in the sentences already saved, with no model call.
 
+**The set records the search that finds make now.** v1-e43-t12 is merged into this branch: Crossref gets one query
+at a time (a second only after 2 seconds without an answer), Semantic Scholar one every 2 seconds, and a query answered 429 is asked once more inside the search. The
+recorder's own code didn't change, and three of its tests were corrected to the new pace.
+
 **For the PM to know:**
+- **The PM's block 3 also refuses a changed `split.json`,** because that file is in the folder it compares with
+  `e36d743`. So a sentence can't be changed any more without a new commit for the block to name. The sentences as
+  they are now pass.
 - **The page keeps its grades in Safari and in Chrome.** The coach tried the made-up page in both on 2026-12-29:
   the grades were still there after closing the window and opening it again. The other checks of the page, such as
   using it by keyboard alone, ran in Chromium only.
-- **The recording takes about 45 minutes if Semantic Scholar refuses all day.** On the tests' clock, a sentence
-  whose source refuses every call waits 129 seconds for it. A later paste waits 51 seconds a sentence if the source
-  still refuses, and 9 if it answers.
+- **The recording takes about 45 minutes if Semantic Scholar refuses all day.** [Block 3](#block-3-record) has the
+  measured times.
+- **Each of the recorder's further tries is now a small search of its own,** so it may ask a refused query twice.
+  A query can be sent up to 8 times in one paste: twice in the search, and twice in each of three further tries.
+  The source's pace and any wait it asks for are kept every time.
 - **`RECORDED` doesn't mean that nothing is missing.** The line above it says what is. If Semantic Scholar still
   misses calls, the block should be pasted again some hours later, before the page is built.
 - **About 440 rows are likely with 20 sentences,** close to the limit of 450, so round two may lose a few rows.
@@ -110,33 +118,52 @@ cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-
 
 ### Block 3: record
 
-**Not to be run before the PM has read it again.** It checks as block 2 does and logs in to Bedrock if needed.
-Then it does two things:
+**The PM accepted it at `e36d743`, and wrote the block as it stands here.** The coach may run it from Thursday,
+December 31. It first checks that the recorder is the one the PM read, that the branch has v1-e43-t12, and what
+block 2 checks. It logs in to Bedrock if needed. Then it does two things:
 1. It reads and searches every sentence not saved yet.
 2. It asks again the calls still missing in the sentences that an earlier paste saved. This makes no model call.
 
 ```bash
-cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t01-a-test-set-of-real-finds && .venv/bin/python scripts/record_find_searches.py --check && { aws sts get-caller-identity --profile debate-dev-bedrock > /dev/null 2>&1 || aws sso login --profile debate-dev-bedrock; } && .venv/bin/python scripts/record_find_searches.py --max-cost 0.25
+if ! cd ~/Documents/debate/debate-intelligence-tool/debate-intelligence-worktrees/v1-e43-t01-a-test-set-of-real-finds; then echo "STOP: the worktree is not there; nothing was asked"
+elif ! git merge-base --is-ancestor e36d743 HEAD || ! git diff --quiet e36d743 -- scripts/record_find_searches.py tests/evals/find_set; then echo "STOP: the recorder is not the one the PM read; nothing was asked"
+elif ! grep -q '^SECOND_AFTER_SECONDS' packages/debate_core/src/debate_core/integrations/discovery/crossref.py; then echo "STOP: this branch does not have v1-e43-t12 yet; nothing was asked"
+elif ! .venv/bin/python scripts/record_find_searches.py --check; then echo "STOP: the check failed; nothing was asked"
+elif ! aws sts get-caller-identity --profile debate-dev-bedrock > /dev/null 2>&1 && ! aws sso login --profile debate-dev-bedrock; then echo "STOP: the AWS sign-in failed; nothing was asked"
+else .venv/bin/python scripts/record_find_searches.py --max-cost 0.25
+fi
 ```
 
-- **Time, first paste:** 15 to 45 minutes. If a source asks for long waits it can pass an hour. Ctrl-C is safe.
-- **Time, a later paste:** about 5 minutes if the missing source now answers, about 20 if it still refuses.
-  Seconds if nothing is missing.
+- **Time, first paste:** 5 to 45 minutes. If a source refuses all day and asks for a minute's wait each time, just
+  over an hour. Ctrl-C is safe.
+- **Time, a later paste:** about 5 minutes if the missing source now answers, and about 30 if it still refuses, or
+  45 if it asks for a minute's wait each time. Seconds if nothing is missing.
 - **Most it can cost:** $0.25 for the whole set, every earlier paste counted. About $0.07 is likely.
   Asking for missing calls costs nothing.
 - **Last line on success:** `RECORDED: every sentence is saved`
 - **The line above it** counts the calls still missing for each source, over the whole set, such as
   `semantic_scholar 12 of 80`. If any are missing, paste the block again some hours later, before block 4.
 - **If the last line is `NOT DONE`,** a sentence got no answer from OpenAlex. Paste the block again.
-- **It refuses:** a Wednesday in Chicago (checked again before each sentence), any `DEBATE_` variable, a split
-  that is not committed or was changed, a sentence that is not the committed one, a missing key, a second copy
-  of itself, a limit above $0.25, and any search once the grading page is built.
+- **If the last line starts with `STOP`,** it says why. The block's own five stops ask no source anything.
+- **It refuses:** a recorder or a `split.json` that differs from `e36d743`, a branch without v1-e43-t12, a
+  Wednesday in Chicago (checked again before each sentence), any `DEBATE_` variable, a split that is not
+  committed or was changed, a sentence that is not the committed one, a missing key, a second copy of itself, a
+  limit above $0.25, and any search once the grading page is built.
 - **A stop leaves** every sentence reported saved, whole. The one under way is searched again next time. Its
   reading is kept, so it is not paid for twice. A saved sentence whose missing calls were being asked again is
   as it was before, or has the new answers.
 
 **What a later paste may change.** Only a missing call's own answer is added, with the time it came. The search as
 it ran and the answers already there stay as they are. A paste that gets no answer leaves the file untouched.
+
+**Where the times come from.** I measured one sentence with four queries on the tests' clock, and allowed about 8
+seconds a sentence for the pause and the reading:
+
+| Semantic Scholar | First paste, seconds a sentence | A later paste |
+|---|---|---|
+| Answers | 6, or 29 if every answer takes 6 seconds | 11 |
+| Refuses every call and asks for 2 seconds | 130 | 83 |
+| Refuses every call and asks for a minute | 181 | 126 |
 
 **How the $0.25 holds.** Before a sentence's first call, the run's id is written in the private folder. What
 those runs have cost is then read from the usage log. Each new call gets only what is left of the $0.25, and the
@@ -203,12 +230,28 @@ made-up sources, with network connections blocked:
 - **Ctrl-C during a second paste** left three sentences with their new answers and 17 files as they were.
 - **The waits were shortened** to fit the rehearsal. The tests hold the real ones, on a clock of their own.
 
+**Block 3 rehearsed once more on the merged code,** in the PM's form, for 20 invented sentences:
+
+| Paste | Semantic Scholar | Result |
+|---|---|---|
+| First | refused every call | 20 sentences saved, `semantic_scholar 40 of 40` missing, a made-up $0.06 |
+| Second | answered | 40 requests, all to Semantic Scholar. None missing, and no model call |
+
+- **Crossref refused a few queries once.** Three were answered by the search's own second try.
+- **In all 20 files, the search as it ran was the same by the byte** after the second paste.
+- **Four of the block's five stops were tried and held:** no worktree, a different split, a failed check and a failed
+  sign-in. The stop for a branch without v1-e43-t12 was not tried.
+- **The failed check was a real Wednesday,** December 30. The other pastes used a time-zone file in which it was
+  still Tuesday.
+- **Two things were arranged for the rehearsal.** The recorder's waits were shortened, and the name `e36d743` stood
+  for a commit with the invented split.
+
 The `aws` and `open` commands were stand-ins, so the Bedrock login is not rehearsed.
 
 ## The proposal, as accepted
 
 **This part is kept as the PM accepted it at `306fa82`.** Where it differs from the ruling (PF, two held out from
-each event, the counts of rows), the sections above hold.
+each event, the counts of rows) or from v1-e43-t12 (the sources' pace, the times), the sections above hold.
 
 ## What I measured on
 
@@ -520,7 +563,7 @@ are free.
 | ac2: the coach has written and graded the set, and the split was committed before any score was read (coach, operator) | NOT RUN | The split is committed, before any search. The recording and the coach's grading are still to come |
 | ac3: the replay runs with no network, gives the same figures twice, and its baseline is in docs/data by event, tuning and held-out apart | NOT RUN | Needs the grades. On invented data the replay gives the same figures twice with no network, by test. [The set's page](../data/find-test-set.md) says there are no scores yet |
 | ac4: no sentence, title, link, snippet or grade tied to an article is in the repository, by test | NOT RUN | The test exists and passes: only the named files may be in the set's folder, and `split.json` may hold only numbers, digests and the like. The real `split.json` passes it, and `check-private-words` with the real sentences ended `CLEAN: 0 private words in the branch`. The baseline isn't here yet, and block 6 has to run again on the real titles and snippets |
-| Node: `uv run pytest tests/evals -k find` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals -k find -q` → `16 passed in 5.96s` |
+| Node: `uv run pytest tests/evals -k find` | PASS | `.venv/bin/python scripts/hard_stop.py 115 .venv/bin/python -m pytest tests/evals -k find -q` → `16 passed in 6.14s` |
 
 ## Files changed
 
@@ -549,7 +592,16 @@ committed, plants its own break.
 did the two older tests that now also read the line of missing calls. The fourth, an answer in part left alone,
 passed before and after, as it should.
 
-**Planted faults.** Three more were planted in the new code. A later paste that asks answered calls again, and a
+**Three tests corrected after v1-e43-t12 was merged.** Each still proves what it did:
+- **A find's calls and the recorder's are the same.** Semantic Scholar's pace is now 2 seconds.
+- **The recorder waits 5 seconds before it asks again.** The refused call now fails the search's own second try too.
+- **A call that was never sent is asked again.** "Too late" now lasts until the recorder's first wait. It was a count
+  of how often the time limit is read.
+
+One fault was planted for each, in a copy: one query fewer than a find, a wait of 4 seconds, and a never-sent call
+counted as answered. Each test failed on its own fault.
+
+**Planted faults before that.** Three more were planted in the new code. A later paste that asks answered calls again, and a
 wrong time on an answer, were caught. The first paste's tries being lost was missed at first, and is now caught.
 Before that, 20 faults were put in one at a time, and 18 were caught. The other two were a changed grade not
 kept in the page's list, and card types that are not the form's. I made the tests stricter, and both are now caught.
@@ -558,14 +610,14 @@ kept in the page's list, and card types that are not the form's. I made the test
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 123 test files, `3668 passed in 367.05s`, then the slow tests, `3 passed in 18.10s`. Run on `0e9caa7`, after the merge of dev at `0c2f913`; only documents changed after it |
+| `.venv/bin/python scripts/hard_stop.py 600 uv run scripts/affected_tests.py --run --slow` | 123 test files, `3668 passed in 283.90s`, then the slow tests, `3 passed in 24.79s`. Run on `71aa58b`, after the merge of dev at `80a6e91`; only documents changed after it |
 | `ruff format --check .`, `ruff check .` | pass |
 | `pyright`, the whole project and then the new files | 0 errors |
 | `lint-imports` | `24 kept, 0 broken` |
 | `scripts/check_thin_handlers.py` | OK, 99 handlers |
 | `scripts/validate_specs.py` | `OK: 912 files, 43 epics, 845 tasks, 24 releases` |
 | `scripts/check_links.py`, `scripts/check_command_blocks.py --base origin/dev` | OK, this report included |
-| `scripts/docs_index.py --check-descriptions` | OK, all 99 documents |
+| `scripts/docs_index.py --check-descriptions` | OK, all 100 documents |
 | `scripts/find_test_set.py check-private-words`, against the real sentences | `CLEAN: 0 private words in the branch` |
 
 **Left to the pull request's `ci`:** one file of 4 tests, among `tests/smoke` and the command line's `bucket_mode`
@@ -594,12 +646,12 @@ tests.
 1. Done on 2026-12-29: the coach tried the made-up page in Safari and in Chrome, and the grades were kept.
 2. Done on 2026-12-29: block 1, `20 sentences: 10 LD, 10 Policy`, `14 for tuning, 6 held out`.
 3. Done on 2026-12-29: block 2, seven sources ready for each topic, `0 of 20 sentences saved`, $0.
-4. Run [block 3](#block-3-record) after the PM has read it again, and not on a Wednesday. Paste it again later if
-   calls are missing.
+4. Run [block 3](#block-3-record) from Thursday, December 31, and not on a Wednesday. Paste it again some hours
+   later if calls are missing.
 5. Then blocks 4 to 6, with the grading between 4 and 5.
 
-**The sentences can still change until the first search is saved:** paste block 1 again, and I commit the new
-`split.json`. After that, block 1 refuses any other sentences.
+**The sentences are fixed now.** Block 3 refuses a `split.json` other than the one at `e36d743`. To change a sentence
+before the first search is saved, tell the PM first: the block would have to name a new commit.
 
 ## Follow-up work
 
